@@ -6,7 +6,9 @@ export function validFoodPolicy(s){
  const p=s.foodPolicy;
  return p===undefined||!!(p&&p.version===1&&typeof p.automatic==='boolean'&&['freshDays','provisionDays'].every(k=>Number.isFinite(p[k])&&p[k]>=0&&p[k]<=7)&&['expiry','meals','ingredients'].includes(p.coolingPriority));
 }
-export function kitchenPlan(s,p,recipes,api){
+// A camp kitchen plans like a kitchen, from its own shorter list of recipes.
+export const KITCHEN_KINDS=['kitchen','camp-kitchen'];
+export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  const policy=foodPolicy(s);
  if(s.mode==='sandbox')return {reason:'Food automation is inactive in sandbox.'};
  if(!policy.automatic)return {reason:'Automatic food management is off.'};
@@ -17,7 +19,7 @@ export function kitchenPlan(s,p,recipes,api){
  let reason='Fresh meals and provisions meet their targets.';
  for(const preserved of [false,true]){
   const target=Math.ceil(daily*(preserved?policy.provisionDays:policy.freshDays));
-  const candidates=Object.entries(recipes).filter(([,r])=>r.kind==='kitchen'&&r.output.meals&&!!r.preservedDays?.meals===preserved);
+  const candidates=Object.entries(recipes).filter(([,r])=>r.kind===kind&&r.output.meals&&!!r.preservedDays?.meals===preserved);
   const expiry=r=>Math.min(...Object.keys(r.input).map(id=>storage.lots[id]?.[0]?.expires??Infinity));
   candidates.sort((a,b)=>expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
   for(const [id,r]of candidates){
@@ -41,8 +43,8 @@ export function kitchenPlan(s,p,recipes,api){
 export function manageKitchens(s,defs,recipes,api){
  if(s.mode==='sandbox'||!foodPolicy(s).automatic)return;
  for(const p of s.projects){
-  if(defs[p.key]?.kind!=='kitchen'||p.work<defs[p.key].work||p.removal)continue;
-  const plan=kitchenPlan(s,p,recipes,api);
+  if(!KITCHEN_KINDS.includes(defs[p.key]?.kind)||p.work<defs[p.key].work||p.removal)continue;
+  const plan=kitchenPlan(s,p,recipes,api,defs[p.key].kind);
   if(plan.recipe)p.productionStatus=api.queue(s,p.id,plan.recipe);
  }
 }

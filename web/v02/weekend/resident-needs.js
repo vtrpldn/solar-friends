@@ -93,8 +93,8 @@ export function chooseNeed(s,r,i,api) {
   }
   if(kind==='hunger') {
    if(!(foodPortions(s)>0))continue;
-   const spot=api.groundSpot(r,s.stock,i);
-   if(spot){assign(s,r,kind,spot,{label:'Preparing and eating a camp meal',animation:'eat'});return;}
+   const place=api.mealPlace?.(r),spot=api.groundSpot(r,place||s.stock,i);
+   if(spot){assign(s,r,kind,spot,{label:place?(place.key==='camp-kitchen'?'Eating by the camp kitchen':'Eating at the table canopy'):'Preparing and eating a camp meal',animation:'eat',...(place?{facing:{x:place.x,z:place.z}}:{})});return;}
   }
   if(kind==='bladder'||kind==='bowels') {
    const waste=kind==='bowels'?1.5:.5;

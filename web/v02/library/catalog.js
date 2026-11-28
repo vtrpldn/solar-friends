@@ -8,6 +8,7 @@ import { COMMUNITY } from "./community-defs.js";
 import { createCommunity } from "./community.js";
 import { createPickup, createJimny } from "./vehicles.js";
 import { createTent } from "./camping.js";
+import { tableCanopy, campKitchen, foodSafe, campAssembly } from "./camp-buildings.js";
 import { createCarport } from "./carport.js";
 import { LIVESTOCK } from "./livestock.js";
 import { construction } from "./construction.js";
@@ -2050,6 +2051,13 @@ add("canvas-tent-ochre", "Ochre canvas tent", "Props", [2, 2], () => createTent(
 for(const id of ["canvas-tent-ochre","covered-supply-rack","tarp-covered-supplies"]){
  const def=ASSETS.find(a=>a.id===id);
  for(const stage of [0,1])add(`${id}-construction-${stage}`,`${def.name} · ${stage?"assembly":"unpacked supplies"}`,"Construction",def.footprint,()=>openingAssembly(id,stage));
+}
+add("table-canopy", "Table canopy", "Props", [2, 2], tableCanopy);
+add("camp-kitchen", "Camp kitchen", "Props", [2, 1], campKitchen);
+add("food-safe", "Food safe", "Props", [1, 1], foodSafe);
+for(const id of ["table-canopy","camp-kitchen","food-safe"]){
+ const def=ASSETS.find(a=>a.id===id);
+ for(const stage of [0,1])add(`${id}-construction-${stage}`,`${def.name} · ${stage?"frame":"unpacked parts"}`,"Construction",def.footprint,()=>campAssembly(id,stage));
 }
 add("community-pickup", "Community pickup", "Props", [2, 3], createPickup);
 add("jimny-sage", "Sage trail SUV", "Props", [2,2], () => createJimny(0));

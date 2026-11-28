@@ -12,6 +12,11 @@ const ACTIVITIES = {
   'shed': {kind:'stretching', animation:'stretch', label:'Stretching under cover', duration:24},
   'rain-shelter': {kind:'stretching', animation:'stretch', label:'Stretching under cover', duration:24},
 };
+// A table under a roof gives more to do than a bare shelter: take turns at each.
+const CANOPY = [
+  {kind:'reading', animation:'read', label:'Reading under the canopy', duration:42},
+  {kind:'table', animation:'fire-sit', label:'Sitting under the canopy', duration:36},
+];
 
 export function clearDowntime(r) {
   r.downtime=null;
@@ -63,7 +68,7 @@ export function idleActivity(s,r,i,dt,api) {
     if(activity.kind!=='walk')r.needs.fun=Math.min(100,r.needs.fun+dt*.18);
     // Company found while relaxing starts a conversation: readily by the fire,
     // now and then wherever two residents happen to be resting close by.
-    const fire=activity.kind==='fire';
+    const fire=activity.kind==='fire'||activity.kind==='table';
     if(activity.kind!=='walk' && activity.elapsed>6 && r.needs.social<profileFor(r).temperament.acceptsAt &&
        s.time>=(activity.nextInvitation||0)) {
       activity.nextInvitation=s.time+(fire?12:30);
@@ -80,7 +85,7 @@ export function idleActivity(s,r,i,dt,api) {
   const penalty=key=>{const index=(r.leisureRecent||[]).indexOf(key);return index<0?0:10-index*3;};
   const candidates=[];
   for(const site of s.projects) {
-    const def=api.catalog[site.key],kind=def.kind,choice=ACTIVITIES[kind];
+    const def=api.catalog[site.key],kind=def.kind,choice=site.key==='table-canopy'?CANOPY[(cycle+site.id)%CANOPY.length]:ACTIVITIES[kind];
     if(!choice || site.work<def.work || s.infrastructure.nodes[site.id]?.enabled===false)continue;
     const sheltered=api.sheltered(kind);
     if(s.rain && !sheltered)continue;
@@ -106,7 +111,7 @@ export function idleActivity(s,r,i,dt,api) {
       next=api.groundSpot(r,{x:center.x+(cycle%2?4:-4),z:center.z+3},i+cycle);
       if(!next || Math.hypot(next.x-target.x,next.z-target.z)<2 || !api.route(target,next))continue;
     }
-    const facing=candidate.kind==='fire'?api.center(candidate.building):null;
+    const facing=['fire','table'].includes(candidate.kind)?api.center(candidate.building):null;
     const {building,score,...chosen}=candidate;
     r.downtime={...chosen,target,next,facing,sitePosition:building?`${building.x},${building.z},${building.rotation||0}`:null,created:s.time,elapsed:0,arrived:false};
     r.leisureRecent=[candidate.key,...(r.leisureRecent||[]).filter(key=>key!==candidate.key)].slice(0,3);

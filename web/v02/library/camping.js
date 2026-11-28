@@ -13,7 +13,7 @@ function material(color) {
     );
   return fabrics.get(color);
 }
-function panel(group, points, color) {
+export function panel(group, points, color) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     "position",
@@ -26,7 +26,7 @@ function panel(group, points, color) {
   group.add(mesh);
   return mesh;
 }
-function rod(group, from, to, width, color) {
+export function rod(group, from, to, width, color) {
   const a = new THREE.Vector3(...from),
     b = new THREE.Vector3(...to),
     delta = b.clone().sub(a);

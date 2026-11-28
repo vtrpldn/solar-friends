@@ -5,6 +5,7 @@ import { craftingRule } from './crafting.js';
 import { ITEMS } from "./items.js";
 import { COMMUNITY } from "../library/community-defs.js";
 import { BUILDING_MODELS } from "./building-models.js";
+import { CAMP_BUILDINGS } from "./camp-buildings.js";
 // v1 economy.rs construction recipes, expressed in v2 material IDs.
 const recipes = {
   'groundwater-well':{stone:18,wood:8,hardware:4,plumbing:2,tiles:4},
@@ -155,6 +156,8 @@ export function expandProjects(projects) {
   for (const model of BUILDING_MODELS) {
     let kind = model.category === "Homes" ? "home" : model.id;
     if (kind === "goat-pasture-empty") kind = "goat_pasture";
+    // A canopy is a quick roof like the old rain tent: open sides, cover beneath.
+    if (kind === "table-canopy") kind = "rain-shelter";
     let materials = {
       ...(COMMUNITY[model.id]?.materials ||
         recipes[model.id.startsWith("adobe") ? "adobe" : kind] || {
@@ -180,6 +183,7 @@ export function expandProjects(projects) {
     if (model.id === "rain-barrel") materials = { tank: 1, plumbing: 1 };
     if (model.id === "wash-station") materials = { wood: 4, plumbing: 1 };
     if (model.id.startsWith("canvas-tent")) materials = { tarp: 1, wood: 2 };
+    if (CAMP_BUILDINGS[model.id]) materials = { ...CAMP_BUILDINGS[model.id].materials };
     const category =
       model.category === "Homes"
         ? "Homes"
@@ -236,6 +240,7 @@ export function expandProjects(projects) {
         ({coffee:'A cash crop, not food. About forty coffee shrubs under shade trees give their first crop after about three good growing years, later where the dry season is long, and roughly one a year after that: 24 kg of dried coffee, picked and sun-dried here by residents. Dried coffee keeps, and the town café buys it.',carport:'An open timber shelter with a lean-to roof, built over the two parking spaces. Cars left in the open weather in sun and rain and need a service about once a year even when they are not driven; under this roof they weather three times more slowly. It stands where the cars park and cannot be moved.',
           'supply-5':'A hand-saw workbench. Residents turn felled raw wood into timber, then saw timber into planks. They also weave baskets, fit garden-tool handles, make crates, assemble wheelbarrows with purchased parts, and repair shared equipment. No electricity required.', 'well':'A cistern storing 2,000 liters of water. Collects rainwater from nearby roofs and takes water piped from a pump. No power needed.', 'groundwater-well':'A covered groundwater well. Recharges up to 8 liters of water per hour (less in dry conditions), storing 40. Residents carry it to tanks by hand, or a nearby pump draws it; no electricity needed.',
           'water-pump':'An electric intake beside a river or within 6 cells of a completed water well. Draws up to 600 liters of water per hour and pipes it to cisterns, tanks and gardens. Requires power; well recharge can limit supply.'}[model.id]) ||
+        CAMP_BUILDINGS[model.id]?.description ||
         COMMUNITY[model.id]?.description ||
         `${model.name}. ${model.size.join(" × ")} cells. Build with physical supplies and resident labor.${["warehouse", "supply-5"].includes(kind) ? " Nearby construction can stage bundled deliveries here to reduce hauling trips." : ""}`,
     };
@@ -437,4 +442,7 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
 
 for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Preparing a bed',plant:'Planting a bed',harvest:'Harvesting a bed',clear:'Clearing a bed',amend:'Working compost into a bed',collect:'Collecting crop residues'}[action],bedAction:action,kind:'cultivation',input:{compost:100,...Object.fromEntries(Object.keys(CROPS).map(id=>[seedId(id),100]))},output:{...Object.fromEntries(Object.keys(CROPS).map(id=>[id,100])),scraps:1000000},work:1};
 for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()}`,kind:'kitchen',input:{[id]:4},output:{meals:4},work:40,water:2};
+// A camp stove cooks what the beds give, one pot at a time and on firewood.
+// It dries nothing and keeps nothing cold: that is what the kitchen is for.
+for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,wood:1},output:{meals:4},work:70};
 PROCESSES.corn_feed={name:'Prepare corn feed supplement',kind:'supply-5',input:{corn:4},output:{fodder:1,scraps:1},work:30};

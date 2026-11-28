@@ -688,6 +688,36 @@ export const FUNCTIONAL_PROGRAM = {
     "capacity": {},
     "requirements": "Use measured object dimensions from the physical-scale audit; reserve working clearance separately. No uniform mesh scaling. Use the realistic narrow bridge directly; resource deposits represent exposed collection areas, not total underground volume."
   },
+  "table-canopy": {
+    "site": [
+      2,
+      2
+    ],
+    "shell": null,
+    "targetUsableArea": null,
+    "capacity": {},
+    "requirements": "Use measured object dimensions from the physical-scale audit; reserve working clearance separately. No uniform mesh scaling. Use the realistic narrow bridge directly; resource deposits represent exposed collection areas, not total underground volume."
+  },
+  "camp-kitchen": {
+    "site": [
+      2,
+      1
+    ],
+    "shell": null,
+    "targetUsableArea": null,
+    "capacity": {},
+    "requirements": "Use measured object dimensions from the physical-scale audit; reserve working clearance separately. No uniform mesh scaling. Use the realistic narrow bridge directly; resource deposits represent exposed collection areas, not total underground volume."
+  },
+  "food-safe": {
+    "site": [
+      1,
+      1
+    ],
+    "shell": null,
+    "targetUsableArea": null,
+    "capacity": {},
+    "requirements": "Use measured object dimensions from the physical-scale audit; reserve working clearance separately. No uniform mesh scaling. Use the realistic narrow bridge directly; resource deposits represent exposed collection areas, not total underground volume."
+  },
   "reading-room": {
     "site": [
       5,

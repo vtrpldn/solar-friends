@@ -4,7 +4,7 @@ import { isBuildOption } from "./build-categories.js";
 import {basicNeeds} from './basic-needs.js';
 import {animalCareText} from './animal-care.js';
 import {foodControls} from './food-controls.js';
-import {kitchenPlan} from './food-policy.js';
+import {kitchenPlan,KITCHEN_KINDS} from './food-policy.js';
 import {coolingStatus} from './cold-storage.js';
 import {pantryForecast} from './food-planning.js';
 import {gatheringStatus} from './gathering.js';
@@ -18,6 +18,7 @@ import {biologyText,CROP_CARE,IRRIGATION_POLICIES} from "./biological-production
 import {materialUnitText,quantityText,physicalUnit} from "./material-measures.js";
 import {tripEstimateText,GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
 import {coolingText} from './cold-storage.js';
+import {foodSafeText} from './camp-buildings.js';
 import {foodStorageText} from './food-storage.js';
 import {recipeLossText,productionSummary} from './production-accounting.js';
 import {transportCost} from './physical-trade.js';
@@ -503,9 +504,9 @@ export function createManagement({
       const account=productionSummary(s,PROCESSES),accountNote=document.createElement('p');
       accountNote.textContent=s.mode==='sandbox'?'Processing records are disabled in sandbox. Recipe estimates below show the normal production balance.':`Processing record: ${account.batches} batches · approximately ${account.inputKg.toFixed(1)} kg input, ${account.outputKg.toFixed(1)} kg usable output and ${account.lossKg.toFixed(1)} kg process losses. Includes water used in cooking; excludes farming, animals and construction. Output may still be in transit. Earlier batches are not reconstructed.`;
       $("production-sites").append(accountNote);
-      const freshnessNote=document.createElement('p');freshnessNote.textContent=foodStorageText(s)+' '+coolingText(s);$("production-sites").append(freshnessNote);
+      const freshnessNote=document.createElement('p');freshnessNote.textContent=[foodStorageText(s),coolingText(s),foodSafeText(s)].filter(Boolean).join(' ');$("production-sites").append(freshnessNote);
       for (const p of s.projects) {
-        if(view==='food'&&PROJECTS[p.key].kind!=='kitchen')continue;
+        if(view==='food'&&!KITCHEN_KINDS.includes(PROJECTS[p.key].kind))continue;
         if(PROJECTS[p.key].kind==='wild-tree')continue;
         if(p.cultivation){
           if(view==='items'||p.work<PROJECTS[p.key].work)continue;
@@ -556,7 +557,7 @@ export function createManagement({
             ? "Growing before the next harvest"
             : "Ready for a job");
         if(op && op.phase!=='growing' && !s.people.some(r=>r.operation===op.id && !r.needTask && !r.tentPhase))status.textContent=`${op.status?.startsWith('Waiting')?op.status:'Waiting for an available resident'} · residents may be resting or doing higher-priority work`;
-        if(view==='food'&&!op)status.textContent=kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity}).reason;
+        if(view==='food'&&!op)status.textContent=kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity},PROJECTS[p.key].kind).reason;
         if (activity) status.textContent = activity.detail;
         else if(gatheringStatus(s,p))status.textContent=gatheringStatus(s,p);
         const node = s.infrastructure.nodes[p.id];

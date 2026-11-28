@@ -11,7 +11,7 @@ export const PREVIEWS = [
   'downtime-preview',  // leisure when no work calls (built on the utilities camp)
   'rest-preview',      // sleep and rest
   'truck-preview',     // the supplier truck arriving, unloading and leaving
-  'scale-preview',     // buildings side by side (=dream|lived|homes|new-homes|sites|farm; &look=x,z)
+  'scale-preview',     // buildings side by side (=dream|lived|homes|new-homes|sites|camp|farm; &look=x,z)
   'nature-preview',    // groves, deposits and natural land (=deposits|…; &land-seed=N, &nature=plain)
 ];
 // Other flags: mode=story|sandbox, performance, load-error (menu), land-seed, look.

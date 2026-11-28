@@ -116,6 +116,11 @@ export function createScalePreview(validate = false, collection = 'village', bio
   const sites = collection==='new-homes' ? HOME_DESIGNS.map((d,i)=>[d.id,35+(i%5)*12,i<5?43:57]) : collection==='sites' ? [
     ['solar_farm',44,44],['picnic-table',54,44],['eco_toilet',60,44],
     ['supply-0',67,43],['home-shared',54,55],
+  ] : collection==='camp' ? [
+    // The first camp: everything in Camp essentials, around the table.
+    ['gathering',50,44],['table-canopy',56,44],['fire-circle',54,52],
+    ['camp-kitchen',62,44],['food-safe',68,44],['wash-station',72,44],
+    ['shelter',44,44],['toilet',62,52],['well',44,52],
   ] : collection==='homes' ? [
     ['home-cottage',35,44],['home-longhouse',85,44],
     ['house',44,43],['home-gable',54,43],['adobe-gable',64,43],['home-family',74,43],
@@ -131,7 +136,7 @@ export function createScalePreview(validate = false, collection = 'village', bio
   // the finished road layout instead of rechecking ten houses per road tile.
   if(collection==='new-homes')for(const z of [51,65])for(let x=35;x<=93;x++)place('road',x,z);
   for(const [key,x,z] of sites)place(key,x,z);
-  if(collection!=='new-homes')for(let x=42;x<=(collection==='homes'?83:74);x++)place('road',x,51);
+  if(!['new-homes','camp'].includes(collection))for(let x=42;x<=(collection==='homes'?83:74);x++)place('road',x,51);
   if(collection==='homes')for(let x=42;x<=83;x++)place('road',x,63);
   place('bridge',6,48);
   const legacy={id:s.nextId++,key:'bridge',x:5,z:39,rotation:0,siteVersion:0,

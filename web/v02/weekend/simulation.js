@@ -5,7 +5,7 @@ import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather} from './weather.js';
 import {harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
-import {foodPolicy,validFoodPolicy,manageKitchens} from './food-policy.js';
+import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
 import {pantryForecast,foodSurplus} from './food-planning.js';
 import {registerGathering,gatheringStatus,gatheringState,validGathering} from './gathering.js';
@@ -26,6 +26,7 @@ import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,val
 import {atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
 import {communityStep, validCommunity} from "./village-life.js";
 import {coolStoredFood} from './cold-storage.js';
+import {shadeStoredFood} from './camp-buildings.js';
 import {refreshSandboxFood,foodChange,takeFoodLots,freshLots,foodStorageStep,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
 import {recordProduction,validProductionAccounting} from './production-accounting.js';
 import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSION} from './construction-specs.js';
@@ -288,10 +289,10 @@ export function automaticSales(s) {
 // and set the rest aside for town while it is still worth something.
 export function sellFoodSurplus(s) {
   if(s.stage!=='playing'||s.mode==='sandbox'||!foodPolicy(s).automatic)return;
-  const kitchen=s.projects.some(p=>PROJECTS[p.key].kind==='kitchen'&&p.work>=PROJECTS[p.key].work&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false);
+  const kitchens=new Set(s.projects.filter(p=>KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&p.work>=PROJECTS[p.key].work&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false).map(p=>PROJECTS[p.key].kind));
   const cooking={};
-  if(kitchen)for(const r of Object.values(PROCESSES)){
-    if(r.kind!=='kitchen'||!r.output.meals)continue;
+  if(kitchens.size)for(const r of Object.values(PROCESSES)){
+    if(!kitchens.has(r.kind)||!r.output.meals)continue;
     for(const [id,n] of Object.entries(r.input))if(FOOD_DAYS[id]&&!FOOD_SERVINGS[id])
       cooking[id]={size:n/r.output.meals,keepDays:Math.min(FOOD_DAYS.meals,foodPolicy(s).freshDays||1)};
   }
@@ -715,7 +716,7 @@ function bedHandsFull(s, r, {removalsPending, constructionPending}) {
 function isIndoorWork(s, op) {
   if (op.water) return false;
   const site = s.projects.find(p => p.id === op.site);
-  return !!site && (site.key === 'greenhouse' || ['kitchen','workshop'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
+  return !!site && (site.key === 'greenhouse' || ['kitchen','camp-kitchen','workshop'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
 }
 // Residents stop taking new work after dusk and while it rains. Arrival is the
 // exception: until the camp has somewhere to sit, a roof and covered stores they keep going.
@@ -744,7 +745,7 @@ function maintainFood(s) {
   // Harvest existing food plots before construction or nonessential production.
   for(const p of s.projects) {
     const recipe=foodRecipesByKind.get(PROJECTS[p.key].kind);
-    if(recipe&&!(PROJECTS[p.key].kind==='kitchen'&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
+    if(recipe&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
   }
   // Old saves retain the cooldown for their last purchase.
   if (s.emergencyFood === false || s.time < (s.nextFoodTrip || 0)) return;
@@ -2704,6 +2705,7 @@ function cropStep(s, ctx) {
 function foodStoreStep(s, ctx) {
   const {dt} = ctx;
   coolStoredFood(s,dt);
+  shadeStoredFood(s,dt);
   const spoiledBefore={...s.foodStorage?.spoiled};
   foodStorageStep(s,PROCESSES,MATERIALS);
   for(const [id,n] of Object.entries(s.foodStorage?.spoiled||{})){
@@ -2851,6 +2853,9 @@ function residentsStep(s, ctx) {
     go: (r,point)=>go(s,r,point),
     serviceSpot: (node,r)=>utilitySpot(s,node,r),
     camp: ()=>campLocation(s)||s.stock,
+    // Meals are eaten at the table canopy or the camp kitchen once there is one.
+    mealPlace: (r)=>tendedProjects(s,PROJECTS).filter(p=>['table-canopy','camp-kitchen'].includes(p.key)&&p.work>=PROJECTS[p.key].work&&!p.removal)
+      .sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z)||a.id-b.id)[0]||null,
     river: (r)=>nearestRiverAccess(s,r),
     groundSpot: (r,center,index,privateBreak=false)=>{
       const radius=privateBreak?6:1;

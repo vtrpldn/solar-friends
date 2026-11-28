@@ -313,6 +313,9 @@ export const BUILDING_MODELS = [
     category: "Props",
     size: [2, 2],
   },
+  { id: "table-canopy", name: "Table canopy", category: "Props", size: [2, 2] },
+  { id: "camp-kitchen", name: "Camp kitchen", category: "Props", size: [2, 1] },
+  { id: "food-safe", name: "Food safe", category: "Props", size: [1, 1] },
 ];
 
 for (const [id, def] of Object.entries(COMMUNITY))
