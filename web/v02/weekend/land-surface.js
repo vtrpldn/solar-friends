@@ -115,17 +115,38 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    vec2 wobble=(vec2(landNoise(p*.45),landNoise(p*.45+31.7))-.5)*2.4;
    vec4 worn=texture2D(landWear,(p+wobble+${MAP_HALF.toFixed(1)})/${(MAP_HALF*2).toFixed(1)});
    float tread=worn.r+(fine-.5)*.16;
-   float yard=smoothstep(.36,.5,worn.g+(mottle-.5)*.45);
+   float yard=smoothstep(.31,.59,worn.g+(mottle-.5)*.45+(fine-.5)*.28*grain);
    float path=smoothstep(.22,.5,tread);
-   // Wildflowers gather in drifts and never grow where people walk.
-   vec2 bloomCell=floor(p*.75),bloomAt=fract(p*.75)-.5;
-   float bloomSeed=landHash(bloomCell);
-   bloomAt-=(vec2(landHash(bloomCell+3.1),landHash(bloomCell+5.7))-.5)*.55;
-   float drift=smoothstep(.6,.82,landNoise(p*.045+7.3));
-   float bloom=(1.0-smoothstep(.13,.24,length(bloomAt)))*step(1.0-drift*.42,bloomSeed)
-     *(1.0-smoothstep(.02,.2,worn.r+worn.g))*(1.0-rock)*(1.0-smoothstep(.2,.9,length(fwidth(p))));
-   float tint=landHash(bloomCell+9.2);
-   lived=mix(lived,tint<.3?vec3(.85,.78,.55):tint<.72?vec3(.88,.5,.03):vec3(.58,.08,.24),bloom*.9);
+   // Cut-paper patches of new growth and straw, broken up at the edges.
+   float openGrass=(1.0-smoothstep(.02,.32,worn.r+worn.g+habitat.g+shore))*(1.0-rock);
+   float field=mottle+.32*(fine-.5)*grain+.22*(broad-.5);
+   float straw=smoothstep(.61,.66,field)*(1.0-damp);
+   float clover=1.0-smoothstep(.34,.39,field);
+   lived=mix(lived,lived*vec3(1.55,1.21,.85),straw*openGrass*.75);
+   lived=mix(lived,lived*vec3(.54,.84,1.09),clover*openGrass*.86);
+
+   // A pair of tapered leaves and a spray of little flowers share one cell.
+   // Offset the rows and jitter the roots, keeping every tip inside its cell.
+   vec2 bed=vec2(p.x+.38*p.y,p.y)*.78;
+   vec2 cell=floor(bed);
+   float pick=landHash(cell);
+   vec2 root=vec2(landHash(cell+3.1),landHash(cell+5.7));
+   vec2 sprig=fract(bed)-vec2(.5,.59)-(root-.5)*vec2(.42,.44);
+   sprig.x*=pick<.5?-1.0:1.0;
+   sprig*=.92+root.y*.65;
+   float aa=clamp(length(fwidth(p))*.42,.008,.085);
+   float h=-sprig.y;
+   float leaf=min(abs(sprig.x-.68*h)-.059+.26*h,
+                  abs(sprig.x+.46*h)-.046+.19*h);
+   float blades=1.0-smoothstep(-aa,aa,max(leaf,max(-h,h-.22)));
+   float drift=smoothstep(.54,.81,landNoise(p*.067+7.3));
+   float growth=openGrass*grain*step(.86-.46*drift-.25*clover,pick);
+   lived=mix(lived,lived*vec3(.38,.57,.52),blades*growth);
+   float heads=min(length(sprig-vec2(.12,-.18))-.072,
+                min(length(sprig-vec2(-.09,-.13))-.055,length(sprig-vec2(.0,-.25))-.04));
+   float flower=(1.0-smoothstep(-aa,aa,heads))*step(1.0-drift*.20,pick);
+   vec3 petals=mix(vec3(.94,.39,.045),vec3(.98,.88,.59),smoothstep(.4,.55,field));
+   lived=mix(lived,petals*1.15,flower*growth);
    // Grass yellows beside a path before it gives way to packed earth.
    lived=mix(lived,landDry*.97,smoothstep(.05,.26,tread)*.55*(1.0-yard));
    // Linear-light values: red earth underfoot, paler where yards are swept daily.
