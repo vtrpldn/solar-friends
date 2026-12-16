@@ -32,6 +32,14 @@ export function animalCareError(s,p,kind){
  if(a&&(a.feed>care.fodder||a.water>care.water))return 'No room for another full ration yet.';
  return '';
 }
+// Care usually starts six hours before the troughs empty. From 17:00,
+// make a round for pens that would run dry before the next morning.
+function needsRation(s,p){
+ const hoursLeft=(p.careUntil-s.time)*24/GAME_DAY;
+ if(hoursLeft<=6)return true;
+ const hour=(9+s.time*24/GAME_DAY)%24;
+ return hour>=17 && hour+hoursLeft<=24+8;
+}
 export function queueAnimalCare(s,p,kind){
  const message=animalCareError(s,p,kind);
  if(message)return message;
@@ -75,7 +83,7 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
     const job=u.jobs.find(j=>j.target===p.id&&j.care&&!j.done);
     // Grass can recover while the resident waits for supplies.
     if(job&&!job.partsPaid&&d.kind==='goat_pasture')job.graze=canGraze(p);
-    if(!job&&s.time+GAME_DAY*.25>=p.careUntil)queueAnimalCare(s,p,d.kind);
+    if(!job&&needsRation(s,p))queueAnimalCare(s,p,d.kind);
   }
   if(interval){
    p.condition=Math.max(0,assetCondition(p)-dt/GAME_DAY*30/interval);

@@ -89,4 +89,26 @@ for (const [kind,recipe] of [['goat_pasture','clean_pasture'],['coop','clean_coo
   const r=s.people.find(r=>residentCareJob(s,r)?.target===p.id);
   assert.equal(residentProject(s,r),p,'feeding residents point to their own pen');
 }
+{
+  // A ration running out at 05:00 must be topped up before everyone sleeps.
+  const {s,sites:[p],sys}=village({buildings:['goat_pasture'],materials:{fodder:6},time:8*DAY/24});
+  delete s.opening;
+  const a=ensureAnimalCare(s,p,p.key);
+  Object.assign(a,{feed:1.5,water:8});
+  sys.nodes[p.id].water[0]=16;
+  tick(s,.1);
+  assert(s.upkeep.jobs.some(j=>j.target===p.id&&j.care),'make a late afternoon round');
+  advanceUntil(s,()=>a.feed>3,{seconds:240,message:'evening ration'});
+}
+{
+  const {s,sites:[p,tank],sys}=village({buildings:['coop','well'],materials:{fodder:1},time:10*DAY/24});
+  delete s.opening;
+  sys.nodes[p.id].water[0]=0;
+  sys.nodes[tank.id].water[0]=150;
+  const pipe={id:sys.nextLink++,kind:'fresh',from:tank.id,to:0,work:0,required:30};
+  sys.links.push(pipe);
+  advanceUntil(s,()=>p.animalCare?.feed>0,{seconds:250,message:'pen water and feed after dusk'});
+  assert(s.operations.some(o=>o.water?.to===p.id&&o.done));
+  assert.equal(pipe.work,0,'after-hours pen care should not start a pipe installation');
+}
 console.log('PASS manure collection, delivery, compost curing, pen water sources, harvest priority and estimates');

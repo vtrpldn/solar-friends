@@ -57,7 +57,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
   const waiting=job && !job.partsPaid && s.materials.fodder<fodder;
   $('care').textContent=waiting?'Waiting for fodder. Gather forage, prepare corn feed or buy fodder.':
     job && !job.waterPaid && node.water[0]<ration.water?'Waiting for water delivery.':
-    job?job.status||'A resident will bring the ration.':'Residents refill with six hours left.';
+    job?job.status||'A resident will bring the ration.':'Refill at six hours left or before nightfall.';
   $('care').classList.toggle('low',!!waiting);
   function action(id,label,error,run){
     const button=$(id);

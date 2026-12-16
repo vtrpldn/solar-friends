@@ -891,7 +891,7 @@ function nearestOpenGround(s, p, r) {
   return spots.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))
     .find(spot=>!occupied(s,spot.x,spot.z)&&route(s,r,spot));
 }
-function operationalWork(s, r, i, dt, waterOnly = false, group = null) {
+function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   const sys = ensureInfrastructure(s);
   const reserved = (op) =>
     s.people.some(
@@ -902,7 +902,8 @@ function operationalWork(s, r, i, dt, waterOnly = false, group = null) {
     );
   const eligible = (op) => {
     if ((op.accessRetryAt?.[r.id]||0)>s.time) return false;
-    if (op.done || op.waitingSeeds || op.phase==='growing' || reserved(op) || (waterOnly && !op.water) || (group === 'farm' ? !isFarmWork(s,op) : group === 'farm-pressing' ? !isFarmWork(s,op) || isBedTending(op) : group === 'indoor' ? !isIndoorWork(s,op) : group && workGroup(op,PROCESSES)!==group)) return false;
+    if (penWaterOnly && (op.water?.kind!=='fresh' || !ANIMAL_CARE[sys.nodes[op.site]?.kind])) return false;
+    if (op.done || op.waitingSeeds || op.phase==='growing' || reserved(op) || (group === 'farm' ? !isFarmWork(s,op) : group === 'farm-pressing' ? !isFarmWork(s,op) || isBedTending(op) : group === 'indoor' ? !isIndoorWork(s,op) : group && workGroup(op,PROCESSES)!==group)) return false;
     if(op.water?.stagedAt){
       const destination=sys.nodes[op.site],index=liquidIndex(op.water.kind);
       if(!destination||destination.capacity[index]-destination.water[index]<=.00001)return false;
@@ -944,9 +945,12 @@ function operationalWork(s, r, i, dt, waterOnly = false, group = null) {
     // Orders from the player come before work residents started themselves.
     return priority(a)-priority(b) || Number(!!a.auto)-Number(!!b.auto) || workPreference(r,s.projects.find(p=>p.id===b.site)?.key)-workPreference(r,s.projects.find(p=>p.id===a.site)?.key);
   }).find(eligible);
-  if ((waterOnly || group) && !op) return false;
+  if ((penWaterOnly || group) && !op) return false;
+  // An unfinished utility line must not interrupt a care round or divert
+  // a resident who already picked up water or harvested goods.
+  const delivering = op && (op.phase==='return' || (op.water && op.phase==='deliver'));
   if (
-    !group && sys.links.some(
+    !group && !penWaterOnly && !delivering && sys.links.some(
       (l) =>
         l.work < l.required &&
         !s.people.some(
@@ -3382,6 +3386,8 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       // and, in rain, work under a roof still get done; everything else waits.
       if (pending.offDuty && !r.cargo && !r.outsideWork && !r.removalJob && r.action !== 'service') {
         if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf)) continue;
+        // Feeding needs fresh water even when rain or night stops field work.
+        if (animalCarePending && operationsPending && operationalWork(s,r,i,dt,true)) continue;
         if (operationsPending && (s.infrastructure.hungry || s.infrastructure.thirst) && operationalWork(s,r,i,dt,false,'food')) continue;
         if (operationsPending && pending.offDuty === 'rain' && operationalWork(s,r,i,dt,false,'indoor')) continue;
         r.job = null; r.workSpot = null; r.supplyGoal = null; r.operation = null; r.linkJob = null;

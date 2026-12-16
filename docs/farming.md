@@ -14,7 +14,7 @@ Open a growing bed for its estimated harvest time, based on current moisture, fe
 
 ## Animal care and compost
 
-In Story, select a goat pen or chicken coop on the map, or choose **Manage animal care** in Resources. The trough meters show the ration the animals can use now. The tank and stored fodder are supplies for the next visit. Residents schedule a refill with six hours of care left. **Refill early** requests one full ration if there is space. Each trough holds two rations. A resident fetches fodder and fills the troughs from the pen's water tank. When the tank is short, residents can carry water from pumps, barrels, communal storage or the river.
+In Story, select a goat pen or chicken coop on the map, or choose **Manage animal care** in Resources. The trough meters show the ration the animals can use now. The tank and stored fodder are supplies for the next visit. Residents schedule a refill with six hours of care left. From 17:00, they also check for pens that would run out by 08:00 and refill them before sleep. Water deliveries for the animals can continue in rain and after dusk. **Refill early** requests one full ration if there is space. Each trough holds two rations. A resident fetches fodder and fills the troughs from the pen's water tank. When the tank is short, residents can carry water from pumps, barrels, communal storage or the river.
 
 | Animals | Stored feed per visit | Water per visit | Ration lasts | Daily production at full health |
 | --- | ---: | ---: | ---: | --- |
