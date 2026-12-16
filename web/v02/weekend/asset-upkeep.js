@@ -110,7 +110,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
   if(j.care&&!j.waterPaid&&node&&node.water[0]+1e-8<ANIMAL_CARE[j.care].water){
    j.status='Waiting for animal drinking water';return false;
   }
-  if(j.done||!(u.automatic||j.care||j.soil)||(j.person&&j.person!==r.id&&s.people.some(p=>p.id===j.person&&(p.action==='service'||(j.care&&p.action==='collect'&&!p.operation&&!p.job))))||(j.vehicle!==undefined&&activeTrips(s).some(t=>t.vehicle===j.vehicle)))return false;
+  if(j.done||!(u.automatic||j.care||j.soil)||(j.person&&j.person!==r.id&&s.people.some(p=>p.id===j.person&&(p.action==='service'||(p.action==='collect'&&!p.operation&&!p.job&&!p.stockRun))))||(j.vehicle!==undefined&&activeTrips(s).some(t=>t.vehicle===j.vehicle)))return false;
   if(j.partsPaid)return true;
   const care=ANIMAL_CARE[j.care],parts=serviceParts(j);
   const unavailable=Object.entries(parts).some(([id,n])=>(id==='wood'?s.wood:(s.materials[id]||0))<n);
@@ -124,18 +124,28 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  const p=job.vehicle===undefined?s.projects.find(p=>p.id===job.target):null;
  if(job.vehicle===undefined&&!p){job.done=true;return false;}
  const care=ANIMAL_CARE[job.care];
+ // Reserve the errand on departure. Only a resident still collecting for
+ // upkeep or servicing the site holds the claim through the next turn.
+ if(job.person!==r.id){
+  for(const other of u.jobs)if(other.person===r.id)delete other.person;
+  job.person=r.id;
+ }
+ r.job=null;r.workSpot=null;r.supplyGoal=null;r.linkJob=null;
  if(!job.partsPaid){
   const parts=serviceParts(job);
   const source=serviceShelf?.(s,r,parts)||{point:s.stock};
-  if(!go(s,r,source.point)){if(care){job.person=r.id;job.status='Collecting fodder';r.job=null;}r.action='collect';return true;}
+  if(!go(s,r,source.point)){
+   job.status=care?'Collecting fodder':'Collecting service supplies';
+   r.action='collect';return true;
+  }
   for(const [id,n]of Object.entries(parts)){
    changeMaterial(s,id,-n,undefined,care?'animal care':'maintenance',source);
   }
   if(!care&&!job.soil)u.used+=serviceCost(parts,materials);
-  if(care)job.status='Carrying fodder';
+  job.status=care?'Carrying fodder':'Carrying service supplies';
   job.partsPaid=true;
  }
- job.person=r.id;r.job=null;r.operation=null;r.action='service';
+ r.operation=null;r.action='service';
  const target=p?(workSpot?workSpot(s,r,p):{x:p.x-1,z:p.z}):carDoor(job.vehicle);
  if(!target){job.status="No accessible service position";r.action="idle";return false;}
  if(!go(s,r,target))return true;

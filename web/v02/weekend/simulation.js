@@ -2858,12 +2858,24 @@ function leisureSpot(s,r,p) {
       (other.downtime && Math.hypot(other.downtime.target.x-spot.x,other.downtime.target.z-spot.z)<.8)
     )) && route(s,r,spot));
 }
+function roomOnCrew(s, r, p) {
+  let hands=0, claimed=0;
+  for(const other of s.people){
+    if(other===r || other.job!==p.id)continue;
+    hands++;
+    // Reserve a load on the outward walk too. A loaded cart can have several.
+    claimed+=carriedLoads(other)||1;
+  }
+  if(hands>=crewLimit(PROJECTS[p.key]))return false;
+  const missing=requiredLoads(p)-p.delivered;
+  return missing<=0 || claimed<missing;
+}
 function availableProject(s, r) {
-  return s.projects.filter(p=>!p.removal && !p.pendingMaterials && p.work<PROJECTS[p.key].work)
-    .sort((a,b)=>Number(!!b.prioritized)-Number(!!a.prioritized)||workPreference(r,b.key)-workPreference(r,a.key)).find(
-    (p) =>
-      s.people.filter(other => other !== r && other.job === p.id).length < crewLimit(PROJECTS[p.key]) && workSpot(s, r, p),
-  );
+  const distance=p=>(p.x-r.x)**2+(p.z-r.z)**2;
+  return tendedProjects(s,PROJECTS).filter(p=>!p.removal && !p.pendingMaterials && p.work<PROJECTS[p.key].work)
+    .sort((a,b)=>Number(!!b.prioritized)-Number(!!a.prioritized) ||
+      workPreference(r,b.key)-workPreference(r,a.key) || distance(a)-distance(b))
+    .find(p=>roomOnCrew(s,r,p) && workSpot(s,r,p));
 }
 export function canFinish(s) {
   if (s.mode === "sandbox") return false;
@@ -3454,7 +3466,8 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
   const {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending} = pending;
   do {
       let p = r.job != null && s.projects.find(
-        (p) => !p.removal && p.id === r.job && !p.pendingMaterials && p.work < PROJECTS[p.key].work,
+        (p) => !p.removal && p.id === r.job && !p.pendingMaterials && p.work < PROJECTS[p.key].work &&
+          (r.cargo || roomOnCrew(s,r,p)),
       );
       if (!p) {
         r.job = null;
