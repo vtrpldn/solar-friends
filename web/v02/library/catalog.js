@@ -1189,7 +1189,7 @@ export function createConnectedAsset(id, connection) {
     model.getObjectByName("shared-inverter")?.removeFromParent();
   return model;
 }
-export function createAsset(id, variationSeed = null) {
+export function createAsset(id, variationSeed = null, production) {
   const def = ASSETS.find((a) => a.id === id);
   if (!def) throw new Error(`Unknown asset ${id}`);
   const baseSpecies = id.replace(/-variant-[12]$/, "");
@@ -1199,7 +1199,8 @@ export function createAsset(id, variationSeed = null) {
     return state / 4294967296;
   };
   const varies = variationSeed !== null && def.category === "Vegetation";
-  const g = RESIDENT_IDS.includes(id) ? createResident(id)
+  const g = production!==undefined && BRAZILIAN_FACILITIES[id] ? createBrazilianFacility(id,2,production)
+    : RESIDENT_IDS.includes(id) ? createResident(id)
     : varies && nativeTrees.includes(baseSpecies) ? tree(baseSpecies, Math.floor(random() * 3))
     : def.build();
   if (varies) {

@@ -49,6 +49,7 @@ import {
   queueProduction,
   queueWater, queueSanitation, say, requiredLoads,
 } from "./simulation.js";
+import {renderFarmWater} from './quintal-ui.js';
 import { LIQUIDS, liquidIndex, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
 import { illustrate } from "./ui-art.js";
 import { renderNeighbours, neighbourStats } from "./village-life-ui.js";
@@ -203,6 +204,12 @@ export function createManagement({
         detail.append(off);
       }
     }
+    if(view==='water' && n.kind==='calcadao'){
+      const controls=document.createElement('section');
+      controls.className='farm-readings';
+      renderFarmWater(controls,state().infrastructure,n.id,text=>{notify(text);refresh();render();});
+      detail.append(controls);
+    }
     el.append(detail);
     if (p) {
       const actions = document.createElement("div");
@@ -227,7 +234,7 @@ export function createManagement({
       el.append(actions);
     }
     // Tanks and crop sites can be topped up by hand; taps fed from them cannot.
-    if(view==='water' && n.capacity[0] && ['camp','well','water-storage','garden','greenhouse','orchard','grove'].includes(n.kind)) {
+    if(view==='water' && n.capacity[0] && ['camp','well','water-storage','garden','greenhouse','orchard','quintal','grove'].includes(n.kind)) {
       const actions=document.createElement('div');actions.className='node-actions';
       const waterJob=(state().operations||[]).find(o=>!o.done && o.water && o.site===n.id);
       const pending=!!waterJob,full=n.water[0]>=n.capacity[0];
@@ -276,7 +283,7 @@ export function createManagement({
     $("toggle-grid-power").setAttribute("aria-pressed", String(grid.enabled));
     const inventoryView = view === 'resources' || view === 'items' || view === 'food';
     $('inventory-heading').textContent = view === 'items' ? 'Our equipment' : view==='food'?'Our pantry':'In our stores';
-    $('production-heading').textContent = view === 'items' ? 'Craft items' : view==='food'?'Our kitchens':'Making things together';
+    $('production-heading').textContent = view === 'items' ? 'Craft items' : view==='food'?'Kitchens & food preservation':'Making things together';
     $('resource-search').placeholder = view === 'items' ? 'Find an item…' : 'Find a resource…';
     $('resource-search').setAttribute('aria-label', view === 'items' ? 'Find an item' : 'Find a resource');
     document.querySelector('label[for="purchase"]').textContent = view === 'items' ? 'Town store · items & equipment' : 'Town store · resources';
@@ -522,7 +529,7 @@ export function createManagement({
       $("production-sites").append(accountNote);
       const freshnessNote=document.createElement('p');freshnessNote.textContent=[foodStorageText(s),coolingText(s),foodSafeText(s)].filter(Boolean).join(' ');$("production-sites").append(freshnessNote);
       for (const p of s.projects) {
-        if(view==='food'&&!KITCHEN_KINDS.includes(PROJECTS[p.key].kind))continue;
+        if(view==='food'&&p.key!=='solar-dryer'&&!KITCHEN_KINDS.includes(PROJECTS[p.key].kind))continue;
         if(PROJECTS[p.key].kind==='wild-tree')continue;
         if(p.cultivation){
           if(view==='items'||p.work<PROJECTS[p.key].work)continue;
@@ -590,7 +597,7 @@ export function createManagement({
             ? "Growing before the next harvest"
             : "Ready for a job");
         if(op && op.phase!=='growing' && !s.people.some(r=>r.operation===op.id && !r.needTask && !r.tentPhase))status.textContent=`${op.status?.startsWith('Waiting')?op.status:'Waiting for an available resident'} · residents may be resting or doing higher-priority work`;
-        if(view==='food'&&!op)status.textContent=kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity},PROJECTS[p.key].kind).reason;
+        if(view==='food'&&p.key!=='solar-dryer'&&!op)status.textContent=kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity},PROJECTS[p.key].kind).reason;
         if (activity) status.textContent = activity.detail;
         else if(p.key==='fishing-pier')status.textContent=fishSummary(s);
         else if(gatheringStatus(s,p))status.textContent=gatheringStatus(s,p);

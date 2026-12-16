@@ -101,6 +101,9 @@ export function operationalStatus(project, node, activity) {
   return 'Ready to use';
 }
 export function buildingBenefit(def, processes, community) {
+  if (def.kind === 'quintal') return 'One cowpea packet starts a 70-day crop under fruit trees. Harvest up to 8 kg each of fruit and cowpeas.';
+  if (def.kind === 'calcadao') return 'The 200 m² apron collects rain for irrigation. Drinking water stays separate.';
+  if (def.kind === 'solar-dryer') return 'Secador solar · Residents load the trays and return when the batch is dry.';
   if (def.kind === 'seed-house') return 'Casa de sementes · Save part of the harvest for the next planting.';
   if (def.kind === 'carport') return 'Vehicle care: the cars parked beneath weather three times more slowly.';
   if (def.kind === 'home') return `Housing: ${def.beds || 2} resting places for residents.`;

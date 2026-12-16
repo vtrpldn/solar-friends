@@ -1,0 +1,19 @@
+html body #selection:has(#quintal-controls:not([hidden])) {width:340px}
+#selection:has(#quintal-controls:not([hidden])) :is(#priority,#building-service) {display:none}
+.farm-readings {clear:both;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+.farm-readings .farm-row {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.farm-readings small {font-size:11px;color:#615b41}
+.farm-readings .farm-choice {display:flex;gap:5px}
+#selection .farm-readings p,.network-node .farm-readings p {margin:5px 0 8px}
+.farm-readings progress {display:block;appearance:none;border:none;width:100%;height:9px;margin:7px 0}
+.farm-readings progress::-webkit-progress-bar {background:#e5d9ba;border-radius:6px}
+.farm-readings progress::-webkit-progress-value {background:#458493;border-radius:6px}
+#selection .farm-choice button,.network-node .farm-choice button {
+  flex:1 1 auto;min-height:31px;min-width:0;box-shadow:none;padding:6px 5px;margin:5px 0;
+  border:1px solid #cbb990;background:transparent;border-radius:8px;font-size:12px
+}
+#selection .farm-choice button[aria-pressed=true],.network-node .farm-choice button[aria-pressed=true] {
+  background:#516e45;color:#fffbe6;border-color:#516e45
+}
+#selection .farm-readings select {display:block;max-width:100%;width:100%;font-size:12px;padding:6px 4px;margin:3px 0}
+#selection .farm-readings[data-kind="solar-dryer"] {padding:8px 10px 2px;background:#f4e5b9;border-radius:9px}

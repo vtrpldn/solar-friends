@@ -6,6 +6,7 @@ import {createDesalinationKit,createTidalStation} from '../library/seashore.js';
 import {reachMetres,coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} from './coast-layout.js';
 import {renderShelves} from './storage-ui.js';
 import {ANIMAL_RATIONS,PASTURE_CAPACITY} from './animal-care.js';
+import {renderQuintal} from './quintal-ui.js';
 import {renderSeedHouse} from './seed-house-ui.js';
 import {renderLeisure} from './leisure-ui.js';
 import {renderHusbandry} from './husbandry-ui.js';
@@ -32,7 +33,7 @@ import {forecast,weatherText,HOUR} from './weather.js';
 import {environmentInfo} from './environment-info.js';
 import {createDiagnostics,copyDiagnostics} from './diagnostics.js';
 import {bedWorld,ensureCultivation} from './cultivation.js';
-import {cultivationSignature,createCultivationModel} from './cultivation-models.js';
+import {cultivationSignature,harvestSignature,createCultivationModel} from './cultivation-models.js';
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import {returnPickup,pickupFare,projectFreight} from './physical-trade.js';
@@ -461,9 +462,9 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar} = {}) {
+function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production} = {}) {
   const model=tidalStage!==null ? createTidalStation(tidalStage) :
-    createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed));
+    createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed), production);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
   paintVillageModel(model);
@@ -831,7 +832,8 @@ function syncBuildings() {
        entry.terrainRevision===terrainRevision)continue;
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
-    const farmSignature=cultivation&&cultivationSignature(p,s);
+    const harvest=fraction>=1&&(p.key==='quintal'||p.key==='solar-dryer');
+    const farmSignature=harvest?harvestSignature(p,s):cultivation&&cultivationSignature(p,s);
     let id = def.asset;
     if(GATHERING[p.key]&&(p.readyAt>s.time||(GATHERING[p.key].gatherLimit&&(p.extracted||0)>=GATHERING[p.key].gatherLimit)))id+='-gathered';
     if (p.key === "goat-pasture-empty" && p.stocked) id = "goat_pasture";
@@ -870,7 +872,7 @@ function syncBuildings() {
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
-        0, {desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade,
+        0, {desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
           tidalStage:isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null},
       );
       if (p.key === "road" && !finishedRoad) {
@@ -2144,8 +2146,9 @@ function renderUtilityUI() {
   const crew=fishingNow && s.people.find(r=>r.canoe?.site===p.id);
   $('follow-canoe').hidden=!crew;
   $('follow-canoe').textContent=crew && followingCanoe===crew.id?'Stop following':'Follow canoe';
-  $('production').disabled=fishingNow;
-  if(fishingNow)$('production').value=op.recipe;
+  const fixedJob=fishingNow||!!op&&['seed-house','solar-dryer'].includes(p.key);
+  $('production').disabled=fixedJob;
+  if(fixedJob)$('production').value=op.recipe;
   const activity = p && productionActivity(s, p, PROCESSES);
   $("production-progress").hidden = !activity;
   $("production-progress").value = activity?.progress || 0;
@@ -2847,6 +2850,7 @@ function renderSelection() {
   if (p) {
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
     const changed=text=>{message(text);persist();refreshUI();};
+    renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
     renderSeedHouse($('seed-house'),s,p,PROJECTS[p.key],changed);
     renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,screen=>management.open(screen));
     renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,changed);

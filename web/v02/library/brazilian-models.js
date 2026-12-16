@@ -176,7 +176,7 @@ function seedHouse(g, stage) {
   for (let i=0; i<6; i++) ball(g,.044,'tileDark',1.36+.14*Math.cos(i),1.18,1.9+.108*Math.sin(i),[1.4,.72,1],0);
 }
 
-function solarDryer(g, stage) {
+function solarDryer(g, stage, contents) {
   for (const side of sides) {
     const x = side*1.16;
     for (const [z,h] of [[-1.35,1.95],[-.64,1.95],[1.31,.61]]) {
@@ -209,9 +209,10 @@ function solarDryer(g, stage) {
       const z = -.065+.47*row;
       box(collector,1.03,.044,.846,'earth',x,.093,z);
       for (const edge of [-.49,.49]) box(collector,.045,.093,.86,'timberLight',x+edge,.14,z);
+      if (contents==='empty') continue;
       for (let i=-1; i<=1; i++) for (let j=-1; j<=1; j++) {
         const px = x+i*.297, pz = z+j*.263+.02*Math.sin(i+j);
-        const pigment = side===1 ? (row===1?'guava':'straw') : (row===1?'ochre':'bean');
+        const pigment = contents==='dry_corn' ? ((i+j)%2?'ochre':'straw') : side===1 ? (row===1?'guava':'straw') : (row===1?'ochre':'bean');
         dye(cylinder(collector,.111,.118,.036,'shirt',px,.142,pz,8),pigment);
         if (row===1) dye(cylinder(collector,.045,.045,.012,'shirt',px,.164,pz,6),'straw');
       }
@@ -303,7 +304,7 @@ function banana(g, x, z, h) {
   }
   dye(ball(g,.11,'tile',x+.42,h-1.16,z+.48,[1,1.89,1],0),'bean');
 }
-function quintal(g, stage) {
+function quintal(g, stage, growth=4) {
   // An open fence, a winding footpath and four staggered mulched beds.
   for (let i=0; i<14; i++) {
     const x = i<=8 ? -4.45+i*1.11 : -4.45;
@@ -327,17 +328,19 @@ function quintal(g, stage) {
     if (!stage) continue;
     dye(box(bed,length-.06,.058,1.13,'earth',0,.186,0),'straw');
     for (const edge of [-1,1]) box(bed,length,.108,.1,'timberLight',0,.169,edge*.57);
-    if (stage===1) continue;
+    if (stage===1 || !growth) continue;
+    const shoots=part(bed,0,.205,0);
+    shoots.scale.setScalar(.25+.1875*growth);
     for (let i=-2; i<=2; i++) {
-      const dx = i*length/5;
-      const h = .624+.136*Math.cos(i*z);
+      const dx = i*length/5/shoots.scale.x;
+      const h = .419+.136*Math.cos(i*z);
       for (const sign of sides) {
-        const dz = sign*.253;
-        beam(bed,[dx,.205,dz],[dx+.03,h,dz],.033,'leafDark');
+        const dz = sign*.253/shoots.scale.z;
+        beam(shoots,[dx,0,dz],[dx+.03,h,dz],.033,'leafDark');
         for (let j=0; j<4; j++) {
-          leaf(bed,dx,h-.2+j*.058,dz,j*2.4+z+i*sign,.416,.19,.184,.046,(j+i)%3?'moss':'jungle');
+          leaf(shoots,dx,h-.2+j*.058,dz,j*2.4+z+i*sign,.416,.19,.184,.046,(j+i)%3?'moss':'jungle');
         }
-        if (i%2) beam(bed,[dx,h,dz],[dx+.167,h-.2,dz+.036],.056,'shirt');
+        if (growth===4 && i%2) beam(shoots,[dx,h,dz],[dx+.167,h-.2,dz+.036],.056,'shirt');
       }
     }
   }
@@ -368,9 +371,9 @@ function quintal(g, stage) {
   box(g,.21,.11,.368,'glass',1.77,.074,4.625).rotation.y = .43;
 }
 
-export function createBrazilianFacility(id, stage=2) {
+export function createBrazilianFacility(id, stage=2, production) {
   const g = new THREE.Group();
   const draw = {calcadao, 'seed-house': seedHouse, 'solar-dryer': solarDryer, quintal}[id];
-  draw(g, stage);
+  draw(g, stage, production);
   return g;
 }
