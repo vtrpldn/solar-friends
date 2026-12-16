@@ -166,7 +166,7 @@ export const FUNCTIONAL_PROGRAM = {
     "capacity": {
       "goats": 2
     },
-    "requirements": "9m\u00b2 shelter plus outdoor pen, water/feed trough and gate; supplied feed or separately modeled grazing remains necessary."
+    "requirements": "9m\u00b2 shelter plus outdoor pen, water/feed trough and gate; grazing can replace 1 kg of a 3 kg ration after regrowth."
   },
   "apiary": {
     "site": [
@@ -395,7 +395,7 @@ export const FUNCTIONAL_PROGRAM = {
     ],
     "targetUsableArea": null,
     "capacity": {
-      "hens": 6
+      "hens": 3
     },
     "requirements": "4m\u00b2 coop with perches and nest boxes, separate run, feed/water and human cleaning access."
   },
@@ -487,7 +487,7 @@ export const FUNCTIONAL_PROGRAM = {
     "capacity": {
       "goats": 2
     },
-    "requirements": "9m\u00b2 shelter plus outdoor pen, water/feed trough and gate; supplied feed or separately modeled grazing remains necessary."
+    "requirements": "9m\u00b2 shelter plus outdoor pen, water/feed trough and gate; grazing can replace 1 kg of a 3 kg ration after regrowth."
   },
   "supply-0": {
     "site": [
@@ -803,9 +803,9 @@ export const FUNCTIONAL_DESCRIPTIONS = {
   coffee: 'About forty coffee shrubs in four rows under two shade trees, with a raised bed for drying the harvest.',
   garden: 'Four growing beds with central and end aisles. 19.2 square metres are planted.',
   greenhouse: 'Walk-in greenhouse with two long growing beds, a central aisle and access at both ends. 19.2 square metres are planted.',
-  goat_pasture: 'Shelter and exercise pen for two goats, with a feeding trough and water. Grazing land is separate.',
-  'goat-pasture-empty': 'Empty goat shelter and exercise pen, ready for two goats. Grazing land is separate.',
-  coop: 'Six-hen coop with perches, nesting boxes, feed, water and an enclosed outdoor run.',
+  goat_pasture: 'Shelter and pasture for two goats. With enough grass, grazing replaces 1 kg of the daily 3 kg feed ration.',
+  'goat-pasture-empty': 'Shelter and pasture ready for two goats. Grazing can supplement stored feed.',
+  coop: 'Three-hen coop with perches, nesting boxes, feed, water and an enclosed outdoor run.',
   apiary: 'Three raised stingless-bee hive boxes with space to inspect each colony.',
   solar_farm: 'Six ground-mounted solar panels in two rows, with space for maintenance.',
   banana_treatment: 'A 24-square-metre treatment bed with banana planting and separate inlet and outlet.',

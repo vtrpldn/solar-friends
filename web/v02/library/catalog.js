@@ -1419,9 +1419,9 @@ export function compactModel(root) {
   // freeze it, while turning the unbatched rim costs a draw per spoke.
   const wheel = root.name === "hydro" && root.getObjectByName("waterwheel");
   if (wheel) wheel.removeFromParent();
-  // Keep articulated animals separate from static material batches.
+  // Keep articulated animals and their changing feed, water and pasture separate.
   const animals=[];
-  root.traverse(o=>{if(o!==root && o.animalRig)animals.push(o);});
+  root.traverse(o=>{if(o!==root && (o.animalRig || o.penRig))animals.push(o);});
   for(const animal of animals){root.attach(animal);root.remove(animal);}
   if(root.animalRig)return root;
   root.updateMatrixWorld(true);

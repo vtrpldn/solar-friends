@@ -1,3 +1,4 @@
+import {stockPen} from './animal-pen.js';
 import {greenhouseShell} from './greenhouse-model.js';
 import {chickenCoop} from './chicken-coop.js';
 import {shelterRafters} from './construction.js';
@@ -312,9 +313,7 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     if(stage<2)return g;
     box(home,3,1.6,.12,'timberLight',0,.8,-1.5);
     box(home,.12,1.6,3,'timberLight',-1.5,.8,0);
-    if(id==='goat_pasture')for(const x of [-1.2,1.2])placed(g,goat(),x,1);
-    box(g,1.4,.3,.45,'timberLight',w/2-1,.15,-1);
-    box(g,1.2,.03,.3,'glass',w/2-1,.32,-1);
+    stockPen(g,id==='goat_pasture'?[goat(),goat()]:[],true);
     g.userData.shelterArea=9;
     g.userData.outdoorPenArea=w*d-9;
   }else if(id==='apiary'){

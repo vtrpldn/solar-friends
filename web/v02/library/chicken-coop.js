@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {box,beam,cylinder} from '../workshop/models.js';
+import {stockPen} from './animal-pen.js';
+import {box,beam} from '../workshop/models.js';
 import {gableRoof} from './roof-forms.js';
 
 // All stages share these anchors: the house occupies the rear-left of its run.
@@ -74,10 +75,6 @@ export function chickenCoop(chicken,stage=2){
  box(nests,.48,.45,1.2,'timberLight',0,.95,0);
  const lid=box(nests,.62,.07,1.35,'timber',0,1.23,0);lid.rotation.z=-.18;
  for(const z of [-.45,.3])beam(home,[-.8,.85,z],[.8,.85,z],.055,'timber');
- const feed=part(g,'feed-station',1.7,-1);
- cylinder(feed,.22,.3,.42,'teal',0,.27,0,8);cylinder(feed,.38,.38,.07,'tile',0,.07,0,10);
- const water=part(g,'water-station',2.5,.2);
- cylinder(water,.25,.3,.38,'stone',0,.27,0,10);cylinder(water,.4,.4,.08,'teal',0,.08,0,10);
- for(const [i,x,z]of [[0,-.5,.6],[1,1.2,1.5],[2,.4,2.3]]){const bird=chicken(i);bird.position.set(x,0,z);g.add(bird);}
+ stockPen(g,[0,1,2].map(i=>chicken(i)),false);
  return g;
 }
