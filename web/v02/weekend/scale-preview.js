@@ -1,5 +1,7 @@
+import {COMMUNITY} from '../library/community-defs.js';
+import {reserveLeisure} from './leisure.js';
 import {HOME_DESIGNS} from '../library/home-designs.js';
-import { createWeekend, chooseCamp, createSandbox, plan, placementError, PROJECTS, requiredLoads } from './simulation.js';
+import { createWeekend, chooseCamp, createSandbox, plan, placementError, PROJECTS, requiredLoads, route } from './simulation.js';
 import { isBuildOption } from './build-categories.js';
 import { foundationPad } from './elevation.js';
 import { CROPS, ensureCultivation, finishFarmJob, farmJobSpec } from './cultivation.js';
@@ -39,6 +41,43 @@ export function createScalePreview(validate = false, collection = 'village', bio
     }
     // Demonstration paths are already built, like the surrounding buildings.
     s.projects.at(-1).work=PROJECTS[key].work;
+  }
+  if(collection==='leisure'){
+    s.time=752;
+    weatherStep(s);
+    const venues=['music-gazebo','domino-pavilion','painting-garden','dance-courtyard'];
+    place('streetlight',40,12);
+    for(const [i,key] of venues.entries())place(key,37+5*(i%2),10+5*Math.floor(i/2));
+    for(let x=36;x<=45;x++)place('road',x,14);
+    for(let z=9;z<=18;z++)if(z!==14)place('road',41,z);
+    place('streetlight',45,15);
+    place('garden-bench',36,12);
+    place('garden-bench',45,18);
+    for(const p of s.projects)if(p.key==='road')p.roadFinish=p.z===14?'flagstone':'brick';
+    for(const [tree,x,z] of [
+      ['ipe_rosa',35,12],['jucara',34,11],['quaresmeira',35,16],
+      ['ipe_amarelo',40,8],['jucara',42,8],['ipe_rosa',47,14],
+      ['quaresmeira',47,17],['ipe_amarelo',42,19],['jucara',42,20],
+    ])s.projects.push({id:s.nextId++,key:'wild-'+tree,x,z,natural:true,work:1,delivered:0});
+    autoConnectUtilities(s,PROJECTS);
+    // Open mid-visit. All five positions come from the same reservations as
+    // ordinary free time. After these breaks the scheduler takes over.
+    for(const [i,r] of s.people.entries()){
+      const key=venues[[2,1,0,3,1][i]],p=s.projects.find(p=>p.key===key);
+      const def=COMMUNITY[key],activity=def.leisure;
+      // Approach the stage from the central paths rather than the far camp.
+      r.x=41;r.z=14;
+      const visit=reserveLeisure(s,r,p,(a,b)=>route(s,a,b));
+      if(!visit)throw Error('No place at '+key);
+      const elapsed=6+i*3;
+      Object.assign(r,visit.target,{action:'relax',energy:94,walk:[],target:null,
+        idleGoal:visit.target,leisureKind:key,leisureRecent:['site:'+p.id],
+        downtime:{...visit,kind:activity.animation,key:'site:'+p.id,sheltered:def.sheltered,
+          created:s.time-elapsed,elapsed,duration:activity.duration,arrived:true}});
+      for(const k of Object.keys(r.needs))r.needs[k]=88;
+    }
+    s.log=['An afternoon off · Select a venue to invite friends. This preview never autosaves.'];
+    return s;
   }
   if (workingFarm) {
     // Finite supplies and normal village scheduling, isolated from the player's saves.

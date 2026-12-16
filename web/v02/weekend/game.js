@@ -6,6 +6,7 @@ import {createDesalinationKit,createTidalStation} from '../library/seashore.js';
 import {reachMetres,coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} from './coast-layout.js';
 import {renderShelves} from './storage-ui.js';
 import {ANIMAL_RATIONS,PASTURE_CAPACITY} from './animal-care.js';
+import {renderLeisure} from './leisure-ui.js';
 import {renderHusbandry} from './husbandry-ui.js';
 import {receivingStock} from './stores.js';
 import { brl } from "./money.js";
@@ -1036,6 +1037,11 @@ function focus(c) {
   controls.update();
 }
 focus(natureFocus ? previewLook || natureFocus[naturePreviewFocus] || natureFocus.deposits : truckPreview ? s.stock : scalePreview ? (previewLook||(previewCollection==="farm"?{x:53,z:54}:query.get("scale-preview")==="new-homes"?{x:62,z:53}:query.get("scale-preview")==="homes"?{x:63,z:52}:{x:56,z:57})) : s.arrivalAnimating ? s.stock : campLocation(s));
+if(previewCollection==='leisure'){
+  focus(previewLook||{x:41,z:14});
+  camera.zoom=Math.min(1.93,1.75*innerWidth/innerHeight);
+  camera.updateProjectionMatrix();
+}
 if (previewCollection==='homestead'){
   focus(previewLook||{x:42,z:15});
   camera.zoom=1.03;
@@ -2834,7 +2840,9 @@ function renderSelection() {
   $("selection").hidden = !p || s.stage === "evening";
   if (p) {
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
-    renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,text=>{message(text);persist();refreshUI();});
+    const changed=text=>{message(text);persist();refreshUI();};
+    renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,screen=>management.open(screen));
+    renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,changed);
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
     if (!$("road-edit").hidden) {
@@ -3250,6 +3258,8 @@ function animateResidents(dt, visual, arrivalTime) {
     }
     const leisureFacing=downtimeMotion(r)?r.downtime.facing:r.needTask?.elapsed>0&&!r.walk.length?r.needTask.facing:null;
     if(leisureFacing)desiredYaw=Math.atan2(leisureFacing.x-r.x,leisureFacing.z-r.z);
+    const initialVisit=paused && !g.rig.motion && leisureFacing;
+    if(initialVisit)g.rotation.y=desiredYaw;
     const facing=r.handling?.facing;
     if(facing)desiredYaw=Math.atan2(facing.x-r.x,facing.z-r.z);
     const turn = Math.atan2(
@@ -3373,11 +3383,15 @@ function animateResidents(dt, visual, arrivalTime) {
                 : ["look", "stretch", "chat", "breathe"].includes(r.action)
                   ? r.action
                   : "idle";
+    // Partners share the beat. Opposite domino players take turns six
+    // seconds per round, and a second drum answers a fraction later.
+    const slot=visit?.slot??r.downtime?.slot??0;
+    const phase=motion==='dance'?0:motion==='dominoes'?slot*3:motion==='drum'?slot*.15:i*.7;
     animateResident(
       g.rig,
       motion,
-      handoff ? (visual.time-handoff.start)/1.15 : (r.walk.length ? g.userData.walkTime || 0 : visual.time) + i * 0.7,
-      paused ? 0 : dt * speed,
+      handoff ? (visual.time-handoff.start)/1.15 : (r.walk.length ? g.userData.walkTime || 0 : visual.time) + phase,
+      initialVisit ? .45 : paused ? 0 : dt * speed,
     );
   }
 }

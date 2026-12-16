@@ -100,6 +100,12 @@ Verify changes with `npm run check:quick` while iterating and `npm run check:cha
 
 Resident behavior checks: `node scripts/verify-v02-resident-agency.mjs`. Desktop profile checks: `node scripts/verify-v02-resident-agency-browser.mjs` (optionally set `SOLAR_EVIDENCE_DIR` for screenshots). Both also run in CI.
 
+Try [An afternoon off](/v2/?scale-preview=leisure) for a paused, unsaved preview of the four new **Community & leisure** venues. The painting garden has two easels. The domino pavilion seats two, the music gazebo fits two drummers, and the forró courtyard has room for two dancing pairs. Residents reserve a place when they set out, practise alone or pair up when a friend arrives. Time together improves their social needs, builds friendship and leaves a shared memory. Rain interrupts outdoor breaks. The two roofed venues stay open.
+
+Select a venue to see visitors and use **Invite friends**. For one game hour, friends prefer this venue when choosing their next break. Work and urgent needs still take priority. Ordinary visits replan on reload, while the invitation and any festa booking persist. Choose **Plan a festa** at the gazebo or courtyard to open **Neighbours** with the venue selected. Residents perform and neighbours dance. The gazebo keeps full guest attendance in rain.
+
+Run `node scripts/verify-v02-leisure.mjs` for navigation, capacity, social benefits and events. Run `node scripts/verify-v02-leisure-poses.mjs` for gestures and prop contact.
+
 Downtime and seated-pose checks: `node scripts/verify-v02-downtime.mjs`.
 
 ## Physical economy

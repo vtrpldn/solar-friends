@@ -24,6 +24,7 @@ export const DEV_TOOL_GROUPS = [
       ["Scale · new homes", "./?scale-preview=new-homes", "Library home designs"],
       ["Scale · sites", "./?scale-preview=sites", "Shared sites and facilities"],
       ["Scale · camp", "./?scale-preview=camp", "Camp essentials around the table"],
+      ["An afternoon off", "./?scale-preview=leisure", "Painting, hand drums, dominoes and forró in four village venues"],
       ["Working farm", "./?scale-preview=homestead", "Manage crops, grazing, animal care and compost with finite supplies"],
       ["Farm look", "./?scale-preview=farm", "Every bed state, a garden and a greenhouse"],
       ["Frame timings", "./?downtime-preview&performance", "Downtime scene with a performance readout"],
