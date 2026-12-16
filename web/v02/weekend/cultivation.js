@@ -99,17 +99,20 @@ export function cultivationStep(s,dt,useWater,defs){
   const farm=ensureCultivation(s,p);if(!farm)continue;
   // Bounded steps make evaporation and decomposition stable across fast-forward.
   for(let remaining=dt;remaining>1e-8;){const step=Math.min(remaining,GAME_DAY/24),days=step/GAME_DAY;remaining-=step;
+   // All beds here experience the same weather in this time slice.
+   const decayRate=1-Math.exp(-days/60),amendRate=1-Math.exp(-days/30);
+   const heat=Math.max(.7,Math.min(1.6,1+.05*((s.weather?.temperatureC??22)-22)));
+   const rainRate=rainfallRate(s),season=growthRate(s,'vegetables');
    for(const b of farm.beds){
     const area=b.w*b.d;
-    const decay=b.residueKg*(1-Math.exp(-days/60)),amend=b.amendmentKg*(1-Math.exp(-days/30));
+    const decay=b.residueKg*decayRate,amend=b.amendmentKg*amendRate;
     b.residueKg-=decay;b.amendmentKg-=amend;b.decomposed+=decay+amend;
     b.soilOrganicKg+=(decay+amend)*.2;b.decomposedGasKg+=(decay+amend)*.8;b.organic=Math.min(1,b.soilOrganicKg/(area*2));b.fertility=Math.min(1,b.fertility+(decay+amend)/(area*8));b.cover=Math.min(1,b.residueKg/(area*.5));
     if(s.mode==='sandbox')continue;
     const growing=b.stage==='growing',standing=growing||b.stage==='harvestable',crop=CROPS[b.crop],capacity=area*16;
     // Hot air dries soil faster: about 5% more water per degree above 22 °C.
-    const heat=Math.max(.7,Math.min(1.6,1+.05*((s.weather?.temperatureC??22)-22)));
     const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days;
-    const rain=p.key!=='greenhouse'?area*rainfallRate(s)*24*days:0;
+    const rain=p.key!=='greenhouse'?area*rainRate*24*days:0;
     const refill=Math.max(0,demand-rain)+area*2*days;
     const irrigate=standing&&!harvestExpired(b,s.time)&&b.irrigation&&s.infrastructure?.nodes[p.id]?.enabled!==false&&b.moisture<.75&&rain<demand&&useWater(s,p.id,refill,true)?refill:0;
     b.irrigated+=irrigate;b.rainLiters+=rain;
@@ -123,7 +126,7 @@ export function cultivationStep(s,dt,useWater,defs){
     b.elapsed+=step;b.stress+=step*(1-condition);
     if(!growing)continue;
     const before=b.growth;
-    b.growth=Math.min(1,b.growth+days/crop.days*condition*(p.key==='greenhouse'?1:Math.max(crop.season||0,growthRate(s,'vegetables'))));
+    b.growth=Math.min(1,b.growth+days/crop.days*condition*(p.key==='greenhouse'?1:Math.max(crop.season||0,season)));
     const biomass=(b.growth-before)*potentialBiomass(b);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
     if(b.growth>=1){b.stage='harvestable';b.ripeAt=s.time;}
    }

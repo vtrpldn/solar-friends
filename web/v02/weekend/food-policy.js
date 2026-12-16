@@ -1,3 +1,4 @@
+import {tendedProjects} from './wild-land.js';
 import {ensureFoodStorage,FOOD_SERVINGS} from './food-storage.js';
 import {productionStock} from './food-planning.js';
 
@@ -5,6 +6,21 @@ export function foodPolicy(s){return s.foodPolicy??={version:1,automatic:true,fr
 export function validFoodPolicy(s){
  const p=s.foodPolicy;
  return p===undefined||!!(p&&p.version===1&&typeof p.automatic==='boolean'&&['freshDays','provisionDays'].every(k=>Number.isFinite(p[k])&&p[k]>=0&&p[k]<=7)&&['expiry','meals','ingredients'].includes(p.coolingPriority));
+}
+// Scraps go to the outdoor heap. The inputs of earlier jobs have already
+// left the shelves, whereas the candidate recipe has yet to reserve its batch.
+function shelfUnits(items){
+ let units=0;
+ for(const [id,n] of Object.entries(items))if(id!=='scraps')units+=n;
+ return units;
+}
+function pendingUnits(s,recipes){
+ let units=0;
+ for(const o of s.operations||[]){
+  if(o.done||o.water)continue;
+  units+=shelfUnits(o.haulRemaining||o.returnItems||o.harvestOutput||(!o.farm&&recipes[o.recipe]?.output)||{});
+ }
+ return units;
 }
 // A camp kitchen plans like a kitchen, from its own shorter list of recipes.
 export const KITCHEN_KINDS=['kitchen','camp-kitchen'];
@@ -16,15 +32,18 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  if(p.repeat)return {reason:'Following the manual repeating recipe.'};
  if(s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water))return {reason:'Kitchen has a job in progress.'};
  const storage=ensureFoodStorage(s),daily=s.people.length*3;
+ let space;
  let reason='Fresh meals and provisions meet their targets.';
  for(const preserved of [false,true]){
   const target=Math.ceil(daily*(preserved?policy.provisionDays:policy.freshDays));
   const candidates=Object.entries(recipes).filter(([,r])=>r.kind===kind&&r.output.meals&&!!r.preservedDays?.meals===preserved);
+  if(!candidates.length)continue;
+  // All recipes in this group draw from the same fresh or preserved target.
+  const stocked=productionStock(s,candidates[0][1],recipes);
+  if(stocked>=target)continue;
   const expiry=r=>Math.min(...Object.keys(r.input).map(id=>storage.lots[id]?.[0]?.expires??Infinity));
   candidates.sort((a,b)=>expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
   for(const [id,r]of candidates){
-   const stocked=productionStock(s,r,recipes);
-   if(stocked>=target)continue;
    if(stocked+r.output.meals>target){reason='Waiting for room within the meal target for a whole batch.';continue;}
    const blocked=api.blocker(s,p.id,id);if(blocked){reason=blocked;continue;}
    const edibleAfter=Object.entries(FOOD_SERVINGS).reduce((n,[key,size])=>n+Math.floor(Math.max(0,(s.materials[key]||0)-(r.input[key]||0))/size),0);
@@ -33,8 +52,8 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
    if(Object.entries(r.input).some(([key,n])=>{let left=n;for(const lot of storage.lots[key]||[]){const used=Math.min(left,lot.n);if(used>0&&lot.expires<=s.time+r.work)return true;left-=used;}return false;})){
     reason='Ingredients expire too soon to finish this batch.';continue;
    }
-   const pending=(s.operations||[]).filter(o=>!o.done&&!o.water).reduce((n,o)=>n+Object.values(o.haulRemaining||o.returnItems||o.harvestOutput||(o.farm?{}:recipes[o.recipe]?.output)||{}).reduce((a,b)=>a+b,0),0);
-   if(api.stored(s)+pending+Object.values(r.output).reduce((a,b)=>a+b,0)>api.capacity(s)){reason='Make storage space for the finished batch.';continue;}
+   space??=api.capacity(s)-api.stored(s)-pendingUnits(s,recipes);
+   if(shelfUnits(r.output)-shelfUnits(r.input)>space){reason='Make storage space for the finished batch.';continue;}
    return {recipe:id,reason:`Next: ${r.name}`};
   }
  }
@@ -42,7 +61,7 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
 }
 export function manageKitchens(s,defs,recipes,api){
  if(s.mode==='sandbox'||!foodPolicy(s).automatic)return;
- for(const p of s.projects){
+ for(const p of tendedProjects(s,defs)){
   if(!KITCHEN_KINDS.includes(defs[p.key]?.kind)||p.work<defs[p.key].work||p.removal)continue;
   const plan=kitchenPlan(s,p,recipes,api,defs[p.key].kind);
   if(plan.recipe)p.productionStatus=api.queue(s,p.id,plan.recipe);

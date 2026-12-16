@@ -20,16 +20,18 @@ export const CAMP_BUILDINGS = {
 
 // Authored estimates, not food-safety guidance.
 export const FOOD_SAFE = {litres: 60, agingRate: 2 / 3};
-export function foodSafeStatus(s) {
-  const safes = (s.infrastructure?.nodes ? nodeIndex(s.infrastructure).live : []).filter(n => n.kind === 'food-safe' && n.enabled !== false);
-  return {installed: safes.length, capacity: safes.length * FOOD_SAFE.litres};
+export function foodSafeStatus(s, nodes) {
+  nodes ??= s.infrastructure?.nodes ? nodeIndex(s.infrastructure).live : [];
+  let installed = 0;
+  for (const n of nodes) if (n.kind === 'food-safe' && n.enabled !== false) installed++;
+  return {installed, capacity: installed * FOOD_SAFE.litres};
 }
 // Runs after cooling: the safe takes the soonest-expiring food the cold store
 // did not. A batch that only partly fits gains in proportion, so batches are
 // never split and saves do not grow.
-export function shadeStoredFood(s, dt) {
+export function shadeStoredFood(s, dt, nodes) {
   if (s.mode === 'sandbox') return;
-  let left = foodSafeStatus(s).capacity;
+  let left = foodSafeStatus(s, nodes).capacity;
   if (!left) return;
   const f = ensureFoodStorage(s), candidates = [];
   for (const id of Object.keys(FOOD_DAYS)) for (const lot of f.lots[id])

@@ -2,17 +2,27 @@ import {nodeIndex} from './wild-land.js';
 import {materialMeasure} from './material-measures.js';
 import {ensureFoodStorage,FOOD_DAYS} from './food-storage.js';
 export const COLD_STORAGE={litres:80,kw:.08,agingRate:.25};
+const ids=Object.keys(FOOD_DAYS);
+const powered=n=>n.coldStorage&&n.enabled&&n.coolingEnabled!==false&&n.power>.99;
 export function coolingStatus(s){
  const nodes=(s.infrastructure?.nodes?nodeIndex(s.infrastructure).live:[]).filter(n=>n.coldStorage);
- const powered=nodes.filter(n=>n.enabled&&n.coolingEnabled!==false&&n.power>.99);
+ const count=nodes.filter(powered).length;
  const occupied=Object.entries(s.foodStorage?.lots||{}).reduce((n,[id,lots])=>n+lots.filter(l=>l.chilled).reduce((a,l)=>a+l.n*materialMeasure(id).m3*1000,0),0);
- return {installed:nodes.length,powered:powered.length,capacity:powered.length*COLD_STORAGE.litres,occupied};
+ return {installed:nodes.length,powered:count,capacity:count*COLD_STORAGE.litres,occupied};
 }
-export function coolStoredFood(s,dt){
+export function coolStoredFood(s,dt,nodes){
  if(s.mode==='sandbox')return;
- const f=ensureFoodStorage(s),{capacity}=coolingStatus(s);let left=capacity;
+ // The UI needs total occupied litres. Allocation only needs powered capacity.
+ nodes??=s.infrastructure?.nodes?nodeIndex(s.infrastructure).live:[];
+ let left=0;
+ for(const n of nodes)if(powered(n))left+=COLD_STORAGE.litres;
+ const f=ensureFoodStorage(s);
+ if(!left){
+  for(const id of ids)for(const lot of f.lots[id])lot.chilled=false;
+  return;
+ }
  const candidates=[];
- for(const id of Object.keys(FOOD_DAYS))for(const lot of f.lots[id]){
+ for(const id of ids)for(const lot of f.lots[id]){
   if(!lot.preserved&&lot.expires>s.time-dt)candidates.push({id,lot});else lot.chilled=false;
  }
  const priority=s.foodPolicy?.coolingPriority||'expiry';
@@ -26,6 +36,6 @@ export function coolStoredFood(s,dt){
   if(lot.chilled)lot.expires+=dt*(1-COLD_STORAGE.agingRate);
  }
  // Cooling changes deadlines; consumption must still choose earliest expiry.
- for(const id of Object.keys(FOOD_DAYS))f.lots[id].sort((a,b)=>a.expires-b.expires);
+ for(const id of ids)if(f.lots[id].length>1)f.lots[id].sort((a,b)=>a.expires-b.expires);
 }
 export function coolingText(s){const c=coolingStatus(s);return `${c.powered}/${c.installed} cold stores powered · ${c.occupied.toFixed(1)} / ${c.capacity} L occupied / powered capacity (${c.installed*COLD_STORAGE.litres} L installed). Chilled food ages at one-quarter speed. Dried provisions do not use cooling space. Unpowered or excess stock ages normally.`;}

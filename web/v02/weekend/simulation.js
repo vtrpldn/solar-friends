@@ -318,7 +318,7 @@ export function sellFoodSurplus(s) {
   const moreComing=s.operations?.some(o=>!o.done&&o.farm?.action==='harvest')&&soonest>s.time+3200;
   // A dedicated trip should clearly pay for its fuel; with under a day left,
   // covering the fuel is enough.
-  const value=waiting.reduce((n,o)=>n+o.cents,0),fuel=transportCost(s)*100;
+  const value=waiting.reduce((n,o)=>n+o.cents,0),fuel=transportCost({worldSettings:s.worldSettings,deliveryOnly:false})*100;
   const worthTrip=!moreComing&&value>=fuel*(soonest>s.time+3200?3:1);
   for(const o of waiting){if(worthTrip)delete o.holdForPickup;else o.holdForPickup=true;}
 }
@@ -1016,7 +1016,8 @@ function operationalWork(s, r, i, dt, waterOnly = false, group = null) {
     r.action = "blocked";
     return true;
   }
-  const output = Object.values(recipe.output).reduce((a, b) => a + b, 0);
+  // Scraps go directly to the outdoor heap, including at a full kitchen.
+  const output = Object.entries(recipe.output).reduce((n,[id,q])=>id==='scraps'?n:n+q,0);
   const expectedOutput = s.mode!=="sandbox" && ["eggs","milk"].includes(op.recipe) ? Math.min(output,animalAvailable(p)) : output;
   if (storedMaterials(s) + expectedOutput > storageCapacity(s)) {
     op.status = "Storage full";
@@ -1908,7 +1909,7 @@ function inboundStock(s){return [...activeTrips(s),s.delivery].filter(t=>t&&!t.s
 export function supplyRun(s,material="wood",project=null,saleOnly=false){
  const hour=((540+s.time*.45)/60)%24;
  if(hour<7||hour>=18)return false;
- if(s.deliveryOnly&&!saleOnly)return orderDelivery(s,material,project,MATERIALS,storedMaterials(s),storageCapacity(s));
+ if(s.deliveryOnly&&!saleOnly)return orderDelivery(s,material,project,MATERIALS,storedMaterials(s)+inboundStock(s),storageCapacity(s));
  // A car already taking sales to town can bring supplies home for the same fare.
  if(!project&&!saleOnly){
   const trip=returnPickup(s);
@@ -2183,7 +2184,7 @@ export function route(s,from,to,reachOnly=false){
   const previous=activeNavigation;
   // A tick already checked the map. Construction, felling and removal
   // invalidate it immediately when they change the walkable geometry.
-  if(previous?.state!==s)activeNavigation=prepareNavigation(s);
+  if(previous?.state!==s || previous.projects.length!==s.projects.length)activeNavigation=prepareNavigation(s);
   try{
     const cache=activeNavigation.routes,key=`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
     if(cache.has(key)){const result=cache.get(key);return result?.map(p=>({...p}))??null;}
@@ -2737,7 +2738,7 @@ export function tick(s,dt,slowDt=dt){
 }
 function tickWithNavigation(s,dt,slowDt){
   if(!fastNavigationStates.has(s))return tickUncached(s,dt,slowDt);
-  const previous=activeNavigation;activeNavigation=prepareNavigation(s);
+  const previous=activeNavigation;
   try{return tickUncached(s,dt,slowDt);}finally{activeNavigation=previous;}
 }
 function tickUncached(s, dt, slowDt) {
@@ -2784,6 +2785,8 @@ const TICK_STEPS = [
 // Lazily created land and finances; sandbox supplies are topped up every tick.
 function worldStep(s, ctx) {
   ensureNaturalLand(s,PROJECTS);
+  // The first tick may have just populated the land with trees and deposits.
+  if(fastNavigationStates.has(s))activeNavigation=prepareNavigation(s);
   ensureFinances(s);
   if (s.mode === "sandbox") sandboxSupplies(s);
 }

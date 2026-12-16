@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {village,advanceUntil} from './fixtures.mjs';
+import {MATERIALS,PROCESSES,productionBlocker,queueProduction,storageCapacity,storedMaterials} from '../web/v02/weekend/simulation.js';
+import {foodPolicy,kitchenPlan} from '../web/v02/weekend/food-policy.js';
+import {foodPortions,foodReserve,foodStorageStep} from '../web/v02/weekend/food-storage.js';
+import {pantryForecast} from '../web/v02/weekend/food-planning.js';
+
+// A hand-carried half serving changes what can be eaten immediately,
+// but a local delivery does not change the number of portions the village owns.
+const {s:eggs}=village({zero:true,food:{eggs:2}});
+eggs.people[0].stockRun={picked:true,id:'eggs',n:2,lots:[{n:2,expires:100}]};
+assert.equal(foodPortions(eggs),0);
+assert.equal(foodReserve(eggs),1);
+assert.equal(pantryForecast(eggs).served,1);
+eggs.time=100;
+foodStorageStep(eggs,PROCESSES,MATERIALS);
+assert.equal(foodReserve(eggs),0);
+
+// A mixed-age purchase can lose more than one lot before it gets home.
+const {s:truck}=village({zero:true});
+truck.delivery={material:'food',foodLots:[{n:2,expires:10},{n:4,expires:20}]};
+truck.time=10;
+foodStorageStep(truck,PROCESSES,MATERIALS);
+assert.equal(truck.delivery.foodSpoiled,true);
+assert.deepEqual(truck.delivery.foodLots,[{n:4,expires:20}]);
+truck.time=20;
+foodStorageStep(truck,PROCESSES,MATERIALS);
+foodStorageStep(truck,PROCESSES,MATERIALS);
+assert.equal(truck.foodStorage.spoiled.food,6);
+assert.equal(truck.delivery.foodLots.length,0);
+
+// One pot replaces four units with four meals. Scraps belong to the outdoor heap.
+const {s,sites:[kitchen]}=village({seed:0,zero:true,food:{food:30},wood:0,buildings:['kitchen'],emergencyFood:false});
+const api={blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity};
+s.infrastructure.biogas=20;
+const node=s.infrastructure.nodes[kitchen.id];
+node.water[0]=node.capacity[0];
+s.materials.stone+=storageCapacity(s)-storedMaterials(s);
+foodPolicy(s).provisionDays=0;
+assert.equal(kitchenPlan(s,kitchen,PROCESSES,api).recipe,'meals');
+(s.operations??=[]).push({site:99,recipe:'meals',phase:'return',haulRemaining:{scraps:3,meals:1},done:false});
+assert.equal(kitchenPlan(s,kitchen,PROCESSES,api).recipe,undefined,'space reserved for in-flight meals');
+s.operations.at(-1).haulRemaining.meals=0;
+assert.equal(kitchenPlan(s,kitchen,PROCESSES,api).recipe,'meals');
+s.operations.pop();
+foodPolicy(s).automatic=false;
+assert.equal(queueProduction(s,kitchen.id,'meals'),'');
+const op=s.operations.at(-1);
+advanceUntil(s,()=>op.done,{seconds:180,message:'cook at storage capacity'});
+assert.equal(s.materials.meals,4);
+assert.equal(s.materials.scraps,1);
+assert.equal(storedMaterials(s),storageCapacity(s));
+console.log('PASS partial servings, spoilage across multiple deadlines and working kitchens at full storage');
