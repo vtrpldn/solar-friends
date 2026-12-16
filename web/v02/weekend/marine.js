@@ -1,3 +1,4 @@
+import {fishingLane} from './sea-lane.js';
 // The inlet is shared by every pier. Store only the last catch, then
 // integrate recovery on demand so pause, fast-forward and reload agree.
 import {DAY,HOUR} from './weather.js';
@@ -24,6 +25,7 @@ export function pierSiteError(s,x,z,rotation){
   if(riverBankAt(x+1,z+2.5,8,s.landSeed))return 'Leave the river mouth clear. Move along the beach.';
   if(s.projects.some(p=>p.key==='wild-shellfish' && Math.abs(p.x+.5-x-1)<3))
     return 'Leave room for the shellfish bed and its shore access.';
+  if(!fishingLane(s,{x,z}))return 'Leave enough open water to launch the canoe. Move along the beach.';
   return '';
 }
 export function onPier(s,x,z,defs,sites=s.projects) {

@@ -3,7 +3,7 @@ import {village,addSite,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {DEFAULT_SETTINGS,applySettings} from '../web/v02/weekend/world-settings.js';
 import {PROJECTS,route,plan,placementError,buildingOperatingStatus,queueProduction,
   materialCount,save,restoreWithReason,enableFastNavigation} from '../web/v02/weekend/simulation.js';
-import {coastAt} from '../web/v02/weekend/coast-layout.js';
+import {coastAt,TIDE_PERIOD} from '../web/v02/weekend/coast-layout.js';
 import {pierRow,onPier,fishStock,netOpen,netWindow} from '../web/v02/weekend/marine.js';
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
 import {autoConnectUtilities} from '../web/v02/weekend/auto-utilities.js';
@@ -44,10 +44,10 @@ const reload=()=>{
 // Avoid extra catches from automatic food orders during this check.
 s.foodReserveDays=0;
 // Start both jobs at low tide. The net reserves fish even as it waits.
-s.time=Math.ceil(s.time/(12.4*HOUR))*12.4*HOUR;
+s.time=Math.ceil(s.time/TIDE_PERIOD)*TIDE_PERIOD;
 assert(!netOpen(s.time));
 assert.match(netWindow(s.time),/opens in 4h/);
-assert.match(netWindow(s.time+6.2*HOUR),/closes in 2h/);
+assert.match(netWindow(s.time+TIDE_PERIOD/2),/closes in 2h/);
 assert.equal(queueProduction(s,second,'tide_net'),'');
 const {state:scarce,reason}=restoreWithReason(save(s));
 assert(scarce,reason);
@@ -67,44 +67,123 @@ assert.equal(capacity,35);
 assert.equal(reserved,7);
 
 for(const [site,amount] of [[first,2],[second,5]]){
-  const net=site===second;
-  advanceUntil(s,()=>job(site).work>0,{seconds:DAY,dt:.5,message:'start fishing'});
+  const net=site===second,p=s.projects.find(p=>p.id===site);
+  const crew=()=>s.people.find(r=>r.canoe?.site===site),stage=()=>crew()?.canoe?.stage;
+  function reach(step){
+    advanceUntil(s,()=>stage()===step,{seconds:step==='board'?DAY:30,dt:.5,message:step});
+    assert(!crew().cargo && !crew().walk.length,'stay aboard until tied up');
+  }
+  function resume(){
+    const snapshot=()=>{
+      const {id,x,z,canoe,operation}=crew();
+      return {id,x,z,canoe,operation,work:job(site).work,fish:fishStock(s)};
+    };
+    const before=snapshot();
+    reload();
+    assert.deepEqual(snapshot(),before,'same crew, voyage, position, progress and stock after reload');
+  }
+
+  reach('board');
+  assert(onPier(s,crew().x,crew().z,PROJECTS));
+  reach('out');
+  advance(s,{seconds:4});
+  assert(crew().z>p.z+5 && !onPier(s,crew().x,crew().z,PROJECTS));
+  const damaged=JSON.parse(save(s));
+  damaged.people.find(r=>r.canoe?.site===site).canoe.distance+=1;
+  assert.equal(restoreWithReason(JSON.stringify(damaged)).reason,'canoe voyage');
+  resume();
+  reach('cast');
+  assert.equal(job(site).work,0);
+  reach('fish');
   assert.equal(netOpen(s.time),net,'line works at low tide, net waits for high water');
-  const r=worker(site);
-  assert(onPier(s,r.x,r.z,PROJECTS));
+  assert(coastAt(crew().x,crew().z,0,s.landSeed) && crew().z>p.z+10,'cast well offshore');
+  assert.equal(route(s,s.stock,{x:Math.round(crew().x),z:Math.round(crew().z)}),null);
+
+  advance(s,{seconds:2});
+  assert(job(site).work>0);
+  if(net){
+    // Exercise a retreat without advancing the main trip past its window.
+    const {state:falling,reason}=restoreWithReason(save(s));
+    assert(falling,reason);
+    enableFastNavigation(falling);
+    const r=falling.people.find(r=>r.id===crew().id);
+    const order=falling.operations.find(o=>o.id===r.operation);
+    falling.time=Math.ceil(falling.time/TIDE_PERIOD)*TIDE_PERIOD;
+    advance(falling,{seconds:1});
+    assert.equal(r.canoe.stage,'haul');
+    assert(!r.canoe.caught);
+    advanceUntil(falling,()=>!r.canoe,{seconds:40,message:'return with an empty net'});
+    assert(onPier(falling,r.x,r.z,PROJECTS) && !r.cargo);
+    assert.equal(order.work,job(site).work);
+    assert.equal(fishStock(falling).reserved,amount);
+    assert.deepEqual(falling.fishery,s.fishery,'no catch when the tide interrupts the set');
+  }
+
+  // A resident may return empty to rest. Only work at sea advances the
+  // same order, and a net can only advance during the high tide window.
   const before=fishStock(s).stock,started=s.time;
   let progress=job(site).work;
   advanceUntil(s,()=>{
-    if(net && job(site).work>progress)assert(netOpen(s.time),'net work only progresses in high water');
+    if(job(site).work>progress){
+      if(net)assert(netOpen(s.time),'net work only progresses in high water');
+      assert(stage()==='fish'||stage()==='haul');
+      assert(crew().z>p.z+10 && !crew().cargo);
+    }
     progress=job(site).work;
     return job(site).phase==='return';
-  },{seconds:2*DAY,dt:.5,message:'land catch'});
+  },{seconds:2*DAY,dt:.5,message:'haul catch aboard'});
+  assert.equal(stage(),'haul');
+  assert(crew().canoe.caught);
   const expected=Math.min(capacity,before+daily*(s.time-started)/DAY)-amount;
   assert(Math.abs(s.fishery.kg-expected)<1e-8,'subtract each catch once, allowing recovery while working');
   assert.equal(s.fishery.at,s.time);
   assert.equal(fishStock(s).reserved,net?0:5);
 
-  // Follow this food lot through a reload and its exact delivery tick.
+  // Catch belongs to the canoe until the crew steps back onto the deck.
+  const atCatch={...s.fishery};
   const [{expires,n}]=job(site).foodOutput.food;
   assert.equal(n,amount);
   const stored=()=>s.foodStorage.lots.food.find(l=>l.expires===expires);
-  advance(s,{seconds:1});
-  assert(worker(site)?.cargo);
+  resume();
+  reach('turn');
+  reach('home');
+  advance(s,{seconds:4});
+  resume();
+  reach('align');
+  reach('berth');
+  reach('land');
+  assert(!stored());
+  const carrier=crew();
+  advanceUntil(s,()=>!stage(),{seconds:5,message:'step back onto the deck'});
+  assert(onPier(s,carrier.x,carrier.z,PROJECTS) && carrier.cargo);
+  assert.equal(carrier.action,'carry');
+  advanceUntil(s,()=>carrier.z<p.z-2,{seconds:30,dt:.5,message:'carry fish off the pier'});
+  assert(carrier.cargo && !stored());
   const pending=fishStock(s);
   reload();
+  const walker=s.people.find(r=>r.id===carrier.id);
+  assert(walker.cargo && walker.action==='carry');
+  assert.deepEqual([walker.x,walker.z,walker.operation],[carrier.x,carrier.z,job(site).id]);
   assert.deepEqual(fishStock(s),pending);
   assert(!stored(),'fish still in transit');
+
+  // Follow this food lot through its exact delivery tick.
   let stock;
   advanceUntil(s,()=>{
     if(job(site).done)return true;
+    assert(walker.operation===job(site).id && walker.cargo,'same fisher carries the catch to storage');
+    assert(!stored());
     stock=materialCount(s,'food');
   },{seconds:3*HOUR,dt:.5,message:'carry catch to storage'});
+  assert(Math.hypot(walker.x-s.stock.x,walker.z-s.stock.z)<3,'delivered at the village stores');
   assert.equal(stored()?.n,amount);
   assert.equal(materialCount(s,'food'),stock+amount);
+  assert.equal(s.projects.find(p=>p.id===site).extracted,amount);
+  assert.deepEqual(s.fishery,atCatch,'no second harvest during the trip home');
 }
 
 s.time=s.fishery.at+DAY;
 assert.equal(fishStock(s).stock,s.fishery.kg+capacity/8);
 s.time+=8*DAY;
 assert.equal(fishStock(s).available,capacity);
-console.log('PASS pier construction and access, shared fishing reservations, tides, catch delivery, reload and recovery');
+console.log('PASS pier construction, canoe trips, fishing reservations, tides, physical delivery, reload and recovery');

@@ -1,3 +1,4 @@
+import {canoeTurn,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
 import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
 import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
 import { projectName, projectLabel, numberProject, numberProjects } from "./project-names.js";
@@ -553,6 +554,10 @@ export function buildingOperatingStatus(s,p) {
   const result=(state,reason)=>({state,reason});
   if(p.work<def.work)return result('Under construction',`${Math.floor(100*p.work/def.work)}% built. Residents must finish construction before use.`);
   const op=s.operations?.find(o=>o.site===p.id&&!o.done);
+  if(op && isFishing(op.recipe)){
+    const crew=s.people.find(r=>r.canoe?.site===p.id);
+    if(crew)return result(voyageLabel(crew.canoe),crew.name+' · '+PROCESSES[op.recipe].name);
+  }
   if(op?.recipe==='tide_net' && op.phase!=='return' && !netOpen(s.time))
     return result('Queued for high tide','Residents will work the net when the water rises.');
   if(op?.recipe==='gather-wild-shellfish' && op.phase!=='return' && !tideAt(s.time).low)
@@ -1073,6 +1078,16 @@ function operationalWork(s, r, i, dt, waterOnly = false, group = null) {
   }
   op.status = recipe.gathering ? "Gathering local resources" : recipe.craft ? craftStage(recipe,op.work) : "Working";
   if (r.energy < 25) { r.action = "idle"; r.operation = null; return true; }
+  if(isFishing(op.recipe) && launchCanoe(s,r,p,op))return true;
+  return workOnBatch(s,r,dt,op,p,recipe,node,output);
+}
+
+// Crews at sea use the same labour, food lots and inventory rules as land jobs.
+function fishOffshore(s,r,dt,op,p){
+  const recipe=PROCESSES[op.recipe];
+  workOnBatch(s,r,dt,op,p,recipe,s.infrastructure.nodes[op.site],recipe.output.food);
+}
+function workOnBatch(s,r,dt,op,p,recipe,node,output){
   r.action = "produce";
   const toolBonus=useEquipment(s,r,recipe.craft?.tool || productionEquipment(recipe),`op:${op.id}`,dt);
   if(recipe.craft) {
@@ -2031,7 +2046,7 @@ function startSupplyRun(s, material = "wood", project = null, saleOnly = false) 
     return false;
   const vehicles=[s.nextTripVehicle||0,1-(s.nextTripVehicle||0)].filter(i=>s.secondTrip?.vehicle!==i&&(s.upkeep?.vehicles[i]?.condition??100)>10);
   const drivers = s.people
-    .filter((r) => r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !r.cargo && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
+    .filter((r) => !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !r.cargo && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
     .sort((a, b) => b.energy - a.energy);
   let vehicle,r;
   for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate)));if(driver){vehicle=candidate;r=driver;break;}}
@@ -2987,7 +3002,7 @@ function residentNeedsStep(s, ctx) {
     if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*.035);
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;
     const sleepNight=Math.floor((hours-5)/24);
-    if(!r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !(foodPortions(s))) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
+    if(!r.canoe && !r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !(foodPortions(s))) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
       r.sleepNight=sleepNight;
       r.sleepUntil=s.time+(7.5+1.5*(1-r.energy/100))*60/.45;
       r.job=null;r.operation=null;r.walk=[];r.target=null;r.action='rest';
@@ -3142,6 +3157,9 @@ function residentsStep(s, ctx) {
 function residentTurn(s, r, i, dt, needApi, pending) {
   const {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending} = pending;
   do {
+      // Stay with the boat until moored. Ordinary walking and personal
+      // tasks cannot send a crew member across the water on foot.
+      if(r.canoe){canoeTurn(s,r,dt,fishOffshore);continue;}
       if(downtimeInvalid(s,r,PROJECTS)){clearDowntime(r);r.walk=[];r.target=null;}
       if(r.downtime && (r.job!=null || r.operation!=null || r.linkJob!=null || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.outsideWork || r.action==='town'))clearDowntime(r);
       if(r.stockRun&&!r.stockRun.picked&&(r.action==='town'||r.outsideWork||r.sleepUntil||r.energy<25||pending.offDuty))delete r.stockRun;
@@ -3346,7 +3364,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       // not fixed residents who might be asleep, for essential and income work.
       const priorities = economyPolicies(s).work;
       if (operationsPending) {
-        const ready = s.people.filter(a => a.energy >= 25 && !a.tentPhase && !a.sleepUntil && !a.needTask && !a.cargo && a.action !== 'town' && !a.outsideWork);
+        const ready = s.people.filter(a => !a.canoe && a.energy >= 25 && !a.tentPhase && !a.sleepUntil && !a.needTask && !a.cargo && a.action !== 'town' && !a.outsideWork);
         const slot = ready.indexOf(r);
         const essentialSlots = priorities.essentialWorkers ?? 1;
         const essential = slot >= 0 && slot < essentialSlots;
@@ -3810,10 +3828,14 @@ function restoreState(text, fail) {
       r.walk = [];
       r.job = null;
       r.workSpot = null;
-      r.operation = null;
+      // Finished catches still travel in the hands of the original fisher.
+      // Clearing this assignment would let a worker at camp skip the walk.
+      const carryingCatch=!!r.cargo && Array.isArray(s.operations) && s.operations.some(op=>
+        op.id===r.operation && !op.done && op.phase==='return' && isFishing(op.recipe));
+      if(!r.canoe && !carryingCatch)r.operation = null;
       r.linkJob = null;
       delete r.handling;
-      r.cargo = !!r.stockRun?.picked;
+      r.cargo = carryingCatch || !!r.stockRun?.picked;
       if (r.unpack !== undefined) {
         const job = r.unpack;
         if (!job || !Number.isInteger(job.load) || job.load < 0 || job.load >= CAMP_LOADS.length ||
@@ -3844,7 +3866,7 @@ function restoreState(text, fail) {
       r.toiletSite = null;
       r.toiletTime = 0;
       r.action =
-        activeTrips(s).some(t=>t.person===r.id) ? "town" : r.tentPhase ? "rest" : "idle";
+        activeTrips(s).some(t=>t.person===r.id) ? "town" : r.tentPhase ? "rest" : r.canoe ? "produce" : carryingCatch ? "carry" : "idle";
       r.name = fresh.people[i].name;
     }
     if(s.secondTrip&&(!s.trip||s.secondTrip.person===s.trip.person||s.secondTrip.vehicle===s.trip.vehicle))return fail('second trip');
@@ -3944,6 +3966,7 @@ function restoreState(text, fail) {
         ))
     )
       return fail('operations');
+    if(!validCanoes(s))return fail('canoe voyage');
     // Retire old repeat policies without cancelling paid or in-flight work.
     for(const p of s.projects){if(p.repeat)delete p.productionStatus;delete p.repeat;delete p.stockTarget;}
     // Residents cook for themselves by default; a later player choice is kept.

@@ -38,7 +38,7 @@ export function trodden(s, x, z) {
   return Math.max(squares[at] || 0, squares[at + 1] || 0, squares[at + FOOTFALL_GRID] || 0, squares[at + FOOTFALL_GRID + 1] || 0) >= TRODDEN;
 }
 
-export const footfallBefore = s => s.people.map(r => [r.x, r.z]);
+export const footfallBefore = s => s.people.map(r => r.canoe ? null : [r.x, r.z]);
 // Adds the ground each resident covered since `before`, and lets a day's
 // regrowth happen when the date changes.
 export function recordFootfall(s, before, dt) {
@@ -54,7 +54,7 @@ export function recordFootfall(s, before, dt) {
   }
   s.people.forEach((r, i) => {
     const from = before[i];
-    if (!from) return;
+    if (!from || r.canoe) return;
     const length = Math.hypot(r.x - from[0], r.z - from[1]);
     // Nobody walks faster than a cell a second; anything more was a ride or a relocation.
     if (!(length > 0) || length > dt * 1.2 + .05) return;

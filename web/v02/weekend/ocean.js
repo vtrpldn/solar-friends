@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {MAP_HALF, CELL_MIN, CELL_MAX} from './map-size.js';
 import {shoreZ, seaIntake, coastAt, BEACH} from './coast-layout.js';
 import {riverCenter, riverWidth, riverBankAt} from './river-layout.js';
-import {landRandom} from './land-layout.js';
+import {REEFS, skerries} from './sea-lane.js';
 import {CLOUD_GLSL, useVillageClouds, applyMatteFinish} from './painted-village.js';
 
 // The two strips follow the high-water mark. Their UVs are signed distances
@@ -38,32 +38,26 @@ function strip(seed, y, offsets, beds=[]) {
 
 // Break up the expanse offshore with small groups of weathered basalt.
 // Their footprints are shared with the water shader for shoals and foam.
-const REEFS = 6;
 function outcrops(seed, reefs) {
-  const random = landRandom(seed ^ 0xa82035);
+  const layout = skerries(seed);
   const material = new THREE.MeshStandardMaterial({flatShading:true});
   applyMatteFinish(material);
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), material, REEFS*9);
+  const count = layout.reduce((total,reef) => total+reef.rocks.length,0);
+  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), material, count);
   const transform = new THREE.Object3D(), color = new THREE.Color();
   rocks.name = 'Basalt skerries';
   rocks.castShadow = rocks.receiveShadow = true;
-  for (let i = 0; i < REEFS; i++) {
-    const x = MAP_HALF * ((i + .22 + random()*.56) * 2/REEFS - 1);
-    const coast = shoreZ(x,seed);
-    const distance=random();
-    // Even at the shallowest setting keep a navigable strip beside the pier.
-    const size = Math.min(1.15 + random()*1.8,(MAP_HALF-coast-6)/4);
-    const z = THREE.MathUtils.lerp(coast + 6 + size*1.5, MAP_HALF - size*1.5, distance);
+  let i=0;
+  for (const {x,z,size,rocks:stones} of layout) {
     reefs.push(new THREE.Vector4(x,z,size*1.18,size*.7));
-    for (let j = 0; j < 9; j++) {
-      const angle = j*2.4, distance = j === 0 ? 0 : size * (.48 + j*.14);
-      const r = j === 0 ? size*.72 : size*(.64-j*.055);
-      transform.position.set(x+Math.cos(angle)*distance, .035, z+Math.sin(angle)*distance*.62);
-      transform.scale.set(r*1.21, r*(.55+random()*.55), r*.78);
-      transform.rotation.set(random()*.6,random()*.78,random()*.5);
+    for (const stone of stones) {
+      transform.position.set(stone.x,.035,stone.z);
+      transform.scale.set(stone.radius,stone.height,stone.depth);
+      transform.rotation.set(...stone.rotation);
       transform.updateMatrix();
-      rocks.setMatrixAt(i*9+j, transform.matrix);
-      rocks.setColorAt(i*9+j, color.set(['#62636b','#757673','#9e9082','#464f59'][Math.floor(random()*4)]));
+      rocks.setMatrixAt(i,transform.matrix);
+      rocks.setColorAt(i,color.set(['#62636b','#757673','#9e9082','#464f59'][stone.color]));
+      i++;
     }
   }
   return rocks;
