@@ -93,6 +93,7 @@ import { freshLandSeed, landRandom } from "./land-layout.js";
 import { createTerrain, updateTerrain } from "./terrain.js";
 import { RESOURCE_GROUPS } from "./resource-groups.js";
 import { createFire, animateFire } from "./fire.js";
+import { installRoofSolar } from "../library/roof-forms.js";
 import { turnWaterwheel } from "./building-motion.js";
 import { saveKey } from "./modes.js";
 import { collectAnimals, animateAnimals } from "../library/animal-motion.js";
@@ -456,12 +457,11 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0, desalination = false, tidalStage = null) {
+function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar} = {}) {
   const model=tidalStage!==null ? createTidalStation(tidalStage) :
     createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed));
   if(desalination)model.add(createDesalinationKit());
-  const rooftop=model.getObjectByName('optional-rooftop-solar');
-  if(rooftop){rooftop.removeFromParent();rooftop.geometry.dispose();}
+  if(solar)installRoofSolar(model);
   paintVillageModel(model);
   const g = compactModel(model);
   if(TREE_SPECIES[id])foliageWind.apply(g);
@@ -850,6 +850,7 @@ function syncBuildings() {
       !entry ||
       entry.asset !== id ||
       entry.desalination !== p.desalination ||
+      entry.solar !== p.solarUpgrade ||
       entry.farmSignature !== farmSignature ||
       entry.groundKey !== groundKey
     ) {
@@ -862,7 +863,8 @@ function syncBuildings() {
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
-        0, p.desalination, isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null,
+        0, {desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade,
+          tidalStage:isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null},
       );
       if (p.key === "road" && !finishedRoad) {
         root.traverse((o) => {
@@ -879,6 +881,7 @@ function syncBuildings() {
         root,
         asset: id,
         desalination: p.desalination,
+        solar: p.solarUpgrade,
         farmSignature,
         animals: collectAnimals(root),
         wheel: id === "hydro" && root.getObjectByName("waterwheel"),
@@ -943,14 +946,6 @@ function syncBuildings() {
     }
     if(fraction>=1 && p.key==='hydro' && isTidalGenerator(s,p) && !entry.marine)
       entry.marine=equipGenerator(entry.root,p,s.landSeed);
-    if(def.kind==='home') {
-      if(fraction>=1 && p.solarUpgrade && !entry.solarPanel){
-        const panel=box(entry.root,1.2,.07,.8,'#436b79',-.8,3.2,.6);
-        if(def.size[0]>2)panel.rotation.x=Math.atan2(1.05,1.78);
-        else panel.rotation.z=Math.atan2(1.05,1.95);
-        entry.solarPanel=panel;
-      }
-    }
   }
   plannedSites.sync(s, atmosphere.lamps);
 }

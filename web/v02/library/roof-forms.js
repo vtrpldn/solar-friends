@@ -17,6 +17,9 @@ function face(g,a0,b0,c0,d0){
   // Use the far (narrower) edge of each course so no tile crosses a hip seam.
   const slope=new THREE.Vector3().addVectors(c,d).sub(a).sub(b).multiplyScalar(.5);
   const length=slope.length(),rows=Math.ceil(length/.42),u=b.clone().sub(a).normalize(),v=slope.normalize();
+  // Mount in the same local coordinates as this face. Wings, turned gables
+  // and recessed porches can all have different parent transforms.
+  skin.roofMount={eave:a.clone().lerp(b,.5),along:u,normal,uphill:v,length,width:a.distanceTo(b)};
   for(let row=0;row<rows;row++){
     const t0=row/rows,t1=(row+1)/rows,tm=(t0+t1)/2;
     const left=a.clone().lerp(d,t1),right=b.clone().lerp(c,t1);
@@ -41,6 +44,36 @@ function face(g,a0,b0,c0,d0){
   }
   beam(g,a0,b0,.12,'tileDark');
 }
+const solarCells=new THREE.MeshStandardMaterial({color:'#315c80',roughness:.65,flatShading:true});
+export function installRoofSolar(home){
+  const roof=home.getObjectByName('functional-roof');
+  if(!roof)return;
+  roof.updateWorldMatrix(true,true);
+  let face,score=0;
+  roof.traverse(mesh=>{
+    const m=mesh.roofMount;
+    if(!m)return;
+    const n=m.normal.clone().transformDirection(mesh.matrixWorld);
+    // Prefer a broad pitch. Break ties toward the default camera.
+    const area=m.width*m.length+.01*(n.x+n.z);
+    if(area>score){face=mesh;score=area;}
+  });
+  if(!face)return;
+  const {eave,along,normal,uphill,length}=face.roofMount;
+  const panel=new THREE.Group();
+  panel.name='rooftop-solar';
+  panel.position.copy(eave).addScaledVector(uphill,length*.38).addScaledVector(normal,.20);
+  panel.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+    along,normal,new THREE.Vector3().crossVectors(along,normal)));
+  face.parent.add(panel);
+  // Mounting rails span the curved clay tile courses below the frame.
+  for(const x of [-.68,.68])box(panel,.09,.16,1.13,'timber',x,-.11,0);
+  box(panel,1.96,.075,1.12,'stone');
+  for(const x of [-.48,.48])box(panel,.92,.028,1.04,'glass',x,.047,0).material=solarCells;
+  for(const z of [-.26,0,.26])box(panel,1.88,.009,.014,'stone',0,.064,z);
+  return panel;
+}
+
 export function hipRoof(g,w,d,eave=2.85,rise=1.3){
   const x=w/2,z=d/2,h=eave+rise;
   const ridgeX=Math.max(0,(w-d)/2),ridgeZ=Math.max(0,(d-w)/2);
