@@ -1,7 +1,7 @@
 import {HOME_DESIGN_BY_ID} from './home-designs.js';
 import * as THREE from 'three';
 import { box, beam, gable, windowPane, cylinder, ball } from '../workshop/models.js';
-import {hipRoof,leanRoof,gableRoof} from './roof-forms.js';
+import {hipRoof,leanRoof,gableRoof,finishHomeRoof} from './roof-forms.js';
 import { FUNCTIONAL_LAYOUTS, HOME_CHARACTER } from './functional-layouts.js';
 
 // Roof courses retain their physical spacing as the building grows. This is
@@ -183,6 +183,7 @@ export function functionalHome(id,stage=2) {
   cylinder(body,.23,.17,.4,'tile',potX,ground+.2,potZ,8);
   for(let n=0;n<5;n++)ball(body,.16,'leaf',potX+Math.sin(n*2.4)*.12,ground+.5+(n%2)*.08,potZ+Math.cos(n*2.4)*.12,[1,.8,1],0);
   box(body,.13,.25,.14,'timber',doorX-.8,2.1,d/2+.07);
-  box(body,.1,.16,.15,'plaster',doorX-.8,2.1,d/2+.14);
+  windowPane(box(body,.1,.16,.15,'plaster',doorX-.8,2.1,d/2+.14)).material.userData.porchLamp=true;
+  finishHomeRoof(g,id);
   return g;
 }

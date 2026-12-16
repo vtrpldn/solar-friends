@@ -22,7 +22,7 @@ export function prepareHouseLighting(root) {
       outward,
     });
   });
-  const front = [...panes].sort((a, b) => b.center.z - a.center.z)[0];
+  const front = panes.filter(p=>!p.material.userData.porchLamp).sort((a, b) => b.center.z - a.center.z)[0];
   // A lantern casts down from its head. Its arm rotates with the post.
   const spill = front?.lamp
     ? front.center.clone().add(new THREE.Vector3(0, -.35, 0))

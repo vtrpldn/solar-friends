@@ -5,6 +5,28 @@ import {box,beam} from '../workshop/models.js';
 // their ~40 cm width and ~45 cm length on gables, hips and veranda lean-tos.
 const clay=new THREE.MeshStandardMaterial({color:'#b95532',roughness:1,flatShading:true,shadowSide:THREE.DoubleSide});
 const paleClay=new THREE.MeshStandardMaterial({color:'#bf633b',roughness:1,flatShading:true,shadowSide:THREE.DoubleSide});
+// Fired clay varies between kilns. Keep the finish stable for each design
+// and reuse one pair of materials so individual tiles still batch together.
+function firing(body, highlight){
+  return [clay.clone(),paleClay.clone()].map((m,i)=>{
+    m.color.set(i?highlight:body);
+    return m;
+  });
+}
+const ochre=firing('#c37a46','#d09159'), oxide=firing('#91422f','#ad5c40');
+const homeClay={
+  'home-lane':oxide,'home-garden':ochre,'home-deep-porch':oxide,
+  'home-blue-gallery':ochre,'home-broad-veranda':ochre,'home-ranch':oxide,
+  'home-cottage':ochre,'home-gable':oxide,'adobe-veranda':oxide,'home-shared':oxide,
+};
+export function finishHomeRoof(home,id){
+  const pair=homeClay[id];
+  if(!pair)return;
+  home.traverse(part=>{
+    if(part.material===clay)part.material=pair[0];
+    else if(part.material===paleClay)part.material=pair[1];
+  });
+}
 const metal=new THREE.MeshStandardMaterial({color:'#7d8d88',roughness:.9,flatShading:true,shadowSide:THREE.DoubleSide});
 const V=p=>new THREE.Vector3(...p);
 function face(g,a0,b0,c0,d0){
@@ -13,7 +35,7 @@ function face(g,a0,b0,c0,d0){
   if(normal.y<0)normal.negate();
   const surface=new THREE.BufferGeometry();
   surface.setAttribute('position',new THREE.Float32BufferAttribute([...a0,...b0,...d0,...b0,...c0,...d0],3));surface.computeVertexNormals();
-  const skin=new THREE.Mesh(surface,clay);skin.material=clay;skin.castShadow=true;skin.receiveShadow=true;g.add(skin);
+  const skin=new THREE.Mesh(surface,clay);skin.castShadow=true;skin.receiveShadow=true;g.add(skin);
   // Use the far (narrower) edge of each course so no tile crosses a hip seam.
   const slope=new THREE.Vector3().addVectors(c,d).sub(a).sub(b).multiplyScalar(.5);
   const length=slope.length(),rows=Math.ceil(length/.42),u=b.clone().sub(a).normalize(),v=slope.normalize();
@@ -39,7 +61,9 @@ function face(g,a0,b0,c0,d0){
       const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));geometry.computeVertexNormals();
       // The continuous roof skin casts the shadow; sub-pixel tile shadows
       // produce a jagged fringe on the walls at gameplay zoom.
-      const tile=new THREE.Mesh(geometry,(row*3+col)%9===0?paleClay:clay);tile.name='roof-tile';tile.castShadow=false;tile.receiveShadow=true;g.add(tile);
+      // Scatter lighter tiles without repeating a diagonal stripe every third row.
+      const accent=(row*43+col*29+row*col*11+col*col*3)%97<10;
+      const tile=new THREE.Mesh(geometry,accent?paleClay:clay);tile.name='roof-tile';tile.castShadow=false;tile.receiveShadow=true;g.add(tile);
     }
   }
   beam(g,a0,b0,.12,'tileDark');

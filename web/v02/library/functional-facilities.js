@@ -351,6 +351,24 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     cylinder(g,1.2,1.2,.04,'earth',0,.02,0,16);
     if(stage===0)return g;
     for(const [x,z,a] of [[0,-3.5,0],[0,3.5,Math.PI],[-3.5,0,Math.PI/2],[3.5,0,-Math.PI/2]])bench(g,x,z,2.4,a,stage);
+    if(stage===2){
+      // The benches surround a low, walkable sun mosaic. Leave all four
+      // diagonal approaches open, with planters at the ends of two benches.
+      cylinder(g,.41,.41,.02,'tile',0,.05,0,16);
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8;
+        box(g,.20,.02,.39,i%2?'plaster':'teal',.74*Math.sin(a),.05,.74*Math.cos(a)).rotation.y=a;
+      }
+      for(const x of [-1.7,1.7])for(const z of [-3.5,3.5]){
+        cylinder(g,.32,.22,.44,'tile',x,.22,z,9);
+        cylinder(g,.34,.34,.08,'tileDark',x,.42,z,9);
+        for(let i=0;i<5;i++){
+          const a=i*2.4,dx=Math.sin(a)*.21,dz=Math.cos(a)*.21;
+          ball(g,.23,i%2?'leafLight':'leaf',x+dx,.58,z+dz,[1,.96,1],0);
+          ball(g,.085,'shirt',x+dx,.76,z+dz,[1,.85,1],0);
+        }
+      }
+    }
     g.userData.seats=12;
   }else if(id==='exercise-garden'){
     for(const x of [-3,-2]){
