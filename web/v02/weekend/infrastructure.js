@@ -1,6 +1,6 @@
 import {withdraw} from './stores.js';
 import {hydrologyStep,extractWater,rainCatchments,captureRain} from './hydrology.js';
-import {solarFactor} from './weather.js';
+import {solarFactor,rainfallRate} from './weather.js';
 import {projectMaterials} from './project-materials.js';
 import {landIndex, nodeIndex, wildShortcuts, WILD_KIND} from './wild-land.js';
 export {nodeIndex};
@@ -256,12 +256,12 @@ export function transferWater(sys, from, to, kind, amount) {
 export function useWater(s, node, amount, irrigation = false) {
   const sys = ensureInfrastructure(s),
     n = sys.nodes[node];
-  if (!n) return false;
+  if (!n || !Number.isFinite(amount) || amount < 0) return false;
   const drinking = ["coop", "goat_pasture"].includes(n.kind), i = 0;
   if (n.water[i] + 1e-8 < amount) return false;
   if (!irrigation && !drinking && n.capacity[2] - n.water[2] < amount * 0.8)
     return false;
-  n.water[i] -= amount;
+  n.water[i] = Math.max(0,n.water[i]-amount);
   if (irrigation || drinking) sys.account.waterUsed += amount;
   else {
     n.water[2] += amount * 0.8;
@@ -314,12 +314,42 @@ function utilityNetwork(sys, index) {
     const passive = component.length === 1 && !hasBuiltInPower(root.kind);
     components.push({component, demandOrder, passive});
   }
-  const waterProcessors = nodes.filter(n => WATER_PROCESSOR_KINDS.has(n.kind)).sort((a, b) => a.id - b.id);
-  const network = {index, ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
+  const waterProcessors = index.live.filter(n => WATER_PROCESSOR_KINDS.has(n.kind)).sort((a, b) => a.id - b.id);
+  const wells = waterProcessors.filter(n => n.kind === 'groundwater-well');
+  const toilets = index.live.filter(n => n.kind === 'eco_toilet' || n.kind === 'home');
+  const network = {index, wells, toilets, ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
     links: powerLinks.map(l => ({from:l.from, to:l.to})), components, active: components, settled: false, waterProcessors};
   utilityNetworks.set(sys, network);
   return network;
 }
+// Plan only the running time needed to fill the intake this step. Wells
+// are shared, so do this at dispatch, after earlier pumps have drawn water.
+function pumpCycle(s, pump, wells, hours) {
+  const throughput = 600 * hours * (pump.serviceFactor ?? 1);
+  let room = Math.min(throughput, pump.capacity[0] - pump.water[0]);
+  if (room <= 0) return;
+  const reachable = [];
+  for (const source of wells) {
+    if (!source.enabled || source.water[0] <= 0) continue;
+    const distance = Math.hypot(source.x - pump.x, source.z - pump.z);
+    if (distance <= 6) reachable.push({source, distance});
+  }
+  reachable.sort((a,b) => a.distance-b.distance || a.source.id-b.source.id);
+  const draws = [];
+  let liters = 0;
+  for (const {source} of reachable) {
+    const take = Math.min(room, source.water[0]);
+    draws.push({source, take});
+    liters += take;
+    room -= take;
+    if (room <= 0) break;
+  }
+  const river = room > 0 && riverBankAt(pump.x+.5,pump.z+.5,3,s.landSeed)
+    ? Math.min(room, s.hydrology.river) : 0;
+  liters += river;
+  if (liters > 0) return {draws, river, demand: POWER_LOAD[pump.kind] * (liters / throughput)};
+}
+
 export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs)) {
   const hours = (dt * 0.45) / 60;
   const sun = Math.max(
@@ -328,8 +358,14 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   );
   hydrologyStep(s,dt);
   sys.grid.importing = 0;
-  const index = nodeIndex(sys), nodes = index.all;
-  const network = utilityNetwork(sys, index), {waterProcessors} = network;
+  const network = utilityNetwork(sys, nodeIndex(sys)), {waterProcessors, wells, toilets} = network;
+  // Recharge once before dispatch so build order cannot starve a pump.
+  for (const n of wells) {
+    if (!n.enabled) continue;
+    const add=extractWater(s,"groundwater",Math.min(n.capacity[0]-n.water[0],8*hours*waterFactor(s.worldSettings?.water)));
+    n.water[0]+=add;
+    sys.account.waterReceived+=add;
+  }
   // A wild tree standing alone is written once per network and then left out (see wild-land.js).
   const settling = !network.settled && wildShortcuts();
   for (const part of network.active) {
@@ -345,18 +381,15 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     }
     let generation = 0,
       stored = 0,
-      capacity = 0,
-      demand = 0;
+      capacity = 0;
     for (const n of component) {
       // Discharge in L/day at 5 m effective head and 65% turbine efficiency, capped at nameplate power.
       n.generation = n.enabled
         ? { solar_farm: (n.solarKw??1.2) * sun, hydro: Math.min(2.34,s.hydrology.flowLitersPerDay*9.81*5*.65/86400000), home: n.solarUpgrade ? 0.6 * sun : 0 }[n.kind] || 0
         : 0;
       const machinery=['kitchen','workshop'].includes(n.kind);
-      const pumping=n.kind==='water-pump' && n.water[0]<n.capacity[0]-.01 && (riverBankAt(n.x+.5,n.z+.5,3,s.landSeed) || nodes.some(a=>a.kind==='groundwater-well' && a.enabled && a.water[0]>0 && Math.hypot(a.x-n.x,a.z-n.z)<=6));
-      n.demand = !n.enabled ? 0 :
-        (pumping ? POWER_LOAD[n.kind] :
-          ['water-pump','well'].includes(n.kind) ? 0 : (sun<.15 ? POWER_LOAD[n.kind]||0 : 0)) +
+      n.demand = !n.enabled || n.kind==='water-pump' ? 0 :
+        (sun<.15 ? POWER_LOAD[n.kind]||0 : 0) +
         (machinery && workingMachine(s,n) ? .45 : 0) + (n.coldStorage&&n.coolingEnabled!==false?COLD_STORAGE.kw:0);
       if(["solar_farm","home"].includes(n.kind))n.generation*=solarFactor(s);
       n.generation*=n.serviceFactor??1;
@@ -365,7 +398,6 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         stored += n.charge;
         capacity += n.battery;
       }
-      demand += n.demand;
     }
     const gridConnected = sys.grid.enabled && component.some(n => n.id === 0 && n.enabled);
     let gridAvailable = gridConnected ? GRID_POWER.capacity * hours : 0;
@@ -374,10 +406,12 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       used = 0;
     // Keep water services running before workshop equipment when supply is tight.
     for (const n of demandOrder) {
+      const cycle = n.enabled && n.kind==='water-pump' && pumpCycle(s,n,wells,hours);
+      if (cycle) n.demand = cycle.demand;
       const need = n.demand * hours;
       const shortfall = Math.max(0, need - remainder);
       // Buy only energy that a load can use; never charge batteries from the grid.
-      if (n.enabled && shortfall > 0 && shortfall <= gridAvailable + 1e-9 &&
+      if (gridConnected && n.enabled && shortfall > 0 && shortfall <= gridAvailable + 1e-9 &&
           shortfall * GRID_POWER.tariff <= spendableMoney(s)) {
         const cost = shortfall * GRID_POWER.tariff;
         transact(s,-cost,"electricity","Grid electricity");
@@ -391,6 +425,17 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       if (n.power) {
         remainder -= need;
         used += need;
+        if (cycle) {
+          for (const {source,take} of cycle.draws) {
+            source.water[0] -= take;
+            n.water[0] += take;
+          }
+          if (cycle.river) {
+            const added = extractWater(s,"river",cycle.river);
+            sys.account.waterReceived += added;
+            n.water[0] += added;
+          }
+        }
       }
     }
     remainder = Math.max(0, remainder);
@@ -410,22 +455,9 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     }
   }
   if (settling) { network.active = network.active.filter(part => !part.quiet); network.settled = true; }
-  const catchments = rainCatchments(s, defs, waterProcessors);
+  const catchments = rainfallRate(s)>0 ? rainCatchments(s, defs, waterProcessors) : null;
   for (const n of waterProcessors) {
-    if(n.enabled && n.kind==='groundwater-well') {
-      const add=extractWater(s,"groundwater",Math.min(n.capacity[0]-n.water[0],8*hours*waterFactor(s.worldSettings?.water)));
-      n.water[0]+=add;sys.account.waterReceived+=add;
-    }
-    if(n.enabled && n.kind==='water-pump' && n.power>.99 && n.demand>0) {
-      let amount=Math.min(n.capacity[0]-n.water[0],600*hours*(n.serviceFactor??1));
-      const source=nodes.filter(a=>a.kind==='groundwater-well'&&a.enabled&&Math.hypot(a.x-n.x,a.z-n.z)<=6).sort((a,b)=>Math.hypot(a.x-n.x,a.z-n.z)-Math.hypot(b.x-n.x,b.z-n.z))[0];
-      const wellDraw=source?Math.min(amount,source.water[0]):0;
-      if(source)source.water[0]-=wellDraw;
-      const riverDraw=riverBankAt(n.x+.5,n.z+.5,3,s.landSeed)?extractWater(s,"river",amount-wellDraw):0;
-      sys.account.waterReceived+=riverDraw;amount=wellDraw+riverDraw;
-      n.water[0]+=amount;
-    }
-    if(catchments.has(n.id))captureRain(s,n,catchments.get(n.id),dt);
+    if(catchments?.has(n.id))captureRain(s,n,catchments.get(n.id),dt);
     if (n.enabled && n.kind === "wetland") {
       // A full reed bed keeps treating: what it cannot hold seeps away.
       const amount = Math.min(n.water[2], 10 * hours),
@@ -463,10 +495,8 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     }
   }
   sys.thirst=s.people.some(r=>r.outsideWork?.phase!=='away'&&(r.needs?.hydration??100)<30);
-  const toilets = nodes.filter((n) => n.enabled && n.kind === "eco_toilet");
-  sys.sanitationBlocked =
-    toilets.length > 0 &&
-    toilets.every((n) => n.capacity[3] - n.water[3] < 1.5);
+  sys.sanitationBlocked = toilets.some(n => n.enabled) &&
+    toilets.every(n => !n.enabled || n.capacity[3] - n.water[3] < 1.5);
   sys.sun = sun;
 }
 export function validInfrastructure(s) {

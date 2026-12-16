@@ -1,3 +1,4 @@
+import {tendedProjects} from './wild-land.js';
 import {DAY,rainfallRate,calendar} from './weather.js';
 import {CLIMATE_PROFILES} from './climate-profiles.js';
 import {waterFactor} from './world-settings.js';
@@ -39,8 +40,15 @@ export function extractWater(s,source,liters){
 export function hydroFactor(s){return Math.min(1,ensureHydrology(s).flowLitersPerDay/8000);}
 export function rainCatchments(s, defs, candidates = Object.values(s.infrastructure.nodes)){
  const result=new Map(),nodes=candidates.filter(n=>n.enabled&&['well','rain-barrel'].includes(n.kind)).sort((a,b)=>a.id-b.id),claimed=new Set();
+ if(!nodes.length)return result;
+ const roofs=tendedProjects(s,defs).filter(p=>p.work>=defs[p.key].work&&['home','shed','warehouse','kitchen','workshop'].includes(defs[p.key].kind));
  for(const n of nodes){let area=n.kind==='well'?16:1;
-  const roof=s.projects.filter(p=>!claimed.has(p.id)&&p.work>=defs[p.key].work&&['home','shed','warehouse','kitchen','workshop'].includes(defs[p.key].kind)&&Math.hypot(p.x-n.x,p.z-n.z)<=6).sort((a,b)=>Math.hypot(a.x-n.x,a.z-n.z)-Math.hypot(b.x-n.x,b.z-n.z)||a.id-b.id)[0];
+  let roof,best=6;
+  for(const p of roofs){
+   if(claimed.has(p.id))continue;
+   const distance=Math.hypot(p.x-n.x,p.z-n.z);
+   if(distance<best||(distance===best&&(!roof||p.id<roof.id))){roof=p;best=distance;}
+  }
   if(roof){claimed.add(roof.id);const size=defs[roof.key].size||[2,2];area+=size[0]*size[1]*4;}
   result.set(n.id,area);
  }
