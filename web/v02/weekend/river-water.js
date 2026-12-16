@@ -10,8 +10,8 @@ export function createWaterMaterial(rocks,seed){
  material.customProgramCacheKey=()=> 'solar-flowing-river-v1';
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{riverTime:time,riverRocks:{value:stones},riverSeed:{value:(seed%997)*.13},
-   riverDeep:{value:new THREE.Color('#397f83')},riverShallow:{value:new THREE.Color('#91b4a0')},
-   riverFoam:{value:new THREE.Color('#d0e4d5')}});
+   riverDeep:{value:new THREE.Color('#176675')},riverShallow:{value:new THREE.Color('#5ba695')},
+   riverFoam:{value:new THREE.Color('#ffebb1')}});
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
    varying vec2 waterCoord;
    varying vec2 waterPosition;
@@ -31,12 +31,12 @@ export function createWaterMaterial(rocks,seed){
    float bank=abs(waterCoord.x);
    vec2 flow=vec2(waterCoord.x*3.5,waterCoord.y-riverTime*.38);
    float eddy=riverNoise(flow*vec2(1.2,.32));
-   float shallows=smoothstep(.35,.98,bank+eddy*.12);
+   float shallows=smoothstep(.61,.70,bank+eddy*.13);
    vec3 water=mix(riverDeep,riverShallow,shallows*.85);
    float wave=sin(flow.y*5.0+sin(flow.x*2.5)+eddy*6.0)*.5+.5;
    float streak=smoothstep(.83,.99,wave)*smoothstep(.48,.8,eddy);
    float distant=1.0-smoothstep(.2,1.2,length(fwidth(waterPosition)));
-   water=mix(water,riverFoam,streak*.12*distant);
+   water=mix(water,riverFoam,streak*.47*distant);
    float foam=0.0;
    for(int i=0;i<8;i++){
     vec2 delta=waterPosition-riverRocks[i].xy;
@@ -49,7 +49,10 @@ export function createWaterMaterial(rocks,seed){
     float wake=exp(-abs(delta.x)*3.0)*smoothstep(0.0,.4,delta.y)*(1.0-smoothstep(.4,2.4,delta.y));
     foam=max(foam,rim*.28+ring*reach*.22+wake*streak*.6);
    }
-   float edge=smoothstep(.94,1.0,bank)*(.08+eddy*.13);
+   // Two broken lines of pale foam follow the bends of the bank.
+   float margin=bank+.045*eddy;
+   float edge=(1.-smoothstep(.012,.037,abs(margin-.915)))*(.22+eddy*.63)
+             +(1.-smoothstep(.009,.028,abs(margin-.827)))*smoothstep(.34,.78,eddy)*.58;
    diffuseColor.rgb*=mix(water,riverFoam,clamp(foam*distant+edge,0.0,.55));
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
    vec3 rippleNormal=vec3(sin(waterCoord.y*3.0-riverTime*1.1)*.014,0.0,

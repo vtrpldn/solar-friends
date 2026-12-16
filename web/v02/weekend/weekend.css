@@ -1578,6 +1578,25 @@ header > .time { grid-column: 3; justify-self: end; }
   display: grid; place-items: center; border-radius: 9px; box-sizing: border-box;
 }
 .view-menu .controls > a { padding: 0; color: #526546; font-size: 12px; text-align: left; }
+.art-style-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.art-style-row select {
+  min-width: 0;
+  flex: 1;
+  padding: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: #fffaf0;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
 .audio-controls { border: 0; border-top: 1px solid #cbb98a; margin: 2px 0 0; padding: 8px 0 0; min-width: 0; }
 .audio-controls legend { padding: 0 8px 0 0; font-size: 12px; font-weight: 600; }
 .audio-controls label { display: grid; grid-template-columns: 112px minmax(0,1fr); align-items: center; gap: 12px; margin: 8px 0; font-size: 12px; text-align: left; }

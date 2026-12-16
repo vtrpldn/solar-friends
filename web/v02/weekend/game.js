@@ -1,7 +1,7 @@
 import { brl } from "./money.js";
 import {query} from './url-flags.js';
 import { DREAM_LIGHTS, lightingAt } from "./dream-lighting.js";
-import {createPaintedView, paintVillageModel, villageClouds} from "./painted-village.js";
+import {ART_STYLES, createPaintedView, paintVillageModel, villageClouds} from "./painted-village.js";
 import {createGroundWear} from './ground-wear.js';
 import {orchardPlanting} from './biological-production.js';
 import {landWet} from './land-surface.js';
@@ -309,7 +309,7 @@ let cloudCover = dreamPreview ? 0 : Math.max(s.weather?.cloudCover ?? 0, s.rain 
 const overcastColor = new THREE.Color("#d6e3ef");
 const overcastFog = new THREE.Color("#aebcca");
 const lightingColor = new THREE.Color();
-const atmosphere = {gouache: false, bloom: 0, paint: 1, lamps: 0, shadowTint: new THREE.Color()};
+const atmosphere = {artStyle: "miniature", bloom: 0, paint: 1, lamps: 0, shadowTint: new THREE.Color()};
 // About three millimetres of rain soaks the ground; it dries over half a day.
 let wetAt = s.time;
 landWet.value = !dreamPreview && s.rain ? 1 : 0;
@@ -2674,6 +2674,25 @@ let previousMotion = captureMotion(s);
 // left a cancelled placement grid on screen for as long as the pause lasted.
 let renderUntil = 0, renderOwed = true, lastVisualTime = s.time;
 const requestSceneRender = () => { renderUntil = performance.now() + 300; renderOwed = true; };
+// Art preferences belong to this browser, independently of the village save.
+const artStyleKey = "solar-friends-art-style";
+try {
+  const saved = localStorage.getItem(artStyleKey);
+  if (Object.hasOwn(ART_STYLES, saved)) atmosphere.artStyle = saved;
+} catch { /* Storage can be unavailable in private browsing. */ }
+const stylePickers = [$("art-style")];
+if (dreamPreview) stylePickers.push($("dream-art-style"));
+for (const picker of stylePickers) {
+  for (const [value, label] of Object.entries(ART_STYLES)) picker.add(new Option(label, value));
+  picker.value = atmosphere.artStyle;
+  picker.onchange = () => {
+    atmosphere.artStyle = picker.value;
+    for (const other of stylePickers) other.value = atmosphere.artStyle;
+    try { localStorage.setItem(artStyleKey, atmosphere.artStyle); } catch { /* Session only. */ }
+    requestSceneRender();
+  };
+}
+
 for (const event of ['pointermove','pointerdown','pointerup','wheel','keydown','keyup','resize'])
   addEventListener(event, requestSceneRender, {passive:true});
 renderer.domElement.addEventListener('webglcontextrestored', requestSceneRender);
@@ -2709,10 +2728,6 @@ if (dreamPreview) {
     requestSceneRender();
   };
   $("dream-frame").onclick = frameBuildings;
-  $("dream-gouache").onchange = event => {
-    atmosphere.gouache = event.target.checked;
-    requestSceneRender();
-  };
   frameBuildings();
   const picker = $("dream-light");
   for (const [key, preset] of Object.entries(DREAM_LIGHTS))

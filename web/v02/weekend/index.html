@@ -36,7 +36,7 @@
       aria-label="Our land. Drag to pan, right-drag to orbit. Use arrow keys to aim, and Enter to select or place at the reticle."
       tabindex="0"
     ></canvas>
-    <div class="paper" id="dream-light-panel" hidden><label>Lighting <select id="dream-light"></select></label><label><input type="checkbox" id="dream-gouache"> Gouache</label><label><input type="checkbox" id="dream-lived"> Lived-in look</label><button id="dream-frame">Frame all</button></div>
+    <div class="paper" id="dream-light-panel" hidden><label>Lighting <select id="dream-light"></select></label><label>Art style <select id="dream-art-style"></select></label><label><input type="checkbox" id="dream-lived"> Lived-in look</label><button id="dream-frame">Frame all</button></div>
     <span id="map-reticle" aria-hidden="true" hidden></span>
     <header>
       <button id="tank-attention" hidden title="Review waste tanks"></button>
@@ -204,7 +204,9 @@
           ></div><div class="view-control-row location-row"><button id="home" data-shortcut="Home" aria-keyshortcuts="Home" title="Home · Center on camp">⌂ Camp</button
           ><button id="river-view">River bend</button
           ><button id="grid" data-shortcut="G" aria-keyshortcuts="G">Grid</button
-          ></div><div class="view-control-row session-row"><button id="restart">New village</button
+          ></div>
+          <label class="art-style-row">Art style <select id="art-style"></select></label>
+          <div class="view-control-row session-row"><button id="restart">New village</button
           ><button id="main-menu">Main menu</button><button id="saved-villages">Saved villages</button>
           </div><div class="view-control-row"><button id="copy-diagnostics">Copy bug report</button></div>
           <small>Copies the current village, resident tasks, recent activity and errors. Paste it into your bug report.</small>
