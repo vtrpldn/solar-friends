@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // A 6 × 10 m shell around the existing beds. Both one-metre entrances and
 // the central aisle stay clear; detail is attached to the existing walls.
-export function greenhouseShell(root,box) {
+export function greenhouseShell(root,box,stage=2) {
  const frame='#a58b62',trim='#bba57b',stone='#a99b7e',glass='#d9e2cc';
  const part=(w,h,d,color,x,y,z,opacity=1)=>box(root,w,h,d,color,x,y,z,opacity);
  const beam=(a,b,width=.10,color=frame)=>{
@@ -14,10 +14,12 @@ export function greenhouseShell(root,box) {
  for(const side of [-1,1]) {
   // A shallow stone footing keeps the timber clear of damp soil.
   part(.15,.10,10,stone,side*3,.05,0);
+  for(const z of [-5,5])part(2.35,.10,.15,stone,side*1.775,.05,z);
+  if(stage===0)continue;
   for(const y of [.22,eave])part(.065,.065,10.06,frame,side*3,y,0);
-  for(let bay=0;bay<4;bay++){
+  if(stage===2)for(let bay=0;bay<4;bay++){
    const z=-3.75+bay*2.5;
-   part(.018,2.25,2.40,glass,side*3,1.38,z,.12);
+   part(.018,2.25,2.40,glass,side*3,1.38,z,.15);
    // Separate roof bays make the glazing and supporting structure readable.
    const pane=part(roofWidth-.10,.025,2.38,glass,side*1.5,(eave+ridge)/2,z,.16);
    pane.rotation.z=-side*slope;
@@ -30,6 +32,7 @@ export function greenhouseShell(root,box) {
   for(const dx of [-.64,.64])part(.065,.14,8.1,'#947b53',side*1.2+dx,.10,0);
   for(const z of [-4.04,4.04])part(1.34,.14,.065,'#947b53',side*1.2,.10,z);
  }
+ if(stage===0)return;
  for(const z of [-5,-2.5,0,2.5,5]){
   for(const side of [-1,1]){
    beam([side*3,.1,z],[side*3,eave,z],.075);
@@ -45,14 +48,14 @@ export function greenhouseShell(root,box) {
   part(1.2,.065,.065,frame,0,2.35,z);
   part(6.06,.065,.065,frame,0,eave,z);
   for(const side of [-1,1]){
-   part(2.35,.10,.15,stone,side*1.775,.05,z);
    for(const y of [.22,2.35])part(2.35,.05,.05,frame,side*1.775,y,z);
-   part(2.32,1.85,.025,glass,side*1.775,1.35,z,.12);
+   if(stage===2)part(2.32,1.85,.025,glass,side*1.775,1.35,z,.15);
    beam([side*.55,2.65,z],[side*.55,ridge-.22,z],.045);
   }
   // Gable ventilation louvers under the ridge.
   for(let y=2.75;y<3.5;y+=.25){const width=2*(ridge-y)/Math.tan(slope)-.18;part(Math.min(width,1.12),.035,.055,trim,0,y,z);}
  }
+ if(stage===1)return;
  // Raised vent flaps give the roof a distinctive working-greenhouse profile.
  for(const z of [-2.5,2.5]){
   const vent=part(1.15,.035,1.35,glass,.56,3.69,z,.24);vent.rotation.z=.16;

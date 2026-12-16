@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {greenhouseShell} from './greenhouse-model.js';
+import {applyMatteFinish,paintVillageModel} from './painted-village.js';
+import {greenhouseShell} from '../library/greenhouse-model.js';
 import {CROPS} from './cultivation.js';
 import {elevationAt} from './elevation.js';
 
@@ -17,8 +18,8 @@ function builder(){
   tri,
   // A folded leaf: spine from base to tip through a raised middle, with the
   // two edges cupped above the spine so each half catches light differently.
-  leaf({angle,from=.02,y=0,length,width,rise=0,arch=0,cup=.02,hex}){
-   const dx=Math.cos(angle),dz=Math.sin(angle),at=(r,h,side=0)=>new THREE.Vector3(dx*r-dz*side,h,dz*r+dx*side);
+  leaf({angle,origin,from=origin?0:.02,y=origin?.y??0,length,width,rise=0,arch=0,cup=.02,hex}){
+   const dx=Math.cos(angle),dz=Math.sin(angle),at=(r,h,side=0)=>new THREE.Vector3((origin?.x??0)+dx*r-dz*side,h,(origin?.z??0)+dz*r+dx*side);
    const base=at(from,y),tip=at(from+length,y+rise),mid=at(from+length*.55,y+rise*.55+arch);
    const left=at(from+length*.5,y+rise*.5+arch+cup,width/2),right=at(from+length*.5,y+rise*.5+arch+cup,-width/2);
    tri(base,mid,left,hex,1.06);tri(base,right,mid,hex,.9);tri(mid,tip,left,hex,1);tri(mid,right,tip,hex,.84);
@@ -104,7 +105,7 @@ function cassava(mature){
    // Reddish stalk out to a hand of drooping fingers.
    const la=a+(i-2)*.95,hub=head.clone().add(new THREE.Vector3(Math.cos(la)*.3,.12-Math.abs(i-2)*.08,Math.sin(la)*.3));
    b.spindle(head,hub,.014,'#a8584a');
-   for(let k=-2;k<=2;k++)b.leaf({angle:la+k*.5,from:Math.hypot(hub.x,hub.z)-.02,y:hub.y,length:.34-Math.abs(k)*.05,width:.1,rise:-.1,arch:.04,cup:.012,hex:(i+k)%2?'#4f8a3c':'#5d9944'});
+   for(let k=-2;k<=2;k++)b.leaf({angle:la+k*.5,origin:hub,length:.28-Math.abs(k)*.05,width:.1,rise:-.1,arch:.04,cup:.012,hex:(i+k)%2?'#4f8a3c':'#5d9944'});
   }
  }
  return b.build();
@@ -118,7 +119,8 @@ function sweetPotato(mature){
   b.spindle(new THREE.Vector3(0,.02,0),new THREE.Vector3(Math.cos(a)*reach,.03,Math.sin(a)*reach),.01,'#7a5a6a');
   for(let k=1;k<=3;k++){
    const r=reach*k/3.2,turn=a+(k%2?.5:-.5);
-   b.leaf({angle:turn,from:r,y:.05+k%2*.04,length:.19,width:.2,rise:.03,arch:.03,cup:.012,hex:k===3?'#6c8a5c':k%2?'#4c8a44':'#5a9a4c'});
+   const origin=new THREE.Vector3(Math.cos(a)*r,.02+.01*r/reach,Math.sin(a)*r);
+   b.leaf({angle:turn,origin,length:.19,width:.2,rise:.06+k%2*.04,arch:.03,cup:.012,hex:k===3?'#6c8a5c':k%2?'#4c8a44':'#5a9a4c'});
   }
  }
  for(let i=0;i<4;i++)b.leaf({angle:.4+i*Math.PI/2,from:.01,y:.06,length:.13,width:.14,rise:.08,arch:.03,cup:.012,hex:i%2?'#63a352':'#559548'});
@@ -128,9 +130,9 @@ function pumpkin(mature){
  const b=builder();
  // Broad rough leaves held up on stalks over a trailing vine.
  for(let i=0;i<7;i++){
-  const a=i*GOLDEN,r=.1+i*.085,y=.22+(i%3)*.09;
+  const a=i*GOLDEN,r=.1+i*.074,y=.22+(i%3)*.09;
   b.spindle(new THREE.Vector3(Math.cos(a)*r*.6,.02,Math.sin(a)*r*.6),new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r),.012,'#7f9a52');
-  b.leaf({angle:a,from:r-.05,y,length:.4,width:.44,rise:.02,arch:.05,cup:.03,hex:i%2?'#4e8840':'#5c9648'});
+  b.leaf({angle:a,from:r,y,length:.34,width:.44,rise:.02,arch:.05,cup:.03,hex:i%2?'#4e8840':'#5c9648'});
  }
  for(const a of [1.2,3.6])b.spindle(new THREE.Vector3(0,.03,0),new THREE.Vector3(Math.cos(a)*.6,.03,Math.sin(a)*.6),.012,'#7f9a52');
  if(mature){
@@ -138,7 +140,8 @@ function pumpkin(mature){
   const fruit=new THREE.Vector3(.36,.16,-.26);
   for(let i=0;i<3;i++){const a=i*Math.PI/3,off=new THREE.Vector3(Math.cos(a)*.19,0,Math.sin(a)*.19);b.spindle(fruit.clone().sub(off),fruit.clone().add(off),.16,i===1?'#d9862f':'#cf7a2a');}
   b.spindle(fruit.clone().add(new THREE.Vector3(0,.13,0)),fruit.clone().add(new THREE.Vector3(.02,.23,0)),.02,'#6f7f3f');
-  for(let i=0;i<5;i++)b.leaf({angle:i*1.257,from:.42,y:.06,length:.07,width:.06,rise:.05,arch:.01,cup:0,hex:'#f0c13a'});
+  const flower=new THREE.Vector3(Math.cos(1.2)*.55,.03,Math.sin(1.2)*.55);
+  for(let i=0;i<5;i++)b.leaf({angle:i*1.257,origin:flower,length:.07,width:.06,rise:.05,arch:.01,cup:0,hex:'#f0c13a'});
  }
  return b.build();
 }
@@ -223,6 +226,9 @@ export function createCultivationModel(p,state){
   const job=(state.operations||[]).find(o=>!o.done&&o.site===p.id&&o.farm?.bed===b.id);
   const fraction=job?Math.min(1,job.work/job.farm.work):0,tone=.94+noise(p.id*17+b.id)*.12;
   const standing=['growing','harvestable','failed'].includes(b.stage);
+  // Beds are level across each ridge. Anchor stalks to that same surface,
+  // including on a hillside where the underlying ground slopes sideways.
+  const bedHeight=z=>ground(b.x,z)+.12;
   for(let z=-b.d/2;z<b.d/2-1e-6;z+=.5){
    const length=Math.min(.5,b.d/2-z),zA=b.z+z,zB=zA+length,yA=ground(b.x,zA),yB=ground(b.x,zB),first=z===-b.d/2,last=z+length>=b.d/2-1e-6;
    const turf=b.stage==='unprepared'&&!(job?.farm.action==='prepare'&&(z+b.d/2)/b.d<fraction);
@@ -230,7 +236,7 @@ export function createCultivationModel(p,state){
    // Hoed ridges show on bare tilled soil; a crop canopy hides them.
    if(!turf&&!standing&&b.cover<=.2)for(const dx of [-.3,0,.3])prism(b.x+dx,.17,.45,zA,zB,yA+.13,yB+.13,.045,0,b.moisture>.4?SOIL.ridgeMoist:SOIL.ridgeDry,tone,first,last);
   }
-  if(b.stage==='harvested')for(let z=-b.d/2+.2;z<b.d/2;z+=.33)for(const dx of [-.3,.3])stubble.push({x:b.x+dx+(noise(b.id*5+z)-.5)*.12,y:ground(b.x,b.z+z)+.13,z:b.z+z,w:.05,h:.07+noise(z+b.id)*.08,d:.05,color:'#c2ac68',tone:1});
+  if(b.stage==='harvested')for(let z=-b.d/2+.2;z<b.d/2;z+=.33)for(const dx of [-.3,.3])stubble.push({x:b.x+dx+(noise(b.id*5+z)-.5)*.12,y:bedHeight(b.z+z),z:b.z+z,w:.05,h:.07+noise(z+b.id)*.08,d:.05,color:'#c2ac68',tone:1});
 
   const planting=job?.farm.action==='plant'&&fraction>0;
   if(!standing&&!planting)continue;
@@ -240,9 +246,12 @@ export function createCultivationModel(p,state){
   for(let ix=0;ix<across;ix++)for(let iz=0;iz<along;iz++){
    const x=(ix-(across-1)/2)*spacing,z=(iz-(along-1)/2)*(b.d/along);
    if(planting&&(z+b.d/2)/b.d>fraction)continue;
-   if(job?.farm.action==='harvest'&&(z+b.d/2)/b.d<fraction)continue;
-   const n=plants[b.crop].length,seed=p.id*97+b.id*13+n*31;
-   plants[b.crop].push({x:b.x+x+(noise(seed)-.5)*.05,z:b.z+z+(noise(seed+1)-.5)*.05,y:ground(b.x+x,b.z+z)+.12,growth:Math.max(.1,b.growth),health:b.stage==='failed'?0:Math.max(0,Math.min(1,health)),failed:b.stage==='failed',rotation:n*GOLDEN,vary:noise(seed+2)});
+   if((job?.farm.action==='harvest'||job?.farm.action==='clear')&&(z+b.d/2)/b.d<fraction)continue;
+   // A plant keeps its own transform when another row is harvested, sown
+   // or cleared. A running instance count made every later plant jump.
+   const n=ix*along+iz,seed=p.id*97+b.id*13+n*31;
+   const row=b.z+z+(noise(seed+1)-.5)*.05;
+   plants[b.crop].push({x:b.x+x+(noise(seed)-.5)*.05,z:row,y:bedHeight(row),growth:Math.max(.1,b.growth),health:b.stage==='failed'?0:Math.max(0,Math.min(1,health)),failed:b.stage==='failed',rotation:(b.id+n)*GOLDEN,vary:noise(seed+2)});
   }
  }
 
@@ -285,7 +294,11 @@ export function createCultivationModel(p,state){
   root.add(lod);
  }
 
+ // Tints encode moisture and plant health. Keep their neutral base color
+ // while matching the village's matte finish and moving cloud shadows.
+ root.traverse(o=>{if(o.material?.isMeshStandardMaterial)applyMatteFinish(o.material);});
  if(p.key==='greenhouse'){
+  const shell=new THREE.Group();
   const box=(group,w,h,d,color,x,y,z,opacity=1)=>{
    const m=new THREE.Object3D();m.position.set(x,y,z);m.scale.set(w,h,d);
    group.userData.boxes??=new Map();const key=`${color}:${opacity}`;
@@ -296,8 +309,9 @@ export function createCultivationModel(p,state){
   for(const {color,opacity,parts}of boxes.userData.boxes.values()){
    const batch=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color,roughness:.9,transparent:opacity<1,opacity,depthWrite:opacity===1,side:THREE.DoubleSide}),parts.length);
    batch.userData.ownedMaterial=true;batch.castShadow=opacity===1;batch.receiveShadow=true;
-   parts.forEach((part,i)=>{part.updateMatrix();batch.setMatrixAt(i,part.matrix);});root.add(batch);
+   parts.forEach((part,i)=>{part.updateMatrix();batch.setMatrixAt(i,part.matrix);});shell.add(batch);
   }
+  paintVillageModel(shell);root.add(shell);
  }
  return root;
 }

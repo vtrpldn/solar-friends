@@ -24,8 +24,8 @@ export function rigAnimal(root, kind) {
   const headJoint = pivot(
     root,
     head,
-    kind === "goat" ? 0.35 : 0,
-    kind === "goat" ? 0.8 : 0.36,
+    kind === "goat" ? 0.28 : 0,
+    kind === "goat" ? 0.52 : 0.36,
     kind === "goat" ? 0 : 0.12,
   );
   const joints = [];
@@ -69,29 +69,44 @@ export function animateAnimals(actors, time) {
       r = a.rig,
       t = time + i * 5.37,
       goat = r.kind === "goat";
-    // A smooth walk envelope joins a quiet grazing interval without pose jumps.
-    const walk = Math.pow(Math.max(0, Math.sin(t * 0.35)), 4);
-    const stride = Math.sin(t * (goat ? 5 : 9)) * walk;
-    const travel = 0.22 * Math.sin(t * 0.35) * walk;
+    // Walk a few steps, graze, then turn before walking back. Keep the
+    // path local to the pen so a rotated building carries its animals too.
+    const cycle = t / (goat ? 9.5 : 6.5);
+    const pass = Math.floor(cycle), phase = cycle - pass;
+    const walk = Math.min(1, phase / 0.24);
+    const turn = Math.max(0, (phase - 0.72) / 0.28);
+    const heading = a.yaw + i * 2.4;
+    const travel = (pass % 2 ? 0.22 : -0.22) * Math.cos(Math.PI * walk);
+    const moving = Math.sin(Math.PI * (walk + turn)) ** 2;
+    const pivot = (1 - Math.cos(Math.PI * turn)) / 2;
     a.root.position.set(
-      a.x + (goat ? travel : 0),
-      a.y,
-      a.z + (goat ? 0 : travel),
+      a.x + (goat ? Math.cos(heading) : Math.sin(heading)) * travel,
+      a.y - (goat ? 0 : 0.02),
+      a.z + (goat ? -Math.sin(heading) : Math.cos(heading)) * travel,
     );
-    a.root.rotation.y = a.yaw + Math.sin(t * 0.7) * 0.12 * (1 - walk);
+    a.root.rotation.y = heading + (i % 2 ? -1 : 1) * Math.PI * (pass + pivot);
     const peck =
-      Math.pow((Math.sin(t * (goat ? 1.1 : 3.1)) + 1) / 2, 4) * (1 - walk);
+      Math.pow((Math.sin(t * (goat ? 1.1 : 3.1)) + 1) / 2, 4) * (1 - moving);
+    // The goat pivots from the base of its neck. A hen tucks its neck
+    // as it pecks so the beak can reach the soil without losing the body.
+    if (!goat) r.head.position.y = 0.36 - peck * 0.11;
     r.head.rotation.set(
-      goat ? 0 : peck * 0.85,
+      goat ? 0 : peck * 1.36,
       Math.sin(t * 0.6) * 0.12,
-      goat ? -peck * 0.75 : 0,
+      goat ? -peck * 1.45 : 0,
     );
     r.tail.rotation.x = Math.sin(t * 3.3) * 0.12;
-    r.legs.forEach((leg, j) => {
-      leg.rotation[goat ? "z" : "x"] =
-        stride *
-        (goat ? 0.22 : 0.3) *
-        (goat ? [1, -1, -1, 1][j] : j % 2 ? 1 : -1);
-    });
+    const step = t * (goat ? 5 : 9);
+    const swing = Math.sin(step) * moving * (goat ? 0.13 : -0.3);
+    const lift = Math.cos(step) * moving * (goat ? 0.05 : 0.025);
+    // Pivoting a flat hoof changes its reach. Keep the supporting foot
+    // planted at the lowest corner while its opposite foot swings forward.
+    const support = (goat ? 0 : 0.02) + (goat ? 0.6 : 0.17) * Math.cos(swing)
+      + (goat ? 0.05 : 0.0125) * Math.abs(Math.sin(swing));
+    for (let j = 0; j < r.legs.length; j++) {
+      const leg = r.legs[j], side = j === 1 || j === 2 ? -1 : 1;
+      leg.rotation[goat ? "z" : "x"] = swing * side;
+      leg.position.y = support + Math.max(0, lift * side);
+    }
   }
 }
