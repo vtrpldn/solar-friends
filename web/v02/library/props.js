@@ -19,23 +19,27 @@ function ring(g, radius, tube, material, x, y, z, horizontal = false) {
   g.add(m);
   return m;
 }
-function bench(g, x = 0, z = 0, length = 1.6, back = true) {
-  for (const dz of [-0.14, 0, 0.14])
+function bench(g, x = 0, z = 0, length = 1.6, back = true, stage = 2) {
+  if (stage > 0) for (const dz of [-0.14, 0, 0.14])
     box(g, length, 0.09, 0.12, "timberLight", x, 0.48, z + dz);
   for (const dx of [-length * 0.36, length * 0.36]) {
     box(g, 0.1, 0.48, 0.1, "timber", x + dx, 0.24, z - 0.12);
     box(g, 0.1, 0.48, 0.1, "timber", x + dx, 0.24, z + 0.12);
-    if (back) box(g, 0.08, 0.5, 0.08, "timber", x + dx, 0.7, z - 0.19);
+    box(g, 0.1, 0.07, 0.4, "timber", x + dx, 0.4, z);
+    if (back && stage > 0) box(g, 0.08, 0.5, 0.08, "timber", x + dx, 0.7, z - 0.19);
   }
-  if (back)
+  if (back && stage === 2)
     for (const y of [0.73, 0.89])
       box(g, length, 0.12, 0.07, "timberLight", x, y, z - 0.19);
 }
-function barrel(g, x = 0, z = 0) {
+function barrel(g, stage, x = 0, z = 0) {
   cylinder(g, 0.36, 0.32, 0.92, "teal", x, 0.46, z, 10);
+  if (stage === 0) return;
   cylinder(g, 0.37, 0.37, 0.06, "stone", x, 0.95, z, 10);
   for (const y of [0.17, 0.75]) ring(g, 0.355, 0.025, "stone", x, y, z, true);
+  if (stage === 1) return;
   beam(g, [x, 0.17, z + 0.32], [x, 0.17, z + 0.47], 0.045, "stone");
+  box(g, 0.035, 0.08, 0.035, "stone", x, 0.21, z + 0.42);
   box(g, 0.18, 0.035, 0.035, "teal", x, 0.25, z + 0.42);
 }
 function crate(g, x = 0, y = 0, z = 0) {
@@ -50,8 +54,8 @@ function crate(g, x = 0, y = 0, z = 0) {
       box(g, 0.04, 0.11, 0.5, "timberLight", x + dx, y + h, z);
   }
 }
-function table(g, length = 1.7) {
-  for (const z of [-0.32, -0.16, 0, 0.16, 0.32])
+function table(g, length = 1.7, stage = 2) {
+  if (stage > 0) for (const z of [-0.32, -0.16, 0, 0.16, 0.32])
     box(g, length, 0.09, 0.14, "timberLight", 0, 0.8, z);
   for (const x of [-length * 0.35, length * 0.35])
     for (const z of [-0.25, 0.25])
@@ -100,12 +104,13 @@ export function picnicTable(stage=2) {
   return g;
 }
 const recipes = {
-  "rain-barrel": () => {
+  "rain-barrel": (stage = 2) => {
     const g = group();
-    barrel(g);
+    barrel(g, stage);
+    if (stage < 2) return g;
     beam(g, [-0.55, 0, -0.12], [-0.55, 1.45, -0.12], 0.06, "stone");
     beam(g, [-0.55, 1.45, -0.12], [0, 1.45, -0.12], 0.06, "stone");
-    beam(g, [0, 1.45, -0.12], [0, 1, -0.12], 0.06, "stone");
+    beam(g, [0, 1.45, -0.12], [0, 0.97, -0.12], 0.06, "stone");
     return g;
   },
   "watering-can": () => {
@@ -138,12 +143,15 @@ const recipes = {
     box(g, 0.75, 0.3, 0.06, "teal", 0, 0.67, -0.35);
     return g;
   },
-  "tool-rack": () => {
+  "tool-rack": (stage = 2) => {
     const g = group();
     for (const x of [-0.65, 0.65])
       box(g, 0.1, 1.65, 0.1, "timber", x, 0.825, 0);
+    if (stage === 0) return g;
     for (const y of [0.6, 1.3]) box(g, 1.5, 0.1, 0.1, "timberLight", 0, y, 0);
+    if (stage === 1) return g;
     for (const [i, x] of [-0.48, 0, 0.48].entries()) {
+      box(g, 0.04, 0.04, 0.1, "stone", x, 1.3, 0.08);
       box(g, 0.055, 1.3, 0.055, "timberLight", x, 0.8, 0.12);
       if (i === 0) {
         const m = box(g, 0.25, 0.32, 0.04, "stone", x, 0.25, 0.12);
@@ -156,25 +164,28 @@ const recipes = {
     }
     return g;
   },
-  "seedling-bench": () => {
+  "seedling-bench": (stage = 2) => {
     const g = group();
-    table(g);
+    table(g, 1.7, stage);
+    for (const x of [-0.595, 0.595]) box(g, 0.09, 0.08, 0.76, "timber", x, 0.72, 0);
+    if (stage === 0) return g;
+    box(g, 1.7, 0.08, 0.48, "timber", 0, 0.23, 0);
+    if (stage === 1) return g;
     for (const x of [-0.55, 0, 0.55])
       for (const z of [-0.2, 0.2]) {
-        cylinder(g, 0.12, 0.08, 0.16, "tile", x, 0.94, z, 6);
-        cylinder(g, 0.1, 0.1, 0.02, "earth", x, 1.03, z, 6);
+        cylinder(g, 0.12, 0.08, 0.16, "tile", x, 0.925, z, 6);
+        cylinder(g, 0.1, 0.1, 0.02, "earth", x, 1.015, z, 6);
         ball(g, 0.1, "leaf", x, 1.13, z, [1, 1.3, 1], 0);
       }
-    box(g, 1.7, 0.08, 0.4, "timber", 0, 0.23, 0);
     crate(g, 0, 0.27, 0);
     return g;
   },
-  woodpile: () => {
+  woodpile: (stage = 2) => {
     const g = group();
-    for (let row = 0; row < 3; row++)
+    for (let row = 0; row <= stage; row++)
       for (let i = 0; i < 4 - row; i++) {
         const x = (i - (3 - row) / 2) * 0.3,
-          y = 0.17 + row * 0.26;
+          y = 0.15 + row * 0.25;
         const log = cylinder(g, 0.15, 0.15, 1.2, "timber", x, y, 0, 7);
         log.rotation.x = Math.PI / 2;
         const end = cylinder(g, 0.12, 0.12, 0.02, "timberLight", x, y, 0.61, 7);
@@ -183,19 +194,21 @@ const recipes = {
     return g;
   },
   "picnic-table": picnicTable,
-  "garden-bench": () => {
+  "garden-bench": (stage = 2) => {
     const g = group();
-    bench(g);
+    bench(g, 0, 0, 1.6, true, stage);
     return g;
   },
-  clothesline: () => {
+  clothesline: (stage = 2) => {
     const g = group();
     for (const x of [-1.35, 1.35]) {
       cylinder(g, 0.055, 0.07, 1.95, "timber", x, 0.975, 0, 6);
       box(g, 0.1, 0.08, 0.7, "timberLight", x, 1.85, 0);
     }
+    if (stage === 0) return g;
     for (const z of [-0.28, 0.28])
       beam(g, [-1.35, 1.85, z], [1.35, 1.85, z], 0.018, "earth");
+    if (stage === 1) return g;
     for (const [i, x] of [-0.85, -0.2, 0.5].entries()) {
       box(g, 0.45, 0.7, 0.025, ["plaster", "teal", "tile"][i], x, 1.48, -0.28);
       for (const dx of [-0.15, 0.15])
@@ -203,12 +216,13 @@ const recipes = {
     }
     return g;
   },
-  hammock: () => {
+  hammock: (stage = 2) => {
     const g = group();
     for (const x of [-1.4, 1.4]) {
-      beam(g, [x, 0, 0], [x * 0.88, 1.55, 0], 0.11, "timber");
+      if (stage > 0) beam(g, [x, 0.04, 0], [x * 0.88, 1.55, 0], 0.11, "timber");
       box(g, 0.12, 0.08, 0.9, "timber", x, 0.04, 0);
     }
+    if (stage < 2) return g;
     const points = [],
       idx = [];
     for (let i = 0; i <= 8; i++) {
@@ -294,39 +308,46 @@ const recipes = {
         ball(g, 0.09, "tile", x, 1, z, [1, 1, 1], 0);
     return g;
   },
-  "wayfinding-sign": () => {
+  "wayfinding-sign": (stage = 2) => {
     const g = group();
     cylinder(g, 0.055, 0.075, 1.65, "timber", 0, 0.825, 0, 6);
+    if (stage === 0) return g;
     box(g, 1, 0.23, 0.08, "teal", 0.16, 1.35, 0);
+    if (stage === 1) return g;
     box(g, 0.8, 0.2, 0.08, "timberLight", -0.14, 1.05, 0);
     for (const y of [1.35, 1.05]) box(g, 0.04, 0.04, 0.02, "stone", 0, y, 0.05);
     return g;
   },
-  "wash-station": () => {
+  "wash-station": (stage = 2) => {
     const g = group();
     for (const x of [-0.55, 0.55])
       for (const z of [-0.3, 0.3]) box(g, 0.1, 0.8, 0.1, "timber", x, 0.4, z);
+    if (stage === 0) return g;
     box(g, 1.25, 0.1, 0.8, "timberLight", 0, 0.83, 0);
+    if (stage === 1) return g;
     cylinder(g, 0.29, 0.25, 0.07, "stone", -0.1, 0.915, 0, 10);
-    cylinder(g, 0.25, 0.25, 0.015, "teal", -0.1, 0.96, 0, 10);
-    ring(g, 0.29, 0.035, "stone", -0.1, 0.99, 0, true);
-    beam(g, [0.35, 0.9, -0.2], [0.35, 1.25, -0.2], 0.045, "stone");
+    cylinder(g, 0.25, 0.25, 0.015, "teal", -0.1, 0.9575, 0, 10);
+    ring(g, 0.29, 0.035, "stone", -0.1, 0.975, 0, true);
+    beam(g, [0.35, 0.88, -0.2], [0.35, 1.25, -0.2], 0.045, "stone");
     beam(g, [0.35, 1.25, -0.2], [0.05, 1.25, -0.2], 0.045, "stone");
-    box(g, 0.12, 0.055, 0.08, "plaster", -0.5, 0.92, 0.15);
+    box(g, 0.12, 0.055, 0.08, "plaster", -0.5, 0.9075, 0.15);
     return g;
   },
-  "farm-gate": () => {
+  "farm-gate": (stage = 2) => {
     const g = group();
     for (const x of [-0.9, 0.9]) box(g, 0.12, 1.2, 0.12, "timber", x, 0.6, 0);
+    if (stage === 0) return g;
     for (const y of [0.35, 0.65, 0.95])
-      box(g, 1.65, 0.1, 0.08, "timberLight", 0, y, 0);
+      box(g, 1.7, 0.1, 0.08, "timberLight", 0, y, 0);
+    if (stage === 1) return g;
     beam(g, [-0.8, 0.3, 0], [0.8, 1, 0], 0.09, "timber");
     box(g, 0.16, 0.05, 0.06, "stone", 0.75, 1, 0.07);
     return g;
   },
-  "fire-circle": () => {
+  "fire-circle": (stage = 2) => {
     const g = group();
     cylinder(g, 0.58, 0.58, 0.04, "earth", 0, 0.02, 0, 12);
+    if (stage === 0) return g;
     for (let i = 0; i < 10; i++) {
       const a = (i * Math.PI) / 5;
       ball(
@@ -340,10 +361,11 @@ const recipes = {
         0,
       );
     }
+    if (stage === 1) return g;
     for (const a of [-0.5, 0.5]) {
-      const log = cylinder(g, 0.075, 0.075, 0.75, "timber", 0, 0.12, 0, 6);
+      const log = cylinder(g, 0.075, 0.075, 0.75, "timber", 0, 0.105, a * 0.21, 6);
       log.rotation.z = Math.PI / 2;
-      log.rotation.y = a;
+      log.rotation.y = a * 0.12;
     }
     return g;
   },

@@ -76,14 +76,17 @@ const single = layer(one); single.sync(one);
 const box = new THREE.Box3().setFromBufferAttribute(parts(single).chalk.geometry.getAttribute("position"));
 assert(Math.abs(box.max.x - box.min.x - (w * 2 + .26)) < 1e-3 && Math.abs(box.max.z - box.min.z - (d * 2 + .26)) < 1e-3, "outline matches the rotated footprint");
 
-// Unstaged props stay hidden until work starts, so a planned bench is not mistaken for a built one.
+// The garden bench now has a timber frame. Exercise the fallback for any
+// future unstaged prop separately so its finished mesh stays hidden at planning.
 const bench = one.projects.at(-1);
 assert.equal(plan(one, "garden-bench", home.x + 12, home.z), "");
 const prop = one.projects.at(-1);
-assert.equal(single.hidesModel(prop, PROJECTS[prop.key]), true);
+assert.equal(single.hidesModel(prop, PROJECTS[prop.key]), false, "bench keeps its early construction model");
+const unstaged = {...PROJECTS[prop.key], asset:"unstaged-test-prop"};
+assert.equal(single.hidesModel(prop, unstaged), true);
 assert.equal(single.hidesModel(bench, PROJECTS[bench.key]), false, "staged buildings keep their groundwork model");
 prop.work = 1;
-assert.equal(single.hidesModel(prop, PROJECTS[prop.key]), false);
+assert.equal(single.hidesModel(prop, unstaged), false);
 prop.work = 0;
 
 // Markers never intercept picking.

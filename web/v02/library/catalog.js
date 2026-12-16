@@ -21,7 +21,7 @@ import {functionalHome} from './functional-homes.js';
 import {functionalFacility,REMODELED_FACILITIES} from './functional-facilities.js';
 import { createResident, RESIDENT_IDS } from "../residents/rig.js";
 import * as THREE from "three";
-import { PROPS, campTable, picnicTable } from "./props.js";
+import { PROPS, campTable } from "./props.js";
 import { firstCampShelter, campToilet } from "./first-camp.js";
 import {
   ASSETS as STUDIES,
@@ -513,36 +513,6 @@ function tree(kind, variant = 0) {
       );
   return g;
 }
-function table(g, x = 0, z = 0, w = 1.6) {
-  box(g, w, 0.16, 0.85, "timberLight", x, 0.9, z);
-  for (const a of [-1, 1])
-    for (const b of [-1, 1])
-      box(
-        g,
-        0.12,
-        0.85,
-        0.12,
-        "timber",
-        x + a * (w / 2 - 0.12),
-        0.425,
-        z + b * 0.3,
-      );
-}
-function panel(g, x = 0, z = 0) {
-  const p = group();
-  p.name = "solar-panel";
-  p.position.set(x, 1.2, z);
-  p.rotation.x = -0.38;
-  g.add(p);
-  block(p, 1.65, 0.1, 2, "#d1d3c3", 0, 0);
-  block(p, 1.5, 0.03, 1.85, "#365c73", 0, 0.07);
-  for (let i = -2; i <= 2; i++)
-    block(p, 0.015, 0.012, 1.85, "#8aafa9", i * 0.25, 0.09);
-  for (let i = -2; i <= 2; i++)
-    block(p, 1.5, 0.012, 0.015, "#8aafa9", 0, 0.09, i * 0.3);
-  for (const dx of [-0.65, 0.65])
-    box(g, 0.1, 1.15, 0.1, "teal", x + dx, 0.575, z);
-}
 function waterSource(pump=false){
  const g=group();
  if(pump){
@@ -775,7 +745,7 @@ function building(id) {
   }
   throw new Error("No building model for " + id);
 }
-function supply(id) {
+function supply(id, stage = 2) {
   const g = group();
   if (id === 2) {
     foliage(g, 0, 0.35, 0, 1, "#b57d50", [1, 0.4, 0.8]);
@@ -803,26 +773,32 @@ function supply(id) {
         [1, 0.7, 1],
       );
   if (id === 5) {
-    table(g, 0, 0, 2);
-    box(g, 0.6, 0.5, 0.55, "timberLight", 0.4, 1.23, 0);
-    for (const y of [1.05, 1.4]) box(g, 0.64, 0.04, 0.59, "timber", 0.4, y, 0);
-    const solar = group();
-    panel(solar);
-    solar.scale.setScalar(0.33);
-    solar.position.set(-0.5, 0.98, 0);
-    g.add(solar);
-    box(g, 0.4, 0.05, 0.07, "stone", 0, 1.02, 0.3);
-    box(g, 0.12, 0.06, 0.12, "timber", 0.23, 1.02, 0.3);
+    // A carpenter's trestle, planed stock and face vise. The old receiving
+    // bench carried an unrelated miniature solar array.
+    for (const x of [-.8,.8]) {
+      for (const z of [-.3,.3]) box(g,.12,.84,.12,"timber",x,.42,z);
+      box(g,.15,.12,.75,"timberLight",x,.3,0);
+    }
+    if(stage===0)return g;
+    box(g,1.6,.15,.09,"timber",0,.3,0);
+    for(const z of [-.28,0,.28])box(g,2,.14,.275,"timberLight",0,.91,z);
+    if(stage===1)return g;
+    for(let i=0;i<3;i++)box(g,1.45,.065,.18,i===1?"timber":"earth",.15,1.013+i*.065,-.21);
+    box(g,.38,.17,.08,"teal",-.55,.89,.465);
+    cylinder(g,.05,.05,.26,"stone",-.55,.88,.5,8).rotation.x=Math.PI/2;
+    box(g,.03,.34,.03,"timber",-.55,.86,.62).rotation.z=.38;
+    box(g,.42,.045,.08,"timber",.48,1.006,.18);
+    box(g,.10,.09,.23,"stone",.30,1.026,.18);
   }
   if (id === 6) {
-    block(g, 0.65, 0.65, 0.4, "#48665b");
-    for (const x of [-0.2, 0.2]) block(g, 0.1, 0.1, 0.1, "#b7a979", x, 0.7);
-    block(g, 0.3, 0.22, 0.015, "#d5bc85", 0, 0.4, 0.21);
-    box(g, 0.75, 0.06, 0.5, "teal", 0, 0.62, 0);
-    for (const x of [-0.35, 0.35]) {
-      box(g, 0.08, 0.08, 0.5, "stone", x, 0.04, 0);
-      box(g, 0.06, 0.12, 0.2, "timberLight", x, 0.48, 0);
-    }
+    for (const x of [-.35,.35]) box(g,.08,.08,.5,"stone",x,.04,0);
+    if(stage===0)return g;
+    block(g,.65,.65,.4,"#48665b");
+    box(g,.75,.06,.5,"teal",0,.62,0);
+    if(stage===1)return g;
+    for(const x of [-.2,.2])block(g,.1,.1,.1,"#b7a979",x,.7);
+    block(g,.3,.22,.015,"#d5bc85",0,.4,.205);
+    for(const x of [-.35,.35])box(g,.06,.12,.2,"timberLight",x,.48,0);
     for (const y of [0.17, 0.23, 0.29]) box(g, 0.26, 0.025, 0.02, "hair", 0, y, -0.21);
     for (const [x, material] of [[-0.2, "hair"], [0.2, "tile"]]) {
       beam(g, [x, 0.73, 0], [x, 0.73, -0.3], 0.035, material);
@@ -1143,7 +1119,7 @@ for (const [i, name] of [
   "Building earth",
   "Stone deposit",
   null, // Retired supply slot; preserve the remaining asset IDs.
-  "Camp receiving bench",
+  "Timber workbench",
   "Battery station",
 ].entries())
   if(name) add(
@@ -1151,7 +1127,7 @@ for (const [i, name] of [
     name,
     "Supplies",
     i === 0 ? [3, 3] : [1, 1],
-    () => supply(i),
+    stage => supply(i,stage),
     [i < 6 ? `economy-${i}` : "recovered-battery"],
   );
 for (const [i, id] of [
@@ -1357,12 +1333,15 @@ for(const crop of ['lettuce','beans','tomato','maize','cassava','fodder'])
     if(crop==='fodder'){const shoot=plant(crop,stage);shoot.scale.setScalar(.45);shoot.position.x=.25;g.add(shoot);}return g;
   });
 add("carport", "Car shelter", "Buildings", [4, 3], () => createCarport());
-for(const def of ASSETS.filter(a=>a.id==='road'||['Homes','Buildings'].includes(a.category)))
+function addStages(def, build, labels=['groundwork','assembly']){
   for(const stage of [0,1]){
-    add(`${def.id}-construction-${stage}`,`${def.name} · ${stage?'assembly':'groundwork'}`,"Construction",def.footprint,
-      () => def.id==='fishing-pier' ? createFishingPier(stage) : construction(def,stage));
+    add(def.id+'-construction-'+stage,def.name+' · '+labels[stage],
+      'Construction',def.footprint,()=>build(stage));
     ASSETS.at(-1).constructionOf=def.id;
   }
+}
+for(const def of ASSETS.filter(a=>a.id==='road'||['Homes','Buildings'].includes(a.category)))
+  addStages(def,stage=>def.id==='fishing-pier'?createFishingPier(stage):construction(def,stage));
 // Orchards of the native fruit tree of each drier biome. They are looks of the
 // one buildable orchard, not buildings of their own, so they have no
 // construction stages: an orchard being built is the same in every biome.
@@ -1374,23 +1353,20 @@ for (const animal of LIVESTOCK) add(animal.id,animal.name,"Animals",[1,1],animal
 ASSETS.find(asset => asset.id === "piglet").revision = 2;
 add("canvas-tent-teal", "Sage canvas tent", "Props", [2, 2], () => createTent(0));
 add("canvas-tent-ochre", "Ochre canvas tent", "Props", [2, 2], () => createTent(1));
-for(const id of ["canvas-tent-teal","canvas-tent-ochre","covered-supply-rack","tarp-covered-supplies"]){
- const def=ASSETS.find(a=>a.id===id);
- for(const stage of [0,1])add(`${id}-construction-${stage}`,`${def.name} · ${stage?"assembly":"unpacked supplies"}`,"Construction",def.footprint,()=>openingAssembly(id,stage));
-}
+for(const id of ["canvas-tent-teal","canvas-tent-ochre","covered-supply-rack","tarp-covered-supplies"])
+  addStages(ASSETS.find(a=>a.id===id),stage=>openingAssembly(id,stage),['unpacked supplies','assembly']);
+
 // These starter structures share purposes with later buildings but use
 // different materials. Keep previews, placement and all stages on one recipe.
-for(const [id,name,site,build] of [
-  ['shelter','Basic shelter',[3,3],firstCampShelter],
-  ['toilet','Private toilet',[2,2],campToilet],
-  ['gathering','Gathering place',[2,2],campTable],
-  ['picnic-table','Picnic table',[2,2],picnicTable],
-]){
-  if(id!=='picnic-table')add(id,name,'Buildings',site,build);
-  for(const stage of [0,1]){
-    add(id+'-construction-'+stage,name+(stage?' · frame':' · groundwork'),'Construction',site,()=>build(stage));
-    ASSETS.at(-1).constructionOf=id;
-  }
+add('shelter','Basic shelter','Buildings',[3,3],firstCampShelter);
+add('toilet','Private toilet','Buildings',[2,2],campToilet);
+add('gathering','Gathering place','Buildings',[2,2],campTable);
+for(const id of ['shelter','toilet','gathering','picnic-table',
+  'supply-0','supply-1','supply-5','supply-6','rain-barrel','tool-rack','seedling-bench',
+  'woodpile','garden-bench','clothesline','hammock','wayfinding-sign','wash-station',
+  'farm-gate','fire-circle']){
+  const def=ASSETS.find(a=>a.id===id);
+  addStages(def,def.build);
 }
 // Menu illustration of the smallest field. Placed fields follow the terrain
 // and use the live cultivation model with the dimensions chosen by the player.
@@ -1410,10 +1386,8 @@ add("field","Cultivated field","Props",[2,2],()=>{
 add("table-canopy", "Table canopy", "Props", [2, 2], tableCanopy);
 add("camp-kitchen", "Camp kitchen", "Props", [2, 1], campKitchen);
 add("food-safe", "Food safe", "Props", [1, 1], foodSafe);
-for(const id of ["table-canopy","camp-kitchen","food-safe"]){
- const def=ASSETS.find(a=>a.id===id);
- for(const stage of [0,1])add(`${id}-construction-${stage}`,`${def.name} · ${stage?"frame":"unpacked parts"}`,"Construction",def.footprint,()=>campAssembly(id,stage));
-}
+for(const id of ["table-canopy","camp-kitchen","food-safe"])
+  addStages(ASSETS.find(a=>a.id===id),stage=>campAssembly(id,stage),['unpacked parts','frame']);
 add("community-pickup", "Community pickup", "Props", [2, 3], createPickup);
 add("jimny-sage", "Sage trail SUV", "Props", [2,2], () => createJimny(0));
 add("jimny-ochre", "Ochre trail SUV", "Props", [2,2], () => createJimny(1));

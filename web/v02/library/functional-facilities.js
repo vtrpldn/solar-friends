@@ -241,6 +241,13 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     g.userData.plantCount=n;g.userData.plantSpacing=1.1;
   }else if(['orchard','grove','supply-0','supply-1'].includes(id)){
     if(id==='supply-1'){
+      if(stage<2){
+        for(const x of [-.62,.62])for(const z of [-.62,.62]){
+          cylinder(g,.28,.36,.1,'earth',x,.05,z,8);
+          if(stage===1)cylinder(g,.035,.05,.46,'leaf',x,.29,z,7);
+        }
+        return g;
+      }
       for(let n=0;n<12;n++){const a=n*2.4,r=.4+(n%3)*.35,x=Math.sin(a)*r,z=Math.cos(a)*r,h=3.2+(n%4)*.3; cylinder(g,.05,.07,h,'leaf',x,h/2,z,7);for(let y=.4;y<h;y+=.7)cylinder(g,.075,.075,.035,'leafLight',x,y,z,4);for(let k=0;k<3;k++){const leaf=box(g,.08,.02,.7,'leaf',x+Math.sin(a+k)*.3,h-.3-k*.35,z+Math.cos(a+k)*.3);leaf.rotation.y=a+k;}}
     }else{
       const spacing=id==='grove'?3:id==='supply-0'?3:4;

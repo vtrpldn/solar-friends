@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { PROJECTS } from '../web/v02/weekend/simulation.js';
+import { isBuildOption } from '../web/v02/weekend/build-categories.js';
 import { ASSETS, createAsset, disposeModel } from '../web/v02/library/catalog.js';
 import { functionalFacility, REMODELED_FACILITIES } from '../web/v02/library/functional-facilities.js';
 
@@ -18,9 +20,15 @@ function pieces(model) {
 
 const ids = new Set(ASSETS.filter(a => a.id.endsWith('-construction-1'))
   .map(a => a.id.slice(0, -'-construction-1'.length)));
+// The player draws fields directly on the ground. Everything built by
+// residents must be distinguishable from its finished, operational state.
+for(const [key,def] of Object.entries(PROJECTS))
+  if(key!=='field' && isBuildOption(key,def))assert(ids.has(def.asset),key+' missing construction');
 const frameRemains = new Set([
   'garden', 'greenhouse', 'solar_farm', 'compost', 'apiary', 'wetland', 'banana_treatment',
   'volleyball-court', 'exercise-garden', 'square', 'streetlight', 'carport', 'fishing-pier',
+  'supply-5', 'supply-6', 'rain-barrel', 'tool-rack', 'seedling-bench', 'woodpile', 'garden-bench',
+  'clothesline', 'hammock', 'wayfinding-sign', 'wash-station', 'farm-gate', 'fire-circle',
   'food-safe', 'camp-kitchen', 'table-canopy', 'picnic-table', 'gathering', 'toilet',
 ]);
 const tents = ['canvas-tent-ochre', 'canvas-tent-teal'];
@@ -28,9 +36,11 @@ for (const id of [...frameRemains, ...tents]) assert(ids.has(id), id + ' missing
 
 for (const id of ids) {
   const [base, frame, done] = [id + '-construction-0', id + '-construction-1', id].map(key => createAsset(key));
-  const foundation = pieces(base), assembled = pieces(frame), finished = new Set(pieces(done));
+  const foundation = pieces(base), assembled = pieces(frame), finalParts = pieces(done);
+  const finished = new Set(finalParts);
   assert(foundation.length && assembled.length, id + ' empty construction model');
   assert.notDeepEqual(foundation, assembled, id + ' no assembly change');
+  assert.notDeepEqual(assembled, finalParts, id + ' prematurely finished');
   const retained = assembled.filter(part => finished.has(part));
   if (frameRemains.has(id)) {
     assert.equal(retained.length, assembled.length, id + ' built frame moved at completion');
