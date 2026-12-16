@@ -7,7 +7,7 @@ import {ensureAnimalCare,animalAvailable,collectAnimal,validAnimalCare,animalWai
 import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather} from './weather.js';
-import {harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
+import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
 import {pantryForecast,foodSurplus} from './food-planning.js';
@@ -365,6 +365,7 @@ export function configureBed(s,site,id,settings) {
   if((settings.crop!==undefined||settings.density!==undefined)&&!['unprepared','prepared','harvested'].includes(b.stage))return 'Clear the standing crop before changing planting settings.';
   if(settings.crop!==undefined&&!CROPS[settings.crop]||settings.density!==undefined&&![.5,1,1.5].includes(settings.density)||settings.irrigation!==undefined&&typeof settings.irrigation!=='boolean'||settings.residues!==undefined&&!['leave','collect'].includes(settings.residues))return 'Invalid cultivation settings.';
   for(const key of ['crop','density','irrigation','residues'])if(settings[key]!==undefined)b[key]=settings[key];
+  if(settings.crop!==undefined && b.rotation===b.crop)delete b.rotation;
   return '';
 }
 // Queued planting owns no seed packets until they physically reach storage.
@@ -468,6 +469,11 @@ export function productionBlocker(s, site, recipe) {
     PROJECTS[p.key].kind !== def.kind
   )
     return "Choose a completed compatible building.";
+  if(def.muck){
+    if(p.key==='goat-pasture-empty' && !p.stocked)return 'Stock the pen before cleaning it.';
+    if(s.mode==='sandbox')return 'Sandbox pens are cleaned automatically.';
+    if(!(p.animalCare?.manureKg>=1))return 'Wait for at least 1 kg of manure.';
+  }
   if(def.craft && s.infrastructure.nodes[p.id]?.enabled === false)return 'Workspace is switched off. Switch it on to start work.';
   if(isFishing(recipe)){
     const reason=fishBlocker(s,recipe);
@@ -678,10 +684,13 @@ function scheduleFarmWork(s) {
   // A forage patch nobody can reach must not stop gathering from the others.
   let needsForage = !pending.some(op => op.recipe === 'gather-wild-forage' && !op.accessRetryAt) &&
     s.upkeep?.jobs.some(job => !job.done && job.care && !job.partsPaid &&
-      materialCount(s,'fodder') < ANIMAL_CARE[job.care].fodder);
+      materialCount(s,'fodder') < serviceParts(job).fodder);
+  const sites = tendedProjects(s,PROJECTS);
   const bedJobs = [];
+  // A pen is cleaned once a load can start a batch. Food collection takes precedence.
+  const composting = sites.some(p=>p.key==='compost' && !p.removal && p.work>=PROJECTS.compost.work && s.infrastructure.nodes[p.id]?.enabled!==false);
   let bedSlots = s.people.length - pending.filter(op => op.farm && !op.waitingSeeds && !op.accessRetryAt && op.phase !== 'return').length;
-  for (const p of s.projects) {
+  for (const p of sites) {
     const def = PROJECTS[p.key];
     if (p.removal || p.work < def.work || s.infrastructure.nodes[p.id]?.enabled === false) continue;
     if (needsForage && p.key === 'wild-forage' && !queueProduction(s,p.id,'gather-wild-forage')) needsForage = false;
@@ -690,10 +699,13 @@ function scheduleFarmWork(s) {
         (p.key !== 'goat-pasture-empty' || p.stocked) &&
         (!ANIMAL_CARE[def.kind] || s.mode === 'sandbox' || animalAvailable(p))) {
       queueProduction(s, p.id, product);
+    } else if (composting && p.animalCare?.manureKg >= PROCESSES.compost.input.scraps &&
+               !pending.some(op => op.site === p.id && !op.water)) {
+      queueProduction(s, p.id, def.kind === 'coop' ? 'clean_coop' : 'clean_pasture');
     }
     if (!p.cultivation || bedSlots <= 0) continue;
     for (const b of p.cultivation.beds) {
-      if (pending.some(op => op.site === p.id && op.farm?.bed === b.id)) continue;
+      if (restingBed(b) || pending.some(op => op.site === p.id && op.farm?.bed === b.id)) continue;
       let action;
       if (b.stage === 'harvestable') action = harvestExpired(b,s.time) ? 'clear' : holdInGround(s,b) ? null : 'harvest';
       else if (b.stage === 'failed') action = 'clear';
@@ -705,7 +717,10 @@ function scheduleFarmWork(s) {
     }
   }
   const priority = {harvest:0, plant:1, clear:2, prepare:3, amend:4};
-  bedJobs.sort((a,b) => priority[a.action] - priority[b.action]);
+  // Within a harvest, dispatch the beds closest to losing their crop first.
+  const expires = b => b.ripeAt + 2 * CROPS[b.crop].window * GAME_DAY;
+  bedJobs.sort((a,b) => priority[a.action] - priority[b.action] ||
+    (a.action==='harvest' ? expires(a.bed)-expires(b.bed) : 0));
   let seedOrderPending = pending.some(op => op.waitingSeeds);
   for (const job of bedJobs) {
     const needsSeeds = job.action === 'plant' && !Object.entries(farmJobSpec(job.bed,'plant').input)
@@ -744,7 +759,7 @@ function isFarmWork(s,op) {
     const site = s.projects.find(p => p.id === op.site);
     return site && (site.cultivation || farmProducts[PROJECTS[site.key].kind]);
   }
-  return op.farm || Object.hasOwn(CROP_CARE,op.recipe) || ['eggs','milk','honey','gather-wild-forage'].includes(op.recipe);
+  return op.farm || PROCESSES[op.recipe]?.muck || Object.hasOwn(CROP_CARE,op.recipe) || ['eggs','milk','honey','gather-wild-forage'].includes(op.recipe);
 }
 
 // Bed work that loses nothing by waiting a day: everything except bringing in a ripe crop.
@@ -794,6 +809,7 @@ function maintainFood(s) {
   // Harvest existing food plots before construction or nonessential production.
   for(const p of s.projects) {
     const recipe=foodRecipesByKind.get(PROJECTS[p.key].kind);
+    if(ANIMAL_CARE[PROJECTS[p.key].kind] && s.mode!=='sandbox' && !animalAvailable(p))continue;
     if(recipe&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
   }
   // Old saves retain the cooldown for their last purchase.
@@ -835,7 +851,12 @@ export function maintainWater(s) {
     if(growing)queueWater(s,waterSource(sys,n),p.id);
   }
   for(const job of s.upkeep?.jobs||[]){const care=ANIMAL_CARE[job.care],n=sys.nodes[job.target];if(!care||job.done||!n||n.water[0]>=care.water||s.operations?.some(o=>!o.done&&o.water&&o.site===n.id))continue;
-    const source=Object.values(sys.nodes).filter(a=>a.id!==n.id&&a.water[0]>=1).sort((a,b)=>Math.hypot(a.x-n.x,a.z-n.z)-Math.hypot(b.x-n.x,b.z-n.z))[0];if(source)queueWater(s,source.id,n.id,'fresh');
+    // Never drain a neighbouring pen or a resident's reserve to fill a trough.
+    const source=nodeIndex(sys).live.filter(a=>a.enabled && a.water[0]>=1 &&
+      (['water-pump','rain-barrel','groundwater-well'].includes(a.kind) ||
+       (['water-storage','well','camp'].includes(a.kind) && a.water[0]-drinkingReserve(s,a)>=Math.min(12,n.capacity[0]-n.water[0]))))
+      .sort((a,b)=>Math.hypot(a.x-n.x,a.z-n.z)-Math.hypot(b.x-n.x,b.z-n.z))[0];
+    queueWater(s,source?.id??-1,n.id,'fresh');
   }
   for(const n of nodeIndex(sys).live) {
     if(n.maintainFresh && n.capacity[0] && n.water[0]<drinkingReserve(s,n)-Math.min(12,drinkingReserve(s,n)*.25) &&
@@ -1103,6 +1124,13 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
     if(op.farm)finishFarmJob(s,p,op);
     let animalCollection;
     if(s.mode!=='sandbox'&&['eggs','milk'].includes(op.recipe))animalCollection=collectAnimal(s,p,op.recipe,recipe.output[op.recipe]);
+    if(recipe.muck){
+      // Keep the uncollected fraction in the pen. The whole load belongs to
+      // this resident until it actually reaches the compost heap.
+      const kg=Math.min(recipe.output.scraps,Math.floor(p.animalCare.manureKg));
+      p.animalCare.manureKg-=kg;
+      op.harvestOutput={scraps:kg};
+    }
     if(animalCollection)op.harvestOutput=animalCollection.output;
     else if(BIOLOGY[op.recipe]){op.harvestOutput=harvestOutput(s,op,recipe);p.harvestCount=(p.harvestCount||0)+1;}
     recordProduction(s,op.recipe,recipe);
@@ -1241,7 +1269,7 @@ function returnOperation(s, r, i, op, node, p, recipe) {
     }
     const returned=productionLoad(op.haulRemaining);
     const destination=storageDestination(s,r,i,returned);
-    op.status='Putting away supplies · '+destination.name;
+    op.status=recipe.muck?'Carrying manure · '+destination.name:'Putting away supplies · '+destination.name;
     if(!go(s,r,destination.point))return true;
     if(!Object.keys(returned).length&&Object.values(op.haulRemaining).some(n=>n>0)){
       op.status="Output exceeds hand-carry capacity";return true;
@@ -1267,6 +1295,10 @@ function returnOperation(s, r, i, op, node, p, recipe) {
     r.operation = null;
     r.cargo = false;
     if(recipe.equipmentRepair)repairEquipment(s,recipe.equipmentRepair);
+    if(recipe.muck){
+      say(s,`${projectLabel(p,PROJECTS)} · ${output.scraps} kg of manure added to the compost heap.`);
+      return true;
+    }
     say(s, op.recipe === "solar_upgrade" ? `Solar upgrade installed at ${projectLabel(p,PROJECTS)}.` : op.farm ? `${projectLabel(p,PROJECTS)}: ${op.farm.action==='harvest'?'harvest':'residues'} from bed ${op.farm.bed+1} delivered to storage.` : `${recipe.name}: supplies delivered to storage from ${projectLabel(p,PROJECTS)}.`);
     return true;
 }
@@ -2662,6 +2694,17 @@ function storageStop(s,r,i,id) {
     {point:supplySpot(s,r,i),name:'Receiving crates'};
 }
 function storageDestination(s,r,i,items){
+  // The compost heap is outdoors. Pure residues are never put on pantry shelves.
+  if(items.scraps && Object.keys(items).length===1){
+    const bins=tendedProjects(s,PROJECTS).filter(p=>p.key==='compost' && !p.removal &&
+      p.work>=PROJECTS.compost.work && s.infrastructure.nodes[p.id]?.enabled!==false);
+    bins.sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z));
+    for(const bin of bins){
+      const point=workSpot(s,r,bin);
+      if(point)return {point,name:projectLabel(bin,PROJECTS)};
+    }
+    return {point:supplySpot(s,r,i),name:'Outdoor heap'};
+  }
   for(const site of storeDestinations(s,PROJECTS,items,r)){
     const point=shelfDoor(s,r,site);
     if(point)return {site,point,name:projectLabel(site,PROJECTS)};
@@ -3967,6 +4010,15 @@ function restoreState(text, fail) {
     )
       return fail('operations');
     if(!validCanoes(s))return fail('canoe voyage');
+    // A pen job can only haul what was collected there. Never fall back to
+    // the recipe's maximum output when reloading a partial load.
+    for(const op of s.operations||[]){
+      const recipe=PROCESSES[op.recipe];
+      if(!recipe?.muck || op.done)continue;
+      const site=s.projects.find(p=>p.id===op.site);
+      if(!site?.animalCare || PROJECTS[site.key].kind!==recipe.kind || op.returnItems ||
+         (op.phase==='return' ? !(op.harvestOutput?.scraps>=1) : !(site.animalCare.manureKg>=1)))return fail('pen cleaning');
+    }
     // Retire old repeat policies without cancelling paid or in-flight work.
     for(const p of s.projects){if(p.repeat)delete p.productionStatus;delete p.repeat;delete p.stockTarget;}
     // Residents cook for themselves by default; a later player choice is kept.

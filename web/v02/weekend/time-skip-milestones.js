@@ -1,7 +1,7 @@
 import {projectLabel} from './project-names.js';
 import {DAY} from './weather.js';
 import {BIOLOGY, CROP_CARE, growthRate} from './biological-production.js';
-import {CROPS, harvestExpired} from './cultivation.js';
+import {CROPS, harvestExpired, daysToHarvest} from './cultivation.js';
 import {ANIMAL_RATIONS, animalAvailable} from './animal-care.js';
 
 // Read-only projections: never advance the village or initialize missing state.
@@ -19,9 +19,7 @@ export function upcomingMilestones(s, days, {projects = {}} = {}) {
       if (!crop) continue;
       const label = `${crop.name} · ${siteName(p)}, bed ${b.id + 1}`;
       if (b.stage === 'growing') {
-        const rate = Math.min(1, b.moisture / .4) * (.3 + .7 * b.fertility) /
-          (1 + Math.max(0, b.density - 1)) * (p.key === 'greenhouse' ? 1 : growthRate(s, 'vegetables'));
-        if (rate > 0) add(s.time + (1 - b.growth) * crop.days * DAY / rate, `${label}: ready to harvest`, 'At current soil and seasonal conditions; resident harvesting still required.', true);
+        add(s.time + daysToHarvest(s,p,b) * DAY, `${label}: ready to harvest`, 'At current soil and seasonal conditions; resident harvesting still required.', true);
       }
       if (b.stage === 'harvestable' && !harvestExpired(b,s.time)) add(s.time, `${label}: ready to harvest`, 'Ready now; queue harvesting before advancing time.');
     }

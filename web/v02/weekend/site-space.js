@@ -15,8 +15,6 @@ export const SITE_SPACE = {
   grove: { object: [4, 4], note: 'Two banana clumps in a 16 m² plot; leaves may overhang.' },
   garden: { object: [3.2, 3.5], productiveArea: 8.16, note: 'Two growing beds with a central 0.6 m working aisle; about 8 m² planted.' },
   greenhouse: { object: [3.5, 3.5], label: 'wall shell', productiveArea: 4.8, note: 'Two 0.8 × 3 m growing beds with a central aisle; 4.8 m² planted.' },
-  goat_pasture: { object: [5.63, 3.63], note: 'A holding pen with shelter for two goats. No grazing land is included.' },
-  'goat-pasture-empty': { object: [5.63, 3.63], note: 'An empty holding pen. No grazing land is included.' },
   solar_farm: { object: [5.6, 3.45], note: 'Six small panels and row spacing; electrical capacity is defined separately.' },
   bridge: { object: [16, 1.96], note: '1.75 m walking deck. Both ends must remain reachable on dry land.' },
   'rain-barrel': { object: [0.96, 0.86], note: 'The reserved site includes room to reach the tap; the barrel itself is about 0.74 m across.' },
@@ -42,8 +40,8 @@ Object.assign(SITE_SPACE,{
   grove:{object:[8,8],note:'Four banana clumps on 3 m centres, with harvesting access.'},
   coffee:{object:[12,12],note:'About forty coffee shrubs in four rows 3 m apart, under two shade trees, with a raised drying bed.'},
   solar_farm:{object:[5.2,5.4],note:'Six 1.1 × 1.8 m panels: 11.88 m² panel surface, with row and service access. Rated output is separate.'},
-  goat_pasture:{object:[11,9],note:'Two-goat pen with a 9 m² shelter and 90 m² outdoor area. Supplied feed or separate grazing is needed.'},
-  'goat-pasture-empty':{object:[11,9],note:'Empty pen with a 9 m² shelter and 90 m² outdoor area. This does not include grazing land.'},
+  goat_pasture:{object:[11,9],note:'Two-goat pen with a 9 m² shelter and 90 m² outdoor area. Grazing can replace 1 kg of the daily 3 kg fodder ration.'},
+  'goat-pasture-empty':{object:[11,9],note:'Empty pen with a 9 m² shelter and 90 m² outdoor area. Pasture grass can supplement stored fodder.'},
   compost:{object:[3.9,1.1],note:'Three 1 m³ bays plus front working access. Actual output depends on feedstock.'},
 });
 

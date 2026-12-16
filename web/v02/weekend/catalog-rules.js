@@ -413,7 +413,7 @@ export const PROCESSES = {
     renew: 600,
   },
   eggs: {
-    name: "Feed hens and collect eggs",
+    name: "Collect eggs",
     input: {},
     output: { eggs: 6 },
     kind: "coop",
@@ -421,13 +421,15 @@ export const PROCESSES = {
     renew: 180,
   },
   milk: {
-    name: "Feed and milk goats",
+    name: "Milk goats",
     input: {},
     output: { milk: 4 },
     kind: "goat_pasture",
     work: 35,
     renew: 300,
   },
+  clean_coop: {name:'Clean the coop', kind:'coop', muck:true, input:{}, output:{scraps:4}, work:30},
+  clean_pasture: {name:'Clean the goat pen', kind:'goat_pasture', muck:true, input:{}, output:{scraps:4}, work:40},
   honey: {
     name: "Tend hives and collect honey",
     input: {},

@@ -31,7 +31,14 @@ export function productionActivity(state, project, processes) {
   if (!operation) return null;
   const recipe = processes[operation.recipe];
   const workers = state.people.filter(r => r.operation === operation.id && !r.needTask && !r.tentPhase);
-  const progress = Math.min(1, operation.work / recipe.work);
+  const progress = Math.min(1, operation.work / (operation.farm?.work ?? recipe.work));
+  if(recipe.muck){
+    const carrying=operation.phase==='return';
+    const label=carrying?'Taking manure to the heap':workers.length?'Cleaning pen':'Cleaning queued';
+    const detail=carrying?`${operation.harvestOutput.scraps} kg · ${operation.status?.startsWith('Carrying')?operation.status:'Going to the compost heap'}`:
+      `${workers[0]?.name || 'Waiting for a resident'} · ${Math.round(progress*100)}% cleaned`;
+    return {progress,label,detail};
+  }
   if(isFishing(operation.recipe)){
     const crew=workers.find(r=>r.canoe);
     if(crew){
