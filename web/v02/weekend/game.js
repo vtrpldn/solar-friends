@@ -687,9 +687,12 @@ selectionOutline.frustumCulled = false;
 selectionOutline.visible = false;
 scene.add(selectionOutline);
 const assets = new Set(ASSETS.map((a) => a.id));
+let terrainRevision = 0;
 let terrainPadCount = s.terrainPads?.length || 0, terrainLayer = s.terrainPads;
 function syncTerrain() {
   if (terrainLayer === s.terrainPads && terrainPadCount === (s.terrainPads?.length || 0)) return;
+  terrainRevision++;
+  natureSignature=null;
   terrainLayer = s.terrainPads;
   terrainPadCount = s.terrainPads.length;
   updateTerrain(ground, s.elevationSeed, s.terrainPads);
@@ -746,7 +749,10 @@ function natureModel(p, def, depositKind) {
   scene.add(root);
   return root;
 }
+let lastBuildingTime, lastBuildingState;
 function syncBuildings() {
+  lastBuildingTime=s.time;
+  lastBuildingState=s;
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
   const connections = roadConnections(s.projects, PROJECTS.road.work);
   const ids = new Set(s.projects.map(p => p.id));
@@ -761,8 +767,13 @@ function syncBuildings() {
   groundWear?.settle(s.projects,PROJECTS,footprint);
   autoConnectUtilities(s, PROJECTS);
   for (const p of s.projects) {
-    const def = PROJECTS[p.key],
-      fraction = p.work / def.work;
+    const def = PROJECTS[p.key];
+    let entry = buildings.get(p.id);
+    // A standing wild tree never moves. Re-seat it when terrain changes,
+    // and use the normal replacement path as soon as it becomes a stump.
+    if(def.kind==='wild-tree' && !p.felled && entry?.standingTree===p &&
+       entry.terrainRevision===terrainRevision)continue;
+    const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
     const farmSignature=cultivation&&cultivationSignature(p,s);
     let id =
@@ -786,7 +797,6 @@ function syncBuildings() {
     const finish = finishedRoad ? roadFinish(p) : null;
     const mask = finishedRoad ? connections(p.x,p.z) : null;
     const groundKey = p.key === "road" ? `${p.x},${p.z},${p.rotation || 0},${mask},${finish}` : null;
-    let entry = buildings.get(p.id);
     if (
       !entry ||
       entry.asset !== id ||
@@ -831,6 +841,10 @@ function syncBuildings() {
     entry.root.scale.z = bridgeWidthScale(p);
     entry.root.rotation.y = finishedRoad ? 0 : ((p.rotation || 0) * Math.PI) / 2;
     entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def);
+    if(def.kind==='wild-tree'){
+      entry.standingTree=p.felled?null:p;
+      entry.terrainRevision=terrainRevision;
+    }
     if (natureLook && def.kind === 'wild-tree') {
       const look = treeLook(s, PROJECTS, p);
       applyTreeLook(entry.root, look, (x, z) => elevationAt(x, z, s.elevationSeed, s.terrainPads));
@@ -2851,7 +2865,9 @@ function frame(now) {
   const visual = interpolateMotion(previousMotion, s, previewCycle ? 1 : accumulator / 0.1);
   const arrivalTime=Math.max(0,s.arrivalElapsed-(paused?0:0.1)+accumulator);
   drawCamp();
-  syncBuildings();
+  // Most frames interpolate between two simulation ticks. Pointer and
+  // keyboard edits also request a sync, including when the game is paused.
+  if(renderOwed || lastBuildingState!==s || lastBuildingTime!==s.time)syncBuildings();
   if (!placing) entranceMarker.visible = false;
   const selectedModel = buildings.get(selected)?.root;
   const fieldEdge=selectedModel?.userData.cultivatedField?selectedModel.getObjectByName('field-boundary'):null;
@@ -2998,8 +3014,8 @@ function animateResidents(dt, visual, arrivalTime) {
       Math.cos(desiredYaw - g.rotation.y),
     );
     g.rotation.y += turn * (1 - Math.exp(-dt * 9));
-    const gathering = s.projects.find(
-      (p) => p.key === "gathering" && finished(s, "gathering"),
+    const gathering = r.action==="meal" && s.projects.find(
+      p => p.key==="gathering" && p.work>=PROJECTS.gathering.work,
     );
     let seated = false;
     if (r.action === "meal" && !r.walk.length && gathering) {
@@ -3034,7 +3050,7 @@ function animateResidents(dt, visual, arrivalTime) {
         : r.action === "produce"
           ? s.operations.find((o) => o.id === r.operation)?.site
           : null;
-    const service = s.projects.find((p) => p.id === serviceId);
+    const service = serviceId!=null && s.projects.find((p) => p.id === serviceId);
     const anchor =
       service &&
       {
