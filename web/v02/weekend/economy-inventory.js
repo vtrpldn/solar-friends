@@ -1,6 +1,7 @@
 import {purchaseQuantity} from './trip-state.js';
 import {physicalUnit} from './material-measures.js';
 import {installedProjectMaterials} from './project-materials.js';
+import {serviceParts} from './asset-upkeep.js';
 // Ownership is derived from authoritative orders, never from rendered vehicles.
 // Project materials stay project-owned while being hauled; a manifest is not a
 // second copy of the same stock. Values are replacement estimates, not cash.
@@ -19,7 +20,7 @@ export function inventoryOwnership(s,projects,recipes,materials){
   if(o.phase==='return')add(o.haulRemaining||o.returnItems||o.harvestOutput||r.output,o.returningToSite?'processing':'transit');else add(o.input||r.input,'processing');
  }
  for(const r of s.people||[])if(r.stockRun?.picked)add({[r.stockRun.id]:r.stockRun.n},'transit');
- for(const job of s.upkeep?.jobs||[])if(job.partsPaid&&!job.done)add(job.replacementParts||(job.soil?{compost:job.compost}:job.battery?{batteries:1,electrical:1}:job.care?{fodder:job.care==='coop'?1:3}:{tools:1,hardware:1}),'processing');
+ for(const job of s.upkeep?.jobs||[])if(job.partsPaid&&!job.done)add(serviceParts(job),'processing');
  for(const o of s.trade?.orders||[])if(['queued','loaded'].includes(o.status))add({[o.material]:o.quantity},o.status==='queued'?'reserved':'transit');
  for(const o of s.trade?.orders||[])if(o.returnFood&&o.status==="spoiled")add({[o.material]:o.foodLots.reduce((n,l)=>n+l.n,0)},"transit");
  for(const t of [s.trip,s.secondTrip,s.delivery].filter(Boolean))if(!t.shipments&&!t.project&&!t.saleOnly)add({[t.material]:purchaseQuantity(t,materials)},'transit');

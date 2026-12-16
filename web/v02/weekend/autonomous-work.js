@@ -19,10 +19,18 @@ const SCHEDULED_ELSEWHERE = ['kitchen','camp-kitchen','wild-tree','orchard','gro
 const pendingOutput = (s,recipes,id) => (s.operations||[]).reduce((n,o) => n + (o.done || o.water || o.farm ? 0 :
   (o.haulRemaining||o.returnItems||o.harvestOutput||recipes[o.recipe]?.output||{})[id] || 0), 0);
 
-function fodderDemand(s,defs) {
+function fodderDemand(s,defs,batches) {
   return tendedProjects(s,defs).reduce((n,p) => {
     const kind = defs[p.key]?.kind, care = ANIMAL_CARE[kind];
-    return n + (care && p.work >= defs[p.key].work && (p.key !== 'goat-pasture-empty' || p.stocked) ? care.fodder : 0);
+    if (!care || p.work < defs[p.key].work || (p.key === 'goat-pasture-empty' && !p.stocked)) return n;
+    // Count only grass already growing, one kg per ration at most. A load
+    // on its way from the stores has already claimed its share.
+    let stored = care.fodder * batches;
+    if (p.animalCare?.grazing) {
+      const reserved = s.upkeep?.jobs.some(j=>j.target===p.id&&j.graze&&j.partsPaid&&!j.done) ? 1 : 0;
+      stored -= Math.min(batches, Math.floor(p.animalCare.grassKg) - reserved);
+    }
+    return n + stored;
   }, 0);
 }
 
@@ -55,9 +63,9 @@ export function workNeed(s,recipe,recipes,defs,count,batches=WORKING_BATCHES) {
   const id = outputs[0];
   let target = ITEMS[id]?.durable ? 1 : recipe.output[id] * batches;
   if (id === 'fodder') {
-    const demand = fodderDemand(s,defs);
+    const demand = fodderDemand(s,defs,batches);
     if (!demand) return null;
-    target = Math.max(target, demand * batches);
+    target = Math.max(target, demand);
   }
   const have = (count(s,id)||0) + pendingOutput(s,recipes,id);
   return have < target ? have / target : null;

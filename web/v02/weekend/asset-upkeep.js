@@ -1,5 +1,5 @@
 import { brl } from "./money.js";
-import {ANIMAL_RATIONS,animalStep,ensureAnimalCare} from './animal-care.js';
+import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze} from './animal-care.js';
 import {projectMaterials} from './project-materials.js';
 import {tendedProjects} from './wild-land.js';
 import {activeTrips} from "./trip-state.js";
@@ -21,6 +21,26 @@ const upkeepKind=kind=>{
 };
 export const ANIMAL_CARE=ANIMAL_RATIONS;
 export function upkeep(s){return s.upkeep??={version:1,automatic:true,dailyBudget:100,day:-1,used:0,vehicles:[{condition:100,km:0},{condition:100,km:0}],jobs:[]};}
+export function animalCareError(s,p,kind){
+ if(s.mode==='sandbox')return 'Animal supplies are unlimited in sandbox.';
+ const care=ANIMAL_CARE[kind];
+ if(!p||p.removal||!care||s.infrastructure?.nodes[p.id]?.kind!==kind||
+    (p.key==='goat-pasture-empty'&&!p.stocked))return 'Choose a completed site with animals.';
+ if(s.upkeep?.jobs.some(j=>j.target===p.id&&j.care&&!j.done))return 'Care already queued.';
+ // At most two whole rations fit. Residents always bring one full ration.
+ const a=p.animalCare;
+ if(a&&(a.feed>care.fodder||a.water>care.water))return 'No room for another full ration yet.';
+ return '';
+}
+export function queueAnimalCare(s,p,kind){
+ const message=animalCareError(s,p,kind);
+ if(message)return message;
+ ensureAnimalCare(s,p,kind);
+ const job={target:p.id,care:kind,work:0,partsPaid:false,done:false};
+ if(kind==='goat_pasture')job.graze=canGraze(p);
+ upkeep(s).jobs.push(job);
+ return '';
+}
 export function assetCondition(p){return p.condition??100;}
 export function serviceFactor(p){return Math.max(0,Math.min(1,assetCondition(p)/40));}
 // Engineering assumption: sun and rain cost a car parked in the open one service a
@@ -52,7 +72,10 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
   const care=ANIMAL_CARE[d.kind];
   if(care&&(p.key!=='goat-pasture-empty'||p.stocked)){
     animalStep(s,p,d.kind,dt);
-    if(s.time+GAME_DAY*.25>=(p.careUntil||0)&&!u.jobs.some(j=>j.target===p.id&&j.care&&!j.done))u.jobs.push({target:p.id,care:d.kind,work:0,partsPaid:false,done:false});
+    const job=u.jobs.find(j=>j.target===p.id&&j.care&&!j.done);
+    // Grass can recover while the resident waits for supplies.
+    if(job&&!job.partsPaid&&d.kind==='goat_pasture')job.graze=canGraze(p);
+    if(!job&&s.time+GAME_DAY*.25>=p.careUntil)queueAnimalCare(s,p,d.kind);
   }
   if(interval){
    p.condition=Math.max(0,assetCondition(p)-dt/GAME_DAY*30/interval);
@@ -65,7 +88,11 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
  for(let i=0;i<2;i++)if(u.automatic&&u.vehicles[i].condition<70&&!u.jobs.some(j=>j.vehicle===i&&!j.done))u.jobs.push({vehicle:i,work:0,partsPaid:false,done:false});
  u.jobs=u.jobs.filter(j=>!j.done&&(j.vehicle!==undefined||s.projects.some(p=>p.id===j.target)));
 }
-export function serviceParts(job){return job.replacementParts||(job.care?{fodder:ANIMAL_CARE[job.care].fodder}:job.soil?{compost:job.compost}:job.battery?{batteries:1,electrical:1}:{tools:1,hardware:1});}
+export function serviceParts(job){
+ if(job.care)return {fodder:ANIMAL_CARE[job.care].fodder-(job.graze?1:0)};
+ return job.replacementParts||(job.soil?{compost:job.compost}:job.battery?{batteries:1,electrical:1}:{tools:1,hardware:1});
+}
+const serviceCost=(parts,materials)=>Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
 export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWater,workSpot,careOnly=false,serviceShelf){
  const u=upkeep(s);if(r.cargo||r.removalJob||r.outsideWork||(r.operation&&r.action!=='service'))return false;
  const job=u.jobs.find(j=>{
@@ -78,9 +105,8 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
   if(j.done||!(u.automatic||j.care||j.soil)||(j.person&&j.person!==r.id&&s.people.some(p=>p.id===j.person&&(p.action==='service'||(j.care&&p.action==='collect'&&!p.operation&&!p.job))))||(j.vehicle!==undefined&&activeTrips(s).some(t=>t.vehicle===j.vehicle)))return false;
   if(j.partsPaid)return true;
   const care=ANIMAL_CARE[j.care],parts=serviceParts(j);
-  const cost=Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
   const unavailable=Object.entries(parts).some(([id,n])=>(id==='wood'?s.wood:(s.materials[id]||0))<n);
-  if(unavailable||(!care&&!j.soil&&u.used+cost>u.dailyBudget)){
+  if(unavailable||(!care&&!j.soil&&u.used+serviceCost(parts,materials)>u.dailyBudget)){
    j.status=care?'Needs animal fodder':j.soil?'Needs mature compost for soil care':j.replacementParts?'Needs replacement equipment or roof materials, or a higher service budget':j.battery?'Needs a replacement battery, electrical supplies or a higher service budget':'Needs tools, fasteners or a higher daily service budget';
    return false;
   }
@@ -90,13 +116,16 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  const p=job.vehicle===undefined?s.projects.find(p=>p.id===job.target):null;
  if(job.vehicle===undefined&&!p){job.done=true;return false;}
  const care=ANIMAL_CARE[job.care];
- const parts=serviceParts(job);
- const cost=Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
  if(!job.partsPaid){
-  if(care?s.materials.fodder<care.fodder:((!job.soil&&u.used+cost>u.dailyBudget)||Object.entries(parts).some(([id,n])=>(id==='wood'?s.wood:(s.materials[id]||0))<n))){job.status=care?'Needs animal fodder':job.soil?'Needs mature compost for soil care':job.replacementParts?'Needs replacement equipment or roof materials, or a higher service budget':job.battery?'Needs a replacement battery, electrical supplies or a higher service budget':'Needs tools, fasteners or a higher daily service budget';return false;}
+  const parts=serviceParts(job);
   const source=serviceShelf?.(s,r,parts)||{point:s.stock};
-  if(!go(s,r,source.point)){if(care){job.person=r.id;r.job=null;}r.action='collect';return true;}
-  if(care)changeMaterial(s,'fodder',-care.fodder,undefined,'animal care',source);else{for(const [id,n]of Object.entries(parts))changeMaterial(s,id,-n,undefined,'maintenance',source);if(!job.soil)u.used+=cost;}job.partsPaid=true;
+  if(!go(s,r,source.point)){if(care){job.person=r.id;job.status='Collecting fodder';r.job=null;}r.action='collect';return true;}
+  for(const [id,n]of Object.entries(parts)){
+   changeMaterial(s,id,-n,undefined,care?'animal care':'maintenance',source);
+  }
+  if(!care&&!job.soil)u.used+=serviceCost(parts,materials);
+  if(care)job.status='Carrying fodder';
+  job.partsPaid=true;
  }
  job.person=r.id;r.job=null;r.operation=null;r.action='service';
  const target=p?(workSpot?workSpot(s,r,p):{x:p.x-1,z:p.z}):carDoor(job.vehicle);
@@ -104,11 +133,44 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  if(!go(s,r,target))return true;
  if(care&&!job.waterPaid){if(!useWater(s,p.id,care.water,false)){job.status='Waiting for animal drinking water';return true;}job.waterPaid=true;}
  job.status=care?'Feeding and caring for animals':job.soil?'Spreading compost over the planting area':job.replacementParts?'Replacing worn equipment or roof materials':job.battery?'Replacing the battery':'Resident servicing equipment';job.work+=dt;r.work+=dt;r.energy=Math.max(0,r.energy-dt*.12);
- if(job.work>=(care?.work||(job.replacementParts?1800:job.soil?60:job.battery?360:240))){if(care){const a=ensureAnimalCare(s,p,job.care);a.feed+=care.fodder;a.water+=care.water;p.careUntil=s.time+Math.min(a.feed/(care.fodder/care.days),a.water/(care.water/care.days))*GAME_DAY;}else if(job.soil)p.soilFertility=Math.min(1,(p.soilFertility??1)+.3);else if(job.replacementParts){p.assetAgeDays=0;p.condition=100;}else if(job.battery)p.batteryAgeDays=0;else if(p)p.condition=100;else u.vehicles[job.vehicle].condition=100;job.done=true;r.action='idle';}
+ if(job.work>=(care?.work||(job.replacementParts?1800:job.soil?60:job.battery?360:240))){
+  if(care){
+   const a=ensureAnimalCare(s,p,job.care);
+   if(job.graze)a.grassKg-=1;
+   a.feed+=care.fodder;
+   a.water+=care.water;
+   p.careUntil=s.time+Math.min(a.feed/(care.fodder/care.days),a.water/(care.water/care.days))*GAME_DAY;
+  }else if(job.soil)p.soilFertility=Math.min(1,(p.soilFertility??1)+.3);
+  else if(job.replacementParts){p.assetAgeDays=0;p.condition=100;}
+  else if(job.battery)p.batteryAgeDays=0;
+  else if(p)p.condition=100;
+  else u.vehicles[job.vehicle].condition=100;
+  job.done=true;r.action='idle';
+ }
  return true;
 }
 export function upkeepText(s){const u=upkeep(s);return `${u.jobs.length} service jobs · ${brl(u.used)} / ${brl(u.dailyBudget)} daily materials allowance. Repairs use one tool pack, one fastener pack and 108 resident-minutes. Battery replacement uses a battery unit, one electrical pack and 162 resident-minutes; capacity falls to 80% over eight years. Pumps are replaced after 10 years, roofs after 20 and panels after 25; these use the actual replacement parts and 13.5 resident-hours. Supplies must already be in stores. ${u.jobs.some(j=>j.status?.startsWith('Needs'))?'Service is waiting for materials or budget.':''}`;}
+function validCareJobs(s,jobs){
+ const reserved=new Set();
+ for(const j of jobs){
+  if(!j.care){if(j.graze!==undefined)return false;continue;}
+  if(j.vehicle!==undefined||j.soil||j.battery||j.replacementParts)return false;
+  const p=s.projects.find(p=>p.id===j.target);
+  if(!p?.animalCare||j.care!==(p.key==='goat-pasture-empty'&&p.stocked?'goat_pasture':p.key))return false;
+  if(j.waterPaid!==undefined&&(typeof j.waterPaid!=='boolean'||(j.waterPaid&&!j.partsPaid)))return false;
+  if((j.done||j.work>0)&&!j.waterPaid)return false;
+  if(j.care==='goat_pasture'){
+   if(typeof j.graze!=='boolean'||(!j.partsPaid&&j.graze!==canGraze(p)))return false;
+   if(j.graze&&!j.done&&!(p.animalCare?.grassKg>=1))return false;
+  }else if(j.graze!==undefined)return false;
+  if(j.done)continue;
+  if(reserved.has(j.target))return false;
+  reserved.add(j.target);
+ }
+ return true;
+}
 export function validUpkeep(s){if(!s.projects.every(p=>(p.assetAgeDays===undefined||(Number.isFinite(p.assetAgeDays)&&p.assetAgeDays>=0))&&(p.batteryAgeDays===undefined||(Number.isFinite(p.batteryAgeDays)&&p.batteryAgeDays>=0))&&(p.animalHealth===undefined||(Number.isFinite(p.animalHealth)&&p.animalHealth>=0&&p.animalHealth<=100))&&(p.careUntil===undefined||(Number.isFinite(p.careUntil)&&p.careUntil>=0))&&(p.condition===undefined||(Number.isFinite(p.condition)&&p.condition>=0&&p.condition<=100))))return false;
  const u=s.upkeep;if(u===undefined)return true;
+ if(!Array.isArray(u?.jobs)||u.jobs.length>514||!validCareJobs(s,u.jobs))return false;
  return u?.version===1&&[u.restockBudget,u.restockSpent].every(n=>n===undefined||(Number.isFinite(n)&&n>=0&&n<=100000))&&typeof u.automatic==='boolean'&&Number.isFinite(u.dailyBudget)&&u.dailyBudget>=0&&u.dailyBudget<=100000&&Number.isFinite(u.used)&&u.used>=0&&Number.isInteger(u.day)&&Array.isArray(u.vehicles)&&u.vehicles.length===2&&u.vehicles.every(v=>Number.isFinite(v.condition)&&v.condition>=0&&v.condition<=100&&Number.isFinite(v.km)&&v.km>=0)&&Array.isArray(u.jobs)&&u.jobs.length<=514&&u.jobs.every(j=>Number.isFinite(j.work)&&j.work>=0&&j.work<=(j.replacementParts?1801:361)&&(j.replacementParts===undefined||(j.replacementParts&&Object.entries(j.replacementParts).every(([id,n])=>['panels','electrical','pumps','plumbing','tiles','roofing','wood','hardware'].includes(id)&&Number.isInteger(n)&&n>0&&n<=100000)))&&typeof j.partsPaid==='boolean'&&typeof j.done==='boolean'&&(j.battery===undefined||typeof j.battery==='boolean')&&(j.soil===undefined||(j.soil===true&&Number.isInteger(j.compost)&&j.compost>0&&j.compost<=16))&&(!j.care||!!ANIMAL_CARE[j.care])&&(j.vehicle===undefined?s.projects.some(p=>p.id===j.target):[0,1].includes(j.vehicle)))&&s.projects.every(p=>p.condition===undefined||(Number.isFinite(p.condition)&&p.condition>=0&&p.condition<=100));
 }
