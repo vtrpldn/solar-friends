@@ -13,6 +13,29 @@ export function createFoliageWind(){
  const time={value:0};
  return {
   update(dt){time.value+=Math.max(0,Math.min(dt,.1));},
+  groundCover(material){
+   // Phase follows the clump's world location. Taper movement down to zero
+   // at the roots, and keep the same deformation in the shadow pass.
+   const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
+   for(const pass of [material,depth]){
+    const compile=pass.onBeforeCompile, key=pass.customProgramCacheKey();
+    pass.customProgramCacheKey=()=>key+'|meadow-wind';
+    pass.onBeforeCompile=function(shader,renderer){
+     compile.call(this,shader,renderer);
+     shader.uniforms.windTime=time;
+     shader.vertexShader=shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float windTime;')
+      .replace('#include <project_vertex>',`
+        float seedPhase = dot(instanceMatrix[3].xz,vec2(.32,.18));
+        float bladeWeight = smoothstep(.18,1.55,position.y);
+        float breeze = sin(windTime*1.35+seedPhase)*.071 + sin(windTime*2.08-seedPhase)*.018;
+        // Convert the prevailing world wind into each rotated clump's axes.
+        transformed.xz += vec2(instanceMatrix[0].x,instanceMatrix[2].x)*bladeWeight*breeze;
+        #include <project_vertex>`);
+    };
+   }
+   return depth;
+  },
   apply(root){
    root.traverse(mesh=>{
     if(!mesh.isMesh)return;

@@ -48,6 +48,7 @@ import { disabledReason, installDisabledInfo } from './disabled-info.js';
 import { protectedEquipment } from './equipment.js';
 import {loadVillage} from './load-village.js';
 import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
+import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
 import {saveSlots} from "./save-slots.js";
@@ -448,8 +449,10 @@ scene.remove(scenery);
 // Organic look: growth and loose stone gathered around groves and outcrops.
 // Pieces a building or road now covers are left out when the batch is rebuilt.
 const natureItems = [];
-let natureMesh = null, natureSignature = null;
+let natureMesh = null, natureSignature = null, plants, pathCheckAt = 0;
 if (natureLook) {
+  plants=createPlantLayer(plantColonies(s,PROJECTS,settingsFor(s.landSeed).biome),foliageWind);
+  scene.add(plants.root);
   const known = new Set(ASSETS.map(a => a.id));
   for (const item of natureScatter(s, PROJECTS, settingsFor(s.landSeed).biome, id => known.has(id))) {
     let model;
@@ -468,13 +471,21 @@ if (natureLook) {
 function syncNatureScatter() {
   if (!natureLook) return;
   const built = s.projects.filter(p => !p.natural && !PROJECTS[p.key].natural && !p.felled);
-  const signature = built.map(p => `${p.id}:${p.x}:${p.z}:${p.rotation || 0}`).join('|') + `|${s.terrainPads?.length || 0}`;
-  if (signature === natureSignature) return;
+  const camp=campLocation(s);
+  const signature = built.map(p => `${p.id}:${p.x}:${p.z}:${p.rotation || 0}:${p.fieldSize || ''}`).join('|') +
+    `|${s.terrainPads?.length || 0}|${camp?.x}:${camp?.z}:${camp?.rotation}`;
+  if (signature === natureSignature) {
+    if(s.time>=pathCheckAt){plants.update(s,world);pathCheckAt=s.time+120;}
+    return;
+  }
   natureSignature = signature;
+  const clear=plantingSpace(s,PROJECTS,footprint,camp);
+  plants.update(s,world,clear);
+  pathCheckAt=s.time+120;
   if (natureMesh) { scene.remove(natureMesh); natureMesh.traverse(o => o.geometry?.dispose()); }
   const staging = new THREE.Group();
   for (const item of natureItems) {
-    if (built.some(p => { const [w, d] = footprint(p); return item.x > p.x - 1 && item.x < p.x + w && item.z > p.z - 1 && item.z < p.z + d; })) continue;
+    if (!clear(item.x,item.z)) continue;
     item.model.position.copy(world(item.x, item.z));
     staging.add(item.model);
   }
@@ -2908,7 +2919,11 @@ function frame(now) {
   lenses.update(now);
   accessPreview.visible=!!placing&&(ghost.visible||!!wireframe?.visible);
   const rendered = !paused || s.rain || cameraChanged || now < renderUntil || renderOwed || livedPreview;
-  if (rendered) { renderPaintedView(scene, camera, atmosphere); renderOwed = false; }
+  if (rendered) {
+    plants?.frame(camera);
+    renderPaintedView(scene, camera, atmosphere);
+    renderOwed = false;
+  }
   lastVisualTime = visual.time;
   recordPerformance(now, visual.time, rendered);
   requestAnimationFrame(frame);

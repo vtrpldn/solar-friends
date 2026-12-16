@@ -24,7 +24,7 @@ export function useVillageClouds(shader) {
   shader.uniforms.cloudStrength = villageClouds.strength;
 }
 
-function applyMatteFinish(material) {
+export function applyMatteFinish(material) {
   material.roughness = Math.max(.92, material.roughness);
   const compile = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
