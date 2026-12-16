@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 620" fill="#23483e">
+  <title>Morning on the bend of the river</title>
+  <defs>
+    <clipPath id="arch"><path d="M20 579V268C20 -49 520 -56 520 268V579Z"/></clipPath>
+    <path id="bird" d="M0 0Q14 -2 21 6Q27 -6 46 -8Q31 -2 22 13Q14 4 0 0"/>
+    <path id="tuft" d="M0 0Q-2 -14 -13 -21Q-2 -18 3 -9Q4 -26 14 -31L7 -8L22 -20L8 0Z"/>
+    <g id="palm">
+      <path d="M-7 0L-1 -64L-6 -116L3 -108L9 -59L6 0Z"/>
+      <path d="M0 -107Q-42 -133 -62 -82L-35 -98L-38 -91L-24 -100L-27 -94L-5 -104Q-43 -90 -31 -53L-20 -75L-20 -66L-10 -87L-11 -78L1 -102Q17 -83 13 -58Q37 -86 6 -106L33 -93L29 -100L55 -84Q42 -118 5 -111Q26 -125 52 -113Q29 -144 1 -117Q-18 -149 -46 -129L-29 -126L-33 -123Z"/>
+    </g>
+    <g id="flowers">
+      <path d="M0 0Q-6 -66 -39 -102M-7 -29Q-5 -69 24 -85M-17 -69L-15 -128" stroke="#e9e0c8" stroke-width="3" fill="none"/>
+      <path fill="#9ba85b" d="M-5 -21Q-46 -32 -49 -63Q-17 -57 -5 -21M-4 -10Q9 -49 43 -51Q35 -23 -4 -10M-16 -72Q-7 -110 11 -110Q13 -94 -16 -72"/>
+      <path fill="#edaa35" d="M-39 -100Q-67 -101 -63 -123L-48 -116L-44 -134L-33 -118L-21 -124Q-19 -102 -39 -100M24 -83Q2 -91 22 -111L27 -100L41 -107Q41 -86 24 -83"/>
+      <circle cx="-14" cy="-130" r="8" fill="#e9e0c8"/>
+    </g>
+    <pattern id="tile" width="14" height="24" patternUnits="userSpaceOnUse" patternTransform="skewX(-32)">
+      <path d="M3 0L5 21L7 0Z" fill="#933f29"/>
+    </pattern>
+  </defs>
+  <g clip-path="url(#arch)">
+    <path fill="#f8e9bf" d="M0 0H540V580H0Z"/>
+    <circle cx="313" cy="170" r="110" fill="#ee9f29"/>
+    <path fill="#f8e9bf" d="M138 145L361 147L263 152H145M374 118L478 112V122ZM267 184L487 181V190Z"/>
+    <use href="#bird" transform="translate(136 128) rotate(-9)"/>
+    <use href="#bird" transform="translate(191 103) scale(.62)"/>
+    <use href="#bird" transform="translate(176 157) scale(.45)"/>
+    <path fill="#90a581" d="M0 218Q48 201 96 220T196 214Q249 175 302 204T401 195Q473 138 540 176V380H0Z"/>
+    <path fill="#487c69" d="M0 249Q95 194 191 248T366 252Q448 204 540 225V379H0Z"/>
+    <path fill="#a8b65c" d="M0 258Q76 244 184 284T425 271L540 252V615H0Z"/>
+    <path fill="#f8e9bf" d="M361 259Q139 288 115 304Q54 337 236 383Q332 402 106 461L0 469V338Q-21 300 361 259"/>
+    <path fill="#438d85" d="M294 269Q69 304 119 327C168 360 362 377 214 422L0 496V333Q43 293 294 269"/>
+    <path fill="#f8e9bf" d="M42 336L124 341L55 341M149 377L230 380L175 382M23 410L200 403L126 411"/>
+    <use href="#palm" transform="translate(424 334) rotate(7) scale(1.06)"/>
+    <use href="#palm" transform="translate(459 330) rotate(19) scale(.64)"/>
+    <path d="M209 369L349 343L503 369L337 401Z"/>
+    <path fill="#fff1c9" d="M234 367V318L269 271L311 320V379Z"/>
+    <path fill="#e4b276" d="M311 320L427 311V365L311 379Z"/>
+    <path d="M249 369V331H269V372M281 335H299V354H281ZM330 338L349 336V355L330 358ZM384 332L405 330V348L384 351Z"/>
+    <path d="M216 325L269 262L401 257L448 319L308 332L269 281L227 328Z"/>
+    <path fill="#c8512e" d="M213 321L264 258L399 253L450 312L309 325L266 274L224 321Z"/>
+    <path fill="url(#tile)" d="M268 261L398 255L447 311L311 322Z"/>
+    <path fill="#23483e" stroke="#f6dc9e" stroke-width="2" d="M304 269L369 266L394 296L328 301ZM326 269L350 299M348 268L372 298M316 285L382 281"/>
+    <path fill="#cd6438" d="M253 369C285 433 484 364 526 499L356 552C440 416 242 456 253 369"/>
+    <path fill="#668540" d="M0 445Q132 394 268 456T540 402V600H0Z"/>
+    <path d="M0 460Q92 426 194 497T540 428V600H0Z"/>
+    <g fill="#668540">
+      <use href="#tuft" x="186" y="345"/><use href="#tuft" x="470" y="397"/><use href="#tuft" x="303" y="441"/>
+    </g>
+    <use href="#flowers" transform="translate(87 555) rotate(-10) scale(1.28)"/>
+    <use href="#flowers" transform="translate(172 571) rotate(19) scale(.72)"/>
+    <use href="#flowers" transform="translate(443 573) rotate(14) scale(1.18)"/>
+    <use href="#flowers" transform="translate(367 586) rotate(-15) scale(.66)"/>
+    <path fill="#e9e0c8" d="M268 556L205 551L264 550L235 519L267 546L269 502L273 546L308 515L277 550L337 552L274 556Z"/>
+    <circle cx="270" cy="554" r="12" fill="#edaa35"/>
+  </g>
+  <path d="M10 589V268C10 -62 530 -69 530 268V589Z" fill="none" stroke="#36523f" stroke-width="2"/>
+</svg>
