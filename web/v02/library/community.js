@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createLeisureVenue } from "./leisure-models.js";
 import { box, cylinder, ball, beam, clayRoof } from "../workshop/models.js";
 function bench(g, x, z, width = 1.5) {
   box(g, width, 0.13, 0.42, "timberLight", x, 0.5, z);
@@ -51,7 +52,9 @@ function board(g, x, z) {
       z + 0.06,
     );
 }
-export function createCommunity(id) {
+export function createCommunity(id,stage=2) {
+  const venue=createLeisureVenue(id,stage);
+  if(venue)return venue;
   const g = new THREE.Group();
   if (id === "reading-room") {
     box(g, 3.2, 2.25, 0.16, "plaster", 0, 1.125, -1.35);
