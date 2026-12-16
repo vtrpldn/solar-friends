@@ -1,6 +1,6 @@
 # Project instructions
 
-- Commit completed work directly to `main` as soon as it is ready, in small incremental commits.
+- Commit completed work locally in small incremental commits. Only push to `main` when the user explicitly requests it for that push.
 - Pull requests are optional; create one only when explicitly requested or when review is needed.
 - Never merge a pull request without individual, explicit user approval.
 
@@ -10,14 +10,14 @@ Prioritize the desktop game experience. Solar Friends is a game, not a website; 
 
 ## Landing work
 
-Sessions work on a `claude/*` branch in a worktree and land it on `main` like this:
+Sessions work on a `claude/*` branch in a worktree. Keep changes local until the user requests a push to `main`. For an authorized push, follow these steps.
 
 1. Commit on the branch.
 2. `git fetch origin && git merge origin/main` (merge, don't rebase; other sessions are pushing too).
 3. Run `npm run check:changed`, then `git push origin HEAD:main`.
 4. Netlify builds and deploys `main` only; deploy previews and branch deploys are off because build minutes are limited, and every push to `main` spends some. A push is not proof of publication: compare the live `/v2/build-info.js` revision with `main`, and for releases run `scripts/check-production-release.mjs`.
 
-Land each piece as soon as it passes. Long-lived branches collide with the many parallel sessions on the hub files.
+Batch verified changes for the next authorized push to conserve Netlify build minutes.
 
 ## Where things live
 
