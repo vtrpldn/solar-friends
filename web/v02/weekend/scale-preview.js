@@ -1,8 +1,12 @@
 import {HOME_DESIGNS} from '../library/home-designs.js';
-import { createSandbox, plan, placementError, PROJECTS, requiredLoads } from './simulation.js';
+import { createWeekend, chooseCamp, createSandbox, plan, placementError, PROJECTS, requiredLoads } from './simulation.js';
 import { isBuildOption } from './build-categories.js';
 import { foundationPad } from './elevation.js';
-import { ensureCultivation } from './cultivation.js';
+import { CROPS, ensureCultivation, finishFarmJob, farmJobSpec } from './cultivation.js';
+import { ensureAnimalCare, ANIMAL_RATIONS } from './animal-care.js';
+import { autoConnectUtilities } from './auto-utilities.js';
+import { furnishStores } from './stores.js';
+import { DAY, weatherStep } from './weather.js';
 import { BIOMES, applySettings } from './world-settings.js';
 
 // Isolated desktop fixture, never loaded from or autosaved over a village.
@@ -10,7 +14,14 @@ import { BIOMES, applySettings } from './world-settings.js';
 // sites directly so a visual inspection does not wait on dozens of path searches.
 // `biome` shows the same layout on another land, e.g. ?scale-preview&biome=caatinga.
 export function createScalePreview(validate = false, collection = 'village', biome = null) {
-  const s = createSandbox(42);
+  const workingFarm=collection==='homestead';
+  const s = workingFarm ? createWeekend(42) : createSandbox(42);
+  if(workingFarm){
+    chooseCamp(s,'entrance');
+    delete s.opening;
+    s.mode='story';
+    s.stock={x:42,z:16};
+  }
   if (BIOMES[biome]) applySettings(s, {...s.worldSettings, biome});
   function place(key,x,z) {
     if(validate) {
@@ -28,6 +39,56 @@ export function createScalePreview(validate = false, collection = 'village', bio
     }
     // Demonstration paths are already built, like the surrounding buildings.
     s.projects.at(-1).work=PROJECTS[key].work;
+  }
+  if (workingFarm) {
+    // Finite supplies and normal village scheduling, isolated from the player's saves.
+    s.time=620;
+    s.rainSeen=true;
+    weatherStep(s);
+    for (const [key,x,z] of [
+      ['goat_pasture',39,6],['coop',46,7],['garden',40,19],['garden',46,19],
+      ['well',35,8],['compost',46,13],['warehouse',33,19],['house',33,12],
+      ['rain-barrel',39,13],['eco_toilet',32,8],['supply-5',50,14],
+    ]) place(key,x,z);
+    for(let x=34;x<=50;x++)place('road',x,17);
+    for(let z=11;z<17;z++)place('road',44,z);
+    let row=0;
+    for(const p of s.projects){
+      const ration=ANIMAL_RATIONS[p.key];
+      if(ration){
+        const goat=p.key==='goat_pasture';
+        const care=ensureAnimalCare(s,p,p.key);
+        Object.assign(care,{feed:ration.fodder*.6,water:ration.water*.6,manureKg:goat?4.2:1.4});
+        if(goat)care.grassKg=2.5;
+        else {care.produced=2;care.lots=[{n:2,expires:s.time+6*DAY}];}
+        p.animalHealth=goat?94:100;
+        p.careUntil=s.time+DAY*ration.days*.6;
+      }
+      if(p.key!=='garden')continue;
+      for(const b of ensureCultivation(s,p).beds){
+        b.crop=['beans','greens','corn','pumpkin'][row%4];
+        if(b.crop==='beans')b.rotation='corn';
+        b.fertility=.8;
+        finishFarmJob(s,p,{farm:{bed:b.id,action:'plant'},...farmJobSpec(b,'plant')});
+        b.growth=[1,.72,.74,.55,.69,.8,.48,.9][row++];
+        const crop=CROPS[b.crop];
+        b.elapsed=b.growth*crop.days*DAY;
+        b.grownBiomassKg=b.growth*b.w*b.d*(crop.yieldKg+crop.residue);
+        b.standingBiomassKg=b.grownBiomassKg+b.sownSeedKg;
+        if(b.growth===1){b.stage='harvestable';b.ripeAt=s.time;}
+      }
+    }
+    Object.assign(s.materials,{fodder:18,corn_seed:10,beans_seed:10,greens_seed:10,pumpkin_seed:10});
+    s.people.forEach((r,i)=>Object.assign(r,{x:40+i,z:14,walk:[],target:null}));
+    furnishStores(s,PROJECTS);
+    const sys=autoConnectUtilities(s,PROJECTS);
+    for(const n of Object.values(sys.nodes)){
+      if(n.kind==='river')continue;
+      sys.account.waterReceived+=n.capacity[0]-n.water[0];
+      n.water[0]=n.capacity[0];
+    }
+    s.log=['Working farm · Select a pen or garden to manage it. This preview never autosaves.'];
+    return s;
   }
   if (collection === 'dream') {
     let x = 28, z = 19, depth = 0;
