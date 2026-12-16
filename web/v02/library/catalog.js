@@ -1,6 +1,7 @@
 import {FLOWERING_TREES} from './tree-species.js';
 import {floweringTree} from './flowering-trees.js';
 import {FORAGING_ASSETS} from './foraging.js';
+import {beachPalms, shellfishBed} from './seashore.js';
 import {HOME_DESIGNS} from './home-designs.js';
 import { createEntrancePortal, createUtilityPole } from "./entrance.js";
 import { RESOURCE_IDS, resourceModel } from "./resource-models.js";
@@ -1778,6 +1779,9 @@ for (let i = 0; i < 3; i++)
   );
 add("goat", "Goat", "Animals", [1, 1], goat);
 ASSETS.push(...PROPS,...FORAGING_ASSETS);
+add('forage-shellfish','Shellfish bed','Gathering',[2,1],()=>shellfishBed());
+add('forage-shellfish-gathered','Shellfish bed · gathered','Gathering',[2,1],()=>shellfishBed(true));
+add('beach-palms','Seashore coconut palms','Vegetation',[3,2],beachPalms);
 // A connected section keeps its own origin and selection footprint. Only its
 // exposed perimeter is drawn; editable neighbors provide the rest of the area.
 export function createConnectedAsset(id, connection) {
