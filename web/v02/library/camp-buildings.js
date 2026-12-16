@@ -109,21 +109,31 @@ export function foodSafe() {
   return g;
 }
 
-// Construction stand-ins: stacked parts, then the frame without its cover.
+// Stack the parts, then raise the supports at their final heights and positions.
 export function campAssembly(id, stage) {
   const g = group();
-  const [w, d] = { "table-canopy": [1.8, 1.75], "camp-kitchen": [1.7, 0.78], "food-safe": [0.36, 0.24] }[id];
   if (!stage) {
-    for (let i = 0; i < 3; i++) box(g, Math.max(0.8, w * 1.1), 0.08, 0.1, "timberLight", 0, 0.06 + i * 0.085, -0.1 + i * 0.03);
-    box(g, 0.55, 0.16, 0.42, id === "table-canopy" ? "plaster" : "stone", 0, 0.1, 0.4);
-    return g;
+    const width = { "table-canopy": 1.98, "camp-kitchen": 1.87, "food-safe": 0.8 }[id];
+    for (let i = 0; i < 3; i++)
+      box(g, width, 0.08, 0.1, "timberLight", 0, 0.04 + i * 0.08, -0.1 + i * 0.03);
+    box(g, 0.55, 0.16, 0.42, id === "table-canopy" ? "plaster" : "stone", 0, 0.08, 0.4);
+  } else if (id === "table-canopy") {
+    for (const z of [-1.75, 1.75]) {
+      for (const x of [-1.8, 1.8])
+        cylinder(g, 0.035, 0.045, 1.95, "timber", x, 0.975, z, 6);
+      cylinder(g, 0.035, 0.045, 2.45, "timber", 0, 1.225, z, 6);
+    }
+    beam(g, [0, 2.43, -1.75], [0, 2.43, 1.75], 0.05);
+  } else if (id === "camp-kitchen") {
+    for (const x of [-1.7, 1.7]) {
+      cylinder(g, 0.05, 0.06, 1.85, "timber", x, 0.925, -0.8, 6);
+      cylinder(g, 0.05, 0.06, 2.3, "timber", x, 1.15, 0.75, 6);
+    }
+    box(g, 1.3, 0.75, 0.75, "earth", -0.85, 0.375, -0.4);
+  } else {
+    for (const x of [-0.36, 0.36])
+      for (const z of [-0.24, 0.24]) box(g, 0.06, 1.45, 0.06, "timber", x, 0.725, z);
+    box(g, 0.8, 0.05, 0.56, "timberLight", 0, 0.55, 0);
   }
-  const height = id === "food-safe" ? 1.45 : 1.9;
-  for (const x of [-w, w]) for (const z of [-d, d]) cylinder(g, 0.045, 0.055, height, "timber", x, height / 2, z, 6);
-  if (id === "table-canopy") {
-    for (const z of [-d, d]) cylinder(g, 0.035, 0.045, 2.45, "timber", 0, 1.225, z, 6);
-    beam(g, [0, 2.43, -d], [0, 2.43, d], 0.05);
-  } else if (id === "camp-kitchen") box(g, 1.3, 0.4, 0.75, "earth", -0.85, 0.2, -0.4);
-  else box(g, 0.8, 0.05, 0.56, "timberLight", 0, 0.55, 0);
   return g;
 }

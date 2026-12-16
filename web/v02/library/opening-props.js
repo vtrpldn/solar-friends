@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { box, beam } from "../workshop/models.js";
+import { box } from "../workshop/models.js";
+import { createCampBundle, rod } from "./camping.js";
 export function openingStorage(tarp = false) {
   const g = new THREE.Group();
   const w = tarp ? 1.4 : 3.2,
@@ -35,22 +36,32 @@ export function openingStorage(tarp = false) {
 }
 
 export function openingAssembly(id, stage) {
-  const g = new THREE.Group(),
-    tent = id === "canvas-tent-ochre",
-    tarp = id === "tarp-covered-supplies";
-  const width = tent ? 2.2 : tarp ? 1.4 : 3.2,
-    depth = tent ? 2.6 : 1.4;
+  const g = new THREE.Group();
+  if (id === "canvas-tent-ochre" || id === "canvas-tent-teal") {
+    // Keep the same packed canvas colour and pole positions as camp arrival.
+    const roll = createCampBundle(id === "canvas-tent-teal" ? "tent-a" : "tent-b");
+    roll.position.set(0, 0.17, 0.6);
+    g.add(roll);
+    for (const x of [-1.42, 1.42])
+      for (const z of [-1.3, 1.3])
+        rod(g, [x, 0, z * 1.17], [x, 0.14, z * 1.17], 0.022, "#846343");
+    if (stage === 1) {
+      const edge = id === "canvas-tent-teal" ? "#a0b3a0" : "#e3c694";
+      for (const z of [-1.31, 1.34])
+        rod(g, [0, 0, z], [0, 1.53, z], 0.025, "#c3ac83");
+      rod(g, [0, 1.52, -1.34], [0, 1.52, 1.38], 0.022, edge);
+      for (const x of [-1.42, 1.42])
+        for (const z of [-1.3, 1.3])
+          rod(g, [0, 1.5, z], [x, 0.04, z * 1.17], 0.012, "#c4b99b");
+    }
+    return g;
+  }
+  const tarp = id === "tarp-covered-supplies";
+  const width = tarp ? 1.4 : 3.2, depth = 1.4;
   if (!stage) {
     for (let i = 0; i < 3; i++)
-      box(g, width * 0.7, 0.09, 0.12, "timberLight", 0, 0.08 + i * 0.09, 0);
-    box(g, 0.65, 0.18, 0.5, tent || tarp ? "teal" : "stone", 0, 0.12, 0.6);
-  } else if (tent) {
-    for (const z of [-1.3, 1.3]) {
-      beam(g, [-1.1, 0.05, z], [0, 1.5, z], 0.06);
-      beam(g, [0, 1.5, z], [1.1, 0.05, z], 0.06);
-    }
-    beam(g, [0, 1.5, -1.3], [0, 1.5, 1.3], 0.06);
-    box(g, 0.65, 0.18, 0.5, "teal", 0, 0.12, 0);
+      box(g, width * 0.7, 0.09, 0.12, "timberLight", 0, 0.045 + i * 0.09, 0);
+    box(g, 0.65, 0.18, 0.5, tarp ? "teal" : "stone", 0, 0.09, 0.6);
   } else {
     box(g, width, 0.12, depth, "timberLight", 0, 0.3, 0);
     for (const x of [-width / 2 + 0.12, width / 2 - 0.12])

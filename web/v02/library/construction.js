@@ -1,37 +1,60 @@
 import * as THREE from 'three';
 import { createCarport } from "./carport.js";
 import {box,cylinder,beam} from '../workshop/models.js';
-// Construction keeps the completed asset's cell allocation and material scale.
+// The same supports and roof pitches as the finished timber shelters, before
+// cladding, glass, tiles or furnishings. Keep the kitchen's lower dining lean-to.
+export function shelterRafters(g,style,w,d,postHeight) {
+  const x=w/2-.12, back=-d/2+.12, front=d/2-.12;
+  const rafter=(a,b)=>beam(g,a,b,.12,'timberLight');
+  if(['workshop','outdoor-classroom','shed'].includes(style)){
+    for(const dx of [-x,0,x])rafter([dx,postHeight(back),back],[dx,postHeight(front),front]);
+    return;
+  }
+  const kitchen=style==='kitchen',end=kitchen?1.3:front;
+  for(const dx of [-x,x])beam(g,[dx,2.85,back],[dx,2.85,end],.14,'timber');
+  if(kitchen){
+    beam(g,[-x,2.85,end],[x,2.85,end],.14,'timber');
+    for(const dx of [-x,0,x])rafter([dx,2.9,end],[dx,2.45,front]);
+  }
+  if(kitchen||style==='reading-room'||style==='community-hall'){
+    const span=kitchen?(w+.6-5.6)/2:(w-d)/2,z=kitchen?-1.3:0;
+    const h=kitchen?4.15:style==='community-hall'?4.55:4.05;
+    for(const side of [-1,1])for(const dz of [back,end])
+      rafter([side*x,2.85,dz],[side*span,h,z]);
+    beam(g,[-span,h,z],[span,h,z],.14,'timber');
+  }else if(style==='warehouse'){
+    for(const dx of [-x,0,x])for(const z of [back,end])rafter([dx,2.85,z],[dx,3.95,0]);
+    beam(g,[-x,3.95,0],[x,3.95,0],.14,'timber');
+  }else{
+    const h=2.85+Math.min(1.45,w*.18);
+    for(const z of [back,end])for(const dx of [-x,x])rafter([dx,2.85,z],[0,h,z]);
+    beam(g,[0,h,back],[0,h,end],.14,'timber');
+  }
+}
+
+// Continuous stringers support the planks between the piers. The motor bed,
+// forward bearing and axle stay put when the temporary wheel is replaced.
+export function riverGeneratorBase(g,stage=2){
+  for(const x of [-1.15,1.15]){
+    for(const z of [-.9,.9]){
+      box(g,.32,.65,.32,'stone',x,.325,z);
+      if(stage>0)box(g,.14,.65,.14,'timber',x,.85,z);
+    }
+    if(stage>0)box(g,.14,.16,2,'timber',x,.56,0);
+  }
+  if(stage===0)return;
+  for(let i=0;i<8;i++)box(g,2.6,.12,.24,'timberLight',0,.7,-.87+i*.25);
+  box(g,.52,.13,.72,'timber',0,.825,-.55);
+  box(g,.35,.35,.21,'timber',0,.93,.85);
+  const axle=cylinder(g,.1,.1,2.4,'stone',0,1.05,.5,10);
+  axle.rotation.x=Math.PI/2;
+}
+
+// Homes, functional facilities and the fishing pier supply their own stages.
+// These are the remaining catalog assets with bespoke construction geometry.
 export function construction(def, stage) {
-  const g=new THREE.Group(),[w,d]=def.footprint.map(n=>n*2-.5);
-  // Match the completed silhouette instead of giving every worksite a house roof.
-  if (['home-family','home-shared'].includes(def.id)) {
-    const frame=construction({...def,id:def.id==='home-shared'?'adobe-extended':'extended-home',footprint:[def.footprint[1],def.footprint[0]]},stage);
-    frame.rotation.y=Math.PI/2;
-    g.add(frame);
-    return g;
-  }
   if (def.id==='carport') return createCarport(stage);
-  if (def.id==='kitchen') {
-    for (const x of [-2,2]) {
-      const bay=construction({...def,id:'kitchen-bay',footprint:[2,2]},stage);
-      bay.position.x=x;
-      g.add(bay);
-    }
-    return g;
-  }
-  if (def.id==='garden') {
-    for(const x of [-.95,.95]) {
-      for(const dx of [-.6,.6])for(const z of [-1.7,1.7])
-        box(g,.08,.45,.08,'timber',x+dx,.225,z);
-      if(stage===1) {
-        box(g,1.2,.09,3.4,'earth',x,.045,0);
-        for(const dx of [-.6,.6])box(g,.1,.18,3.4,'timberLight',x+dx,.09,0);
-        for(const z of [-1.7,1.7])box(g,1.2,.18,.1,'timberLight',x,.09,z);
-      }
-    }
-    return g;
-  }
+  const g=new THREE.Group();
   if (def.id==='bridge') {
     for (const z of [-.9,.9]) {
       box(g,12,.25,.12,'timber',0,.26,z);
@@ -46,7 +69,8 @@ export function construction(def, stage) {
     if(stage===1){
       beam(g,[-.5,.15,-.5],[-.5,.5,-.5],.12,'teal');
       beam(g,[-.5,.5,-.5],[0,.5,-.5],.12,'teal');
-      box(g,.6,.12,.5,'teal',.3,.21,0);
+      beam(g,[0,.5,-.5],[0,.5,.65],.12,'teal');
+      for(const x of [.25,.55])box(g,.12,.3,.55,'teal',x,.3,0);
     }
     return g;
   }
@@ -68,36 +92,6 @@ export function construction(def, stage) {
     }
     return g;
   }
-  if (def.id==='volleyball-court') {
-    for(const x of [-3.35,3.35])for(const z of [-2.4,2.4])box(g,.06,.3,.06,'timber',x,.15,z);
-    if(stage===1){
-      box(g,7.3,.035,5.3,'earth',0,.02,0);
-      for(const z of [-2.5,2.5])cylinder(g,.07,.09,1.9,'timber',0,.95,z);
-      beam(g,[0,1.8,-2.5],[0,1.8,2.5],.025,'plaster');
-    }
-    return g;
-  }
-  if (def.id==='exercise-garden') {
-    for(const x of [-.9,.2])for(const z of [-1,1])box(g,.13,stage?1.1:.25,.13,'timber',x,stage?.55:.125,z);
-    if(stage===1){
-      beam(g,[-.9,1.1,-1],[-.9,1.1,1],.12,'timberLight');
-      for(let i=0;i<4;i++)cylinder(g,.24,.27,.2+i*.06,'timberLight',1.15,.1+i*.03,-1.2+i*.75,8);
-    }
-    return g;
-  }
-  if (def.id==='coop') {
-    for(const x of [-.65,.65])for(const z of [-.6,.6])box(g,.13,stage?1.8:.55,.13,'timber',x,stage?.9:.275,z);
-    if(stage===1){
-      box(g,1.5,.12,1.4,'timberLight',0,.55,0);
-      for(const z of [-.6,.6]){
-        beam(g,[-.75,1.8,z],[0,2.25,z],.1,'timberLight');
-        beam(g,[0,2.25,z],[.75,1.8,z],.1,'timberLight');
-      }
-      beam(g,[0,2.25,-.6],[0,2.25,.6],.1,'timber');
-      for(const x of [-.65,.65])box(g,.1,.1,1.4,'timber',x,1.8,0);
-    }
-    return g;
-  }
   if (def.id === 'road') {
     for(const x of [-.88,.88]) for(const z of [-.88,.88]) {
       box(g,.055,.38,.055,'timber',x,.19,z);
@@ -114,76 +108,49 @@ export function construction(def, stage) {
     }
     return g;
   }
-  const tank=['biodigester','well','eco_toilet','hydro'].includes(def.id);
-  const bed=['garden','grove','coffee','orchard','wetland','banana_treatment','compost','square'].includes(def.id);
-  const solar=def.id==='solar_farm';
-  if(def.id==='goat_pasture'||def.id==='goat-pasture-empty'){
-    for(const x of [-w/2,w/2])for(const z of [-d/2,d/2])box(g,.12,stage?.85:.35,.12,'timber',x,stage?.425:.175,z);
-    if(stage===1)for(const y of [.35,.65]){
-      for(const z of [-d/2,d/2])box(g,w,.08,.08,'timberLight',0,y,z);
-      for(const x of [-w/2,w/2])box(g,.08,.08,d,'timberLight',x,y,0);
-    }
-  }else if(def.id==='streetlight') {
-    cylinder(g,.22,.28,.18,'stone',0,.09,0,8);
-    if(stage===1){cylinder(g,.07,.1,2.9,'timber',0,1.45,0,8);beam(g,[0,2.85,0],[.55,2.85,0],.08,'timber');}
-  }else if(def.id==='hydro') {
-    for(const x of [-1.15,1.15])for(const z of [-.9,.9])box(g,.32,stage?.9:.3,.32,'stone',x,stage?.45:.15,z);
+  if(def.id==='streetlight') {
+    cylinder(g,.16,.2,.16,'stone',0,.08,0,8);
     if(stage===1){
-      for(const z of [-.9,.9])box(g,2.6,.13,.18,'timber',0,.8,z);
-      const rim=cylinder(g,.8,.8,.1,'timberLight',0,1.15,1.2,12);rim.rotation.x=Math.PI/2;
-      box(g,2.7,.1,.1,'stone',0,1.15,1.2);
+      cylinder(g,.055,.11,3.5,'teal',0,1.75,0,8);
+      beam(g,[0,3.4,0],[.55,3.4,0],.1,'teal');
+      beam(g,[0,3.05,0],[.4,3.4,0],.055,'teal');
     }
-  }else if(def.id==='apiary') {
-    for(const x of [-.65,.65]){
-      box(g,.14,stage?.7:.3,.14,'timber',x,stage?.35:.15,0);
-      if(stage===1)box(g,.65,.36,.55,'timberLight',x,.87,0);
+  }else if(def.id==='hydro') {
+    riverGeneratorBase(g,stage);
+    if(stage===1){
+      // Align the stationary rough wheel with the finished rotor and axle.
+      const point=a=>[Math.cos(a)*.85,1.05+Math.sin(a)*.85,1.4];
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        beam(g,point(a),point(a+Math.PI/4),.095,'timber');
+        beam(g,[0,1.05,1.4],point(a),.065,'timberLight');
+      }
     }
-  }else if(tank && def.id!=='eco_toilet') {
-    const r=Math.min(w,d)/2-.25;
-    // An open masonry ring, never an opaque foundation platform.
+  }else if(def.id==='well'||def.id==='biodigester') {
+    // Use the vessel radius, not the full plot with its maintenance clearance.
+    const digester=def.id==='biodigester',r=digester?2.2:1.73;
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
-      beam(g,[Math.sin(a)*r,.18,Math.cos(a)*r],[Math.sin(b)*r,.18,Math.cos(b)*r],.2,'stone');
+      const mid=(a+b)/2,offset=r*Math.cos(Math.PI/12);
+      const block=box(g,2*r*Math.sin(Math.PI/12),.2,.2,'stone',Math.sin(mid)*offset,.1,Math.cos(mid)*offset);
+      block.rotation.y=mid;
       if(stage===1){
-        if(def.id==='biodigester') {
+        if(digester) {
           let previous=[Math.sin(a)*r,.2,Math.cos(a)*r];
           for(let n=1;n<=4;n++){
             const t=n*Math.PI/8,point=[Math.sin(a)*r*Math.cos(t),.2+1.45*Math.sin(t),Math.cos(a)*r*Math.cos(t)];
             beam(g,previous,point,.07,'timber');previous=point;
           }
-        }else beam(g,[Math.sin(a)*r,.2,Math.cos(a)*r],[Math.sin(a)*r,1.5,Math.cos(a)*r],.09,'timber');
-      }
-    }
-  }else if(bed){
-    for(const x of [-w/2,w/2])for(const z of [-d/2,d/2])box(g,.09,.55,.09,'timber',x,.275,z);
-    for(const z of [-d/2,d/2])box(g,w,.08,.08,'timberLight',0,.18,z);
-    if(stage===1)for(let z=-d/2+.35;z<d/2;z+=.55)box(g,w-.3,.08,.22,'earth',0,.04,z);
-  }else{
-    const h=def.id==='shed'?2.35:def.id==='streetlight'?2.8:2.6;
-    for(const x of [-w/2,w/2])for(const z of [-d/2,d/2]){
-      box(g,.3,.2,.3,'stone',x,.1,z);
-      if(stage===1)box(g,.13,solar?1.1:h,.13,'timber',x,(solar?1.1:h)/2,z);
-    }
-    for(const z of [-d/2,d/2])box(g,w,.12,.12,'timber',0,.2,z);
-    if(stage===1){
-      if(solar){for(const z of [-d/2,0,d/2])box(g,w,.1,.1,'stone',0,1.1,z);}
-      else for(const z of [-d/2,0,d/2]){
-        beam(g,[-w/2,h,z],[0,h+.8,z],.12,'timberLight');
-        beam(g,[0,h+.8,z],[w/2,h,z],.12,'timberLight');
-      }
-      if(!solar){
-        box(g,.12,.12,d,'timber',0,h+.8,0);
-        for(const x of [-w/2,w/2])box(g,.12,.12,d,'timber',x,h,0);
-        if(def.category==='Homes'||['warehouse','kitchen','kitchen-bay','workshop','eco_toilet'].includes(def.id)) {
-          const material=def.id.startsWith('adobe')?'earth':'plaster';
-          box(g,w,.8,.16,material,0,.4,-d/2);
-          box(g,.16,1.15,d,material,-w/2,.575,0);
+        }else{
+          beam(g,[Math.sin(a)*r,.2,Math.cos(a)*r],[Math.sin(a)*r,1.2,Math.cos(a)*r],.09,'timber');
+          beam(g,[Math.sin(a)*r,1.2,Math.cos(a)*r],[Math.sin(b)*r,1.2,Math.cos(b)*r],.09,'timberLight');
         }
       }
     }
-  }
-  // Small on-site material stack, kept inside the footprint.
-  for(let i=0;i<3;i++)box(g,Math.min(1,w*.45),.11,.18,'timberLight',0,.07+i*.11,d/2-.4);
-  if(stage===0)for(const x of [-w/2,w/2])box(g,.06,.65,.06,'timber',x,.325,0);
+    if(digester)for(const x of [-2.4,2.4]){
+      const h=stage?.7:.14;
+      cylinder(g,.45,.45,h,'stone',x,h/2,1.35);
+    }
+  }else throw new Error('Missing construction model for '+def.id);
   return g;
 }

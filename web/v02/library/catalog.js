@@ -14,7 +14,7 @@ import { createTent } from "./camping.js";
 import { tableCanopy, campKitchen, foodSafe, campAssembly } from "./camp-buildings.js";
 import { createCarport } from "./carport.js";
 import { LIVESTOCK } from "./livestock.js";
-import { construction } from "./construction.js";
+import { construction, riverGeneratorBase } from "./construction.js";
 import {FUNCTIONAL_LAYOUTS} from './functional-layouts.js';
 import {FUNCTIONAL_PROGRAM,FUNCTIONAL_DESCRIPTIONS} from './functional-program.js';
 import {functionalHome} from './functional-homes.js';
@@ -1118,13 +1118,7 @@ function building(id) {
     return g;
   }
   if (id === "hydro") {
-    for (const x of [-1.15, 1.15])
-      for (const z of [-0.9, 0.9]) {
-        box(g, 0.32, 0.65, 0.32, "stone", x, 0.325, z);
-        box(g, 0.14, 0.65, 0.14, "timber", x, 0.85, z);
-      }
-    for (let i = 0; i < 8; i++)
-      box(g, 2.6, 0.12, 0.24, "timberLight", 0, 0.7, -0.87 + i * 0.25);
+    riverGeneratorBase(g);
     const wheel = group();
     wheel.position.set(0, 1.05, 1.4); // Keep the inner paddles clear of the deck.
     wheel.name = "waterwheel";
@@ -1162,8 +1156,6 @@ function building(id) {
       );
       paddle.rotation.z = a;
     }
-    const axle = cylinder(g, 0.1, 0.1, 2.4, "stone", 0, 1.05, 0.5, 10);
-    axle.rotation.x = Math.PI / 2;
     const motor = cylinder(g, 0.28, 0.28, 0.7, "teal", 0, 1.09, -0.55, 12);
     motor.rotation.x = Math.PI / 2;
     for (const z of [-0.8, -0.65, -0.5, -0.35]) {
@@ -2060,7 +2052,7 @@ for (const animal of LIVESTOCK) add(animal.id,animal.name,"Animals",[1,1],animal
 ASSETS.find(asset => asset.id === "piglet").revision = 2;
 add("canvas-tent-teal", "Sage canvas tent", "Props", [2, 2], () => createTent(0));
 add("canvas-tent-ochre", "Ochre canvas tent", "Props", [2, 2], () => createTent(1));
-for(const id of ["canvas-tent-ochre","covered-supply-rack","tarp-covered-supplies"]){
+for(const id of ["canvas-tent-teal","canvas-tent-ochre","covered-supply-rack","tarp-covered-supplies"]){
  const def=ASSETS.find(a=>a.id===id);
  for(const stage of [0,1])add(`${id}-construction-${stage}`,`${def.name} · ${stage?"assembly":"unpacked supplies"}`,"Construction",def.footprint,()=>openingAssembly(id,stage));
 }
