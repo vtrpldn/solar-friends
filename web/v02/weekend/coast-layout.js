@@ -1,15 +1,28 @@
 // World metres, with the shore opposite the entrance. The same high-water
 // contour anchors the preview, sand, river mouth and permanent land use.
-import {settingsFor} from './world-settings.js';
+import {OCEAN_REACH,settingsFor} from './world-settings.js';
 import {terrainNoise} from './terrain-noise.js';
 import {HOUR} from './weather.js';
 import {MAP_HALF} from './map-size.js';
 
+export const reachMetres = percent => Math.round(2*MAP_HALF*percent/100);
+// The two noise bands displace the coast by at most 9 + 3 metres. Reject
+// distant rows before evaluating noise in route searches and river queries.
+const earliestShore = MAP_HALF - reachMetres(OCEAN_REACH.max) - 12;
+export function nearCoast(z,seed) {
+  if(z<earliestShore)return false;
+  const {coast,oceanReach} = settingsFor(seed);
+  return coast==='ocean' && z >= MAP_HALF - reachMetres(oceanReach) - 12;
+}
 export const isCoastal = seed => settingsFor(seed).coast === 'ocean';
 export function shoreZ(x, seed) {
   const broad = terrainNoise(x/63, 1.7, seed ^ 0x13bd7);
   const cove = terrainNoise(x/26, 6.2, seed ^ 0x70c49);
-  return MAP_HALF - 38 + (broad - .5)*18 + (cove - .5)*6;
+  const base = MAP_HALF - reachMetres(settingsFor(seed).oceanReach);
+  // Soften only the deepest incursions. The clearing camp foundation ends
+  // at +10 m and must retain the full ten-metre beach in front of it.
+  const spread = Math.min(1,(base-21)/12);
+  return base + (broad - .5)*18*spread + (cove - .5)*6*spread;
 }
 
 // Grid coordinates, margin in metres inland. Keep the common inland path
@@ -17,7 +30,7 @@ export function shoreZ(x, seed) {
 export const BEACH = 10;
 export function coastAt(x, z, margin, seed) {
   const wz = (z-32)*2;
-  return wz + margin >= MAP_HALF - 50 && isCoastal(seed) &&
+  return nearCoast(wz+margin,seed) &&
     wz + margin >= shoreZ((x-32)*2, seed);
 }
 export const seaIntake = (x,z,seed) => coastAt(x,z,18,seed) && !coastAt(x,z,BEACH,seed);

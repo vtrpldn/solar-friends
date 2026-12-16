@@ -1,13 +1,18 @@
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
-export const DEFAULT_SETTINGS={biome:'mata-atlantica',landscape:'rolling',water:'seasonal',resources:'balanced',savings:'modest',supplies:'camp',town:'drive',coast:'inland'};
+// Percentage of the plot's north-south extent, measured from its southern edge.
+export const OCEAN_REACH={min:8,max:40,default:15};
+export const DEFAULT_SETTINGS={biome:'mata-atlantica',landscape:'rolling',water:'seasonal',resources:'balanced',savings:'modest',supplies:'camp',town:'drive',coast:'inland',oceanReach:OCEAN_REACH.default};
 export const OPTIONS={biome:['mata-atlantica','cerrado','caatinga'],landscape:['gentle','rolling','rugged'],water:['dry','seasonal','abundant'],resources:['sparse','balanced','rich'],savings:['tight','modest','comfortable'],supplies:['essentials','camp','prepared'],town:['nearby','drive','remote'],coast:['ocean','inland']};
 export const PRESETS={gentle:{landscape:'gentle',water:'abundant',resources:'rich',savings:'comfortable',supplies:'prepared',town:'nearby'},scratch:{landscape:'rolling',water:'seasonal',resources:'balanced',savings:'tight',supplies:'essentials',town:'drive'},remote:{landscape:'rugged',water:'dry',resources:'balanced',savings:'modest',supplies:'camp',town:'remote'}};
 const worlds=new Map();
 export const settingsFor=seed=>worlds.get(seed)||DEFAULT_SETTINGS;
-// Maps saved before coastlines keep their full inland terrain. Supply the
-// missing value to terrain queries without rewriting the saved settings.
+// Pre-coast plots stay inland. Earlier ocean saves retain the original 38 m
+// shore without having to rewrite either kind of save.
 export function validSettings(value){
- return value && Object.entries(OPTIONS).every(([key,choices])=>
+ if(!value)return false;
+ if(Object.hasOwn(value,'oceanReach') && (!Number.isInteger(value.oceanReach) ||
+    value.oceanReach<OCEAN_REACH.min || value.oceanReach>OCEAN_REACH.max))return false;
+ return Object.entries(OPTIONS).every(([key,choices])=>
    (key==='coast' && !Object.hasOwn(value,key)) || choices.includes(value[key]));
 }
 export function registerWorld(seed,value){

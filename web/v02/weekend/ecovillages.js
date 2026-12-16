@@ -1,5 +1,5 @@
 import {createWeekend,createSandbox,chooseCamp,PROJECTS,footprint,requiredLoads,assignHome} from './simulation.js';
-import {BIOMES,DEFAULT_SETTINGS,applySettings} from './world-settings.js';
+import {BIOMES,DEFAULT_SETTINGS,applySettings,registerWorld} from './world-settings.js';
 import {foundationPad,elevationAt} from './elevation.js';
 import {riverCenter,riverWidth} from './river-layout.js';
 import {autoConnectUtilities} from './auto-utilities.js';
@@ -36,13 +36,23 @@ export const ECOVILLAGES = [
     ['hammock',-6,-3],['picnic-table',-3,-2],['streetlight',3,1]]},
 ];
 
-export function createEcovillage(v,mode='story',coast=DEFAULT_SETTINGS.coast){
+// All five layouts include a southern belt of fields. Beyond 22% the
+// high-water buffer would cross a greenhouse foundation at Pátio de Barro.
+export const VILLAGE_MAX_REACH=22;
+export const VILLAGE_ORIGIN={x:40,z:22};
+export function ecovillageSettings(v,coast,oceanReach){
+  return {...DEFAULT_SETTINGS,coast,oceanReach:Math.min(VILLAGE_MAX_REACH,oceanReach),
+    biome:v.biome,landscape:'gentle',water:'abundant',town:'nearby'};
+}
+export function createEcovillage(v,mode='story',coast=DEFAULT_SETTINGS.coast,oceanReach=DEFAULT_SETTINGS.oceanReach){
+  const settings=ecovillageSettings(v,coast,oceanReach);
+  registerWorld(v.seed,settings);
   const s=mode==='sandbox'?createSandbox(v.seed):createWeekend(v.seed);
   if(mode==='story')chooseCamp(s,'entrance');
-  applySettings(s,{...DEFAULT_SETTINGS,coast,biome:v.biome,landscape:'gentle',water:'abundant',town:'nearby'});
+  applySettings(s,settings);
   delete s.opening;
   s.rainSeen=s.rainResolved=true;
-  s.stock={x:40,z:22};
+  s.stock={...VILLAGE_ORIGIN};
   const add=(key,dx,dz,rotation=0)=>{
     const x=s.stock.x+dx,z=s.stock.z+dz;
     const p={id:s.nextId++,key,x,z,rotation,work:PROJECTS[key].work,delivered:requiredLoads(key)};

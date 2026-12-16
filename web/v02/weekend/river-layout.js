@@ -1,4 +1,4 @@
-import {isCoastal,shoreZ} from './coast-layout.js';
+import {nearCoast,shoreZ} from './coast-layout.js';
 import {terrainNoise} from './terrain-noise.js';
 import { landParameters } from "./land-layout.js";
 export function riverCenter(z, seed = 0) {
@@ -17,7 +17,7 @@ export function riverWidth(z, seed = 0) {
     );
   const p = landParameters(seed);
   // Flare the last bend into a single estuary shared by the map and mesh.
-  const mouth = z>64 && isCoastal(seed)
+  const mouth = nearCoast(z+13,seed)
     ? Math.max(0,Math.min(1,(z-shoreZ(riverCenter(z,seed),seed)+13)/17)) : 0;
   return (
     p.width + 3.6*mouth*mouth +

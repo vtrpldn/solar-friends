@@ -47,12 +47,23 @@
           <button id="fresh-land" aria-pressed="true">Fresh land</button>
           <button id="established" aria-pressed="false">Established ecovillages</button>
         </div>
-        <div id="map-type"></div>
+        <div class="map-controls">
+          <div id="map-type"></div>
+          <div id="reach-control" hidden>
+            <label for="setup-ocean-reach">Ocean reach</label>
+            <output id="ocean-reach-value" for="setup-ocean-reach"></output>
+            <input id="setup-ocean-reach" type="range" aria-describedby="reach-hint">
+            <span id="reach-hint" hidden></span>
+          </div>
+        </div>
       </div>
       <section id="villages" hidden aria-label="Established ecovillages">
         <div id="village-list" role="group" aria-label="Choose a village"></div>
         <div aria-live="polite">
-          <img id="village-photo" alt="">
+          <div class="village-picture">
+            <img id="village-photo" alt="">
+            <canvas id="village-preview" width="240" height="240" role="img" aria-label="Village and coastline" hidden></canvas>
+          </div>
           <h3 id="village-name"></h3>
           <p id="village-description"></p>
         </div>

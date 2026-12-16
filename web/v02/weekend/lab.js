@@ -9,7 +9,7 @@ import {shoreZ,BEACH} from './coast-layout.js';
 import {CULTIVATION_KEYS,CROPS,harvestExpired,harvestYield} from './cultivation.js';
 import {animalCareText} from './animal-care.js';
 import {outsideWorkText} from './outside-work.js';
-import {OPTIONS,DEFAULT_SETTINGS} from './world-settings.js';
+import {OPTIONS,DEFAULT_SETTINGS,OCEAN_REACH,registerWorld} from './world-settings.js';
 import {CELL_MIN,CELL_MAX} from './map-size.js';
 const $=id=>document.getElementById(id),worker=new Worker(new URL('./lab-worker.js',import.meta.url),{type:'module'}),KEY='solar-friends-isolated-128x-lab-1';
 let s,selected=0,placing=null,rotation=0,center={x:32,z:20},scale=16,pointer=null,drag=null,inspectorKey='',lastSave=0,bed='all',telemetry=[],debugMeta={},replaying=false;
@@ -18,7 +18,7 @@ const notice=text=>$('notice').textContent=text;
 const opts=(element,items)=>{element.replaceChildren(...items.map(([value,text])=>{const o=document.createElement('option');o.value=value;o.textContent=text;return o;}));};
 const buildOptions=()=>{opts($('building'),Object.entries(PROJECTS).filter(([k,d])=>!d.natural&&d.name.toLowerCase().includes($('search').value.toLowerCase())).map(([k,d])=>[k,`${d.name} · ${d.size.join('×')}`]));$('field-size').hidden=$('building').value!=='field';};buildOptions();$('search').oninput=buildOptions;
 opts($('material'),Object.entries(MATERIALS).filter(([k,d])=>d.price>0).map(([k,d])=>[k,`${d.name} · ${d.quantity} / ${brl(d.price)}`]));
-$('new').onclick=()=>{if(s&&!confirm('Start a new isolated lab run? Export evidence first to keep the current history, or save a checkpoint to keep the village.'))return;selected=0;inspectorKey='';send('new',{seed:Number($('seed').value)>>>0,settings:Object.fromEntries(Object.keys(OPTIONS).map(k=>[k,$('world-'+k).value]))});};
+$('new').onclick=()=>{if(s&&!confirm('Start a new isolated lab run? Export evidence first to keep the current history, or save a checkpoint to keep the village.'))return;selected=0;inspectorKey='';send('new',{seed:Number($('seed').value)>>>0,settings:{...Object.fromEntries(Object.keys(OPTIONS).map(k=>[k,$('world-'+k).value])),oceanReach:Number($('world-reach').value)}});};
 $('load').onclick=()=>{const raw=localStorage.getItem(KEY);if(raw)send('load',{raw});else notice('No lab save yet. Normal-game saves are untouched.');};
 $('save').onclick=()=>send('save');$('export').onclick=()=>send('export');$('pause').onclick=()=>send('pause');$('speed').onchange=()=>send('speed',{value:Number($('speed').value)});
 $('building').onchange=()=>{$('field-size').hidden=$('building').value!=='field';};
@@ -89,12 +89,22 @@ canvas.onwheel=e=>{e.preventDefault();scale=Math.min(45,Math.max(4,scale*(e.delt
 document.onkeydown=e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();send('pause');}if(e.key.toLowerCase()==='r')rotate();if(e.key==='Escape'){placing=null;notice('Placement cancelled.');draw();}};
 worker.onerror=e=>notice('Simulation worker failed: '+e.message);
 worker.onmessage=({data:m})=>{if(m.type==='notice'){notice(m.text);if(m.action==='sell'||m.action==='buy'){if(m.state){s=m.state;render();}$('sell').disabled=false;$('buy').disabled=false;}}if(m.type==='save'){localStorage.setItem(KEY,m.raw);if(!m.silent)notice('Lab saved. Normal-game saves untouched.');}if(m.type==='export'){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(m.report,null,2)],{type:'application/json'}));a.href=url;a.download='solar-friends-balance-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- if(m.type==='state'){const first=!s;s=m.state;telemetry=m.telemetry||[];debugMeta=m;replaying=m.replaying;$('stop-condition').value=m.condition;for(const id of ['run-for','step','place','buy','sell'])$(id).disabled=replaying;if(first)center={...s.stock};$('pause').textContent=m.paused?'Resume':'Pause';$('speed').value=m.speed;$('performance').textContent=`Actual ${m.actual.toFixed(1)}× / target ${m.speed}×${m.backlog>1?' · CPU limited':''}`;render();if(Date.now()-lastSave>10000){send('save',{silent:true});lastSave=Date.now();}}};
+ if(m.type==='state'){const first=!s;s=m.state;registerWorld(s.landSeed,s.worldSettings??DEFAULT_SETTINGS);telemetry=m.telemetry||[];debugMeta=m;replaying=m.replaying;$('stop-condition').value=m.condition;for(const id of ['run-for','step','place','buy','sell'])$(id).disabled=replaying;if(first)center={...s.stock};$('pause').textContent=m.paused?'Resume':'Pause';$('speed').value=m.speed;$('performance').textContent=`Actual ${m.actual.toFixed(1)}× / target ${m.speed}×${m.backlog>1?' · CPU limited':''}`;render();if(Date.now()-lastSave>10000){send('save',{silent:true});lastSave=Date.now();}}};
 window.onresize=draw;
 
 for(const [key,values]of Object.entries(OPTIONS)){
  const label=document.createElement('label');label.textContent=key;const select=document.createElement('select');select.id='world-'+key;opts(select,values.map(v=>[v,v]));select.value=DEFAULT_SETTINGS[key];label.append(select);$('world-settings').append(label);
 }
+const reachLabel=document.createElement('label'),reach=document.createElement('input');
+reachLabel.textContent='Ocean reach (%)';
+Object.assign(reach,{type:'range',id:'world-reach',min:OCEAN_REACH.min,max:OCEAN_REACH.max,value:OCEAN_REACH.default});
+const reachText=document.createElement('output');
+reach.oninput=()=>{reachText.textContent=reach.value+'%';};
+reach.oninput();
+reachLabel.append(reach,reachText);
+$('world-settings').append(reachLabel);
+$('world-coast').onchange=()=>{reachLabel.hidden=$('world-coast').value!=='ocean';};
+$('world-coast').onchange();
 $('step').onclick=()=>send('run-for',{days:1/24});
 $('run-for').onclick=()=>send('run-for',{days:Number($('run-days').value)});
 $('stop-condition').onchange=()=>send('stop-condition',{value:$('stop-condition').value});

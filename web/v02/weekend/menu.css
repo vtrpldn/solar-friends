@@ -227,6 +227,18 @@ body {
 #world-setup [hidden] { display: none; }
 .start-options { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 14px 0 20px; }
 .start-kind { display: flex; gap: 8px; }
+.map-controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+#reach-control {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  width: 232px; padding: 6px 12px 4px; background: #e2eee0; border-radius: 12px;
+}
+#world-setup #reach-control label { margin: 0; color: #275954; }
+#ocean-reach-value { color: #1c645e; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#world-setup #setup-ocean-reach {
+  grid-column: 1 / -1; margin: 0; padding: 0; height: 21px;
+  border: none; background: transparent; cursor: pointer; accent-color: #24776e;
+}
+#world-setup #setup-ocean-reach:focus-visible { outline-offset: -1px; }
 #map-type { display: flex; align-items: center; gap: 10px; }
 #world-setup #map-type label { margin: 0; }
 #world-setup #setup-coast { width: auto; font-weight: 600; }
@@ -236,6 +248,11 @@ body {
 #village-list { display: grid; gap: 9px; }
 #village-list button { text-align: left; padding: 10px 18px; font-size: 17px; }
 #village-list small { color: inherit; letter-spacing: normal; display: block; margin-top: 5px; font-size: 12px; font-weight: 400; }
+.village-picture { position: relative; }
+#world-setup #village-preview {
+  position: absolute; inset: auto 12px 12px auto; width: 24%; height: auto;
+  border: 4px solid var(--paper); border-radius: 12px; box-shadow: 0 2px 9px #20382866;
+}
 #village-photo { display: block; width: 100%; aspect-ratio: 108 / 66; object-fit: cover; border-radius: 16px; }
 #villages h3 { margin: 12px 0 4px; font-size: 21px; }
 #villages p { margin: 0; font-size: 14px; }

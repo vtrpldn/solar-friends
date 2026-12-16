@@ -4,18 +4,26 @@ import {renderDevTools} from './dev-tools.js';
 import { disabledReason, installDisabledInfo } from './disabled-info.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog} from "./save-dialog.js";
-import {DEFAULT_SETTINGS,OPTIONS,PRESETS,BIOMES,applySettings,registerWorld,townDuration} from './world-settings.js';
+import {DEFAULT_SETTINGS,OCEAN_REACH,OPTIONS,PRESETS,BIOMES,applySettings,registerWorld,townDuration} from './world-settings.js';
 import {STARTING_CAPITAL} from "./economy-reference.js";
 import {elevationVertex} from './elevation.js';
 import {riverCenter,riverWidth} from './river-layout.js';
-import {shoreZ} from './coast-layout.js';
+import {shoreZ,reachMetres} from './coast-layout.js';
 import {MAP_HALF} from './map-size.js';
 import { freshLandSeed } from "./land-layout.js";
 import { createWeekend, createSandbox, save, restore, beginArrival } from "./simulation.js";
 import { saveKey } from "./modes.js";
-import { ECOVILLAGES, createEcovillage } from "./ecovillages.js";
+import { ECOVILLAGES, createEcovillage, ecovillageSettings, VILLAGE_MAX_REACH, VILLAGE_ORIGIN } from "./ecovillages.js";
 const $ = (id) => document.getElementById(id);
-let pending = null;
+let pending = null, selectedVillage = null;
+const reachSlider = $("setup-ocean-reach");
+// Visiting a fixed village must not erase a deeper choice for fresh land.
+let preferredReach = OCEAN_REACH.default;
+reachSlider.min = OCEAN_REACH.min;
+reachSlider.oninput = () => {
+  preferredReach = reachSlider.valueAsNumber;
+  updatePreview();
+};
 installSaveDialog($("saved-villages"));
 function existing(mode) {
   try {
@@ -44,10 +52,12 @@ $("continue-sandbox").onclick = () => enter("sandbox");
 function start(mode) {
   try {
     const seed = Number($("setup-seed").value);
+    const settings = readSettings();
+    if (!selectedVillage) registerWorld(seed,settings);
     const state = selectedVillage
-      ? createEcovillage(selectedVillage, mode, $('setup-coast').value)
+      ? createEcovillage(selectedVillage,mode,settings.coast,settings.oceanReach)
       : beginArrival(applySettings(mode === "sandbox"
-          ? createSandbox(seed) : createWeekend(seed), readSettings()));
+          ? createSandbox(seed) : createWeekend(seed), settings));
     const data = save(state);
     saveSlots(localStorage).detach(mode);
     localStorage.setItem(saveKey(mode), data);
@@ -86,19 +96,25 @@ for(const [key,values] of Object.entries(OPTIONS)){
  if(key==='coast'){
    // Shared by fresh plots and established villages. Existing saves retain their own map.
    select.value='ocean';
-   select.onchange=()=>selectedVillage ? updateVillageTerms() : updatePreview();
+   select.onchange=updatePreview;
  }else{
    select.value=DEFAULT_SETTINGS[key];
    select.onchange=()=>{$('setup-preset').value='custom';updatePreview();};
    $('setup-fields').append(field);
  }
 }
-function readSettings(){return Object.fromEntries(Object.keys(OPTIONS).map(key=>[key,$('setup-'+key).value]));}
-const coastHint='Gather shellfish on the southern shore at low tide.';
+function readSettings(){
+ const coast=$('setup-coast').value;
+ if(selectedVillage)return ecovillageSettings(selectedVillage,coast,preferredReach);
+ const settings=Object.fromEntries(Object.keys(OPTIONS).map(key=>[key,$('setup-'+key).value]));
+ return {...settings,oceanReach:preferredReach};
+}
+const coastHint='Fish from a pier, collect shellfish at low tide or harness the current for power.';
 function drawLandPreview(seed,settings){
- const canvas=$('land-preview'),ctx=canvas.getContext('2d'),size=canvas.width;
+ const canvas=$(selectedVillage?'village-preview':'land-preview'),ctx=canvas.getContext('2d'),size=canvas.width;
  const coastal=settings.coast==='ocean', scale=size/(2*MAP_HALF);
- canvas.setAttribute('aria-label',coastal?'Terrain and river flowing into the southern ocean':'Inland terrain and river');
+ canvas.setAttribute('aria-label',coastal?
+   (selectedVillage?.name || 'Terrain')+' and river with '+settings.oceanReach+'% ocean reach':'Inland terrain and river');
  $('land-caption').textContent=coastal?coastHint:'Top-down land preview · darker ground is higher';
  // Work in world metres, like the terrain and the river geometry.
  ctx.save();
@@ -106,9 +122,9 @@ function drawLandPreview(seed,settings){
  ctx.scale(scale,scale);
  ctx.fillStyle=BIOMES[settings.biome].colors[0];
  ctx.fillRect(-MAP_HALF,-MAP_HALF,2*MAP_HALF,2*MAP_HALF);
- const step=4/scale;
+ const step=4/scale, pads=[];
  for(let x=-MAP_HALF;x<MAP_HALF;x+=step)for(let z=-MAP_HALF;z<MAP_HALF;z+=step){
-   ctx.fillStyle=`rgba(40,60,20,${Math.min(.55,elevationVertex(x,z,seed)/20)})`;
+   ctx.fillStyle=`rgba(40,60,20,${Math.min(.55,elevationVertex(x,z,seed,pads)/20)})`;
    ctx.fillRect(x,z,step,step);
  }
  // Draw beach before river and water after it so the mouth opens onto the sea.
@@ -129,13 +145,25 @@ function drawLandPreview(seed,settings){
    band(18,'#297e97');
  }
  ctx.restore();
- ctx.fillStyle='#fff4d7';ctx.beginPath();ctx.arc(size/2,size/2,5,0,Math.PI*2);ctx.fill();
+ const center=selectedVillage?VILLAGE_ORIGIN:{x:32,z:32};
+ ctx.fillStyle='#fff4d7';ctx.strokeStyle='#3e5734';ctx.lineWidth=1.5;
+ ctx.beginPath();ctx.arc(size/2+(center.x-32)*2*scale,size/2+(center.z-32)*2*scale,5,0,Math.PI*2);
+ ctx.fill();ctx.stroke();
 }
 function updatePreview(){
- const seed=Number($('setup-seed').value),settings=readSettings();
+ const seed=selectedVillage?.seed ?? Number($('setup-seed').value), settings=readSettings();
+ const coastal=settings.coast==='ocean', reach=settings.oceanReach;
+ $('reach-control').hidden=!coastal;
+ reachSlider.max=selectedVillage?VILLAGE_MAX_REACH:OCEAN_REACH.max;
+ reachSlider.value=reach;
+ $('ocean-reach-value').value=reach+'% · '+reachMetres(reach)+' m';
+ reachSlider.setAttribute('aria-valuetext',reach+' percent, '+reachMetres(reach)+' metres');
+ $('reach-hint').textContent='Measured from the southern edge of the plot. Maximum '+reachSlider.max+'%.';
+ $('village-preview').hidden=!coastal;
  if(!Number.isInteger(seed)||seed<1||seed>4294967295)return;
  registerWorld(seed,settings);
- drawLandPreview(seed,settings);
+ if(!selectedVillage || coastal)drawLandPreview(seed,settings);
+ if(selectedVillage)return updateVillageTerms();
  $('setup-summary').textContent=pending==='sandbox'?'Sandbox keeps unlimited supplies and money. Landscape, biome, water and resources still shape the plot.':`${names[settings.savings]} · ${names[settings.supplies]} · ${Math.round(townDuration(settings.town)*.45)} game-minute town trip, plus loading and walking.`;
 }
 $('setup-preset').onchange=()=>{const preset=PRESETS[$('setup-preset').value];if(preset)for(const [key,value] of Object.entries(preset))$('setup-'+key).value=value;updatePreview();};
@@ -155,7 +183,6 @@ renderDevTools(document.getElementById('dev-tools'));
 // Start with the most likely choice focused so the menu works from the first key press.
 document.querySelector('.menu-actions .primary:not([hidden])')?.focus();
 
-let selectedVillage = null;
 function chooseStart(village) {
   selectedVillage = village;
   $("fresh-land").setAttribute("aria-pressed", !village);
@@ -170,13 +197,14 @@ function chooseStart(village) {
   $("village-photo").src = "./ecovillages/" + village.id + ".jpg";
   $("village-name").textContent = village.name;
   $("village-description").textContent = village.description;
-  updateVillageTerms();
+  updatePreview();
 }
 function updateVillageTerms(){
   $("village-terms").textContent = "Five residents • Solar power • River irrigation • Wastewater treatment • Community kitchens. " +
     (pending === "sandbox" ? "Sandbox keeps unlimited supplies and money." :
      "Two friends work in town on weekdays to cover village costs.") +
-    ($("setup-coast").value === "ocean" ? " " + coastHint : "");
+    ($("setup-coast").value === "ocean" ?
+      " Ocean reach is limited to "+VILLAGE_MAX_REACH+"% to keep the fields dry. "+coastHint : "");
 }
 $("fresh-land").onclick = () => chooseStart(null);
 $("established").onclick = () => chooseStart(selectedVillage || ECOVILLAGES[0]);
