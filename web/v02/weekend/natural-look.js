@@ -1,3 +1,4 @@
+import {coastAt,BEACH,isCoastal,shoreZ} from './coast-layout.js';
 // The look of wild trees, stone outcrops and earth deposits.
 // /v2/?nature-preview is an unsaved scene showing every deposit stage.
 // Everything is derived from the land seed and each object's cell, so a
@@ -410,7 +411,7 @@ export function natureScatter(s, defs, biome, hasAsset) {
   const random = landRandom(s.landSeed ^ 0x3c6ef372), items = [];
   const plants = (GROUND_PLANTS[biome] || []).filter(hasAsset);
   const open = (x, z) => x > CELL_MIN + 2 && z > CELL_MIN + 2 && x < CELL_MAX - 2 && z < CELL_MAX - 2 &&
-    Math.hypot(x - s.stock.x, z - s.stock.z) > 8 && !riverBankAt(Math.round(x), Math.round(z), 1, s.landSeed) && !accessRoadAt(Math.round(x), Math.round(z), 2);
+    Math.hypot(x - s.stock.x, z - s.stock.z) > 8 && !coastAt(x,z,BEACH,s.landSeed) && !riverBankAt(Math.round(x), Math.round(z), 1, s.landSeed) && !accessRoadAt(Math.round(x), Math.round(z), 2);
   const put = (x, z, item) => { if (open(x, z)) items.push({x, z, rotation: random() * Math.PI * 2, scale: 1, ...item}); };
   for (const p of s.projects) {
     if (isTree(p, defs)) {
@@ -448,6 +449,17 @@ export function natureScatter(s, defs, biome, hasAsset) {
   // A thin scatter in the open so meadows are not bare.
   for (let i = 0; i < 40 && plants.length; i++)
     put(CELL_MIN + 4 + random() * (CELL_MAX - CELL_MIN - 8), CELL_MIN + 4 + random() * (CELL_MAX - CELL_MIN - 8), {asset: plants[Math.floor(random() * plants.length)]});
+  // A narrow fringe of wind-bent palms, with gaps around the estuary and
+  // the marked shellfish beds. The normal scenery pass clears occupied sites.
+  if (isCoastal(s.landSeed) && hasAsset('beach-palms')) {
+    const pick = landRandom(s.landSeed ^ 0xc0537);
+    const beds = s.projects.filter(p=>p.key==='wild-shellfish');
+    for(let x=CELL_MIN+4; x<CELL_MAX-3; x+=4+pick()*7){
+      const z=32+(shoreZ((x-32)*2,s.landSeed)-6-pick()*2)/2;
+      if(riverBankAt(x,z,4,s.landSeed) || beds.some(p=>Math.abs(p.x+.5-x)<3))continue;
+      items.push({asset:'beach-palms',x,z,scale:.68+pick()*.41,rotation:(pick()-.5)*1.3});
+    }
+  }
   return items;
 }
 

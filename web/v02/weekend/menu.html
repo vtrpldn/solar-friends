@@ -42,9 +42,12 @@
     <div class="corner">SOLAR FRIENDS<small>v2</small></div>
     <dialog id="world-setup" aria-labelledby="setup-title">
       <h2 id="setup-title">Your village</h2>
-      <div class="start-kind" role="group" aria-label="Starting point">
-        <button id="fresh-land" aria-pressed="true">Fresh land</button>
-        <button id="established" aria-pressed="false">Established ecovillages</button>
+      <div class="start-options">
+        <div class="start-kind" role="group" aria-label="Starting point">
+          <button id="fresh-land" aria-pressed="true">Fresh land</button>
+          <button id="established" aria-pressed="false">Established ecovillages</button>
+        </div>
+        <div id="map-type"></div>
       </div>
       <section id="villages" hidden aria-label="Established ecovillages">
         <div id="village-list" role="group" aria-label="Choose a village"></div>
@@ -58,7 +61,7 @@
       <div class="setup-layout"><div>
       <label for="setup-preset">Starting point</label><select id="setup-preset"><option value="custom">Custom</option><option value="gentle">Gentle beginning</option><option value="scratch">Starting from scratch</option><option value="remote">Remote homestead</option></select>
       <div id="setup-fields"></div>
-      </div><div><canvas id="land-preview" width="400" height="400" role="img" aria-label="Terrain and river preview"></canvas><p>Top-down land preview · darker ground is higher</p>
+      </div><div><canvas id="land-preview" width="400" height="400" role="img" aria-label="Terrain and river preview"></canvas><p id="land-caption">Top-down land preview · darker ground is higher</p>
       <label for="setup-seed">Map seed</label><input id="setup-seed" type="number" min="1" max="4294967295" step="1" required><button id="reroll-land">New plot ↻</button><p id="setup-summary"></p></div></div>
       <p id="setup-error" role="status"></p><div class="setup-actions"><button id="setup-back">Back</button><button id="setup-start" class="setup-primary">Start village</button></div>
     </dialog>

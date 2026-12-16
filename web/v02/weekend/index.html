@@ -48,10 +48,30 @@
           ><button id="speed" data-shortcut="1–4" aria-keyshortcuts="1 2 3 4">1×</button><button id="time-skip" aria-haspopup="dialog">Advance days…</button>
         </div>
         <div class="environment-info" aria-label="Date and weather">
-          <span id="calendar-date"></span><details class="weather-forecast"><summary id="weather-summary"><span id="weather"></span> · <span id="temperature" title="Current simulated ambient temperature."></span></summary><p id="weather-forecast"></p></details>
+          <span id="calendar-date"></span>
+          <button id="ocean-view" hidden popovertarget="coast-info" aria-label="Visit ocean coast">
+            <svg width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M1 4q2 2 4 0t4 0t4 0t4 0M1 9q2 2 4 0t4 0t4 0t4 0"/>
+            </svg><span id="tide-label"></span>
+          </button>
+          <details class="weather-forecast"><summary id="weather-summary"><span id="weather"></span> · <span id="temperature" title="Current simulated ambient temperature."></span></summary><p id="weather-forecast"></p></details>
         </div>
       </div>
     </header>
+    <section id="coast-info" popover aria-label="Atlantic shore">
+      <button class="panel-close" popovertarget="coast-info" popovertargetaction="hide" aria-label="Close coast guide">×</button>
+      <h2>Atlantic shore</h2>
+      <svg viewBox="0 0 260 40" aria-label="Current tide from high to low and back" role="img">
+        <path d="M6 7 C68 7 68 29 130 29 S192 7 254 7 V39 H6Z" fill="#b9e1d7"/>
+        <path d="M6 7 C68 7 68 29 130 29 S192 7 254 7" fill="none" stroke="#397d79" stroke-width="2"/>
+        <circle id="tide-marker" r="5" cy="29" cx="130" fill="#bc5934" stroke="#fff7df" stroke-width="2"/>
+      </svg>
+      <strong id="tide-window"></strong>
+      <p>Red flags mark shellfish beds. Queue a harvest now and a resident will collect 4 kg of ingredients at low tide.</p>
+      <button id="locate-bed">Find a shellfish bed</button>
+      <p>Build a pump 10–18 m inland. Fit a seawater filter and connect power for up to 24 L/h of fresh water.</p>
+      <button id="site-pump">Place a water pump</button>
+    </section>
       <aside id="terrain-panel" class="paper" hidden>
         <button class="panel-close" data-close-panel aria-label="Close terrain tools">×</button>
         <h2>Shape the land</h2>
@@ -222,6 +242,7 @@
           ><button id="zoom-in" aria-label="Zoom in">+</button
           ></div><div class="view-control-row location-row"><button id="home" data-shortcut="Home" aria-keyshortcuts="Home" title="Home · Center on camp">⌂ Camp</button
           ><button id="river-view">River bend</button
+          ><button id="coast-view" hidden>Ocean</button
           ><button id="grid" data-shortcut="G" aria-keyshortcuts="G">Grid</button
           ></div>
           <label class="art-style-row">Art style <select id="art-style"></select></label>

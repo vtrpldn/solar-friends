@@ -1,3 +1,6 @@
+import {createOcean,createIntakeGuide} from './ocean.js';
+import {createDesalinationKit} from '../library/seashore.js';
+import {coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} from './coast-layout.js';
 import {renderShelves} from './storage-ui.js';
 import {receivingStock} from './stores.js';
 import { brl } from "./money.js";
@@ -62,7 +65,7 @@ import {createResourceTrends,resourceSnapshot,formatTrend} from './resource-tren
 import {materialTooltip} from './material-tooltip.js';
 import {createWildlife} from './wildlife.js';
 import {installAudio} from './audio.js';
-import {settingsFor,BIOMES,richnessFactor,applySettings} from './world-settings.js';
+import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS} from './world-settings.js';
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
 import {profileFor,friendshipLabel} from './resident-personality.js';
@@ -108,7 +111,7 @@ import {
   arrivalLaneAt,
 } from "./arrival.js";
 import { createRiver } from "./river.js";
-import { riverBankAt, riverAccess } from "./river-layout.js";
+import { riverBankAt, riverAccess, riverCenter } from "./river-layout.js";
 import { installCampUI } from "./camp-ui.js";
 import { campFacing } from "./camp.js";
 import { performanceReadout } from "./performance.js";
@@ -201,7 +204,10 @@ let s = naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7)
   : query.get("mode") === "sandbox"
     ? createSandbox(freshLandSeed())
     : createWeekend(arrivalPreview ? 0 : freshLandSeed());
-if(naturePreview && Object.hasOwn(BIOMES,query.get('biome')))applySettings(s,{biome:query.get('biome')});
+if(naturePreview)applySettings(s,{
+  biome:Object.hasOwn(BIOMES,query.get('biome')) ? query.get('biome') : DEFAULT_SETTINGS.biome,
+  coast:naturePreviewFocus==='coast'?'ocean':'inland',
+});
 if(!arrivalPreview || query.has('arrival-preview')) beginArrival(s);
 // Optional frozen lighting comparison, only in the unsaved utilities scene.
 const lightingPreview =
@@ -240,6 +246,7 @@ try {
   if (!arrivalPreview) {
     const loaded=loadVillage(localStorage,SAVE,restore);
     if(loaded) s=loaded;
+    else applySettings(s,{...DEFAULT_SETTINGS,coast:'ocean'});
   }
 } catch { loadFailure=true; }
 if(loadFailure) {
@@ -368,6 +375,11 @@ scene.add(accessRoad);
 const river = createRiver(s.landSeed);
 let riverTime=0;
 scene.add(compactModel(river.root), river.current);
+// Generate the marked beds before shaping small tidal pools around them.
+ensureNaturalLand(s,PROJECTS);
+const ocean = isCoastal(s.landSeed) ? createOcean(s.landSeed,s.projects.filter(p=>p.key==='wild-shellfish')) : null;
+if(ocean)scene.add(ocean.root);
+let intakeGuide=null;
 
 const grid = new THREE.GridHelper(
   MAP_HALF * 2,
@@ -418,8 +430,9 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0) {
+function prop(id, x, z, rotation = 0, desalination = false) {
   const model=createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed));
+  if(desalination)model.add(createDesalinationKit());
   const rooftop=model.getObjectByName('optional-rooftop-solar');
   if(rooftop){rooftop.removeFromParent();rooftop.geometry.dispose();}
   paintVillageModel(model);
@@ -430,10 +443,13 @@ function prop(id, x, z, rotation = 0) {
   scene.add(g);
   return g;
 }
-// Natural trees and deposits are persistent, selectable world objects.
-ensureNaturalLand(s,PROJECTS);
 // ?nature-preview lines up every deposit stage and part-fells a grove.
-const natureFocus = naturePreview ? prepareNaturePreview(s,PROJECTS,PROCESSES) : null;
+function estuary(){
+  const x=riverCenter(shoreZ(-48,s.landSeed),s.landSeed)+8;
+  return {x:32+x/2,z:32+(shoreZ(x,s.landSeed)-2)/2};
+}
+const natureFocus = naturePreviewFocus==='coast' ? {coast:estuary()} :
+  naturePreview ? prepareNaturePreview(s,PROJECTS,PROCESSES) : null;
 const scenery = new THREE.Group();scene.add(scenery);
 // Keep low vegetation biome-specific; harvestable trees live in the simulation.
 const undergrowthRandom=landRandom(s.landSeed^0x51f92);
@@ -441,7 +457,7 @@ const undergrowth=BIOMES[settingsFor(s.landSeed).biome].trees.filter(id=>!PROJEC
 const groundPlants=undergrowth.length?undergrowth:['landscape-7','landscape-0'];
 for(let i=0;i<100&&!natureLook;i++){
   const x=32+(undergrowthRandom()-.5)*120,z=32+(undergrowthRandom()-.5)*120;
-  if(Math.hypot(x-s.stock.x,z-s.stock.z)<9 || riverBankAt(x,z,1,s.landSeed)||accessRoadAt(x,z,2))continue;
+  if(Math.hypot(x-s.stock.x,z-s.stock.z)<9 || coastAt(x,z,BEACH,s.landSeed) || riverBankAt(x,z,1,s.landSeed)||accessRoadAt(x,z,2))continue;
   scenery.add(prop(groundPlants[Math.floor(undergrowthRandom()*groundPlants.length)],x,z,undergrowthRandom()*Math.PI*2));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
@@ -815,6 +831,7 @@ function syncBuildings() {
     if (
       !entry ||
       entry.asset !== id ||
+      entry.desalination !== p.desalination ||
       entry.farmSignature !== farmSignature ||
       entry.groundKey !== groundKey
     ) {
@@ -827,6 +844,7 @@ function syncBuildings() {
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
+        0, p.desalination,
       );
       if (p.key === "road" && !finishedRoad) {
         root.traverse((o) => {
@@ -842,6 +860,7 @@ function syncBuildings() {
       entry = {
         root,
         asset: id,
+        desalination: p.desalination,
         farmSignature,
         animals: collectAnimals(root),
         groundKey,
@@ -1074,6 +1093,7 @@ function cancel() {
   roadHistory = [];
   if (roadWasPaused !== null) { paused = roadWasPaused; roadWasPaused = null; updatePauseButton(); }
   grid.visible = false;
+  if(intakeGuide)intakeGuide.visible=false;
   message(wasRoad ? 'Road planning finished. Planned tiles kept.' : '');
   renderUI();
 }
@@ -1083,6 +1103,10 @@ function startPlacement(key, id = null) {
   lastRoad = null;
   roadPreview.visible = false;
   placing = key;
+  if(ocean && key==='water-pump'){
+    if(!intakeGuide){intakeGuide=createIntakeGuide(s.landSeed,world);scene.add(intakeGuide);}
+    intakeGuide.visible=true;
+  }
   moving = id;
   if (key === 'road' && !id) { roadWasPaused = paused; paused = true; updatePauseButton(); }
   placementRotation = s.projects.find((p) => p.id === id)?.rotation || 0;
@@ -1127,7 +1151,8 @@ function startPlacement(key, id = null) {
   $("undo-road").disabled = true;
   grid.visible = true;
   message(
-    key === "bridge"
+    ocean && key==='water-pump' ? 'Highlighted squares reach the sea (10–18 m inland). Fit a filter here, or place a standard pump by fresh water.'
+      : key === "bridge"
       ? `Span the river with both ends on dry land. ${keyLabel('rotate')} rotates. ${keyLabel('back')} cancels.`
       : key === "road"
         ? `Road planning paused · Shift-click or ${keyLabel('activate-repeat')} extends · Undo removes the last stroke · ${keyLabel('back')} keeps the plan.`
@@ -1150,6 +1175,7 @@ for (const [key, d] of Object.entries(PROJECTS).sort(([, a], [, b]) => buildOrde
   b.innerHTML = `<span class="material-warning" aria-hidden="true">!</span><img class="build-art" alt=""/><strong>${d.name}</strong><span class="build-cost">${s.mode === "sandbox" ? "Free" : `${count} materials`} <i>· ${d.size.join("×")}</i></span>`;
   b.setAttribute("aria-label", `${d.name}. ${recipeText(key)}`);
   b.title = `${d.description} ${constructionSpecText(d)}`;
+  if(ocean && key==='water-pump')b.title+=' On the coast, install a seawater filter to desalinate up to 24 L/h.';
   buildMaterialTooltip.attach(b);
   b.dataset.category = d.category;
   b.onclick = () => {
@@ -1272,7 +1298,7 @@ function updatePlacementPreview() {
     const pad = foundationPad(cell.x-1,cell.z-3,5,4,s.elevationSeed,s.terrainPads);
     if (pad) ghost.position.y = pad.height;
   }
-  ghost.position.y += 0.04;
+  ghost.position.y += coastAt(cell.x,cell.z,BEACH,s.landSeed) ? .12 : .04;
   ghost.visible = true;
   const placementDetails = {};
   previewAccess(placing,cell.x,cell.z,placementRotation);
@@ -1287,6 +1313,8 @@ function updatePlacementPreview() {
     const missing = moving ? [] : missingMaterials(s, placing);
     const purchase = blueprintPurchase(s, placing);
     hint ||= missing.length ? purchase.error || `Place to buy missing materials for ${brl(purchase.cost)} · ${projectFreight(s,[{pendingMaterials:purchase.items}]).truck ? "Too much for one car: a supplier truck delivers it" : s.trip ? "Pickup queued after current trip" : "Resident pickup arranged automatically"}` : "";
+    if(!error && placing==='water-pump' && seaIntake(cell.x,cell.z,s.landSeed))
+      hint='Sea intake · Fit the seawater filter after construction. '+hint;
     if (placing === "road" && shiftPlacement && lastRoad) {
       const line = roadLine(lastRoad, cell);
       if (!line) hint = "Choose a shorter road route (up to 128 cells).";
@@ -1411,6 +1439,7 @@ function activateMap(e) {
           z >= p.z &&
           z < p.z + footprint(p)[1],
       )?.id || null;
+    if (!selected && coastAt(x,z,0,s.landSeed))message(tideText(s.time)+' · Click the tide beside the clock to visit the shore.');
     if (selected && lenses.active && openPanel) setPanel(null);
     renderUI();
   }
@@ -1797,6 +1826,34 @@ $("skip-form").onsubmit = async event => {
 
 $("home").onclick = () => focus(campLocation(s));
 $("river-view").onclick = () => focus(riverAccess(s.landSeed));
+$('ocean-view').hidden=$('coast-view').hidden=!ocean;
+function visitCoast() {
+  viewMenu.open=false;
+  focus(estuary());
+  requestSceneRender();
+}
+$('ocean-view').onclick=()=>{if(!$('coast-info').matches(':popover-open'))visitCoast();};
+$('coast-view').onclick=()=>$('ocean-view').click();
+$('locate-bed').onclick=()=>{
+  $('coast-info').hidePopover();
+  const side=p=>Math.sign((p.x-32)*2-riverCenter((p.z-32)*2,s.landSeed));
+  const beds=s.projects.filter(p=>p.key==='wild-shellfish');
+  const score=p=>Math.hypot(p.x-s.stock.x,p.z-s.stock.z)+(side(p)===side(s.stock)?0:1000)+
+    (p.readyAt>s.time || s.operations?.some(o=>o.site===p.id&&!o.done)?500:0);
+  const bed=beds.sort((a,b)=>score(a)-score(b))[0];
+  if(!bed)return;
+  if(placing)cancel();
+  setPanel(null);
+  selected=bed.id;
+  focus(bed);
+  requestSceneRender();
+  refreshUI();
+};
+$('site-pump').onclick=()=>{
+  $('coast-info').hidePopover();
+  setPanel(null);
+  startPlacement('water-pump');
+};
 $("rotate-left").onclick = () => navigation.rotate(-Math.PI / 2);
 $("rotate-right").onclick = () => navigation.rotate(Math.PI / 2);
 $("zoom-in").onclick = () => navigation.zoom(1.2);
@@ -1835,8 +1892,10 @@ $("confirm-reset").onclick = () => {
     return;
   }
   // pagehide also saves: replace live state before navigating so it cannot resurrect the old camp.
+  const coast=s.worldSettings?.coast ?? 'ocean';
   const seed = freshLandSeed();
   s = s.mode === "sandbox" ? createSandbox(seed) : createWeekend(seed);
+  applySettings(s,{...DEFAULT_SETTINGS,coast});
   persist();
   location.reload();
 };
@@ -1950,7 +2009,8 @@ function renderUtilityUI() {
     "production",
     p
       ? Object.entries(PROCESSES)
-          .filter(([id, d]) => d.kind === PROJECTS[p.key].kind && !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
+          .filter(([id, d]) => d.kind === PROJECTS[p.key].kind &&
+            (id!=='desalination'||seaIntake(p.x,p.z,s.landSeed)) && !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
           .map(([id, d]) => [id, d.name])
       : [],
   );
@@ -1963,6 +2023,8 @@ function renderUtilityUI() {
   $("queue-production").disabled = !node || node.enabled === false || !$("production").value;
   const upgrade = p && $("production").value === "solar_upgrade" ? upgradeAction(p, s.operations || []) : null;
   $("queue-production").textContent = p && PROJECTS[p.key].kind==='wild-tree' ? 'Cut this tree' : p && PROJECTS[p.key].natural ? 'Gather resources' : 'Start batch';
+  if(p?.key==='wild-shellfish')$('queue-production').textContent=tideAt(s.time).low?'Gather shellfish':'Queue for low tide';
+  if($('production').value==='desalination')$('queue-production').textContent=p.desalination?'Filter installed':'Fit seawater filter';
   if (node?.enabled === false) $("queue-production").textContent = "Switch on to produce";
   if (activity) { $("queue-production").textContent = activity.label; $("queue-production").disabled = true; }
   if (upgrade) { $("queue-production").textContent = upgrade.label; $("queue-production").disabled ||= upgrade.disabled; }
@@ -1974,8 +2036,9 @@ function renderUtilityUI() {
   $("toggle-building").disabled = !canSwitchBuilding(sys,node);
   $("toggle-building").textContent = node?.enabled ? "Switch power off" : "Switch power on";
   const op = p && (s.operations || []).find((o) => o.site === p.id && !o.done && !o.water);
+  const showPower=node && hasPowerService(sys,node) && !(node.kind==='water-pump' && !node.demand);
   $("building-service").textContent = node
-    ? `${hasPowerService(sys,node) ? node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs` : ""}${node.battery ? ` · Battery ${node.charge.toFixed(1)}/${node.battery} kWh` : ""}${hasPowerService(sys,node) ? ". " : ""}${LIQUIDS.map(k => [k, liquidSlot(k)]).map(
+    ? `${showPower ? node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs` : ""}${node.battery ? ` · Battery ${node.charge.toFixed(1)}/${node.battery} kWh` : ""}${showPower ? ". " : ""}${LIQUIDS.map(k => [k, liquidSlot(k)]).map(
         ([k, i]) =>
           node.capacity[i]
             ? `${{ fresh: "Clean water", greywater: "Greywater", sewage: "Sewage" }[k]}: ${node.water[i].toFixed(1)}/${node.capacity[i]} L`
@@ -1988,7 +2051,9 @@ function renderUtilityUI() {
     : "";
   if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent.trim();$("building-service").textContent=`${status.state}: ${status.reason}${rest?` · ${rest}`:''}`;}
   const recipe=PROCESSES[$("production").value];
-  if(p&&recipe?.gathering)$("building-service").textContent+=` · ${gatheringStatus(s,p)}`;
+  if(p?.key==='wild-shellfish')$('building-service').textContent=p.readyAt>s.time ?
+    gatheringStatus(s,p) : op ? '' : tideText(s.time);
+  else if(p&&recipe?.gathering)$("building-service").textContent+=` · ${gatheringStatus(s,p)}`;
   if(p && recipe?.deposit) $("building-service").textContent+=` · Deposit: ${Math.max(0,depositCapacity(s.landSeed,p,recipe)-(p.extracted||0))} remaining`;
   $("building-service").hidden = !$("building-service").textContent.trim();
 }
@@ -2288,6 +2353,15 @@ function renderClockAndWeather() {
     s.stage === "evening"
       ? "Saturday · Evening"
       : `Day ${Math.floor(minutes / 1440) + 1} · ${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  if(ocean){
+    const tide=tideAt(s.time);
+    $('tide-label').textContent=tide.phase;
+    $('ocean-view').title='Visit the coast · '+tideText(s.time);
+    $('tide-window').textContent=tideText(s.time);
+    $('tide-marker').setAttribute('cy',String(29-22*tide.level));
+    $('tide-marker').setAttribute('cx',String(6+248*tide.progress));
+    $('locate-bed').disabled=$('site-pump').disabled=!uiActive();
+  }
   $("weather-forecast").textContent=forecast(s).map(d=>`Day ${d.day}: ${d.rain}, ${d.temperature}`).join(" · ");
   const environment=environmentInfo(s);
   $("calendar-date").textContent=environment.date;
@@ -2637,6 +2711,10 @@ function renderSelection() {
     const construction = constructionProgress(s, p, PROJECTS[p.key], requiredLoads(p));
     $("selected-state").textContent = p.removal ? `${p.removal.status} · ${Math.floor(p.removal.work/p.removal.required*100)}%` : p.work < PROJECTS[p.key].work ? construction.phase : operationalStatus(p, s.infrastructure?.nodes[p.id], productionActivity(s,p,PROCESSES));
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
+    if(p.key==='wild-shellfish')$('selected-benefit').textContent=PROJECTS[p.key].description;
+    if(p.key==='water-pump')$('selected-benefit').textContent=seaIntake(p.x,p.z,s.landSeed)
+      ? p.desalination?'Sea intake · Up to 24 L/h of fresh water at 0.18 kW.':'Sea intake · Needs a filter before use. Supply 1 pump, 2 plumbing packs and 1 electrical pack.'
+      : 'Freshwater intake · Up to 600 L/h from the river or a nearby well.';
     $("selected-benefit").hidden = !$("selected-benefit").textContent;
     $("construction-summary").hidden = p.work >= PROJECTS[p.key].work;
     $("construction-detail").textContent = construction.detail;
@@ -2878,6 +2956,7 @@ function frame(now) {
   foliageWind.update(!paused && !document.hidden ? dt : 0);
   riverTime+=!paused && !document.hidden ? dt : 0;
   river.update(riverTime);
+  if(ocean)ocean.update(riverTime,tideAt(visual.time).level);
   rain.update(s.rain, dt, camera.zoom);
   updateSunlight(visual.time, dt);
   if (now - lastUI > 450) {

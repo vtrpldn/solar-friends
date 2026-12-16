@@ -4,7 +4,8 @@ import {tradeQuote,transportCost} from './physical-trade.js';
 import {protectedStock} from './economy-policies.js';
 import {protectedEquipment} from './equipment.js';
 import {FOOD_SERVINGS,foodPortions} from './food-storage.js';
-import {riverCenter} from './river-layout.js';
+import {riverCenter,riverWidth} from './river-layout.js';
+import {shoreZ,BEACH} from './coast-layout.js';
 import {CULTIVATION_KEYS,CROPS,harvestExpired,harvestYield} from './cultivation.js';
 import {animalCareText} from './animal-care.js';
 import {outsideWorkText} from './outside-work.js';
@@ -66,7 +67,14 @@ const canvas=$('map'),ctx=canvas.getContext('2d');
 const point=(x,z)=>[(x-center.x)*scale+canvas.width/2,(z-center.z)*scale+canvas.height/2];
 const cell=e=>{const r=canvas.getBoundingClientRect();return{x:Math.floor((e.clientX-r.left-canvas.width/2)/scale+center.x),z:Math.floor((e.clientY-r.top-canvas.height/2)/scale+center.z)};};
 function draw(){if(!s)return;const bounds=canvas.getBoundingClientRect();canvas.width=bounds.width;canvas.height=bounds.height;ctx.fillStyle='#b6bc82';ctx.fillRect(0,0,canvas.width,canvas.height);
- ctx.fillStyle='#719e99';ctx.beginPath();for(let z=CELL_MIN;z<=CELL_MAX;z++){const a=point(32+riverCenter((z-32)*2,s.landSeed)/2-1.4,z);ctx.lineTo(...a);}for(let z=CELL_MAX;z>=CELL_MIN;z--){const a=point(32+riverCenter((z-32)*2,s.landSeed)/2+1.4,z);ctx.lineTo(...a);}ctx.fill();
+ ctx.fillStyle='#719e99';ctx.beginPath();for(let z=CELL_MIN;z<=CELL_MAX;z++){const a=point(32+riverCenter((z-32)*2,s.landSeed)/2-riverWidth((z-32)*2,s.landSeed)/2,z);ctx.lineTo(...a);}for(let z=CELL_MAX;z>=CELL_MIN;z--){const a=point(32+riverCenter((z-32)*2,s.landSeed)/2+riverWidth((z-32)*2,s.landSeed)/2,z);ctx.lineTo(...a);}ctx.fill();
+ if(s.worldSettings?.coast==='ocean'){
+  for(const [margin,color] of [[BEACH,'#e1c99c'],[0,'#438b93']]){
+   ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...point(CELL_MIN,CELL_MAX));
+   for(let x=CELL_MIN;x<=CELL_MAX;x++)ctx.lineTo(...point(x,32+(shoreZ((x-32)*2,s.landSeed)-margin)/2));
+   ctx.lineTo(...point(CELL_MAX,CELL_MAX));ctx.fill();
+  }
+ }
  ctx.strokeStyle='#8f986a';ctx.lineWidth=.5;for(let x=Math.max(CELL_MIN,Math.floor(center.x-canvas.width/scale/2));x<Math.min(CELL_MAX,center.x+canvas.width/scale/2);x++){const a=point(x,CELL_MIN),b=point(x,CELL_MAX);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}for(let z=Math.max(CELL_MIN,Math.floor(center.z-canvas.height/scale/2));z<Math.min(CELL_MAX,center.z+canvas.height/scale/2);z++){ctx.beginPath();ctx.moveTo(...point(CELL_MIN,z));ctx.lineTo(...point(CELL_MAX,z));ctx.stroke();}
  for(const p of s.projects){if(p.felled)continue;const [x,y]=point(p.x,p.z),[w,h]=footprint(p);if(x+w*scale<0||y+h*scale<0||x>canvas.width||y>canvas.height)continue;ctx.fillStyle=p.natural?(p.key.startsWith('wild-')?'#52734d':'#a68c62'):p.work<PROJECTS[p.key].work?'#e8d8aa':'#bf7957';ctx.fillRect(x+1,y+1,w*scale-2,h*scale-2);ctx.strokeStyle=p.id===selected?'#fff5cb':'#635c44';ctx.lineWidth=p.id===selected?3:1;ctx.strokeRect(x+1,y+1,w*scale-2,h*scale-2);if(!p.natural&&scale>10){ctx.fillStyle='#23362c';ctx.font='10px system-ui';ctx.fillText(PROJECTS[p.key].name.slice(0,11),x+2,y+12);}}
  const camp=campLocation(s);ctx.fillStyle='#e6d3a0';for(const dx of [-1,1]){const [x,y]=point(camp.x+dx,camp.z-1);ctx.beginPath();ctx.moveTo(x,y-scale);ctx.lineTo(x-scale/2,y);ctx.lineTo(x+scale/2,y);ctx.closePath();ctx.fill();}ctx.fillStyle='#304638';ctx.fillText('TENTS',...point(camp.x-1,camp.z+1));

@@ -1,3 +1,4 @@
+import {coastAt} from './coast-layout.js';
 // Low plants are scenery. All coordinates here are map cells until the
 // instance is seated on the terrain. A separate seed keeps layouts and
 // resource quantities independent of the number of leaves and flowers.
@@ -30,7 +31,7 @@ export function plantColonies(s, defs, biome) {
   const habitat = habitats[biome], dry = biome === 'caatinga', items = [];
   function put(kind, x, z, scale, bank = false) {
     if (x < CELL_MIN+1 || z < CELL_MIN+1 || x > CELL_MAX-1 || z > CELL_MAX-1 ||
-        accessRoadAt(x,z,1.4) || Math.hypot(x-s.stock.x,z-s.stock.z)<3.5 ||
+        coastAt(x,z,8,seed) || accessRoadAt(x,z,1.4) || Math.hypot(x-s.stock.x,z-s.stock.z)<3.5 ||
         (!bank && riverBankAt(x,z,.8,seed))) return;
     items.push({kind, x, z, scale, rotation:random()*Math.PI*2, variant:random()<.5?0:1});
   }

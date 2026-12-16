@@ -13,14 +13,17 @@ export function createWaterMaterial(rocks,seed){
    riverDeep:{value:new THREE.Color('#176675')},riverShallow:{value:new THREE.Color('#5ba695')},
    riverFoam:{value:new THREE.Color('#ffebb1')}});
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+   attribute float mouthBlend;
+   varying float seaMix;
    varying vec2 waterCoord;
    varying vec2 waterPosition;
   `).replace('#include <begin_vertex>',`#include <begin_vertex>
-   waterCoord=uv;waterPosition=position.xz;
+   waterCoord=uv;waterPosition=position.xz;seaMix=mouthBlend;
   `);
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
    uniform float riverTime,riverSeed;
    uniform vec3 riverRocks[8],riverDeep,riverShallow,riverFoam;
+   varying float seaMix;
    varying vec2 waterCoord,waterPosition;
    float riverHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7))+riverSeed)*43758.5453);}
    float riverNoise(vec2 p){
@@ -53,7 +56,8 @@ export function createWaterMaterial(rocks,seed){
    float margin=bank+.045*eddy;
    float edge=(1.-smoothstep(.012,.037,abs(margin-.915)))*(.22+eddy*.63)
              +(1.-smoothstep(.009,.028,abs(margin-.827)))*smoothstep(.34,.78,eddy)*.58;
-   diffuseColor.rgb*=mix(water,riverFoam,clamp(foam*distant+edge,0.0,.55));
+   vec3 current=mix(water,riverFoam,clamp(foam*distant+edge,0.0,.55));
+   diffuseColor.rgb*=mix(current,riverDeep,seaMix);
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
    vec3 rippleNormal=vec3(sin(waterCoord.y*3.0-riverTime*1.1)*.014,0.0,
       cos(waterCoord.x*9.0+waterCoord.y*2.0-riverTime*.8)*.009);

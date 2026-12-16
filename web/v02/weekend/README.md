@@ -1,6 +1,6 @@
 # Solar Friends v2 gameplay
 
-Updated 2026-11-25. Public and local route: `/v2/`. The source folder remains `web/v02/weekend/`.
+Updated 2026-12-16. Public and local route: `/v2/`. The source folder remains `web/v02/weekend/`.
 
 ## Why
 
@@ -17,6 +17,16 @@ WASD/arrows or left-drag pan; Shift pans faster. Q/E or right-drag rotate the ca
 Every toolbar and HUD destination has a key, shown as a badge on its button: B Build, J Projects, N Residents, T Terrain, M Finances, O Neighbours, K Items & equipment, C Crafting, Y Food, I Resources, U Water, P Power, L Lenses, V View & options, X Advance days. `?` lists them all in the game. Enter selects or places at the center reticle, R rotates, Esc steps back one layer. `keyboard-shortcuts.js` is the only place a key is defined: handlers, badges and the in-game list read that table, and `scripts/verify-v02-keyboard-shortcuts.mjs` plus `scripts/verify-v02-keyboard-browser.mjs` fail on duplicate bindings or drift. Mnemonic letters follow the printed key on any layout; W A S D, Q/E, `,`/`.` and the number row follow physical position.
 
 Normal play supports speeds through 16×. Opening management/planning screens pauses time. View & options contains camera controls, art style, sound, saves and main-menu navigation. Handmade miniature is the default. It keeps a broad area around the camera target sharp and gently softens distant and close objects. Cordel woodcut, Gouache countryside, Azulejo mural, Layered paper and 16-bit postcard are also available. Changing styles redraws the scene even when paused. The browser remembers the style across villages. Layouts adapt to smaller/shorter windows; desktop is the tested platform. `responsive.css` is loaded after the existing game/menu styles.
+
+## Atlantic shore
+
+**Map type** defaults to **Ocean coast** for fresh land and all five established villages in both modes. Choose **Inland** to keep the entire plot on land. The southern shore follows the map seed. Buildings, camp, roads and terrain tools stay above the beach. The river mouth is brackish, so residents fetch drinking water upstream.
+
+Click the tide beside the clock to visit the estuary. The curve follows village time, including Advance days. A red flag marks a shellfish bed. Queue work at any tide. Residents gather in the four-hour window around low water every 12.4 game hours. They leave unfinished beds as the water rises and can carry finished catches home at any tide. Each catch adds 4 kg of perishable ingredients on delivery. A bed takes 14 days to replenish.
+
+When placing a water pump, highlighted squares show seawater intake range, 10–18 m inland. Select the finished pump and choose **Fit seawater filter**. Installation uses one pump, two plumbing packs and one electrical pack. A powered unit produces up to 24 L/h at 0.18 kW and stops when its 12 L tank fills. Nearby storage connects automatically. The Water screen tracks desalination separately from the river and aquifer.
+
+Try the [unsaved shore preview](./?nature-preview=coast&land-seed=17).
 
 ## Residents and construction
 
@@ -48,7 +58,7 @@ Nature look: wild trees grow as groves (`natural-resources.js`): clumps of close
 
 ## Water, power and sanitation
 
-Separate management screens show water, power, resources and finances. Residents carry river or well water to camp and tank reserves by default; the Water screen can disable this routine. Sanitation maintenance also defaults to on. Water is clean, grey or black: there is no untreated class and no purification step. A pump pipes water to cisterns, tanks and gardens. Storage matters, and pending crop work does not prevent watering.
+Separate management screens show water, power, resources and finances. Residents carry river or well water to camp and tank reserves by default; the Water screen can disable this routine. Sanitation maintenance also defaults to on. The network carries clean water, greywater and sewage. A sea intake admits only filtered water. A pump pipes water to cisterns, tanks and gardens. Storage matters, and pending crop work does not prevent watering.
 
 Completed applicable buildings connect automatically. Grid power costs money; solar and river generation support going off-grid. Machinery demand depends on productive work and necessary inputs; lights depend on night. A passive toilet or road does not incur an arbitrary machinery load. Sanitation includes toilet servicing, ecological treatment and biodigestion. House solar equipment is an optional upgrade rather than a mandatory early-house cost.
 

@@ -1,3 +1,4 @@
+import {coastAt} from './coast-layout.js';
 import * as THREE from 'three';
 import {createCapybara,poseCapybara} from '../library/capybara.js';
 import {riverCenter,riverWidth} from './river-layout.js';
@@ -8,7 +9,7 @@ export function createCapybaraVisitors(scene,state,{random=Math.random}={}){
  const root=new THREE.Group();root.name='Riverbank capybaras';scene.add(root);
  let cooldown=25+random()*60,age=0,visitors=[];
  const point=(z,side)=>({x:riverCenter(z,state.landSeed)+side*(riverWidth(z,state.landSeed)+3),z});
- const clear=p=>Math.abs(p.x)<MAP_HALF-3&&Math.abs(p.z)<MAP_HALF-3&&!state.projects.some(b=>{
+ const clear=p=>!coastAt(p.x/2+32,p.z/2+32,6,state.landSeed)&&Math.abs(p.x)<MAP_HALF-3&&Math.abs(p.z)<MAP_HALF-3&&!state.projects.some(b=>{
   const [w,d]=footprint(b),x=p.x/2+32,z=p.z/2+32;
   return x>b.x-.7&&x<b.x+w+.7&&z>b.z-.7&&z<b.z+d+.7;
  });

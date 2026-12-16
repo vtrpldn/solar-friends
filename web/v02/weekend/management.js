@@ -1,3 +1,4 @@
+import {seaIntake,tideAt} from './coast-layout.js';
 import {storagePanel} from './storage-ui.js';
 import {projectLabel} from './project-names.js';
 import { brl } from "./money.js";
@@ -175,6 +176,12 @@ export function createManagement({
         detail.append(line, meter);
       }
     } else {
+      if(n.kind==='water-pump' && seaIntake(n.x,n.z,state().landSeed)){
+        const source=document.createElement('p');
+        source.textContent=p?.desalination?'Sea intake · Filter fitted · Up to 24 L/h':
+          'Sea intake · Select the pump to fit a seawater filter.';
+        detail.append(source);
+      }
       // The river is a place to fill buckets, not a tank with a level.
       for (const [i, k] of LIQUIDS.map(k => [liquidIndex(k), k]))
         if (n.capacity[i] && n.kind !== "river") {
@@ -292,6 +299,10 @@ export function createManagement({
       view === "power"
         ? "Completed buildings connect automatically. Generation and battery capacity still determine whether the village has enough power."
         : "Completed buildings connect to compatible sources and treatment automatically. Place a water pump by a river or well for automatic supply; cisterns store it and collect rain. Greywater and sewage stay separate.";
+    if(view==='water' && s.worldSettings?.coast==='ocean'){
+      const liters=(s.infrastructure.account.desalinated||0).toLocaleString(undefined,{maximumFractionDigits:1});
+      $('connection-hint').textContent+=` Seawater filters have supplied ${liters} L of fresh water. Select a pump on the coastal strip to fit a filter.`;
+    }
     $("network-title").textContent =
       view === "power"
         ? "Generation, storage & demand"
@@ -522,7 +533,8 @@ export function createManagement({
           card.append(img,title,detail,manage);$('production-sites').append(card);continue;
         }
         const recipes = Object.entries(PROCESSES).filter(
-          ([, d]) => !d.craft && d.kind === PROJECTS[p.key].kind && (view === "items") === (!!d.equipmentRepair || Object.keys(d.output).some(id => EQUIPMENT_IDS.has(id))),
+          ([id, d]) => !d.craft && d.kind === PROJECTS[p.key].kind &&
+            (id!=='desalination'||seaIntake(p.x,p.z,s.landSeed)) && (view === "items") === (!!d.equipmentRepair || Object.keys(d.output).some(id => EQUIPMENT_IDS.has(id))),
         );
         if (!recipes.length || p.work < PROJECTS[p.key].work) continue;
         const searchTerms = [PROJECTS[p.key].name, ...recipes.flatMap(([, recipe]) => [
@@ -580,7 +592,13 @@ export function createManagement({
         };
         const locate=document.createElement('button');locate.textContent=`Find in village · ${Math.round(Math.hypot(p.x-s.stock.x,p.z-s.stock.z))} cells from receiving`;locate.onclick=()=>{dialog.close();inspect(p.id);};
         const recipeInfo=document.createElement('p');
-        const describe=()=>{const r=PROCESSES[choice.value];const error=s.stage!=='playing'?'Choose a campsite first.':productionBlocker(s,p.id,choice.value);start.disabled=!!error;disabledReason(start,error);start.textContent=node?.enabled===false?'Switch on to produce':r.installation?(p.coldStorage?'Cold storage installed':'Install cold storage'):activity?.label||(r.gathering?'Gather resources':'Start batch');recipeInfo.textContent=`${Object.entries(r.input).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(' + ')||'No material input'} → ${Object.entries(r.output).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(', ')||(r.equipmentRepair?'Restore one tool worth of condition':'Building upgrade')}${r.water?` · ${r.water} water`:''} · ${Math.ceil(r.work*.45)} game minutes of resident work${recipeLossText(choice.value,r)}${biologyText(choice.value,s)}${['vegetables','greenhouse'].includes(choice.value)&&!p.starterSeedlingsUsed&&!p.harvestCount?' · First planting seeds included in the building bill.':''}${r.installation?' · 80 L of food, 0.08 kW average cooling load; ages food at one-quarter speed while powered.':''}${r.preservedDays?` · Dried provisions keep for ${r.preservedDays.meals} game days from completion; extra ingredients and work are required.`:''}`;};
+        const describe=()=>{const r=PROCESSES[choice.value];const error=s.stage!=='playing'?'Choose a campsite first.':productionBlocker(s,p.id,choice.value);start.disabled=!!error;disabledReason(start,error);
+          start.textContent=node?.enabled===false?'Switch on to produce':activity?.label||(
+            choice.value==='desalination'?(p.desalination?'Filter installed':'Fit seawater filter'):
+            choice.value==='cold_storage'?(p.coldStorage?'Cold storage installed':'Install cold storage'):
+            p.key==='wild-shellfish'?(tideAt(s.time).low?'Gather shellfish':'Queue for low tide'):
+            r.gathering?'Gather resources':'Start batch');
+          recipeInfo.textContent=`${Object.entries(r.input).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(' + ')||'No material input'} → ${Object.entries(r.output).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(', ')||(r.equipmentRepair?'Restore one tool worth of condition':'Building upgrade')}${r.water?` · ${r.water} water`:''} · ${Math.ceil(r.work*.45)} game minutes of resident work${recipeLossText(choice.value,r)}${biologyText(choice.value,s)}${['vegetables','greenhouse'].includes(choice.value)&&!p.starterSeedlingsUsed&&!p.harvestCount?' · First planting seeds included in the building bill.':''}${choice.value==='desalination'?' · Up to 24 L/h of fresh water at 0.18 kW.':choice.value==='cold_storage'?' · 80 L of food, 0.08 kW average cooling load; ages food at one-quarter speed while powered.':''}${r.preservedDays?` · Dried provisions keep for ${r.preservedDays.meals} game days from completion; extra ingredients and work are required.`:''}`;};
         choice.onchange=()=>{recipeChoices.set(`${view}:${p.id}`,choice.value);describe();};describe();
         el.prepend(img,name);el.append(locate,status,choice,recipeInfo,start);
         if (activity) { const bar=document.createElement('progress');bar.max=1;bar.value=activity.progress;bar.setAttribute('aria-label', `Production at ${name.textContent}`);el.append(bar); }
@@ -595,6 +613,7 @@ export function createManagement({
             : "Build a garden, workshop or other production site to start making supplies here.";
       if (search) {
         const producers = Object.entries(PROJECTS).filter(([key,d]) => isBuildOption(key, d) &&
+          (key!=='water-pump'||s.worldSettings?.coast==='ocean') &&
           Object.values(PROCESSES).some(recipe => recipe.kind === d.kind) &&
           productionSearchText(d, PROCESSES, MATERIALS).includes(search));
         for (const [key, definition] of producers) {

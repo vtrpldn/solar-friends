@@ -8,6 +8,8 @@ import {DEFAULT_SETTINGS,OPTIONS,PRESETS,BIOMES,applySettings,registerWorld,town
 import {STARTING_CAPITAL} from "./economy-reference.js";
 import {elevationVertex} from './elevation.js';
 import {riverCenter,riverWidth} from './river-layout.js';
+import {shoreZ} from './coast-layout.js';
+import {MAP_HALF} from './map-size.js';
 import { freshLandSeed } from "./land-layout.js";
 import { createWeekend, createSandbox, save, restore, beginArrival } from "./simulation.js";
 import { saveKey } from "./modes.js";
@@ -43,7 +45,7 @@ function start(mode) {
   try {
     const seed = Number($("setup-seed").value);
     const state = selectedVillage
-      ? createEcovillage(selectedVillage, mode)
+      ? createEcovillage(selectedVillage, mode, $('setup-coast').value)
       : beginArrival(applySettings(mode === "sandbox"
           ? createSandbox(seed) : createWeekend(seed), readSettings()));
     const data = save(state);
@@ -61,33 +63,79 @@ document.querySelectorAll("[data-start]").forEach(
     (b.onclick = () => {
       pending = b.dataset.start;
       $("setup-error").textContent = "";
+      $("setup-seed").value=freshLandSeed();
       chooseStart(null);
       for(const key of ["savings","supplies"]) { $("setup-"+key).disabled=pending==="sandbox";disabledReason($("setup-"+key),"Sandbox provides unlimited savings and supplies, so this starting amount does not apply."); }
-      $("setup-seed").value=freshLandSeed();
-      $("world-setup").showModal();updatePreview();
+      $("world-setup").showModal();
     }),
 );
 $("cancel-new").onclick = () => $("replace-save").close();
 $("confirm-new").onclick = () => start(pending);
 
-const labels={biome:'Brazilian biome',landscape:'Landscape',water:'Water availability',resources:'Land resources',savings:'Starting savings',supplies:'Starting supplies',town:'Town access'};
-const names={'mata-atlantica':'Mata Atlântica',cerrado:'Cerrado',caatinga:'Caatinga',gentle:'Gentle',rolling:'Rolling',rugged:'Rugged',dry:'Dry',seasonal:'Seasonal',abundant:'Abundant',sparse:'Sparse',balanced:'Balanced',rich:'Rich',tight:'Tight',modest:'Modest',comfortable:'Comfortable',essentials:'Bare essentials · 60%',camp:'Weekend camp · 100%',prepared:'Well prepared · 170%',nearby:'Nearby · 4 km',drive:'A drive away · 6 km',remote:'Remote · 18 km'};
+const labels={coast:'Map type',biome:'Brazilian biome',landscape:'Landscape',water:'Water availability',resources:'Land resources',savings:'Starting savings',supplies:'Starting supplies',town:'Town access'};
+const names={ocean:'Ocean coast',inland:'Inland', 'mata-atlantica':'Mata Atlântica',cerrado:'Cerrado',caatinga:'Caatinga',gentle:'Gentle',rolling:'Rolling',rugged:'Rugged',dry:'Dry',seasonal:'Seasonal',abundant:'Abundant',sparse:'Sparse',balanced:'Balanced',rich:'Rich',tight:'Tight',modest:'Modest',comfortable:'Comfortable',essentials:'Bare essentials · 60%',camp:'Weekend camp · 100%',prepared:'Well prepared · 170%',nearby:'Nearby · 4 km',drive:'A drive away · 6 km',remote:'Remote · 18 km'};
 for (const [tier, amount] of Object.entries(STARTING_CAPITAL)) {
   names[tier] += ' · ' + brlWhole(amount);
 }
 for(const [key,values] of Object.entries(OPTIONS)){
- const field=document.createElement('div'),label=document.createElement('label');label.textContent=labels[key];label.htmlFor='setup-'+key;const select=document.createElement('select');select.id='setup-'+key;
- for(const value of values){const option=document.createElement('option');option.value=value;option.textContent=names[value];select.append(option);}
- select.value=DEFAULT_SETTINGS[key];select.onchange=()=>{$('setup-preset').value='custom';updatePreview();};field.append(label,select);$('setup-fields').append(field);
+ const field=key==='coast' ? $('map-type') : document.createElement('div');
+ const label=document.createElement('label'),select=document.createElement('select');
+ label.textContent=labels[key];label.htmlFor=select.id='setup-'+key;
+ for(const value of values)select.add(new Option(names[value],value));
+ field.append(label,select);
+ if(key==='coast'){
+   // Shared by fresh plots and established villages. Existing saves retain their own map.
+   select.value='ocean';
+   select.onchange=()=>selectedVillage ? updateVillageTerms() : updatePreview();
+ }else{
+   select.value=DEFAULT_SETTINGS[key];
+   select.onchange=()=>{$('setup-preset').value='custom';updatePreview();};
+   $('setup-fields').append(field);
+ }
 }
 function readSettings(){return Object.fromEntries(Object.keys(OPTIONS).map(key=>[key,$('setup-'+key).value]));}
+const coastHint='Gather shellfish on the southern shore at low tide.';
+function drawLandPreview(seed,settings){
+ const canvas=$('land-preview'),ctx=canvas.getContext('2d'),size=canvas.width;
+ const coastal=settings.coast==='ocean', scale=size/(2*MAP_HALF);
+ canvas.setAttribute('aria-label',coastal?'Terrain and river flowing into the southern ocean':'Inland terrain and river');
+ $('land-caption').textContent=coastal?coastHint:'Top-down land preview · darker ground is higher';
+ // Work in world metres, like the terrain and the river geometry.
+ ctx.save();
+ ctx.translate(size/2,size/2);
+ ctx.scale(scale,scale);
+ ctx.fillStyle=BIOMES[settings.biome].colors[0];
+ ctx.fillRect(-MAP_HALF,-MAP_HALF,2*MAP_HALF,2*MAP_HALF);
+ const step=4/scale;
+ for(let x=-MAP_HALF;x<MAP_HALF;x+=step)for(let z=-MAP_HALF;z<MAP_HALF;z+=step){
+   ctx.fillStyle=`rgba(40,60,20,${Math.min(.55,elevationVertex(x,z,seed)/20)})`;
+   ctx.fillRect(x,z,step,step);
+ }
+ // Draw beach before river and water after it so the mouth opens onto the sea.
+ const band=(offset,color)=>{
+   ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-MAP_HALF,MAP_HALF);
+   for(let x=-MAP_HALF;x<=MAP_HALF;x+=2)ctx.lineTo(x,shoreZ(x,seed)+offset);
+   ctx.lineTo(MAP_HALF,MAP_HALF);ctx.fill();
+ };
+ if(coastal)band(-8,'#eed298');
+ ctx.fillStyle='#45999d';ctx.beginPath();
+ for(let z=-MAP_HALF;z<=MAP_HALF;z++)ctx.lineTo(riverCenter(z,seed)-riverWidth(z,seed),z);
+ for(let z=MAP_HALF;z>=-MAP_HALF;z--)ctx.lineTo(riverCenter(z,seed)+riverWidth(z,seed),z);
+ ctx.fill();
+ if(coastal){
+   band(0,'#e0f5da');
+   band(1.5,'#79cec1');
+   band(7,'#46abae');
+   band(18,'#297e97');
+ }
+ ctx.restore();
+ ctx.fillStyle='#fff4d7';ctx.beginPath();ctx.arc(size/2,size/2,5,0,Math.PI*2);ctx.fill();
+}
 function updatePreview(){
- const seed=Number($('setup-seed').value),settings=readSettings();if(!Number.isInteger(seed)||seed<1||seed>4294967295)return;
- registerWorld(seed,settings);const canvas=$('land-preview'),ctx=canvas.getContext('2d'),palette=BIOMES[settings.biome].colors;
- for(let px=0;px<400;px+=4)for(let py=0;py<400;py+=4){const x=px/400*256-128,z=py/400*256-128,h=elevationVertex(x,z,seed);
- ctx.fillStyle=palette[0];ctx.fillRect(px,py,4,4);ctx.fillStyle=`rgba(40,60,20,${Math.min(.55,h/20)})`;ctx.fillRect(px,py,4,4);
- if(Math.abs(x-riverCenter(z,seed))<riverWidth(z,seed)+2){ctx.fillStyle='#69aaa0';ctx.fillRect(px,py,4,4);}}
- ctx.fillStyle='#fff4d7';ctx.beginPath();ctx.arc(200,200,5,0,Math.PI*2);ctx.fill();
+ const seed=Number($('setup-seed').value),settings=readSettings();
+ if(!Number.isInteger(seed)||seed<1||seed>4294967295)return;
+ registerWorld(seed,settings);
+ drawLandPreview(seed,settings);
  $('setup-summary').textContent=pending==='sandbox'?'Sandbox keeps unlimited supplies and money. Landscape, biome, water and resources still shape the plot.':`${names[settings.savings]} · ${names[settings.supplies]} · ${Math.round(townDuration(settings.town)*.45)} game-minute town trip, plus loading and walking.`;
 }
 $('setup-preset').onchange=()=>{const preset=PRESETS[$('setup-preset').value];if(preset)for(const [key,value] of Object.entries(preset))$('setup-'+key).value=value;updatePreview();};
@@ -115,16 +163,20 @@ function chooseStart(village) {
   document.querySelector(".setup-layout").hidden = !!village;
   $("villages").hidden = !village;
   $("setup-start").textContent = village ? "Start in " + village.name : "Start village";
-  if (!village) return;
+  if (!village) return updatePreview();
   for (const button of $("village-list").children) {
     button.setAttribute("aria-pressed", button.dataset.village === village.id);
   }
   $("village-photo").src = "./ecovillages/" + village.id + ".jpg";
   $("village-name").textContent = village.name;
   $("village-description").textContent = village.description;
+  updateVillageTerms();
+}
+function updateVillageTerms(){
   $("village-terms").textContent = "Five residents • Solar power • River irrigation • Wastewater treatment • Community kitchens. " +
     (pending === "sandbox" ? "Sandbox keeps unlimited supplies and money." :
-     "Two friends work in town on weekdays to cover village costs.");
+     "Two friends work in town on weekdays to cover village costs.") +
+    ($("setup-coast").value === "ocean" ? " " + coastHint : "");
 }
 $("fresh-land").onclick = () => chooseStart(null);
 $("established").onclick = () => chooseStart(selectedVillage || ECOVILLAGES[0]);

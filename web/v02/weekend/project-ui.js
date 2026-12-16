@@ -1,3 +1,4 @@
+import {tideAt,tideText} from './coast-layout.js';
 import {biologyLabel} from './biological-production.js';
 export {projectLabel} from './project-names.js';
 
@@ -29,6 +30,18 @@ export function productionActivity(state, project, processes) {
   const recipe = processes[operation.recipe];
   const workers = state.people.filter(r => r.operation === operation.id && !r.needTask && !r.tentPhase);
   const progress = Math.min(1, operation.work / recipe.work);
+  if (operation.recipe === 'gather-wild-shellfish' && operation.phase!=='return' && !tideAt(state.time).low)
+    return {progress,label:'Queued for low tide',detail:tideText(state.time)+' · Work resumes automatically.'};
+  if (operation.recipe === 'gather-wild-shellfish' || operation.recipe === 'desalination') {
+    const bed = operation.recipe === 'gather-wild-shellfish';
+    const name = workers[0]?.name;
+    const current = operation.phase==='return' ? 'Carrying the catch home' :
+      workers[0]?.action==='produce' ? (bed?'Gathering shellfish':'Fitting filter') :
+      bed ? 'Walking to the shore' : operation.phase==='pickup' ? 'Collecting supplies' : 'Taking parts to the pump';
+    const label = !name ? (bed?'Harvest queued':'Filter queued') : current;
+    const status=operation.status?.startsWith('Waiting')?operation.status:name||'Waiting for a resident';
+    return {progress,label,detail:`${status} · ${Math.round(progress*100)}% complete`};
+  }
   if (operation.phase === 'growing') return {progress, label: biologyLabel(operation.recipe), detail: `${recipe.name} · ${operation.status || 'Developing naturally'} · No resident needs to wait here`};
   const reportedStatus = operation.status === 'Building switched off' && state.infrastructure?.nodes[project.id]?.enabled ? '' : operation.status;
   const phase = reportedStatus || ({pickup:'Collecting supplies',process:'Working',return:'Returning from the upgrade'}[operation.phase] || 'Job queued');
