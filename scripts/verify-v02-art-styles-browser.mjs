@@ -22,21 +22,24 @@ try {
   await open();
   assert.equal(await picker.inputValue(),'miniature');
   assert.deepEqual(await picker.locator('option').allTextContents(),
-    ['Handmade miniature','Cordel woodcut','Gouache countryside']);
+    ['Handmade miniature','Cordel woodcut','Gouache countryside',
+     'Azulejo mural','Layered paper','16-bit postcard']);
   // Compare only the map, away from the menu and the HUD.
   const sample = async () => {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     return page.screenshot({clip:{x:260,y:180,width:420,height:280}});
   };
-  const miniature = await sample();
-  await picker.selectOption('cordel');
-  const print = await sample();
-  await picker.selectOption('gouache');
-  const gouache = await sample();
-  assert(!print.equals(miniature) && !print.equals(gouache) && !miniature.equals(gouache));
+  const frames = new Map([['miniature',await sample()]]);
+  for (const key of ['cordel','gouache','azulejo','paper','postcard']) {
+    await picker.selectOption(key);
+    const frame = await sample();
+    for (const [other, image] of frames)
+      assert(!frame.equals(image),`${key} should render differently from ${other}`);
+    frames.set(key, frame);
+  }
   await page.reload();
   await open();
-  assert.equal(await picker.inputValue(),'gouache');
+  assert.equal(await picker.inputValue(),'postcard');
   await page.evaluate(() => localStorage.setItem('solar-friends-art-style','obsolete'));
   await page.reload();
   await open();

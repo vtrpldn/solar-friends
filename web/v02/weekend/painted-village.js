@@ -111,7 +111,16 @@ export const ART_STYLES = {
   miniature: 'Handmade miniature',
   cordel: 'Cordel woodcut',
   gouache: 'Gouache countryside',
+  azulejo: 'Azulejo mural',
+  paper: 'Layered paper',
+  postcard: '16-bit postcard',
 };
+
+// Each study sheet used the same three edition numbers. Keep the original
+// shader and its branching intact for pixel parity, including the disabled
+// legacy tone ramp ("gouache"), which is separate from Gouache countryside.
+const firstSheet = ['cordel', 'miniature', 'gouache'];
+const secondSheet = ['azulejo', 'paper', 'postcard'];
 
 export function createPaintedView(renderer) {
   const size = new THREE.Vector2();
@@ -127,7 +136,7 @@ export function createPaintedView(renderer) {
     depthWrite: false,
     uniforms: {
       village: {value: target.texture}, pixel: {value: new THREE.Vector2()},
-      artStyle: {value: 0}, glow: {value: 0}, brush: {value: 1},
+      edition: {value: 0}, studies: {value: false}, glow: {value: 0}, gouache: {value: false}, brush: {value: 1},
       villageDepth: {value: target.depthTexture}, depthRange: {value: 1},
       contactRadius: {value: 1}, shadowTint: {value: new THREE.Color()},
     },
@@ -141,12 +150,22 @@ export function createPaintedView(renderer) {
       uniform sampler2D village, villageDepth;
       uniform vec2 pixel;
       uniform float glow, brush, depthRange, contactRadius;
-      uniform int artStyle;
-      const int MINIATURE = 0;
-      const int CORDEL = 1;
-      const int GOUACHE = 2;
+      uniform bool gouache;
+      uniform int edition;
+      uniform bool studies;
       uniform vec3 shadowTint;
       varying vec2 paintUV;
+      // Change the tonal ramp at each pixel, without blending across edges.
+      vec3 gouacheTones(vec3 color) {
+        vec3 luma = vec3(.2126, .7152, .0722);
+        float tone = dot(color, luma);
+        float interval = tone * 9.0;
+        float band = (floor(interval) + smoothstep(.28, .72, fract(interval))) / 9.0;
+        vec3 pigment = color + (band - tone) * .67;
+        vec3 tint = mix(vec3(.98, .99, 1.04), vec3(1.035, 1.01, .96),
+                        smoothstep(.24, .78, tone));
+        return clamp(pigment * tint, 0.0, 1.0);
+      }
       // Mix a few printing inks in display space. Keep night values low so
       // the paper never becomes a second light source after sunset.
       vec3 printVillage(vec3 rgb, float edge, float grain) {
@@ -193,7 +212,7 @@ export function createPaintedView(renderer) {
         warm *= 1.-.34*shade;
         float light = smoothstep(.29,.94,dot(warm,vec3(.3,.57,.13)));
         warm += light*light*vec3(.085,.05,.021);
-        warm += ((fleck-.5)*.065 + (clay-.5)*.051 + grain*.03)*(.35+.65*light);
+        warm += (fleck-.5)*.065 + (clay-.5)*.051 + grain*.03;
         return warm*(1.-.52*dot(paintUV-.5,paintUV-.5));
       }
       vec3 countryside(vec3 color,float grain) {
@@ -211,7 +230,58 @@ export function createPaintedView(renderer) {
         color += (band-light)*.6;
         color = mix(color,vec3(1.,.91,.74),smoothstep(.48,.99,light)*.34);
         color = mix(color,vec3(.69,.84,.97),.33*smoothstep(.44,1.,paintUV.y));
-        return color + ((brushwork-.5)*.061+grain*.041)*smoothstep(.04,.32,light);
+        return color + (brushwork-.5)*.061+grain*.041;
+      }
+      vec3 azulejo(vec3 color, float contour, float grain) {
+        vec2 q=gl_FragCoord.xy;
+        vec2 tile=fract(q/129.);
+        float variation=noiseAt(floor(q/129.))-.5;
+        float value=dot(color,vec3(.18,.74,.08));
+        float cobalt=smoothstep(.025,.19,color.r-color.g);
+        value+=.075*washAt(q*.12)+.07*variation-.13*cobalt;
+        float band=value*6.;
+        value=(floor(band)+smoothstep(.24,.75,fract(band)))/6.;
+        vec3 blue=mix(vec3(.028,.085,.242),vec3(.04,.33,.68),smoothstep(.08,.38,value));
+        blue=mix(blue,vec3(.93,.953,.908),smoothstep(.28,.69,value));
+        blue=mix(blue,vec3(.024,.121,.35),contour*.78);
+        float dist=min(min(tile.x,tile.y),min(1.-tile.x,1.-tile.y));
+        blue+=.086*(1.-smoothstep(.012,.033,dist));
+        blue=mix(blue,vec3(.48,.57,.635),1.-smoothstep(.002,.009,dist));
+        return blue+grain*.023+pow(abs(sin(q.x*.008+q.y*.004)),21.)*.08;
+      }
+      vec3 cutPaper(vec3 rgb, float grain, float depth) {
+        float v=dot(rgb,vec3(.2126,.7152,.0722));
+        vec3 base=vec3(.993,.839,.57);
+        if(rgb.g>rgb.r+.016 && rgb.g>rgb.b){
+          base=v<.28?vec3(.044,.206,.236):v<.414?vec3(.073,.395,.34):v<.535?vec3(.281,.61,.405):vec3(.683,.775,.297);
+        }else if(rgb.r>rgb.g+.09){
+          base=v<.20?vec3(.305,.121,.155):v<.37?vec3(.777,.202,.129):v<.55?vec3(.98,.386,.162):vec3(1.,.723,.398);
+        }else if(v<.59)base=v<.28?vec3(.104,.124,.197):vec3(.224,.509,.619);
+        float drop=0.;
+        float rim=0.;
+        for(int j=1;j<7;j++){
+          vec2 off=pixel*float(j)*vec2(-.68,.97);
+          float above=(depth-texture2D(villageDepth,paintUV+off).r)*depthRange;
+          drop+=smoothstep(.28,1.2,above)/6.;
+          if(j==1)rim=smoothstep(.26,1.0,-above);
+        }
+        base=mix(base,rgb,.18);
+        base=mix(base,vec3(.09,.065,.13),drop*.60);
+        return mix(base,vec3(1.,.914,.68),rim*.7)+grain*.056;
+      }
+      vec3 postcard(vec3 rgb, vec2 grid) {
+        float l=dot(rgb,vec3(.22,.66,.12));
+        float d=mod(grid.x+grid.y,2.)*.026;
+        float t=floor((l+d)*8.)/8.;
+        vec3 ramp=mix(vec3(.13,.075,.224),vec3(.95,.48,.31),smoothstep(.13,.51,t));
+        ramp=mix(ramp,vec3(1.,.846,.555),smoothstep(.44,.8,t));
+        if(rgb.g>max(rgb.r,rgb.b)+.012){
+          ramp=mix(vec3(.105,.123,.266),vec3(.109,.483,.423),smoothstep(.125,.4,t));
+          ramp=mix(ramp,vec3(.807,.876,.365),smoothstep(.36,.7,t));
+        } else if(rgb.b>rgb.r && rgb.b>rgb.g){
+          ramp=mix(vec3(.128,.113,.27),vec3(.463,.731,.927),t);
+        }
+        return mix(ramp,floor(rgb*8.)/8.,.21);
       }
       void main() {
         vec3 center = texture2D(village, paintUV).rgb;
@@ -235,18 +305,17 @@ export function createPaintedView(renderer) {
           // Balance the filter across both screen axes.
           offset = vec2(cos(angle * 2.0), sin(angle * 2.0)) * pixel * brush;
           vec3 nearby = texture2D(village, paintUV + offset).rgb;
-          float stepDepth = (centerDepth - texture2D(villageDepth, paintUV + offset).r) * depthRange;
-          float depthChange = abs(stepDepth);
+          float depthChange = abs(centerDepth - texture2D(villageDepth, paintUV + offset).r) * depthRange;
           float colorChange = length(center - nearby);
           // Reuse the four neighbouring taps to outline raised objects.
-          contour = max(contour,smoothstep(.19,.79,depthChange) * (stepDepth < 0. ? .42 : 1.)
+          contour = max(contour,smoothstep(.19,.79,depthChange)
                      * (.55+.45*smoothstep(.035,.35,colorChange)));
           float weight = .8 * (1.0 - smoothstep(.09, .34, depthChange))
                             * (1.0 - smoothstep(.025, .17, colorChange));
           paint += nearby * weight;
           total += weight;
         }
-        vec3 painted = paint / total;
+        vec3 painted = gouache ? center : paint / total;
         if (centerDepth < .99999) {
           painted *= mix(vec3(1.0), shadowTint, clamp(occlusion * .13, 0.0, .38));
         }
@@ -259,20 +328,20 @@ export function createPaintedView(renderer) {
             halo += max(highlight - vec3(0.75), 0.0);
           }
         }
-        if (artStyle == MINIATURE) {
+        vec2 grid=floor(gl_FragCoord.xy/5.);
+        if(studies){
+          if(edition==2) painted=texture2D(village,(grid+.5)*pixel*5./1.5).rgb;
+        } else if (edition==1) {
           // A miniature lens focused on the middle of the village.
           float blur = smoothstep(.09,.52,abs(paintUV.y-.49))*6.;
-          // Skip the disk filter in the sharp central strip.
-          if (blur > .05) {
-            vec3 sum = painted;
-            for (int j=1;j<13;j++) {
-              float angle=float(j)*2.39996;
-              vec2 delta=vec2(cos(angle),sin(angle))*sqrt(float(j)/13.);
-              sum+=texture2D(village,paintUV+delta*pixel*blur).rgb;
-            }
-            painted = mix(painted,sum/13.,smoothstep(.05,.5,blur));
+          vec3 sum = painted;
+          for (int j=1;j<28;j++) {
+            float angle=float(j)*2.39996;
+            vec2 delta=vec2(cos(angle),sin(angle))*sqrt(float(j)/28.);
+            sum+=texture2D(village,paintUV+delta*pixel*blur).rgb;
           }
-        } else if (artStyle == GOUACHE) {
+          painted = sum/28.;
+        } else if (edition==2) {
           vec2 q=gl_FragCoord.xy;
           vec2 slip=vec2(washAt(q*.15),washAt(q*.19+12.))-.5;
           vec3 mass=vec3(0.);
@@ -287,12 +356,19 @@ export function createPaintedView(renderer) {
         gl_FragColor = vec4(painted + halo * glow / 8.0, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        if (gouache && centerDepth < .99999) {
+          gl_FragColor.rgb = gouacheTones(gl_FragColor.rgb);
+        }
         float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-        if (artStyle == MINIATURE) gl_FragColor.rgb=miniature(gl_FragColor.rgb,occlusion,grain-.5);
-        else if (artStyle == GOUACHE) gl_FragColor.rgb=countryside(gl_FragColor.rgb,grain-.5);
-        else if (artStyle == CORDEL) {
+        if(studies){
+          if(edition==0) gl_FragColor.rgb=azulejo(gl_FragColor.rgb,contour,grain-.5);
+          else if(edition==1) gl_FragColor.rgb=cutPaper(gl_FragColor.rgb,grain-.5,centerDepth);
+          else gl_FragColor.rgb=postcard(gl_FragColor.rgb,grid);
+        } else if (edition==1) gl_FragColor.rgb=miniature(gl_FragColor.rgb,occlusion,grain-.5);
+        else if (edition==2) gl_FragColor.rgb=countryside(gl_FragColor.rgb,grain-.5);
+        else if (!gouache) {
           if (centerDepth < .99999) gl_FragColor.rgb = printVillage(gl_FragColor.rgb,contour,grain-.5);
-          else gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.93,.868,.706),.80*smoothstep(.18,.7,gl_FragColor.g));
+          else gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.93,.868,.706),.80);
         }
         gl_FragColor.rgb += (grain-.5)*.026;
       }`,
@@ -302,8 +378,9 @@ export function createPaintedView(renderer) {
   scene.add(quad);
 
   return (village, view, treatment) => {
-    material.uniforms.artStyle.value = treatment.artStyle === 'cordel' ? 1 :
-      treatment.artStyle === 'gouache' ? 2 : 0;
+    const second = secondSheet.includes(treatment.artStyle);
+    material.uniforms.studies.value = second;
+    material.uniforms.edition.value = (second ? secondSheet : firstSheet).indexOf(treatment.artStyle);
     material.uniforms.glow.value = treatment?.bloom ?? 0;
     material.uniforms.brush.value = (treatment?.paint ?? 1) * THREE.MathUtils.clamp(1.55 - view.zoom * .43, .8, 1.5);
     material.uniforms.depthRange.value = view.far - view.near;
