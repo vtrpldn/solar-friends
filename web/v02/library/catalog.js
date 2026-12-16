@@ -25,7 +25,6 @@ import { PROPS, campTable, picnicTable } from "./props.js";
 import { firstCampShelter, campToilet } from "./first-camp.js";
 import {
   ASSETS as STUDIES,
-  createAsset as createStudy,
   box,
   cylinder,
   ball,
@@ -33,7 +32,6 @@ import {
   windowPane,
   beam,
   clayRoof,
-  gable,
 } from "../workshop/models.js";
 export { disposeModel, PALETTE, CELL } from "../workshop/models.js";
 const group = () => new THREE.Group();
@@ -515,32 +513,6 @@ function tree(kind, variant = 0) {
       );
   return g;
 }
-function fence(g, w, d, gate = false) {
-  for (const x of [-w / 2, w / 2])
-    for (const z of [-d / 2, d / 2])
-      box(g, 0.13, 0.85, 0.13, "timber", x, 0.425, z);
-  for (const y of [0.35, 0.65]) {
-    for (const x of [-w / 2, w / 2])
-      box(g, 0.08, 0.09, d, "timberLight", x, y, 0);
-    box(g, w, 0.09, 0.08, "timberLight", 0, y, -d / 2);
-    if (!gate) box(g, w, 0.09, 0.08, "timberLight", 0, y, d / 2);
-  }
-}
-function bed(g, w = 3.5, d = 3.5) {
-  block(g, w, 0.09, d, "#936b43", 0, 0.045);
-  for (const x of [-w / 2, w / 2])
-    box(g, 0.1, 0.18, d, "timberLight", x, 0.09, 0);
-  for (const z of [-d / 2, d / 2])
-    box(g, w, 0.18, 0.1, "timberLight", 0, 0.09, z);
-}
-function planted(g, kind, w = 3, d = 3, stage = 2) {
-  for (let x = -w / 2 + 0.35; x < w / 2; x += 0.7)
-    for (let z = -d / 2 + 0.35; z < d / 2; z += 0.7) {
-      const p = plant(kind, stage);
-      p.position.set(x, 0.1, z);
-      g.add(p);
-    }
-}
 function table(g, x = 0, z = 0, w = 1.6) {
   box(g, w, 0.16, 0.85, "timberLight", x, 0.9, z);
   for (const a of [-1, 1])
@@ -570,134 +542,6 @@ function panel(g, x = 0, z = 0) {
     block(p, 1.5, 0.012, 0.015, "#8aafa9", 0, 0.09, i * 0.3);
   for (const dx of [-0.65, 0.65])
     box(g, 0.1, 1.15, 0.1, "teal", x + dx, 0.575, z);
-}
-function doorway(g, x, z, adobe = false) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.49, 0);
-  shape.lineTo(0.49, 0);
-  shape.lineTo(0.49, 1.55);
-  shape.absarc(0, 1.55, 0.49, 0, Math.PI, false);
-  shape.lineTo(-0.49, 0);
-  const surround = color(
-    new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: 0.13, bevelEnabled: false }),
-    ),
-    adobe ? "#cca67a" : "#b4834e",
-  );
-  surround.position.set(x, 0, z);
-  surround.castShadow = true;
-  g.add(surround);
-  const door = surround.clone();
-  door.geometry = surround.geometry.clone();
-  door.material = surround.material;
-  door.scale.set(0.8, 0.94, 1);
-  door.position.set(x, 0.025, z + 0.1);
-  color(door, "#397c72");
-  g.add(door);
-  box(g, 0.78, 0.08, 0.06, "timberLight", x, 0.45, z + 0.25);
-  foliage(g, x + 0.27, 1, z + 0.27, 0.035, "#c6a45d");
-  box(g, 1.15, 0.1, 0.35, "stone", x, 0.05, z + 0.14);
-}
-function framedWindow(g, x, y, z, rotation = 0) {
-  const w = group();
-  w.position.set(x, y, z);
-  w.rotation.y = rotation;
-  g.add(w);
-  box(w, 0.88, 0.95, 0.1, "timberLight");
-  windowPane(box(w, 0.68, 0.74, 0.11, "glass", 0, 0, 0.06));
-  for (const side of [-1, 1]) {
-    box(w, 0.24, 0.85, 0.1, "teal", side * 0.53, 0, 0.08);
-    box(w, 0.25, 0.07, 0.04, "timberLight", side * 0.53, -0.22, 0.15);
-  }
-  box(w, 0.06, 0.74, 0.06, "timberLight", 0, 0, 0.15);
-  box(w, 0.7, 0.06, 0.06, "timberLight", 0, 0, 0.15);
-  box(w, 1.3, 0.12, 0.26, "timberLight", 0, -0.5, 0.08);
-}
-function cabin(kind) {
-  const g = group(),
-    adobe = kind.startsWith("adobe"),
-    veranda = kind.includes("veranda"),
-    terrace = kind.includes("courtyard");
-  const recessed = veranda || terrace,
-    depth = recessed ? 2.55 : 3.35,
-    center = recessed ? -0.4 : 0,
-    front = center + depth / 2;
-  block(g, 3.4, 2.4, depth, adobe ? "#bd9069" : "#e8d8ab", 0, 1.2, center);
-  const gab = gable(g, 3.4, depth, 2.4, 1.0);
-  gab.position.z += center;
-  color(gab, adobe ? "#bd9069" : "#e8d8ab");
-  clayRoof(g, {
-    half: 1.95,
-    depth: 3.9,
-    eave: 2.4,
-    rise: 1.05,
-    ridgeHeight: 3.7,
-  });
-  doorway(g, -0.65, front + 0.01, adobe);
-  framedWindow(g, 0.85, 1.4, front + 0.04);
-  framedWindow(g, 1.72, 1.4, -0.35, Math.PI / 2);
-  framedWindow(g, -1.72, 1.4, -0.35, -Math.PI / 2);
-  framedWindow(g, 0, 1.4, center - depth / 2 - 0.03, Math.PI);
-  for (const x of [-1.67, 1.67])
-    for (const z of [center - depth / 2, front]) {
-      if (adobe) {
-        for (let y = 0.2; y < 2.4; y += 0.38)
-          block(g, 0.28, 0.16, 0.08, "#a77350", x, y, z + 0.045);
-      } else box(g, 0.1, 2.4, 0.1, "plaster", x, 1.2, z);
-    }
-  // All porch architecture lives inside the same four-metre square.
-  if (recessed) {
-    box(g, 3.4, 0.1, 0.95, "earth", 0, 0.05, 1.35);
-    if (veranda) {
-      for (const x of [-1.52, 1.52]) {
-        box(g, 0.16, 2.4, 0.16, "timber", x, 1.2, 1.68);
-        beam(
-          g,
-          [x, 1.9, 1.68],
-          [x - Math.sign(x) * 0.4, 2.34, 1.68],
-          0.1,
-          "timberLight",
-        );
-      }
-      box(g, 3.25, 0.15, 0.15, "timber", 0, 2.32, 1.68);
-    } else {
-      box(g, 0.12, 0.55, 0.9, "plaster", 1.6, 0.275, 1.35);
-      box(g, 0.22, 0.08, 1, "tile", 1.6, 0.59, 1.35);
-    }
-  }
-  for (let i = 0; i < 3; i++)
-    box(
-      g,
-      0.5 - i * 0.1,
-      0.055,
-      0.06,
-      "teal",
-      0,
-      2.73 + i * 0.12,
-      front + 0.05,
-    );
-  cylinder(g, 0.2, 0.14, 0.32, "tile", 1.28, 0.16, recessed ? 1.5 : 1.76, 7);
-  const p = plant("bromeliad");
-  p.scale.setScalar(0.55);
-  p.position.set(1.28, 0.32, recessed ? 1.5 : 1.76);
-  g.add(p);
-  return g;
-}
-function extendedHouse(cells) {
-  const g=group(), width=cells*2-.5, depth=3.35;
-  // Extend the floor plan, never stretch doors, windows or roof tiles.
-  block(g,width,2.4,depth,cells===4?'#bd9069':'#e8d8ab',0,1.2,0);
-  const roof=group();roof.rotation.y=Math.PI/2;g.add(roof);
-  color(gable(roof,depth,width,2.4,1.05),cells===4?'#bd9069':'#e8d8ab');
-  clayRoof(roof,{half:1.78,depth:cells*2-.5,eave:2.4,rise:1.05,ridgeHeight:3.7});
-  doorway(g,0,depth/2+.01,cells===4);
-  for(const x of cells===4?[-2.7,-1.35,1.35,2.7]:[-1.8,1.8]) {
-    framedWindow(g,x,1.4,depth/2+.04);
-    framedWindow(g,x,1.4,-depth/2-.04,Math.PI);
-  }
-  for(const side of [-1,1])framedWindow(g,side*(width/2+.03),1.4,0,side*Math.PI/2);
-  const panel=block(g,1.35,.07,.9,'#436b79',-.8,3.06,.8);panel.name='optional-rooftop-solar';panel.rotation.x=Math.atan2(1.05,1.78);
-  return g;
 }
 function waterSource(pump=false){
  const g=group();
@@ -807,101 +651,6 @@ function chicken(variant = 0) {
 }
 function building(id) {
   const g = group();
-  if (id === "greenhouse") {
-    for (const x of [-1.7, 1.7])
-      for (const z of [-1.7, 0, 1.7]) {
-        box(g, 0.1, 2.45, 0.1, "timberLight", x, 1.225, z);
-        beam(g, [x, 2.45, z], [0, 3.5, z], 0.1, "timberLight");
-      }
-    for (const x of [-1.7, 1.7])
-      for (const y of [0.2, 1.2, 2.4])
-        box(g, 0.1, 0.09, 3.4, "timberLight", x, y, 0);
-    for (const x of [-0.5, 0.5])
-      box(g, 0.11, 2.15, 0.1, "timberLight", x, 1.075, 1.7);
-    box(g, 1.1, 0.1, 0.1, "timberLight", 0, 2.15, 1.7);
-    color(box(g, 0.9, 2, 0.03, "glass", 0, 1.05, 1.7), "#69aab5", 0.35);
-    for (const z of [-1.7, 1.7]) {
-      for (const x of [-1.1, 1.1])
-        color(box(g, 1.1, 2.3, 0.025, "glass", x, 1.2, z), "#69aab5", 0.35);
-      if (z < 0)
-        color(box(g, 1.1, 2.3, 0.025, "glass", 0, 1.2, z), "#69aab5", 0.35);
-      const triangle = gable(g, 3.4, 0.018, 2.45, 1.05);
-      triangle.position.z = z;
-      color(triangle, "#83bdc9", 0.36);
-    }
-    for (const x of [-1.71, 1.71])
-      for (const z of [-0.8, 0.8]) {
-        const reflection = color(
-          box(g, 0.012, 0.65, 0.045, "plaster", x, 1.65, z),
-          "#d7eeeb",
-          0.75,
-        );
-        reflection.rotation.x = 0.45;
-      }
-    for (const x of [-1.05, 1.05]) {
-      block(g, 0.8, 0.15, 3, "#936b43", x, 0.075);
-      for (const side of [-1, 1])
-        box(g, 0.06, 0.2, 3, "timberLight", x + side * 0.4, 0.1, 0);
-    }
-    beam(g, [0, 3.5, -1.7], [0, 3.5, 1.7], 0.12, "timberLight");
-    for (const x of [-1.7, 1.7])
-      color(box(g, 0.025, 2.3, 3.4, "glass", x, 1.2, 0), "#69aab5", 0.35);
-    for (const sign of [-1, 1]) {
-      const p = color(
-        box(g, 2, 0.03, 3.4, "glass", sign * 0.85, 2.975, 0),
-        "#83bdc9",
-        0.36,
-      );
-      p.rotation.z = -sign * Math.atan2(1.05, 1.7);
-    }
-    for (const x of [-1.05, 1.05])
-      for (const z of [-1.1, -0.3, 0.5, 1.2]) {
-        const p = plant("tomato");
-        p.position.set(x, 0.06, z);
-        g.add(p);
-      }
-    return g;
-  }
-  if (id === "garden") {
-    // Two reachable beds, separated by a 0.6 m clear aisle. The 4×4 m site
-    // includes working space; only 2 × 1.2 × 3.4 m is cultivated soil.
-    for (const x of [-0.95, 0.95]) {
-      const row = group();
-      row.name = "growing-bed";
-      row.position.x = x;
-      bed(row, 1.2, 3.4);
-      for (const dx of [-0.28, 0.28])
-        for (const z of [-1.2, -0.4, 0.4, 1.2]) {
-          const crop = plant("lettuce");
-          crop.position.set(dx, 0.1, z);
-          row.add(crop);
-        }
-      g.add(row);
-    }
-    return g;
-  }
-  if (id === "grove" || id === "banana_treatment") {
-    if (id === "banana_treatment") bed(g, 3.5, 3.5);
-    for (const [x, z] of [
-      [-0.8, 0.6],
-      [0.8, -0.6],
-    ]) {
-      const p = plant("banana");
-      p.position.set(x, 0, z);
-      g.add(p);
-    }
-    if (id === "banana_treatment")
-      cylinder(g, 0.1, 0.1, 0.4, "teal", 1.5, 0.2, 1.5);
-    return g;
-  }
-  if (id === "orchard") {
-    for (const x of [-1.1, 1.1]) {
-      const t = tree("orchard");
-      t.position.x = x;
-      g.add(t);
-    }
-    return g;
-  }
   if (id === "well") {
     color(cylinder(g, 1.73, 1.73, 1.2, "plaster", 0, 0.6, 0, 24), "#e9e3cf");
     color(cylinder(g, 0.18, 1.78, 0.38, "plaster", 0, 1.39, 0, 24), "#eee8d7");
@@ -929,31 +678,6 @@ function building(id) {
     box(g, 0.45, 0.14, 0.4, "stone", 1.6, 0.07, 1.35);
     return g;
   }
-  if (id === "solar_farm") {
-    for (const z of [-0.95, 0.95]) {
-      for (const x of [-1.85, 0, 1.85]) {
-        const rack = group();
-        panel(rack);
-        rack.scale.z = 0.82;
-        rack.position.set(x, 0, z);
-        g.add(rack);
-        for (const side of [-0.65, 0.65])
-          beam(
-            g,
-            [x + side, 0.1, z - 0.6],
-            [x + side, 1.38, z + 0.6],
-            0.07,
-            "teal",
-          );
-      }
-      for (const offset of [-0.55, 0.55])
-        box(g, 5.45, 0.1, 0.09, "stone", 0, 0.78, z + offset);
-    }
-    block(g, 0.4, 0.6, 0.2, "#397c72", 2.68, 0.3, 0);
-    for (const z of [-0.9, 0.9])
-      beam(g, [2.5, 0.2, z], [2.5, 0.2, 0], 0.035, "hair");
-    return g;
-  }
   if (id === "streetlight") {
     cylinder(g, 0.055, 0.11, 3.5, "teal", 0, 1.75, 0, 8);
     beam(g, [0, 3.4, 0], [0.55, 3.4, 0], 0.1, "teal");
@@ -965,130 +689,6 @@ function building(id) {
     box(g, 0.45, 0.045, 0.45, "teal", 0.55, 3.14, 0);
     for (const x of [0.35, 0.75])
       for (const z of [-0.2, 0.2]) box(g, 0.035, 0.22, 0.035, "teal", x, 3.25, z);
-    return g;
-  }
-  if (id === "compost") {
-    for (const x of [-1.85, 0, 1.85]) {
-      const bin = group();
-      bin.position.x = x;
-      bin.name = "compost-bin";
-      g.add(bin);
-      for (const side of [-0.82, 0.82])
-        for (const z of [-0.78, 0.78])
-          box(bin, 0.12, 1.1, 0.12, "timber", side, 0.55, z);
-      for (let y = 0.13; y < 1.1; y += 0.22) {
-        for (const side of [-0.82, 0.82])
-          box(bin, 0.1, 0.15, 1.6, "timberLight", side, y, 0);
-        box(bin, 1.64, 0.15, 0.1, "timberLight", 0, y, -0.78);
-        if (y < 0.7) box(bin, 1.64, 0.15, 0.1, "timberLight", 0, y, 0.78);
-      }
-      foliage(
-        bin,
-        0,
-        0.28,
-        0,
-        0.75,
-        x < 0 ? "#7e873d" : x === 0 ? "#98774c" : "#594a36",
-        [1, 0.48, 0.95],
-      );
-      for (let i = 0; i < 7; i++)
-        foliage(
-          bin,
-          Math.sin(i) * 0.45,
-          0.45,
-          Math.cos(i) * 0.45,
-          0.13,
-          x < 0 ? "#8fa44e" : x === 0 ? "#af8c55" : "#66533a",
-          [1, 0.35, 1],
-        );
-    }
-    return g;
-  }
-  if (id === "square") {
-    const mosaic = color(
-      cylinder(g, 0.65, 0.65, 0.035, "earth", 0, 0.018, 0, 16),
-      "#d5b684",
-    );
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6;
-      const tile = box(
-        g,
-        0.19,
-        0.035,
-        0.19,
-        i % 2 ? "tile" : "teal",
-        Math.sin(a) * 0.48,
-        0.045,
-        Math.cos(a) * 0.48,
-      );
-      tile.rotation.y = a;
-    }
-    for (const [x, z, angle] of [
-      [0, -1.35, 0],
-      [-1.35, 0.2, Math.PI / 2],
-      [1.35, 0.2, -Math.PI / 2],
-    ]) {
-      const bench = group();
-      bench.position.set(x, 0, z);
-      bench.rotation.y = angle;
-      g.add(bench);
-      for (const zz of [-0.16, 0, 0.16])
-        box(bench, 1.65, 0.09, 0.13, "timberLight", 0, 0.48, zz);
-      for (const y of [0.76, 0.94])
-        box(bench, 1.65, 0.14, 0.07, "timberLight", 0, y, -0.24);
-      for (const xx of [-0.65, 0.65]) {
-        box(bench, 0.12, 0.96, 0.12, "timber", xx, 0.48, -0.23);
-        box(bench, 0.12, 0.43, 0.12, "timber", xx, 0.215, 0.2);
-      }
-    }
-    for (const x of [-1.45, 1.45]) {
-      cylinder(g, 0.25, 0.2, 0.35, "tile", x, 0.175, 1.45, 8);
-      const p = plant("bromeliad");
-      p.position.set(x, 0.35, 1.45);
-      g.add(p);
-    }
-    for (const x of [-0.45, 0.45])
-      box(g, 0.09, 1.4, 0.09, "timber", x, 0.7, 1.6);
-    box(g, 1.1, 0.6, 0.12, "timberLight", 0, 1.16, 1.6);
-    for (const x of [-0.28, 0, 0.28])
-      block(g, 0.2, 0.32, 0.025, "#ece1ba", x, 1.16, 1.68);
-    return g;
-  }
-  if (id === "apiary") {
-    for (const x of [-0.65, 0.65]) {
-      box(g, 0.14, 0.7, 0.14, "timber", x, 0.35, 0);
-      box(g, 0.5, 0.08, 0.45, "timber", x, 0.67, 0);
-      for (let level = 0; level < 3; level++)
-        box(g, 0.65, 0.17, 0.55, level === 1 ? "timber" : "timberLight", x, 0.78 + level * 0.18, 0);
-      for (const side of [-1, 1]) {
-        const lid = box(g, 0.44, 0.07, 0.75, "tile", x + side * 0.2, 1.32, 0);
-        lid.rotation.z = -side * 0.22;
-      }
-      box(g, 0.12, 0.08, 0.77, "tileLight", x, 1.37, 0);
-      block(g, 0.1, 0.08, 0.025, "#3a2a23", x, 0.95, 0.285);
-      box(g, 0.25, 0.045, 0.16, "timberLight", x, 0.89, 0.34);
-    }
-    return g;
-  }
-  if (id === "goat_pasture" || id === "goat-pasture-empty") {
-    fence(g, 5.5, 3.5, true);
-    const shelter = createStudy("shed");
-    shelter.scale.setScalar(0.55);
-    shelter.position.set(-1.25, 0, -0.8);
-    g.add(shelter);
-    if (id === "goat_pasture") {
-      for (const x of [-0.8, 1.2]) {
-        const a = goat();
-        a.position.set(x, 0, 0.8);
-        g.add(a);
-      }
-    }
-    return g;
-  }
-  if (id === "wetland") {
-    bed(g);
-    block(g, 3.3, 0.025, 3.3, "#6c9384", 0, 0.11);
-    planted(g, "reed");
     return g;
   }
   if (id === "biodigester") {
@@ -1173,193 +773,10 @@ function building(id) {
     box(g, 2.5, 0.08, 0.1, "timberLight", 0, 1.8, -0.9);
     return g;
   }
-  if (id === "eco_toilet") {
-    block(g, 1.5, 2.35, 1.5, "#dfc99b");
-    gable(g, 1.5, 1.5, 2.35, 0.36);
-    block(g, 0.75, 1.9, 0.08, "#397c72", 0, 0.95, 0.79);
-    clayRoof(g, {
-      half: 0.95,
-      depth: 1.9,
-      eave: 2.35,
-      rise: 0.45,
-      ridgeHeight: 3.05,
-    });
-    cylinder(g, 0.07, 0.07, 3, "teal", 0.82, 1.5, -0.5);
-    cylinder(g, 0.13, 0.13, 0.06, "teal", 0.82, 3.03, -0.5, 8);
-    for (const x of [-0.42, 0.42]) box(g, 0.08, 2, 0.12, "timber", x, 1, 0.8);
-    box(g, 0.92, 0.1, 0.12, "timber", 0, 1.98, 0.8);
-    box(g, 0.07, 0.1, 0.05, "timberLight", 0.27, 1, 0.85);
-    box(g, 0.5, 0.25, 0.025, "hair", 0, 2.15, -0.765);
-    for (const y of [2.08, 2.17, 2.26]) box(g, 0.56, 0.045, 0.07, "timberLight", 0, y, -0.79);
-    return g;
-  }
-  if (id === "coop") {
-    for (const x of [-0.65, 0.65])
-      for (const z of [-0.55, 0.55])
-        box(g, 0.12, 0.65, 0.12, "timber", x, 0.325, z);
-    block(g, 1.5, 1.2, 1.4, "#d5bc85", 0, 1.15);
-    gable(g, 1.5, 1.4, 1.75, 0.36);
-    block(g, 0.45, 0.6, 0.06, "#397c72", 0, 1, 0.73);
-    clayRoof(g, {
-      half: 0.95,
-      depth: 1.8,
-      eave: 1.8,
-      rise: 0.45,
-      ridgeHeight: 2.5,
-    });
-    const ramp = box(g, 0.5, 0.06, 1.2, "timberLight", 0, 0.38, 1.2);
-    ramp.rotation.x = 0.55;
-    for (const z of [-0.45, -0.15, 0.15, 0.45])
-      box(ramp, 0.45, 0.035, 0.055, "timber", 0, 0.047, z);
-    for (const x of [-0.27, 0.27]) box(g, 0.07, 0.65, 0.08, "timber", x, 1, 0.75);
-    box(g, 0.61, 0.07, 0.08, "timber", 0, 1.34, 0.75);
-    for (const [i,x,z] of [[0,-1.3,.6],[1,1.3,.8],[2,.8,1.5]]) { const bird=chicken(i);bird.position.set(x,0,z);g.add(bird); }
-    return g;
-  }
-  if (id === "workshop") {
-    block(g, 3.4, 2.2, 2.8, "#bd965c");
-    box(g, 1.85, 1.92, 0.06, "hair", -0.25, 0.96, 1.43);
-    for (const x of [-1.45, 0.95]) {
-      box(g, 0.65, 1.95, 0.12, "teal", x, 0.98, 1.5);
-      for (const y of [0.3, 1.5])
-        box(g, 0.7, 0.1, 0.04, "timberLight", x, y, 1.59);
-    }
-    gable(g, 3.4, 2.8, 2.2, 0.7);
-    clayRoof(g, {
-      half: 1.9,
-      depth: 3.2,
-      eave: 2.2,
-      rise: 0.8,
-      ridgeHeight: 3.25,
-    });
-    table(g, -0.2, 1.15, 1.7);
-    box(g, 0.6, 0.08, 0.14, "stone", -0.1, 1.02, 1.28);
-    box(g, 0.12, 0.12, 0.22, "timber", 0.26, 1.03, 1.28);
-    framedWindow(g, 1.73, 1.3, -0.3, Math.PI / 2);
-    for (let i = 0; i < 4; i++)
-      box(
-        g,
-        0.15,
-        1.45 + i * 0.1,
-        0.12,
-        "timberLight",
-        -1.5 + i * 0.18,
-        0.75,
-        -1.5,
-      );
-    box(g, 0.9, 0.3, 0.1, "timber", 0, 2.02, 1.5);
-    box(g, 0.4, 0.06, 0.06, "stone", 0, 2.02, 1.57);
-    return g;
-  }
-  if (id === "kitchen") {
-    block(g, 3.25, 1.0, 0.3, "#d8bd90", 0, 0.5, -1.45);
-    block(g, 0.25, 2.3, 2.9, "#e8d8ab", -1.55, 1.15, 0);
-    for (const x of [-1.45, 1.45])
-      box(g, 0.15, 2.3, 0.15, "timber", x, 1.15, 1.35);
-    clayRoof(g, {
-      half: 1.8,
-      depth: 3.2,
-      eave: 2.3,
-      rise: 0.65,
-      ridgeHeight: 3.2,
-    });
-    block(g, 1.2, 0.85, 1.2, "#bc815c", -0.85, 0.425, -0.3);
-    color(ball(g, 0.65, "tile", -0.85, 1.02, -0.3, [1, 0.85, 1], 1), "#ba704c");
-    box(g, 0.5, 0.35, 0.05, "hair", -0.85, 0.94, 0.31);
-    block(g, 0.36, 3.1, 0.36, "#b57551", -1.05, 2.4, -0.8);
-    box(g, 0.48, 0.12, 0.48, "tile", -1.05, 4.0, -0.8);
-    block(g, 1.4, 0.9, 0.75, "#e8d8ab", 0.7, 0.45, -0.9);
-    box(g, 1.5, 0.12, 0.85, "stone", 0.7, 0.95, -0.9);
-    block(g, 0.45, 0.025, 0.4, "#397c72", 0.6, 1.02, -0.9);
-    beam(g, [0.6, 1.02, -1.2], [0.6, 1.3, -1.2], 0.045, "stone");
-    cylinder(g, 0.18, 0.14, 0.2, "tile", 1.1, 1.13, -0.9);
-    table(g, 0.45, 1.1, 1.9);
-    cylinder(g, 0.23, 0.16, 0.1, "plaster", 0.3, 1.03, 1.12);
-    // Two full-size bays keep furniture and roof tiles at the village scale.
-    for (const part of g.children) part.position.x -= 2;
-    const dining = group();
-    for (const x of [-1.45, 1.45])
-      for (const z of [-1.35, 1.35]) box(dining, 0.15, 2.3, 0.15, "timber", x, 1.15, z);
-    clayRoof(dining, {half:1.8, depth:3.2, eave:2.3, rise:0.65, ridgeHeight:3.2});
-    table(dining, 0, 0, 2.5);
-    for (const z of [-0.75,0.75]) {
-      box(dining, 2.5, 0.12, 0.35, "timberLight", 0, 0.48, z);
-      for (const x of [-0.95,0.95]) box(dining, 0.12, 0.45, 0.25, "timber", x, 0.225, z);
-    }
-    dining.position.x = 2;
-    g.add(dining);
-    return g;
-  }
-  if (id === "warehouse") {
-    for (const x of [-1.7, 1.7]) {
-      box(g, 0.15, 2.25, 3.2, "timberLight", x, 1.125, 0);
-      for (const z of [-1.55, 1.55])
-        box(g, 0.2, 2.3, 0.2, "timber", x, 1.15, z);
-    }
-    box(g, 3.4, 2.25, 0.12, "timberLight", 0, 1.125, -1.55);
-    gable(g, 3.4, 3.2, 2.25, 0.7);
-    clayRoof(g, {
-      half: 1.9,
-      depth: 3.6,
-      eave: 2.25,
-      rise: 0.8,
-      ridgeHeight: 3.3,
-    });
-    for (const x of [-1, 0.1, 1]) {
-      box(g, 0.7, 0.6, 0.65, "timberLight", x, 0.3, -0.65);
-      box(g, 0.5, 0.5, 0.5, "earth", x, 0.85, -0.65);
-    }
-    for (const x of [-1.3, 1.3]) {
-      box(g, 0.65, 2.1, 0.12, "teal", x, 1.05, 1.65);
-      for (const y of [0.3, 1.75]) box(g, 0.65, 0.1, 0.04, "timberLight", x, y, 1.73);
-    }
-    for (const x of [-1.79, 1.79]) {
-      for (const z of [-1.1, -0.55, 0, 0.55, 1.1])
-        box(g, 0.045, 2.2, 0.065, "timber", x, 1.1, z);
-      for (const y of [0.15, 2.15]) box(g, 0.06, 0.12, 3.2, "timber", x, y, 0);
-    }
-    for (const x of [-1.1, -0.55, 0, 0.55, 1.1])
-      box(g, 0.065, 2.2, 0.045, "timber", x, 1.1, -1.63);
-    box(g, 3.4, 0.12, 0.08, "timber", 0, 0.15, -1.63);
-  }
-  return g;
+  throw new Error("No building model for " + id);
 }
 function supply(id) {
   const g = group();
-  if (id === 0) {
-    const t = tree("timber");
-    t.position.set(-1, 0, -0.9);
-    g.add(t);
-    for (let i = 0; i < 5; i++) {
-      const m = cylinder(
-        g,
-        0.17,
-        0.17,
-        1.8,
-        "timberLight",
-        (i % 3) * 0.4 - 0.4,
-        0.18 + Math.floor(i / 3) * 0.32,
-        0.6,
-        7,
-      );
-      m.rotation.z = Math.PI / 2;
-    }
-    table(g, 1, 0.1, 1);
-    box(g, 0.8, 0.08, 0.17, "stone", 1, 1.01, 0.1);
-    box(g, 0.16, 0.12, 0.24, "timber", 1.43, 1.01, 0.1);
-    for (let i = 0; i < 7; i++)
-      box(g, 0.04, 0.06, 0.025, "stone", 0.65 + i * 0.1, 0.99, 0.2);
-  }
-  if (id === 1)
-    for (let i = 0; i < 9; i++) {
-      const x = Math.sin(i * 2.4) * 0.6,
-        z = Math.cos(i * 2.4) * 0.6,
-        h = 2.5 + (i % 3) * 0.35;
-      cylinder(g, 0.055, 0.07, h, "leaf", x, h / 2, z, 6);
-      for (let y = 0.4; y < h; y += 0.5)
-        cylinder(g, 0.08, 0.08, 0.035, "leafLight", x, y, z, 6);
-      leaf(g, x, h - 0.2, z, i, 0.65);
-    }
   if (id === 2) {
     foliage(g, 0, 0.35, 0, 1, "#b57d50", [1, 0.4, 0.8]);
     for (let i = 0; i < 5; i++)
@@ -1604,15 +1021,15 @@ for (const [id, name] of Object.entries({
   "adobe-gable": "Adobe gabled house",
   "adobe-veranda": "Adobe veranda house",
 }))
-  add(id, name, "Homes", [2, 2], () => cabin(id), [id, id + "-night"]);
+  add(id, name, "Homes", [2, 2], () => functionalHome(id), [id, id + "-night"]);
 add('groundwater-well','Water well','Buildings',[2,2],()=>waterSource(),[]);
 add('water-pump','Water pump','Buildings',[1,1],()=>waterSource(true),[]);
 add('fishing-pier','Fishing pier','Buildings',[3,6],createFishingPier);
 for(const d of HOME_DESIGNS)add(d.id,d.name,'Homes',d.site,()=>functionalHome(d.id),[]);
 add('home-cottage','Small cottage','Homes',[4,4],()=>functionalHome('home-cottage'),[]);
 add('home-longhouse','Long veranda house','Homes',[7,4],()=>functionalHome('home-longhouse'),[]);
-add('home-family','Family house','Homes',[3,2],()=>extendedHouse(3),[]);
-add('home-shared','Shared adobe house','Homes',[4,2],()=>extendedHouse(4),[]);
+add('home-family','Family house','Homes',[3,2],()=>functionalHome('home-family'),[]);
+add('home-shared','Shared adobe house','Homes',[4,2],()=>functionalHome('home-shared'),[]);
 add(
   "goat-pasture-empty",
   "Empty goat pen",
@@ -1777,109 +1194,13 @@ ASSETS.push(...PROPS,...FORAGING_ASSETS);
 add('forage-shellfish','Shellfish bed','Gathering',[2,1],()=>shellfishBed());
 add('forage-shellfish-gathered','Shellfish bed · gathered','Gathering',[2,1],()=>shellfishBed(true));
 add('beach-palms','Seashore coconut palms','Vegetation',[3,2],beachPalms);
-// A connected section keeps its own origin and selection footprint. Only its
-// exposed perimeter is drawn; editable neighbors provide the rest of the area.
+// Joined plots keep their individual beds, equipment and working aisles.
+// Only the first rack needs an inverter for a connected solar array.
 export function createConnectedAsset(id, connection) {
-  if (!connection) return createAsset(id);
-  // Joined modules retain their beds, equipment and working aisles. A shared
-  // boundary must not turn service land into additional productive area.
-  if (REMODELED_FACILITIES.has(id)) {
-    const model = createAsset(id);
-    if (id === "solar_farm" && !connection.leader) {
-      const inverter = model.getObjectByName("shared-inverter");
-      inverter?.removeFromParent();
-    }
-    return model;
-  }
-  const g = group(),
-    def = ASSETS.find((a) => a.id === id);
-  const [w, d] = def.footprint.map((n) => n * 2);
-  if (id === "garden") {
-    block(g, w, 0.08, d, "#936b43", 0, 0.04);
-    for (let x = -w / 2 + 0.4; x < w / 2; x += 0.8)
-      for (let z = -d / 2 + 0.4; z < d / 2; z += 0.8) {
-        const crop = plant("lettuce");
-        crop.position.set(x, 0.08, z);
-        g.add(crop);
-      }
-    for (const [a, b] of connection.edges) {
-      const edge = beam(
-        g,
-        [a[0], 0.11, a[1]],
-        [b[0], 0.11, b[1]],
-        0.1,
-        "timberLight",
-      );
-      edge.name = "outer-border";
-    }
-  } else if (id === "solar_farm") {
-    for (let z = -d / 2 + 1; z < d / 2; z += 2) {
-      for (let x = -w / 2 + 1; x < w / 2; x += 2) {
-        const rack = group();
-        panel(rack);
-        rack.scale.z = 0.82;
-        rack.position.set(x, 0, z);
-        g.add(rack);
-        for (const side of [-0.65, 0.65])
-          beam(
-            g,
-            [x + side, 0.1, z - 0.6],
-            [x + side, 1.38, z + 0.6],
-            0.07,
-            "teal",
-          );
-      }
-      for (const offset of [-0.55, 0.55])
-        box(g, w, 0.1, 0.09, "stone", 0, 0.78, z + offset);
-      box(g, w, 0.025, 0.025, "hair", 0, 0.25, z);
-    }
-    // One control cabinet serves the connected array, rather than one per tile.
-    if (connection.leader) {
-      const cabinet = block(
-        g,
-        0.4,
-        0.6,
-        0.2,
-        "#397c72",
-        -w / 2 + 0.25,
-        0.3,
-        -d / 2 + 0.2,
-      );
-      cabinet.name = "shared-inverter";
-    }
-  } else if (id === "orchard") {
-    for (const x of [-1, 1]) {
-      const t = tree("orchard");
-      t.position.set(x, 0, 0);
-      g.add(t);
-      color(
-        cylinder(g, 0.65, 0.65, 0.025, "earth", x, 0.013, 0, 10),
-        "#9c8152",
-      );
-    }
-    // A single low perimeter fence defines the expanded orchard; no interior fences.
-    const posts = new Set();
-    for (const [a, b] of connection.edges) {
-      for (const y of [0.3, 0.58]) {
-        const rail = beam(
-          g,
-          [a[0], y, a[1]],
-          [b[0], y, b[1]],
-          0.065,
-          "timberLight",
-        );
-        rail.name = "outer-fence";
-      }
-      for (const p of [a, b])
-        if (!posts.has(p.join(","))) {
-          posts.add(p.join(","));
-          box(g, 0.09, 0.75, 0.09, "timber", p[0], 0.375, p[1]);
-        }
-    }
-  } else return createAsset(id);
-  g.name = id;
-  g.userData = { id, footprint: def.footprint, connection };
-  return g;
+  const model = createAsset(id);
+  if (id === "solar_farm" && connection && !connection.leader)
+    model.getObjectByName("shared-inverter")?.removeFromParent();
+  return model;
 }
 export function createAsset(id, variationSeed = null) {
   const def = ASSETS.find((a) => a.id === id);
