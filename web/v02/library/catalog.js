@@ -1346,7 +1346,8 @@ function addStages(def, build, labels=['groundwork','assembly']){
   }
 }
 for(const def of ASSETS.filter(a=>a.id==='road'||['Homes','Buildings'].includes(a.category)))
-  addStages(def,stage=>def.id==='fishing-pier'?createFishingPier(stage):construction(def,stage));
+  addStages(def,stage=>def.id==='fishing-pier'?createFishingPier(stage):
+    COMMUNITY[def.id]?.leisure?createCommunity(def.id,stage):construction(def,stage));
 // Orchards of the native fruit tree of each drier biome. They are looks of the
 // one buildable orchard, not buildings of their own, so they have no
 // construction stages: an orchard being built is the same in every biome.

@@ -1,3 +1,5 @@
+import {COMMUNITY} from '../library/community-defs.js';
+import {reserveLeisure, invited, shareLeisure, sitePosition, visitorsAt} from './leisure.js';
 import {profileFor} from './resident-personality.js';
 import {leisurePreference} from './resident-mind.js';
 import {inviteConversation} from './resident-needs.js';
@@ -38,11 +40,11 @@ export function downtimeLabel(r) {
   return activity ? activity.arrived ? activity.label : activity.kind==='walk' ? 'Taking a walk around the village' : `On the way: ${activity.label.toLowerCase()}` : null;
 }
 
-export function downtimeInvalid(s,r,catalog) {
+export function downtimeInvalid(s,r,catalog,sites=s.projects) {
  const activity=r.downtime;if(!activity)return false;
- const site=activity.site==null?null:s.projects.find(p=>p.id===activity.site);
- return (activity.site!=null && (!site || site.work<catalog[site.key].work || s.infrastructure.nodes[site.id]?.enabled===false ||
-   activity.sitePosition!==`${site.x},${site.z},${site.rotation||0}`)) ||
+ const site=activity.site==null?null:sites.find(p=>p.id===activity.site);
+ return (activity.site!=null && (!site || site.removal || site.work<catalog[site.key].work || s.infrastructure.nodes[site.id]?.enabled===false ||
+   activity.sitePosition!==sitePosition(site))) ||
    (s.rain && !activity.sheltered) || s.time-activity.created>180;
 }
 
@@ -51,7 +53,7 @@ export function downtimeInvalid(s,r,catalog) {
 export function idleActivity(s,r,i,dt,api) {
   let activity=r.downtime;
   if(activity) {
-    if(downtimeInvalid(s,r,api.catalog)){clearDowntime(r);r.walk=[];r.target=null;activity=null;}
+    if(downtimeInvalid(s,r,api.catalog,api.sites)){clearDowntime(r);r.walk=[];r.target=null;activity=null;}
   }
   if(activity) {
     r.action='relax';
@@ -69,7 +71,8 @@ export function idleActivity(s,r,i,dt,api) {
     // Company found while relaxing starts a conversation: readily by the fire,
     // now and then wherever two residents happen to be resting close by.
     const fire=activity.kind==='fire'||activity.kind==='table';
-    if(activity.kind!=='walk' && activity.elapsed>6 && r.needs.social<profileFor(r).temperament.acceptsAt &&
+    if(activity.slot!=null)shareLeisure(s,r,activity,dt);
+    else if(activity.kind!=='walk' && activity.elapsed>6 && r.needs.social<profileFor(r).temperament.acceptsAt &&
        s.time>=(activity.nextInvitation||0)) {
       activity.nextInvitation=s.time+(fire?12:30);
       const center=activity.facing||activity.target;
@@ -84,13 +87,17 @@ export function idleActivity(s,r,i,dt,api) {
   const hour=(9+s.time*.45/60)%24;
   const penalty=key=>{const index=(r.leisureRecent||[]).indexOf(key);return index<0?0:10-index*3;};
   const candidates=[];
-  for(const site of s.projects) {
-    const def=api.catalog[site.key],kind=def.kind,choice=site.key==='table-canopy'?CANOPY[(cycle+site.id)%CANOPY.length]:ACTIVITIES[kind];
-    if(!choice || site.work<def.work || s.infrastructure.nodes[site.id]?.enabled===false)continue;
+  for(const site of api.sites||s.projects) {
+    const def=api.catalog[site.key],kind=def.kind,venue=COMMUNITY[kind]?.leisure;
+    const choice=venue ? {kind:venue.animation,duration:venue.duration} :
+      site.key==='table-canopy'?CANOPY[(cycle+site.id)%CANOPY.length]:ACTIVITIES[kind];
+    if(!choice || site.removal || site.work<def.work || s.infrastructure.nodes[site.id]?.enabled===false)continue;
     const sheltered=api.sheltered(kind);
     if(s.rain && !sheltered)continue;
     const key=`site:${site.id}`;
-    const score=3+leisurePreference(r,kind)+(choice.kind==='fire'?(hour>=17||hour<7?4:-2):0)
+    const invitation=venue && invited(s,site)?8:0;
+    const company=venue && visitorsAt(s,site).some(a=>a!==r)?2:0;
+    const score=3+invitation+company+leisurePreference(r,kind)+(choice.kind==='fire'?(hour>=17||hour<7?4:-2):0)
       -(Math.hypot(site.x-r.x,site.z-r.z)/30)-penalty(key);
     candidates.push({...choice,key,site:site.id,sheltered,score,building:site});
   }
@@ -101,7 +108,9 @@ export function idleActivity(s,r,i,dt,api) {
     candidates.push({kind:'walk',animation:'stretch',label:'Stretching after a walk',duration:8,key:'walk',score:4-penalty('walk')});
   }
   for(const candidate of candidates.sort((a,b)=>b.score-a.score)){
-    const target=candidate.building ? api.projectSpot(candidate.building,r) : api.groundSpot(r,api.camp(),i+cycle*2);
+    const venue=COMMUNITY[candidate.building?.key]?.leisure;
+    const visit=venue && reserveLeisure(s,r,candidate.building,api.route);
+    const target=venue ? visit?.target : candidate.building ? api.projectSpot(candidate.building,r) : api.groundSpot(r,api.camp(),i+cycle*2);
     if(!target)continue;
     // Reserve a real free spot, including people still on the way there.
     if(s.people.some(p=>p!==r && p.downtime && Math.hypot(p.downtime.target.x-target.x,p.downtime.target.z-target.z)<.8))continue;
@@ -113,7 +122,7 @@ export function idleActivity(s,r,i,dt,api) {
     }
     const facing=['fire','table'].includes(candidate.kind)?api.center(candidate.building):null;
     const {building,score,...chosen}=candidate;
-    r.downtime={...chosen,target,next,facing,sitePosition:building?`${building.x},${building.z},${building.rotation||0}`:null,created:s.time,elapsed:0,arrived:false};
+    r.downtime={...chosen,target,next,facing,sitePosition:building?sitePosition(building):null,...visit,created:s.time,elapsed:0,arrived:false};
     r.leisureRecent=[candidate.key,...(r.leisureRecent||[]).filter(key=>key!==candidate.key)].slice(0,3);
     r.idleGoal=target;r.action='relax';r.target=null;r.leisureKind=building?api.catalog[building.key].kind:null;
     api.go(r,target);return;

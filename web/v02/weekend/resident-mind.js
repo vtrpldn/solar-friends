@@ -96,6 +96,16 @@ export function rememberShared(s, r, text) {
   remember(s, r, 'milestone', text);
 }
 
+export function rememberLeisure(s, a, b, memory) {
+  for(const [r,other] of [[a,b],[b,a]]){
+    r.friendships??={};
+    r.friendships[other.id]=Math.min(100,(r.friendships[other.id]||0)+2);
+    // An especially popular pastime shouldn't crowd out every other memory.
+    const text=memory+' · '+other.name;
+    if(!r.mind?.memories.some(m=>m.text===text))remember(s,r,'personal',text,other);
+  }
+}
+
 export function finishPersonalTime(s, r, label) {
   remember(s, r, 'personal', `${label}. ${profileFor(r).reflection}`);
   ensureMind(r).quietUntil = s.time + (100 - profileFor(r).temperament.acceptsAt);

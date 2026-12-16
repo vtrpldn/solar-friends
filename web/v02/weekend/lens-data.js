@@ -1,3 +1,4 @@
+import {LEISURE_KINDS as leisure} from '../library/community-defs.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import { PROJECTS, PROCESSES, footprint, requiredLoads, materialCount } from './simulation.js';
 import { hasPowerService, liquidIndex } from './infrastructure.js';
@@ -21,7 +22,7 @@ export const LENSES = [
 ].map(([id,name,description])=>({id,name,description}));
 export const COLORS={good:'#70d6ad',warn:'#ffc76a',bad:'#ff827a',info:'#80c9ed',muted:'#c7b9a4'};
 const foodIds=['food','meals','eggs','milk','honey'];
-const leisure=['square','reading-room','outdoor-classroom','exercise-garden','volleyball-court','community-hall','picnic-table','garden-bench','fire-circle','hammock'];
+
 const pretty=s=>String(s).replaceAll('_',' ').replaceAll('-',' ');
 export function lensData(s,id,{liquid='fresh',material='wood'}={}) {
   const marks=[],lines=[],sys=s.infrastructure||{nodes:{},links:[]};

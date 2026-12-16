@@ -18,6 +18,27 @@ export function accessGeometry(p,def,size) {
   const work=beds.map(b=>{const c=bedWorld(p,b,size);return {x:c.x+Math.cos(a)*.5,z:c.z-Math.sin(a)*.5};});
   return {solids,entrances:[],work,delivery:work,placement:{x:cx,z:cz,w,d}};
  }
+ if(completed&&COMMUNITY[def.kind]?.leisure){
+  const solids=[];
+  const add=(x,z,width,depth)=>{
+   const turned=(p.rotation||0)%2;
+   solids.push({...bedWorld(p,{x,z},size),w:(turned?depth:width)/2,d:(turned?width:depth)/2});
+  };
+  // The front two metres form the stage or apron. Keep the back garden
+  // and furniture solid, but let people walk onto the whole dance floor.
+  if(def.kind!=='dance-courtyard')add(0,-1,6,4);
+  if(def.kind==='domino-pavilion'){
+   add(0,2,1.15,.85);
+   for(const x of [-2.46,2.46])add(x,2.56,.285,.285);
+  }
+  if(def.kind==='dance-courtyard'){
+   for(const x of [-2.62,2.62])for(const z of [-2.62,1.55])add(x,z,.34,.34);
+   add(0,-2.56,1.6,.48);
+  }
+  if(def.kind==='painting-garden')for(const x of [-1,1])add(x,1.15,.9,.62);
+  const front=bedWorld(p,{x:0,z:4},size);
+  return {solids,entrances:[],work:[front],delivery:[front],placement:{x:cx,z:cz,w,d}};
+ }
  // Walk out along the deck from dry land. The side rails and boat
  // keep the route centred and the last bay stays clear of foot traffic.
  if(def.kind==='fishing-pier'){

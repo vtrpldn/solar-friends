@@ -1,3 +1,5 @@
+import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
+import {reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
 import {hydrationStep,drinkWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
@@ -58,6 +60,10 @@ function assign(s,r,kind,spot,details={}) {
 // repeated sleep/exit loops while the uncollected goods remain safely at site.
 export function chooseNeed(s,r,i,api) {
  const physical=['hunger','bladder','bowels','hydration'];
+ if(r.needTask?.slot!=null){
+   const p=(api.sites||s.projects).find(p=>p.id===r.needTask.site);
+   if(leisureClosed(s,p)||sitePosition(p)!==r.needTask.sitePosition)cancelNeed(s,r);
+ }
  if(r.needTask && !physical.includes(r.needTask.kind) && physical.some(k=>ensureNeeds(r)[k]<10&&(k!=='hunger'||foodPortions(s)>0)))cancelNeed(s,r);
  if(r.needTask && s.time-r.needTask.created>240){cancelNeed(s,r);r.needRetryAt=s.time+15;}
  if(r.needTask || r.tentPhase || r.cargo || r.action==='town' || s.stage!=='playing' || (r.energy<25 && Math.min(ensureNeeds(r).hunger,ensureNeeds(r).bladder,ensureNeeds(r).bowels,ensureNeeds(r).hydration)>=15) || (r.needRetryAt||0)>s.time)return;
@@ -78,13 +84,21 @@ export function chooseNeed(s,r,i,api) {
  if(!pending.length){r.needBlocked=null;return;}
  const nodes=nodeIndex(s.infrastructure).live;
  const free=node=>!s.people.some(p=>p!==r && p.needTask?.site===node.id);
- const choose=predicate=>{
-   const candidates=nodes.filter(a=>a.enabled && predicate(a) && free(a)).sort((a,b)=>{
-     const favorites=profileFor(r).favorites;
-     const rank=node=>favorites.includes(node.kind)?favorites.indexOf(node.kind):favorites.length;
-     return rank(a)-rank(b)||Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z);
-   });
-   for(const node of candidates){const spot=api.serviceSpot(node,r);if(spot && api.route(r,spot))return {node,spot};}
+ const choose=(predicate,leisure=false)=>{
+   const venue=node=>leisure&&COMMUNITY[node.kind]?.leisure;
+   const site=node=>(api.sites||s.projects).find(p=>p.id===node.id);
+   const favorites=profileFor(r).favorites;
+   const rank=node=>venue(node)&&invited(s,site(node))?-1:favorites.includes(node.kind)?favorites.indexOf(node.kind):favorites.length;
+   const candidates=nodes.filter(a=>a.enabled && predicate(a) && (venue(a)||free(a))).sort((a,b)=>
+     rank(a)-rank(b)||Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z));
+   for(const node of candidates){
+     if(venue(node)){
+       const visit=reserveLeisure(s,r,site(node),api.route);
+       if(visit)return {node,spot:visit.target,visit};
+       continue;
+     }
+     const spot=api.serviceSpot(node,r);if(spot && api.route(r,spot))return {node,spot};
+   }
    return null;
  };
  for(const kind of pending) {
@@ -122,7 +136,8 @@ export function chooseNeed(s,r,i,api) {
    if(inviteConversation(s,r,i,api))return;
   }
   if(kind==='fun') {
-   const facility=choose(node=>['square','reading-room','outdoor-classroom','exercise-garden','volleyball-court','community-hall','picnic-table','garden-bench','fire-circle','hammock'].includes(node.kind));
+   const facility=choose(node=>LEISURE_KINDS.includes(node.kind),true);
+   if(facility?.visit){assign(s,r,kind,facility.spot,facility.visit);return;}
    const spot=facility?.spot || api.groundSpot(r,api.camp(),i+3);
    if(spot){
     const place=facility?.node.kind,fire=place==='fire-circle',reading=['reading-room','outdoor-classroom','community-hall'].includes(place);
@@ -168,6 +183,7 @@ export function advanceNeed(s,r,dt,api) {
  // Company and enjoyment build while they are there, not only when they leave.
  if(task.kind==='gather'){r.needs.social=clamp(r.needs.social+dt*.5);r.needs.fun=clamp(r.needs.fun+dt*.4);}
  task.elapsed+=dt;
+ if(task.slot!=null)shareLeisure(s,r,task,dt);
  if(r.action==='toilet')r.toiletTime=task.elapsed;
  if(r.action==='wash')r.washTime=task.elapsed;
  if(task.elapsed<task.duration)return true;

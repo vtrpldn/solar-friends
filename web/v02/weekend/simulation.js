@@ -6,7 +6,7 @@ import { brl } from "./money.js";
 import {ensureAnimalCare,animalAvailable,collectAnimal,validAnimalCare,animalWaitText} from './animal-care.js';
 import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
-import {weatherStep,validWeather} from './weather.js';
+import {weatherStep,validWeather,HOUR} from './weather.js';
 import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
@@ -2220,12 +2220,6 @@ function occupiedUncached(s, x, z) {
         !(
           p.felled || p.key === "road" || (p.key === "bridge" && p.work >= PROJECTS[p.key].work)
         ) &&
-        !(
-          p.work >= PROJECTS[p.key].work &&
-          (["shed", "rain-shelter"].includes(PROJECTS[p.key].kind) ||
-            (COMMUNITY[PROJECTS[p.key].kind]?.sheltered &&
-              shelteredFrontCell(p, x, z)))
-        ) &&
         accessGeometry(p,PROJECTS[p.key],footprint(p)).solids.some(rect=>insideSolid({x,z},rect,BODY_RADIUS)),
     )
   );
@@ -3157,6 +3151,7 @@ function tripStep(s, ctx) {
 function residentsStep(s, ctx) {
   const {dt} = ctx;
   const needApi = {
+    sites: ctx.sites,
     route: (r,point)=>route(s,r,point),
     go: (r,point)=>go(s,r,point),
     serviceSpot: (node,r)=>utilitySpot(s,node,r),
@@ -3211,7 +3206,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       // Stay with the boat until moored. Ordinary walking and personal
       // tasks cannot send a crew member across the water on foot.
       if(r.canoe){canoeTurn(s,r,dt,fishOffshore);continue;}
-      if(downtimeInvalid(s,r,PROJECTS)){clearDowntime(r);r.walk=[];r.target=null;}
+      if(downtimeInvalid(s,r,PROJECTS,needApi.sites)){clearDowntime(r);r.walk=[];r.target=null;}
       if(r.downtime && (r.job!=null || r.operation!=null || r.linkJob!=null || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.outsideWork || r.action==='town'))clearDowntime(r);
       if(r.stockRun&&!r.stockRun.picked&&(r.action==='town'||r.outsideWork||r.sleepUntil||r.energy<25||pending.offDuty))delete r.stockRun;
       if (r.action === "town") continue;
@@ -3842,7 +3837,11 @@ function restoreState(text, fail) {
       if (![p.x,p.z].every(Number.isInteger) || p.x<CELL_MIN || p.z<CELL_MIN ||
           p.x+footprint(p)[0]>CELL_MAX+1 || p.z+footprint(p)[1]>CELL_MAX+1) return fail('project position');
     }
-    for(const p of s.projects)ensureAnimalCare(s,p,PROJECTS[p.key].kind);
+    for(const p of s.projects){
+      if(p.inviteUntil!==undefined && (!COMMUNITY[p.key]?.leisure || !Number.isFinite(p.inviteUntil) ||
+         p.inviteUntil<0 || p.inviteUntil>s.time+HOUR))return fail('leisure invitation');
+      ensureAnimalCare(s,p,PROJECTS[p.key].kind);
+    }
     for (let i = 0; i < 5; i++) {
       const r = s.people[i];
       if (

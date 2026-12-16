@@ -765,6 +765,22 @@ export const FUNCTIONAL_PROGRAM = {
     },
     "requirements": "Flexible tables/chairs, storage and clear entrances; capacity is a game design target, not occupancy certification."
   },
+  "music-gazebo": {
+    site: [3, 3], shell: [5.6, 5.6], targetUsableArea: null, capacity: {players: 2},
+    requirements: "Roof over two standing drummers with a clear approach along the front edge."
+  },
+  "painting-garden": {
+    site: [3, 3], shell: null, targetUsableArea: null, capacity: {players: 2},
+    requirements: "Two easels with standing space facing the canvases and room for planting behind."
+  },
+  "domino-pavilion": {
+    site: [3, 3], shell: [5.6, 5.6], targetUsableArea: null, capacity: {players: 2},
+    requirements: "A pair of seats opposite each other at a sheltered domino table."
+  },
+  "dance-courtyard": {
+    site: [3, 3], shell: null, targetUsableArea: null, capacity: {players: 4},
+    requirements: "Four dancers in two lanes with room to move and clear entrances."
+  },
   "exercise-garden": {
     "site": [
       5,

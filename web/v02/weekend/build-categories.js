@@ -1,3 +1,5 @@
+import {LEISURE_KINDS} from '../library/community-defs.js';
+
 // Functional categories are stable; Camp essentials is a curated starter shortcut.
 export const BUILD_CATEGORIES = ['Camp essentials', 'Homes & shelter', 'Food & farming', 'Animals', 'Water & sanitation', 'Power', 'Storage & production', 'Paths & boundaries', 'Community & leisure', 'All'];
 const essentials = new Set(['gathering', 'table-canopy', 'well', 'shelter', 'toilet', 'wash-station', 'camp-kitchen', 'food-safe', 'fire-circle']);
@@ -14,7 +16,7 @@ const groups = {
   Power: ['solar_farm', 'hydro', 'streetlight', 'supply-6'],
   'Storage & production': ['warehouse', 'workshop', 'covered-storage', 'camp-storage', 'supply-0', 'supply-1', 'supply-2', 'supply-3', 'supply-5', 'woodpile', 'tool-rack'],
   'Paths & boundaries': ['road', 'bridge', 'farm-gate', 'wayfinding-sign'],
-  'Community & leisure': ['square', 'picnic-table', 'garden-bench', 'hammock', 'fire-circle', 'reading-room', 'outdoor-classroom', 'community-hall', 'exercise-garden', 'volleyball-court'],
+  'Community & leisure': LEISURE_KINDS,
 };
 export function buildingCategory(definition) {
   return Object.entries(groups).find(([, kinds]) => kinds.includes(definition.kind))?.[0];
