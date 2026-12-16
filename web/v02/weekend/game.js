@@ -5,6 +5,8 @@ import {createOcean,createIntakeGuide} from './ocean.js';
 import {createDesalinationKit,createTidalStation} from '../library/seashore.js';
 import {reachMetres,coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} from './coast-layout.js';
 import {renderShelves} from './storage-ui.js';
+import {ANIMAL_RATIONS,PASTURE_CAPACITY} from './animal-care.js';
+import {renderHusbandry} from './husbandry-ui.js';
 import {receivingStock} from './stores.js';
 import { brl } from "./money.js";
 import {query} from './url-flags.js';
@@ -894,6 +896,7 @@ function syncBuildings() {
         entry.houseLighting = prepareHouseLighting(root);
       buildings.set(p.id, entry);
     }
+    if(entry.animals.length)entry.pen=p;
     entry.root.position.copy(
       world(p.x + (footprint(p)[0] - 1) / 2, p.z + (footprint(p)[1] - 1) / 2),
     );
@@ -1033,6 +1036,11 @@ function focus(c) {
   controls.update();
 }
 focus(natureFocus ? previewLook || natureFocus[naturePreviewFocus] || natureFocus.deposits : truckPreview ? s.stock : scalePreview ? (previewLook||(previewCollection==="farm"?{x:53,z:54}:query.get("scale-preview")==="new-homes"?{x:62,z:53}:query.get("scale-preview")==="homes"?{x:63,z:52}:{x:56,z:57})) : s.arrivalAnimating ? s.stock : campLocation(s));
+if (previewCollection==='homestead'){
+  focus(previewLook||{x:42,z:15});
+  camera.zoom=1.03;
+  camera.updateProjectionMatrix();
+}
 if (savedView) {
   camera.position.fromArray(savedView.position);
   controls.target.fromArray(savedView.target);
@@ -2114,7 +2122,7 @@ function renderUtilityUI() {
     "production",
     p
       ? Object.entries(PROCESSES)
-          .filter(([id, d]) => d.kind === PROJECTS[p.key].kind &&
+          .filter(([id, d]) => d.kind === PROJECTS[p.key].kind && !d.muck &&
             (id!=='desalination'||seaIntake(p.x,p.z,s.landSeed)) && !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
           .map(([id, d]) => [id, d.name])
       : [],
@@ -2824,6 +2832,7 @@ function renderSelection() {
   $("selection").hidden = !p || s.stage === "evening";
   if (p) {
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
+    renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,text=>{message(text);persist();refreshUI();});
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
     if (!$("road-edit").hidden) {
@@ -3135,7 +3144,7 @@ function animateBuildings(dt,visual) {
   animalTime += elapsed * speed;
   for (const [id, entry] of buildings){
     if (entry.animals.length)
-      animateAnimals(entry.animals, animalTime + id * 2.73);
+      animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, ANIMAL_RATIONS[entry.asset], PASTURE_CAPACITY);
     if (entry.fire) animateFire(entry.fire, animalTime + id * 2.73);
     if (entry.wheel) turnWaterwheel(entry.wheel, s.infrastructure?.nodes[id], elapsed);
     if (entry.marine) entry.marine(s,riverTime,elapsed,visual);

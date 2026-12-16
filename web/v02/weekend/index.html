@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="./lenses.css" />
     <link rel="stylesheet" href="./almanac.css" />
     <link rel="stylesheet" href="./cultivation.css" />
+    <link rel="stylesheet" href="./husbandry.css" />
     <link rel="stylesheet" href="./basic-needs.css" />
     <link rel="stylesheet" href="./camp.css" />
   </head>
@@ -161,6 +162,34 @@
         <small id="construction-workers"></small>
       </div>
       <p id="selected-benefit" class="hint" hidden></p>
+      <section id="husbandry" aria-label="Animal care" hidden>
+        <div class="pen-row pen-title"><strong id="pen-stock"></strong><strong id="pen-health"></strong></div>
+        <div class="pen-row"><h3>Troughs</h3><strong id="pen-time"></strong></div>
+        <div class="pen-gauges">
+          <div>Feed <b id="pen-feed"></b><progress id="pen-feed-level" aria-label="Feed in trough"></progress></div>
+          <div>Water <b id="pen-water"></b><progress id="pen-water-level" aria-label="Water in trough"></progress></div>
+        </div>
+        <div id="pen-pasture">
+          <div class="pen-row"><h3>Pasture</h3><b id="pen-rate"></b></div>
+          <div class="pen-row"><progress id="pen-grass-level" aria-label="Grass available"></progress><strong id="pen-grass"></strong></div>
+          <div class="pen-buttons" role="group" aria-label="Feeding policy">
+            <button id="pen-rest">Rest pasture</button><button id="pen-graze">Allow grazing</button>
+          </div>
+          <p id="pen-grass-note"></p>
+        </div>
+        <div class="pen-visit">
+          <strong id="pen-ration"></strong>
+          <p id="pen-reserves"></p>
+          <div class="pen-row"><p id="pen-care"></p><button id="pen-refill">Refill early</button></div>
+        </div>
+        <div class="pen-row"><h3>Collection</h3><b id="pen-forecast"></b></div>
+        <div class="pen-row"><strong id="pen-ready"></strong><span>Manure <b id="pen-manure"></b></span></div>
+        <div id="pen-work" class="pen-buttons">
+          <button id="pen-collect">Collect eggs</button><button id="pen-clean">Clean pen</button>
+        </div>
+        <p id="pen-activity"></p>
+        <p id="pen-heap"></p>
+      </section>
       <p id="building-service"></p>
       <div id="production-controls">
         <label for="production">Resident work</label

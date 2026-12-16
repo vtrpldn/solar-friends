@@ -5,7 +5,9 @@ import {projectLabel} from './project-names.js';
 import { brl } from "./money.js";
 import { isBuildOption } from "./build-categories.js";
 import {basicNeeds} from './basic-needs.js';
-import {animalCareText} from './animal-care.js';
+import {animalCareText, ANIMAL_RATIONS, pastureStatus} from './animal-care.js';
+import {activePen} from './husbandry-ui.js';
+import {harvestExpired,restingBed} from './cultivation.js';
 import {foodControls} from './food-controls.js';
 import {kitchenPlan,KITCHEN_KINDS} from './food-policy.js';
 import {coolingStatus} from './cold-storage.js';
@@ -529,12 +531,12 @@ export function createManagement({
           const card=document.createElement('article');card.className='production-site';card.dataset.cultivationSite=p.id;
           const img=document.createElement('img');illustrate(img,PROJECTS[p.key].asset);
           const title=document.createElement('strong');title.textContent=name;
-          const detail=document.createElement('p');detail.textContent=`${beds.length} beds · ${beds.filter(b=>b.stage==='harvestable').length} ready to harvest · ${(s.operations||[]).filter(o=>o.site===p.id&&!o.done).length} jobs pending. Crop, density, irrigation and residues are managed per bed.`;
+          const detail=document.createElement('p');detail.textContent=`${beds.length} beds · ${beds.filter(b=>b.stage==='harvestable'&&!harvestExpired(b,s.time)).length} ready to harvest · ${beds.filter(restingBed).length} resting · ${(s.operations||[]).filter(o=>o.site===p.id&&!o.done).length} jobs pending. Choose crops, rotations and irrigation for one bed or the whole site.`;
           const manage=document.createElement('button');manage.textContent='Manage cultivation beds';manage.onclick=()=>{dialog.close();inspect(p.id);};
           card.append(img,title,detail,manage);$('production-sites').append(card);continue;
         }
         const recipes = Object.entries(PROCESSES).filter(
-          ([id, d]) => !d.craft && d.kind === PROJECTS[p.key].kind &&
+          ([id, d]) => !d.craft && !d.muck && d.kind === PROJECTS[p.key].kind &&
             (id!=='desalination'||seaIntake(p.x,p.z,s.landSeed)) && (view === "items") === (!!d.equipmentRepair || Object.keys(d.output).some(id => EQUIPMENT_IDS.has(id))),
         );
         if (!recipes.length || p.work < PROJECTS[p.key].work) continue;
@@ -557,6 +559,19 @@ export function createManagement({
         }
         if(p.soilFertility!==undefined){const soil=document.createElement("p");soil.textContent=`Soil fertility: ${Math.round(p.soilFertility*100)}%. Residents apply stored compost below 70%; each application restores 30 percentage points. ${s.upkeep?.jobs.find(j=>j.target===p.id&&j.soil)?.status||""}`;el.append(soil);}
         if(p.animalHealth!==undefined){const care=document.createElement("p");care.textContent=animalCareText(p);el.append(care);}
+        const kind=PROJECTS[p.key].kind;
+        if(activePen(s,p,kind)){
+          const summary=document.createElement('p'),manage=document.createElement('button');
+          const ration=ANIMAL_RATIONS[kind],pasture=kind==='goat_pasture'&&pastureStatus(s,p);
+          summary.textContent=(pasture?(pasture.grazing?'Grazing':'Pasture resting')+' · '+pasture.grassKg.toFixed(1)+' kg grass · ':'')+
+            (p.animalCare?.manureKg||0).toFixed(1)+' kg manure. Up to '+ration.dailyOutput+(pasture?' L of milk':' eggs')+' per day with full care.';
+          manage.textContent='Manage animal care';
+          manage.onclick=()=>{dialog.close();inspect(p.id);};
+          el.dataset.pen=p.id;
+          el.prepend(img,name);el.append(summary,manage);
+          $('production-sites').append(el);
+          continue;
+        }
         const choice = document.createElement("select");
         choice.setAttribute("aria-label", `Work at ${name.textContent}`);
         for (const [id, d] of recipes) choice.add(new Option(d.name, id));
