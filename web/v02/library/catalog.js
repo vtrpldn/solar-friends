@@ -8,6 +8,8 @@ import { RESOURCE_IDS, resourceModel } from "./resource-models.js";
 import { openingStorage, openingAssembly } from "./opening-props.js";
 import { rigAnimal } from "./animal-motion.js";
 import { COMMUNITY } from "./community-defs.js";
+import { BRAZILIAN_FACILITIES } from "./brazilian-defs.js";
+import { createBrazilianFacility } from "./brazilian-models.js";
 import { createCommunity } from "./community.js";
 import { createPickup, createJimny } from "./vehicles.js";
 import { createTent } from "./camping.js";
@@ -917,6 +919,10 @@ for(const kind of ['stone','earth'])add(`natural-${kind}`,kind==='stone'?'Large 
  return g;
 });
 for (const [id, def] of Object.entries(COMMUNITY)) add(id,def.name,"Buildings",def.size,()=>createCommunity(id));
+for (const [id, def] of Object.entries(BRAZILIAN_FACILITIES)) {
+  add(id,def.name,"Buildings",def.size,()=>createBrazilianFacility(id));
+  ASSETS.at(-1).description=def.description;
+}
 add("covered-supply-rack","Covered supply rack","Props",[2,1],()=>openingStorage(false));
 add("tarp-covered-supplies","Tarp-covered supplies","Props",[1,1],()=>openingStorage(true));
 for(const id of RESOURCE_IDS)add(`resource-${id}`,`${id.replaceAll("_"," ")} · resource`,"Resource icons",[1,1],()=>resourceModel(id,createAsset));
@@ -1347,6 +1353,7 @@ function addStages(def, build, labels=['groundwork','assembly']){
 }
 for(const def of ASSETS.filter(a=>a.id==='road'||['Homes','Buildings'].includes(a.category)))
   addStages(def,stage=>def.id==='fishing-pier'?createFishingPier(stage):
+    BRAZILIAN_FACILITIES[def.id]?createBrazilianFacility(def.id,stage):
     COMMUNITY[def.id]?.leisure?createCommunity(def.id,stage):construction(def,stage));
 // Orchards of the native fruit tree of each drier biome. They are looks of the
 // one buildable orchard, not buildings of their own, so they have no
