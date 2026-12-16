@@ -11,8 +11,15 @@ const {beds}=ensureCultivation(s,house);
 function plants(action,work){
   s.operations=[{site:house.id,work,farm:{bed:0,action,work:100}}];
   const model=createCultivationModel(house,s), poses=new Set(), pose=new THREE.Matrix4();
+  let lenses=0;
   model.traverse(node=>{
-    if(node.material?.isMeshStandardMaterial && !node.material.transparent)
+    // Only the lamp glass gets its own emissive material. Its arm and shade
+    // still need the same matte finish as the rest of the greenhouse.
+    if(node.material?.userData.fixtureLamp){
+      lenses++;
+      assert(node.material.userData.windowPane && node.userData.ownedMaterial,
+        'greenhouse lamp can be switched independently');
+    }else if(node.material?.isMeshStandardMaterial && !node.material.transparent)
       assert.match(node.material.customProgramCacheKey(),/village-matte/,'farm shares village shading');
     if(node.userData.crops)node.levels[0].object.traverse(part=>{
       if(!part.isInstancedMesh)return;
@@ -22,6 +29,7 @@ function plants(action,work){
       }
     });
   });
+  assert.equal(lenses,1,'one working entrance lamp on the live greenhouse');
   disposeModel(model);
   return poses;
 }
