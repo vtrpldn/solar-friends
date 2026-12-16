@@ -26,6 +26,7 @@ export const POWER_LOAD = {
   greenhouse: .02, square: .025, warehouse: .02,
   coop: .01, streetlight: .015, home: .02,
   'reading-room': .015, 'community-hall': .025,
+  'domino-pavilion': .01, 'music-gazebo': .01, 'dance-courtyard': .02, 'painting-garden': .01,
 };
 export const PORCH_KW = .005;
 function lightingDemand(s, node) {

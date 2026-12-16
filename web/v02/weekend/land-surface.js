@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {useGroundLights} from './ground-lights.js';
 import {MAP_HALF} from './map-size.js';
 import {CLOUD_GLSL, useVillageClouds} from './painted-village.js';
 
@@ -188,6 +189,7 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    vec3 slopeLand=dFdx(hollow)*across+dFdy(hollow)*along;
    normal=normalize(normal-slopeLand*sign(areaLand)/max(abs(areaLand),.000001));`).replace('#include <aomap_fragment>',`#include <aomap_fragment>
    reflectedLight.directDiffuse*=cloudLight(landPosition.xz);`);
+  useGroundLights(shader);
  };
  return material;
 }

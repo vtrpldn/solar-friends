@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {box, beam, cylinder, ball} from '../workshop/models.js';
+import {fixtureLamp} from './fixture-lamps.js';
+import {box, beam, cylinder, ball, windowPane} from '../workshop/models.js';
 import {gableRoof} from './roof-forms.js';
 
 // A small shared set of pigments for the painted timber, bunting and flowers.
@@ -73,6 +74,8 @@ function musicGazebo(g,stage) {
     beam(g,octagon(i,2.89,2.81),[0,3.99,0],.09,'timberLight');
   }
   if(stage===1)return;
+  // A pendant hangs from the front tie beam above the musicians.
+  fixtureLamp(g,0,2.8,2.67,-.46);
   const roof=group(g,'functional-roof');
   function tier(bottom,top,h,y,colour) {
     tint(cylinder(roof,top,bottom,h,'teal',0,y+h/2,0,8),colour).rotation.y=Math.PI/8;
@@ -175,6 +178,7 @@ function dominoPavilion(g,stage) {
   for(const side of sides)for(const j of [-1,0,1])
     cylinder(sign,.048,.048,.012,'hair',side*.25+j*.129,j*.129,.076,8).rotation.x=Math.PI/2;
 
+  fixtureLamp(g,0,2.69,2.56,-.55,'tile');
   const game=group(g,'domino-table',0,0,2);
   box(game,1.15,.08,.85,'timberLight',0,.722,0);
   tint(box(game,1.062,.008,.78,'teal',0,.766,0),'jade');
@@ -231,6 +235,9 @@ function easel(g,side,stage){
   beam(stand,[0,.03,-.805],[0,1.635,-.102],.072);
   box(stand,1,.068,.185,'timber',0,.907,-.019);
   if(stage===1)return;
+  // Small task lights on the easel uprights point down at the paint.
+  cylinder(stand,.026,.026,.48,'teal',0,1.94,-.095,7);
+  fixtureLamp(stand,0,2.16,-.095,.33,'teal',.72);
   const canvas=group(stand,'canvas',0,1.30,0);
   box(canvas,.94,.718,.058,'plaster',0,0,-.029);
   tint(box(canvas,.87,.655,.004,'plaster',0,0,.002),side<0?'mint':'cream');
@@ -334,7 +341,9 @@ function danceCourtyard(g,stage) {
     if(stage===2){
       for(const y of [.34,3.73])tint(cylinder(pole,.091,.091,.12,'teal',0,y,0,8),'jade');
       // Faceted paper lanterns, capped with a narrow bamboo hoop.
-      tint(cylinder(pole,.23,.084,.296,'plaster',0,3.942,0,6),'marigold');
+      const paper=windowPane(tint(cylinder(pole,.23,.084,.296,'plaster',0,3.942,0,6),'marigold'));
+      paper.material.userData.fixtureLamp=true;
+      paper.material.userData.paperLantern=true;
       tint(cylinder(pole,.084,.23,.21,'plaster',0,4.195,0,6),'rose');
       cylinder(pole,.102,.102,.043,'timber',0,4.32,0,6);
     }

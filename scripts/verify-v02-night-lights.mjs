@@ -5,7 +5,10 @@ import {sunlightAt} from '../web/v02/weekend/sunlight.js';
 import {infrastructureStep, POWER_LOAD, PORCH_KW, switchBuilding} from '../web/v02/weekend/infrastructure.js';
 import {autoConnectUtilities} from '../web/v02/weekend/auto-utilities.js';
 import {createAsset,compactModel,disposeModel} from '../web/v02/library/catalog.js';
-import {prepareHouseLighting} from '../web/v02/weekend/house-lighting.js';
+import * as THREE from 'three';
+import {MAP_HALF} from '../web/v02/weekend/map-size.js';
+import {lampGlints,updateGroundLights,useGroundLights} from '../web/v02/weekend/ground-lights.js';
+import {prepareHouseLighting,updateHouseLighting} from '../web/v02/weekend/house-lighting.js';
 
 const kinds=new Set();
 for(const [key,def] of Object.entries(PROJECTS)){
@@ -16,7 +19,9 @@ for(const [key,def] of Object.entries(PROJECTS)){
   kinds.add(def.kind);
   disposeModel(root);
 }
-assert(kinds.has('community-hall') && kinds.has('reading-room'));
+for(const kind of ['reading-room','community-hall','dance-courtyard','domino-pavilion','music-gazebo','painting-garden']){
+  assert(kinds.has(kind),kind+' is connected to the power network');
+}
 
 const {s,sites:[home]}=village({buildings:['house','streetlight','community-hall','reading-room']});
 const sys=autoConnectUtilities(s,PROJECTS);
@@ -52,3 +57,52 @@ hour(23);
 assert.equal(sys.nodes[home.id].demand,0);
 assert.equal(sys.nodes[home.id].power,0);
 console.log('PASS nighttime fixtures, twilight, community power, outages and sleeping households');
+
+// The light map must survive camera changes and twilight without another
+// upload. Rotation, moving the lamp, or losing power should remove old spill.
+const shader={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader,
+  fragmentShader:THREE.ShaderLib.standard.fragmentShader};
+useGroundLights(shader);
+const {spillMap,darkness}=shader.uniforms;
+const source=(asset,x,z)=>{
+  const root=compactModel(createAsset(asset));
+  root.position.set(x,0,z);
+  const houseLighting=prepareHouseLighting(root);
+  updateHouseLighting(houseLighting,1);
+  return {root,houseLighting};
+};
+const house=source('house',0,0),street=source('streetlight',18,0);
+const fixtures=new Map([[1,house],[2,street]]);
+updateGroundLights(fixtures,1);
+const texture=spillMap.value;
+const sample=(x,z)=>{
+  const {width,data}=texture.image;
+  const at=coord=>Math.floor((coord+MAP_HALF)*width/(2*MAP_HALF));
+  return data[at(x)+at(z)*width];
+};
+assert(sample(18,0)>150);
+assert.equal(lampGlints.geometry.drawRange.count,2);
+const revision=texture.version;
+updateGroundLights(fixtures,.4);
+assert.equal(texture.version,revision);
+assert.equal(darkness.value,.4);
+street.root.position.x=-22;
+street.root.rotation.y=Math.PI;
+updateGroundLights(fixtures,1);
+assert.equal(sample(18,0),0);
+assert(sample(-22.55,0)>sample(-21,0));
+updateHouseLighting(house.houseLighting,1,true);
+updateGroundLights(fixtures,1);
+for(const pane of house.houseLighting.panes){
+  assert.equal(pane.material.emissiveIntensity>0,pane.porch);
+}
+updateHouseLighting(house.houseLighting,0);
+updateGroundLights(fixtures,1);
+assert.equal(lampGlints.geometry.drawRange.count,1);
+assert(sample(-22.55,0)>150);
+updateHouseLighting(street.houseLighting,0);
+updateGroundLights(fixtures,1);
+assert.equal(darkness.value,0);
+assert.equal(lampGlints.visible,false);
+for(const {root} of fixtures.values())disposeModel(root);
+console.log('PASS stable ground projection, relocation, porch-only mode and local switch isolation');

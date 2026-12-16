@@ -21,6 +21,8 @@ export function sunlightAt(time, cloud = 0) {
     z: 28,
     daylight,
     lamps: lampLevel(height),
+    // The same directional light rises again as a soft moon key at night.
+    moon: Math.max(0, -Math.sin(angle)),
     warmth: (1 - Math.min(1, height * 2)) * (1 - cloud),
     direct: daylight * (2.1 + height * 1.3) * (1 - cloud * 0.88),
     ambient: 0.65 + daylight * (0.8 + cloud * 0.35),

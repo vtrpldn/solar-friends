@@ -12,6 +12,9 @@ export function functionalRoof(g,w,d,eave=2.85,rise=1.45) {
 function window(g,x,z,rotation=0,shutters='teal') {
   const f=new THREE.Group();f.position.set(x,1.65,z);f.rotation.y=rotation;g.add(f);
   box(f,1.1,1.05,.12,'timber');windowPane(box(f,.96,.91,.14,'glass',0,0,.035));
+  // Narrow wooden dividers silhouette against the lit glass.
+  box(f,.042,.91,.04,'timber',0,0,.116);
+  box(f,.96,.042,.04,'timber',0,.16,.116);
   for(const side of [-1,1]) {
     box(f,.34,.98,.07,shutters,side*.72,0,.08);
     for(let n=0;n<5;n++)box(f,.31,.035,.08,'timberLight',side*.72,-.36+n*.18,.1);

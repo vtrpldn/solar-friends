@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {elevationAt} from './elevation.js';
 import {roadSwatch} from './road-finishes.js';
+import {useGroundLights} from './ground-lights.js';
 import {landWet} from './land-surface.js';
 
 // A completed road faces its neighbours regardless of the placement rotation.
@@ -22,6 +23,7 @@ export function roadConnections(projects, work) {
 
 const earth = new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
 earth.onBeforeCompile = shader=>{
+  useGroundLights(shader);
   shader.uniforms.roadWet=landWet;
   shader.fragmentShader='uniform float roadWet;\n'+shader.fragmentShader.replace(
     '#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.),vec3(.56,.49,.43),roadWet);');

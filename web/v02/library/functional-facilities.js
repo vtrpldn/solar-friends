@@ -144,6 +144,8 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
         if(id==='kitchen'&&z>0)continue;
         box(g,.08,1.05,1.3,'timber',side*(w/2+.02),1.65,z);
         windowPane(box(g,.1,.9,1.15,'glass',side*(w/2+.035),1.65,z));
+        box(g,.04,.9,.045,'timber',side*(w/2+.10),1.65,z);
+        box(g,.04,.045,1.15,'timber',side*(w/2+.10),1.81,z);
         for(const dz of [-.82,.82])box(g,.12,.95,.3,'teal',side*(w/2+.06),1.65,z+dz);
       }
     }

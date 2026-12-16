@@ -15,10 +15,10 @@ export const DREAM_LIGHTS = {
 };
 
 const midnight = {
-  hour: 24, sun: '#8494e3', sky: '#8899de', ground: '#344767',
-  fog: '#43567b', direct: .28, ambient: .85, shadow: .42, bloom: .54, lamps: 1, paint: 1.2,
+  hour: 24, sun: '#94aaff', sky: '#92a4ee', ground: '#495981',
+  fog: '#43567b', direct: .42, ambient: 1.02, shadow: .34, bloom: .35, lamps: 1, paint: 1.2,
 };
-const cycle = [{...midnight, hour: 0}, DREAM_LIGHTS.dawn, DREAM_LIGHTS.opal, DREAM_LIGHTS.blue, midnight];
+const cycle = [{...midnight, hour: 0}, {...midnight, hour: 4.75}, DREAM_LIGHTS.dawn, DREAM_LIGHTS.opal, DREAM_LIGHTS.blue, midnight];
 
 export function lightingAt(time) {
   const sun = sunlightAt(time);

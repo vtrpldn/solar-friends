@@ -15,6 +15,7 @@ import { brl } from "./money.js";
 import {query} from './url-flags.js';
 import { DREAM_LIGHTS, lightingAt } from "./dream-lighting.js";
 import {ART_STYLES, createPaintedView, paintVillageModel, villageClouds} from "./painted-village.js";
+import {updateGroundLights,lampGlints} from './ground-lights.js';
 import {createGroundWear} from './ground-wear.js';
 import {orchardPlanting} from './biological-production.js';
 import {landWet} from './land-surface.js';
@@ -357,7 +358,7 @@ function updateSunlight(time, dt) {
   const color = (target, key) => target.set(first[key]).lerp(lightingColor.set(last[key]), blend);
 
   if (fixedLighting) sun.position.fromArray(fixedLighting.angle);
-  else sun.position.set(solar.x, solar.y, solar.z);
+  else sun.position.set(solar.x, solar.y + 52*solar.moon, solar.z);
   sun.position.add(sun.target.position);
   color(sun.color, "sun");
   sun.color.lerp(overcastColor, cloudCover * .65);
@@ -696,21 +697,24 @@ const actors = s.people.map((r) => {
   return root;
 });
 const visitors = createVisitors(scene, { world });
-const utilityLights = [];
+const utilityLights = [], emitters = new Map();
+scene.add(lampGlints);
 // Connection diagrams belong to the Water and Power lenses, not the world.
 function updateUtilityLighting() {
   const sys = s.infrastructure;
   if (!sys) return;
   const night = atmosphere.lamps;
-  for (const [id, entry] of buildings) {
-    if (entry.houseLighting)
-      updateHouseLighting(
-        entry.houseLighting,
-        dreamPreview ? night :
-          night * (sys.nodes[id]?.enabled ? sys.nodes[id]?.power || 0 : 0),
-      );
+  for (const [id, {houseLighting,root}] of emitters) {
+    const node=sys.nodes[id];
+    const powered=root.visible && (dreamPreview || (node?.enabled && node.power));
+    updateHouseLighting(houseLighting,powered ? night : 0,
+      !dreamPreview && node?.kind==='home' && node.demand===PORCH_KW);
   }
-  const lit = night > 0 ? selectBuildingLights(sys.nodes, buildings, controls.target, world) : [];
+  updateGroundLights(emitters,night);
+  // Fade the point contribution near the ninth emitter so crossing the
+  // boundary never pops an entire wall from dark to bright.
+  const lit=night ? selectBuildingLights(sys.nodes,emitters,controls.target,world,9,dreamPreview) : [];
+  const boundary=lit[8] && emitters.get(lit[8].id).houseLighting.distance;
   for (let index = 0; index < 8; index++) {
     let light = utilityLights[index];
     if (!light) {
@@ -723,13 +727,11 @@ function updateUtilityLighting() {
       light.intensity = 0;
       continue;
     }
-    const {root, houseLighting} = buildings.get(n.id);
-    const hasWindows = houseLighting.spill && !houseLighting.lamp;
-    light.distance = hasWindows ? 5 : 10;
-    if (houseLighting.spill) light.position.copy(houseLighting.spill);
-    else light.position.set(0, 1.6, 0);
-    root.localToWorld(light.position);
-    light.intensity = night * n.power * (hasWindows ? 3.5 : 12);
+    const {houseLighting:source}=emitters.get(n.id);
+    light.position.copy(source.worldPosition);
+    light.distance=source.lamp || source.lanterns ? 8 : 5;
+    const fade=boundary==null ? 1 : THREE.MathUtils.smoothstep(boundary-source.distance,0,4);
+    light.intensity=night*fade*(source.lanterns ? 13 : source.lamp ? 7.5 : source.fixture ? 5 : source.porch ? 2.8 : 1.4);
   }
 }
 const buildings = new Map();
@@ -809,6 +811,7 @@ function firstMealTable(){
 let lastBuildingTime, lastBuildingState;
 function syncBuildings() {
   lastBuildingTime=s.time;
+  emitters.clear();
   lastBuildingState=s;
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
   const connections = roadConnections(s.projects, PROJECTS.road.work);
@@ -897,10 +900,11 @@ function syncBuildings() {
         wheel: id === "hydro" && root.getObjectByName("waterwheel"),
         groundKey,
       };
-      if (fraction >= 1)
+      if (fraction >= 1 && !def.natural)
         entry.houseLighting = prepareHouseLighting(root);
       buildings.set(p.id, entry);
     }
+    if(entry.houseLighting?.panes.length)emitters.set(p.id,entry);
     if(entry.animals.length)entry.pen=p;
     entry.root.position.copy(
       world(p.x + (footprint(p)[0] - 1) / 2, p.z + (footprint(p)[1] - 1) / 2),
@@ -2948,6 +2952,9 @@ $("supplies").onclick = (event) => {
 $("purchase").onchange = () => {
   refreshUI();
 };
+// A paused lighting study may only draw the HUD once, so all shortcut
+// targets must exist before the first render.
+const lenses = installLenses({state:()=>s,camera,world,focus,inspect:id=>{setPanel(null);selected=id;renderUI();}});
 renderUI();
 // The land takes the keys from the first press; panels take focus when opened.
 $("world").focus({preventScroll: true});
@@ -3146,11 +3153,11 @@ function frame(now) {
     lastSave = now;
   }
   updateSkyAndShadows(now, dt, visual);
-  updateUtilityLighting();
   lenses.update(now);
   accessPreview.visible=!!placing&&(ghost.visible||!!wireframe?.visible);
   const rendered = !paused || s.rain || cameraChanged || now < renderUntil || renderOwed || livedPreview;
   if (rendered) {
+    updateUtilityLighting();
     plants?.frame(camera);
     renderPaintedView(scene, camera, atmosphere);
     renderOwed = false;
@@ -3444,7 +3451,6 @@ function updateSkyAndShadows(now, dt, visual) {
 }
 $("selection").tabIndex = -1;
 $("selection").setAttribute('aria-labelledby', 'selected-name');
-const lenses = installLenses({state:()=>s,camera,world,focus,inspect:id=>{setPanel(null);selected=id;renderUI();}});
 addEventListener("pagehide", persist);
 requestAnimationFrame(frame);
 
