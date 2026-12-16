@@ -1,3 +1,4 @@
+import {tendedProjects} from './wild-land.js';
 import {FOOD_SERVINGS} from './food-storage.js';
 import {ITEMS} from './items.js';
 import {equipmentSummary} from './equipment.js';
@@ -19,10 +20,27 @@ const pendingOutput = (s,recipes,id) => (s.operations||[]).reduce((n,o) => n + (
   (o.haulRemaining||o.returnItems||o.harvestOutput||recipes[o.recipe]?.output||{})[id] || 0), 0);
 
 function fodderDemand(s,defs) {
-  return s.projects.reduce((n,p) => {
+  return tendedProjects(s,defs).reduce((n,p) => {
     const kind = defs[p.key]?.kind, care = ANIMAL_CARE[kind];
     return n + (care && p.work >= defs[p.key].work && (p.key !== 'goat-pasture-empty' || p.stocked) ? care.fodder : 0);
   }, 0);
+}
+
+// The catalog is shared by all sites. Group it once, after the startup
+// additions, so a village with many roads need not scan recipes per tile.
+const byCatalog=new WeakMap();
+function recipesFor(recipes,kind){
+  let groups=byCatalog.get(recipes);
+  if(!groups){
+    groups=new Map();
+    for(const pair of Object.entries(recipes)){
+      const key=pair[1].kind;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(pair);
+    }
+    byCatalog.set(recipes,groups);
+  }
+  return groups.get(kind);
 }
 
 // Lower is more urgent; null means residents have no reason to start it now.
@@ -53,10 +71,11 @@ export function autonomousWorkPlan(s,p,recipes,defs,api,batches=WORKING_BATCHES)
   if (!def || p.removal || p.felled || p.cultivation || p.work < def.work || SCHEDULED_ELSEWHERE.includes(def.kind)) return {};
   if (s.infrastructure?.nodes[p.id]?.enabled === false) return {reason:'Switched off.'};
   if (s.operations?.some(o => !o.done && o.site === p.id && !o.water)) return {reason:'A job is in progress.'};
-  const candidates = Object.entries(recipes).filter(([,r]) => r.kind === def.kind)
+  const options=recipesFor(recipes,def.kind);
+  if(!options?.some(([,r])=>!r.installation))return {};
+  const candidates = options
     .map(([id,r]) => ({id,r,need:workNeed(s,r,recipes,defs,api.count,batches)})).filter(c => c.need !== null)
     .sort((a,b) => a.need - b.need || a.id.localeCompare(b.id));
-  if (!Object.values(recipes).some(r => r.kind === def.kind && !r.installation)) return {};
   let reason = 'The village has a working stock of everything made here.';
   if (candidates.length && api.walk && api.walk(s,p) > MAX_WALK) return {reason:'Too far from the village stores for residents to start on their own. Order work here yourself.'};
   const queued = (s.operations||[]).reduce((n,o) => n + (o.done || o.water ? 0 :
@@ -73,14 +92,15 @@ export function autonomousWorkPlan(s,p,recipes,defs,api,batches=WORKING_BATCHES)
 
 export function startAutonomousWork(s,recipes,defs,api) {
   if (s.stage !== 'playing' || s.mode === 'sandbox') return;
-  for (const p of s.projects) {
+  const sites=tendedProjects(s,defs);
+  for (const p of sites) {
     const plan = autonomousWorkPlan(s,p,recipes,defs,api);
     if (plan.recipe) api.queue(s,p.id,plan.recipe);
   }
   // Nothing left to make and at least two residents at leisure: stock up further.
   if (s.operations?.some(o => !o.done && o.auto)) return;
   if (s.people.filter(r => r.action === 'relax' && !r.operation && r.energy >= 50).length < 2) return;
-  for (const p of s.projects) {
+  for (const p of sites) {
     const plan = autonomousWorkPlan(s,p,recipes,defs,api,SPARE_BATCHES);
     if (plan.recipe && !api.queue(s,p.id,plan.recipe)) return;
   }

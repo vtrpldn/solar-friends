@@ -108,10 +108,9 @@ export function aspirationStatus(s, r, catalog) {
   return {...wish, status: complete ? 'Built' : projects.length ? 'Taking shape' : 'Hoping for this', complete};
 }
 
-export function noticeAspiration(s, r, catalog) {
-  if (r.mind?.fulfilled === profileFor(r).aspiration.key) return;
-  const wish = aspirationStatus(s, r, catalog);
-  if (!wish.complete || r.mind?.fulfilled === wish.key) return;
+export function noticeAspiration(s, r, catalog, sites=s.projects) {
+  const wish = profileFor(r).aspiration;
+  if (r.mind?.fulfilled === wish.key || !sites.some(p=>p.key===wish.key && p.work>=catalog[p.key].work)) return;
   ensureMind(r).fulfilled = wish.key;
   remember(s, r, 'milestone', `${wish.label} is built. ${wish.reason}`);
 }

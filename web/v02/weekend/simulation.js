@@ -286,7 +286,7 @@ export function automaticSales(s) {
 // and set the rest aside for town while it is still worth something.
 export function sellFoodSurplus(s) {
   if(s.stage!=='playing'||s.mode==='sandbox'||!foodPolicy(s).automatic)return;
-  const kitchens=new Set(s.projects.filter(p=>KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&p.work>=PROJECTS[p.key].work&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false).map(p=>PROJECTS[p.key].kind));
+  const kitchens=new Set(tendedProjects(s,PROJECTS).filter(p=>KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&p.work>=PROJECTS[p.key].work&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false).map(p=>PROJECTS[p.key].kind));
   const cooking={};
   if(kitchens.size)for(const r of Object.values(PROCESSES)){
     if(!kitchens.has(r.kind)||!r.output.meals)continue;
@@ -442,12 +442,15 @@ export function resizeField(s,id,size){
   const oldSize=footprint(p),newSize=(p.rotation||0)%2?[size[1],size[0]]:size;
   const a=(p.rotation||0)*Math.PI/2,wx=newSize[0]-oldSize[0],wz=newSize[1]-oldSize[1];
   const dx=Math.round(Math.cos(a)*wx-Math.sin(a)*wz),dz=Math.round(Math.sin(a)*wx+Math.cos(a)*wz);
-  const find=g=>old.find(b=>b.x-dx===g.x&&b.z-dz===g.z&&b.w===g.w&&b.d===g.d);
-  if(old.some(b=>!layout.some(g=>find(g)===b)&&(!['unprepared','prepared','harvested'].includes(b.stage)||b.residueKg>=1||b.amendmentKg>=1)))return 'Clear crops and collect residues before shrinking occupied beds.';
-  const removedBeds=old.filter(b=>!layout.some(g=>find(g)===b));
+  const at=(b,x=0,z=0)=>[b.x-x,b.z-z,b.w,b.d].join(',');
+  const byPosition=new Map(old.map(b=>[at(b,dx,dz),b]));
+  const retained=layout.map(g=>byPosition.get(at(g)));
+  const kept=new Set(retained);
+  const removedBeds=old.filter(b=>!kept.has(b));
+  if(removedBeds.some(b=>(!['unprepared','prepared','harvested'].includes(b.stage)||b.residueKg>=1||b.amendmentKg>=1)))return 'Clear crops and collect residues before shrinking occupied beds.';
   s.operations=(s.operations||[]).filter(o=>o.site!==id||!o.done);
   p.fieldSize=[...size];delete p.cultivation;const farm=ensureCultivation(s,p);
-  farm.beds=farm.beds.map((b,i)=>({...find(b),...b,...(find(b)||{}),x:b.x,z:b.z,id:i}));
+  farm.beds=farm.beds.map((b,i)=>({...b,...retained[i],x:b.x,z:b.z,id:i}));
   for(const b of removedBeds){farm.beds[0].residueKg+=b.residueKg;farm.beds[0].amendmentKg+=b.amendmentKg;}
   invalidateNavigation(s);return '';
 }
@@ -1229,20 +1232,21 @@ export function blueprintPurchase(s, key, count = 1) {
   const budget=collectionBudget(s,items), transport=budget.cost, reserve=s.expansionReserve??0;
   return {items, cost, transport, error: cost > 0 && cost + transport + reserve > s.money ? `Not enough savings: the missing materials cost ${brl(cost)}, plus ${brl(transport)} for ${budget.truck?'supplier truck delivery':`${budget.trips} ${budget.trips===1?'trip':'trips'} to collect them`}${reserve?`, and ${brl(reserve)} is kept in reserve`:''}.` : ""};
 }
-function dispatchBlueprintPickup(s) {
-  if(!dispatchReady(s))return;
+function dispatchBlueprintPickup(s,sites) {
+  let pending=uncollectedProjects(s,null,sites);
+  if(!dispatchReady(s,false,pending))return;
   if(!s.deliveryOnly)for(const trip of activeTrips(s))if(trip.phase==='boarding'&&trip.shipments){
-    trip.shipments=blueprintManifest(uncollectedProjects(s,trip));trip.projects=trip.shipments.map(p=>p.project);
+    trip.shipments=blueprintManifest(uncollectedProjects(s,trip,sites));trip.projects=trip.shipments.map(p=>p.project);
+    pending=uncollectedProjects(s,null,sites);
   }
   // Whatever no boarding car will carry goes by truck when it exceeds one car load.
-  const pending=uncollectedProjects(s);
   if(pending.length&&projectFreight(s,pending).truck){
     if(orderDelivery(s,Object.keys(pending[0].pendingMaterials)[0],pending[0],MATERIALS,storedMaterials(s),storageCapacity(s))&&!s.deliveryOnly)
       say(s,`A supplier truck will deliver the materials for ${s.delivery.shipments.length===1?projectLabel(s.projects.find(p=>p.id===s.delivery.shipments[0].project),PROJECTS):`${s.delivery.shipments.length} projects`}. The order is too large for one car load.`);
     return;
   }
   if(activeTrips(s).length>=2)return;
-  const shipments=blueprintManifest(uncollectedProjects(s));if(!shipments.length)return;
+  const shipments=blueprintManifest(pending);if(!shipments.length)return;
   const first=s.projects.find(p=>p.id===shipments[0].project);
   if(supplyRun(s,Object.keys(shipments[0].items)[0],first)){
     const trip=s.secondTrip||s.trip;trip.shipments=shipments;trip.projects=shipments.map(p=>p.project);
@@ -2087,12 +2091,21 @@ export function walkSegmentClear(s, from, to) {
   const minX=Math.floor(Math.min(from.x,to.x)-1),maxX=Math.ceil(Math.max(from.x,to.x)+1);
   const minZ=Math.floor(Math.min(from.z,to.z)-1),maxZ=Math.ceil(Math.max(from.z,to.z)+1);
   const cached=activeNavigation?.state===s?activeNavigation:null;
-  const nearby=new Set();
-  for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++){
-    if(cached)for(const rect of cached.obstacles.get(`${x},${z}`)||[])nearby.add(rect);
+  // Only cell centres within half a tile plus the walker's radius can
+  // intersect this segment. Obstacles already occupy expanded grid bins.
+  const reach=.5+BODY_RADIUS+1e-9;
+  const left=Math.min(from.x,to.x),right=Math.max(from.x,to.x);
+  const top=Math.min(from.z,to.z),bottom=Math.max(from.z,to.z);
+  for(let x=Math.ceil(left-reach);x<=right+reach;x++)for(let z=Math.ceil(top-reach);z<=bottom+reach;z++){
     if(terrainBlocked(s,x,z,cached)&&segmentHitsSolid(from,to,{x,z,w:1,d:1}))return false;
   }
-  if(cached)return ![...nearby].some(rect=>segmentHitsSolid(from,to,rect));
+  if(cached){
+    for(let x=Math.floor(left);x<=right;x++)for(let z=Math.floor(top);z<=bottom;z++){
+      const bin=cached.obstacles.get(`${x},${z}`);
+      if(bin)for(const rect of bin)if(segmentHitsSolid(from,to,rect))return false;
+    }
+    return true;
+  }
   for(const p of s.projects){
     if(p.felled||p.key==='road'||(p.key==='bridge'&&p.work>=PROJECTS[p.key].work))continue;
     for(const rect of accessGeometry(p,PROJECTS[p.key],footprint(p)).solids){
@@ -2167,7 +2180,10 @@ function naturalPath(s, from, path) {
 // The grid finds a safe corridor; residents follow continuous shortcuts and bends.
 export function route(s,from,to,reachOnly=false){
   if(!fastNavigationStates.has(s))return routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly);
-  const previous=activeNavigation;activeNavigation=prepareNavigation(s);
+  const previous=activeNavigation;
+  // A tick already checked the map. Construction, felling and removal
+  // invalidate it immediately when they change the walkable geometry.
+  if(previous?.state!==s)activeNavigation=prepareNavigation(s);
   try{
     const cache=activeNavigation.routes,key=`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
     if(cache.has(key)){const result=cache.get(key);return result?.map(p=>({...p}))??null;}
@@ -2821,8 +2837,9 @@ function cropStep(s, ctx) {
 // Cooling, spoilage and a message for food lost.
 function foodStoreStep(s, ctx) {
   const {dt} = ctx;
-  coolStoredFood(s,dt);
-  shadeStoredFood(s,dt);
+  const nodes=nodeIndex(ctx.sys).live;
+  coolStoredFood(s,dt,nodes);
+  shadeStoredFood(s,dt,nodes);
   const spoiledBefore={...s.foodStorage?.spoiled};
   foodStorageStep(s,PROCESSES,MATERIALS);
   for(const [id,n] of Object.entries(s.foodStorage?.spoiled||{})){
@@ -2861,10 +2878,11 @@ function planningStep(s, ctx) {
 // Needs decay, aspirations, tiredness and bedtime for every resident.
 function residentNeedsStep(s, ctx) {
   const {dt} = ctx;
+  ctx.sites=tendedProjects(s,PROJECTS);
   for (const [i,r] of s.people.entries()) {
     if(atTownJob(r))continue;
     decayNeeds(s,r,i,dt);
-    noticeAspiration(s,r,PROJECTS);
+    noticeAspiration(s,r,PROJECTS,ctx.sites);
     // Being awake is tiring even when no construction is underway.
     if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*.035);
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;
@@ -2882,7 +2900,7 @@ function residentNeedsStep(s, ctx) {
 // Blueprint pickups, exports and town trips: boarding, driving, unloading.
 function tripStep(s, ctx) {
   const {dt} = ctx;
-  dispatchBlueprintPickup(s);
+  dispatchBlueprintPickup(s,ctx.sites);
   for(const trip of activeTrips(s))if(trip.phase==='boarding')loadExports(s,trip);
   if(activeTrips(s).length<2 && pendingExports(s).some(o=>!o.holdForPickup) && dispatchReady(s,true) && s.time>=(s.trade?.dispatchAt||0)) supplyRun(s,pendingExports(s)[0].material,null,true);
   for (const trip of activeTrips(s)) {
@@ -2994,8 +3012,8 @@ function residentsStep(s, ctx) {
     },
   };
   // Residents can finish orders during this pass. Skip absent categories and recheck live orders before assigning them.
-  const removalsPending = s.projects.some(p => p.removal);
-  const constructionPending = removalsPending || s.projects.some(p => p.work < PROJECTS[p.key].work);
+  const removalsPending = ctx.sites.some(p => p.removal);
+  const constructionPending = removalsPending || ctx.sites.some(p => p.work < PROJECTS[p.key].work);
   const operationsPending = s.operations?.some(o => !o.done);
   const animalCarePending = s.upkeep?.jobs.some(job => job.care && !job.done);
   const farmJobsPending = operationsPending && s.operations.some(op => !op.done && !op.waitingSeeds && op.phase !== 'growing' && isFarmWork(s,op));
@@ -3027,7 +3045,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       if(r.stockRun&&!r.stockRun.picked&&(r.action==='town'||r.outsideWork||r.sleepUntil||r.energy<25||pending.offDuty))delete r.stockRun;
       if (r.action === "town") continue;
       if(atTownJob(r)){outsideWorkStep(s,r,dt,go,say);continue;}
-      const canDrink=r.needs.hydration<10&&Object.values(s.infrastructure.nodes).some(n=>{
+      const canDrink=r.needs.hydration<10&&nodeIndex(s.infrastructure).live.some(n=>{
         if(!n.enabled||n.water[0]<.5||['coop','goat_pasture'].includes(n.kind))return false;
         const spot=utilitySpot(s,n,r);return spot&&route(s,r,spot);
       });
