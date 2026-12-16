@@ -27,7 +27,7 @@ export const visitorsAt=(s,p)=>s.people.filter(r=>leisureVisit(r)?.site===p.id);
 export const capacity=p=>FUNCTIONAL_PROGRAM[p.key].capacity.players;
 export const invited=(s,p)=>p?.inviteUntil>s.time;
 export function leisureClosed(s,p){
-  if(!p||p.removal||!s.infrastructure?.nodes[p.id]?.enabled)return 'The venue is unavailable.';
+  if(!COMMUNITY[p?.key]?.leisure||p.removal||!s.infrastructure?.nodes[p.id]?.enabled)return 'The venue is unavailable.';
   if(s.rain&&!COMMUNITY[p.key].sheltered)return 'Waiting for the rain to stop.';
   return '';
 }

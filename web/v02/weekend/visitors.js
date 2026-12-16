@@ -29,7 +29,7 @@ export function createVisitors(scene, { world, finish = model => model }) {
         g.position.copy(world(v.x, v.z));
         const to = world(v.facing.x, v.facing.z);
         g.rotation.y = Math.atan2(to.x - g.position.x, to.z - g.position.z);
-        animateResident(g.rig, v.pose, time + v.look * 1.3, dt);
+        animateResident(g.rig, v.pose, v.pose==='dance'?time:time + v.look * 1.3, dt);
       }
       for (const [key, g] of pool) if (!seen.has(key)) {
         scene.remove(g);

@@ -101,7 +101,7 @@ export function rememberLeisure(s, a, b, memory) {
     r.friendships??={};
     r.friendships[other.id]=Math.min(100,(r.friendships[other.id]||0)+2);
     // An especially popular pastime shouldn't crowd out every other memory.
-    const text=memory+' · '+other.name;
+    const text=other.name+' and I '+memory;
     if(!r.mind?.memories.some(m=>m.text===text))remember(s,r,'personal',text,other);
   }
 }

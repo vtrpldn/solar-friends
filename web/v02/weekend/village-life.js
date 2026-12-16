@@ -29,9 +29,17 @@ export const FESTA_WOOD = 2, FESTA_GAP_DAYS = 14, FESTA_CORN = 4;
 export const HELPER_PACE = .7;
 // Left alone, goodwill settles here; each week it loses this share of what is above it.
 export const GOODWILL_REST = 30, GOODWILL_FADE = .08;
-const GATHERING_PLACES = ['square', 'fire-circle', 'community-hall'];
+const GATHERING_PLACES = ['square', 'fire-circle', 'community-hall', 'music-gazebo', 'dance-courtyard'];
+export const FESTA_PLACES_TEXT = 'Hold a festa at a finished gathering place, fire circle, community hall, music gazebo or forró courtyard.';
+export const FESTA_ACTIVITIES = {'music-gazebo':'drum','dance-courtyard':'dance'};
+
+export function eventSiteError(s,id){
+  const event=s.community?.events.find(e=>e.site===id && e.phase!=='done');
+  if(!event)return '';
+  return event.phase==='planned' ? 'Cancel the planned event in Neighbours first.' : 'Wait until the event here ends.';
+}
 const COURSE_PLACES = ['outdoor-classroom', 'community-hall'];
-const SHELTERED = ['community-hall'];
+const SHELTERED = ['community-hall','music-gazebo'];
 // Neighbours on a wet site work at this share of their dry pace.
 export const RAIN_PACE = .5;
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
@@ -89,7 +97,7 @@ export function planError(s, kind, {site, day, guests = 0, teacher} = {}, defs) 
   if (!rule || kind === 'roda') return 'Choose a kind of event.';
   if (s.stage !== 'playing') return 'Set up camp first.';
   const place = eventSites(s, kind, defs).find(p => p.id === site);
-  if (!place) return kind === 'mutirao' ? 'Choose a building that is still being built.' : kind === 'course' ? 'A course needs a finished outdoor classroom or community hall.' : 'A festa needs a finished gathering place, fire circle or community hall.';
+  if (!place) return kind === 'mutirao' ? 'Choose a building that is still being built.' : kind === 'course' ? 'A course needs a finished outdoor classroom or community hall.' : FESTA_PLACES_TEXT;
   if (!Number.isInteger(day) || !eventDays(s, kind, 12).includes(day)) return rule.weekend ? 'Choose a Saturday or Sunday that has not started.' : 'Choose a day that has not started.';
   if (c.events.some(e => e.phase !== 'done' && e.day === day && e.kind !== 'roda')) return 'Something is already planned for that day.';
   if (kind === 'mutirao') {
@@ -149,9 +157,11 @@ export function gatheringFor(s, r) {
   for (const e of running(s)) {
     if (e.kind === 'mutirao' || !e.centre) continue;
     if (e.kind === 'course' && e.teacher !== r.id) continue;
-    return {id: e.id, centre: e.centre,
+    const venue=e.kind==='festa' && s.projects.find(p=>p.id===e.site);
+    const performance=FESTA_ACTIVITIES[venue?.key];
+    return {id: e.id, centre: e.centre, venue:performance?venue:null,
       label: e.kind === 'course' ? `Teaching ${COURSES[r.id].toLowerCase()}` : e.kind === 'festa' ? `At the ${e.title || 'festa'}` : 'Sitting in the roda',
-      animation: e.kind === 'course' ? 'chat' : e.kind === 'roda' ? 'fire-sit' : 'chat'};
+      animation: performance ? 'dance' : e.kind === 'roda' ? 'fire-sit' : 'chat'};
   }
   return null;
 }
@@ -168,10 +178,11 @@ export function communityVisitors(s) {
   const visitors = [];
   for (const e of running(s)) {
     if (!e.centre || !e.here) continue;
+    const dance=e.kind==='festa' && FESTA_ACTIVITIES[s.projects.find(p=>p.id===e.site)?.key];
     for (let k = 0; k < e.here; k++) {
       const a = (k + .5) * Math.PI * 2 / e.here + e.id, ring = e.kind === 'course' ? Math.max(.9, e.centre.radius - 1.9) + (k % 2) * .45 : e.centre.radius + (k % 2) * .5; // a class sits under the roof
       visitors.push({key: `${e.id}:${k}`, look: (e.id * 7 + k) % 6, x: e.centre.x + Math.sin(a) * ring, z: e.centre.z + Math.cos(a) * ring,
-        facing: {x: e.centre.x, z: e.centre.z}, pose: e.kind === 'mutirao' ? (k % 3 ? 'work' : 'carry') : e.kind === 'course' ? 'listen' : 'chat'});
+        facing: {x: e.centre.x, z: e.centre.z}, pose: dance ? 'dance' : e.kind === 'mutirao' ? (k % 3 ? 'work' : 'carry') : e.kind === 'course' ? 'listen' : 'chat'});
     }
   }
   return visitors;

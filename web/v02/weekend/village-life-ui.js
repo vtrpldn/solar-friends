@@ -3,7 +3,7 @@ import {projectLabel} from './project-names.js';
 import {foodReserve} from './food-storage.js';
 import {
   ensureCommunity, planEvent, planError, cancelEvent, eventSites, eventDays, bookFavour, favourError, maxHelpers, maxGuests,
-  goodwillText, dayName, clock, mutiraoShare, HELPER_PACE, EVENT_KINDS, COURSES, COURSE_FEE, COURSE_FEE_NO_LUNCH, COURSE_SEATS, FESTA_WOOD,
+  FESTA_PLACES_TEXT, goodwillText, dayName, clock, mutiraoShare, HELPER_PACE, EVENT_KINDS, COURSES, COURSE_FEE, COURSE_FEE_NO_LUNCH, COURSE_SEATS, FESTA_WOOD,
 } from './village-life.js';
 
 // The Neighbours screen: what is coming up, what the village owes, and the
@@ -21,6 +21,13 @@ const dayText = (s, day) => {
 };
 const hours = kind => `${String(EVENT_KINDS[kind].from).padStart(2, '0')}:00–${Math.floor(EVENT_KINDS[kind].to)}:${EVENT_KINDS[kind].to % 1 ? '30' : '00'}`;
 const choices = new Map();
+export function openFestaPlanner(site,open,eventId){
+  choices.set('festa-site',site);
+  open('neighbours');
+  const target=document.querySelector(eventId?`[data-booking="${eventId}"]`:'[data-neighbour="festa-site"]');
+  target?.scrollIntoView({block:'center'});
+  target?.focus({preventScroll:true});
+}
 
 export function neighbourStats(s) {
   const c = ensureCommunity(s);
@@ -61,6 +68,8 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready =
   if (!planned.length) el('p', 'Nothing is planned.', coming);
   for (const e of planned) {
     const place = s.projects.find(p => p.id === e.site), row = el('p', undefined, coming);
+    row.dataset.booking=e.id;
+    row.tabIndex=-1;
     const who = e.kind === 'course' ? `${s.people.find(r => r.id === e.teacher)?.name} teaches ${COURSES[e.teacher].toLowerCase()}` : e.guests ? `${e.guests} neighbours` : 'friends only';
     el('strong', `${EVENT_KINDS[e.kind].name} · ${e.phase === 'running' ? 'happening now' : `${dayText(s, e.day)}, ${hours(e.kind)}`}`, row);
     row.append(` · ${place ? projectLabel(place, defs) : 'place removed'} · ${who}`);
@@ -103,8 +112,8 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready =
   }
 
   const festa = card('Hold a festa');
-  el('p', `An evening together, ${hours('festa')}, at a gathering place. Everyone who comes eats a portion from the stores; ${FESTA_WOOD} pieces of timber make the fire. In June it is a festa junina, and 4 kg of sweet corn makes it one to remember. Neighbours who are fed well think better of the village. If it rains, half of them stay home unless the festa is in the community hall.`, festa);
-  if (!siteOptions('festa').length) el('p', 'A festa needs a finished gathering place, fire circle or community hall.', festa, 'neighbour-blocked');
+  el('p', `An evening together, ${hours('festa')}, at a gathering place. Everyone who comes eats a portion from the stores. The bonfire uses ${FESTA_WOOD} pieces of timber. In June it is a festa junina, and 4 kg of sweet corn makes it one to remember. Neighbours who are fed well think better of the village. The gazebo and courtyard host dancing. In rain, the gazebo and community hall keep full attendance. Half the guests stay home at other venues.`, festa);
+  if (!siteOptions('festa').length) el('p', FESTA_PLACES_TEXT, festa, 'neighbour-blocked');
   else {
     const site = picker(festa, 'Place', 'festa-site', siteOptions('festa')), day = picker(festa, 'Day', 'festa-day', dayOptions('festa'));
     const count = picker(festa, 'Neighbours invited', 'festa-guests', Array.from({length: maxGuests(s) + 1}, (_, i) => [i, i ? String(i) : 'Friends only']));

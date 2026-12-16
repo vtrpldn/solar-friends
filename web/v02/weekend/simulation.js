@@ -28,7 +28,7 @@ import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceParts,
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
-import {communityStep, validCommunity} from "./village-life.js";
+import {communityStep, validCommunity, eventSiteError} from "./village-life.js";
 import {coolStoredFood} from './cold-storage.js';
 import {shadeStoredFood} from './camp-buildings.js';
 import {refreshSandboxFood,foodChange,takeFoodLots,freshLots,foodStorageStep,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
@@ -1955,6 +1955,8 @@ export function moveProject(s, id, x, z, rotation = undefined) {
   if(s.projects.find(p=>p.id===id)?.natural)return 'Natural resources cannot be moved.';
   const p = s.projects.find((p) => p.id === id);
   if (!p || p.removal || s.stage !== "playing") return "Cannot move that now.";
+  const booking=eventSiteError(s,id);
+  if(booking)return booking;
   if(p.cultivation)return 'Cultivated soil stays on its land. Designate a new field instead.';
   if(PROJECTS[p.key].fixedSite)return 'The car shelter stands where the cars park and cannot be moved.';
   if (
@@ -1983,6 +1985,8 @@ export function cancelProjectError(s, id) {
   const p = s.projects.find(p => p.id === id);
   if (!p || PROJECTS[p.key].natural || s.stage !== 'playing') return 'This project cannot be cancelled.';
   if (p.work > 0) return 'Construction has already started.';
+  const booking=eventSiteError(s,id);
+  if(booking)return booking;
   const contains = trip => trip.shipments?.some(part => part.project === id) || (trip.projects || [trip.project]).includes(id);
   if (activeTrips(s).some(trip => contains(trip) && trip.phase !== 'boarding') || (s.delivery && contains(s.delivery))) return 'Materials are on their way. Cancel after delivery.';
   return '';

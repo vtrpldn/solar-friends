@@ -78,6 +78,13 @@ export function chooseNeed(s,r,i,api) {
  const gathering=gatheringFor(s,r);
  // Only a pressing bodily need keeps a friend away: wanting dinner or a drink soon does not.
  if(gathering && r.energy>=25 && !r.outsideWork && !physical.some(k=>n[k]<25)){
+  // Performers use the same reachable, reserved positions as a casual
+  // visit. Friends without a stage position dance around the gathering.
+  const station=gathering.venue && reserveLeisure(s,r,gathering.venue,api.route);
+  if(station){
+    assign(s,r,'gather',station.target,{gathering:gathering.id,...station});
+    return;
+  }
   const spot=api.groundSpot(r,gathering.centre,i+2);
   if(spot){assign(s,r,'gather',spot,{gathering:gathering.id,label:gathering.label,animation:gathering.animation,facing:{x:gathering.centre.x,z:gathering.centre.z}});return;}
  }

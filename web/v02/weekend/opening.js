@@ -44,13 +44,13 @@ export function openingProgress(s, projects) {
     (d, p) =>
       p.key === "gathering" ||
       d.kind === "square" ||
-      d.kind === "community-hall",
+      ["community-hall", "music-gazebo", "dance-courtyard"].includes(d.kind),
   );
   const shelter = complete(
     (d) =>
       ["shed", "rain-shelter"].includes(d.kind) ||
       d.kind === "home" ||
-      ["reading-room", "community-hall", "outdoor-classroom"].includes(d.kind),
+      ["reading-room", "community-hall", "outdoor-classroom", "music-gazebo", "domino-pavilion"].includes(d.kind),
   );
   const supplies = complete(
     (d, p) =>
