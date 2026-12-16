@@ -29,7 +29,7 @@ import {hydrologyText} from './hydrology.js';
 import {forecast,weatherText,HOUR} from './weather.js';
 import {environmentInfo} from './environment-info.js';
 import {createDiagnostics,copyDiagnostics} from './diagnostics.js';
-import {ensureCultivation} from './cultivation.js';
+import {bedWorld,ensureCultivation} from './cultivation.js';
 import {cultivationSignature,createCultivationModel} from './cultivation-models.js';
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
@@ -46,7 +46,7 @@ import {installLenses} from './lenses.js';
 import {simulationSpeed, simulationFrame, catchUpFrame, createPace, resetPace, laggingSpeed, restoredView, wasteWarnings, operationalStatus, buildingBenefit} from './session-ui.js';
 import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
-import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentProject} from './project-ui.js';
+import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import { availableHomes, homeResidents, assignHome } from './simulation.js';
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
@@ -2605,7 +2605,9 @@ function renderResidents() {
       const place=site?projectLabel(site,PROJECTS):'receiving crates';
       status.textContent=job.picked?'Delivering '+materialText(job.id,job.n)+' to '+place:'Collecting '+materialText(job.id,job.n)+' from '+place;
     }
-    if(r.action==='service')status.textContent='Servicing village equipment';
+    const care=residentCareJob(s,r);
+    if(care)status.textContent=care.status||'Caring for animals';
+    else if(r.action==='service')status.textContent='Servicing village equipment';
     if (r.outsideWork) status.textContent = {
       outbound: 'Leaving for work in town',
       away: 'Working in town',
@@ -3264,10 +3266,9 @@ function animateResidents(dt, visual, arrivalTime) {
       seated = g.position.distanceTo(seat) < 0.15;
       g.rotation.y = table.rotation.y + (i < 3 ? Math.PI : 0);
     } else g.position.copy(target);
-    if (
-      ["build", "produce", "install", "wash"].includes(r.action) &&
-      !r.walk.length
-    ) {
+    const care=r.action==='service' && residentCareJob(s,r);
+    const batch=r.action==='produce' && s.operations.find(o=>o.id===r.operation);
+    if ((care || ["build", "produce", "install", "wash"].includes(r.action)) && !r.walk.length) {
       const site =
         r.action === "build"
           ? r.job
@@ -3275,19 +3276,22 @@ function animateResidents(dt, visual, arrivalTime) {
             ? r.washSite
             : r.action === "install"
               ? s.infrastructure.links.find((l) => l.id === r.linkJob)?.from
-              : s.operations.find((o) => o.id === r.operation)?.site;
+              : care ? care.target : batch?.site;
       const p = s.projects.find((p) => p.id === site);
       if (p && !r.handling) {
-        const face=p.key==='fishing-pier' && r.action==='produce'?0:Math.atan2(p.x+0.5-r.x,p.z+0.5-r.z);
+        // Turn toward the actual row, including on rotated and very long fields.
+        const bed=batch?.farm && p.cultivation?.beds[batch.farm.bed];
+        const pen=care || ANIMAL_RATIONS[PROJECTS[p.key].kind];
+        const point=bed ? bedWorld(p,bed,footprint(p)) : pen ?
+          {x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2} : {x:p.x+.5,z:p.z+.5};
+        const face=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
         g.rotation.y+=Math.atan2(Math.sin(face-g.rotation.y),Math.cos(face-g.rotation.y))*(1-Math.exp(-dt*10));
       }
     }
     const serviceId =
       r.action === "wash"
         ? r.washSite
-        : r.action === "produce"
-          ? s.operations.find((o) => o.id === r.operation)?.site
-          : null;
+        : batch?.site;
     const service = serviceId!=null && s.projects.find((p) => p.id === serviceId);
     const anchor =
       service &&
@@ -3322,10 +3326,8 @@ function animateResidents(dt, visual, arrivalTime) {
     g.userData.serviceOffset ??= new THREE.Vector3();
     g.userData.serviceOffset.lerp(offset, paused ? 0 : 1 - Math.exp(-dt * 5));
     if (!seated) g.position.add(g.userData.serviceOffset);
-    const production =
-      r.action === "produce" &&
-      PROCESSES[s.operations.find((o) => o.id === r.operation)?.recipe];
-    const tending =
+    const production = batch && PROCESSES[batch.recipe];
+    const tending = care || batch?.farm ||
       production && (production.gathering ||
       [
         "garden",
@@ -3349,7 +3351,7 @@ function animateResidents(dt, visual, arrivalTime) {
     }
     const handoff=r.handling;
     const motion = handoff ? (handoff.lifting?'pickup':'put-down') : r.walk.length
-      ? r.cargo || r.unpack?.phase === "carry"
+      ? r.cargo || (care?.partsPaid && !care.waterPaid) || r.unpack?.phase === "carry"
         ? "carry-walk"
         : "walk"
       : r.cargo ? "carry" : visit?.animation

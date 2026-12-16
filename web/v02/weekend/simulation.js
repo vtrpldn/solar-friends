@@ -711,8 +711,12 @@ function scheduleFarmWork(s) {
       else if (b.stage === 'failed') action = 'clear';
       else if (b.stage === 'unprepared' || b.stage === 'harvested') action = 'prepare';
       else if (b.stage === 'prepared') action = 'plant';
-      // Tired soil gets one dressing of mature compost while nothing else is due.
-      else if (b.fertility < .7 && !(b.amendmentKg > 0) && materialCount(s,'compost') >= farmJobSpec(b,'amend').input.compost) action = 'amend';
+      // Exponential decay leaves traces indefinitely. A bed can need compost
+      // again once at least three quarters of its last dose have broken down.
+      else if (b.stage==='growing' && b.fertility < .7 && materialCount(s,'compost')>0) {
+        const dose=farmJobSpec(b,'amend').input.compost;
+        if(b.amendmentKg<=dose*.25 && materialCount(s,'compost')>=dose)action='amend';
+      }
       if (action) bedJobs.push({site:p.id, autoBuy:farmAutoBuy(s,p), bed:b, action});
     }
   }

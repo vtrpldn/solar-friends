@@ -70,8 +70,14 @@ export function productionActivity(state, project, processes) {
     detail: `${recipe.name} · ${phase} · ${Math.round(progress * 100)}% work complete · ${workers.length ? workers.map(r => r.name).join(', ') : 'Waiting for a resident'}`};
 }
 
+export function residentCareJob(state,r){
+  if(r.needTask || r.tentPhase || (r.action!=='service' && r.action!=='collect'))return null;
+  return state.upkeep?.jobs.find(j=>j.care && !j.done && j.person===r.id);
+}
+
 export function residentProject(state, resident) {
   if (resident.needTask || resident.tentPhase || resident.action === 'rest') return null;
   const operation = (state.operations || []).find(op => op.id === resident.operation && !op.done);
-  return state.projects.find(p => p.id === (operation?.site ?? resident.job)) || null;
+  const site=operation?.site ?? resident.job ?? residentCareJob(state,resident)?.target;
+  return site!=null ? state.projects.find(p=>p.id===site) || null : null;
 }

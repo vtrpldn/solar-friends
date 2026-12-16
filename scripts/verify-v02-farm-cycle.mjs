@@ -3,6 +3,8 @@ import {village, advanceUntil, DAY} from './fixtures.mjs';
 import {enableFastNavigation, PROJECTS, queueProduction, tick, save, restore, restoreWithReason, maintainWater} from '../web/v02/weekend/simulation.js';
 import {ensureAnimalCare} from '../web/v02/weekend/animal-care.js';
 import {ensureCultivation, daysToHarvest} from '../web/v02/weekend/cultivation.js';
+import {residentCareJob,residentProject,productionActivity} from '../web/v02/weekend/project-ui.js';
+import {queueAnimalCare} from '../web/v02/weekend/asset-upkeep.js';
 import {upcomingMilestones} from '../web/v02/weekend/time-skip-milestones.js';
 
 for (const [kind,recipe] of [['goat_pasture','clean_pasture'],['coop','clean_coop']]) {
@@ -66,5 +68,25 @@ for (const [kind,recipe] of [['goat_pasture','clean_pasture'],['coop','clean_coo
   const next=upcomingMilestones(s,200,{projects:PROJECTS}).find(e=>e.title.startsWith('Cassava'));
   assert(Math.abs(next.remaining/DAY-daysToHarvest(s,p,b))<1e-8);
   assert(next.remaining/DAY<=.4*270/.7+1e-8,'drought-adapted growth floor in forecasts');
+}
+{
+  const {s,sites:[p]}=village({buildings:['garden'],materials:{compost:12}});
+  const beds=ensureCultivation(s,p).beds;
+  for(const [i,b] of beds.entries())Object.assign(b,{stage:'growing',growth:.3,fertility:i===3?.9:.5,amendmentKg:[.05,1,2,0][i]});
+  tick(s,.1);
+  assert.deepEqual(s.operations.filter(o=>o.recipe==='farm_amend').map(o=>o.farm.bed),[0],
+    'depleted soil can receive another dressing despite traces of previous compost');
+  assert.equal(s.materials.compost,9);
+  const op=s.operations.find(o=>o.recipe==='farm_amend');
+  op.work=op.farm.work/2;
+  assert.equal(productionActivity(s,p,{farm_amend:{work:1,name:'Compost'}}).progress,.5);
+}
+{
+  const {s,sites:[p],sys}=village({buildings:['coop'],materials:{fodder:1}});
+  sys.nodes[p.id].water[0]=4;
+  assert.equal(queueAnimalCare(s,p,'coop'),'');
+  advanceUntil(s,()=>s.upkeep.jobs.some(j=>j.care&&j.partsPaid),{seconds:300});
+  const r=s.people.find(r=>residentCareJob(s,r)?.target===p.id);
+  assert.equal(residentProject(s,r),p,'feeding residents point to their own pen');
 }
 console.log('PASS manure collection, delivery, compost curing, pen water sources, harvest priority and estimates');
