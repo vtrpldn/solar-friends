@@ -11,24 +11,24 @@ import {upkeep} from './asset-upkeep.js';
 // Coordinates are offsets from the shared stores. The house fronts face
 // the common space. Leave two cells between independent foundations.
 export const ECOVILLAGES = [
-  {id:'ipe',fields:[0, 0, 0, 0, 0],angle:26,lanes:[-5, 5],rows:[0, 8],name:'Praça do Ipê',seed:3,biome:'mata-atlantica',
+  {id:'ipe',paving:'cobble',fields:[0, 0, 0, 0, 0],angle:26,lanes:[-5, 5],rows:[0, 8],name:'Praça do Ipê',seed:3,biome:'mata-atlantica',
    description:'Verandas face a lantern-lit square with a community hall and a picnic table.',
    sites:[['home-veranda',-9,-9],['home-gable',0,-10],['home-ochre',6,-6,3],
     ['community-hall',-12,1,1],['square',-4,2],['picnic-table',3,2],['streetlight',-3,-3],['streetlight',4,-2],['fire-circle',2,6]]},
-  {id:'sol',fields:[8, 4, 0, 12, 12],angle:-18,lanes:[-11, 3],rows:[0, 10],name:'Vila Girassol',seed:7,biome:'cerrado',
+  {id:'sol',paving:'flagstone',fields:[8, 4, 0, 12, 12],angle:-18,lanes:[-11, 3],rows:[0, 10],name:'Vila Girassol',seed:7,biome:'cerrado',
    description:'A long gallery of solar homes overlooks a volleyball court and an exercise garden.',
    sites:[['home-blue-gallery',-11,-9],['home-paired',-4,-9],['home-lane',5,-9],
     ['volleyball-court',-9,2],['exercise-garden',6,1],['garden-bench',3,4],['streetlight',-4,-2,1],['streetlight',5,-2]]},
-  {id:'livros',fields:[0, 5, 10, 4, 10],angle:14,lanes:[-6, 3],rows:[-1, 9],name:'Bosque das Letras',seed:12,biome:'mata-atlantica',
+  {id:'livros',paving:'brick',fields:[0, 5, 10, 4, 10],angle:14,lanes:[-6, 3],rows:[-1, 9],name:'Bosque das Letras',seed:12,biome:'mata-atlantica',
    description:'A woodland school with a reading room, open-air classes and cottages among fruit trees.',
    sites:[['home-cottage',-11,-8],['home-shared',5,2,3],['reading-room',-4,-10],['outdoor-classroom',5,-8,3],
     ['orchard',-11,2],['grove',-4,4],['garden-bench',2,-3],['hammock',-5,-2],['streetlight',1,2]]},
-  {id:'barro',fields:[6, 0, 6, 0, 6],angle:-30,lanes:[-5, 5],rows:[0, 9],name:'Pátio de Barro',seed:16,biome:'caatinga',
+  {id:'barro',paving:'brick',fields:[6, 0, 6, 0, 6],angle:-30,lanes:[-5, 5],rows:[0, 9],name:'Pátio de Barro',seed:16,biome:'caatinga',
    description:'An adobe courtyard with a makers’ workshop, cloth drying lines and a shaded communal table.',
    sites:[['adobe-veranda',-11,-9,1],['adobe-gable',-11,0,1],['home-courtyard',-2,-10],
     ['workshop',6,-7,3],['table-canopy',-4,2],['picnic-table',1,3],['clothesline',-4,-3],
     ['tool-rack',6,1],['fire-circle',-9,7],['streetlight',4,7]]},
-  {id:'pomar',fields:[0, 0, 0, 16, 16],angle:8,lanes:[-7, 3],rows:[0, 10],name:'Pomar da Serra',seed:11,biome:'cerrado',
+  {id:'pomar',paving:'flagstone',fields:[0, 0, 0, 16, 16],angle:8,lanes:[-7, 3],rows:[0, 10],name:'Pomar da Serra',seed:11,biome:'cerrado',
    description:'A farmhouse and longhouse between pequi orchards, coffee rows and banana groves.',
    sites:[['home-ranch',-11,-10],['home-longhouse',4,-8,1],
     ['orchard',-11,1],['coffee',-4,3],['grove',6,3],['orchard',-1,-9],
@@ -46,6 +46,8 @@ export function createEcovillage(v,mode='story'){
     const x=s.stock.x+dx,z=s.stock.z+dz;
     const p={id:s.nextId++,key,x,z,rotation,work:PROJECTS[key].work,delivered:requiredLoads(key)};
     const [w,d]=footprint(p);
+    // Pave the main walk through the commons. Leave the field lanes as earth.
+    if(key==='road' && dz===v.rows[0])p.roadFinish=v.paving;
     if(PROJECTS[key].natural)p.natural=true;
     else if(key!=='road'){
       const pad=foundationPad(x,z,w,d,s.elevationSeed,s.terrainPads);
