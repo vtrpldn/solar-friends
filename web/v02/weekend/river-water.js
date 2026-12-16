@@ -57,7 +57,11 @@ export function createWaterMaterial(rocks,seed){
    float edge=(1.-smoothstep(.012,.037,abs(margin-.915)))*(.22+eddy*.63)
              +(1.-smoothstep(.009,.028,abs(margin-.827)))*smoothstep(.34,.78,eddy)*.58;
    vec3 current=mix(water,riverFoam,clamp(foam*distant+edge,0.0,.55));
-   diffuseColor.rgb*=mix(current,riverDeep,seaMix);
+   // Sand shelves show through either side of the widening channel.
+   float shelf=smoothstep(.6,.98,bank+(eddy-.5)*.28);
+   vec3 mouth=mix(vec3(.019,.268,.319),vec3(.16,.53,.44),shelf);
+   mouth=mix(mouth,riverFoam,.11*streak*distant+.10*edge);
+   diffuseColor.rgb*=mix(current,mouth,seaMix);
   `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
    vec3 rippleNormal=vec3(sin(waterCoord.y*3.0-riverTime*1.1)*.014,0.0,
       cos(waterCoord.x*9.0+waterCoord.y*2.0-riverTime*.8)*.009);

@@ -125,8 +125,10 @@ const seaGLSL = `
   sea = mix(sea,vec3(.021,.312,.362),smoothstep(3.75,4.65,depth)*.68+smoothstep(4.,8.,depth)*.32);
   sea = mix(sea,vec3(.009,.156,.27),smoothstep(8.65,9.8,depth)*.55+smoothstep(8.,15.,depth)*.45);
   sea = mix(sea,vec3(.008,.079,.165),smoothstep(15.,27.,depth));
-  float mouth = (1.-smoothstep(-.85,1.4,shore.w - d*.22))*(1.-smoothstep(.1,8.,d));
-  sea = mix(sea,vec3(.0086,.133,.178),mouth);
+  float edge = shore.w - d*.22 + (ridge-.5)*1.3;
+  float mouth = (1.-smoothstep(-.85,1.4,edge))*(1.-smoothstep(.1,8.,d));
+  vec3 channel = mix(vec3(.019,.268,.319),vec3(.16,.53,.44),smoothstep(-2.5,-.1,edge));
+  sea = mix(sea,channel,mouth);
   sea *= .92+.17*ridge+.055*(chop-.5)*detail;
 
   // A scalloped strand of foam, a broken echo, and a second breaker rolling
