@@ -309,7 +309,7 @@ let cloudCover = dreamPreview ? 0 : Math.max(s.weather?.cloudCover ?? 0, s.rain 
 const overcastColor = new THREE.Color("#d6e3ef");
 const overcastFog = new THREE.Color("#aebcca");
 const lightingColor = new THREE.Color();
-const atmosphere = {artStyle: "paper", bloom: 0, paint: 1, lamps: 0, shadowTint: new THREE.Color()};
+const atmosphere = {artStyle: "miniature", bloom: 0, paint: 1, lamps: 0, shadowTint: new THREE.Color()};
 // About three millimetres of rain soaks the ground; it dries over half a day.
 let wetAt = s.time;
 landWet.value = !dreamPreview && s.rain ? 1 : 0;

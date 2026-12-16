@@ -20,7 +20,7 @@ try {
   const picker = page.getByRole('combobox',{name:'Art style',exact:true});
   const open = () => page.locator('.view-menu > summary').click();
   await open();
-  assert.equal(await picker.inputValue(),'paper');
+  assert.equal(await picker.inputValue(),'miniature');
   assert.deepEqual(await picker.locator('option').allTextContents(),
     ['Handmade miniature','Cordel woodcut','Gouache countryside',
      'Azulejo mural','Layered paper','16-bit postcard']);
@@ -29,8 +29,8 @@ try {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     return page.screenshot({clip:{x:260,y:180,width:420,height:280}});
   };
-  const frames = new Map([['paper',await sample()]]);
-  for (const key of ['cordel','gouache','azulejo','postcard','miniature']) {
+  const frames = new Map([['miniature',await sample()]]);
+  for (const key of ['cordel','gouache','azulejo','postcard','paper']) {
     await picker.selectOption(key);
     const frame = await sample();
     for (const [other, image] of frames)
@@ -39,11 +39,11 @@ try {
   }
   await page.reload();
   await open();
-  assert.equal(await picker.inputValue(),'miniature');
+  assert.equal(await picker.inputValue(),'paper');
   await page.evaluate(() => localStorage.setItem('solar-friends-art-style','obsolete'));
   await page.reload();
   await open();
-  assert.equal(await picker.inputValue(),'paper');
+  assert.equal(await picker.inputValue(),'miniature');
   // Keep the image position fixed and move a high-contrast edge through
   // the focal plane. A screen-space gradient would give identical results.
   const contrast = await page.evaluate(async () => {
@@ -68,6 +68,11 @@ try {
       gl.readPixels(47,48,2,1,gl.RGBA,gl.UNSIGNED_BYTE,row);
       return row[4]-row[0];
     });
+    // One solid surface should have no screen-space flecks, grain or vignette.
+    const flat = new Uint8Array(32*80*4);
+    gl.readPixels(56,8,32,80,gl.RGBA,gl.UNSIGNED_BYTE,flat);
+    const red = flat.filter((_,i)=>i%4===0);
+    if (Math.max(...red)-Math.min(...red)>1) throw Error('Miniature overlay on a flat surface');
     renderer.dispose();
     return samples;
   });

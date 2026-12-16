@@ -202,18 +202,14 @@ export function createPaintedView(renderer) {
         return mix(mix(noiseAt(i),noiseAt(i+vec2(1,0)),f.x),
                    mix(noiseAt(i+vec2(0,1)),noiseAt(i+vec2(1,1)),f.x),f.y);
       }
-      vec3 miniature(vec3 color, float occlusion, float grain) {
-        vec2 q=gl_FragCoord.xy;
-        float fleck = washAt(q*.36);
-        float clay = washAt(q*.054);
+      vec3 miniature(vec3 color, float occlusion) {
         float shade = smoothstep(.025,.45,occlusion*.24);
         vec3 warm = color*vec3(1.11,.97,.855);
         warm = mix(warm,vec3(.36,.198,.126),shade*.21);
         warm *= 1.-.34*shade;
         float light = smoothstep(.29,.94,dot(warm,vec3(.3,.57,.13)));
         warm += light*light*vec3(.085,.05,.021);
-        warm += (fleck-.5)*.065 + (clay-.5)*.051 + grain*.03;
-        return warm*(1.-.52*dot(paintUV-.5,paintUV-.5));
+        return warm;
       }
       vec3 countryside(vec3 color,float grain) {
         vec2 q = gl_FragCoord.xy;
@@ -336,7 +332,7 @@ export function createPaintedView(renderer) {
           // Orthographic depth is linear. Focus on the orbit target, with
           // a sharp zone that scales with zoom and fits a resident up close.
           float error = abs(centerDepth - focusDepth) * depthRange;
-          float sharp = max(1.6, viewHeight * .13);
+          float sharp = max(1.6, viewHeight * .25);
           float blur = smoothstep(sharp, sharp + viewHeight * .52, error);
           if (blur > .005 && centerDepth < .99999) {
             vec3 sum = painted;
@@ -344,7 +340,7 @@ export function createPaintedView(renderer) {
             for (int j=1;j<28;j++) {
               float angle=float(j)*2.39996;
               vec2 delta=vec2(cos(angle),sin(angle))*sqrt(float(j)/28.);
-              vec2 uv=paintUV+delta*pixel*(blur*4.);
+              vec2 uv=paintUV+delta*pixel*(blur*2.);
               // Reject samples on the sharp plane and beyond the map edge.
               float depth=texture2D(villageDepth,uv).r;
               float distanceFromFocus=abs(depth-focusDepth)*depthRange;
@@ -362,13 +358,17 @@ export function createPaintedView(renderer) {
         if (gouache && centerDepth < .99999) {
           gl_FragColor.rgb = gouacheTones(gl_FragColor.rgb);
         }
+        // Keep the miniature free of screen-space textures, including the shared print grain.
+        if (!studies && edition==1) {
+          gl_FragColor.rgb=miniature(gl_FragColor.rgb,occlusion);
+          return;
+        }
         float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
         if(studies){
           if(edition==0) gl_FragColor.rgb=azulejo(gl_FragColor.rgb,contour,grain-.5);
           else if(edition==1) gl_FragColor.rgb=cutPaper(gl_FragColor.rgb,grain-.5,centerDepth);
           else gl_FragColor.rgb=postcard(gl_FragColor.rgb,grid);
-        } else if (edition==1) gl_FragColor.rgb=miniature(gl_FragColor.rgb,occlusion,grain-.5);
-        else if (edition==2) gl_FragColor.rgb=countryside(gl_FragColor.rgb,grain-.5);
+        } else if (edition==2) gl_FragColor.rgb=countryside(gl_FragColor.rgb,grain-.5);
         else if (!gouache) {
           if (centerDepth < .99999) gl_FragColor.rgb = printVillage(gl_FragColor.rgb,contour,grain-.5);
           else gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.93,.868,.706),.80);
