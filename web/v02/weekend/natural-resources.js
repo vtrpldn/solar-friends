@@ -8,7 +8,7 @@ import {terrainNoise} from './terrain-noise.js';
 import {elevationAt} from './elevation.js';
 import {accessRoadAt} from './road-layout.js';
 import {CELL_MIN,CELL_MAX} from './map-size.js';
-import {TREE_SPECIES} from '../library/tree-species.js';
+import {TREE_SPECIES,FLOWERING_TREES} from '../library/tree-species.js';
 export {TREE_SPECIES};
 export function registerNaturalProjects(defs){
  for(const [asset,name] of Object.entries(TREE_SPECIES))defs[`wild-${asset}`]={name,asset,size:[1,1],kind:'wild-tree',materials:{},work:1,repeatable:true,natural:true,description:'Select this individual tree to mark it for cutting. A resident fells it and carries raw wood back to camp. It will not regrow automatically.'};
@@ -19,14 +19,21 @@ export function ensureNaturalLand(s,defs){
  const random=landRandom(s.landSeed^0x8e4b192),settings=settingsFor(s.landSeed);
  const {trees,flowering}=BIOMES[settings.biome];
  const species=trees.filter(id=>TREE_SPECIES[id]);
- // Flowering neighbours share small patches of ground. Keep this independent
- // of the layout generator so tree positions and resource counts stay put.
+ // A few trees flower in favourable pockets. Keep occasional pairs of the
+ // same species, but avoid a row of differently coloured crowns. The list
+ // starts with trees planted by the village, before the wild groves grow.
+ const blooms=s.projects.filter(p=>!p.felled&&FLOWERING_TREES[defs[p.key]?.asset]);
  function canopy(base,x,z){
-   const patch=terrainNoise(x/7,z/7,s.landSeed^0xcb6f1);
+   const patch=terrainNoise(x/9,z/9,s.landSeed^0xcb6f1);
    const sample=terrainNoise(x,z,s.landSeed^0x19d3a);
-   if(sample>.055+.44*patch*patch)return base;
-   const family=terrainNoise(x/5,z/5,s.landSeed^0xc476c);
-   return flowering[Math.min(flowering.length-1,Math.floor(family*flowering.length))];
+   if(sample>.014+.14*patch*patch)return base;
+   const family=terrainNoise(x/8,z/8,s.landSeed^0xc476c);
+   const kind=flowering[Math.min(flowering.length-1,Math.floor(family*flowering.length))];
+   for(const tree of blooms){
+     const distance2=(x-tree.x)**2+(z-tree.z)**2;
+     if(distance2<9 || (distance2<49 && defs[tree.key].asset!==kind))return base;
+   }
+   return kind;
  }
  const add=(key,x,z)=>{
    const [w,d]=defs[key].size;
@@ -43,7 +50,10 @@ export function ensureNaturalLand(s,defs){
      return !p.felled&&x<p.x+pw+gap&&x+w+gap>p.x&&z<p.z+pd+gap&&z+d+gap>p.z;
    }))return false;
    if(defs[key].kind==='wild-tree')key='wild-'+canopy(defs[key].asset,x,z);
-   s.projects.push({id:s.nextId++,key,x,z,work:defs[key].work,delivered:0,natural:true});return true;
+   const site={id:s.nextId++,key,x,z,work:defs[key].work,delivered:0,natural:true};
+   if(FLOWERING_TREES[defs[key].asset])blooms.push(site);
+   s.projects.push(site);
+   return true;
  };
  // Rank irregular candidate sites by habitat instead of drawing rings around camp.
  const hillHeight=landParameters(s.landSeed).hillHeight;

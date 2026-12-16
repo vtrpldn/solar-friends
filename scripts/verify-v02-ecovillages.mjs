@@ -6,6 +6,7 @@ import {save,restoreWithReason,enableFastNavigation,PROJECTS,footprint,route} fr
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
 import {accessGeometry} from '../web/v02/weekend/building-access.js';
 import {riverBankAt} from '../web/v02/weekend/river-layout.js';
+import {FLOWERING_TREES} from '../web/v02/library/tree-species.js';
 import {foodPortions} from '../web/v02/weekend/food-storage.js';
 
 const days=Number(process.argv.find(a=>a.startsWith('--days='))?.split('=')[1]||0);
@@ -19,6 +20,11 @@ for(const v of ECOVILLAGES){
     assert.equal(s.stage,'playing');
     assert.ok(s.people.every(r=>r.home));
     assert.equal(s.infrastructure.grid.enabled,false);
+    const flowering=s.projects.filter(p=>FLOWERING_TREES[PROJECTS[p.key].asset]);
+    assert.equal(flowering.length,2,v.name+' has two flowering landmarks');
+    const [a,b]=flowering;
+    assert(Math.hypot(a.x-b.x,a.z-b.z)>=12,v.name+' spreads them over separate walks');
+    assert(flowering.every(p=>PROJECTS[p.key].asset===v.flowering.species));
     if(mode==='sandbox')continue;
     assert.equal(s.emergencyFood,false);
     ensureNaturalLand(s,PROJECTS);

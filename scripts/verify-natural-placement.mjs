@@ -13,7 +13,14 @@ for(const biome of Object.keys(BIOMES))for(const resources of ['sparse','balance
  const trees=s.projects.filter(p=>PROJECTS[p.key].kind==='wild-tree');
  assert(trees.length>=40,'enough harvestable trees');
  const habitat=BIOMES[biome], species=new Set([...habitat.trees,...habitat.flowering]);
- assert(trees.some(p=>habitat.flowering.includes(p.key.slice(5))),biome+' has flowering trees');
+ const blooming=trees.filter(p=>habitat.flowering.includes(p.key.slice(5)));
+ assert(blooming.length,biome+' has flowering trees');
+ assert(blooming.length/trees.length<.1,biome+' keeps flowers a small part of the canopy');
+ for(const [i,p] of blooming.entries())for(const q of blooming.slice(i+1)){
+  const gap=Math.hypot(p.x-q.x,p.z-q.z);
+  assert(gap>=3,'bright crowns are not crowded together');
+  assert(gap>=7||p.key===q.key,'nearby flowering trees share a species');
+ }
  assert(trees.some(p=>habitat.trees.includes(p.key.slice(5))),biome+' retains its main canopy');
  const clustered=trees.filter(p=>trees.some(q=>p!==q&&Math.hypot(p.x-q.x,p.z-q.z)<6));
  assert(clustered.length/trees.length>.6,'most trees belong to groves');
