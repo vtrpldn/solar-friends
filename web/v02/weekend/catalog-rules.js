@@ -4,6 +4,7 @@ import {seedId} from './crops.js';
 import { siteDescription } from './site-space.js';
 import { craftingRule } from './crafting.js';
 import { ITEMS } from "./items.js";
+import { BRAZILIAN_FACILITIES } from "../library/brazilian-defs.js";
 import { COMMUNITY } from "../library/community-defs.js";
 import { BUILDING_MODELS } from "./building-models.js";
 import { CAMP_BUILDINGS } from "./camp-buildings.js";
@@ -162,7 +163,7 @@ export function expandProjects(projects) {
     // A canopy is a quick roof like the old rain tent: open sides, cover beneath.
     if (kind === "table-canopy") kind = "rain-shelter";
     let materials = {
-      ...(COMMUNITY[model.id]?.materials ||
+      ...(BRAZILIAN_FACILITIES[model.id]?.materials || COMMUNITY[model.id]?.materials ||
         recipes[model.id.startsWith("adobe") ? "adobe" : kind] || {
           wood: 4,
           hardware: 1,
@@ -237,7 +238,7 @@ export function expandProjects(projects) {
       kind,
       category: ["road", "bridge"].includes(kind)
         ? "Roads & bridges"
-        : COMMUNITY[model.id]?.category || category,
+        : BRAZILIAN_FACILITIES[model.id]?.category || COMMUNITY[model.id]?.category || category,
       repeatable: true,
       description:
         ({'seedling-bench':'A shaded potting bench. Residents pot four tree seedlings here and grow them on for 180 days into nursery saplings. An orchard planned while four saplings are in the stores is planted with them instead of bought seedlings, and bears 180 days sooner.',coffee:'A cash crop, not food. About forty coffee shrubs under shade trees give their first crop after about three good growing years, later where the dry season is long, and roughly one a year after that: 24 kg of dried coffee, picked and sun-dried here by residents. Dried coffee keeps, and the town café buys it.',carport:'An open timber shelter with a lean-to roof, built over the two parking spaces. Cars left in the open weather in sun and rain and need a service about once a year even when they are not driven; under this roof they weather three times more slowly. It stands where the cars park and cannot be moved.',
@@ -245,7 +246,7 @@ export function expandProjects(projects) {
           'fishing-pier':'A timber pier for line fishing and high-tide nets. The village shares one fish population. Each catch goes to storage as perishable cooking ingredients.',
           'water-pump':'An electric intake beside a river or within 6 cells of a completed water well. Draws up to 600 liters of water per hour and pipes it to cisterns, tanks and gardens. Requires power; well recharge can limit supply.'}[model.id]) ||
         CAMP_BUILDINGS[model.id]?.description ||
-        COMMUNITY[model.id]?.description ||
+        BRAZILIAN_FACILITIES[model.id]?.description || COMMUNITY[model.id]?.description ||
         `${model.name}. ${model.size.join(" × ")} cells. Build with physical supplies and resident labor.${["warehouse", "supply-5"].includes(kind) ? " Nearby construction can stage bundled deliveries here to reduce hauling trips." : ""}`,
     };
   }

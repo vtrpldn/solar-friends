@@ -765,6 +765,22 @@ export const FUNCTIONAL_PROGRAM = {
     },
     "requirements": "Flexible tables/chairs, storage and clear entrances; capacity is a game design target, not occupancy certification."
   },
+  calcadao: {
+    site: [9, 6], shell: null, targetUsableArea: null, capacity: {litres: 52000},
+    requirements: "Paved catchment draining toward a covered, partly buried irrigation cistern."
+  },
+  "seed-house": {
+    site: [3, 3], shell: [5.5, 5.5], targetUsableArea: null, capacity: {packets: 40},
+    requirements: "Sheltered seed shelves, room for sorting the harvest and a clear entrance."
+  },
+  "solar-dryer": {
+    site: [2, 2], shell: null, targetUsableArea: null, capacity: {},
+    requirements: "Sun-facing collector and drying cabinet with space to reach the trays."
+  },
+  quintal: {
+    site: [5, 5], shell: null, targetUsableArea: null, capacity: {},
+    requirements: "Perennial fruit trees, a low layer of legumes and access for harvest."
+  },
   "music-gazebo": {
     site: [3, 3], shell: [5.6, 5.6], targetUsableArea: null, capacity: {players: 2},
     requirements: "Roof over two standing drummers with a clear approach along the front edge."

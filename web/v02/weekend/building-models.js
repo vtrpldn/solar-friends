@@ -1,4 +1,5 @@
 import {HOME_DESIGNS} from '../library/home-designs.js';
+import { BRAZILIAN_FACILITIES } from "../library/brazilian-defs.js";
 import { COMMUNITY } from "../library/community-defs.js";
 import {FUNCTIONAL_PROGRAM} from '../library/functional-program.js';
 import {FUNCTIONAL_LAYOUTS} from '../library/functional-layouts.js';
@@ -319,7 +320,7 @@ export const BUILDING_MODELS = [
   { id: "food-safe", name: "Food safe", category: "Props", size: [1, 1] },
 ];
 
-for (const [id, def] of Object.entries(COMMUNITY))
+for (const [id, def] of Object.entries({...COMMUNITY, ...BRAZILIAN_FACILITIES}))
   BUILDING_MODELS.push({
     id,
     name: def.name,
