@@ -1,0 +1,77 @@
+// The inlet is shared by every pier. Store only the last catch, then
+// integrate recovery on demand so pause, fast-forward and reload agree.
+import {DAY,HOUR} from './weather.js';
+import {seaIntake, shoreZ, isCoastal, tideAt, TIDE_PERIOD} from './coast-layout.js';
+import {riverBankAt} from './river-layout.js';
+import {settingsFor} from './world-settings.js';
+
+export function isTidalGenerator(s,p){
+  return (p.kind==='hydro'||p.key==='hydro') && seaIntake(p.x+1,p.z+1,s.landSeed) &&
+    !riverBankAt(p.x+1,p.z+1,8,s.landSeed);
+}
+export function tidalPower(time) {
+  // Current peaks halfway between high and low water, then reverses.
+  const level=tideAt(time).level;
+  return 1.2*4*level*(1-level);
+}
+
+export function pierRow(x,seed){
+  return Math.floor(32+shoreZ((x+1-32)*2,seed)/2)-2;
+}
+export function pierSiteError(s,x,z,rotation){
+  if(!isCoastal(s.landSeed))return 'Fishing piers need an ocean coast.';
+  if(rotation || z!==pierRow(x,s.landSeed))return 'Place the pier along the waterline, facing the ocean.';
+  if(riverBankAt(x+1,z+2.5,8,s.landSeed))return 'Leave the river mouth clear. Move along the beach.';
+  if(s.projects.some(p=>p.key==='wild-shellfish' && Math.abs(p.x+.5-x-1)<3))
+    return 'Leave room for the shellfish bed and its shore access.';
+  return '';
+}
+export function onPier(s,x,z,defs,sites=s.projects) {
+  return sites.some(p=>p.key==='fishing-pier' && p.work>=defs[p.key].work &&
+    Math.abs(x-p.x-1)<.5 && z>=p.z && z<=p.z+4);
+}
+
+export const FISHING={
+  line_fish:{name:'Line fishing',kind:'fishing-pier',input:{},output:{food:2},work:100},
+  tide_net:{name:'High-tide net',kind:'fishing-pier',input:{},output:{food:5},work:145},
+};
+// The opening and closing times are the crossings of the same sinusoidal
+// water level used for the beach, including partial windows after a reload.
+const netLevel=.76;
+const netStart=Math.acos(1-2*netLevel)*TIDE_PERIOD/(2*Math.PI);
+export const netOpen=time=>tideAt(time).level>=netLevel;
+export function netWindow(time){
+  const t=time%TIDE_PERIOD, open=netOpen(time);
+  const end=open?TIDE_PERIOD-netStart:t<netStart?netStart:netStart+TIDE_PERIOD;
+  const minutes=Math.ceil((end-t)*60/HOUR);
+  return 'Net fishing '+(open?'closes':'opens')+' in '+Math.floor(minutes/60)+'h '+minutes%60+'m';
+}
+export const fishingAction=(id,time)=>id==='tide_net'
+  ? netOpen(time)?'Haul net · 5 kg':'Queue for high tide' : 'Line fish · 2 kg';
+export const isFishing=id=>Object.hasOwn(FISHING,id);
+export function fishStock(s){
+  const reach=settingsFor(s.landSeed).oceanReach;
+  const capacity=10+Math.floor(reach*.8), daily=capacity/8;
+  const stock=s.fishery ? Math.min(capacity,s.fishery.kg+daily*(s.time-s.fishery.at)/DAY) : capacity;
+  let reserved=0;
+  for(const op of s.operations||[])if(!op.done && op.phase!=='return' && isFishing(op.recipe))
+    reserved+=FISHING[op.recipe].output.food;
+  return {capacity,daily,stock,reserved,available:Math.max(0,stock-reserved)};
+}
+export function fishBlocker(s,id){
+  const {available,daily}=fishStock(s);
+  const missing=FISHING[id].output.food-available;
+  return missing>0 ? 'Let the fish recover for '+Math.ceil(missing/daily*24)+' game hours before this catch.' : '';
+}
+export function fishSummary(s,{stock,capacity,daily,reserved}=fishStock(s)){
+  return `${stock.toFixed(1)} / ${capacity} kg${reserved?' · '+reserved+' kg reserved':''} · +${daily.toFixed(1)} kg/day`;
+}
+export function landCatch(s,id){
+  const {stock}=fishStock(s);
+  s.fishery={kg:Math.max(0,stock-FISHING[id].output.food),at:s.time};
+}
+export function validFishery(s){
+  const f=s.fishery;
+  return f===undefined || !!f && isCoastal(s.landSeed) && Number.isFinite(f.at) && f.at>=0 && f.at<=s.time &&
+    Number.isFinite(f.kg) && f.kg>=0 && f.kg<=fishStock(s).capacity;
+}

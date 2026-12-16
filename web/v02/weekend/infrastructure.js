@@ -1,4 +1,5 @@
 import {seaIntake} from './coast-layout.js';
+import {isTidalGenerator, tidalPower} from './marine.js';
 import {withdraw} from './stores.js';
 import {hydrologyStep,extractWater,rainCatchments,captureRain} from './hydrology.js';
 import {solarFactor,rainfallRate} from './weather.js';
@@ -392,10 +393,17 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       stored = 0,
       capacity = 0;
     for (const n of component) {
-      // Discharge in L/day at 5 m effective head and 65% turbine efficiency, capped at nameplate power.
-      n.generation = n.enabled
-        ? { solar_farm: (n.solarKw??1.2) * sun, hydro: Math.min(2.34,s.hydrology.flowLitersPerDay*9.81*5*.65/86400000), home: n.solarUpgrade ? 0.6 * sun : 0 }[n.kind] || 0
-        : 0;
+      n.generation = 0;
+      if (n.enabled && n.kind === 'hydro') {
+        // A coastal turbine follows the tide alone. River turbines use the
+        // discharge in L/day at 5 m effective head and 65% efficiency.
+        n.generation = isTidalGenerator(s,n) ? tidalPower(s.time)
+          : Math.min(2.34,s.hydrology.flowLitersPerDay*9.81*5*.65/86400000);
+      } else if (n.enabled && n.kind === 'solar_farm') {
+        n.generation = (n.solarKw ?? 1.2) * sun;
+      } else if (n.enabled && n.kind === 'home' && n.solarUpgrade) {
+        n.generation = .6 * sun;
+      }
       const machinery=['kitchen','workshop'].includes(n.kind);
       n.demand = !n.enabled || n.kind==='water-pump' ? 0 :
         (sun<.15 ? POWER_LOAD[n.kind]||0 : 0) +

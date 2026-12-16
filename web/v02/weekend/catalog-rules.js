@@ -1,3 +1,4 @@
+import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
 import {seedId} from './crops.js';
 import { siteDescription } from './site-space.js';
@@ -8,6 +9,7 @@ import { BUILDING_MODELS } from "./building-models.js";
 import { CAMP_BUILDINGS } from "./camp-buildings.js";
 // v1 economy.rs construction recipes, expressed in v2 material IDs.
 const recipes = {
+  'fishing-pier':{wood:12,bamboo:6,hardware:4,roofing:2},
   'groundwater-well':{stone:18,wood:8,hardware:4,plumbing:2,tiles:4},
   'water-pump':{stone:4,pumps:1,plumbing:4,electrical:2,hardware:2},
   road: { stone: 1, earth: 1 },
@@ -205,7 +207,7 @@ export function expandProjects(projects) {
                 ].includes(kind)
               ? "Water"
               : [
-                    "garden",
+                    "fishing-pier", "garden",
                     "grove",
                     "coffee",
                     "greenhouse",
@@ -240,6 +242,7 @@ export function expandProjects(projects) {
       description:
         ({'seedling-bench':'A shaded potting bench. Residents pot four tree seedlings here and grow them on for 180 days into nursery saplings. An orchard planned while four saplings are in the stores is planted with them instead of bought seedlings, and bears 180 days sooner.',coffee:'A cash crop, not food. About forty coffee shrubs under shade trees give their first crop after about three good growing years, later where the dry season is long, and roughly one a year after that: 24 kg of dried coffee, picked and sun-dried here by residents. Dried coffee keeps, and the town café buys it.',carport:'An open timber shelter with a lean-to roof, built over the two parking spaces. Cars left in the open weather in sun and rain and need a service about once a year even when they are not driven; under this roof they weather three times more slowly. It stands where the cars park and cannot be moved.',
           'supply-5':'A hand-saw workbench. Residents turn felled raw wood into timber, then saw timber into planks. They also weave baskets, fit garden-tool handles, make crates, assemble wheelbarrows with purchased parts, and repair shared equipment. No electricity required.', 'well':'A cistern storing 2,000 liters of water. Collects rainwater from nearby roofs and takes water piped from a pump. No power needed.', 'groundwater-well':'A covered groundwater well. Recharges up to 8 liters of water per hour (less in dry conditions), storing 40. Residents carry it to tanks by hand, or a nearby pump draws it; no electricity needed.',
+          'fishing-pier':'A timber pier for line fishing and high-tide nets. The village shares one fish population. Each catch goes to storage as perishable cooking ingredients.',
           'water-pump':'An electric intake beside a river or within 6 cells of a completed water well. Draws up to 600 liters of water per hour and pipes it to cisterns, tanks and gardens. Requires power; well recharge can limit supply.'}[model.id]) ||
         CAMP_BUILDINGS[model.id]?.description ||
         COMMUNITY[model.id]?.description ||
@@ -263,6 +266,7 @@ export function expandProjects(projects) {
   }
 }
 export const PROCESSES = {
+  ...FISHING,
   desalination:{name:'Fit a seawater filter',kind:'water-pump',input:{pumps:1,plumbing:2,electrical:1},output:{},work:120,installation:true},
   solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:90},
   fell_tree:{name:'Fell selected tree',input:{},output:{logs:12},kind:'wild-tree',work:90},

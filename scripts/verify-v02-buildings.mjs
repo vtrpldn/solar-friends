@@ -1,9 +1,23 @@
+import {applySettings,DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
+import {pierRow} from '../web/v02/weekend/marine.js';
 import assert from 'node:assert/strict';
 import {PROJECTS,PROCESSES,plan,placementError,save,restore,requiredLoads,enableFastNavigation,moveProject} from '../web/v02/weekend/simulation.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {village,advance} from './fixtures.mjs';
-function fresh(){const {s}=village({sandbox:true});s.instantBuild=false;return s;}
+function fresh(key){
+ // The registry is keyed by seed. Keep this coastal fixture independent
+ // from the inland building checks that follow it in the same process.
+ const {s}=village({sandbox:true,seed:key==='fishing-pier'?17:42});
+ s.instantBuild=false;
+ return s;
+}
 function place(s,key){
+ if(key==='fishing-pier'){
+  applySettings(s,{...DEFAULT_SETTINGS,coast:'ocean',oceanReach:40});
+  const x=32,z=pierRow(x,s.landSeed);
+  assert.equal(plan(s,key,x,z),'');
+  return s.projects.at(-1);
+ }
  for(let radius=3;radius<=32;radius++)for(let z=s.stock.z-radius;z<=s.stock.z+radius;z++)for(let x=s.stock.x-radius;x<=s.stock.x+radius;x++){
   if(Math.max(Math.abs(x-s.stock.x),Math.abs(z-s.stock.z))!==radius||placementError(s,key,x,z))continue;
   assert.equal(plan(s,key,x,z),'');return s.projects.at(-1);
@@ -18,7 +32,7 @@ const choices=Object.entries(PROJECTS).filter(([,d])=>!d.natural);
 const startAt=process.argv.find(arg=>arg.startsWith('--from='))?.slice(7);
 assert(!startAt||choices.some(([key])=>key===startAt),'unknown placeable building');
 for(const [key,d]of choices.slice(startAt?choices.findIndex(([key])=>key===startAt):0)){
- const s=fresh(),p=place(s,key);p.work=Math.max(0,d.work-.1);p.delivered=requiredLoads(p,PROJECTS);
+ const s=fresh(key),p=place(s,key);p.work=Math.max(0,d.work-.1);p.delivered=requiredLoads(p,PROJECTS);
  assert(advance(s,{seconds:600,until:()=>p.work===d.work}),`${key}: a resident must finish actual construction`);
  syncInfrastructure(s,PROJECTS);
  assert(s.people.some(r=>r.work>0),`${key}: no resident supplied final labor`);

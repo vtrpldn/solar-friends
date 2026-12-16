@@ -1,7 +1,12 @@
+import {isTidalGenerator} from './marine.js';
 // Player-facing building names count each kind from 1 ("Basic shelter 2")
 // instead of exposing save ids, which the land's trees and deposits use first.
-export function projectLabel(project, definitions) {
-  const name = definitions[project.key]?.name || project.key;
+export function projectName(project, definitions, state) {
+  if(state && project.key==='hydro' && isTidalGenerator(state,project))return 'Tidal generator';
+  return definitions[project.key]?.name || project.key;
+}
+export function projectLabel(project, definitions, state) {
+  const name = projectName(project, definitions, state);
   return project.number ? `${name} ${project.number}` : name;
 }
 const numbered = (project, definitions) =>

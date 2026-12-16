@@ -18,6 +18,13 @@ export function accessGeometry(p,def,size) {
   const work=beds.map(b=>{const c=bedWorld(p,b,size);return {x:c.x+Math.cos(a)*.5,z:c.z-Math.sin(a)*.5};});
   return {solids,entrances:[],work,delivery:work,placement:{x:cx,z:cz,w,d}};
  }
+ // Walk out along the deck from dry land. The side rails and boat
+ // keep the route centred and the last bay stays clear of foot traffic.
+ if(def.kind==='fishing-pier'){
+  const entrance={x:cx,z:p.z-1};
+  const solids=completed?[-1,1].map(side=>({x:cx+side,z:cz,w:1,d})): [{x:cx,z:cz,w,d}];
+  return {solids,entrances:[entrance],work:[completed?{x:cx,z:p.z+4}:entrance],delivery:[entrance],placement:{x:cx,z:cz,w,d}};
+ }
  // Harvest from dry sand even when the tide turns.
  if(def.kind==='wild-shellfish'){
   const work=[{x:cx,z:p.z-1},{x:p.x,z:p.z-1},{x:p.x+w-1,z:p.z-1}];

@@ -37,7 +37,8 @@ export const seaIntake = (x,z,seed) => coastAt(x,z,18,seed) && !coastAt(x,z,BEAC
 
 // A semidiurnal game tide. The four-hour collecting window straddles low
 // water. Derive everything from village time so saves and fast-forward agree.
-const period = 12.4 * HOUR, halfWindow = 2 * HOUR;
+export const TIDE_PERIOD=12.4*HOUR;
+const period=TIDE_PERIOD, halfWindow=2*HOUR;
 export function tideAt(time) {
   const t = (time + period/2) % period - period/2;
   const low = Math.abs(t) <= halfWindow;
