@@ -4,6 +4,10 @@
 - Pull requests are optional; create one only when explicitly requested or when review is needed.
 - Never merge a pull request without individual, explicit user approval.
 
+## Save compatibility
+
+- Unless the user explicitly asks for backward compatibility, new work can assume the current save format. Keep saving and reloading current games reliable.
+
 ## UI platform scope
 
 Prioritize the desktop game experience. Solar Friends is a game, not a website; mobile support is not required. Do not add mobile-specific layouts, touch adaptations, or phone viewport checks unless explicitly requested.
