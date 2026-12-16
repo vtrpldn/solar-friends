@@ -6,7 +6,8 @@ const hz=n=>440*2**((n-69)/12);
 export function installAudio(){
  let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{};}catch{}
  const volume=(v,f)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):f;
- const settings={music:volume(saved.music,.3),effects:volume(saved.effects,.45)};
+ // The soundtrack is opt-in each launch, including for returning players.
+ const settings={music:0,effects:volume(saved.effects,.45)};
  let ctx,music,effects,timer,next=0,step=0,noise;
  function tone(bus,n,t,length,gain,type='sine'){
   const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=hz(n);
@@ -34,28 +35,37 @@ export function installAudio(){
    next+=60/92/4;step++;
   }
  }
+ function stopMusic(){
+  if(timer!=null)clearInterval(timer);
+  timer=null;
+ }
  async function unlock(){
+  if(document.hidden||(!settings.effects&&!settings.music))return;
   if(!ctx){
    const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
    ctx=new Audio();music=ctx.createGain();effects=ctx.createGain();
    const master=ctx.createDynamicsCompressor();master.connect(ctx.destination);music.connect(master);effects.connect(master);
    music.gain.value=settings.music;effects.gain.value=settings.effects;
-   noise=ctx.createBuffer(1,ctx.sampleRate*.15,ctx.sampleRate);const data=noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
   }
-  if(document.hidden)return;
-  await ctx.resume();if(!timer){next=ctx.currentTime+.04;timer=setInterval(schedule,40);schedule();}
+  if(ctx.state!=='running')await ctx.resume();
+  if(document.hidden||!settings.music||timer!=null||ctx.state!=='running')return;
+  if(!noise){
+   noise=ctx.createBuffer(1,ctx.sampleRate*.15,ctx.sampleRate);
+   const data=noise.getChannelData(0);
+   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  }
+  next=ctx.currentTime+.04;timer=setInterval(schedule,40);schedule();
  }
  function click(event){
+  if(!settings.effects)return;
   const target=event.target.closest('button,summary,select');if(!target||target.disabled)return;
   void unlock().then(()=>{if(ctx?.state==='running')tone(effects,target.matches('summary')?76:81,ctx.currentTime,.085,.065,'sine');}).catch(()=>{});
  }
- document.addEventListener('pointerdown',()=>{void unlock().catch(()=>{});});
- document.addEventListener('keydown',()=>{void unlock().catch(()=>{});});
  document.addEventListener('click',click);
  document.addEventListener('visibilitychange',()=>{
   if(!ctx)return;
-  if(document.hidden){clearInterval(timer);timer=null;void ctx.suspend();}
-  else void unlock().catch(()=>{});
+  if(document.hidden){stopMusic();void ctx.suspend();}
+  else if(settings.music)void unlock().catch(()=>{});
  });
  for(const name of ['music','effects']){
   const input=document.querySelector(`#audio-${name}`);if(!input)continue;
@@ -63,7 +73,12 @@ export function installAudio(){
   input.addEventListener('input',()=>{
    settings[name]=Number(input.value)/100;
    if(ctx)(name==='music'?music:effects).gain.setTargetAtTime(settings[name],ctx.currentTime,.04);
-   try{localStorage.setItem(KEY,JSON.stringify(settings));}catch{}
+   if(name==='music'){
+    if(settings.music)void unlock().catch(()=>{});
+    else stopMusic();
+   }else{
+    try{localStorage.setItem(KEY,JSON.stringify({effects:settings.effects}));}catch{}
+   }
   });
  }
 }
