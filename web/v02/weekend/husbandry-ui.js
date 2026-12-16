@@ -2,6 +2,7 @@ import {animalAvailable, ANIMAL_RATIONS, MANURE_CAPACITY, pastureStatus, setGraz
 import {animalCareError, queueAnimalCare} from './asset-upkeep.js';
 import {animalProductionDays} from './time-skip-milestones.js';
 import {DAY} from './weather.js';
+import {BIOLOGY} from './biological-production.js';
 import {disabledReason} from './disabled-info.js';
 import {PROCESSES, productionBlocker, queueProduction} from './simulation.js';
 import {productionActivity} from './project-ui.js';
@@ -48,7 +49,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
     const rate=pasture.growthKgPerDay;
     $('rate').textContent=pasture.grassKg>=pasture.capacityKg?'Fully grown':rate>0?'+'+rate.toFixed(2)+' kg/day':'Waiting for rain';
     $('grass-note').textContent=pasture.grazing
-      ? 'Each 1 kg of grass replaces 1 kg of fodder per visit. Low grass means a full stored ration.'
+      ? 'Goats eat 1 kg of grass per visit when available. Otherwise they get a full stored ration.'
       : 'Resting grows grass twice as fast. Grazing can save 1 kg of fodder per visit.';
   }
   $('ration').textContent=(job?.partsPaid?'Reserved':'Next visit')+' · '+fodder+' kg fodder'+(fodder<ration.fodder?' + 1 kg grass':'')+' · '+ration.water+' L water';
@@ -70,7 +71,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
   $('ready').textContent=ready+product+' ready';
   const next=a&&animalProductionDays(p,ration);
   $('forecast').textContent=ready?'First expires in '+duration((a.lots[0].expires-s.time)/DAY):
-    next!=null&&next<=days?'Next '+(goats?'litre':'egg')+' in ~'+duration(next):'Needs another ration';
+    next!=null&&next<=days?'Next '+(goats?'litre':'egg')+' in '+duration(next):'Needs another ration';
   $('manure').textContent=manure.toFixed(1)+' / '+MANURE_CAPACITY+' kg';
   const activity=productionActivity(s,p,PROCESSES);
   $('activity').hidden=!activity;
@@ -81,5 +82,6 @@ export function renderHusbandry(panel,s,p,kind,changed){
     ()=>queueProduction(s,p.id,ration.product)||'Collection queued.');
   action('clean',load?'Clean · '+load+' kg':'Clean pen',blocked||productionBlocker(s,p.id,cleaning),
     ()=>queueProduction(s,p.id,cleaning)||'A resident will carry manure to the heap.');
-  $('heap').textContent='With a compost station, residents clean at 4 kg. A batch yields 2 kg of compost in 60 days.';
+  const bin=PROCESSES.compost;
+  $('heap').textContent='Residents clean at '+bin.input.scraps+' kg if a compost station is available. Each batch makes '+bin.output.compost+' kg in '+BIOLOGY.compost.days+' days.';
 }

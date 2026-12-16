@@ -81,7 +81,7 @@ export function installFarmingUI({state,selected,scene,hit,controls,select,chang
   const s=state(),p=s.projects.find(p=>p.id===selected());
   reopen.hidden=!p?.cultivation;
   if(!p||p.work<PROJECTS[p.key].work||hiddenSite===p.id){panel.hidden=true;delete document.body.dataset.cultivationOpen;return;}
-  if(lastSite!==p.id){lastSite=p.id;bedId=0;hiddenSite=null;wholeSite=true;bulkFeedback='';}
+  if(lastSite!==p.id){lastSite=p.id;bedId=0;hiddenSite=null;wholeSite=true;bulkFeedback='';content.scrollTop=0;}
   const farm=ensureCultivation(s,p);if(!farm){panel.hidden=true;delete document.body.dataset.cultivationOpen;return;}
   panel.hidden=false;document.body.dataset.cultivationOpen='true';
   const signature=JSON.stringify([Math.floor(s.time/(3200/24)),p.id,bedId,wholeSite,p.fieldSize,s.materials[`${farm.beds[bedId]?.crop}_seed`],s.materials.compost,s.money,farmAutoBuy(s,p),s.trip?.material,s.secondTrip?.material,s.delivery?.material,farm.beds.map(b=>[b.crop,b.rotation,b.legumeCredit,b.stage,harvestExpired(b,s.time),harvestYield(b,s.time),b.density,b.irrigation,b.residues,Math.floor((b.droughtDamage||0)*100),Math.floor(b.growth*100),Math.floor(b.moisture*100),Math.floor(b.fertility*100),Math.floor(b.cover*100),Math.floor(b.residueKg*10),Math.floor(b.irrigated)]),(s.operations||[]).filter(o=>o.site===p.id&&!o.done).map(o=>[o.id,o.status,Math.floor(o.work)])]);
@@ -95,7 +95,7 @@ export function installFarmingUI({state,selected,scene,hit,controls,select,chang
   const condition=Math.min(b.elapsed?1-b.stress/b.elapsed:1,1-(b.droughtDamage||0)),max=harvestYield(b,s.time);
   document.getElementById('farm-title').textContent=`${p.key==='field'?'Field':p.key==='greenhouse'?'Greenhouse':'Garden'}${p.number?` ${p.number}`:''}`;
   if(wholeSite){
-   renderCultivationOverview({content,s,p,feedback:bulkFeedback,changed:()=>{lastRender=null;changed();refresh();},message:text=>{bulkFeedback=text;message(text);},inspect:()=>{wholeSite=false;lastRender=null;refresh();}});
+   renderCultivationOverview({content,s,p,feedback:bulkFeedback,changed:()=>{lastRender=null;changed();refresh();},message:text=>{bulkFeedback=text;message(text);},inspect:()=>{wholeSite=false;lastRender=null;refresh();content.scrollTop=0;}});
    return;
   }
   const primary={expired:['clear','Clear expired crop'],failed:['clear','Clear failed crop'],unprepared:['prepare','Prepare soil'],prepared:['plant','Plant bed'],harvestable:['harvest','Harvest crop'],harvested:['prepare','Prepare next planting']}[stage];
@@ -123,7 +123,7 @@ export function installFarmingUI({state,selected,scene,hit,controls,select,chang
   const redraw=()=>{lastRender=null;changed();refresh();};
   content.querySelector('#farm-plan-slot').replaceWith(cropPlanControl([b],redraw));
   content.querySelector('#farm-auto-buy-slot').replaceWith(...autoBuyToggle(s,p,redraw,true));
-  content.querySelector('#farm-whole-site').onclick=()=>{wholeSite=true;lastRender=null;refresh();};
+  content.querySelector('#farm-whole-site').onclick=()=>{wholeSite=true;lastRender=null;refresh();content.scrollTop=0;};
   content.querySelector('#farm-bed').onchange=e=>{bedId=Number(e.target.value);e.target.blur();refresh();};
   for(const [id,key]of [['farm-crop','crop'],['farm-density','density'],['farm-irrigation','irrigation'],['farm-residues','residues']])content.querySelector('#'+id).onchange=e=>{const value=key==='irrigation'?e.target.checked:key==='density'?Number(e.target.value):e.target.value;message(configureBed(s,p.id,bedId,{[key]:value})||'Bed settings updated.');e.target.blur();changed();};
   const actions=[...(primary?[primary]:[]),['amend','Apply compost'],['collect','Collect residues'],...(['growing','harvestable'].includes(b.stage)&&primary?.[0]!=='clear'?[['clear','Clear crop']]:[])];

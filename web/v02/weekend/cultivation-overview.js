@@ -104,11 +104,11 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
  const common=(items,key)=>items.length&&items.every(b=>b[key]===items[0][key])?String(items[0][key]):'';
  // With nothing to match, the placeholder must be the selected option: a
  // disabled first option is skipped, and the list would show its first real choice.
- const options=(items,key,choices)=>`<option value="" disabled ${choices.some(([value])=>common(items,key)===String(value))?'':'selected'}>${items.length?'Mixed — choose for all':'No available beds'}</option>`+choices.map(([value,label])=>`<option value="${value}" ${common(items,key)===String(value)?'selected':''}>${label}</option>`).join('');
+ const options=(items,key,choices)=>`<option value="" disabled ${choices.some(([value])=>common(items,key)===String(value))?'':'selected'}>${items.length?'Mixed':'In use'}</option>`+choices.map(([value,label])=>`<option value="${value}" ${common(items,key)===String(value)?'selected':''}>${label}</option>`).join('');
  content.innerHTML=`<section class="farm-overview"><div class="farm-overview-heading"><div><h3>Whole ${p.key==='field'?'field':p.key==='garden'?'garden':'greenhouse'}</h3><span class="farm-area">${beds.length} beds · ${beds.reduce((n,b)=>n+b.w*b.d,0).toFixed(1)} m² cultivated</span></div><span class="farm-stage">${beds.filter(busy).length} busy</span></div>
  <div class="farm-stage-list">${Object.entries(stages).filter(([stage])=>counts[stage]).map(([stage,label])=>`<div><span>${label}</span><strong>${counts[stage]}</strong></div>`).join('')}</div>
  <p class="farm-intro">Manage this entire planting area. Residents work through queued beds as they become available.</p><div id="farm-bulk-actions"></div><p id="farm-feedback" role="status"></p></section>
- <section class="farm-settings"><h4>Planting & care</h4><p class="farm-intro">Crop and spacing apply to ${planting.length} empty, available beds. Growing crops and busy beds stay unchanged.</p>
+ <section class="farm-settings"><h4>Planting & care</h4><p class="farm-intro">${planting.length?`Set the crop and spacing for ${planting.length} available bed${planting.length===1?'':'s'}.`:'All beds are in use. You can still plan the next crop.'}</p>
  <div class="farm-control-pair"><label>Crop<select id="farm-crop" ${planting.length?'':'disabled'}>${options(planting,'crop',Object.keys(CROPS).map(id=>[id,cropLabel(id)]))}</select></label><label>Spacing<select id="farm-density" ${planting.length?'':'disabled'}>${options(planting,'density',[[.5,'Wide'],[1,'Standard'],[1.5,'Dense']])}</select></label></div>${CROPS[common(planting,'crop')]?`<p class="farm-crop-facts">${cropFacts(common(planting,'crop'))}</p>`:''}
  <div id="farm-plan-slot"></div>
  <label class="farm-check"><input id="farm-irrigation" type="checkbox" ${care.length?'':'disabled'}><span>Irrigate from village supplies</span></label>
@@ -137,6 +137,6 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
   };
   content.querySelector(secondary?'#farm-secondary-actions':'#farm-bulk-actions').append(button);
  }
- if(!content.querySelector('#farm-bulk-actions').children.length)content.querySelector('#farm-bulk-actions').textContent='No planting or harvest work needed right now.';
+ if(!content.querySelector('#farm-bulk-actions').children.length)content.querySelector('#farm-bulk-actions').textContent=beds.some(busy)?'Residents are handling queued work.':'No planting or harvest work needed right now.';
  content.querySelector('#farm-inspect-bed').onclick=inspect;
 }
