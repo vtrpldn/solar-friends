@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {village, advanceUntil, DAY} from './fixtures.mjs';
 import {enableFastNavigation, PROJECTS, queueProduction, tick, save, restore, restoreWithReason, maintainWater} from '../web/v02/weekend/simulation.js';
+import {biologicalStep} from '../web/v02/weekend/biological-production.js';
 import {ensureAnimalCare} from '../web/v02/weekend/animal-care.js';
 import {ensureCultivation, daysToHarvest} from '../web/v02/weekend/cultivation.js';
 import {residentCareJob,residentProject,productionActivity} from '../web/v02/weekend/project-ui.js';
@@ -111,4 +112,32 @@ for (const [kind,recipe] of [['goat_pasture','clean_pasture'],['coop','clean_coo
   assert(s.operations.some(o=>o.water?.to===p.id&&o.done));
   assert.equal(pipe.work,0,'after-hours pen care should not start a pipe installation');
 }
-console.log('PASS manure collection, delivery, compost curing, pen water sources, harvest priority and estimates');
+{
+  // Two loads of manure yield enough to dress one 4.8 m² bed and leave 1 kg.
+  const {s,sites:[pen,station,garden]}=village({
+    buildings:['goat_pasture','compost','garden'],materials:{fodder:10},emergencyFood:false,
+  });
+  Object.assign(ensureAnimalCare(s,pen,pen.key),{feed:2,water:12,manureKg:8.2});
+  const beds=ensureCultivation(s,garden).beds;
+  for(const b of beds)Object.assign(b,{stage:'growing',growth:.4,fertility:.95});
+  beds[0].fertility=.55;
+  const curing=()=>s.operations?.find(o=>o.site===station.id&&o.recipe==='compost'&&o.phase==='growing'&&!o.done);
+  for(let i=0;i<2;i++){
+    advanceUntil(s,curing,{seconds:1200,message:'start compost batch '+(i+1)});
+    const batch=curing();
+    assert.equal(s.materials.compost,2*i);
+    assert.equal(batch.growthRemaining,60*DAY);
+    // Accelerate just the curing clock. Residents still do all the work.
+    const clock={...s,operations:[batch]};
+    biologicalStep(clock,batch.growthRemaining-1);
+    assert.equal(batch.phase,'growing');
+    biologicalStep(clock,1);
+    assert.equal(batch.phase,'process');
+    advanceUntil(s,()=>batch.done,{seconds:750,message:'haul finished compost'});
+  }
+  advanceUntil(s,()=>beds[0].amendmentAppliedKg>0,{seconds:750,message:'amend depleted bed'});
+  assert.equal(beds[0].amendmentAppliedKg,3);
+  assert.equal(s.materials.compost,1);
+  assert(restore(save(s)));
+}
+console.log('PASS manure collection, delivery, compost curing and application, pen water sources, harvest priority and estimates');
