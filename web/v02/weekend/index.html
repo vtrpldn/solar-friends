@@ -103,6 +103,15 @@
       <img id="selected-art" class="selection-art" alt="" />
       <small id="selected-state"></small>
       <h2 id="selected-name"></h2>
+      <div id="road-edit" hidden>
+        <label>Resurface <select id="road-scope">
+          <option value="tile">This tile</option>
+          <option value="row">Matching east–west run</option>
+          <option value="column">Matching north–south run</option>
+        </select></label>
+        <div class="road-finishes" id="road-edit-options" role="group" aria-label="Change road surface"></div>
+        <p class="hint">Free cosmetic change. Runs stop at gaps or a different surface.</p>
+      </div>
       <div id="construction-summary" hidden>
         <strong id="construction-detail"></strong>
         <progress id="construction-progress" max="1" value="0"></progress>
@@ -152,6 +161,10 @@
         <div class="build-browser"><nav id="build-categories" aria-label="Building categories"></nav><div class="build-results"><div id="build-count" aria-live="polite"></div><div id="build-list"></div><p id="build-empty" hidden>No buildings found. Try a name or purpose, like water or food.</p></div></div>
       </section>
       <button id="rotate-placement" hidden>Rotate · 0°</button>
+      <div id="road-planning" hidden>
+        <strong>Road surface</strong>
+        <div class="road-finishes" id="road-options" role="group" aria-label="New road surface"></div>
+      </div>
       <button id="undo-road" hidden disabled>Undo last road stroke</button>
       <button id="cancel" hidden>Cancel placement</button>
       <div id="message" role="status">

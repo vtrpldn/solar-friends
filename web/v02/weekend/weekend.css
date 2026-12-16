@@ -1806,3 +1806,25 @@ body[data-paused="true"] .paused-note { display: block; }
 aside .paused-note { margin: -4px 0 10px; }
 /* The open options menu sits above the building panel it may share a corner with. */
 footer:has(.view-menu[open]) { z-index: 6; }
+
+/* The same small material samples are used for a new stroke and a selected road. */
+#road-planning {
+  display: inline-flex; vertical-align: middle; align-items: center; gap: 10px;
+  padding: 6px 10px; margin: 0 6px 5px 0; background: var(--paper);
+  border: 2px solid var(--edge); border-radius: 15px; font-size: 13px;
+}
+.road-finishes { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; }
+.road-finishes button, #selection .road-finishes button {
+  display: grid; justify-items: center; gap: 4px; margin: 0; padding: 5px;
+  font-size: 12px; line-height: 1.2; box-shadow: none; border-radius: 9px;
+}
+.road-finishes canvas {
+  position: static; width: 100%; height: 24px; border-radius: 5px; object-fit: cover;
+}
+.road-finishes button[aria-pressed=true] {
+  color: #fff7df; background: #39573d; border-color: #2c432f;
+}
+#road-edit { clear: both; padding: 8px 0; }
+#road-edit label { display: flex; gap: 8px; align-items: center; margin-bottom: 7px; font-size: 13px; }
+#road-edit select { flex: 1; min-width: 0; }
+#road-edit .road-finishes { grid-template-columns: repeat(2,1fr); }

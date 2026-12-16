@@ -66,6 +66,8 @@ import {conversationMotion} from './resident-motion.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
+import { roadPicker } from "./road-picker.js";
+import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
 import { roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
 import { terraform } from "./terraform.js";
@@ -778,8 +780,9 @@ function syncBuildings() {
     )
       id += `-construction-${fraction < 0.5 ? 0 : 1}`;
     const finishedRoad = p.key === "road" && fraction >= 1;
+    const finish = finishedRoad ? roadFinish(p) : null;
     const mask = finishedRoad ? connections(p.x,p.z) : null;
-    const groundKey = p.key === "road" ? `${p.x},${p.z},${p.rotation || 0},${mask}` : null;
+    const groundKey = p.key === "road" ? `${p.x},${p.z},${p.rotation || 0},${mask},${finish}` : null;
     let entry = buildings.get(p.id);
     if (
       !entry ||
@@ -791,7 +794,7 @@ function syncBuildings() {
         scene.remove(entry.root);
         disposeModel(entry.root);
       }
-      const root = finishedRoad ? villageRoad(world(p.x,p.z),mask,s.elevationSeed,s.terrainPads)
+      const root = finishedRoad ? villageRoad(world(p.x,p.z),mask,s.elevationSeed,s.terrainPads,finish)
         : cultivation ? createCultivationModel(p,s) : depositKind || stump ? natureModel(p, def, depositKind) : prop(
         id,
         p.x + (footprint(p)[0] - 1) / 2,
@@ -1012,6 +1015,20 @@ function persist() {
 }
 let lastRoad = null,
   shiftPlacement = false;
+let newRoadFinish = "earth";
+const showRoadOptions = roadPicker($("road-options"), id => {
+  newRoadFinish = id;
+  showRoadOptions(id);
+});
+const showRoadEdit = roadPicker($("road-edit-options"), id => {
+  const tile = s.projects.find(p => p.id === selected && p.key === "road");
+  if (!tile || tile.removal || placing || roadFinish(tile) === id) return;
+  const count = resurface(s.projects,tile,$("road-scope").value,id);
+  syncBuildings();
+  refreshUI();
+  message(`${ROAD_FINISHES[id]} · ${count} road ${count === 1 ? "tile" : "tiles"} updated`);
+  persist();
+});
 let roadWasPaused = null, roadHistory = [], roadsExpanded = false;
 let placementRotation = 0,
   wireframe = null;
@@ -1038,6 +1055,7 @@ function cancel() {
   rotateButton.hidden = true;
   ghost.visible = false;
   $("cancel").hidden = true;
+  $("road-planning").hidden = true;
   $("undo-road").hidden = true;
   roadHistory = [];
   if (roadWasPaused !== null) { paused = roadWasPaused; roadWasPaused = null; updatePauseButton(); }
@@ -1089,6 +1107,8 @@ function startPlacement(key, id = null) {
   ghost.visible = false;
   $("cancel").hidden = false;
   $("cancel").textContent = key === 'road' ? 'Finish planning' : 'Cancel placement';
+  $("road-planning").hidden = key !== 'road' || !!id;
+  if (!$("road-planning").hidden) showRoadOptions(newRoadFinish);
   $("undo-road").hidden = key !== 'road' || !!id;
   $("undo-road").disabled = true;
   grid.visible = true;
@@ -1336,7 +1356,10 @@ function activateMap(e) {
       message(error);
       return;
     }
-    if (placing === "road" && !moving) lastRoad = { x, z };
+    if (roadBefore) {
+      finishStroke(s.projects,roadBefore.before.nextId,newRoadFinish);
+      lastRoad = { x, z };
+    }
     const repeat =
       e.shiftKey && (s.mode === "sandbox" || PROJECTS[placing].repeatable);
     if (moving || (placing !== "road" && !repeat)) cancel();
@@ -1428,6 +1451,7 @@ $("copy-building").onclick = () => {
     const rotation = p.rotation || 0;
     selected = null;
     setPanel(null);
+    if (p.key === "road") newRoadFinish = roadFinish(p);
     startPlacement(p.key);
     placementRotation = rotation;
     rotateButton.textContent = `Rotate · ${rotation * 90}°`;
@@ -2579,6 +2603,12 @@ function renderSelection() {
   $("selection").hidden = !p || s.stage === "evening";
   if (p) {
     $("selected-name").textContent = projectLabel(p, PROJECTS);
+    $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
+    if (!$("road-edit").hidden) {
+      if ($("road-edit").dataset.tile !== String(p.id)) $("road-scope").value = "tile";
+      $("road-edit").dataset.tile = p.id;
+      showRoadEdit(roadFinish(p));
+    }
     $("move").hidden=!!PROJECTS[p.key].natural||!!PROJECTS[p.key].fixedSite;
     for(const mode of ["salvage","demolish"]){$(mode+"-building").hidden=!!PROJECTS[p.key].natural;$(mode+"-building").disabled=!!p.removal;}
     $("copy-building").hidden = PROJECTS[p.key].natural ||

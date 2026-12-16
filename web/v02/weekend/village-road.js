@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {elevationAt} from './elevation.js';
+import {roadSwatch} from './road-finishes.js';
 import {landWet} from './land-surface.js';
 
 // A completed road faces its neighbours regardless of the placement rotation.
@@ -25,6 +26,26 @@ earth.onBeforeCompile = shader=>{
   shader.fragmentShader='uniform float roadWet;\n'+shader.fragmentShader.replace(
     '#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.),vec3(.56,.49,.43),roadWet);');
 };
+const materials=new Map([['earth',earth]]);
+function roadMaterial(id){
+  if(!materials.has(id)){
+    const {pixels,size}=roadSwatch(id);
+    const map=new THREE.DataTexture(pixels,size,size);
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    map.magFilter=THREE.LinearFilter;
+    map.minFilter=THREE.LinearMipmapLinearFilter;
+    map.generateMipmaps=true;
+    map.anisotropy=4;
+    map.needsUpdate=true;
+    const material=new THREE.MeshStandardMaterial({
+      vertexColors:true,map,bumpMap:map,bumpScale:.037,roughness:.91,
+    });
+    material.onBeforeCompile=earth.onBeforeCompile;
+    materials.set(id,material);
+  }
+  return materials.get(id);
+}
 const noise=(x,z)=>{
   const n=Math.sin(x*73.17+z*117.91)*43758.5453;
   return n-Math.floor(n);
@@ -32,7 +53,8 @@ const noise=(x,z)=>{
 const verge=new THREE.Color('#81553b'), clay=new THREE.Color('#cc9260');
 const gravel=['#c4ac85','#a98863','#e0c599','#96785f'].map(c=>new THREE.Color(c));
 
-export function villageRoad(origin, mask, seed, pads) {
+export function villageRoad(origin, mask, seed, pads, finish='earth') {
+  const paved=finish!=='earth';
   const vertices=[],colors=[];
   const ground=(x,z)=>elevationAt(origin.x+x,origin.z+z,seed,pads)-origin.y;
   function triangle(...points){
@@ -63,7 +85,10 @@ export function villageRoad(origin, mask, seed, pads) {
       const rut=Math.max(0,1-Math.abs(d-.5)*6);
       const shoulder=Math.min(1,d/.29);
       const y=.026+.055*Math.min(1,d/.75)-.031*rut+.006*fleck;
-      const color=verge.clone().lerp(clay,shoulder).multiplyScalar(.84+.32*fleck-.42*rut);
+      // Keep the same profile at mixed joins. Mortar, rather than a dirt
+      // shoulder, meets the grass on the paved variants.
+      const color=paved ? new THREE.Color().multiplyScalar(.58+.42*shoulder)
+        : verge.clone().lerp(clay,shoulder).multiplyScalar(.84+.32*fleck-.42*rut);
       const point=[x,ground(x,z)+y,z,color];
       row.push(point);
       if(i&&j){
@@ -95,7 +120,7 @@ export function villageRoad(origin, mask, seed, pads) {
     const top=[x,y+.081+n*.008,z,c];
     for(let i=0;i<6;i++)triangle(ring[(i+1)%6],ring[i],top);
   }
-  for(let i=0;i<4;i++){
+  if(!paved)for(let i=0;i<4;i++){
     if(mask&(1<<i))continue;
     const [dx,dz]=directions[i];
     for(let j=0;j<5;j++){
@@ -107,7 +132,7 @@ export function villageRoad(origin, mask, seed, pads) {
       stone(dx*side-dz*t,dz*side+dx*t,dx ? .085 : length,dz ? .085 : length,n);
     }
   }
-  for(let k=0;k<8;k++){
+  if(!paved)for(let k=0;k<8;k++){
     const x=noise(origin.x+k,origin.z+.32)*1.68-.84;
     const z=noise(origin.z+k,origin.x+.47)*1.68-.84;
     const n=noise(x,z);
@@ -117,7 +142,13 @@ export function villageRoad(origin, mask, seed, pads) {
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
-  const mesh=new THREE.Mesh(geometry,earth);
+  if(paved){
+    const uv=[];
+    for(let i=0;i<vertices.length;i+=3)
+      uv.push((origin.x+vertices[i])/4,(origin.z+vertices[i+2])/4);
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  }
+  const mesh=new THREE.Mesh(geometry,roadMaterial(finish));
   mesh.receiveShadow=true;
   return mesh;
 }
