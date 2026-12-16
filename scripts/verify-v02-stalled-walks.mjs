@@ -39,3 +39,22 @@ advance(f,{seconds:2000,until:()=>haul.done});
 assert(haul.done,`remaining logs were hauled (${haul.status})`);
 assert.equal(materialCount(f,'logs'),before+7);
 console.log('PASS logs under a new building site are still collected');
+
+// In fast mode four tired carriers approached the same store from different
+// sides. A fixed sidestep was larger than the remaining approach, so they
+// kept circling its door for days, unable to unload, eat or sleep.
+const {s:busy,sites:[warehouse]}=village({seed:0,buildings:[{key:'warehouse',x:28,z:5}]});
+const door={x:warehouse.x+2,z:warehouse.z+4};
+const carriers=busy.people.slice(1);
+for(const [i,worker] of carriers.entries()){
+  const angle=i*Math.PI/2;
+  Object.assign(worker,{x:door.x+.185*Math.cos(angle),z:door.z+.185*Math.sin(angle),
+    action:'carry',cargo:true,energy:30,walk:[door],target:door});
+}
+const reached=new Set();
+advance(busy,{dt:1,seconds:12,until:()=>{
+  for(const worker of carriers)if(Math.hypot(worker.x-door.x,worker.z-door.z)<.015)reached.add(worker.id);
+  return reached.size===carriers.length;
+}});
+assert.equal(reached.size,carriers.length,'all four carriers reach the crowded warehouse during fast advance');
+console.log('PASS tired carriers converge at a shared warehouse door');

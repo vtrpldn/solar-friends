@@ -3165,23 +3165,26 @@ function residentTurn(s, r, i, dt, needApi, pending) {
           desiredSpeed * braking,
           (r.moveSpeed || 0) + dt * 1.8,
         );
-        const nearby = s.people.filter(
+        const nearby = s.people.some(
           (other) =>
             other !== r &&
             other.action !== "town" && !atTownJob(other) &&
             Math.hypot(other.x - r.x, other.z - r.z) < 0.75,
         );
-        const step = dt * r.moveSpeed * (nearby.length ? 0.65 : 1);
+        const step = dt * r.moveSpeed * (nearby ? 0.65 : 1);
         const travel = Math.min(step, d);
         const candidate = {
           x: r.x + (d ? (dx / d) * travel : 0),
           z: r.z + (d ? (dz / d) * travel : 0),
         };
-        // A step that reaches the waypoint lands on it; sidestepping there orbits forever at large steps.
-        if (d > 0.1 && travel < d && nearby.length) {
+        // Ease the sidestep as we brake at a busy door. With remaining
+        // distance a = d - travel, a² + lateral² <= a*d < d². Even a
+        // tired carrier taking one-second steps gets closer every time.
+        if (d > 0.1 && travel < d && nearby) {
+          const lateral = Math.min(dt * 0.18, Math.sqrt(travel * (d - travel)));
           const sidestep = {
-            x: candidate.x + (dz / d) * dt * 0.18,
-            z: candidate.z - (dx / d) * dt * 0.18,
+            x: candidate.x + (dz / d) * lateral,
+            z: candidate.z - (dx / d) * lateral,
           };
           if (
             walkSegmentClear(s, r, sidestep) &&
