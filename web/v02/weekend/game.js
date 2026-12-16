@@ -60,7 +60,7 @@ import {createResourceTrends,resourceSnapshot,formatTrend} from './resource-tren
 import {materialTooltip} from './material-tooltip.js';
 import {createWildlife} from './wildlife.js';
 import {installAudio} from './audio.js';
-import {settingsFor,BIOMES,richnessFactor} from './world-settings.js';
+import {settingsFor,BIOMES,richnessFactor,applySettings} from './world-settings.js';
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
 import {profileFor,friendshipLabel} from './resident-personality.js';
@@ -199,6 +199,7 @@ let s = naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7)
   : query.get("mode") === "sandbox"
     ? createSandbox(freshLandSeed())
     : createWeekend(arrivalPreview ? 0 : freshLandSeed());
+if(naturePreview && Object.hasOwn(BIOMES,query.get('biome')))applySettings(s,{biome:query.get('biome')});
 if(!arrivalPreview || query.has('arrival-preview')) beginArrival(s);
 // Optional frozen lighting comparison, only in the unsaved utilities scene.
 const lightingPreview =
@@ -954,7 +955,7 @@ function focus(c) {
   camera.updateProjectionMatrix();
   controls.update();
 }
-focus(natureFocus ? natureFocus[naturePreviewFocus] || natureFocus.deposits : truckPreview ? s.stock : scalePreview ? (previewLook||(previewCollection==="farm"?{x:53,z:54}:query.get("scale-preview")==="new-homes"?{x:62,z:53}:query.get("scale-preview")==="homes"?{x:63,z:52}:{x:56,z:57})) : s.arrivalAnimating ? s.stock : campLocation(s));
+focus(natureFocus ? previewLook || natureFocus[naturePreviewFocus] || natureFocus.deposits : truckPreview ? s.stock : scalePreview ? (previewLook||(previewCollection==="farm"?{x:53,z:54}:query.get("scale-preview")==="new-homes"?{x:62,z:53}:query.get("scale-preview")==="homes"?{x:63,z:52}:{x:56,z:57})) : s.arrivalAnimating ? s.stock : campLocation(s));
 if (savedView) {
   camera.position.fromArray(savedView.position);
   controls.target.fromArray(savedView.target);

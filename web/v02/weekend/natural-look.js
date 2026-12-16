@@ -4,6 +4,7 @@
 // village looks the same every time it is loaded.
 import * as THREE from 'three';
 import {landRandom, depositCapacity} from './land-layout.js';
+import {FLOWERING_TREES} from '../library/tree-species.js';
 import {riverBankAt} from './river-layout.js';
 import {accessRoadAt} from './road-layout.js';
 import {CELL_MIN, CELL_MAX} from './map-size.js';
@@ -231,8 +232,8 @@ export function createEarthCut(seed, fraction, ground = () => 0) {
   return g;
 }
 
-const TRUNK = {jequitiba: .4, pau_brasil: .26, jucara: .13, embauba: .15, pequi: .28, barbatimao: .24, umbuzeiro: .3, jurema: .2};
-const BARK = {pau_brasil: '#8c5a47', jucara: '#99946f', embauba: '#6f8e6b', jurema: '#62503f'};
+const TRUNK = {ipe_amarelo: .24, ipe_rosa: .28, quaresmeira: .19, catingueira: .21, jequitiba: .4, pau_brasil: .26, jucara: .13, embauba: .15, pequi: .28, barbatimao: .24, umbuzeiro: .3, jurema: .2};
+const BARK = {ipe_amarelo: '#785641', ipe_rosa: '#765047', quaresmeira: '#84584b', catingueira: '#846048', pau_brasil: '#8c5a47', jucara: '#99946f', embauba: '#6f8e6b', jurema: '#62503f'};
 // What a felled tree leaves: the stump, and for a few days sawdust and brash.
 export function createStump(species, seed, fresh) {
   const g = new THREE.Group(), random = landRandom(seed), r = (TRUNK[species] || .26) * (.9 + random() * .25), h = .28 + random() * .22;
@@ -444,6 +445,16 @@ export function natureScatter(s, defs, biome, hasAsset) {
 
 // Unsaved fixture: every deposit stage side by side, and a part-felled grove.
 export function prepareNaturePreview(s, defs, recipes) {
+  if(naturePreviewFocus==='flora'){
+    const trees=s.projects.filter(p=>isTree(p,defs)&&!p.felled);
+    // Show a real stand from the seeded map, without modifying the plot.
+    const score=p=>trees.reduce((n,t)=>n+(Math.hypot(t.x-p.x,t.z-p.z)<5 ?
+      (FLOWERING_TREES[defs[t.key].asset]?2:1) : 0),0);
+    const candidates=trees.filter(p=>FLOWERING_TREES[defs[p.key].asset] && p.x>CELL_MIN+10 &&
+      p.z>CELL_MIN+10 && p.x<CELL_MAX-10 && p.z<CELL_MAX-10);
+    const flora=candidates.map(p=>({p,n:score(p)})).sort((a,b)=>b.n-a.n)[0]?.p||trees[0]||s.stock;
+    return {flora};
+  }
   const W = 23, D = 10;
   const clear = (x, z) => {
     if (x < CELL_MIN + 4 || z < CELL_MIN + 4 || x + W > CELL_MAX - 4 || z + D > CELL_MAX - 4) return false;

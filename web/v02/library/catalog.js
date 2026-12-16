@@ -1,3 +1,5 @@
+import {FLOWERING_TREES} from './tree-species.js';
+import {floweringTree} from './flowering-trees.js';
 import {FORAGING_ASSETS} from './foraging.js';
 import {HOME_DESIGNS} from './home-designs.js';
 import { createEntrancePortal, createUtilityPole } from "./entrance.js";
@@ -304,6 +306,7 @@ function limb(g, a, b, base, tip, hex = "#936039") {
   return m;
 }
 function tree(kind, variant = 0) {
+  if (FLOWERING_TREES[kind]) return floweringTree(kind,variant);
   const g = group();
   const speciesSeed = [...kind].reduce((n,c) => n+c.charCodeAt(0),0)*.17;
   if (kind === "jucara") {
@@ -1981,7 +1984,9 @@ const descriptions = {
 };
 for (const a of ASSETS)
   if (descriptions[a.id]) a.description = descriptions[a.id];
-const nativeTrees = ["jequitiba","jucara","embauba","pau_brasil","pequi","barbatimao","umbuzeiro","jurema","mandacaru"];
+for (const [id,name] of Object.entries(FLOWERING_TREES))
+  add(id,name,'Vegetation',[2,2],()=>tree(id));
+const nativeTrees = [...Object.keys(FLOWERING_TREES),"jequitiba","jucara","embauba","pau_brasil","pequi","barbatimao","umbuzeiro","jurema","mandacaru"];
 for (const id of nativeTrees) {
   const original=ASSETS.find(a=>a.id===id);
   for (const variant of [1,2]) {

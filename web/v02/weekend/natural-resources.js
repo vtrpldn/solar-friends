@@ -7,7 +7,8 @@ import {terrainNoise} from './terrain-noise.js';
 import {elevationAt} from './elevation.js';
 import {accessRoadAt} from './road-layout.js';
 import {CELL_MIN,CELL_MAX} from './map-size.js';
-export const TREE_SPECIES={jequitiba:'Jequitibá',pau_brasil:'Pau-brasil',jucara:'Juçara palm',embauba:'Embaúba',pequi:'Pequi',barbatimao:'Barbatimão',umbuzeiro:'Umbuzeiro',jurema:'Jurema'};
+import {TREE_SPECIES} from '../library/tree-species.js';
+export {TREE_SPECIES};
 export function registerNaturalProjects(defs){
  for(const [asset,name] of Object.entries(TREE_SPECIES))defs[`wild-${asset}`]={name,asset,size:[1,1],kind:'wild-tree',materials:{},work:1,repeatable:true,natural:true,description:'Select this individual tree to mark it for cutting. A resident fells it and carries raw wood back to camp. It will not regrow automatically.'};
  for(const key of ['supply-2','supply-3'])Object.assign(defs[key],{natural:true,name:key==='supply-3'?'Stone outcrop':'Earth deposit',asset:key==='supply-3'?'natural-stone':'natural-earth',size:[4,3],description:'A large natural deposit. Residents extract finite local materials here; deposits cannot be placed, copied or moved.'});
@@ -15,7 +16,17 @@ export function registerNaturalProjects(defs){
 export function ensureNaturalLand(s,defs){
  if((s.naturalLandVersion&&s.gatheringLandVersion&&s.seedlingLandVersion) || !s.landSeed)return;
  const random=landRandom(s.landSeed^0x8e4b192),settings=settingsFor(s.landSeed);
- const species=BIOMES[settings.biome].trees.filter(id=>TREE_SPECIES[id]);
+ const {trees,flowering}=BIOMES[settings.biome];
+ const species=trees.filter(id=>TREE_SPECIES[id]);
+ // Flowering neighbours share small patches of ground. Keep this independent
+ // of the layout generator so tree positions and resource counts stay put.
+ function canopy(base,x,z){
+   const patch=terrainNoise(x/7,z/7,s.landSeed^0xcb6f1);
+   const sample=terrainNoise(x,z,s.landSeed^0x19d3a);
+   if(sample>.055+.44*patch*patch)return base;
+   const family=terrainNoise(x/5,z/5,s.landSeed^0xc476c);
+   return flowering[Math.min(flowering.length-1,Math.floor(family*flowering.length))];
+ }
  const add=(key,x,z)=>{
    const [w,d]=defs[key].size;
    if(x<CELL_MIN+3||z<CELL_MIN+3||x+w>CELL_MAX-3||z+d>CELL_MAX-3)return false;
@@ -28,6 +39,7 @@ export function ensureNaturalLand(s,defs){
      const [pw,pd]=(p.rotation||0)%2?[...size].reverse():size;
      return !p.felled&&x<p.x+pw+gap&&x+w+gap>p.x&&z<p.z+pd+gap&&z+d+gap>p.z;
    }))return false;
+   if(defs[key].kind==='wild-tree')key='wild-'+canopy(defs[key].asset,x,z);
    s.projects.push({id:s.nextId++,key,x,z,work:defs[key].work,delivered:0,natural:true});return true;
  };
  // Rank irregular candidate sites by habitat instead of drawing rings around camp.

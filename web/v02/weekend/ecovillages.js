@@ -93,13 +93,19 @@ export function createEcovillage(v,mode='story'){
   }
   for(const z of v.rows)for(let x=-14;x<=17;x++)place('road',x,z);
   for(const x of v.lanes)for(let z=-11;z<=v.rows[1];z++)place('road',x,z);
-  const trees=BIOMES[v.biome].trees.slice(0,2);
+  // Small groups of flowering trees mark the public walks in each village.
+  const {trees,flowering}=BIOMES[v.biome];
+  const native=trees.filter(id=>PROJECTS['wild-'+id]);
+  const accent={ipe:'ipe_amarelo',sol:'ipe_amarelo',livros:'quaresmeira',barro:'catingueira',pomar:'ipe_rosa'}[v.id];
   for(const [i,[x,z]] of [
     [-13,-9],[-13,-6],[-12,-3],[-10,-2],[-7,-1],[-4,-1],[3,-1],[7,-1],[10,-2],
     [10,2],[11,6],[8,8],[1,7],[-5,7],[-8,8],[-13,6],[-12,8],[-12,10],
     [-14,12],[-11,14],[-8,14],[-6,12],[1,12],[3,11],[6,15],[11,13],[17,7],
     [16,-7],[17,-6],[17,-2],[-1,-6],[2,-4],[-6,-6],[-7,4],
-  ].entries())place('wild-'+trees[i%2],x,z);
+  ].entries()){
+    const species=[3,4,9,14,15,23,30].includes(i)?accent:i%10===1?flowering[i%flowering.length]:native[i%native.length];
+    place('wild-'+species,x,z);
+  }
   // Spread the planting dates across a crop cycle, so there is a small
   // harvest every day instead of a single glut followed by empty stores.
   beds.forEach(({farm,b},i)=>{
