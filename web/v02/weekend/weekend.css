@@ -1828,3 +1828,17 @@ footer:has(.view-menu[open]) { z-index: 6; }
 #road-edit label { display: flex; gap: 8px; align-items: center; margin-bottom: 7px; font-size: 13px; }
 #road-edit select { flex: 1; min-width: 0; }
 #road-edit .road-finishes { grid-template-columns: repeat(2,1fr); }
+
+.local-stores, #local-shelves {
+  clear: both; grid-column: 1 / -1; padding: 12px; border-radius: 12px;
+  background: #eee6c8; color: #384732; font-size: 13px; line-height: 1.45;
+}
+.local-stores summary { cursor: pointer; font-weight: 700; }
+.local-stores > div {
+  display: grid; grid-template-columns: minmax(175px,30%) 1fr;
+  align-items: center; gap: 14px; border-top: 1px solid #cec09d; padding: 9px 0;
+}
+.local-stores > div:first-of-type { margin-top: 10px; }
+.local-stores button { text-align: left; font-size: 13px; padding: 7px 10px; }
+#local-shelves meter { display: block; width: 100%; height: 14px; }
+#local-shelves p { max-height: 110px; overflow: auto; }

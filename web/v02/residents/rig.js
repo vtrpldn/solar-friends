@@ -242,6 +242,10 @@ export function createResident(id = "resident") {
     box(cargo, 0.55, 0.3, 0.035, "timberLight", 0, 0, z);
   for (const x of [-0.26, 0.26])
     box(cargo, 0.035, 0.3, 0.4, "timberLight", x, 0, 0);
+  // A cloth-wrapped parcel and crossed ties read clearly from overhead.
+  box(cargo,.43,.21,.29,"plaster",0,.065,0);
+  box(cargo,.04,.016,.295,"teal",-.045,.175,0);
+  box(cargo,.435,.015,.04,"teal",0,.18,.02);
   cargo.visible = false;
   const can = joint(hips, "watering-can", 0.26, 0.04, 0.5);
   cylinder(can, 0.13, 0.15, 0.25, "teal", 0, 0, 0, 8);
@@ -353,6 +357,9 @@ export function poseResident(rig, action, time, blend = 1) {
     a.elbow.rotation.set(0, 0, 0);
   }
   cargo.visible = action === "carry" || action === "carry-walk";
+  cargo.position.set(0,.14,.42);
+  cargo.rotation.x=0;
+  cargo.scale.setScalar(1);
   can.visible = action === "water";
   rig.axe.visible = action === "chop";
   rig.bowl.visible = action === "eat";
@@ -590,6 +597,27 @@ export function poseResident(rig, action, time, blend = 1) {
     head.rotation.y=Math.sin(time)*.2;
   }
   if (cargo.visible) arms.forEach((a) => reach(a, 0.2, 0.36));
+  if(action==='pickup'||action==='put-down'){
+    // The crate changes hands at the low point. Bend knees symmetrically
+    // to plant the feet, and counter-rotate the load as the body straightens.
+    const smooth=x=>{const t=THREE.MathUtils.clamp(x,0,1);return t*t*(3-2*t);};
+    const t=action==='pickup'?time:1-time;
+    const bend=smooth(t/.43)*(1-smooth((t-.47)/.53));
+    const knee=.68*bend;
+    hips.position.y-=.76*(1-Math.cos(knee));
+    hips.rotation.x=.41*bend;
+    head.rotation.x=-.19*bend;
+    for(const l of legs){
+      l.hip.rotation.x=-knee-hips.rotation.x;
+      l.knee.rotation.x=knee*2;
+    }
+    const hold=smooth((t-.18)/.21);
+    cargo.visible=hold>0;
+    cargo.scale.setScalar(hold);
+    cargo.position.set(0,.14-.235*bend,.42-.03*bend);
+    cargo.rotation.x=-hips.rotation.x;
+    for(const arm of arms)reach(arm,.2-.235*bend,.36-.03*bend);
+  }
   if(action==='eat'||reading){
     const forearm=hips.rotation.x+arms[0].shoulder.rotation.x+arms[0].elbow.rotation.x;
     rig.bowl.rotation.x=-forearm;

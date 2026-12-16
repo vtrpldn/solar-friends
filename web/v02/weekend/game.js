@@ -1,3 +1,5 @@
+import {renderShelves} from './storage-ui.js';
+import {receivingStock} from './stores.js';
 import { brl } from "./money.js";
 import {query} from './url-flags.js';
 import { DREAM_LIGHTS, lightingAt } from "./dream-lighting.js";
@@ -23,7 +25,7 @@ import {cultivationSignature,createCultivationModel} from './cultivation-models.
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import {returnPickup,pickupFare,projectFreight} from './physical-trade.js';
-import {foodPortions} from './food-storage.js';
+import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
 import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
@@ -745,6 +747,7 @@ function natureModel(p, def, depositKind) {
   return root;
 }
 function syncBuildings() {
+  entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
   const connections = roadConnections(s.projects, PROJECTS.road.work);
   const ids = new Set(s.projects.map(p => p.id));
   for (const [id, entry] of buildings) if (!ids.has(id)) {
@@ -2162,9 +2165,9 @@ function renderUI() {
     placing,
     s.log,
     s.events,
-    s.people.map((r) => [r.home, r.action, r.job, r.cargo, r.haulLoads, r.tentPhase, r.needTask?.label, r.needBlocked, Math.floor(r.work/10), JSON.stringify(r.friendships), JSON.stringify(r.mind), downtimeLabel(r), r.needTask?.elapsed>0, ...needMeters(r).map(([,value])=>Math.round(value))]),
+    s.people.map((r) => [r.home, r.action, r.job, r.cargo, r.stockRun, r.haulLoads, r.tentPhase, r.needTask?.label, r.needBlocked, Math.floor(r.work/10), JSON.stringify(r.friendships), JSON.stringify(r.mind), downtimeLabel(r), r.needTask?.elapsed>0, ...needMeters(r).map(([,value])=>Math.round(value))]),
     s.projects.map((p) => [
-      p.id, p.delivered, p.staged, p.pendingMaterials,
+      p.id, p.delivered, p.staged, p.pendingMaterials, p.stores, p.storagePaused,
       Math.floor((p.work / PROJECTS[p.key].work) * 100),
     ]),
   ]);
@@ -2229,7 +2232,7 @@ function renderSupplyCounters() {
   const trends=resourceTrends(s.time,resourceSnapshot(s));
   const counters = [
     ["money", `${brl(s.money)}`, "Savings", "finances"],
-    ["meals", `${foodPortions(s)}`, "Food portions", "food"],
+    ["meals", `${foodReserve(s)}`, "Food portions", "food"],
     [
       "power",
       `${Object.values(s.infrastructure?.nodes || {}).reduce((a,n)=>a+(n.charge||0),0).toFixed(1)}`,
@@ -2376,6 +2379,11 @@ function renderResidents() {
                 actionText[r.action] ||
                 "Settling in";
     if(r.job && r.cargo && r.haulLoads) status.textContent = `Carrying ${r.haulLoads} load${r.haulLoads===1?'':'s'} to ${r.haulStage==='storage'?'nearby storage':PROJECTS[s.projects.find(p=>p.id===r.job)?.key]?.name || 'the building site'}`;
+    if(r.stockRun&&!r.needTask){
+      const job=r.stockRun,site=s.projects.find(p=>p.id===(job.picked?job.to:job.from));
+      const place=site?projectLabel(site,PROJECTS):'receiving crates';
+      status.textContent=job.picked?'Delivering '+materialText(job.id,job.n)+' to '+place:'Collecting '+materialText(job.id,job.n)+' from '+place;
+    }
     if(r.action==='service')status.textContent='Servicing village equipment';
     if (r.outsideWork) status.textContent = {
       outbound: 'Leaving for work in town',
@@ -2603,6 +2611,7 @@ function renderSelection() {
   $("selection").hidden = !p || s.stage === "evening";
   if (p) {
     $("selected-name").textContent = projectLabel(p, PROJECTS);
+    renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
     if (!$("road-edit").hidden) {
       if ($("road-edit").dataset.tile !== String(p.id)) $("road-scope").value = "tile";
@@ -2982,6 +2991,8 @@ function animateResidents(dt, visual, arrivalTime) {
     }
     const leisureFacing=downtimeMotion(r)?r.downtime.facing:r.needTask?.elapsed>0&&!r.walk.length?r.needTask.facing:null;
     if(leisureFacing)desiredYaw=Math.atan2(leisureFacing.x-r.x,leisureFacing.z-r.z);
+    const facing=r.handling?.facing;
+    if(facing)desiredYaw=Math.atan2(facing.x-r.x,facing.z-r.z);
     const turn = Math.atan2(
       Math.sin(desiredYaw - g.rotation.y),
       Math.cos(desiredYaw - g.rotation.y),
@@ -3012,7 +3023,10 @@ function animateResidents(dt, visual, arrivalTime) {
               ? s.infrastructure.links.find((l) => l.id === r.linkJob)?.from
               : s.operations.find((o) => o.id === r.operation)?.site;
       const p = s.projects.find((p) => p.id === site);
-      if (p) g.rotation.y = Math.atan2(p.x + 0.5 - r.x, p.z + 0.5 - r.z);
+      if (p && !r.handling) {
+        const face=Math.atan2(p.x+0.5-r.x,p.z+0.5-r.z);
+        g.rotation.y+=Math.atan2(Math.sin(face-g.rotation.y),Math.cos(face-g.rotation.y))*(1-Math.exp(-dt*10));
+      }
     }
     const serviceId =
       r.action === "wash"
@@ -3030,7 +3044,7 @@ function animateResidents(dt, visual, arrivalTime) {
       }[PROJECTS[service.key].kind];
     const offset = new THREE.Vector3();
     if (
-      anchor &&
+      anchor && !r.handling &&
       !r.walk.length &&
       Math.hypot(
         r.x - buildingFront(service).x,
@@ -3079,11 +3093,12 @@ function animateResidents(dt, visual, arrivalTime) {
         g.position.lerp(center,Math.max(0,amount));
       }
     }
-    const motion = r.walk.length
+    const handoff=r.handling;
+    const motion = handoff ? (handoff.lifting?'pickup':'put-down') : r.walk.length
       ? r.cargo || r.unpack?.phase === "carry"
         ? "carry-walk"
         : "walk"
-      : visit?.animation
+      : r.cargo ? "carry" : visit?.animation
         ? (visit.private ? "duck-walk" : conversationMotion(r) || visit.animation)
       : downtimeMotion(r)
         ? downtimeMotion(r)
@@ -3105,7 +3120,7 @@ function animateResidents(dt, visual, arrivalTime) {
     animateResident(
       g.rig,
       motion,
-      (r.walk.length ? g.userData.walkTime || 0 : visual.time) + i * 0.7,
+      handoff ? (visual.time-handoff.start)/1.15 : (r.walk.length ? g.userData.walkTime || 0 : visual.time) + i * 0.7,
       paused ? 0 : dt * speed,
     );
   }
