@@ -956,7 +956,8 @@ function building(id) {
   if (id === "streetlight") {
     cylinder(g, 0.055, 0.11, 3.5, "teal", 0, 1.75, 0, 8);
     beam(g, [0, 3.4, 0], [0.55, 3.4, 0], 0.1, "teal");
-    block(g, 0.42, 0.18, 0.42, "#f5d68b", 0.55, 3.25);
+    const lens = windowPane(block(g, 0.42, 0.18, 0.42, "#c8bb96", 0.55, 3.25));
+    lens.material.userData.streetLamp = true;
     box(g, 0.55, 0.08, 0.55, "teal", 0.55, 3.4, 0);
     cylinder(g, 0.16, 0.2, 0.16, "stone", 0, 0.08, 0, 8);
     beam(g, [0, 3.05, 0], [0.4, 3.4, 0], 0.055, "teal");
@@ -1125,7 +1126,7 @@ function building(id) {
     for (let i = 0; i < 8; i++)
       box(g, 2.6, 0.12, 0.24, "timberLight", 0, 0.7, -0.87 + i * 0.25);
     const wheel = group();
-    wheel.position.set(0, 1.05, 1.2);
+    wheel.position.set(0, 1.05, 1.4); // Keep the inner paddles clear of the deck.
     wheel.name = "waterwheel";
     g.add(wheel);
     for (const z of [-0.23, 0.23]) {
@@ -1161,7 +1162,7 @@ function building(id) {
       );
       paddle.rotation.z = a;
     }
-    const axle = cylinder(g, 0.1, 0.1, 2.2, "stone", 0, 1.05, 0.4, 10);
+    const axle = cylinder(g, 0.1, 0.1, 2.4, "stone", 0, 1.05, 0.5, 10);
     axle.rotation.x = Math.PI / 2;
     const motor = cylinder(g, 0.28, 0.28, 0.7, "teal", 0, 1.09, -0.55, 12);
     motor.rotation.x = Math.PI / 2;
@@ -2092,6 +2093,10 @@ export const CATEGORIES = [...new Set(ASSETS.map((a) => a.category))];
 // Bake static recipe pieces into one draw per material. This preserves the exact
 // authored geometry while avoiding hundreds of individual clay-tile draw calls.
 export function compactModel(root) {
+  // Batch the wheel in axle coordinates. Merging it with the planks would
+  // freeze it, while turning the unbatched rim costs a draw per spoke.
+  const wheel = root.name === "hydro" && root.getObjectByName("waterwheel");
+  if (wheel) wheel.removeFromParent();
   // Keep articulated animals separate from static material batches.
   const animals=[];
   root.traverse(o=>{if(o!==root && o.animalRig)animals.push(o);});
@@ -2152,6 +2157,13 @@ export function compactModel(root) {
     parts.forEach((p) => p.dispose());
   }
   root.traverse((o) => o.geometry?.dispose());
+  if (wheel) {
+    const pivot = wheel.position.clone();
+    wheel.position.set(0, 0, 0);
+    const rotor = compactModel(wheel);
+    rotor.position.copy(pivot);
+    result.add(rotor);
+  }
   if (animals.length) result.add(...animals);
   return result;
 }

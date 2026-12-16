@@ -93,6 +93,7 @@ import { freshLandSeed, landRandom } from "./land-layout.js";
 import { createTerrain, updateTerrain } from "./terrain.js";
 import { RESOURCE_GROUPS } from "./resource-groups.js";
 import { createFire, animateFire } from "./fire.js";
+import { turnWaterwheel } from "./building-motion.js";
 import { saveKey } from "./modes.js";
 import { collectAnimals, animateAnimals } from "../library/animal-motion.js";
 import { COMMUNITY } from "../library/community-defs.js";
@@ -703,7 +704,7 @@ function updateUtilityLighting() {
           night * (sys.nodes[id]?.enabled ? sys.nodes[id]?.power || 0 : 0),
       );
   }
-  const lit = selectBuildingLights(sys.nodes, buildings, controls.target, world);
+  const lit = night > 0 ? selectBuildingLights(sys.nodes, buildings, controls.target, world) : [];
   for (let index = 0; index < 8; index++) {
     let light = utilityLights[index];
     if (!light) {
@@ -716,24 +717,13 @@ function updateUtilityLighting() {
       light.intensity = 0;
       continue;
     }
-    const p = s.projects.find((p) => p.id === n.id);
-    if (!p) {
-      light.intensity = 0;
-      continue;
-    }
-    light.position.copy(
-      world(p.x + (footprint(p)[0] - 1) / 2, p.z + (footprint(p)[1] - 1) / 2),
-    );
-    const entry = buildings.get(p.id);
-    const hasWindows = entry?.houseLighting?.panes.length > 0;
+    const {root, houseLighting} = buildings.get(n.id);
+    const hasWindows = houseLighting.spill && !houseLighting.lamp;
     light.distance = hasWindows ? 5 : 10;
-    if (hasWindows) {
-      const spill = entry.houseLighting.spill.clone();
-      entry.root.updateWorldMatrix(true, false);
-      light.position.copy(entry.root.localToWorld(spill));
-    } else light.position.y += n.kind === "streetlight" ? 2.7 : 1.6;
-    light.intensity =
-      night * (n.enabled ? n.power || 0 : 0) * (hasWindows ? 3.5 : 12);
+    if (houseLighting.spill) light.position.copy(houseLighting.spill);
+    else light.position.set(0, 1.6, 0);
+    root.localToWorld(light.position);
+    light.intensity = night * n.power * (hasWindows ? 3.5 : 12);
   }
 }
 const buildings = new Map();
@@ -891,6 +881,7 @@ function syncBuildings() {
         desalination: p.desalination,
         farmSignature,
         animals: collectAnimals(root),
+        wheel: id === "hydro" && root.getObjectByName("waterwheel"),
         groundKey,
       };
       if (fraction >= 1)
@@ -3140,14 +3131,16 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// Animals and fire in their buildings, and the camp entrance.
+// Residents' animals, fires and power equipment share the pause state.
 function animateBuildings(dt,visual) {
-  if (!paused && !document.hidden) animalTime += dt * speed;
+  const elapsed = !paused && !document.hidden ? dt : 0;
+  animalTime += elapsed * speed;
   for (const [id, entry] of buildings){
     if (entry.animals.length)
       animateAnimals(entry.animals, animalTime + id * 2.73);
     if (entry.fire) animateFire(entry.fire, animalTime + id * 2.73);
-    if (entry.marine) entry.marine(s,riverTime,!paused&&!document.hidden?dt:0,visual);
+    if (entry.wheel) turnWaterwheel(entry.wheel, s.infrastructure?.nodes[id], elapsed);
+    if (entry.marine) entry.marine(s,riverTime,elapsed,visual);
   }
   entrance.position.copy(world(s.stock.x, s.stock.z));
 }

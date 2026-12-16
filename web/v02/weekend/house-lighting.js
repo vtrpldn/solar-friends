@@ -16,16 +16,18 @@ export function prepareHouseLighting(root) {
       : new THREE.Vector3(0, 0, Math.sign(center.z) || 1);
     panes.push({
       material: mesh.material,
+      lamp: !!mesh.material.userData.streetLamp,
       color: mesh.material.color.clone(),
       center,
       outward,
     });
   });
   const front = [...panes].sort((a, b) => b.center.z - a.center.z)[0];
-  const spill = front
-    ? front.center.clone().addScaledVector(front.outward, 0.45)
-    : new THREE.Vector3(0.8, 1.4, 2.1);
-  return { panes, spill };
+  // A lantern casts down from its head. Its arm rotates with the post.
+  const spill = front?.lamp
+    ? front.center.clone().add(new THREE.Vector3(0, -.35, 0))
+    : front?.center.clone().addScaledVector(front.outward, .45);
+  return { panes, spill, lamp: !!front?.lamp };
 }
 const warm = new THREE.Color("#ffd29a");
 export function updateHouseLighting(lighting, amount) {
@@ -33,7 +35,7 @@ export function updateHouseLighting(lighting, amount) {
   for (const pane of lighting.panes) {
     pane.material.color.copy(pane.color).lerp(warm, amount * 0.65);
     pane.material.emissive.copy(warm);
-    pane.material.emissiveIntensity = amount * 0.85;
+    pane.material.emissiveIntensity = amount * (pane.lamp ? 1.5 : .85);
   }
 }
 
