@@ -1,6 +1,7 @@
 import {HOME_DESIGNS} from './home-designs.js';
 // Design targets only; production and resource rules remain separate.
 export const FUNCTIONAL_PROGRAM = {
+  'fishing-pier':{site:[3,6],shell:null,targetUsableArea:null,capacity:{},requirements:'A 12 m boardwalk with a covered landing, a clear centre aisle and a berth for one canoe.'},
   ...Object.fromEntries(HOME_DESIGNS.map(d=>[d.id,{site:d.site,shell:d.shell,targetUsableArea:null,capacity:{residents:d.beds},requirements:'Exterior shell only; no rooms or indoor furnishings. The grid site includes roof and access clearance; occupancy follows existing housing assumptions.'}])) ,
   "home-cottage": {
     "site": [

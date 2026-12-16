@@ -9,6 +9,7 @@ export const BUILDING_MODELS = [
   {id:"home-longhouse",name:"Long veranda house",category:"Homes",size:[7,4],beds:3},
   {id:'groundwater-well',name:'Water well',category:'Buildings',size:[2,2]},
   {id:'water-pump',name:'Water pump',category:'Buildings',size:[1,1]},
+  {id:'fishing-pier',name:'Fishing pier',category:'Buildings',size:[3,6]},
   {id:'home-family',name:'Family house',category:'Homes',size:[3,2],beds:3},
   {id:'home-shared',name:'Shared adobe house',category:'Homes',size:[4,2],beds:4},
   { id: "road", name: "Village road", category: "Terrain", size: [1, 1] },

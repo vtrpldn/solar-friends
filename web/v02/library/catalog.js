@@ -1,7 +1,7 @@
 import {FLOWERING_TREES} from './tree-species.js';
 import {floweringTree} from './flowering-trees.js';
 import {FORAGING_ASSETS} from './foraging.js';
-import {beachPalms, shellfishBed} from './seashore.js';
+import {beachPalms, shellfishBed, createFishingPier} from './seashore.js';
 import {HOME_DESIGNS} from './home-designs.js';
 import { createEntrancePortal, createUtilityPole } from "./entrance.js";
 import { RESOURCE_IDS, resourceModel } from "./resource-models.js";
@@ -1613,6 +1613,7 @@ for (const [id, name] of Object.entries({
   add(id, name, "Homes", [2, 2], () => cabin(id), [id, id + "-night"]);
 add('groundwater-well','Water well','Buildings',[2,2],()=>waterSource(),[]);
 add('water-pump','Water pump','Buildings',[1,1],()=>waterSource(true),[]);
+add('fishing-pier','Fishing pier','Buildings',[3,6],createFishingPier);
 for(const d of HOME_DESIGNS)add(d.id,d.name,'Homes',d.site,()=>functionalHome(d.id),[]);
 add('home-cottage','Small cottage','Homes',[4,4],()=>functionalHome('home-cottage'),[]);
 add('home-longhouse','Long veranda house','Homes',[7,4],()=>functionalHome('home-longhouse'),[]);
@@ -2043,7 +2044,8 @@ for(const crop of ['lettuce','beans','tomato','maize','cassava','fodder'])
 add("carport", "Car shelter", "Buildings", [4, 3], () => createCarport());
 for(const def of ASSETS.filter(a=>a.id==='road'||['Homes','Buildings'].includes(a.category)))
   for(const stage of [0,1]){
-    add(`${def.id}-construction-${stage}`,`${def.name} · ${stage?'assembly':'groundwork'}`,"Construction",def.footprint,()=>construction(def,stage));
+    add(`${def.id}-construction-${stage}`,`${def.name} · ${stage?'assembly':'groundwork'}`,"Construction",def.footprint,
+      () => def.id==='fishing-pier' ? createFishingPier(stage) : construction(def,stage));
     ASSETS.at(-1).constructionOf=def.id;
   }
 // Orchards of the native fruit tree of each drier biome. They are looks of the
