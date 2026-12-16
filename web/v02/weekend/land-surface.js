@@ -113,10 +113,11 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    lived=mix(lived,landSoil,max(shore,max(habitat.b,habitat.g*.32))*(.75+mottle*.25)*.8);
    lived=mix(lived,landRock,rock);
    vec2 wobble=(vec2(landNoise(p*.45),landNoise(p*.45+31.7))-.5)*2.4;
-   vec4 worn=texture2D(landWear,(p+wobble+${MAP_HALF.toFixed(1)})/${(MAP_HALF*2).toFixed(1)});
+   vec4 worn=texture2D(landWear,(p+wobble*.18+${MAP_HALF.toFixed(1)})/${(MAP_HALF*2).toFixed(1)});
+   worn.g=texture2D(landWear,(p+wobble+${MAP_HALF.toFixed(1)})/${(MAP_HALF*2).toFixed(1)}).g;
    float tread=worn.r+(fine-.5)*.16;
    float yard=smoothstep(.31,.59,worn.g+(mottle-.5)*.45+(fine-.5)*.28*grain);
-   float path=smoothstep(.22,.5,tread);
+   float path=smoothstep(.26,.43,tread);
    // Cut-paper patches of new growth and straw, broken up at the edges.
    float openGrass=(1.0-smoothstep(.02,.32,worn.r+worn.g+habitat.g+shore))*(1.0-rock);
    float field=mottle+.32*(fine-.5)*grain+.22*(broad-.5);
@@ -156,14 +157,36 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    trodden=mix(trodden,vec3(.2,.085,.05)*(.85+mottle*.3),landWet*.8);
    swept=mix(swept,swept*.6,landWet*.75);
    float puddle=smoothstep(.6,.72,landNoise(p*.85+11.3))*smoothstep(.45,.9,landWet)*path*(1.0-yard);
-   lived=mix(lived,trodden*(.94+fine*.12),path*.92*(1.0-yard));
+   // A compacted, pale tread inside a darker lip of loosened soil.
+   float packedSoil=smoothstep(.38,.76,tread);
+   float lip=smoothstep(.12,.30,tread)*(1.0-smoothstep(.30,.49,tread));
+   lived*=1.0-.27*lip*(1.0-yard);
+   // Broken gravel in world coordinates, fading to earth at distant zoom.
+   vec2 gravelGrid=p*3.1;
+   vec2 chip=fract(gravelGrid)-.5;
+   float rockPick=landHash(floor(gravelGrid));
+   chip+=vec2(rockPick-.5,landHash(floor(gravelGrid)+4.7)-.5)*.49;
+   float gravel=1.0-smoothstep(.12,.17+aa*3.0,length(chip*vec2(.85,1.25)));
+   float grit=landNoise(p*5.8);
+   trodden*=.70+packedSoil*.5+fine*.19+(grit-.5)*.42*grain;
+   trodden=mix(trodden,vec3(.58,.35,.17)*(1.0-landWet*.55),
+               gravel*step(.71,rockPick)*grain);
+   lived=mix(lived,trodden,path*.95*(1.0-yard));
    lived=mix(lived,swept*(.95+fine*.1),yard);
    lived=mix(lived,vec3(.2,.25,.28),puddle*.85);
    lived*=mix(.9,1.1,crest);
    diffuseColor.rgb*=lived*(1.0-habitat.r*.1*(1.0-yard)-damp*.06);
    `:'diffuseColor.rgb*=turf*(1.0-habitat.r*.25-damp*.06);'}
   `);
-  if(wear)shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
+  // Perturb the lighting normal from real foot traffic. The walking surface
+  // itself stays fixed, and dormant tracks soften as the grass grows back.
+  if(wear)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   float hollow=-.095*smoothstep(.12,.85,worn.r)*(1.0-yard);
+   vec3 dxLand=dFdx(-vViewPosition), dzLand=dFdy(-vViewPosition);
+   vec3 across=cross(dzLand,normal), along=cross(normal,dxLand);
+   float areaLand=dot(dxLand,across);
+   vec3 slopeLand=dFdx(hollow)*across+dFdy(hollow)*along;
+   normal=normalize(normal-slopeLand*sign(areaLand)/max(abs(areaLand),.000001));`).replace('#include <aomap_fragment>',`#include <aomap_fragment>
    reflectedLight.directDiffuse*=cloudLight(landPosition.xz);`);
  };
  return material;

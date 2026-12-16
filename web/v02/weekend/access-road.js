@@ -20,7 +20,7 @@ export function createAccessRoad(seed = 0, pads = []) {
       );
     return materials.get(color);
   };
-  function strip(left, right, y, color) {
+  function strip(left, right, y, color, edgeY = y) {
     const vertices = [];
     for (let z = -MAP_HALF; z < PARK_Z + 4; z++) {
       const w = z > PARK_Z - 4 ? 1 + (z - PARK_Z + 4) * 0.045 : 1,
@@ -35,16 +35,16 @@ export function createAccessRoad(seed = 0, pads = []) {
         y,
         z + 1,
         b + right * wn,
-        y,
+        edgeY,
         z + 1,
         a + left * w,
         y,
         z,
         b + right * wn,
-        y,
+        edgeY,
         z + 1,
         a + right * w,
-        y,
+        edgeY,
         z,
       );
     }
@@ -56,11 +56,11 @@ export function createAccessRoad(seed = 0, pads = []) {
     mesh.receiveShadow = true;
     root.add(mesh);
   }
-  strip(-5, 5, 0.021, "#a6a373");
-  strip(-4.45, 4.45, 0.03, "#b99a6b");
-  strip(-4.12, 4.12, 0.035, "#c5a77a");
+  strip(-5, 5, 0.021, "#99945b");
+  strip(-4.45, 4.45, 0.03, "#926742");
+  strip(-4.12, 4.12, 0.035, "#c39765");
   for (const x of [-2.95, -1.25, 1.25, 2.95])
-    strip(x - 0.14, x + 0.14, 0.04, "#b79c74");
+    strip(x - .18, x + .18, .04, "#997149");
   const clearing = new THREE.Mesh(
     new THREE.CircleGeometry(1, 24),
     mat("#c5a77a"),
@@ -90,6 +90,11 @@ export function createAccessRoad(seed = 0, pads = []) {
     rock.scale.y = 0.5;
     root.add(rock);
   }
+  // Raised banks of displaced earth taper back into the grass.
+  strip(-4.9, -4.4, .023, "#af8b56", .125);
+  strip(-4.4, -4.12, .125, "#88623d", .035);
+  strip(4.12, 4.4, .035, "#88623d", .125);
+  strip(4.4, 4.9, .125, "#af8b56", .023);
   // An open entrance: posts and short fence wings leave both lanes unobstructed.
   for (const side of [-1, 1]) {
     const x = roadCenter(-MAP_HALF + 5) + side * 5.1;

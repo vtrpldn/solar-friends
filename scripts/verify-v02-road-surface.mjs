@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createAsset,compactModel,disposeModel} from '../web/v02/library/catalog.js';
+import {roadConnections,villageRoad} from '../web/v02/weekend/village-road.js';
 import {drapeRoadGeometry} from '../web/v02/weekend/road-surface.js';
 import {elevationAt} from '../web/v02/weekend/elevation.js';
 
@@ -36,6 +37,39 @@ for(const {x,z,seed,pads} of cases) for(let turn=0;turn<4;turn++) {
   }
   disposeModel(root);
 }
+// The playable tiles follow terrain independently of the workshop model.
+// Complete a T junction, including the inside corner, on an edited hill.
+const tiles=[[0,0],[1,0],[-1,0],[0,1]].map(([x,z])=>({x,z,key:'road',work:1}));
+const before=roadConnections([...tiles.slice(0,3),{...tiles[3],work:0}],1);
+assert.equal(before(0,0),5);
+const mask=roadConnections(tiles,1);
+assert.equal(mask(0,0),7);
+const roads=tiles.map(({x,z})=>{
+  const origin=new THREE.Vector3(60+x*2,0,60+z*2);
+  origin.y=elevationAt(origin.x,origin.z,42,edited);
+  const mesh=villageRoad(origin,mask(x,z),42,edited);
+  mesh.position.copy(origin);
+  mesh.updateMatrixWorld(true);
+  return mesh;
+});
+function clearance(mesh,x,z){
+  const terrain=elevationAt(x,z,42,edited);
+  ray.set(new THREE.Vector3(x,terrain+1,z),new THREE.Vector3(0,-1,0));
+  const hit=ray.intersectObject(mesh)[0];
+  assert(hit,'missing packed earth');
+  const y=hit.point.y-terrain;
+  assert(y>=.024 && y<.10,'road should sit on the ground: '+y);
+  return y;
+}
+for(const road of roads)for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++)
+  clearance(road,road.position.x+i/10,road.position.z+j/10);
+for(let i=-9;i<=9;i++){
+  const a=clearance(roads[0],60.99999,60+i/10);
+  const b=clearance(roads[1],61.00001,60+i/10);
+  assert(Math.abs(a-b)<.0001,'crack at junction');
+}
+assert(clearance(roads[1],62,60)>clearance(roads[1],62,60.5),'raised centre between ruts');
+for(const mesh of roads)mesh.geometry.dispose();
 // Construction props use the same draping path and must remain finite.
 for(const id of ['road-construction-0','road-construction-1']) {
   const root=compactModel(createAsset(id));

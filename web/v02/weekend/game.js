@@ -66,6 +66,7 @@ import {conversationMotion} from './resident-motion.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
+import { roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
 import { terraform } from "./terraform.js";
 import { roadLine } from "./placement-helpers.js";
@@ -742,6 +743,7 @@ function natureModel(p, def, depositKind) {
   return root;
 }
 function syncBuildings() {
+  const connections = roadConnections(s.projects, PROJECTS.road.work);
   const ids = new Set(s.projects.map(p => p.id));
   for (const [id, entry] of buildings) if (!ids.has(id)) {
     scene.remove(entry.root);
@@ -775,24 +777,27 @@ function syncBuildings() {
       assets.has(`${id}-construction-${fraction < 0.5 ? 0 : 1}`)
     )
       id += `-construction-${fraction < 0.5 ? 0 : 1}`;
+    const finishedRoad = p.key === "road" && fraction >= 1;
+    const mask = finishedRoad ? connections(p.x,p.z) : null;
+    const groundKey = p.key === "road" ? `${p.x},${p.z},${p.rotation || 0},${mask}` : null;
     let entry = buildings.get(p.id);
     if (
       !entry ||
       entry.asset !== id ||
       entry.farmSignature !== farmSignature ||
-      (p.key === "road" &&
-        entry.groundKey !== `${p.x},${p.z},${p.rotation || 0}`)
+      entry.groundKey !== groundKey
     ) {
       if (entry) {
         scene.remove(entry.root);
         disposeModel(entry.root);
       }
-      const root = cultivation ? createCultivationModel(p,s) : depositKind || stump ? natureModel(p, def, depositKind) : prop(
+      const root = finishedRoad ? villageRoad(world(p.x,p.z),mask,s.elevationSeed,s.terrainPads)
+        : cultivation ? createCultivationModel(p,s) : depositKind || stump ? natureModel(p, def, depositKind) : prop(
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
       );
-      if (p.key === "road") {
+      if (p.key === "road" && !finishedRoad) {
         root.traverse((o) => {
           if (!o.geometry) return;
           const previous = o.geometry;
@@ -801,14 +806,14 @@ function syncBuildings() {
           previous.dispose();
         });
       }
-      if(cultivation)scene.add(root);
+      if(cultivation || finishedRoad)scene.add(root);
       root.userData.projectId = p.id;
       entry = {
         root,
         asset: id,
         farmSignature,
         animals: collectAnimals(root),
-        groundKey: `${p.x},${p.z},${p.rotation || 0}`,
+        groundKey,
       };
       if (fraction >= 1)
         entry.houseLighting = prepareHouseLighting(root);
@@ -818,7 +823,7 @@ function syncBuildings() {
       world(p.x + (footprint(p)[0] - 1) / 2, p.z + (footprint(p)[1] - 1) / 2),
     );
     entry.root.scale.z = bridgeWidthScale(p);
-    entry.root.rotation.y = ((p.rotation || 0) * Math.PI) / 2;
+    entry.root.rotation.y = finishedRoad ? 0 : ((p.rotation || 0) * Math.PI) / 2;
     entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def);
     if (natureLook && def.kind === 'wild-tree') {
       const look = treeLook(s, PROJECTS, p);

@@ -1,0 +1,123 @@
+import * as THREE from 'three';
+import {elevationAt} from './elevation.js';
+import {landWet} from './land-surface.js';
+
+// A completed road faces its neighbours regardless of the placement rotation.
+// Include diagonals so that a bend rounds off the inside of the corner.
+const directions = [[1,0],[0,1],[-1,0],[0,-1]];
+export function roadConnections(projects, work) {
+  const roads = new Set(projects.filter(p=>p.key==='road' && !p.felled && p.work>=work)
+    .map(p=>p.x+','+p.z));
+  return (x,z)=>{
+    let mask=0;
+    for(let i=0;i<4;i++){
+      const [dx,dz]=directions[i];
+      if(roads.has((x+dx)+','+(z+dz)))mask|=1<<i;
+      if(roads.has((x+dx-dz)+','+(z+dz+dx)))mask|=16<<i;
+    }
+    return mask;
+  };
+}
+
+const earth = new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
+earth.onBeforeCompile = shader=>{
+  shader.uniforms.roadWet=landWet;
+  shader.fragmentShader='uniform float roadWet;\n'+shader.fragmentShader.replace(
+    '#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.),vec3(.56,.49,.43),roadWet);');
+};
+const noise=(x,z)=>{
+  const n=Math.sin(x*73.17+z*117.91)*43758.5453;
+  return n-Math.floor(n);
+};
+const verge=new THREE.Color('#81553b'), clay=new THREE.Color('#cc9260');
+const gravel=['#c4ac85','#a98863','#e0c599','#96785f'].map(c=>new THREE.Color(c));
+
+export function villageRoad(origin, mask, seed, pads) {
+  const vertices=[],colors=[];
+  const ground=(x,z)=>elevationAt(origin.x+x,origin.z+z,seed,pads)-origin.y;
+  function triangle(...points){
+    for(const [x,y,z,c] of points){
+      vertices.push(x,y,z);
+      colors.push(c.r,c.g,c.b);
+    }
+  }
+  // Distance to the nearest open verge, continuous across shared tile edges.
+  function distance(x,z){
+    let d=2;
+    for(let i=0;i<4;i++){
+      const [dx,dz]=directions[i], side=1-dx*x-dz*z;
+      if(!(mask&(1<<i)))d=Math.min(d,side);
+      if(!(mask&(16<<i)))d=Math.min(d,Math.hypot(side,1+dz*x-dx*z));
+    }
+    return d;
+  }
+  // Even subdivision and the same diagonal as the terrain keep every
+  // triangle on one terrain facet, even on a freshly graded hillside.
+  const steps=12;
+  const rows=[];
+  for(let j=0;j<=steps;j++){
+    const row=[];
+    for(let i=0;i<=steps;i++){
+      const x=2*i/steps-1,z=2*j/steps-1;
+      const d=distance(x,z), fleck=noise(origin.x+x,origin.z+z);
+      const rut=Math.max(0,1-Math.abs(d-.5)*6);
+      const shoulder=Math.min(1,d/.29);
+      const y=.026+.055*Math.min(1,d/.75)-.031*rut+.006*fleck;
+      const color=verge.clone().lerp(clay,shoulder).multiplyScalar(.84+.32*fleck-.42*rut);
+      const point=[x,ground(x,z)+y,z,color];
+      row.push(point);
+      if(i&&j){
+        const prev=rows[j-1];
+        triangle(prev[i-1],row[i-1],prev[i]);
+        triangle(prev[i],row[i-1],point);
+      }
+    }
+    rows.push(row);
+  }
+
+  // Low facets in the same draw call as the earth. Leave breaks between
+  // the stones, and leave the ends of straight runs open to foot traffic.
+  function stone(x,z,rx,rz,n,base=.028){
+    const c=gravel[Math.floor(n*gravel.length)];
+    const ring=[];
+    for(let i=0;i<6;i++){
+      const angle=i*Math.PI/3+n*.4;
+      const u=x+rx*Math.cos(angle),v=z+rz*Math.sin(angle);
+      ring.push([u,ground(u,v)+base,v,c.clone().multiplyScalar(.62)]);
+    }
+    // Skip loose stones that would bridge a sharp terrain crease. The road
+    // bed itself is already split along every terrain triangle.
+    const y=ground(x,z);
+    for(let i=0;i<3;i++){
+      const mid=(ring[i][1]+ring[i+3][1])/2-base;
+      if(Math.abs(mid-y)>.005)return;
+    }
+    const top=[x,y+.081+n*.008,z,c];
+    for(let i=0;i<6;i++)triangle(ring[(i+1)%6],ring[i],top);
+  }
+  for(let i=0;i<4;i++){
+    if(mask&(1<<i))continue;
+    const [dx,dz]=directions[i];
+    for(let j=0;j<5;j++){
+      const t=(j-2)*.38;
+      const n=noise(origin.x+dx-t*dz,origin.z+dz+t*dx);
+      if(n<.23)continue;
+      const side=.85+.06*n;
+      const length=.10+.08*n;
+      stone(dx*side-dz*t,dz*side+dx*t,dx ? .085 : length,dz ? .085 : length,n);
+    }
+  }
+  for(let k=0;k<8;k++){
+    const x=noise(origin.x+k,origin.z+.32)*1.68-.84;
+    const z=noise(origin.z+k,origin.x+.47)*1.68-.84;
+    const n=noise(x,z);
+    if(distance(x,z)>.2)stone(x,z,.035+.055*n,.024+.042*n,n,.045);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const mesh=new THREE.Mesh(geometry,earth);
+  mesh.receiveShadow=true;
+  return mesh;
+}
