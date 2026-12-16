@@ -36,10 +36,10 @@ export const ECOVILLAGES = [
     ['hammock',-6,-3],['picnic-table',-3,-2],['streetlight',3,1]]},
 ];
 
-export function createEcovillage(v,mode='story'){
+export function createEcovillage(v,mode='story',coast=DEFAULT_SETTINGS.coast){
   const s=mode==='sandbox'?createSandbox(v.seed):createWeekend(v.seed);
   if(mode==='story')chooseCamp(s,'entrance');
-  applySettings(s,{...DEFAULT_SETTINGS,biome:v.biome,landscape:'gentle',water:'abundant',town:'nearby'});
+  applySettings(s,{...DEFAULT_SETTINGS,coast,biome:v.biome,landscape:'gentle',water:'abundant',town:'nearby'});
   delete s.opening;
   s.rainSeen=s.rainResolved=true;
   s.stock={x:40,z:22};

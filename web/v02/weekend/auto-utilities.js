@@ -1,3 +1,4 @@
+import {seaIntake} from './coast-layout.js';
 import { syncInfrastructure, syncedNodeIndex, POWER_LOAD } from "./infrastructure.js";
 const signatures = new WeakMap();
 // Connections are part of a finished building, not separate construction jobs.
@@ -6,7 +7,7 @@ export function autoConnectUtilities(s, defs) {
     index = syncedNodeIndex(sys),
     nodes = index.all;
   const previous = signatures.get(sys);
-  const unchanged = (node, old) => node.id === old.id && node.kind === old.kind && node.x === old.x && node.z === old.z;
+  const unchanged = (node, old) => node.id === old.id && node.kind === old.kind && node.x === old.x && node.z === old.z && node.desalination === old.desalination;
   // The same index means the same nodes as last time, and a wild tree does not move.
   if (previous?.index === index
     ? index.live.every((node,i) => unchanged(node, previous.nodes[index.at[i]]))
@@ -14,7 +15,7 @@ export function autoConnectUtilities(s, defs) {
     previous.index = index;
     return sys;
   }
-  signatures.set(sys, {index, nodes: nodes.map(({id, kind, x, z}) => ({id, kind, x, z}))});
+  signatures.set(sys, {index, nodes: nodes.map(({id, kind, x, z, desalination}) => ({id, kind, x, z, desalination}))});
   const wanted = [], connections = new Set(), senders = new Set();
   const add = (kind, a, b) => {
     if (!a || !b || a.id === b.id) return;
@@ -41,7 +42,8 @@ export function autoConnectUtilities(s, defs) {
   const irrigation = sites.filter(n => n.kind === "rain-barrel" || n.kind === "wetland");
   const treatment = sites.filter(n => n.kind === "biodigester" || n.kind === "banana_treatment");
   const suppliers = sites.filter((n) => n.kind === "well");
-  const pumps=sites.filter(n=>n.kind==='water-pump');
+  // An unfinished saline intake must not take over a working freshwater line.
+  const pumps=sites.filter(n=>n.kind==='water-pump' && (n.desalination || !seaIntake(n.x,n.z,s.landSeed)));
   const tanks=sites.filter(n=>n.kind==="water-storage");
   const fresh = suppliers.length || tanks.length ? [...suppliers,...tanks] : [sys.nodes[0]];
   for (const n of sites) {

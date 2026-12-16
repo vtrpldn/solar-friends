@@ -1,3 +1,4 @@
+import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
 import { projectLabel, numberProject, numberProjects } from "./project-names.js";
 import { brl } from "./money.js";
 import {ensureAnimalCare,animalAvailable,collectAnimal,validAnimalCare,animalWaitText} from './animal-care.js';
@@ -45,7 +46,7 @@ import {ensureFinances,recordMoney,transact,validFinances} from './finances.js';
 import {registerNaturalProjects,ensureNaturalLand} from './natural-resources.js';
 import {landIndex,tendedProjects,wildShortcuts,WILD_KIND,savedNodes,restoreWildNodes} from './wild-land.js';
 import { STORAGE_KINDS, crewLimit, carriedLoads, crewEfficiency } from "./construction-logistics.js";
-import {registerWorld,validSettings,townDuration,waterFactor} from './world-settings.js';
+import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} from './world-settings.js';
 import {depositCapacity} from './land-layout.js';
 import {idleActivity,clearDowntime,downtimeInvalid} from './resident-downtime.js';
 import {workMultiplier,profileFor} from './resident-personality.js';
@@ -466,6 +467,10 @@ export function productionBlocker(s, site, recipe) {
   )
     return "Choose a completed compatible building.";
   if(def.craft && s.infrastructure.nodes[p.id]?.enabled === false)return 'Workspace is switched off. Switch it on to start work.';
+  if(recipe==='desalination'){
+    if(!seaIntake(p.x,p.z,s.landSeed))return 'Only pumps within reach of the sea can be fitted for desalination.';
+    if(p.desalination)return 'Desalination is already installed.';
+  }
   if(recipe==='cold_storage'&&p.coldStorage)return 'Cold storage is already installed.';
   if(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(recipe))return 'Use the cultivation beds to plant crops.';
   const craftError=craftingBlocker(s,def);
@@ -543,6 +548,8 @@ export function buildingOperatingStatus(s,p) {
   const result=(state,reason)=>({state,reason});
   if(p.work<def.work)return result('Under construction',`${Math.floor(100*p.work/def.work)}% built. Residents must finish construction before use.`);
   const op=s.operations?.find(o=>o.site===p.id&&!o.done);
+  if(op?.recipe==='gather-wild-shellfish' && op.phase!=='return' && !tideAt(s.time).low)
+    return result('Queued for low tide',tideText(s.time));
   if(op?.phase==='return')return result('Delivering',op.status||'Finished output is being carried to storage.');
   if(node?.enabled===false)return result('Switched off','Switch this building on to resume its service.');
   if(op?.phase==='growing')return result(biologyLabel(op.recipe),op.status||'Developing naturally; no resident needs to wait here.');
@@ -555,6 +562,12 @@ export function buildingOperatingStatus(s,p) {
     if(!worker)return result('Waiting for a resident','No resident is currently attending this job. Residents may be resting or doing other work.');
     if(worker.action==='blocked')return result('Blocked',op.status||'The resident cannot continue this job.');
     return result(worker.action==='produce'?'Working':'Preparing',op.status||'A resident is collecting supplies or walking to the workspace.');
+  }
+  if(def.kind==='water-pump' && seaIntake(p.x,p.z,s.landSeed)){
+    if(!p.desalination)return result('Salt water','Fit a seawater filter before drawing from this intake.');
+    if(node?.water[0]>=node?.capacity[0])return result('Tank full','Connect storage or carry water to make room.');
+    if(node?.demand && !node.power)return result('Waiting for power','The filter needs electricity to run.');
+    return result(node?.demand?'Desalinating':'Ready','The filter supplies clean water to the village.');
   }
   if(gatheringStatus(s,p))return result(gatheringState(s,p),gatheringStatus(s,p));
   if(p.readyAt>s.time)return result('Growing',`Ready in about ${Math.ceil((p.readyAt-s.time)*.45)} game minutes.`);
@@ -626,11 +639,13 @@ export function nearestRiverAccess(s,origin) {
   const points=[];
   for(let z=CELL_MIN+2;z<CELL_MAX-2;z++) {
     const worldZ=(z-32)*2,center=32+riverCenter(worldZ,s.landSeed)/2;
+    // Stop upstream of the brackish mouth, even when the tide is out.
+    if(coastAt(center,z,18,s.landSeed))continue;
     const distance=(riverWidth(worldZ,s.landSeed)+4)/2;
     points.push({x:Math.floor(center-distance),z},{x:Math.ceil(center+distance),z});
   }
   points.sort((a,b)=>Math.hypot(a.x-origin.x,a.z-origin.z)-Math.hypot(b.x-origin.x,b.z-origin.z));
-  return points.find(p=>p.x>CELL_MIN&&p.x<CELL_MAX&&!occupied(s,p.x,p.z)&&route(s,origin,p))||null;
+  return points.find(p=>p.x>CELL_MIN&&p.x<CELL_MAX&&!coastAt(p.x,p.z,18,s.landSeed)&&!occupied(s,p.x,p.z)&&route(s,origin,p))||null;
 }
 // A crop that keeps for weeks in the bed but days in the pantry is lifted as it
 // is used: residents leave ripe beds alone while the stores hold a kitchen batch.
@@ -853,6 +868,13 @@ function operationalWork(s, r, i, dt, waterOnly = false, group = null) {
       if(!destination||destination.capacity[index]-destination.water[index]<=.00001)return false;
     }
     if (op.water || op.phase === "return") return true;
+    if(op.recipe==='gather-wild-shellfish' && !tideAt(s.time).low){
+      // Leave a partly worked bed until the next ebb, never tie up a worker.
+      if(r.operation===op.id){
+        r.operation=null;r.walk=[];r.target=null;r.action='idle';
+      }
+      return false;
+    }
     if(s.mode!=='sandbox'&&['eggs','milk'].includes(op.recipe)){const p=s.projects.find(p=>p.id===op.site);if(p&&!animalAvailable(p)){op.status=animalWaitText(p,op.recipe);return false;}}
     const node = sys.nodes[op.site],
       recipe = farmRecipe(op,PROCESSES);
@@ -1062,6 +1084,13 @@ function operationalWork(s, r, i, dt, waterOnly = false, group = null) {
     if(recipe.kind==='wild-tree'){p.felled=true;p.felledAt=s.time;invalidateNavigation(s);}
     if(op.recipe==='cold_storage'){p.coldStorage=true;p.coolingEnabled=true;}
     if(op.recipe==='solar_upgrade')p.solarUpgrade=true;
+    if(op.recipe==='desalination'){
+      // The fitted kit stays here. There is no output to haul back to stores.
+      p.desalination=true;
+      op.work=recipe.work;op.done=true;r.operation=null;r.target=null;r.cargo=false;
+      say(s,`${r.name} fitted the seawater filter at ${projectLabel(p,PROJECTS)}.`);
+      return true;
+    }
     op.phase = "return";
     r.target = null;
     p.readyAt = s.time + (BIOLOGY[op.recipe] ? 0 : recipe.renew || 0);
@@ -1422,6 +1451,7 @@ export function campPlacementError(s, x, z, rotation = 0) {
     return "Leave space between foundations at different heights.";
   const taken = blockedCamp(land);
   for (const cell of campSiteCells(site)) {
+      if (coastAt(cell.x,cell.z,BEACH,s.landSeed))return 'Keep the tents above the beach and high tide.';
       if (riverBankAt(cell.x, cell.z, 2, s.landSeed))
         return "Keep the tents back from the river.";
       if (
@@ -1569,6 +1599,13 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
   const previous = ignore === null ? null : s.projects.find(p => p.id === ignore);
   const candidate = { ...previous, key, x, z, rotation, ...(key==='field'?{fieldSize:details?.fieldSize||previous?.fieldSize||[2,2]}:{}) };
   const [w, d] = footprint(candidate);
+  // The most seaward row of the rotated footprint must clear the whole
+  // beach. A bridge cannot bypass this restriction or span the estuary.
+  for(let dx=0;dx<w;dx++){
+    if(coastAt(x+dx,z+d-1,BEACH,s.landSeed))return 'Keep the beach and the ocean clear. Build on dry land above the sand.';
+    if(['hydro','groundwater-well'].includes(def.kind) && coastAt(x+dx,z+d-1,18,s.landSeed))
+      return 'Saltwater reaches the river mouth. Move farther inland for fresh water.';
+  }
   // The car shelter has one possible site: the cells the parked cars already fill.
   const overParking = def.fixedSite;
   if (overParking && (x !== PARKING_SITE.x || z !== PARKING_SITE.z || rotation !== PARKING_SITE.rotation))
@@ -1596,9 +1633,13 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
     z + d > CELL_MAX - 2
   )
     return "Keep buildings inside the plot boundary.";
-  if(def.kind==='water-pump' && !riverBankAt(x+.5,z+.5,3,s.landSeed) &&
+  if(def.kind==='water-pump' && seaIntake(x,z,s.landSeed) && riverBankAt(x,z,-1,s.landSeed))
+    return 'Place the sea intake on solid ground beside the river mouth.';
+  if(def.kind==='water-pump' && !seaIntake(x,z,s.landSeed) && !riverBankAt(x+.5,z+.5,3,s.landSeed) &&
     !s.projects.some(p=>PROJECTS[p.key].kind==='groundwater-well'&&p.work>=PROJECTS[p.key].work&&Math.hypot(p.x-x,p.z-z)<=6))
-    return 'Place the pump beside the river or within 6 cells of a completed water well.';
+    return s.worldSettings?.coast==='ocean'
+      ? 'Place beside the river, near a well, or 10–18 m inland for a desalination pump.'
+      : 'Place the pump beside the river or within 6 cells of a completed water well.';
   if (def.kind === "hydro" && !riverBankAt(x + w / 2, z + d / 2, 3, s.landSeed))
     return "Place the river generator beside the river.";
   if (key === "bridge") {
@@ -2084,7 +2125,7 @@ function occupied(s,x,z){
 function terrainBlocked(s,x,z,cache){
   const key=`${x},${z}`;
   if(cache?.terrain.has(key))return cache.terrain.get(key);
-  const blocked=(riverBankAt(x,z,.5,s.landSeed)&&!crossingAt(s,x,z))||(cache?.camp||blockedCamp(s)).some(c=>c.x===x&&c.z===z);
+  const blocked=coastAt(x,z,1,s.landSeed)||(riverBankAt(x,z,.5,s.landSeed)&&!crossingAt(s,x,z))||(cache?.camp||blockedCamp(s)).some(c=>c.x===x&&c.z===z);
   cache?.terrain.set(key,blocked);
   return blocked;
 }
@@ -2092,6 +2133,7 @@ function occupiedUncached(s, x, z) {
   if(activeNavigation?.state===s)return terrainBlocked(s,x,z,activeNavigation) ||
     (activeNavigation.obstacles.get(`${Math.floor(x)},${Math.floor(z)}`)||[]).some(rect=>insideSolid({x,z},rect,BODY_RADIUS));
   return (
+    coastAt(x,z,1,s.landSeed) ||
     (riverBankAt(x, z, 0.5, s.landSeed) && !crossingAt(s, x, z)) ||
     blockedCamp(s).some((c) => c.x === x && c.z === z) ||
     s.projects.some(
@@ -3558,7 +3600,12 @@ function restoreState(text, fail) {
       s.landSeed > 0xffffffff
     )
       return fail('landSeed');
-    if(s.worldSettings!==undefined){if(!validSettings(s.worldSettings))return fail('world settings');registerWorld(s.landSeed,s.worldSettings);}
+    if(s.worldSettings!==undefined&&!validSettings(s.worldSettings))return fail('world settings');
+    registerWorld(s.landSeed,s.worldSettings??DEFAULT_SETTINGS);
+    for(const p of s.projects){
+      if(p.desalination!==undefined && (typeof p.desalination!=='boolean'||p.key!=='water-pump'))return fail('desalination');
+      if(p.key==='wild-shellfish' && (!p.natural || !coastAt(p.x+.5,p.z,4,s.landSeed) || coastAt(p.x+.5,p.z,-1,s.landSeed)))return fail('shellfish bed');
+    }
     const fresh = createWeekend();
     s.arrivalElapsed ??= ARRIVAL_DURATION;
     if (

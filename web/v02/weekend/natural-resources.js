@@ -1,3 +1,4 @@
+import {coastAt,isCoastal,shoreZ,BEACH} from './coast-layout.js';
 import {unrotatedSiteSize} from './site-space.js';
 import {GATHERING,GROVE_REACH} from './gathering.js';
 import {landRandom,landParameters} from './land-layout.js';
@@ -32,6 +33,8 @@ export function ensureNaturalLand(s,defs){
    if(x<CELL_MIN+3||z<CELL_MIN+3||x+w>CELL_MAX-3||z+d>CELL_MAX-3)return false;
    if(Math.hypot(x-s.stock.x,z-s.stock.z)<9 || (s.campSite&&Math.hypot(x-s.campSite.x,z-s.campSite.z)<7))return false;
    for(let dx=-1;dx<=w;dx++)for(let dz=-1;dz<=d;dz++)if(riverBankAt(x+dx,z+dz,1,s.landSeed)||accessRoadAt(x+dx,z+dz,2))return false;
+   if(key!=='wild-shellfish')for(let dx=0;dx<w;dx++)
+     if(coastAt(x+dx,z+d-1,BEACH,s.landSeed))return false;
    if(s.projects.some(p=>{
      // Trees in a grove stand in neighbouring cells; everything else keeps clear.
      const gap=defs[p.key].kind==='wild-tree'&&(defs[key].kind==='wild-tree'||GATHERING[key]?.grove)?0:2;
@@ -97,8 +100,17 @@ export function ensureNaturalLand(s,defs){
   }
  }
  if(!s.gatheringLandVersion){
+  if(isCoastal(s.landSeed)){
+   // The shore itself is a buffer free of inland deposits. Each marked
+   // bed has a permanently dry work spot on its inland side.
+   const pick=landRandom(s.landSeed^0xa325d);
+   for(let x=CELL_MIN+6;x<CELL_MAX-5;x+=14+Math.floor(pick()*6)){
+     const z=Math.floor(32+shoreZ((x+.5-32)*2,s.landSeed)/2);
+     if(!riverBankAt(x+.5,z,8,s.landSeed))add('wild-shellfish',x,z);
+   }
+  }
   for(const [key,d] of Object.entries(GATHERING)){
-   if(!d.biomes.includes(settings.biome)||d.grove)continue;
+   if(d.tidal||!d.biomes.includes(settings.biome)||d.grove)continue;
    const sites=[...candidates].sort((a,b)=>(b.jitter+b.moisture*(key==='wild-bamboo'?2:.3))-(a.jitter+a.moisture*(key==='wild-bamboo'?2:.3)));
    let count=0;for(const p of sites)if(Math.hypot(p.x-s.stock.x,p.z-s.stock.z)<28&&add(key,p.x,p.z)){count++;break;}
    for(const p of sites){if(count>=Math.max(2,Math.round(3*richnessFactor(settings.resources))))break;if(add(key,p.x,p.z))count++;}

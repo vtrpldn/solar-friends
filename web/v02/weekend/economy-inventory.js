@@ -12,6 +12,7 @@ export function inventoryOwnership(s,projects,recipes,materials){
   add(bill,p.work>=d.work?'installed':'reserved');
   if(p.solarUpgrade)add(recipes.solar_upgrade.input,'installed');
   if(p.coldStorage)add(recipes.cold_storage.input,'installed');
+  if(p.desalination)add(recipes.desalination.input,'installed');
   if(p.key==='goat-pasture-empty'&&p.stocked)add({goats:2},'installed');
  }
  for(const o of s.operations||[]){if(o.done||o.water||o.waitingSeeds)continue;const r=recipes[o.recipe];if(!r)continue;

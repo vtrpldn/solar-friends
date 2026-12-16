@@ -1,3 +1,4 @@
+import {isCoastal,shoreZ,BEACH} from './coast-layout.js';
 import {naturalRelief} from './terrain-noise.js';
 import { MAP_CELLS, MAP_HALF } from "./map-size.js";
 import { landParameters } from "./land-layout.js";
@@ -15,7 +16,8 @@ function naturalVertex(x, z, seed = 0) {
     (Math.abs(x - riverCenter(z, seed)) - riverWidth(z, seed) - 5) / 9,
   );
   const hills = p.hillHeight * naturalRelief(x,z,seed);
-  return Math.max(0, hills) * river;
+  const inland = isCoastal(seed) ? smooth((shoreZ(x,seed)-z-BEACH-2)/18) : 1;
+  return Math.max(0, hills) * river * inland;
 }
 // Pads cover whole mesh triangles beneath the foundation. Blended shoulders
 // never override another pad's level interior.
@@ -48,6 +50,7 @@ export function elevationVertex(x, z, seed = 0, pads = []) {
   if (!total) return natural;
   // Keep the existing riverbed and access road intact outside foundations.
   if (
+    (isCoastal(seed) && z >= shoreZ(x,seed)-BEACH) ||
     accessRoadAt(x / 2 + 32, z / 2 + 32, 1) ||
     riverBankAt(x / 2 + 32, z / 2 + 32, 1, seed)
   )

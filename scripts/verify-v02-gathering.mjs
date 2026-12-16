@@ -8,7 +8,7 @@ for(const biome of ['mata-atlantica','cerrado','caatinga']){
  for(const seed of [42,123,918]){
   const s=createWeekend(seed);s.worldSettings={...DEFAULT_SETTINGS,biome};registerWorld(seed,s.worldSettings);chooseCamp(s,'entrance');ensureNaturalLand(s,PROJECTS);
   const patches=s.projects.filter(p=>GATHERING[p.key]);assert(patches.length>=6);
-  for(const [key,d]of Object.entries(GATHERING))assert.equal(patches.some(p=>p.key===key),d.biomes.includes(biome),`${biome}: ${key}`);
+  for(const [key,d]of Object.entries(GATHERING))assert.equal(patches.some(p=>p.key===key),!d.tidal && d.biomes.includes(biome),`${biome}: ${key}`);
   const ids=s.projects.map(p=>p.id);ensureNaturalLand(s,PROJECTS);assert.deepEqual(s.projects.map(p=>p.id),ids,'generation is idempotent');
   assert(restore(save(s)),'generated patches persist');assert(plan(s,'wild-fruit',10,10),'wild patches cannot be built');assert(removeProject(s,patches[0].id,'demolish'),'natural patches cannot be demolished');
  }
@@ -18,6 +18,7 @@ const {s:old}=village({fast:false});ensureNaturalLand(old,PROJECTS);old.projects
 const originals=JSON.stringify(old.projects);ensureNaturalLand(old,PROJECTS);assert.equal(JSON.stringify(old.projects.filter(p=>!GATHERING[p.key])),originals);assert(old.projects.some(p=>GATHERING[p.key]));
 // Complete each job through the ordinary simulation, including multi-load hauling.
 for(const [key,d] of Object.entries(GATHERING)){
+ if(d.tidal)continue; // verify-v02-tides uses real shoreline beds and their tides.
  let {s}=village({emergencyFood:false});s.naturalLandVersion=s.gatheringLandVersion=1;s.rainSeen=s.rainResolved=true;
  let p={id:s.nextId++,key,x:s.stock.x+4,z:s.stock.z+4,work:1,delivered:0,natural:true};s.projects.push(p);
  // Seedlings only come up beside a standing tree.

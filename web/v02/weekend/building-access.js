@@ -18,6 +18,11 @@ export function accessGeometry(p,def,size) {
   const work=beds.map(b=>{const c=bedWorld(p,b,size);return {x:c.x+Math.cos(a)*.5,z:c.z-Math.sin(a)*.5};});
   return {solids,entrances:[],work,delivery:work,placement:{x:cx,z:cz,w,d}};
  }
+ // Harvest from dry sand even when the tide turns.
+ if(def.kind==='wild-shellfish'){
+  const work=[{x:cx,z:p.z-1},{x:p.x,z:p.z-1},{x:p.x+w-1,z:p.z-1}];
+  return {solids:[{x:cx,z:cz,w,d}],entrances:[],work,delivery:work,placement:{x:cx,z:cz,w,d}};
+ }
  const propDimensions=completed&&small[p.key];
  const layout=FUNCTIONAL_LAYOUTS[p.key];
  const angle=(p.rotation||0)*Math.PI/2;

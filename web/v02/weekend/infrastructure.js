@@ -1,3 +1,4 @@
+import {seaIntake} from './coast-layout.js';
 import {withdraw} from './stores.js';
 import {hydrologyStep,extractWater,rainCatchments,captureRain} from './hydrology.js';
 import {solarFactor,rainfallRate} from './weather.js';
@@ -148,6 +149,7 @@ export function syncProjectNode(sys, p, defs) {
   }
   node.solarKw=(materials?.panels??(kind==="solar_farm"?2:0))*.6;
   if(kind==='goat_pasture'&&node.capacity[0]<40)node.capacity[0]=40;
+  if(kind==='water-pump' && (p.desalination || node.desalination))node.desalination=!!p.desalination;
   if(kind==='kitchen'){node.coldStorage=!!p.coldStorage;node.coolingEnabled=p.coolingEnabled!==false;}
   if(kind==='home'){node.solarUpgrade=!!p.solarUpgrade;node.battery=p.solarUpgrade?4*batteryHealth:0;if(node.charge>node.battery){sys.account.curtailed+=node.charge-node.battery;node.charge=node.battery;}}
   if(kind==='water-storage' && (node.kind!==kind || node.capacity[0]<500)) {
@@ -325,9 +327,16 @@ function utilityNetwork(sys, index) {
 // Plan only the running time needed to fill the intake this step. Wells
 // are shared, so do this at dispatch, after earlier pumps have drawn water.
 function pumpCycle(s, pump, wells, hours) {
-  const throughput = 600 * hours * (pump.serviceFactor ?? 1);
+  // A shore intake is saline, even where the river meets the sea. A fitted
+  // pump uses its full motor to produce 24 L/h instead of moving 600 L/h.
+  const marine = seaIntake(pump.x,pump.z,s.landSeed);
+  const throughput = (marine ? 24 : 600) * hours * (pump.serviceFactor ?? 1);
   let room = Math.min(throughput, pump.capacity[0] - pump.water[0]);
   if (room <= 0) return;
+  if (marine) {
+    if (!pump.desalination) return;
+    return {draws:[],desalinated:room,demand:POWER_LOAD[pump.kind] * (room / throughput)};
+  }
   const reachable = [];
   for (const source of wells) {
     if (!source.enabled || source.water[0] <= 0) continue;
@@ -429,6 +438,13 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
           for (const {source,take} of cycle.draws) {
             source.water[0] -= take;
             n.water[0] += take;
+          }
+          if (cycle.desalinated) {
+            // Only the treated water enters village storage. Seawater is external
+            // to the freshwater catchment and its river/aquifer balance.
+            n.water[0] += cycle.desalinated;
+            sys.account.waterReceived += cycle.desalinated;
+            sys.account.desalinated = (sys.account.desalinated || 0) + cycle.desalinated;
           }
           if (cycle.river) {
             const added = extractWater(s,"river",cycle.river);

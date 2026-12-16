@@ -263,6 +263,7 @@ export function expandProjects(projects) {
   }
 }
 export const PROCESSES = {
+  desalination:{name:'Fit a seawater filter',kind:'water-pump',input:{pumps:1,plumbing:2,electrical:1},output:{},work:120,installation:true},
   solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:90},
   fell_tree:{name:'Fell selected tree',input:{},output:{logs:12},kind:'wild-tree',work:90},
   saw_timber:{name:'Saw raw wood into timber',input:{logs:6},output:{wood:4},kind:'supply-5',work:240},

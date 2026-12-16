@@ -1,3 +1,4 @@
+import {coastAt,BEACH} from './coast-layout.js';
 import { elevationVertex } from './elevation.js';
 import { riverBankAt } from './river-layout.js';
 import { accessRoadAt } from './road-layout.js';
@@ -18,7 +19,7 @@ export function terraform(s, x, z, tool, radius = 8, level = null) {
       const distance=Math.hypot(a-x,b-z);
       if(distance>=radius)continue;
       const column=a/2+32,row=b/2+32;
-      if(riverBankAt(column,row,3,s.landSeed) || accessRoadAt(column,row,3) ||
+      if(coastAt(column,row,BEACH+2,s.landSeed) || riverBankAt(column,row,3,s.landSeed) || accessRoadAt(column,row,3) ||
          Math.hypot(column-s.stock.x,row-s.stock.z)<5 ||
          pads.some(p=>!p.terraform && a>=p.left-2 && a<=p.right+2 && b>=p.top-2 && b<=p.bottom+2) ||
          s.projects.some(p=>Math.abs(column-p.x)<3 && Math.abs(row-p.z)<3))continue;
