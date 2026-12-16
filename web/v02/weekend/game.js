@@ -107,7 +107,7 @@ import { resourceIcon, illustrateResources } from "./resource-icons.js";
 import { createManagement } from "./management.js";
 import { illustrate } from "./ui-art.js";
 import { createUtilitiesPreview } from "./utilities-preview.js";
-import { syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
+import { infrastructureStep, PORCH_KW, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
 import { createAccessRoad } from "./access-road.js";
 import { captureMotion, interpolateMotion } from "./presentation.js";
 import { installCameraNavigation } from "./camera-navigation.js";
@@ -220,9 +220,8 @@ if(naturePreview)applySettings(s,{
   oceanReach:THREE.MathUtils.clamp(Math.round(Number(query.get('ocean-reach')))||OCEAN_REACH.default,OCEAN_REACH.min,OCEAN_REACH.max),
 });
 if(!arrivalPreview || query.has('arrival-preview')) beginArrival(s);
-// Optional frozen lighting comparison, only in the unsaved utilities scene.
-const lightingPreview =
-  utilitiesPreview && query.has("lighting-hour");
+// Only unsaved studies can override the clock.
+const lightingPreview = (utilitiesPreview || (scalePreview && !dreamPreview)) && query.has("lighting-hour");
 if (lightingPreview) {
   const hour = Number(
     query.get("lighting-hour"),
@@ -232,6 +231,8 @@ if (lightingPreview) {
       60) /
     0.45;
   s.rain = query.has("lighting-rain");
+  // Pausing before the first tick otherwise leaves every lamp at zero power.
+  infrastructureStep(s, PROJECTS, .1, autoConnectUtilities(s, PROJECTS));
 }
 if (needsPreview) {
   s.time=200;s.rain=false;s.rainSeen=true;s.rainResolved=true;
@@ -370,7 +371,7 @@ function updateSunlight(time, dt) {
   scene.background.copy(scene.fog.color);
   atmosphere.bloom = mix("bloom") * (1 - .4 * cloudCover);
   atmosphere.paint = mix("paint");
-  atmosphere.lamps = mix("lamps");
+  atmosphere.lamps = fixedLighting?.lamps ?? solar.lamps;
   atmosphere.shadowTint.setRGB(.49, .49, .49).lerp(daylight.groundColor, .45);
 }
 const mat = (color) =>

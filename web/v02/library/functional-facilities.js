@@ -1,3 +1,4 @@
+import {fixtureLamp} from './fixture-lamps.js';
 import {stockPen} from './animal-pen.js';
 import {greenhouseShell} from './greenhouse-model.js';
 import {chickenCoop} from './chicken-coop.js';
@@ -132,7 +133,10 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     const [w,d]=p.shell;
     shelter(g,w,d,!['shed','outdoor-classroom'].includes(id),id,stage);
     if(stage<2)return g;
+    if(id==='shed')fixtureLamp(g,-1.25,2.54,d/2-.12,.43,'tile',.9);
     if(['workshop','warehouse'].includes(id)){
+      // Reach out past the sliding door rail to light the receiving apron.
+      fixtureLamp(g,0,2.67,d/2-.12,.55,id==='warehouse'?'tile':'teal');
       for(const side of [-1,1])for(let z=-d/2+.3;z<d/2;z+=.4)box(g,.045,2.5,.32,'timberLight',side*(w/2+.025),1.37,z);
       for(const x of [-w/2+.13,w/2-.13])box(g,.13,2.7,.13,'timber',x,1.47,d/2);
     }else if(id!=='shed'&&id!=='outdoor-classroom'){
@@ -381,6 +385,9 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     if(stage===0)return g;
     for(const [x,z,a] of [[0,-3.5,0],[0,3.5,Math.PI],[-3.5,0,Math.PI/2],[3.5,0,-Math.PI/2]])bench(g,x,z,2.4,a,stage);
     if(stage===2){
+      // The lamp post shares the planter footprint, clear of the paths.
+      box(g,.115,2.26,.115,'timber',1.7,1.5,3.5);
+      fixtureLamp(g,1.7,2.56,3.5,-.62);
       // The benches surround a low, walkable sun mosaic. Leave all four
       // diagonal approaches open, with planters at the ends of two benches.
       cylinder(g,.41,.41,.02,'tile',0,.05,0,16);

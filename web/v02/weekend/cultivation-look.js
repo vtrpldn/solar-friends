@@ -305,7 +305,7 @@ export function createCultivationModel(p,state){
    if(!group.userData.boxes.has(key))group.userData.boxes.set(key,{color,opacity,parts:[]});
    group.userData.boxes.get(key).parts.push(m);return m;
   };
-  greenhouseShell(boxes,box);
+  greenhouseShell(boxes,box,2,shell);
   for(const {color,opacity,parts}of boxes.userData.boxes.values()){
    const batch=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color,roughness:.9,transparent:opacity<1,opacity,depthWrite:opacity===1,side:THREE.DoubleSide}),parts.length);
    batch.userData.ownedMaterial=true;batch.castShadow=opacity===1;batch.receiveShadow=true;

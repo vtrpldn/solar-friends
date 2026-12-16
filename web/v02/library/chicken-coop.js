@@ -1,3 +1,4 @@
+import {fixtureLamp} from './fixture-lamps.js';
 import * as THREE from 'three';
 import {stockPen} from './animal-pen.js';
 import {box,beam} from '../workshop/models.js';
@@ -23,6 +24,9 @@ function enclosure(g,stage){
  panel(0,-3.5,7);panel(-3.5,0,7,Math.PI/2);panel(3.5,0,7,Math.PI/2);
  panel(-2.05,3.5,2.9);panel(2.05,3.5,2.9);
  if(stage===2){
+  // Extend the latch post to cover the gate without lighting the roosts.
+  box(g,.12,1.2,.12,'timber',.6,1.9,3.5);
+  fixtureLamp(g,.6,2.44,3.5,.29,'teal',.8);
   const gate=part(g,'run-gate',0,3.5);
   for(const y of [.2,1.15])box(gate,1.12,.09,.09,'teal',0,y,0);
   for(const x of [-.52,0,.52])box(gate,.07,1,.07,'teal',x,.68,0);

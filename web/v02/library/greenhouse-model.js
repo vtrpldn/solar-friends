@@ -1,8 +1,10 @@
+import {fixtureLamp} from './fixture-lamps.js';
 import * as THREE from 'three';
 
 // A 6 × 10 m shell around the existing beds. Both one-metre entrances and
 // the central aisle stay clear; detail is attached to the existing walls.
-export function greenhouseShell(root,box,stage=2) {
+// The live shell batches its boxes, so the light gets its own mesh parent.
+export function greenhouseShell(root,box,stage=2,fixtures=root) {
  const frame='#a58b62',trim='#bba57b',stone='#a99b7e',glass='#d9e2cc';
  const part=(w,h,d,color,x,y,z,opacity=1)=>box(root,w,h,d,color,x,y,z,opacity);
  const beam=(a,b,width=.10,color=frame)=>{
@@ -56,6 +58,7 @@ export function greenhouseShell(root,box,stage=2) {
   for(let y=2.75;y<3.5;y+=.25){const width=2*(ridge-y)/Math.tan(slope)-.18;part(Math.min(width,1.12),.035,.055,trim,0,y,z);}
  }
  if(stage===1)return;
+ fixtureLamp(fixtures,0,eave,5,.32,'teal',.9);
  // Raised vent flaps give the roof a distinctive working-greenhouse profile.
  for(const z of [-2.5,2.5]){
   const vent=part(1.15,.035,1.35,glass,.56,3.69,z,.24);vent.rotation.z=.16;

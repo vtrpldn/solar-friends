@@ -1,3 +1,4 @@
+import {fixtureLamp} from './fixture-lamps.js';
 import * as THREE from 'three';
 import {box, beam, cylinder} from '../workshop/models.js';
 import {metalRoof} from './roof-forms.js';
@@ -28,6 +29,7 @@ export function firstCampShelter(stage=2) {
   g.add(cover);
   if(stage===1)return g;
   for(const x of [-2.15,2.15])beam(g,[x,.35,-1.65],[-x,2.5,-1.65],.08);
+  fixtureLamp(g,-2.15,2.15,1.65,.33,'tile',.8);
   // Leave the centre open. The sleeping mats face the open side.
   for(const x of [-1.38,1.38]){
     box(g,.9,.055,1.95,'earth',x,.03,-.28);

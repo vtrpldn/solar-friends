@@ -1,3 +1,4 @@
+import {fixtureLamp} from './fixture-lamps.js';
 import * as THREE from "three";
 import { gableRoof } from "./roof-forms.js";
 import { box, cylinder, ball, beam } from "../workshop/models.js";
@@ -72,6 +73,9 @@ export function campTable(stage=2) {
   for(const x of [-.84,.84])box(g,.1,.14,.7,'timber',x,.65,0);
   if(stage===2){
     for(const z of [-.85,.85])bench(g,0,z,2.4,false);
+    // A small reading lamp clipped to the far end, clear of the plates.
+    box(g,.075,1.25,.075,'timber',1.11,1.42,-.24);
+    fixtureLamp(g,1.11,2.01,-.24,.24,'teal',.8);
     // A narrow woven runner leaves the edges free for the meal plates.
     box(g,2.42,.012,.16,'teal',0,.851,0);
     for(const x of [-1.09,-1,1,1.09])box(g,.035,.006,.16,'plaster',x,.86,0);

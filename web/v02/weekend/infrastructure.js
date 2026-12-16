@@ -1,3 +1,4 @@
+import {LAMP_HEIGHT} from './sunlight.js';
 import {seaIntake} from './coast-layout.js';
 import {isTidalGenerator, tidalPower} from './marine.js';
 import {withdraw} from './stores.js';
@@ -24,7 +25,20 @@ export const POWER_LOAD = {
   'water-pump': .18, shed: .015, kitchen: .025, workshop: .025,
   greenhouse: .02, square: .025, warehouse: .02,
   coop: .01, streetlight: .015, home: .02,
+  'reading-room': .015, 'community-hall': .025,
 };
+export const PORCH_KW = .005;
+function lightingDemand(s, node) {
+  if (node.kind !== 'home') return POWER_LOAD[node.kind] || 0;
+  // Keep the porch on after the last member of the household goes to bed.
+  let sleeping = false;
+  for (const r of s.people) {
+    if (r.home !== node.id && r.restSite !== node.id) continue;
+    if (r.restSite !== node.id || r.tentPhase !== 'inside' || !r.sleepUntil) return POWER_LOAD.home;
+    sleeping = true;
+  }
+  return sleeping ? PORCH_KW : POWER_LOAD.home;
+}
 // A daytime building with no electrical load reads as powered even on a
 // disconnected circuit. Report whether the equipment can actually start,
 // without drawing electricity until a resident is operating it.
@@ -484,7 +498,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       }
       const machinery=['kitchen','workshop'].includes(n.kind);
       n.demand = !n.enabled || n.kind==='water-pump' ? 0 :
-        (sun<.15 ? POWER_LOAD[n.kind]||0 : 0) +
+        (sun<LAMP_HEIGHT ? lightingDemand(s,n) : 0) +
         (machinery && workingMachine(s,n) ? MACHINE_KW : 0) + (n.coldStorage&&n.coolingEnabled!==false?COLD_STORAGE.kw:0);
       if(["solar_farm","home"].includes(n.kind))n.generation*=solarFactor(s);
       n.generation*=n.serviceFactor??1;
