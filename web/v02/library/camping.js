@@ -11,7 +11,10 @@ function material(color) {
         side: THREE.DoubleSide,
       }),
     );
-  return fabrics.get(color);
+  const surface = fabrics.get(color);
+  // Match both rolls of canvas to their tent and menu swatch in the village.
+  if (color === "#648b80" || color === "#c8a069") surface.userData.preserveColor = true;
+  return surface;
 }
 export function panel(group, points, color) {
   const geometry = new THREE.BufferGeometry();

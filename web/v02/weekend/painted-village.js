@@ -87,7 +87,7 @@ export function paintVillageModel(model) {
     if (!paintedColors.has(source)) {
       const color = source.color.clone().convertLinearToSRGB();
       const {h, s, l} = color.getHSL({});
-      if (l >= .1) {
+      if (!source.userData.preserveColor && l >= .1) {
         if (s < .28 && l > .62) color.lerp(new THREE.Color().setRGB(.91, .62, .60), .8);
         else if (s < .18) color.setHSL(.59, .19, l);
         else if (h >= .17 && h < .46) {
@@ -291,7 +291,10 @@ export function createPaintedView(renderer) {
         for (int i = 0; i < 4; i++) {
           float angle = float(i) * 0.785398;
           vec2 direction = vec2(cos(angle), sin(angle));
-          vec2 offset = direction * pixel * contactRadius;
+          // A wide fixed ring stamps a second silhouette beside thin posts
+          // and shutters. Keep miniature contact shading against the join.
+          float reach = (!studies && edition==1) ? min(contactRadius, 2.0) : contactRadius;
+          vec2 offset = direction * pixel * reach;
           float front = (centerDepth - texture2D(villageDepth, paintUV + offset).r) * depthRange;
           float back = (centerDepth - texture2D(villageDepth, paintUV - offset).r) * depthRange;
           float nearest = max(front, back);

@@ -3,7 +3,7 @@ import {chickenCoop} from './chicken-coop.js';
 import {shelterRafters} from './construction.js';
 import * as THREE from 'three';
 import {box,cylinder,beam,windowPane,ball} from '../workshop/models.js';
-import {hipRoof,leanRoof,metalRoof} from './roof-forms.js';
+import {hipRoof,leanRoof,metalRoof,finishClayRoof} from './roof-forms.js';
 import {functionalRoof} from './functional-homes.js';
 import {FUNCTIONAL_PROGRAM} from './functional-program.js';
 
@@ -192,6 +192,22 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
       for(const x of [2.15,2.85])box(g,.5,.45,.6,'earth',x,.5,2.1);
       g.userData.shelfArea=4*3*1.8*.65;
     }else if(id==='reading-room'){
+      // A book exchange faces the path, outside the central entrance.
+      finishClayRoof(g,id);
+      const shelf=group();placed(g,shelf,-2.55,d/2+.3);
+      box(shelf,1.52,1.32,.36,'timber',0,.66,0);
+      for(const y of [.36,.78,1.2]){
+        box(shelf,1.54,.055,.44,'timberLight',0,y,0);
+        if(y<1)for(let i=0;i<9;i++){
+          const h=.21+.035*(i%4);
+          box(shelf,.125,h,.17,['teal','plaster','tile','earth'][i%4],-.6+i*.15,y+.025+h/2,.16);
+        }
+      }
+      box(shelf,1.68,.09,.68,'teal',0,1.35,.06).rotation.x=.12;
+      // A painted, open-book sign hung from the lintel.
+      for(const x of [-.48,.48])box(g,.05,.28,.05,'timber',x,2.68,d/2-.09);
+      box(g,1.38,.5,.09,'teal',0,2.39,d/2-.09);
+      for(const side of [-1,1])box(g,.43,.28,.035,'plaster',side*.21,2.38,d/2-.03).rotation.z=side*.16;
       for(const x of [-2.5,0,2.5])rack(g,x,-2.3,1.8,true);
       for(const x of [-2,2]){
         table(g,x,.5,1.8,.8,.78);
@@ -200,6 +216,20 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
         for(const z of [-.3,1.3])bench(g,x,z,1.6);
       }
     }else if(id==='outdoor-classroom'||id==='community-hall'){
+      if(id==='community-hall'){
+        // Two strings of little festa flags hang below the front eave.
+        finishClayRoof(g,id);
+        for(const side of [-1,1]){
+          const cord=t=>[side*(w/2-.12)*t,2.75-.23*Math.sin(t*Math.PI),d/2-.08];
+          for(let i=0;i<10;i++){
+            const a=cord(i/10),b=cord((i+1)/10);
+            beam(g,a,b,.024,'timber');
+            const flag=box(g,.3,.36,.03,['teal','plaster','shirt','tile'][i%4],
+              (a[0]+b[0])/2,(a[1]+b[1])/2-.18,a[2]);
+            flag.rotation.z=Math.atan((b[1]-a[1])/(b[0]-a[0]));
+          }
+        }
+      }
       const rows=id==='community-hall'?3:2,columns=id==='community-hall'?2:1;
       for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
         const x=columns===2?(col-.5)*5:0,z=-1.8+row*2.5;

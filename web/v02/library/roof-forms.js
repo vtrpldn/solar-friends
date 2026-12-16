@@ -14,15 +14,16 @@ function firing(body, highlight){
   });
 }
 const ochre=firing('#c37a46','#d09159'), oxide=firing('#91422f','#ad5c40');
-const homeClay={
+const roofClay={
+  'reading-room':ochre,'community-hall':oxide,
   'home-lane':oxide,'home-garden':ochre,'home-deep-porch':oxide,
   'home-blue-gallery':ochre,'home-broad-veranda':ochre,'home-ranch':oxide,
   'home-cottage':ochre,'home-gable':oxide,'adobe-veranda':oxide,'home-shared':oxide,
 };
-export function finishHomeRoof(home,id){
-  const pair=homeClay[id];
+export function finishClayRoof(root,id){
+  const pair=roofClay[id];
   if(!pair)return;
-  home.traverse(part=>{
+  root.traverse(part=>{
     if(part.material===clay)part.material=pair[0];
     else if(part.material===paleClay)part.material=pair[1];
   });

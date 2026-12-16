@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paintVillageModel } from '../web/v02/weekend/painted-village.js';
 import { PROJECTS } from '../web/v02/weekend/simulation.js';
 import { isBuildOption } from '../web/v02/weekend/build-categories.js';
 import { ASSETS, createAsset, disposeModel } from '../web/v02/library/catalog.js';
@@ -69,7 +70,11 @@ for (const id of ids) {
   }
   if (tents.includes(id)) {
     const canvas = base.children[0].children[0].material.color;
-    assert(done.children.some(o => o.material?.color.equals(canvas)), id + ' incorrect packed fabric');
+    const cloth = done.children.find(o => o.material?.color.equals(canvas));
+    assert(cloth, id + ' incorrect packed fabric');
+    const swatch = canvas.getHex();
+    paintVillageModel(done);
+    assert.equal(cloth.material.color.getHex(), swatch, id + ' fabric hue changes when placed');
   }
   [base, frame, done].forEach(disposeModel);
 }
