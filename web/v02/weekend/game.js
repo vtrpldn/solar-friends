@@ -1038,6 +1038,11 @@ function focus(c) {
   controls.update();
 }
 focus(natureFocus ? previewLook || natureFocus[naturePreviewFocus] || natureFocus.deposits : truckPreview ? s.stock : scalePreview ? (previewLook||(previewCollection==="farm"?{x:53,z:54}:query.get("scale-preview")==="new-homes"?{x:62,z:53}:query.get("scale-preview")==="homes"?{x:63,z:52}:{x:56,z:57})) : s.arrivalAnimating ? s.stock : campLocation(s));
+if(previewCollection==='quintal'){
+  focus(previewLook||{x:41.5,z:14.5});
+  camera.zoom=Math.min(1.32,1.25*innerWidth/innerHeight);
+  camera.updateProjectionMatrix();
+}
 if(previewCollection==='leisure'){
   focus(previewLook||{x:41,z:14});
   camera.zoom=Math.min(1.93,1.75*innerWidth/innerHeight);
@@ -3345,6 +3350,7 @@ function animateResidents(dt, visual, arrivalTime) {
         "garden",
         "greenhouse",
         "orchard",
+        "quintal",
         "grove",
         "coffee",
         "coop",

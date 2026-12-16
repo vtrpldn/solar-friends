@@ -1,3 +1,5 @@
+import {captureRain,CALCADAO} from './hydrology.js';
+import {foodChange} from './food-storage.js';
 import {COMMUNITY} from '../library/community-defs.js';
 import {reserveLeisure} from './leisure.js';
 import {HOME_DESIGNS} from '../library/home-designs.js';
@@ -16,7 +18,7 @@ import { BIOMES, applySettings } from './world-settings.js';
 // sites directly so a visual inspection does not wait on dozens of path searches.
 // `biome` shows the same layout on another land, e.g. ?scale-preview&biome=caatinga.
 export function createScalePreview(validate = false, collection = 'village', biome = null) {
-  const workingFarm=collection==='homestead';
+  const workingFarm=collection==='homestead'||collection==='quintal';
   const s = workingFarm ? createWeekend(42) : createSandbox(42);
   if(workingFarm){
     chooseCamp(s,'entrance');
@@ -41,6 +43,37 @@ export function createScalePreview(validate = false, collection = 'village', bio
     }
     // Demonstration paths are already built, like the surrounding buildings.
     s.projects.at(-1).work=PROJECTS[key].work;
+  }
+  if(collection==='quintal'){
+    // A dry afternoon after 180 mm of accumulated rain. Finite supplies
+    // let the player try lending, planting and drying in the same village.
+    s.time=590;
+    weatherStep(s);
+    s.stock={x:41,z:18};
+    for(const [key,x,z] of [
+      ['calcadao',34,9],['quintal',44,10],['seed-house',38,16],
+      ['solar-dryer',44,16],['compost',47,16],['garden-bench',36,16],
+      ['streetlight',43,10],['well',33,17],
+    ])place(key,x,z);
+    for(let x=34;x<=49;x++)place('road',x,15);
+    for(let z=11;z<=19;z++)if(z!==15)place('road',43,z);
+    for(const p of s.projects)if(p.key==='road')p.roadFinish=p.z===15?'flagstone':'brick';
+    for(const [tree,x,z] of [
+      ['ipe_rosa',33,14],['jucara',32,14],['quaresmeira',36,18],['ipe_amarelo',38,8],
+      ['jucara',43,9],['ipe_amarelo',49,14],['ipe_rosa',49,19],['jucara',48,19],
+      ['quaresmeira',50,11],['jucara',38,20],
+    ])s.projects.push({id:s.nextId++,key:'wild-'+tree,x,z,natural:true,work:1,delivered:0});
+    s.people.forEach((r,i)=>Object.assign(r,{x:40+i*.8,z:15+(i%3)*.4,walk:[],target:null}));
+    for(const [id,amount] of Object.entries({cowpea:8,corn:12,pumpkin:6,food:8,cowpea_seed:2}))foodChange(s,id,amount);
+    furnishStores(s,PROJECTS);
+    const sys=autoConnectUtilities(s,PROJECTS);
+    const tank=sys.nodes[s.projects.find(p=>p.key==='calcadao').id];
+    const forecast=s.weather;
+    s.weather={...forecast,rainMmPerHour:7.5};
+    captureRain(s,tank,CALCADAO.area,DAY);
+    s.weather=forecast;
+    s.log=['Quintal agroflorestal · Try saving seed, reserving rainwater or drying a harvest. This preview never autosaves.'];
+    return s;
   }
   if(collection==='leisure'){
     s.time=752;
