@@ -12,6 +12,9 @@ for(const biome of Object.keys(BIOMES))for(const resources of ['sparse','balance
  const again=createWeekend(seed);ensureNaturalLand(again,PROJECTS);assert.deepEqual(s.projects,again.projects);
  const trees=s.projects.filter(p=>PROJECTS[p.key].kind==='wild-tree');
  assert(trees.length>=40,'enough harvestable trees');
+ const habitat=BIOMES[biome], species=new Set([...habitat.trees,...habitat.flowering]);
+ assert(trees.some(p=>habitat.flowering.includes(p.key.slice(5))),biome+' has flowering trees');
+ assert(trees.some(p=>habitat.trees.includes(p.key.slice(5))),biome+' retains its main canopy');
  const clustered=trees.filter(p=>trees.some(q=>p!==q&&Math.hypot(p.x-q.x,p.z-q.z)<6));
  assert(clustered.length/trees.length>.6,'most trees belong to groves');
  for(const key of ['supply-2','supply-3']){
@@ -27,7 +30,7 @@ for(const biome of Object.keys(BIOMES))for(const resources of ['sparse','balance
    assert(!riverBankAt(p.x+dx,p.z+dz,1,seed));
    assert(!accessRoadAt(p.x+dx,p.z+dz,2));
   }
-  if(PROJECTS[p.key].kind==='wild-tree')assert(BIOMES[biome].trees.includes(p.key.slice(5)));
+  if(PROJECTS[p.key].kind==='wild-tree')assert(species.has(p.key.slice(5)),p.key+' belongs in '+biome);
  }
  const loaded=restore(save(s));assert(loaded);const before=JSON.stringify(loaded.projects);
  ensureNaturalLand(loaded,PROJECTS);assert.equal(JSON.stringify(loaded.projects),before,'saved placement remains unchanged');

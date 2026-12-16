@@ -339,6 +339,8 @@ export function treeLook(s, defs, p) {
     // Unit direction out of the grove, and how far the tree leans that way.
     out: away > .2 ? [-cx / away, -cz / away] : [0, 0],
     lean: away > .2 ? (1 - shelter) * (.03 + random() * .06) : random() * .02,
+    hue: .047*shelter + (random()-.52)*.078,
+    lightness: .023-.058*shelter + (random()-.5)*.077,
   };
   index.looks.set(p.id, look);
   return look;
@@ -362,6 +364,12 @@ export function shapeTree(root, look) {
   const bend = local(look.bend), crook = local(look.crook), axis = look.crownAxis;
   root.traverse(o => {
     if (!o.isMesh) return;
+    // Wind gives each canopy its own material. A cool, deep heart and
+    // lighter sun-facing edges keep neighbouring crowns distinguishable.
+    const color=o.material.color;
+    if(o.userData.ownedMaterial && color.g>color.r && color.g>color.b){
+      color.convertLinearToSRGB().offsetHSL(look.hue,0,look.lightness).convertSRGBToLinear();
+    }
     const points = o.geometry.attributes.position;
     for (let i = 0; i < points.count; i++) {
       let x = points.getX(i), y = points.getY(i), z = points.getZ(i);

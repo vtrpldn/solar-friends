@@ -362,7 +362,7 @@ function tree(kind, variant = 0) {
     return g;
   }
   if (kind === "embauba") {
-    limb(g, [0, 0, 0], [0, 3.8, 0], 0.2, 0.11, "#b1b19a");
+    limb(g, [0, 0, 0], [0, 3.8, 0], 0.2, 0.11, "#ae9569");
     for (let y = 0.3; y < 3.5; y += 0.4)
       cylinder(g, 0.19 - y * 0.02, 0.19 - y * 0.02, 0.025, "stone", 0, y, 0, 8);
     for (let i = 0; i < 5; i++) {
@@ -370,12 +370,12 @@ function tree(kind, variant = 0) {
         x = Math.sin(a) * 1.2,
         z = Math.cos(a) * 1.2,
         y = 3.3 + (i % 3) * 0.38;
-      limb(g, [0, 2.3 + i * 0.12, 0], [x, y, z], 0.1, 0.04, "#b1b19a");
+      limb(g, [0, 2.3 + i * 0.12, 0], [x, y, z], 0.1, 0.04, "#ae9569");
       for (let n = 0; n < 3; n++) {
         const c = a + n * 2.1,
           cx = x + Math.sin(c) * 0.3,
           cz = z + Math.cos(c) * 0.3;
-        limb(g, [x, y, z], [cx, y + 0.25, cz], 0.025, 0.015, "#a9b48a");
+        limb(g, [x, y, z], [cx, y + 0.25, cz], 0.025, 0.015, "#95b36c");
         for (let l = 0; l < 7; l++)
           leaf(
             g,
@@ -384,7 +384,7 @@ function tree(kind, variant = 0) {
             cz,
             (l * Math.PI * 2) / 7,
             0.48,
-            n % 2 ? "#a8b98b" : "#7f9d6c",
+            n % 2 ? "#9bcf96" : "#7f9d6c",
           );
       }
     }
@@ -420,7 +420,7 @@ function tree(kind, variant = 0) {
     pequi: [3.6, 1.7, "#7f9142"],
     barbatimao: [3.3, 1.4, "#718747"],
     umbuzeiro: [3.5, 2.2, "#77974a"],
-    jurema: [3.5, 1.8, "#81926a"],
+    jurema: [3.5, 1.8, "#809955"],
     orchard: [2.7, 1.0, "#73913f"],
     timber: [5.6, 1.4, "#658543"],
   };
@@ -2018,7 +2018,7 @@ for (const id of nativeTrees) {
         }
         else {
           beam(g,[0,y-.2,0],[Math.sin(a)*r,y,Math.cos(a)*r],stage?.04:.02,'timber');
-          foliage(g,Math.sin(a)*r,y,Math.cos(a)*r,r*.7,id==='jurema'?'#81926a':'#68883c',[1,id==='jurema'?.4:.8,1]);
+          foliage(g,Math.sin(a)*r,y,Math.cos(a)*r,r*.7,id==='jurema'?'#809955':'#68883c',[1,id==='jurema'?.4:.8,1]);
         }
       }
     }
