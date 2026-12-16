@@ -13,23 +13,28 @@ import {upkeep} from './asset-upkeep.js';
 // the common space. Leave two cells between independent foundations.
 export const ECOVILLAGES = [
   {id:'ipe',paving:'cobble',fields:[0, 0, 0, 0, 0],angle:26,lanes:[-5, 5],rows:[0, 8],name:'Praça do Ipê',seed:3,biome:'mata-atlantica',
+   flowering:{species:'ipe_amarelo',sites:[[-7,-1],[10,2]]},
    description:'Verandas face a lantern-lit square with a community hall and a picnic table.',
    sites:[['home-veranda',-9,-9],['home-gable',0,-10],['home-ochre',6,-6,3],
     ['community-hall',-12,1,1],['square',-4,2],['picnic-table',3,2],['streetlight',-3,-3],['streetlight',4,-2],['fire-circle',2,6]]},
   {id:'sol',paving:'flagstone',fields:[8, 4, 0, 12, 12],angle:-18,lanes:[-11, 3],rows:[0, 10],name:'Vila Girassol',seed:7,biome:'cerrado',
+   flowering:{species:'ipe_amarelo',sites:[[-13,6],[3,11]]},
    description:'A long gallery of solar homes overlooks a volleyball court and an exercise garden.',
    sites:[['home-blue-gallery',-11,-9],['home-paired',-4,-9],['home-lane',5,-9],
     ['volleyball-court',-9,2],['exercise-garden',6,1],['garden-bench',3,4],['streetlight',-4,-2,1],['streetlight',5,-2]]},
   {id:'livros',paving:'brick',fields:[0, 5, 10, 4, 10],angle:14,lanes:[-6, 3],rows:[-1, 9],name:'Bosque das Letras',seed:12,biome:'mata-atlantica',
+   flowering:{species:'quaresmeira',sites:[[-1,-6],[-8,8]]},
    description:'A woodland school with a reading room, open-air classes and cottages among fruit trees.',
    sites:[['home-cottage',-11,-8],['home-shared',5,2,3],['reading-room',-4,-10],['outdoor-classroom',5,-8,3],
     ['orchard',-11,2],['grove',-4,4],['garden-bench',2,-3],['hammock',-5,-2],['streetlight',1,2]]},
   {id:'barro',paving:'brick',fields:[6, 0, 6, 0, 6],angle:-30,lanes:[-5, 5],rows:[0, 9],name:'Pátio de Barro',seed:16,biome:'caatinga',
+   flowering:{species:'catingueira',sites:[[-7,-1],[3,11]]},
    description:'An adobe courtyard with a makers’ workshop, cloth drying lines and a shaded communal table.',
    sites:[['adobe-veranda',-11,-9,1],['adobe-gable',-11,0,1],['home-courtyard',-2,-10],
     ['workshop',6,-7,3],['table-canopy',-4,2],['picnic-table',1,3],['clothesline',-4,-3],
     ['tool-rack',6,1],['fire-circle',-9,7],['streetlight',4,7]]},
   {id:'pomar',paving:'flagstone',fields:[0, 0, 0, 16, 16],angle:8,lanes:[-7, 3],rows:[0, 10],name:'Pomar da Serra',seed:11,biome:'cerrado',
+   flowering:{species:'ipe_rosa',sites:[[-10,-2],[8,8]]},
    description:'A farmhouse and longhouse between pequi orchards, coffee rows and banana groves.',
    sites:[['home-ranch',-11,-10],['home-longhouse',4,-8,1],
     ['orchard',-11,1],['coffee',-4,3],['grove',6,3],['orchard',-1,-9],
@@ -103,17 +108,17 @@ export function createEcovillage(v,mode='story',coast=DEFAULT_SETTINGS.coast,oce
   }
   for(const z of v.rows)for(let x=-14;x<=17;x++)place('road',x,z);
   for(const x of v.lanes)for(let z=-11;z<=v.rows[1];z++)place('road',x,z);
-  // Small groups of flowering trees mark the public walks in each village.
-  const {trees,flowering}=BIOMES[v.biome];
-  const native=trees.filter(id=>PROJECTS['wild-'+id]);
-  const accent={ipe:'ipe_amarelo',sol:'ipe_amarelo',livros:'quaresmeira',barro:'catingueira',pomar:'ipe_rosa'}[v.id];
+  // Keep a pair of flowering landmarks on separate walks. The remaining
+  // planting positions use the local green canopy.
+  const native=BIOMES[v.biome].trees.filter(id=>PROJECTS['wild-'+id]);
   for(const [i,[x,z]] of [
     [-13,-9],[-13,-6],[-12,-3],[-10,-2],[-7,-1],[-4,-1],[3,-1],[7,-1],[10,-2],
     [10,2],[11,6],[8,8],[1,7],[-5,7],[-8,8],[-13,6],[-12,8],[-12,10],
     [-14,12],[-11,14],[-8,14],[-6,12],[1,12],[3,11],[6,15],[11,13],[17,7],
     [16,-7],[17,-6],[17,-2],[-1,-6],[2,-4],[-6,-6],[-7,4],
   ].entries()){
-    const species=[3,4,9,14,15,23,30].includes(i)?accent:i%10===1?flowering[i%flowering.length]:native[i%native.length];
+    const flowering=v.flowering.sites.some(([dx,dz])=>x===dx&&z===dz);
+    const species=flowering?v.flowering.species:native[i%native.length];
     place('wild-'+species,x,z);
   }
   // Spread the planting dates across a crop cycle, so there is a small
