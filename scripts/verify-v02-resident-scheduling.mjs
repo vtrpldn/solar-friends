@@ -1,10 +1,14 @@
 // Scheduling regressions using the real priority ladder, routes and clock.
 import assert from 'node:assert/strict';
-import {village,addSite,advance,advanceUntil} from './fixtures.mjs';
+import {village,addSite,advance,advanceUntil,HOUR} from './fixtures.mjs';
 import {DEFAULT_SETTINGS,applySettings} from '../web/v02/weekend/world-settings.js';
+import {foodPolicy} from '../web/v02/weekend/food-policy.js';
 import {pierRow} from '../web/v02/weekend/marine.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
-import {tick,PROJECTS,queueProduction,requiredLoads,prioritize,buildingOperatingStatus,storageCapacity,storedMaterials} from '../web/v02/weekend/simulation.js';
+import {
+  tick,PROJECTS,queueProduction,queueWater,requiredLoads,prioritize,buildingOperatingStatus,
+  storageCapacity,storedMaterials,save,restoreWithReason,enableFastNavigation,
+} from '../web/v02/weekend/simulation.js';
 
 function setup(options) {
   const f=village({seed:2,emergencyFood:false,...options});
@@ -140,3 +144,63 @@ for(const fast of [false,true]){
   advanceUntil(s,()=>op.done,{seconds:180,message:'resume with room for output'});
 }
 console.log('PASS interrupted production pauses and resumes after outages and full stores');
+
+{
+  const {s}=setup({time:11*HOUR,buildings:['solar-dryer','seed-house'],materials:{food:8,meals:0,pumpkin:5}});
+  foodPolicy(s).automatic=false; // Keep uncookable pumpkin out of automatic surplus sales.
+  s.people[0].needs.hunger=4;
+  tick(s,.1);
+  assert.equal(s.people[0].action,'eat');
+  assert.equal(s.materials.food,8,'do not reserve dinner for drying');
+  assert.equal(s.materials.pumpkin,5,'the seed house respects the cooking reserve');
+  assert(!s.operations?.some(op=>op.recipe==='dry_produce' || op.recipe==='save_pumpkin'));
+}
+
+{
+  const {s,sites:[plot,kitchen]}=setup({time:11*HOUR,buildings:['quintal','camp-kitchen'],
+    materials:{food:0,meals:0,cowpea_seed:2,greens:8}});
+  const hungry=s.people[0];
+  hungry.needs.hunger=4;
+  tick(s,.1);
+  const plants=s.operations.find(op=>op.site===plot.id);
+  const cook=s.operations.find(op=>op.site===kitchen.id);
+  assert(plants && cook);
+  assert(s.people.some(r=>r.operation===cook.id));
+  assert(!s.people.some(r=>r.operation===plants.id),'a long growing cycle cannot feed anyone tonight');
+  advanceUntil(s,()=>hungry.needs.hunger>50,{seconds:240,message:'cook and eat after dusk'});
+  assert.equal(plants.work,0);
+}
+
+{
+  const {s,sites:[garden],sys}=setup({time:11*HOUR,buildings:['garden']});
+  sys.nodes[0].water[0]=0;
+  s.people[0].needs.hydration=4;
+  assert.equal(queueWater(s,-1,garden.id),'');
+  assert.equal(queueWater(s,-1,0),'');
+  tick(s,.1);
+  const [irrigation,drinking]=s.operations;
+  assert(s.people.some(r=>r.operation===drinking.id));
+  assert(!s.people.some(r=>r.operation===irrigation.id),'thirst does not start an irrigation shift');
+  advanceUntil(s,()=>drinking.done,{seconds:220,message:'deliver drinking water after dark'});
+  assert(!irrigation.done);
+}
+console.log('PASS after dark, preserve dinner and meet immediate hunger and thirst');
+
+{
+  const {s,sites:[shop]}=setup({buildings:['workshop']});
+  shop.condition=69;
+  s.nextFoodCheck=1e5;
+  advanceUntil(s,()=>s.upkeep?.jobs[0]?.work>5,{seconds:120,message:'start repair'});
+  const progress=s.upkeep.jobs[0].work,spent=s.upkeep.used;
+  s.time=11*HOUR;
+  advance(s,{seconds:10});
+  assert.equal(s.upkeep.jobs[0].work,progress,'no overtime for routine maintenance');
+  const {state:loaded,reason}=restoreWithReason(save(s));
+  assert(loaded,reason);
+  assert.equal(loaded.upkeep.used,spent);
+  enableFastNavigation(loaded);
+  loaded.time=23*HOUR;
+  advanceUntil(loaded,()=>loaded.upkeep.jobs[0]?.work>progress,{seconds:120,message:'resume morning repairs'});
+  assert.equal(loaded.upkeep.used,0,'no second charge for supplies paid the previous day');
+}
+console.log('PASS routine repairs pause at dusk and resume after a save without buying parts twice');
