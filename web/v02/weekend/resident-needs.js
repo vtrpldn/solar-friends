@@ -93,6 +93,11 @@ export function chooseNeed(s,r,i,api) {
   }
   if(kind==='hunger') {
    if(!(foodPortions(s)>0))continue;
+   const pantry=api.pantry?.(r);
+   if(pantry){
+    assign(s,r,kind,pantry.spot,{shelf:pantry.site.id,label:pantry.label,animation:'eat',facing:pantry.siteCenter});
+    return;
+   }
    const place=api.mealPlace?.(r),spot=api.groundSpot(r,place||s.stock,i);
    if(spot){assign(s,r,kind,spot,{label:place?(place.key==='camp-kitchen'?'Eating by the camp kitchen':'Eating at the table canopy'):'Preparing and eating a camp meal',animation:'eat',...(place?{facing:{x:place.x,z:place.z}}:{})});return;}
   }
@@ -169,7 +174,8 @@ export function advanceNeed(s,r,dt,api) {
   if(drinkWater(s,task.site,.5))n.hydration=Math.min(100,n.hydration+20);
   else r.needBlocked='Drinking source emptied; carry water to a tank';
  } else if(task.kind==='hunger') {
-  if(eatMeal(s)){r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);}
+  const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
+  if((!task.shelf||shelf)&&eatMeal(s,shelf)){r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);}
  } else if(task.kind==='hygiene') {
   if(task.river || (node && useWater(s,node.id,1))){n.hygiene=task.river?78:95;r.cleanedAtWork=r.work;}
  } else if(task.kind==='bladder'||task.kind==='bowels') {

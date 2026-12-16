@@ -1,3 +1,4 @@
+import {withdraw} from './stores.js';
 import {recordMaterial} from './material-ledger.js';
 import {materialMass} from './material-measures.js';
 import {activeTrips} from "./trip-state.js";
@@ -22,7 +23,8 @@ function merge(lots){
   const last=result.at(-1);if(last&&!!last.preserved===!!lot.preserved&&!!last.chilled===!!lot.chilled&&lot.expires-last.expires<day/24)last.n+=lot.n;else result.push({...lot});
  }return result;
 }
-export function foodChange(s,id,n,lots,reason='transfer'){
+export function foodChange(s,id,n,lots,reason='transfer',request){
+ if(n<0)withdraw(s,id,-n,request);
  recordMaterial(s,id,n,reason);
  if(id==='wood'){s.wood+=n;return [];}
  if(!FOOD_DAYS[id]||s.mode==='sandbox'){s.materials[id]+=n;refreshSandboxFood(s);return [];}
@@ -44,7 +46,15 @@ function expire(s,id,lots){
 export function foodStorageStep(s,recipes,materials={}){
  if(s.mode==='sandbox')return;
  const f=ensureFoodStorage(s);
- for(const id of Object.keys(FOOD_DAYS)){const result=expire(s,id,f.lots[id]);f.lots[id]=result.good;recordMaterial(s,id,-result.lost,'spoilage');s.materials[id]-=result.lost;}
+ for(const id of Object.keys(FOOD_DAYS)){const result=expire(s,id,f.lots[id]);f.lots[id]=result.good;recordMaterial(s,id,-result.lost,'spoilage');if(result.lost)withdraw(s,id,result.lost);s.materials[id]-=result.lost;}
+ // Perishables keep ageing while walking between two buildings.
+ for(const r of s.people||[]){
+  const job=r.stockRun;
+  if(!job?.picked||!job.lots.length)continue;
+  const {good,lost}=expire(s,job.id,job.lots);
+  job.lots=good;job.n-=lost;
+  if(job.n===0){delete r.stockRun;delete r.handling;r.cargo=false;r.action='idle';r.target=null;r.walk=[];}
+ }
  for(const o of s.trade?.orders||[]){
   if(!['queued','loaded'].includes(o.status)&&!o.returnFood)continue;
   if(!FOOD_DAYS[o.material])continue;
@@ -79,6 +89,10 @@ export function validFoodStorage(s,recipes={},materials={}){
  const valid=lots=>Array.isArray(lots)&&lots.length<=100000&&lots.every(l=>l&&Number.isFinite(l.n)&&l.n>0&&Number.isFinite(l.expires)&&l.expires>=0&&(l.preserved===undefined||typeof l.preserved==='boolean')&&(l.chilled===undefined||typeof l.chilled==='boolean'));
  if(Object.keys(f.lots).some(id=>!FOOD_DAYS[id])||Object.entries(f.spoiled).some(([id,n])=>!FOOD_DAYS[id]||!Number.isFinite(n)||n<0))return false;
  for(const id of Object.keys(FOOD_DAYS))if(!valid(f.lots[id])||Math.abs(f.lots[id].reduce((n,l)=>n+l.n,0)-(s.materials[id]||0))>1e-6)return false;
+ for(const r of s.people||[]){
+  const job=r.stockRun;
+  if(job?.picked&&(!valid(job.lots)||(s.mode!=='sandbox'&&!!FOOD_DAYS[job.id]!==!!job.lots.length)))return false;
+ }
  for(const o of s.trade?.orders||[])if(o.foodLots!==undefined&&(!FOOD_DAYS[o.material]||!valid(o.foodLots)||(['queued','loaded'].includes(o.status)&&Math.abs(o.foodLots.reduce((n,l)=>n+l.n,0)-o.quantity)>1e-6)||o.foodLots.reduce((n,l)=>n+l.n,0)>o.quantity+1e-6))return false;
  for(const op of s.operations||[])for(const field of ['foodInput','foodOutput'])if(op[field]!==undefined&&(!op[field]||Object.entries(op[field]).some(([id,lots])=>!FOOD_DAYS[id]||!valid(lots))))return false;
  for(const op of s.operations||[]) {
@@ -114,6 +128,14 @@ export function takeFoodLots(lots,n){
 // Whole-stock serving estimates keep saves and the physical ledger integral.
 // Eggs are prepared as a simple camp meal; these are gameplay portions, not a nutrition model.
 export const FOOD_SERVINGS={meals:1,food:1,eggs:4,milk:2};
+// Local transfers still belong to the village. Only food on a shelf or
+// at receiving is immediately available to someone looking for a meal.
+export function foodReserve(s){
+ return foodPortions(s)+(s.people||[]).reduce((n,r)=>{
+  const job=r.stockRun, size=job?.picked&&FOOD_SERVINGS[job.id];
+  return size?n+Math.floor(job.n/size):n;
+ },0);
+}
 export function foodPortions(s){return Object.entries(FOOD_SERVINGS).reduce((n,[id,size])=>n+Math.floor((s.materials[id]||0)/size),0);}
 export function nextMeal(s){
  const storage=ensureFoodStorage(s);
@@ -121,9 +143,11 @@ export function nextMeal(s){
  .sort(([a],[b])=>(storage.lots[a]?.[0]?.expires??Infinity)-(storage.lots[b]?.[0]?.expires??Infinity))
  .map(([id,quantity])=>({id,quantity}))[0]||null;
 }
-export function eatMeal(s){
- const meal=nextMeal(s);if(!meal)return false;
- foodChange(s,meal.id,-meal.quantity,undefined,'resident meal');
+export function eatMeal(s,shelf){
+ const meal=shelf?Object.entries(FOOD_SERVINGS).filter(([id,n])=>shelf.stores?.[id]>=n && s.materials[id]>=n)
+   .sort(([a],[b])=>(s.foodStorage?.lots[a]?.[0]?.expires??Infinity)-(s.foodStorage?.lots[b]?.[0]?.expires??Infinity))
+   .map(([id,quantity])=>({id,quantity}))[0]:nextMeal(s);if(!meal)return false;
+ foodChange(s,meal.id,-meal.quantity,undefined,'resident meal',{preferred:shelf?.id});
  addOrganicWaste(s,meal.id==='eggs'?.024:meal.id==='milk'?0:.2);
  return true;
 }

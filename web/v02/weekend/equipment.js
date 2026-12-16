@@ -1,3 +1,4 @@
+import {withdraw} from './stores.js';
 import { ITEMS } from './items.js';
 // Wear is active-use seconds; one unit needs repair after 13.5 game work-hours.
 export const EQUIPMENT_LIFE = 1800;
@@ -39,7 +40,7 @@ export function useEquipment(s,r,item,task,dt,total=0) {
   if(item==='cleaning-kit') {
     if(e.soapLeft<=0) {
       if(!(s.materials.soap>0)) {delete e.loans[r.id];return 1;}
-      s.materials.soap--;e.soapLeft=SOAP_LIFE;
+      withdraw(s,"soap",1);s.materials.soap--;e.soapLeft=SOAP_LIFE;
     }
     e.soapLeft=Math.max(0,e.soapLeft-dt);
   }

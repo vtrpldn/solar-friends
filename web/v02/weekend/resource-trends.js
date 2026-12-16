@@ -1,8 +1,8 @@
 import { brl } from "./money.js";
-import {foodPortions} from './food-storage.js';
+import {foodReserve} from './food-storage.js';
 const HOUR=60/.45;
 export function resourceSnapshot(s){return {
- money:s.money,wood:s.wood,meals:foodPortions(s),
+ money:s.money,wood:s.wood,meals:foodReserve(s),
  power:Object.values(s.infrastructure?.nodes||{}).reduce((sum,n)=>sum+(n.charge||0),0),
  water:Object.values(s.infrastructure?.nodes||{}).reduce((sum,n)=>sum+(n.water[0]||0),0),
 };}

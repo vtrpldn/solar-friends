@@ -6,6 +6,7 @@ import {autoConnectUtilities} from './auto-utilities.js';
 import {CROPS,ensureCultivation,finishFarmJob,farmJobSpec} from './cultivation.js';
 import {DAY} from './weather.js';
 import {foodPolicy} from './food-policy.js';
+import {furnishStores} from './stores.js';
 import {upkeep} from './asset-upkeep.js';
 
 // Coordinates are offsets from the shared stores. The house fronts face
@@ -129,6 +130,7 @@ export function createEcovillage(v,mode='story'){
     foodPolicy(s).freshDays=2;
     upkeep(s).restockBudget=100;
   }
+  furnishStores(s,PROJECTS);
   const sys=autoConnectUtilities(s,PROJECTS);
   sys.grid.enabled=false;
   for(const n of Object.values(sys.nodes)){

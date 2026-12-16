@@ -1,6 +1,6 @@
 import {brl} from './money.js';
 import {projectLabel} from './project-names.js';
-import {foodPortions} from './food-storage.js';
+import {foodReserve} from './food-storage.js';
 import {
   ensureCommunity, planEvent, planError, cancelEvent, eventSites, eventDays, bookFavour, favourError, maxHelpers, maxGuests,
   goodwillText, dayName, clock, mutiraoShare, HELPER_PACE, EVENT_KINDS, COURSES, COURSE_FEE, COURSE_FEE_NO_LUNCH, COURSE_SEATS, FESTA_WOOD,
@@ -52,7 +52,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready =
   };
   const siteOptions = kind => eventSites(s, kind, defs).map(p => [p.id, kind === 'mutirao' ? `${projectLabel(p, defs)} · ${Math.round(p.work / defs[p.key].work * 100)}% built · ${ready(p) ? 'materials on site' : 'waiting for materials'}` : projectLabel(p, defs)]);
   const dayOptions = kind => eventDays(s, kind).map(day => [day, dayText(s, day)]);
-  const meals = foodPortions(s), unlimited = s.mode === 'sandbox';
+  const meals = foodReserve(s), unlimited = s.mode === 'sandbox';
 
   el('p', `${goodwillText(c.goodwill)} Goodwill decides how many people come. A festa or a returned day of work raises it; calling people out for nothing, or sending them home hungry, lowers it.`, screen);
 

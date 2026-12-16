@@ -1,0 +1,156 @@
+import {tendedProjects} from './wild-land.js';
+import {productionLoad} from './production-hauling.js';
+import {CROPS} from './crops.js';
+
+// Shared material totals include the items on shelves. The balance is at
+// receiving. A carrier's load is checked out until physically put away.
+const pantry=['meals','food','eggs','milk'];
+const ingredients=[...Object.keys(CROPS),'honey','coffee'];
+const tools=['garden-tools','carpentry-tools','harvest-basket','watering-can','tool_heads','tools'];
+const parts=[...tools,'hardware','repair_supplies','planks','wood','electrical','plumbing','bamboo','logs','wheel_kit'];
+const rooms={
+  home:{name:'Home pantry',capacity:12,items:pantry},
+  kitchen:{name:'Kitchen stores',capacity:80,items:[...ingredients,...pantry]},
+  'camp-kitchen':{name:'Kitchen shelf',capacity:24,items:[...ingredients,...pantry]},
+  'food-safe':{name:'Shaded larder',capacity:30,items:[...ingredients,...pantry]},
+  'tool-rack':{name:'Tool rack',capacity:12,items:tools},
+  workshop:{name:'Workshop racks',capacity:100,items:parts},
+  warehouse:{name:'Warehouse',capacity:600},
+  'covered-storage':{name:'Covered stores',capacity:600},
+  'camp-storage':{name:'Camp stores',capacity:80,shared:true},
+  'supply-5':{name:'Timber rack',capacity:40,items:['logs','wood','planks']},
+};
+export const roomFor=(p,defs)=>p && p.work>=defs[p.key]?.work ? rooms[defs[p.key].kind] : undefined;
+export const used=p=>Object.values(p.stores||{}).reduce((a,b)=>a+b,0);
+const count=(s,id)=>id==='wood'?s.wood:s.materials[id]||0;
+const accepts=(room,id)=>room && !['scraps','goats','bees','hens'].includes(id) && (!room.items||room.items.includes(id));
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const available=(s,defs)=>tendedProjects(s,defs).filter(p=>roomFor(p,defs)&&!p.removal);
+export function receivingStock(s,defs){
+  const stock={...s.materials,wood:s.wood};
+  delete stock.scraps;
+  for(const p of tendedProjects(s,defs))for(const [id,n] of Object.entries(p.stores||{}))stock[id]-=n;
+  return stock;
+}
+export function putAway(p,defs,id,n){
+  const room=roomFor(p,defs);
+  if(!accepts(room,id)||p.removal||p.storagePaused)return 0;
+  const amount=Math.min(n,room.capacity-used(p));
+  if(amount>0){p.stores??={};p.stores[id]=(p.stores[id]||0)+amount;}
+  return amount;
+}
+
+// Capture pickup locations at reservation time, before a second order can
+// claim the same stock. Ordinary spending and expiry also debit shelves.
+export function withdraw(s,id,n,request={}){
+  if(!(n>0))return;
+  const sites=(s.projects||[]).filter(p=>p.stores?.[id]>0);
+  const atDock=Math.max(0,count(s,id)-sites.reduce((a,p)=>a+p.stores[id],0));
+  const rank=p=>p.id===request.preferred?-1:request.near?distance(p,request.near):0;
+  sites.sort((a,b)=>rank(a)-rank(b)||a.id-b.id);
+  const record=(site,q)=>{
+    if(q>0&&request.stops)request.stops[site]=(request.stops[site]||0)+q;
+    n-=q;
+  };
+  if(!request.stops&&!request.preferred)record(0,Math.min(n,atDock));
+  for(const p of sites){
+    if(n<=0)break;
+    const amount=Math.min(n,p.stores[id]);
+    p.stores[id]-=amount;
+    if(!p.stores[id])delete p.stores[id];
+    record(p.id,amount);
+  }
+  if(n>0)record(0,n);
+}
+
+export function storeDestinations(s,defs,items,from) {
+  const ids=Object.keys(items).filter(id=>items[id]>0&&id!=='scraps');
+  if(!ids.length)return [];
+  const total=ids.reduce((n,id)=>n+items[id],0);
+  const score=p=>{
+    const kind=defs[p.key].kind;
+    // Fill local specialist shelves before falling back to bulk stores.
+    return (kind==='home'?2:rooms[kind].items?0:1)*1000+distance(p,from);
+  };
+  return available(s,defs).filter(p=>{
+    const room=roomFor(p,defs);
+    return !p.storagePaused && (defs[p.key].kind!=='home'||s.people.some(r=>r.home===p.id))
+      && ids.every(id=>accepts(room,id)) && used(p)+total<=room.capacity;
+  }).sort((a,b)=>score(a)-score(b)||a.id-b.id);
+}
+
+// A new, established settlement already has supplies in its buildings.
+// Fresh starts and existing saves stock shelves through resident trips.
+export function furnishStores(s,defs){
+  const stock=receivingStock(s,defs);
+  const sites=available(s,defs);
+  const fill=(p,id,n)=>{stock[id]-=putAway(p,defs,id,Math.min(n,stock[id]||0));};
+  for(const p of sites.filter(p=>defs[p.key].kind==='home'))
+    fill(p,'meals',s.people.filter(r=>r.home===p.id).length*2);
+  for(const p of sites.filter(p=>defs[p.key].kind==='workshop'))
+    for(const id of parts)fill(p,id,8);
+  for(const p of sites.filter(p=>defs[p.key].kind==='kitchen'))
+    for(const id of [...pantry,...ingredients])fill(p,id,12);
+  for(const p of sites.filter(p=>!roomFor(p,defs).items))
+    for(const [id,n] of Object.entries(stock))if(n>0)fill(p,id,s.mode==='sandbox'?8:n);
+}
+
+export function transferable(s,id,protectedCount){
+  const reserve=id==='meals'||id==='food'?1:protectedCount(s,id);
+  return Math.max(0,count(s,id)-reserve);
+}
+export function stockJob(s,defs,r,protectedCount){
+  const sites=available(s,defs);
+  if(!sites.length)return;
+  const dock=receivingStock(s,defs);
+  const rank=p=>p.id===r.home?0:defs[p.key].kind==='home'?1:roomFor(p,defs).items?2:3;
+  sites.sort((a,b)=>rank(a)-rank(b)||distance(a,r)-distance(b,r)||a.id-b.id);
+  for(const p of sites){
+    const room=roomFor(p,defs),kind=defs[p.key].kind,free=room.capacity-used(p);
+    if(free<=0||p.storagePaused)continue;
+    const home=kind==='home', residents=s.people.filter(other=>other.home===p.id).length;
+    if(home&&(!residents||used(p)>=residents*2))continue;
+    const ids=home?['meals','food']:kind==='workshop'?parts:kind==='tool-rack'?tools:room.items?ingredients:Object.keys(dock);
+    for(const id of ids){
+      if(!accepts(room,id))continue;
+      const goal=home?residents*3-used(p):room.items||s.mode==='sandbox'?8-(p.stores?.[id]||0):free;
+      if(goal<=0)continue;
+      const source=sites.find(q=>q!==p&&q.stores?.[id]&&rank(q)>rank(p)&&defs[q.key].kind!=='home');
+      // Leave a ready serving for anyone who needs to eat during the walk.
+      const limit=transferable(s,id,protectedCount);
+      const n=Math.min(source?.stores[id]||dock[id]||0,goal,free,16,limit);
+      if(n<1)continue;
+      const amount=productionLoad({[id]:n})[id];
+      if(amount)return {from:source?.id||0,to:p.id,id,n:amount,picked:false};
+    }
+  }
+}
+
+export function validStores(s,defs,materials){
+  const validId=id=>Object.hasOwn(materials,id);
+  const stock={...s.materials,wood:s.wood};
+  for(const p of s.projects){
+    if(p.storagePaused!==undefined&&typeof p.storagePaused!=='boolean')return false;
+    if(p.stores===undefined)continue;
+    const room=roomFor(p,defs);
+    if(!room||!p.stores||typeof p.stores!=='object'||Array.isArray(p.stores)||used(p)>room.capacity)return false;
+    for(const [id,n] of Object.entries(p.stores)){
+      if(!validId(id)||!accepts(room,id)||!Number.isInteger(n)||n<=0||!(stock[id]>=n))return false;
+      stock[id]-=n;
+    }
+  }
+  const site=id=>Number.isSafeInteger(id)&&id>=0;
+  if(s.nextShelfCheck!==undefined&&(!Number.isFinite(s.nextShelfCheck)||s.nextShelfCheck<0))return false;
+  for(const p of s.projects)if(p.loadOrigins!==undefined&&(!Array.isArray(p.loadOrigins)||!p.loadOrigins.every(site)))return false;
+  for(const op of s.operations||[])if(op.pickups!==undefined&&(!Array.isArray(op.pickups)||!op.pickups.every(site)))return false;
+  for(const r of s.people){
+    const job=r.stockRun;
+    if(job===undefined)continue;
+    if(!job||!site(job.from)||!site(job.to)||!validId(job.id)||typeof job.picked!=='boolean'||
+      !Number.isInteger(job.n)||job.n<1||job.n>16||productionLoad({[job.id]:job.n})[job.id]!==job.n)return false;
+    if(job.picked&&(!Array.isArray(job.lots)||job.lots.length>16||
+      !job.lots.every(l=>l&&Number.isFinite(l.expires)&&l.expires>=0&&Number.isInteger(l.n)&&l.n>0)||
+      (job.lots.length&&job.lots.reduce((n,l)=>n+l.n,0)!==job.n)))return false;
+  }
+  return true;
+}

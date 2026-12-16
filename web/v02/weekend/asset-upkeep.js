@@ -66,7 +66,7 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
  u.jobs=u.jobs.filter(j=>!j.done&&(j.vehicle!==undefined||s.projects.some(p=>p.id===j.target)));
 }
 export function serviceParts(job){return job.replacementParts||(job.care?{fodder:ANIMAL_CARE[job.care].fodder}:job.soil?{compost:job.compost}:job.battery?{batteries:1,electrical:1}:{tools:1,hardware:1});}
-export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWater,workSpot,careOnly=false){
+export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWater,workSpot,careOnly=false,serviceShelf){
  const u=upkeep(s);if(r.cargo||r.removalJob||r.outsideWork||(r.operation&&r.action!=='service'))return false;
  const job=u.jobs.find(j=>{
   if(careOnly&&!j.care)return false;
@@ -94,8 +94,9 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  const cost=Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
  if(!job.partsPaid){
   if(care?s.materials.fodder<care.fodder:((!job.soil&&u.used+cost>u.dailyBudget)||Object.entries(parts).some(([id,n])=>(id==='wood'?s.wood:(s.materials[id]||0))<n))){job.status=care?'Needs animal fodder':job.soil?'Needs mature compost for soil care':job.replacementParts?'Needs replacement equipment or roof materials, or a higher service budget':job.battery?'Needs a replacement battery, electrical supplies or a higher service budget':'Needs tools, fasteners or a higher daily service budget';return false;}
-  if(!go(s,r,s.stock)){if(care){job.person=r.id;r.job=null;}r.action='collect';return true;}
-  if(care)changeMaterial(s,'fodder',-care.fodder);else{for(const [id,n]of Object.entries(parts))changeMaterial(s,id,-n);if(!job.soil)u.used+=cost;}job.partsPaid=true;
+  const source=serviceShelf?.(s,r,parts)||{point:s.stock};
+  if(!go(s,r,source.point)){if(care){job.person=r.id;r.job=null;}r.action='collect';return true;}
+  if(care)changeMaterial(s,'fodder',-care.fodder,undefined,'animal care',source);else{for(const [id,n]of Object.entries(parts))changeMaterial(s,id,-n,undefined,'maintenance',source);if(!job.soil)u.used+=cost;}job.partsPaid=true;
  }
  job.person=r.id;r.job=null;r.operation=null;r.action='service';
  const target=p?(workSpot?workSpot(s,r,p):{x:p.x-1,z:p.z}):carDoor(job.vehicle);

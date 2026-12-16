@@ -1,3 +1,4 @@
+import {withdraw} from './stores.js';
 import {hydrologyStep,extractWater,rainCatchments,captureRain} from './hydrology.js';
 import {solarFactor} from './weather.js';
 import {projectMaterials} from './project-materials.js';
@@ -227,7 +228,7 @@ export function connect(s, defs, kind, from, to) {
   for (const [id, n] of Object.entries(recipe))
     if ((s.materials[id] || 0) < n)
       return `Need ${n} ${id} for this connection.`;
-  for (const [id, n] of Object.entries(recipe)) s.materials[id] -= n;
+  for (const [id, n] of Object.entries(recipe)) {withdraw(s,id,n);s.materials[id] -= n;}
   sys.links.push({
     id: sys.nextLink++,
     from,

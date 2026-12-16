@@ -1,4 +1,4 @@
-import {ensureFoodStorage,FOOD_SERVINGS,FOOD_DAYS,foodPortions} from './food-storage.js';
+import {ensureFoodStorage,FOOD_SERVINGS,FOOD_DAYS,foodReserve} from './food-storage.js';
 
 const DAY=3200;
 // Estimate evenly spaced portions, without future harvests, shopping or cooling.
@@ -6,6 +6,14 @@ export function pantryForecast(s,days=s.foodReserveDays??1.5){
  const demand=s.people.length*3,horizon=Math.max(0,Math.min(7,days));
  const storage=ensureFoodStorage(s);
  const lots=Object.fromEntries(Object.keys(FOOD_SERVINGS).map(id=>[id,storage.lots[id].map(l=>({...l})).sort((a,b)=>a.expires-b.expires)]));
+ // Include local deliveries without refreshing their expiry dates or
+ // triggering a town purchase for meals already on their way home.
+ for(const r of s.people){
+  const job=r.stockRun;
+  if(!job?.picked||!lots[job.id])continue;
+  lots[job.id].push(...job.lots.map(l=>({...l})));
+  lots[job.id].sort((a,b)=>a.expires-b.expires);
+ }
  const target=Math.ceil(demand*horizon);let served=0,atRisk=0;
  const expire=time=>{for(const [id,batches] of Object.entries(lots))for(const lot of batches)if(lot.expires<=time){atRisk+=lot.n/FOOD_SERVINGS[id];lot.n=0;}};
  for(let slot=0;slot<target;slot++){
@@ -18,7 +26,7 @@ export function pantryForecast(s,days=s.foodReserveDays??1.5){
   served++;
  }
  expire(s.time+horizon*DAY);
- return {portions:foodPortions(s),target,served,shortfall:target-served,days:demand?served/demand:0,atRisk};
+ return {portions:foodReserve(s),target,served,shortfall:target-served,days:demand?served/demand:0,atRisk};
 }
 
 // Fresh cooking and preservation have separate pools, including queued work.
@@ -27,7 +35,12 @@ export function productionStock(s,recipe,recipes){
  const preserved=!!recipe.preservedDays?.[id];
  const matches=r=>!!r?.output[id]&&(id!=='meals'||!!r.preservedDays?.[id]===preserved);
  const stored=id==='meals'?ensureFoodStorage(s).lots.meals.filter(l=>!!l.preserved===preserved).reduce((n,l)=>n+l.n,0):(id==='wood'?s.wood:s.materials[id]||0);
- return stored+(s.operations||[]).filter(o=>!o.done&&matches(recipes[o.recipe])).reduce((n,o)=>n+((o.haulRemaining||o.returnItems||o.harvestOutput||recipes[o.recipe].output)[id]||0),0);
+ const moving=(s.people||[]).reduce((n,r)=>{
+  const job=r.stockRun;
+  if(!job?.picked||job.id!==id)return n;
+  return n+(id==='meals'?job.lots.filter(l=>!!l.preserved===preserved).reduce((m,l)=>m+l.n,0):job.n);
+ },0);
+ return stored+moving+(s.operations||[]).filter(o=>!o.done&&matches(recipes[o.recipe])).reduce((n,o)=>n+((o.haulRemaining||o.returnItems||o.harvestOutput||recipes[o.recipe].output)[id]||0),0);
 }
 
 // What the village cannot eat before it spoils, per food, in stock units.

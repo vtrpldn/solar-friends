@@ -1,7 +1,7 @@
 import {projectLabel} from './project-names.js';
 import {brl} from './money.js';
 import {DAY, HOUR, weatherAt} from './weather.js';
-import {foodPortions} from './food-storage.js';
+import {foodReserve} from './food-storage.js';
 import {eventTime} from './event-history.js';
 import {environmentInfo} from './environment-info.js';
 import {quantityText} from './material-measures.js';
@@ -30,7 +30,7 @@ export function snapshotVillage(s) {
     money: s.money,
     tracked: s.mode !== 'sandbox',
     categories: {...(s.finances?.categories || {})},
-    portions: foodPortions(s),
+    portions: foodReserve(s),
     water: potableWater(s),
     residents: s.people?.length || 0,
     stock: {...(s.materials || {}), wood: s.wood || 0},
@@ -100,7 +100,7 @@ export function summarizeSkip(before, s, {
 
   // Stores: what the village can eat and drink now.
   const storeRows = [];
-  const portions = foodPortions(s), water = potableWater(s);
+  const portions = foodReserve(s), water = potableWater(s);
   const change = (label, was, now, unit, digits = 0) => {
     const a = Number(was.toFixed(digits)), b = Number(now.toFixed(digits));
     if (a === b) return;
