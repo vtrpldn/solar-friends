@@ -5,6 +5,13 @@ import {materialMass} from './material-measures.js';
 import {GAME_DAY,growthRate} from './biological-production.js';
 import {CROPS,SEED_IDS} from './crops.js';
 export {CROPS};
+const bedCondition=b=>Math.min(1,b.moisture/.4)*(.3+.7*b.fertility)*(1/(1+Math.max(0,b.density-1)));
+const bedSeason=(p,crop,season)=>p.key==='greenhouse'?1:Math.max(crop.season||0,season);
+// Straight-line forecast for a growing bed. Weather and soil may change.
+export function daysToHarvest(s,p,b){
+ const crop=CROPS[b.crop],rate=bedCondition(b)*bedSeason(p,crop,growthRate(s,'vegetables'));
+ return rate>0?(1-b.growth)*crop.days/rate:Infinity;
+}
 // Use the same timing and yield calculation for settlement, care and inspection.
 export function harvestFactor(b,time){
  const crop=CROPS[b.crop];
@@ -18,6 +25,24 @@ function edibleYield(b,time){
 }
 // Per-site switch for seed and compost orders. Unset follows the village Auto-buy setting.
 export const farmAutoBuy=(s,p)=>p?.autoBuyInputs??s.autoBuy!==false;
+// A plan applies to the next harvest. It never rewrites an active job or its inputs.
+const cropId=id=>typeof id==='string'&&Object.hasOwn(CROPS,id);
+export const cropPlan=b=>b.rotation&&b.rotation!==b.crop?b.rotation:'repeat';
+export const restingBed=b=>b.rotation==='rest'&&b.stage==='harvested';
+export function setCropPlan(b,plan){
+ if(plan!=='repeat'&&plan!=='rest'&&!cropId(plan))return false;
+ if(plan==='repeat'||plan===b.crop)delete b.rotation;
+ else b.rotation=plan;
+ return true;
+}
+// Game tuning in fertility points. Only the following planting can use this
+// credit, and another legume consumes the opportunity without stacking it.
+export const LEGUME_CREDIT=.06;
+function nextPlanting(b,edibleKg){
+ const crop=CROPS[b.crop];
+ if(crop.legume)b.legumeCredit=LEGUME_CREDIT*Math.min(1,edibleKg/(b.w*b.d*crop.yieldKg));
+ if(cropId(b.rotation))[b.crop,b.rotation]=[b.rotation,b.crop];
+}
 export const FARM_ACTIONS=['prepare','plant','harvest','clear','amend','collect'];
 export const CULTIVATION_KEYS=['field','garden','greenhouse'];
 export const fieldSizeValid=size=>Array.isArray(size)&&size.length===2&&size.every(n=>Number.isInteger(n)&&n>=2&&n<=32);
@@ -49,6 +74,7 @@ export function farmRecipe(op,recipes){return op?.farm?{...recipes[op.recipe],in
 export function farmJobError(s,p,b,action){
  if(!b||!FARM_ACTIONS.includes(action))return 'Choose a bed and an action.';
  if((s.operations||[]).some(o=>o.site===p.id&&!o.done&&(o.farm?.bed===b.id||(!o.farm&&!o.water))))return 'This bed already has work pending.';
+ if(action==='prepare'&&restingBed(b))return 'Change the crop rotation to resume this resting bed.';
  if(action==='prepare'&&!['unprepared','harvested'].includes(b.stage))return 'Clear this bed before preparing it.';
  if(action==='plant'&&b.stage!=='prepared')return 'Prepare the soil before planting.';
  if(action==='harvest'&&harvestExpired(b,s.time))return 'The harvest has expired. Clear this bed before replanting.';
@@ -57,9 +83,10 @@ export function farmJobError(s,p,b,action){
  if(action==='collect'&&b.residueKg<1)return 'At least 1 kg of residues is needed for collection.';
  return '';
 }
+export const seedUnits=b=>Math.max(1,Math.ceil(b.w*b.d*b.density/4));
 export function farmJobSpec(b,action){
  const area=b.w*b.d;
- return {input:action==='plant'?{[`${b.crop}_seed`]:Math.max(1,Math.ceil(area*b.density/4))}:action==='amend'?{compost:Math.ceil(area*.5)}:{},work:Math.ceil(area*(['plant','harvest'].includes(action)?b.density:1)*({prepare:18,plant:12,harvest:15,clear:8,amend:5,collect:5}[action]))};
+ return {input:action==='plant'?{[`${b.crop}_seed`]:seedUnits(b)}:action==='amend'?{compost:Math.ceil(area*.5)}:{},work:Math.ceil(area*(['plant','harvest'].includes(action)?b.density:1)*({prepare:18,plant:12,harvest:15,clear:8,amend:5,collect:5}[action]))};
 }
 const potentialBiomass=b=>b.w*b.d*(CROPS[b.crop].yieldKg*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)+CROPS[b.crop].residue);
 export function finishFarmJob(s,p,op){
@@ -68,6 +95,8 @@ export function finishFarmJob(s,p,op){
  switch(op.farm.action){
  case 'prepare':b.stage='prepared';break;
  case 'plant':
+  if(b.legumeCredit&&!crop.legume)b.fertility=Math.min(1,b.fertility+b.legumeCredit);
+  delete b.legumeCredit;
   Object.assign(b,{stage:s.mode==='sandbox'?'harvestable':'growing',growth:s.mode==='sandbox'?1:0,stress:0,elapsed:0,drySeconds:0,droughtDamage:0,plantedAt:s.time});
   {const seeds=materialMass(op.input),grown=s.mode==='sandbox'?potentialBiomass(b):0;b.sownSeedKg+=seeds;b.grownBiomassKg+=grown;b.standingBiomassKg=seeds+grown;}
   if(s.mode==='sandbox')b.ripeAt=s.time;else delete b.ripeAt;
@@ -87,6 +116,9 @@ export function finishFarmJob(s,p,op){
   b.residueKg+=residues;
   if(b.residues==='collect'){output.scraps=Math.floor(b.residueKg);b.residueKg-=output.scraps;b.residueExportedKg+=output.scraps;}
   b.exportedKg+=kg;b.fertility=Math.max(0,b.fertility-kg/(area*20));b.stage='harvested';b.growth=0;delete b.ripeAt;
+  // Resolve cargo and the site's fractional carry under the original crop.
+  // Clearing a failed crop or losing the whole harvest leaves the plan in place.
+  if(edible>0)nextPlanting(b,edible);
   break;
  }
  }
@@ -121,12 +153,11 @@ export function cultivationStep(s,dt,useWater,defs){
     b.moisture=Math.max(0,Math.min(1,(available-demand)/capacity));
     if(!standing)continue;
     if(cropStress(b,b.moisture,step,crop.dry&&{graceDays:crop.dry[0],lossDays:crop.dry[1]})==='failed'){b.stage='failed';continue;}
-    const moisture=Math.min(1,b.moisture/.4),fertility=.3+.7*b.fertility,crowd=1/(1+Math.max(0,b.density-1));
-    const condition=moisture*fertility*crowd;
+    const condition=bedCondition(b);
     b.elapsed+=step;b.stress+=step*(1-condition);
     if(!growing)continue;
     const before=b.growth;
-    b.growth=Math.min(1,b.growth+days/crop.days*condition*(p.key==='greenhouse'?1:Math.max(crop.season||0,season)));
+    b.growth=Math.min(1,b.growth+days/crop.days*condition*bedSeason(p,crop,season));
     const biomass=(b.growth-before)*potentialBiomass(b);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
     if(b.growth>=1){b.stage='harvestable';b.ripeAt=s.time;}
    }
@@ -143,7 +174,9 @@ export function validCultivation(s){
   if(!CULTIVATION_KEYS.includes(p.key)||f.version!==1||!Array.isArray(f.beds)||f.beds.length!==layout.length)return false;
   for(const [i,b]of f.beds.entries()){
    if(!validCropStress(b))return false;
-   if(b.id!==i||['x','z','w','d'].some(k=>b[k]!==layout[i][k])||!CROPS[b.crop]||![.5,1,1.5].includes(b.density)||typeof b.irrigation!=='boolean'||!['leave','collect'].includes(b.residues))return false;
+   if(b.id!==i||['x','z','w','d'].some(k=>b[k]!==layout[i][k])||!cropId(b.crop)||![.5,1,1.5].includes(b.density)||typeof b.irrigation!=='boolean'||!['leave','collect'].includes(b.residues))return false;
+   if(b.rotation!==undefined&&b.rotation!=='rest'&&!cropId(b.rotation))return false;
+   if(b.legumeCredit!==undefined&&(!Number.isFinite(b.legumeCredit)||b.legumeCredit<=0||b.legumeCredit>LEGUME_CREDIT||!['harvested','prepared','planted'].includes(b.stage)))return false;
    if(!['unprepared','prepared','planted','growing','harvestable','harvested','failed'].includes(b.stage))return false;
    if(['moisture','fertility','organic','cover','growth'].some(k=>!Number.isFinite(b[k])||b[k]<0||b[k]>1))return false;
    if(['residueKg','amendmentKg','stress','elapsed','irrigated','rainLiters','evaporated','drained','decomposed','exportedKg','residueExportedKg','amendmentAppliedKg','soilOrganicKg','decomposedGasKg','grownBiomassKg','sownSeedKg','standingBiomassKg','fieldLossKg'].some(k=>!Number.isFinite(b[k])||b[k]<0)||b.stress>b.elapsed+1e-6)return false;
@@ -153,12 +186,13 @@ export function validCultivation(s){
  for(const o of s.operations||[]){if(!o.farm)continue;
   const p=s.projects.find(p=>p.id===o.site),b=p?.cultivation?.beds[o.farm.bed];
   if(!b||!FARM_ACTIONS.includes(o.farm.action)||o.recipe!==`farm_${o.farm.action}`||!Number.isFinite(o.farm.work)||o.farm.work<=0||o.farm.work>10000)return false;
-  if(!CROPS[o.farm.crop]||![.5,1,1.5].includes(o.farm.density))return false;
+  if(!cropId(o.farm.crop)||![.5,1,1.5].includes(o.farm.density))return false;
   const spec=farmJobSpec({...b,crop:o.farm.crop,density:o.farm.density},o.farm.action);
   if(spec.work!==o.farm.work||JSON.stringify(spec.input)!==JSON.stringify(o.input))return false;
   if(o.waitingSeeds!==undefined&&(o.waitingSeeds!==true||o.done||!['plant','amend'].includes(o.farm.action)||o.phase!=='pickup'||o.work!==0))return false;
   if(!o.input||Object.entries(o.input).some(([id,n])=>!['compost',...SEED_IDS].includes(id)||!Number.isInteger(n)||n<0||n>100))return false;
-  if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'?1000000:b.w*b.d*CROPS[o.farm.crop].yieldKg*1.2)))return false;
+  // A small bed can complete a kilo with the fractional harvest from other beds.
+  if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'?1000000:Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg))))return false;
  }
  return true;
 }

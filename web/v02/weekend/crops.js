@@ -15,10 +15,11 @@
 // dry       [days of dry soil before damage, further days to total loss]
 // season    lowest seasonal growth factor; drought-adapted crops keep growing
 //           through the dry season that slows the others
+// legume    can improve fertility for a following non-legume
 export const CROPS={
  greens:{name:'Leafy greens',local:'couve e alface',days:45,window:4,plants:12,yieldKg:2,water:3,residue:.3,height:.28,shelf:3,price:30,start:['seed packets',.02,10],measure:['kg leafy greens',.004],
   note:'Quick and productive, but thirsty and gone in three days.'},
- beans:{name:'Bush beans',local:'feijão',days:60,window:7,plants:8,yieldKg:1.2,water:3,residue:.6,height:.65,shelf:5,price:30,start:['seed packets',.1,10],measure:['kg fresh beans',.002],
+ beans:{name:'Bush beans',local:'feijão',legume:true,days:60,window:7,plants:8,yieldKg:1.2,water:3,residue:.6,height:.65,shelf:5,price:30,start:['seed packets',.1,10],measure:['kg fresh beans',.002],
   note:'A dependable two-month crop for the wetter months.'},
  corn:{name:'Sweet corn',local:'milho verde',days:85,window:5,plants:4,yieldKg:1.5,water:4,residue:1,height:2,shelf:3,price:30,start:['seed packets',.1,10],measure:['kg sweet corn',.003],
   note:'Tall and thirsty; spare ears can be dried into animal feed.'},
@@ -28,7 +29,7 @@ export const CROPS={
   note:'Covers the soil with vines, tolerates dry weather and keeps for two weeks.'},
  pumpkin:{name:'Pumpkin',local:'abóbora',days:100,window:14,plants:1,yieldKg:1.5,water:3.5,residue:.7,height:.45,shelf:30,price:35,start:['seed packets',.05,10],measure:['kg pumpkin',.002],
   note:'Thirsty and sprawling, but a whole pumpkin keeps for a month.'},
- cowpea:{name:'Cowpeas',local:'feijão-de-corda',days:70,window:7,plants:6,yieldKg:.5,water:2,residue:.5,height:.7,shelf:4,price:80,start:['seed packets',.1,10],measure:['kg fresh cowpeas',.002],dry:[3,10],season:.6,
+ cowpea:{name:'Cowpeas',local:'feijão-de-corda',legume:true,days:70,window:7,plants:6,yieldKg:.5,water:2,residue:.5,height:.7,shelf:4,price:80,start:['seed packets',.1,10],measure:['kg fresh cowpeas',.002],dry:[3,10],season:.6,
   note:'A small harvest that still comes in when the dry season stalls other beans.'},
 };
 // English name with the name the friends would use.

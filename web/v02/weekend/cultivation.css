@@ -47,6 +47,10 @@ body[data-cultivation-open] #selection { visibility: hidden; }
 #cultivation-panel .farm-constraint { margin-top: 11px; font-size: 11px; color: #8a623b; }
 .farm-control-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .farm-control-pair label { min-width: 0; }
+.farm-plan { margin-top: 12px; padding: 10px 12px; border-radius: 7px; background: #ebe8d2; }
+#cultivation-panel #farm-plan-preview, #cultivation-panel #farm-harvest-time { color: #41593d; font-weight: 600; }
+#cultivation-panel #farm-plan-preview { margin-top: 7px; }
+#cultivation-panel .farm-rotation-note { margin-top: 3px; font-size: 11px; color: #596345; }
 #cultivation-panel .farm-check { display: flex; gap: 8px; align-items: center; margin: 13px 0; font-size: 12px; font-weight: 400; }
 .farm-check input { margin: 0; accent-color: #536f42; }
 .farm-residues-label { display: block; }
