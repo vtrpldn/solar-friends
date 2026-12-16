@@ -22,7 +22,7 @@
         ><button data-start="story" aria-label="New game">
           <strong>New game</strong
           ><span
-            >A fresh plot of land. A few friends. Your own way forward.</span
+            >Settle a fresh plot or take over an established ecovillage.</span
           ></button
         ><button data-start="sandbox" aria-label="New sandbox">
           <strong>New sandbox</strong
@@ -42,7 +42,19 @@
     <div class="corner">SOLAR FRIENDS<small>v2</small></div>
     <dialog id="world-setup" aria-labelledby="setup-title">
       <h2 id="setup-title">Your village</h2>
-      <p>Choose the land and the circumstances your friends arrive with.</p>
+      <div class="start-kind" role="group" aria-label="Starting point">
+        <button id="fresh-land" aria-pressed="true">Fresh land</button>
+        <button id="established" aria-pressed="false">Established ecovillages</button>
+      </div>
+      <section id="villages" hidden aria-label="Established ecovillages">
+        <div id="village-list" role="group" aria-label="Choose a village"></div>
+        <div aria-live="polite">
+          <img id="village-photo" alt="">
+          <h3 id="village-name"></h3>
+          <p id="village-description"></p>
+        </div>
+        <p id="village-terms"></p>
+      </section>
       <div class="setup-layout"><div>
       <label for="setup-preset">Starting point</label><select id="setup-preset"><option value="custom">Custom</option><option value="gentle">Gentle beginning</option><option value="scratch">Starting from scratch</option><option value="remote">Remote homestead</option></select>
       <div id="setup-fields"></div>

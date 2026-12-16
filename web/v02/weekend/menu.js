@@ -11,6 +11,7 @@ import {riverCenter,riverWidth} from './river-layout.js';
 import { freshLandSeed } from "./land-layout.js";
 import { createWeekend, createSandbox, save, restore, beginArrival } from "./simulation.js";
 import { saveKey } from "./modes.js";
+import { ECOVILLAGES, createEcovillage } from "./ecovillages.js";
 const $ = (id) => document.getElementById(id);
 let pending = null;
 installSaveDialog($("saved-villages"));
@@ -40,18 +41,18 @@ $("continue-game").onclick = () => enter("story");
 $("continue-sandbox").onclick = () => enter("sandbox");
 function start(mode) {
   try {
+    const seed = Number($("setup-seed").value);
+    const state = selectedVillage
+      ? createEcovillage(selectedVillage, mode)
+      : beginArrival(applySettings(mode === "sandbox"
+          ? createSandbox(seed) : createWeekend(seed), readSettings()));
+    const data = save(state);
     saveSlots(localStorage).detach(mode);
-    localStorage.setItem(
-      saveKey(mode),
-      save(
-        beginArrival(applySettings(mode === "sandbox"
-          ? createSandbox(Number($("setup-seed").value))
-          : createWeekend(Number($("setup-seed").value)),readSettings())),
-      ),
-    );
+    localStorage.setItem(saveKey(mode), data);
     enter(mode);
   } catch {
-    $("menu-status").textContent =
+    $("replace-save").close();
+    $("setup-error").textContent =
       "This browser could not save your village. Allow local storage and try again.";
   }
 }
@@ -59,6 +60,8 @@ document.querySelectorAll("[data-start]").forEach(
   (b) =>
     (b.onclick = () => {
       pending = b.dataset.start;
+      $("setup-error").textContent = "";
+      chooseStart(null);
       for(const key of ["savings","supplies"]) { $("setup-"+key).disabled=pending==="sandbox";disabledReason($("setup-"+key),"Sandbox provides unlimited savings and supplies, so this starting amount does not apply."); }
       $("setup-seed").value=freshLandSeed();
       $("world-setup").showModal();updatePreview();
@@ -92,7 +95,7 @@ $('setup-seed').oninput=updatePreview;
 $('reroll-land').onclick=()=>{$('setup-seed').value=freshLandSeed();updatePreview();};
 $('setup-back').onclick=()=>$('world-setup').close();
 $('setup-start').onclick=()=>{
- if(!$('setup-seed').checkValidity()){ $('setup-seed').reportValidity();return; }
+ if(!selectedVillage&&!$('setup-seed').checkValidity()){ $('setup-seed').reportValidity();return; }
  if(existing(pending)){$('replace-copy').textContent=`This replaces your current ${pending} autosave. Named villages and the other mode are kept.`;$('replace-save').showModal();}
  else start(pending);
 };
@@ -103,3 +106,35 @@ installDisabledInfo();
 renderDevTools(document.getElementById('dev-tools'));
 // Start with the most likely choice focused so the menu works from the first key press.
 document.querySelector('.menu-actions .primary:not([hidden])')?.focus();
+
+let selectedVillage = null;
+function chooseStart(village) {
+  selectedVillage = village;
+  $("fresh-land").setAttribute("aria-pressed", !village);
+  $("established").setAttribute("aria-pressed", !!village);
+  document.querySelector(".setup-layout").hidden = !!village;
+  $("villages").hidden = !village;
+  $("setup-start").textContent = village ? "Start in " + village.name : "Start village";
+  if (!village) return;
+  for (const button of $("village-list").children) {
+    button.setAttribute("aria-pressed", button.dataset.village === village.id);
+  }
+  $("village-photo").src = "./ecovillages/" + village.id + ".jpg";
+  $("village-name").textContent = village.name;
+  $("village-description").textContent = village.description;
+  $("village-terms").textContent = "Five residents • Solar power • River irrigation • Wastewater treatment • Community kitchens. " +
+    (pending === "sandbox" ? "Sandbox keeps unlimited supplies and money." :
+     "Two friends work in town on weekdays to cover village costs.");
+}
+$("fresh-land").onclick = () => chooseStart(null);
+$("established").onclick = () => chooseStart(selectedVillage || ECOVILLAGES[0]);
+for (const village of ECOVILLAGES) {
+  const button = document.createElement("button");
+  button.dataset.village = village.id;
+  button.textContent = village.name;
+  const biome = document.createElement("small");
+  biome.textContent = BIOMES[village.biome].name;
+  button.append(biome);
+  button.onclick = () => chooseStart(village);
+  $("village-list").append(button);
+}
