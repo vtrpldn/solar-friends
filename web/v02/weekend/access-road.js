@@ -20,33 +20,30 @@ export function createAccessRoad(seed = 0, pads = []) {
       );
     return materials.get(color);
   };
-  function strip(left, right, y, color, edgeY = y) {
+  function strip(left, right, y, color, edgeY = y, track = false) {
     const vertices = [];
-    for (let z = -MAP_HALF; z < PARK_Z + 4; z++) {
-      const w = z > PARK_Z - 4 ? 1 + (z - PARK_Z + 4) * 0.045 : 1,
-        wn = z + 1 > PARK_Z - 4 ? 1 + (z - PARK_Z + 5) * 0.045 : 1;
-      const a = roadCenter(z),
-        b = roadCenter(z + 1);
-      vertices.push(
-        a + left * w,
-        y,
-        z,
-        b + left * wn,
-        y,
-        z + 1,
-        b + right * wn,
-        edgeY,
-        z + 1,
-        a + left * w,
-        y,
-        z,
-        b + right * wn,
-        edgeY,
-        z + 1,
-        a + right * w,
-        edgeY,
-        z,
-      );
+    function row(z) {
+      const width = 1 + Math.max(0, z - PARK_Z + 4) * .045;
+      const center = roadCenter(z);
+      let a = center + left * width, b = center + right * width;
+      if (track) {
+        // Both wheels wander together. Each rut thins independently where
+        // the ground firms up and fades into the parking clearing.
+        const drift = .13 * Math.sin(z * .61 + Math.sign(left)) + .04 * Math.sin(z * 1.4);
+        const mid = (a + b) / 2 + drift;
+        const wear = .72 + .23 * Math.sin(z * .82 + left) + .18 * Math.cos(z * 2.2 - left);
+        const half = (b - a) * .5 * wear * Math.min(1, (PARK_Z + 4 - z) / 6);
+        a = mid - half;
+        b = mid + half;
+      }
+      return [[a,y,z],[b,edgeY,z]];
+    }
+    let [a,b] = row(-MAP_HALF);
+    for (let z = -MAP_HALF + 1; z <= PARK_Z + 4; z++) {
+      const [c,d] = row(z);
+      vertices.push(...a,...c,...d, ...a,...d,...b);
+      a = c;
+      b = d;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
@@ -60,7 +57,7 @@ export function createAccessRoad(seed = 0, pads = []) {
   strip(-4.45, 4.45, 0.03, "#926742");
   strip(-4.12, 4.12, 0.035, "#c39765");
   for (const x of [-2.95, -1.25, 1.25, 2.95])
-    strip(x - .18, x + .18, .04, "#997149");
+    strip(x - .22, x + .22, .04, "#ac8056", .04, true);
   const clearing = new THREE.Mesh(
     new THREE.CircleGeometry(1, 24),
     mat("#c5a77a"),
