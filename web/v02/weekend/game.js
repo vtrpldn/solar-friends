@@ -309,7 +309,7 @@ let cloudCover = dreamPreview ? 0 : Math.max(s.weather?.cloudCover ?? 0, s.rain 
 const overcastColor = new THREE.Color("#d6e3ef");
 const overcastFog = new THREE.Color("#aebcca");
 const lightingColor = new THREE.Color();
-const atmosphere = {artStyle: "miniature", bloom: 0, paint: 1, lamps: 0, shadowTint: new THREE.Color()};
+const atmosphere = {artStyle: "paper", bloom: 0, paint: 1, lamps: 0, shadowTint: new THREE.Color()};
 // About three millimetres of rain soaks the ground; it dries over half a day.
 let wetAt = s.time;
 landWet.value = !dreamPreview && s.rain ? 1 : 0;
@@ -3092,6 +3092,13 @@ function updateSkyAndShadows(now, dt, visual) {
     // Paths change slowly; redrawing them once a second is plenty.
     if (now - wearPainted > 1000) { wearPainted = now; groundWear.paint(s.footfall, s.landSeed); }
   }
+  // These styles use clear air. Keep the fog object so switching styles
+  // never needs to recompile every material in the village.
+  if (atmosphere.artStyle === "miniature" || atmosphere.artStyle === "gouache") {
+    scene.fog.near = camera.far;
+    scene.fog.far = camera.far + 1;
+  }
+  atmosphere.focusDistance = camera.position.distanceTo(controls.target);
   // Keep the shadow volume over the viewed land, not the world origin.
   // Moving light and target together preserves the time-of-day sun direction.
   const shadowExtent = Math.max(16, Math.hypot(camera.right - camera.left, camera.top - camera.bottom) / (2 * camera.zoom) + 12);

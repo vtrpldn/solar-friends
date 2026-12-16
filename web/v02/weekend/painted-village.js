@@ -116,9 +116,8 @@ export const ART_STYLES = {
   postcard: '16-bit postcard',
 };
 
-// Each study sheet used the same three edition numbers. Keep the original
-// shader and its branching intact for pixel parity, including the disabled
-// legacy tone ramp ("gouache"), which is separate from Gouache countryside.
+// The two study sheets reuse edition numbers. The legacy gouache flag
+// controls a separate tone ramp and stays off for all six styles.
 const firstSheet = ['cordel', 'miniature', 'gouache'];
 const secondSheet = ['azulejo', 'paper', 'postcard'];
 
@@ -138,6 +137,7 @@ export function createPaintedView(renderer) {
       village: {value: target.texture}, pixel: {value: new THREE.Vector2()},
       edition: {value: 0}, studies: {value: false}, glow: {value: 0}, gouache: {value: false}, brush: {value: 1},
       villageDepth: {value: target.depthTexture}, depthRange: {value: 1},
+      focusDepth: {value: 0}, viewHeight: {value: 1},
       contactRadius: {value: 1}, shadowTint: {value: new THREE.Color()},
     },
     vertexShader: `
@@ -149,7 +149,7 @@ export function createPaintedView(renderer) {
     fragmentShader: `
       uniform sampler2D village, villageDepth;
       uniform vec2 pixel;
-      uniform float glow, brush, depthRange, contactRadius;
+      uniform float glow, brush, depthRange, contactRadius, focusDepth, viewHeight;
       uniform bool gouache;
       uniform int edition;
       uniform bool studies;
@@ -208,7 +208,7 @@ export function createPaintedView(renderer) {
         float clay = washAt(q*.054);
         float shade = smoothstep(.025,.45,occlusion*.24);
         vec3 warm = color*vec3(1.11,.97,.855);
-        warm = mix(warm,vec3(.36,.198,.126),.065+shade*.21);
+        warm = mix(warm,vec3(.36,.198,.126),shade*.21);
         warm *= 1.-.34*shade;
         float light = smoothstep(.29,.94,dot(warm,vec3(.3,.57,.13)));
         warm += light*light*vec3(.085,.05,.021);
@@ -226,10 +226,9 @@ export function createPaintedView(renderer) {
         vec3 meadow = mix(vec3(.09,.44,.48),vec3(.93,.93,.54),smoothstep(.25,.72,light));
         float green = smoothstep(.01,.115,color.g-max(color.r,color.b));
         color = mix(color,meadow,green*.74);
-        color = mix(color,shade,.46*(1.-smoothstep(.1,.47,light)));
+        color = mix(color,shade,.25*(1.-smoothstep(.1,.47,light)));
         color += (band-light)*.6;
         color = mix(color,vec3(1.,.91,.74),smoothstep(.48,.99,light)*.34);
-        color = mix(color,vec3(.69,.84,.97),.33*smoothstep(.44,1.,paintUV.y));
         return color + (brushwork-.5)*.061+grain*.041;
       }
       vec3 azulejo(vec3 color, float contour, float grain) {
@@ -284,6 +283,7 @@ export function createPaintedView(renderer) {
         return mix(ramp,floor(rgb*8.)/8.,.21);
       }
       void main() {
+        bool clearAir = !studies && (edition == 1 || edition == 2);
         vec3 center = texture2D(village, paintUV).rgb;
         vec3 paint = center;
         float total = 1.0;
@@ -302,6 +302,7 @@ export function createPaintedView(renderer) {
           float crease = smoothstep(.25, .85, front + back);
           occlusion += crease * (1.0 - smoothstep(1.05, 2.1, nearest));
 
+          if (clearAir) continue;
           // Balance the filter across both screen axes.
           offset = vec2(cos(angle * 2.0), sin(angle * 2.0)) * pixel * brush;
           vec3 nearby = texture2D(village, paintUV + offset).rgb;
@@ -332,26 +333,28 @@ export function createPaintedView(renderer) {
         if(studies){
           if(edition==2) painted=texture2D(village,(grid+.5)*pixel*5./1.5).rgb;
         } else if (edition==1) {
-          // A miniature lens focused on the middle of the village.
-          float blur = smoothstep(.09,.52,abs(paintUV.y-.49))*6.;
-          vec3 sum = painted;
-          for (int j=1;j<28;j++) {
-            float angle=float(j)*2.39996;
-            vec2 delta=vec2(cos(angle),sin(angle))*sqrt(float(j)/28.);
-            sum+=texture2D(village,paintUV+delta*pixel*blur).rgb;
+          // Orthographic depth is linear. Focus on the orbit target, with
+          // a sharp zone that scales with zoom and fits a resident up close.
+          float error = abs(centerDepth - focusDepth) * depthRange;
+          float sharp = max(1.6, viewHeight * .13);
+          float blur = smoothstep(sharp, sharp + viewHeight * .52, error);
+          if (blur > .005 && centerDepth < .99999) {
+            vec3 sum = painted;
+            float count = 1.;
+            for (int j=1;j<28;j++) {
+              float angle=float(j)*2.39996;
+              vec2 delta=vec2(cos(angle),sin(angle))*sqrt(float(j)/28.);
+              vec2 uv=paintUV+delta*pixel*(blur*4.);
+              // Reject samples on the sharp plane and beyond the map edge.
+              float depth=texture2D(villageDepth,uv).r;
+              float distanceFromFocus=abs(depth-focusDepth)*depthRange;
+              float weight=smoothstep(sharp,sharp+viewHeight*.08,distanceFromFocus)
+                          * (1.-step(.99999,depth));
+              sum+=texture2D(village,uv).rgb*weight;
+              count+=weight;
+            }
+            painted=sum/count;
           }
-          painted = sum/28.;
-        } else if (edition==2) {
-          vec2 q=gl_FragCoord.xy;
-          vec2 slip=vec2(washAt(q*.15),washAt(q*.19+12.))-.5;
-          vec3 mass=vec3(0.);
-          for (int j=0;j<12;j++) {
-            float angle=float(j)*2.39996;
-            vec2 delta=vec2(cos(angle),sin(angle))*sqrt(float(j)/12.);
-            delta.x+=delta.y*.85;
-            mass+=texture2D(village,paintUV+pixel*(delta*1.65+slip*1.45)).rgb;
-          }
-          painted=mix(painted,mass/12.,.84);
         }
         gl_FragColor = vec4(painted + halo * glow / 8.0, 1.0);
         #include <tonemapping_fragment>
@@ -381,7 +384,10 @@ export function createPaintedView(renderer) {
     const second = secondSheet.includes(treatment.artStyle);
     material.uniforms.studies.value = second;
     material.uniforms.edition.value = (second ? secondSheet : firstSheet).indexOf(treatment.artStyle);
-    material.uniforms.glow.value = treatment?.bloom ?? 0;
+    const clearAir = treatment.artStyle === 'miniature' || treatment.artStyle === 'gouache';
+    material.uniforms.glow.value = clearAir ? 0 : treatment.bloom ?? 0;
+    material.uniforms.focusDepth.value = (treatment.focusDistance - view.near) / (view.far - view.near);
+    material.uniforms.viewHeight.value = (view.top - view.bottom) / view.zoom;
     material.uniforms.brush.value = (treatment?.paint ?? 1) * THREE.MathUtils.clamp(1.55 - view.zoom * .43, .8, 1.5);
     material.uniforms.depthRange.value = view.far - view.near;
     material.uniforms.shadowTint.value.copy(treatment.shadowTint);
