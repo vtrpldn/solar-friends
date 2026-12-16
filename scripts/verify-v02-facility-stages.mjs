@@ -21,7 +21,7 @@ const ids = new Set(ASSETS.filter(a => a.id.endsWith('-construction-1'))
 const frameRemains = new Set([
   'garden', 'greenhouse', 'solar_farm', 'compost', 'apiary', 'wetland', 'banana_treatment',
   'volleyball-court', 'exercise-garden', 'square', 'streetlight', 'carport', 'fishing-pier',
-  'food-safe', 'camp-kitchen', 'table-canopy',
+  'food-safe', 'camp-kitchen', 'table-canopy', 'picnic-table', 'gathering', 'toilet',
 ]);
 const tents = ['canvas-tent-ochre', 'canvas-tent-teal'];
 for (const id of [...frameRemains, ...tents]) assert(ids.has(id), id + ' missing staging');

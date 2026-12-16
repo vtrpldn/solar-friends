@@ -797,6 +797,9 @@ function natureModel(p, def, depositKind) {
   scene.add(root);
   return root;
 }
+function firstMealTable(){
+  return s.projects.find(p => p.key==="gathering" && p.work>=PROJECTS.gathering.work);
+}
 let lastBuildingTime, lastBuildingState;
 function syncBuildings() {
   lastBuildingTime=s.time;
@@ -814,6 +817,7 @@ function syncBuildings() {
   syncNatureScatter();
   groundWear?.settle(s.projects,PROJECTS,footprint);
   autoConnectUtilities(s, PROJECTS);
+  const mealTable = s.meal && firstMealTable();
   for (const p of s.projects) {
     const def = PROJECTS[p.key];
     let entry = buildings.get(p.id);
@@ -824,8 +828,7 @@ function syncBuildings() {
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
     const farmSignature=cultivation&&cultivationSignature(p,s);
-    let id =
-      p.key === "gathering" && fraction < 0.35 ? "produce-crates" : def.asset;
+    let id = def.asset;
     if(GATHERING[p.key]&&(p.readyAt>s.time||(GATHERING[p.key].gatherLimit&&(p.extracted||0)>=GATHERING[p.key].gatherLimit)))id+='-gathered';
     if (p.key === "goat-pasture-empty" && p.stocked) id = "goat_pasture";
     // A finished orchard shows the native fruit tree of its land.
@@ -920,7 +923,7 @@ function syncBuildings() {
       }
       if (entry.fire) entry.fire.root.visible = fraction >= 1;
     }
-    if (p.key === "gathering" && s.meal && !entry.meal) {
+    if (p === mealTable && !entry.meal) {
       for (let i = 0; i < 5; i++) {
         const plate = new THREE.Mesh(
           new THREE.CylinderGeometry(0.14, 0.14, 0.025, 10),
@@ -3243,17 +3246,14 @@ function animateResidents(dt, visual, arrivalTime) {
       Math.cos(desiredYaw - g.rotation.y),
     );
     g.rotation.y += turn * (1 - Math.exp(-dt * 9));
-    const gathering = r.action==="meal" && s.projects.find(
-      p => p.key==="gathering" && p.work>=PROJECTS.gathering.work,
-    );
+    const gathering = r.action==="meal" && firstMealTable();
     let seated = false;
     if (r.action === "meal" && !r.walk.length && gathering) {
-      const seat = world(gathering.x + 0.5, gathering.z + 0.5);
-      seat.x += ((i % 3) - 1) * 0.65;
-      seat.z += i < 3 ? 0.85 : -0.85;
-      g.position.lerp(seat, Math.min(1, dt * 3));
+      const table = buildings.get(gathering.id).root;
+      const seat = table.localToWorld(new THREE.Vector3(((i % 3) - 1) * .65, 0, i < 3 ? .85 : -.85));
+      g.position.lerp(seat, 1 - Math.exp(-dt * 3));
       seated = g.position.distanceTo(seat) < 0.15;
-      g.rotation.y = i < 3 ? Math.PI : 0;
+      g.rotation.y = table.rotation.y + (i < 3 ? Math.PI : 0);
     } else g.position.copy(target);
     if (
       ["build", "produce", "install", "wash"].includes(r.action) &&

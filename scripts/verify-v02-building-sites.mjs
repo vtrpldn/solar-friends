@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { isBuildOption } from '../web/v02/weekend/build-categories.js';
 import { ASSETS, createAsset, compactModel } from '../web/v02/library/catalog.js';
 import { BUILDING_MODELS } from '../web/v02/weekend/building-models.js';
 import { COMMUNITY } from '../web/v02/library/community-defs.js';
@@ -35,8 +36,15 @@ for(const model of entries){
     if(state===asset)rows.push({id:model.id,asset:model.asset,name:model.name,role:model.natural?"natural deposit":PROJECTS[model.id]?.natural?"legacy preview prop":"placeable",siteCells:model.size,siteMetres:model.size.map(n=>n*2),visualBoundsMetres:visual.getSize(new THREE.Vector3()).toArray().map(round),edgeClearanceMetres:{left:round(visual.min.x+model.size[0]),right:round(model.size[0]-visual.max.x),back:round(visual.min.z+model.size[1]),front:round(model.size[1]-visual.max.z)},constructionStates:states.length-1,review:SITE_SPACE[model.id]?.note||FUNCTIONAL_DESCRIPTIONS[model.id]||FUNCTIONAL_PROGRAM[model.id]?.requirements||'Human-scale prop; the grid reservation includes access space. No enlargement to fill the cell.'});
   }
 }
-// Fields use saved dimensions and dynamic terrain-following models; the garden
-// catalog asset is their menu illustration, not their physical footprint.
+// A distinct thumbnail and placement asset for each visible build choice.
+const choices = new Map();
+for (const [key, def] of Object.entries(PROJECTS)) {
+  if (!isBuildOption(key, def)) continue;
+  assert(!choices.has(def.asset), key+' duplicates '+choices.get(def.asset));
+  assert.deepEqual(ASSETS.find(a=>a.id===def.asset)?.footprint, def.size, key);
+  choices.set(def.asset,key);
+}
+// Fields use saved dimensions and dynamic terrain-following models in play.
 for(const size of [[2,2],[4,6],[6,4]])for(let rotation=0;rotation<4;rotation++)for(const crop of ['greens','beans','corn']){
  const p={id:1,key:'field',fieldSize:size,x:50,z:50,rotation};
  p.cultivation={beds:bedLayout(p).map((b,id)=>({...b,id,crop,stage:'harvestable',density:1,growth:1,moisture:.7,cover:0,elapsed:1,stress:0,ripeAt:0}))};

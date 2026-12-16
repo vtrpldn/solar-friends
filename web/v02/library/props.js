@@ -57,6 +57,48 @@ function table(g, length = 1.7) {
     for (const z of [-0.25, 0.25])
       box(g, 0.09, 0.77, 0.09, "timber", x, 0.385, z);
 }
+// Seat centres match the first evening's three places on each side.
+export function campTable(stage=2) {
+  const g=group();
+  if(!stage){
+    for(let i=0;i<5;i++)box(g,2.4,.09,.14,'timberLight',0,.045+.09*i,0);
+    return g;
+  }
+  table(g,2.4);
+  for(const x of [-.84,.84])box(g,.1,.14,.7,'timber',x,.65,0);
+  if(stage===2){
+    for(const z of [-.85,.85])bench(g,0,z,2.4,false);
+    // A narrow woven runner leaves the edges free for the meal plates.
+    box(g,2.42,.012,.16,'teal',0,.851,0);
+    for(const x of [-1.09,-1,1,1.09])box(g,.035,.006,.16,'plaster',x,.86,0);
+  }
+  return g;
+}
+export function picnicTable(stage=2) {
+  const g=group();
+  table(g,2.1);
+  if(!stage)return g;
+  for(const z of [-.85,.85])bench(g,0,z,2.1,false);
+  for(const x of [-.7,.7])box(g,.12,.12,2,'timber',x,.28,0);
+  // Open-sided canopy: corner posts keep the bench approaches clear.
+  for(const x of [-1.55,1.55])for(const z of [-.68,.68]){
+    box(g,.13,2.35,.13,'timber',x,1.175,z);
+    beam(g,[x,1.85,z],[x-Math.sign(x)*.42,2.3,z],.09,'timberLight');
+  }
+  for(const z of [-.68,.68])box(g,3.4,.15,.13,'timber',0,2.3,z);
+  for(const x of [-1.55,0,1.55]){
+    box(g,.1,.12,1.75,'timberLight',x,2.34,0);
+    beam(g,[x,2.35,-.88],[x,2.9,0],.09,'timber');
+    beam(g,[x,2.9,0],[x,2.35,.88],.09,'timber');
+  }
+  if(stage===2){
+    const canopy=group();
+    canopy.rotation.y=Math.PI/2;
+    gableRoof(canopy,2.1,3.7,2.4,.55);
+    g.add(canopy);
+  }
+  return g;
+}
 const recipes = {
   "rain-barrel": () => {
     const g = group();
@@ -140,29 +182,7 @@ const recipes = {
       }
     return g;
   },
-  "picnic-table": () => {
-    const g = group();
-    // Open-sided canopy: corner posts keep the bench approaches clear.
-    for (const x of [-1.55, 1.55]) for (const z of [-0.68, 0.68]) {
-      box(g, 0.13, 2.35, 0.13, "timber", x, 1.175, z);
-      beam(g, [x, 1.85, z], [x - Math.sign(x) * 0.42, 2.3, z], 0.09, "timberLight");
-    }
-    for (const z of [-0.68, 0.68]) box(g, 3.4, 0.15, 0.13, "timber", 0, 2.3, z);
-    for (const x of [-1.55, 0, 1.55]) {
-      box(g, 0.1, 0.12, 1.75, "timberLight", x, 2.34, 0);
-      beam(g, [x, 2.35, -0.88], [x, 2.9, 0], 0.09, "timber");
-      beam(g, [x, 2.9, 0], [x, 2.35, 0.88], 0.09, "timber");
-    }
-    const canopy = group();
-    canopy.rotation.y = Math.PI / 2;
-    gableRoof(canopy, 2.1, 3.7, 2.4, .55);
-    g.add(canopy);
-    table(g, 2.1);
-    bench(g, 0, -0.85, 2.1, false);
-    bench(g, 0, 0.85, 2.1, false);
-    for (const x of [-0.7, 0.7]) box(g, 0.12, 0.12, 2, "timber", x, 0.28, 0);
-    return g;
-  },
+  "picnic-table": picnicTable,
   "garden-bench": () => {
     const g = group();
     bench(g);

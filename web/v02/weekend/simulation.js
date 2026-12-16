@@ -125,7 +125,7 @@ export const PROJECTS = {
   gathering: {
     name: "Gathering place",
     repeatable: true,
-    asset: "picnic-table",
+    asset: "gathering",
     size: [2, 2],
     materials: {
       wood: 8,
@@ -138,7 +138,7 @@ export const PROJECTS = {
   water: {
     name: "Water storage",
     asset: "well",
-    size: [2, 2],
+    size: [3, 3],
     materials: { wood: 8, hardware: 1, tank: 1, plumbing: 1 },
     work: 267,
     description:
@@ -147,8 +147,8 @@ export const PROJECTS = {
   shelter: {
     name: "Basic shelter",
     repeatable: true,
-    asset: "shed",
-    size: [2, 2],
+    asset: "shelter",
+    size: [3, 3],
     materials: { wood: 24, hardware: 3, roofing: 6 },
     work: 1067,
     description:
@@ -157,7 +157,7 @@ export const PROJECTS = {
   toilet: {
     name: "Private toilet",
     repeatable: true,
-    asset: "eco_toilet",
+    asset: "toilet",
     size: [2, 2],
     materials: { wood: 16, hardware: 2, roofing: 2, sanitation: 1 },
     work: 534,
@@ -168,7 +168,7 @@ export const PROJECTS = {
 expandMaterials(MATERIALS);
 expandProjects(PROJECTS);
 registerNaturalProjects(PROJECTS);
-PROJECTS.field={name:'Cultivated field',asset:'garden',kind:'garden',size:[2,2],materials:{},work:1,repeatable:true,description:'Cultivate ground in beds with working aisles. Each bed requires resident preparation and planting.'};
+PROJECTS.field={name:'Cultivated field',asset:'field',kind:'garden',size:[2,2],materials:{},work:1,repeatable:true,description:'Cultivate ground in beds with working aisles. Each bed requires resident preparation and planting.'};
 registerGathering(PROJECTS,PROCESSES);
 Object.assign(PROJECTS, OPENING_PROJECTS);
 PROJECTS.well.materials={...PROJECTS.well.materials,tank:4};

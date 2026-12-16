@@ -21,7 +21,8 @@ import {functionalHome} from './functional-homes.js';
 import {functionalFacility,REMODELED_FACILITIES} from './functional-facilities.js';
 import { createResident, RESIDENT_IDS } from "../residents/rig.js";
 import * as THREE from "three";
-import { PROPS } from "./props.js";
+import { PROPS, campTable, picnicTable } from "./props.js";
+import { firstCampShelter, campToilet } from "./first-camp.js";
 import {
   ASSETS as STUDIES,
   createAsset as createStudy,
@@ -2056,6 +2057,35 @@ for(const id of ["canvas-tent-teal","canvas-tent-ochre","covered-supply-rack","t
  const def=ASSETS.find(a=>a.id===id);
  for(const stage of [0,1])add(`${id}-construction-${stage}`,`${def.name} · ${stage?"assembly":"unpacked supplies"}`,"Construction",def.footprint,()=>openingAssembly(id,stage));
 }
+// These starter structures share purposes with later buildings but use
+// different materials. Keep previews, placement and all stages on one recipe.
+for(const [id,name,site,build] of [
+  ['shelter','Basic shelter',[3,3],firstCampShelter],
+  ['toilet','Private toilet',[2,2],campToilet],
+  ['gathering','Gathering place',[2,2],campTable],
+  ['picnic-table','Picnic table',[2,2],picnicTable],
+]){
+  if(id!=='picnic-table')add(id,name,'Buildings',site,build);
+  for(const stage of [0,1]){
+    add(id+'-construction-'+stage,name+(stage?' · frame':' · groundwork'),'Construction',site,()=>build(stage));
+    ASSETS.at(-1).constructionOf=id;
+  }
+}
+// Menu illustration of the smallest field. Placed fields follow the terrain
+// and use the live cultivation model with the dimensions chosen by the player.
+add("field","Cultivated field","Props",[2,2],()=>{
+  const g=group();
+  for(const x of [-1,1]){
+    box(g,1.2,.12,2,"earth",x,.06,0);
+    for(const dx of [-.33,0,.33])box(g,.18,.06,2,"timber",x+dx,.14,0);
+    for(const z of [-.64,0,.64]){
+      const seedling=plant("lettuce",0);
+      seedling.position.set(x,.17,z);
+      g.add(seedling);
+    }
+  }
+  return g;
+});
 add("table-canopy", "Table canopy", "Props", [2, 2], tableCanopy);
 add("camp-kitchen", "Camp kitchen", "Props", [2, 1], campKitchen);
 add("food-safe", "Food safe", "Props", [1, 1], foodSafe);

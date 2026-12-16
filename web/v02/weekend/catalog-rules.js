@@ -253,9 +253,6 @@ export function expandProjects(projects) {
   Object.assign(projects.carport, { repeatable: false, fixedSite: true });
   for (const model of BUILDING_MODELS) projects[model.id].description += ` ${siteDescription(model.id, model.size)}`;
   for (const key of ["gathering", "water", "shelter", "toilet"]) {
-    projects[key].size = BUILDING_MODELS.find(
-      (m) => m.id === projects[key].asset,
-    ).size;
     projects[key].category = "First camp";
     projects[key].kind = {
       water: "water-storage",
