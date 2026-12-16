@@ -1,11 +1,12 @@
 import {seaIntake} from './coast-layout.js';
 import {isTidalGenerator, tidalPower} from './marine.js';
 import {withdraw} from './stores.js';
-import {hydrologyStep,extractWater,rainCatchments,captureRain} from './hydrology.js';
+import {CALCADAO,hydrologyStep,extractWater,rainCatchments,captureRain} from './hydrology.js';
+import {CROP_CARE} from './biological-production.js';
 import {solarFactor,rainfallRate} from './weather.js';
 import {projectMaterials} from './project-materials.js';
 import {landIndex, nodeIndex, wildShortcuts, WILD_KIND} from './wild-land.js';
-export {nodeIndex};
+export {CALCADAO,nodeIndex};
 import {serviceFactor} from "./asset-upkeep.js";
 import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
 import {COLD_STORAGE} from './cold-storage.js';
@@ -15,8 +16,8 @@ import {waterFactor} from './world-settings.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
 // v2 port of v1 electricity and water ownership rules. No renderer dependency.
 export const GRID_POWER = { capacity: ECONOMY_REFERENCE.electricity.capacityKw, tariff: GRID_TARIFF };
-// Water is clean, grey or black. Tanks keep four slots because saved villages
-// were written when untreated water sat in the second; that slot stays empty.
+// Only these three classes can be piped or carried. Slot 1 is reserved for
+// calçadão irrigation, outside the fresh water and sanitation networks.
 export const LIQUIDS = ["fresh", "greywater", "sewage"];
 export const liquidIndex = kind => ({fresh: 0, greywater: 2, sewage: 3})[kind] ?? -1;
 export const POWER_LOAD = {
@@ -56,6 +57,8 @@ const CAPACITY = {
   kitchen: [6, 0, 24, 0],
   eco_toilet: [8, 0, 16, 16],
   garden: [16, 0, 0, 0],
+  quintal: [240, 0, 0, 0],
+  calcadao: [0, CALCADAO.capacity, 0, 0],
   greenhouse: [16, 0, 0, 0],
   orchard: [16, 0, 0, 0],
   grove: [16, 0, 0, 0],
@@ -126,18 +129,25 @@ export function syncProjectNode(sys, p, defs) {
   const materials = projectMaterials(p, defs);
   const defaultBatteries = kind === "solar_farm" || kind === "hydro" || kind === "supply-6" ? 1 : 0;
   const battery = (materials?.batteries ?? defaultBatteries) * 4 * batteryHealth;
+  const before = sys.nodes[p.id];
+  if ((!before || before.x !== p.x || before.z !== p.z) && (kind === 'calcadao' || cropKinds.has(kind)))
+    irrigationNetworks.delete(sys);
   const node = sys.nodes[p.id] ??= {
     id: p.id,
     kind,
     x: p.x,
     z: p.z,
-    capacity: CAPACITY[kind] || [0, 0, 0, 0],
+    capacity: CAPACITY[kind]?.slice() || [0, 0, 0, 0],
     water: [0, 0, 0, 0],
     charge: 0,
     battery,
     enabled: true,
     power: 0,
   };
+  if (kind === 'calcadao') {
+    node.irrigationReserve ??= 0;
+    node.irrigationUsed ??= 0;
+  }
   if(kind === "water-storage" || kind === "well")node.maintainFresh ??= true;
   if (kind === "home" && node.capacity[3] === 0) node.capacity = [...CAPACITY.home];
   // Greywater-only sites (kitchen, wash station) fill up too: left alone, a
@@ -167,7 +177,7 @@ export function retireUntreatedWater(s) {
   const sys = s.infrastructure;
   if (!sys?.nodes || sys.waterVersion === 2) { if (sys) sys.waterVersion = 2; return; }
   for (const n of Object.values(sys.nodes)) {
-    if (!Array.isArray(n.capacity) || !Array.isArray(n.water)) continue;
+    if (n.kind === 'calcadao' || !Array.isArray(n.capacity) || !Array.isArray(n.water)) continue;
     n.capacity[0] += n.capacity[1] || 0; n.water[0] += n.water[1] || 0;
     n.capacity[1] = 0; n.water[1] = 0;
   }
@@ -199,7 +209,10 @@ export function syncInfrastructure(s, defs) {
   const index = nodeIndex(sys), seen = syncedNodes.get(sys.nodes) === index;
   for (const node of seen ? index.live : index.all)
     if (node.enabled !== true && !hasPowerService(sys, node)) node.enabled = true;
-  if (!seen) syncedNodes.set(sys.nodes, index);
+  if (!seen) {
+    syncedNodes.set(sys.nodes, index);
+    irrigationNetworks.delete(sys);
+  }
   return sys;
 }
 // The index syncInfrastructure just used; only good until anything else touches the nodes.
@@ -256,15 +269,74 @@ export function transferWater(sys, from, to, kind, amount) {
   b.water[i] += n;
   return n;
 }
+const cropKinds = new Set(Object.values(CROP_CARE).map(c => c.kind));
+const distanceSquared = (a,b) => (a.x-b.x)**2 + (a.z-b.z)**2;
+const inReach = (a,b) => distanceSquared(a,b) <= CALCADAO.radius**2;
+const releasable = n => n.enabled ? Math.max(0, n.water[1] - n.irrigationReserve) : 0;
+
+export function calcadaoStatus(sys, id) {
+  const n = sys?.nodes?.[id];
+  if (n?.kind !== 'calcadao') return null;
+  const plots = nodeIndex(sys).live.filter(t => cropKinds.has(t.kind) && inReach(n,t)).length;
+  return {stored: n.water[1], reserve: n.irrigationReserve, available: releasable(n), plots, used: n.irrigationUsed};
+}
+export function setCalcadaoReserve(sys, id, liters) {
+  const n = sys?.nodes?.[id];
+  if (n?.kind !== 'calcadao' || !Number.isFinite(liters) || liters < 0 || liters > CALCADAO.capacity) return false;
+  n.irrigationReserve = liters;
+  return true;
+}
+
+// Beds make many small requests each step. Rebuild the routes only on a
+// move or a change to the site list, and read the live reserves on each draw.
+const irrigationNetworks = new WeakMap();
+const noSources = [];
+function irrigationSources(sys, node) {
+  if (!node.enabled || !cropKinds.has(node.kind)) return noSources;
+  let network = irrigationNetworks.get(sys);
+  if (!network) {
+    const tanks = nodeIndex(sys).live.filter(n => n.kind === 'calcadao');
+    network = {tanks, routes: new Map()};
+    irrigationNetworks.set(sys, network);
+  }
+  if (!network.tanks.length) return noSources;
+  let sources = network.routes.get(node);
+  if (!sources) {
+    sources = network.tanks.filter(n => inReach(n,node))
+      .sort((a,b) => distanceSquared(a,node)-distanceSquared(b,node) || a.id-b.id);
+    network.routes.set(node, sources);
+  }
+  return sources;
+}
+export function availableWater(sys, node) {
+  let total = node.water[0];
+  for (const source of irrigationSources(sys,node))
+    if (sys.nodes[source.id] === source) total += releasable(source);
+  return total;
+}
 export function useWater(s, node, amount, irrigation = false) {
   const sys = ensureInfrastructure(s),
     n = sys.nodes[node];
   if (!n || !Number.isFinite(amount) || amount < 0) return false;
   const drinking = ["coop", "goat_pasture"].includes(n.kind), i = 0;
-  if (n.water[i] + 1e-8 < amount) return false;
+  if (n.water[i] < amount) {
+    const available = irrigation ? availableWater(sys,n) : n.water[i];
+    if (!available || available + 1e-8 < amount) return false;
+    amount = Math.min(amount, available); // Keep tank rounding out of the ledger.
+  }
   if (!irrigation && !drinking && n.capacity[2] - n.water[2] < amount * 0.8)
     return false;
-  n.water[i] = Math.max(0,n.water[i]-amount);
+  // Check the full request first. A failed watering must not debit any tank.
+  let remaining = amount;
+  if (irrigation) for (const source of irrigationSources(sys,n)) {
+    if (sys.nodes[source.id] !== source) continue;
+    const take = Math.min(remaining, releasable(source));
+    source.water[1] -= take;
+    source.irrigationUsed += take;
+    remaining -= take;
+    if (!remaining) break;
+  }
+  n.water[i] = Math.max(0,n.water[i]-remaining);
   if (irrigation || drinking) sys.account.waterUsed += amount;
   else {
     n.water[2] += amount * 0.8;
@@ -277,7 +349,7 @@ const powerPriority = {
   home: 2, streetlight: 3, kitchen: 4, workshop: 5,
 };
 const WATER_PROCESSOR_KINDS = new Set([
-  'groundwater-well', 'water-pump', 'rain-barrel', 'well', 'wetland', 'banana_treatment', 'biodigester',
+  'groundwater-well', 'water-pump', 'rain-barrel', 'well', 'calcadao', 'wetland', 'banana_treatment', 'biodigester',
 ]);
 // Node kinds and active power links determine which sites process utilities
 // and their service order. Equipment and available water change within that order.
@@ -320,7 +392,7 @@ function utilityNetwork(sys, index) {
   const waterProcessors = index.live.filter(n => WATER_PROCESSOR_KINDS.has(n.kind)).sort((a, b) => a.id - b.id);
   const wells = waterProcessors.filter(n => n.kind === 'groundwater-well');
   const toilets = index.live.filter(n => n.kind === 'eco_toilet' || n.kind === 'home');
-  const network = {index, wells, toilets, ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
+  const network = {index, wells, toilets, hasApron: waterProcessors.some(n => n.kind === 'calcadao'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
     links: powerLinks.map(l => ({from:l.from, to:l.to})), components, active: components, settled: false, waterProcessors};
   utilityNetworks.set(sys, network);
   return network;
@@ -500,9 +572,16 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   // Count recipients once per link, rather than scanning every link for each
   // node and liquid. Compute all shares before transfers to preserve ordering.
   const counts=new Map(),shares=new Map();
+  const covered = network.hasApron ? new Set() : null;
   for(const l of sys.links){
     const i=liquidIndex(l.kind),to=sys.nodes[l.to];
     if(i<0||!l.enabled||l.work<l.required||!to?.enabled||to.capacity[i]-to.water[i]<=.0001)continue;
+    // Leave clean water for other users while the crop has a full tank's
+    // worth of supply. The fresh link remains in place for a dry spell.
+    if (i === 0 && covered && availableWater(sys,to) >= to.capacity[0]) {
+      covered.add(to.id);
+      continue;
+    }
     const key=`${l.from}:${l.kind}`;counts.set(key,(counts.get(key)||0)+1);
   }
   for(const [key,count] of counts){
@@ -510,7 +589,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     shares.set(key,sys.nodes[id].water[liquidIndex(kind)]/count);
   }
   for (const l of sys.links) {
-    if (l.kind === "power" || !l.enabled || l.work < l.required) continue;
+    if (l.kind === "power" || !l.enabled || l.work < l.required || (l.kind === "fresh" && covered?.has(l.to))) continue;
     const a = sys.nodes[l.from];
     if (a.enabled && sys.nodes[l.to].enabled) {
       // A river is a manual source. Only a placed pump can extract automatically.
@@ -547,6 +626,12 @@ export function validInfrastructure(s) {
       n.charge > n.battery + 1e-6 ||
       n.water?.length !== 4 ||
       n.capacity?.length !== 4 ||
+      (n.kind === 'calcadao' && (
+        !Number.isFinite(n.irrigationReserve) || n.irrigationReserve < 0 || n.irrigationReserve > CALCADAO.capacity ||
+        !Number.isFinite(n.irrigationUsed) || n.irrigationUsed < 0 ||
+        n.capacity.some((v,i) => v !== CAPACITY.calcadao[i]) ||
+        n.water.some((v,i) => v > CAPACITY.calcadao[i])
+      )) ||
       n.water.some(
         (v, i) =>
           !Number.isFinite(v) ||

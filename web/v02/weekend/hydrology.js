@@ -38,11 +38,18 @@ export function extractWater(s,source,liters){
  h.account[source==='river'?'riverExtracted':'groundwaterExtracted']+=n;return n;
 }
 export function hydroFactor(s){return Math.min(1,ensureHydrology(s).flowLitersPerDay/8000);}
+// ASA's Cisterna Calçadão: a 200 m² apron fills 52 m³ in 300 mm of rain.
+// https://asabrasil.org.br/projeto/p12/ · The local watering radius is game tuning.
+export const CALCADAO = {area:200, capacity:52000, radius:12};
+const apronYield = CALCADAO.capacity/(CALCADAO.area*300);
 export function rainCatchments(s, defs, candidates = Object.values(s.infrastructure.nodes)){
- const result=new Map(),nodes=candidates.filter(n=>n.enabled&&['well','rain-barrel'].includes(n.kind)).sort((a,b)=>a.id-b.id),claimed=new Set();
+ const result=new Map(),nodes=candidates.filter(n=>n.enabled&&['well','rain-barrel','calcadao'].includes(n.kind)).sort((a,b)=>a.id-b.id),claimed=new Set();
  if(!nodes.length)return result;
  const roofs=tendedProjects(s,defs).filter(p=>p.work>=defs[p.key].work&&['home','shed','warehouse','kitchen','workshop'].includes(defs[p.key].kind));
- for(const n of nodes){let area=n.kind==='well'?16:1;
+ for(const n of nodes){
+  // An apron is a dedicated catchment. It never claims a neighbouring roof.
+  if(n.kind==='calcadao'){result.set(n.id,CALCADAO.area);continue;}
+  let area=n.kind==='well'?16:1;
   let roof,best=6;
   for(const p of roofs){
    if(claimed.has(p.id))continue;
@@ -55,8 +62,10 @@ export function rainCatchments(s, defs, candidates = Object.values(s.infrastruct
  return result;
 }
 export function captureRain(s,n,area,dt){
- const h=ensureHydrology(s),rain=area*rainfallRate(s)*dt/DAY*24,amount=Math.min(n.capacity[0]-n.water[0],rain*.8),overflow=rain-amount;
- n.water[0]+=amount;h.runoff+=overflow;h.account.catchmentRain+=rain;h.account.captured+=amount;h.account.catchmentOverflow+=overflow;
+ const h=ensureHydrology(s),rain=area*rainfallRate(s)*dt/DAY*24;
+ const apron=n.kind==='calcadao',slot=apron?1:0;
+ const amount=Math.min(n.capacity[slot]-n.water[slot],rain*(apron?apronYield:.8)),overflow=rain-amount;
+ n.water[slot]+=amount;h.runoff+=overflow;h.account.catchmentRain+=rain;h.account.captured+=amount;h.account.catchmentOverflow+=overflow;
  s.infrastructure.account.waterReceived+=amount;
 }
 export function hydrologyText(s){const h=ensureHydrology(s);const coast=s.worldSettings?.coast==='ocean'?`Sea pumps have produced ${Math.floor(s.infrastructure?.account.desalinated||0).toLocaleString()} L of fresh water. `:'';
