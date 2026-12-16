@@ -1,9 +1,10 @@
 import {captureRain,CALCADAO} from './hydrology.js';
+import {beginBiology,biologicalStep} from './biological-production.js';
 import {foodChange} from './food-storage.js';
 import {COMMUNITY} from '../library/community-defs.js';
 import {reserveLeisure} from './leisure.js';
 import {HOME_DESIGNS} from '../library/home-designs.js';
-import { createWeekend, chooseCamp, createSandbox, plan, placementError, PROJECTS, requiredLoads, route } from './simulation.js';
+import { createWeekend, chooseCamp, createSandbox, plan, placementError, PROJECTS, requiredLoads, route, queueProduction, PROCESSES } from './simulation.js';
 import { isBuildOption } from './build-categories.js';
 import { foundationPad } from './elevation.js';
 import { CROPS, ensureCultivation, finishFarmJob, farmJobSpec } from './cultivation.js';
@@ -29,6 +30,9 @@ export function createScalePreview(validate = false, collection = 'village', bio
   if (BIOMES[biome]) applySettings(s, {...s.worldSettings, biome});
   function place(key,x,z) {
     if(validate) {
+      // The preview starts built. Supply its construction materials here so
+      // planning cannot leave a delivery outstanding against a finished site.
+      if(workingFarm)for(const [id,n] of Object.entries(PROJECTS[key].materials))foodChange(s,id,n);
       const error=plan(s,key,x,z);
       if(error)throw new Error(`Scale preview ${key}: ${error}`);
     } else {
@@ -43,6 +47,7 @@ export function createScalePreview(validate = false, collection = 'village', bio
     }
     // Demonstration paths are already built, like the surrounding buildings.
     s.projects.at(-1).work=PROJECTS[key].work;
+    if(validate&&workingFarm)s.projects.at(-1).delivered=requiredLoads(key);
   }
   if(collection==='quintal'){
     // A dry afternoon after 180 mm of accumulated rain. Finite supplies
@@ -72,6 +77,16 @@ export function createScalePreview(validate = false, collection = 'village', bio
     s.weather={...forecast,rainMmPerHour:7.5};
     captureRain(s,tank,CALCADAO.area,DAY);
     s.weather=forecast;
+    // This established garden already has a crop on the ground. Charge the
+    // packet to the seed shelves and leave the pruning choice for next time.
+    const garden=s.projects.find(p=>p.key==='quintal');
+    const error=queueProduction(s,garden.id,'quintal_harvest');
+    if(error)throw Error('Quintal preview · '+error);
+    const crop=s.operations.at(-1);
+    Object.assign(crop,{inputsDelivered:true,pickups:[],work:PROCESSES.quintal_harvest.work/2});
+    beginBiology(s,crop,s.people[0]);
+    crop.growthRemaining=12*DAY;
+    biologicalStep(s,0);
     s.log=['Quintal agroflorestal · Try saving seed, reserving rainwater or drying a harvest. This preview never autosaves.'];
     return s;
   }

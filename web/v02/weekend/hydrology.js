@@ -45,7 +45,7 @@ const apronYield = CALCADAO.capacity/(CALCADAO.area*300);
 export function rainCatchments(s, defs, candidates = Object.values(s.infrastructure.nodes)){
  const result=new Map(),nodes=candidates.filter(n=>n.enabled&&['well','rain-barrel','calcadao'].includes(n.kind)).sort((a,b)=>a.id-b.id),claimed=new Set();
  if(!nodes.length)return result;
- const roofs=tendedProjects(s,defs).filter(p=>p.work>=defs[p.key].work&&['home','shed','warehouse','kitchen','workshop'].includes(defs[p.key].kind));
+ const roofs=tendedProjects(s,defs).filter(p=>p.work>=defs[p.key].work&&['home','shed','warehouse','kitchen','workshop','seed-house'].includes(defs[p.key].kind));
  for(const n of nodes){
   // An apron is a dedicated catchment. It never claims a neighbouring roof.
   if(n.kind==='calcadao'){result.set(n.id,CALCADAO.area);continue;}
