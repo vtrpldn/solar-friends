@@ -35,7 +35,8 @@ for (let i=0; i<24; i++) {
   wheel.rotation.z = i*Math.PI/12;
   wheel.updateWorldMatrix(true,true);
   const bounds = new THREE.Box3().setFromObject(wheel,true);
-  assert(bounds.min.y >= 0 && bounds.min.z > 1.01, 'paddles clear the deck and ground');
+  assert(bounds.min.y > .08 && bounds.min.y < .27, 'paddles reach water and clear the bed');
+  assert(bounds.min.z > 1.055 && bounds.max.z < 1.765, 'paddles clear both channel walls');
 }
 disposeModel(station);
 

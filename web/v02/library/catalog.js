@@ -690,6 +690,11 @@ function building(id) {
   }
   if (id === "hydro") {
     riverGeneratorBase(g);
+    block(g,3.77,.19,.71,"#358d92",0,.175,1.41);
+    for(const x of [-1.57,1.57]){
+      block(g,.4,.29,.7,"#374d49",x,.145,1.41);
+      box(g,.47,.1,.94,"timber",x,.43,1.41);
+    }
     const wheel = group();
     wheel.position.set(0, 1.05, 1.4); // Keep the inner paddles clear of the deck.
     wheel.name = "waterwheel";
@@ -738,7 +743,7 @@ function building(id) {
     beam(g, [0.2, 0.86, -0.4], [0.65, 0.86, -0.4], 0.055, "hair");
     for (const x of [-1.15, 1.15]) {
       box(g, 0.1, 1.1, 0.1, "timber", x, 1.24, -0.9);
-      beam(g, [x, 1.75, -0.9], [x, 1.35, 0], 0.07, "timber");
+      beam(g, [x, 1.75, -0.9], [x, 1.1, .9], 0.07, "timber");
     }
     box(g, 2.5, 0.08, 0.1, "timberLight", 0, 1.8, -0.9);
     return g;

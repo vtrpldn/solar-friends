@@ -42,6 +42,10 @@ export function riverGeneratorBase(g,stage=2){
     }
     if(stage>0)box(g,.14,.16,2,'timber',x,.56,0);
   }
+  // River sites stand on the bank, so the lower paddles need a millrace.
+  // The trough stops below the full sweep of the wheel, even at the corners.
+  box(g,3.8,.08,.9,'stone',0,.04,1.41);
+  for(const z of [1.01,1.81])box(g,3.8,.32,.09,'stone',0,.24,z);
   if(stage===0)return;
   for(let i=0;i<8;i++)box(g,2.6,.12,.24,'timberLight',0,.7,-.87+i*.25);
   box(g,.52,.13,.72,'timber',0,.825,-.55);
