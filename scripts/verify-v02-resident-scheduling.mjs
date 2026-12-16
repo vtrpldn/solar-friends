@@ -4,7 +4,7 @@ import {village,addSite,advance,advanceUntil} from './fixtures.mjs';
 import {DEFAULT_SETTINGS,applySettings} from '../web/v02/weekend/world-settings.js';
 import {pierRow} from '../web/v02/weekend/marine.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
-import {tick,PROJECTS,queueProduction,requiredLoads,prioritize} from '../web/v02/weekend/simulation.js';
+import {tick,PROJECTS,queueProduction,requiredLoads,prioritize,buildingOperatingStatus,storageCapacity,storedMaterials} from '../web/v02/weekend/simulation.js';
 
 function setup(options) {
   const f=village({seed:2,emergencyFood:false,...options});
@@ -97,3 +97,46 @@ for(const priority of [false,true]){
   advanceUntil(s,()=>far.work>0,{seconds:120,message:'assemble after the last delivery'});
 }
 console.log('PASS one runner per pickup, handoff during a meal, local construction and explicit priorities');
+
+for(const fast of [false,true]){
+  const {s,sys,sites:[shop]}=setup({buildings:['workshop'],materials:{planks:2},grid:false});
+  s.nextFoodCheck=1e5;
+  const frames=s.materials.frames;
+  assert.equal(queueProduction(s,shop.id,'frames'),'');
+  const op=s.operations[0];
+  function second(){
+    for(let i=0;i<10;i++)tick(s,.1,fast ? (i===0?1:0) : .1);
+  }
+  for(let t=0;t<80;t++)second();
+  assert.equal(op.work,0,'an idle node cannot power the first tick for free');
+  assert.equal(sys.nodes[shop.id].demand,0,'waiting machines draw no daytime power');
+  assert.equal(buildingOperatingStatus(s,shop).reason,'Waiting for power');
+  assert(!s.people.some(r=>r.operation===op.id));
+  sys.grid.enabled=true;
+  for(let t=0;t<120 && op.work<2;t++)second();
+  const progress=op.work;
+  assert(progress>0 && op.inputsDelivered);
+  sys.grid.enabled=false;
+  for(let t=0;t<40;t++)second();
+  assert.equal(op.work,progress);
+  assert(!s.people.some(r=>r.operation===op.id),'an outage releases the worker');
+  sys.grid.enabled=true;
+  for(let t=0;t<180 && !op.done;t++)second();
+  assert(op.done);
+  assert.equal(s.materials.planks,0);
+  assert.equal(s.materials.frames,frames+1);
+}
+{
+  const {s,sites:[shop]}=setup({buildings:['workshop'],materials:{planks:2}});
+  s.nextFoodCheck=1e5;
+  assert.equal(queueProduction(s,shop.id,'frames'),'');
+  s.wood+=storageCapacity(s)-storedMaterials(s);
+  const op=s.operations[0];
+  advance(s,{seconds:100});
+  assert.equal(op.status,'Storage full');
+  assert.equal(op.work,0);
+  assert(!s.people.some(r=>r.operation===op.id));
+  s.wood-=5;
+  advanceUntil(s,()=>op.done,{seconds:180,message:'resume with room for output'});
+}
+console.log('PASS interrupted production pauses and resumes after outages and full stores');

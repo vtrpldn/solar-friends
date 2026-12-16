@@ -25,6 +25,12 @@ export const POWER_LOAD = {
   greenhouse: .02, square: .025, warehouse: .02,
   coop: .01, streetlight: .015, home: .02,
 };
+// A daytime building with no electrical load reads as powered even on a
+// disconnected circuit. Report whether the equipment can actually start,
+// without drawing electricity until a resident is operating it.
+const MACHINE_KW = .45;
+const dispatch = new WeakMap();
+export const machineState = node => dispatch.get(node);
 export function workingMachine(s,node) {
   return (s.operations||[]).some(o=>o.site===node.id && !o.done && o.recipe!=='cold_storage' && o.phase==='process' &&
     ['Working','Waiting for power'].includes(o.status) && !o.biogas && s.people.some(r=>r.operation===o.id && ['produce','blocked'].includes(r.action) && r.energy>=25 && !r.sleepUntil));
@@ -479,7 +485,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       const machinery=['kitchen','workshop'].includes(n.kind);
       n.demand = !n.enabled || n.kind==='water-pump' ? 0 :
         (sun<.15 ? POWER_LOAD[n.kind]||0 : 0) +
-        (machinery && workingMachine(s,n) ? .45 : 0) + (n.coldStorage&&n.coolingEnabled!==false?COLD_STORAGE.kw:0);
+        (machinery && workingMachine(s,n) ? MACHINE_KW : 0) + (n.coldStorage&&n.coolingEnabled!==false?COLD_STORAGE.kw:0);
       if(["solar_farm","home"].includes(n.kind))n.generation*=solarFactor(s);
       n.generation*=n.serviceFactor??1;
       generation += n.generation;
@@ -493,15 +499,23 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     const generated = generation * hours;
     let remainder = stored + generated,
       used = 0;
+    const canImport = deficit => gridConnected && deficit > 0 && deficit <= gridAvailable + 1e-9 &&
+      deficit * GRID_POWER.tariff <= spendableMoney(s);
     // Keep water services running before workshop equipment when supply is tight.
     for (const n of demandOrder) {
       const cycle = n.enabled && n.kind==='water-pump' && pumpCycle(s,n,wells,hours);
       if (cycle) n.demand = cycle.demand;
       const need = n.demand * hours;
       const shortfall = Math.max(0, need - remainder);
+      if (n.kind==='kitchen' || n.kind==='workshop') {
+        // Lights and refrigeration alone draw less than the machine.
+        const running = n.demand >= MACHINE_KW;
+        const deficit = need + (running ? 0 : MACHINE_KW * hours) - remainder;
+        const supplied = n.enabled && (deficit <= 1e-9 || canImport(deficit));
+        dispatch.set(n, supplied ? (running ? 'running' : 'ready') : 'unpowered');
+      }
       // Buy only energy that a load can use; never charge batteries from the grid.
-      if (gridConnected && n.enabled && shortfall > 0 && shortfall <= gridAvailable + 1e-9 &&
-          shortfall * GRID_POWER.tariff <= spendableMoney(s)) {
+      if (n.enabled && canImport(shortfall)) {
         const cost = shortfall * GRID_POWER.tariff;
         transact(s,-cost,"electricity","Grid electricity");
         sys.grid.imported += shortfall;

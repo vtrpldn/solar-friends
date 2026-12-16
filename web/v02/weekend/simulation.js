@@ -71,6 +71,7 @@ import {
   syncProjectNode,
   syncInfrastructure,
   infrastructureStep,
+  machineState,
   connect,
   useWater,
   availableWater,
@@ -579,6 +580,7 @@ export function buildingOperatingStatus(s,p) {
     const craft=recipe&&craftingBlocker(s,recipe,assigned);
     if(craft)return result('Waiting for requirements',craft);
     const worker=s.people.find(r=>r.operation===op.id&&!r.needTask&&!r.tentPhase&&r.energy>=25);
+    if(!worker && ['Waiting for power','Waiting for usable water','Storage full','Greywater tank is full; waiting for it to be emptied'].includes(op.status))return result('Blocked',op.status);
     if(!worker)return result('Waiting for a resident','No resident is currently attending this job. Residents may be resting or doing other work.');
     if(worker.action==='blocked')return result('Blocked',op.status||'The resident cannot continue this job.');
     return result(worker.action==='produce'?'Working':'Preparing',op.status||'A resident is collecting supplies or walking to the workspace.');
@@ -893,6 +895,14 @@ function nearestOpenGround(s, p, r) {
   return spots.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))
     .find(spot=>!occupied(s,spot.x,spot.z)&&route(s,r,spot));
 }
+const needsMachine = recipe => !recipe.installation && !recipe.craft && ['workshop','kitchen'].includes(recipe.kind);
+const canUseBiogas = (sys,recipe) => recipe.kind==='kitchen' && sys.biogas >= (recipe.biogas || .2);
+function outputAmount(s,op,recipe,site){
+  // Scraps go directly to the outdoor heap, including at a full kitchen.
+  const amount=Object.entries(recipe.output).reduce((n,[id,q])=>id==='scraps'?n:n+q,0);
+  return s.mode!=='sandbox' && ['eggs','milk'].includes(op.recipe) ? Math.min(amount,animalAvailable(site)) : amount;
+}
+
 function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   const sys = ensureInfrastructure(s);
   const reserved = (op) =>
@@ -925,18 +935,28 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
     if(recipe.craft && PROJECTS[s.projects.find(p=>p.id===op.site)?.key]?.kind!==recipe.kind) {op.status='Needs a compatible crafting workspace.';return false;}
     const craftError=craftingBlocker(s,recipe,r);
     if(craftError) {op.status=craftingBlocker(s,recipe)||'Waiting for a qualified resident.';return false;}
+    // Finish delivering the inputs already in hand, even during an outage.
+    if(r.cargo && r.operation===op.id)return true;
     if (!node?.enabled) {
       op.status = "Building switched off";
       return false;
     }
-    if (
-      recipe.water &&
-      !op.waterPaid &&
-      availableWater(sys,node) < recipe.water
-    ) {
-      op.status = "Waiting for usable water";
+    if(recipe.water && !op.waterPaid){
+      const freshOnly=['kitchen','goat_pasture','coop'].includes(recipe.kind);
+      if((freshOnly ? node.water[0] : availableWater(sys,node)) < recipe.water){
+        op.status="Waiting for usable water";
+        return false;
+      }
+      if(recipe.kind==='kitchen' && node.capacity[2]-node.water[2]<recipe.water*.8){
+        op.status="Greywater tank is full; waiting for it to be emptied";
+        return false;
+      }
+    }
+    if(needsMachine(recipe) && !op.biogas && machineState(node)==='unpowered' && !canUseBiogas(sys,recipe)){
+      op.status="Waiting for power";
       return false;
     }
+    if(op.status==='Storage full' && storedMaterials(s)+outputAmount(s,op,recipe,s.projects.find(p=>p.id===op.site))>storageCapacity(s))return false;
     return true;
   };
   let op = (s.operations || []).find(
@@ -1064,6 +1084,12 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
     r.action = "blocked";
     return true;
   }
+  const output=outputAmount(s,op,recipe,p);
+  if(storedMaterials(s)+output>storageCapacity(s)){
+    op.status="Storage full";
+    r.operation=null;r.action="idle";
+    return true;
+  }
   if (recipe.water && !op.waterPaid) {
     if (
       !useWater(
@@ -1081,31 +1107,17 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
     }
     op.waterPaid = true;
   }
-  if (
-    !recipe.installation && recipe.kind === "kitchen" &&
-    node.power < 0.99 &&
-    !op.biogas &&
-    sys.biogas >= (recipe.biogas || .2)
-  ) {
-    sys.biogas -= recipe.biogas || .2;
-    op.biogas = true;
-  }
-  if (
-    !recipe.installation && ["workshop", "kitchen"].includes(recipe.kind) && !recipe.craft &&
-    node.power < 0.99 &&
-    !op.biogas
-  ) {
-    op.status = "Waiting for power";
-    r.action = "blocked";
-    return true;
-  }
-  // Scraps go directly to the outdoor heap, including at a full kitchen.
-  const output = Object.entries(recipe.output).reduce((n,[id,q])=>id==='scraps'?n:n+q,0);
-  const expectedOutput = s.mode!=="sandbox" && ["eggs","milk"].includes(op.recipe) ? Math.min(output,animalAvailable(p)) : output;
-  if (storedMaterials(s) + expectedOutput > storageCapacity(s)) {
-    op.status = "Storage full";
-    r.action = "blocked";
-    return true;
+  if(needsMachine(recipe) && !op.biogas && machineState(node)!=='running'){
+    if(machineState(node)==='unpowered' && canUseBiogas(sys,recipe)){
+      sys.biogas-=recipe.biogas || .2;
+      op.biogas=true;
+    }else{
+      // Request dispatch. The next utility step decides whether the machine
+      // runs or the resident can go elsewhere, including during Advance days.
+      op.status="Waiting for power";
+      r.action="blocked";
+      return true;
+    }
   }
   op.status = recipe.gathering ? "Gathering local resources" : recipe.craft ? craftStage(recipe,op.work) : "Working";
   if (r.energy < 25) { r.action = "idle"; r.operation = null; return true; }
