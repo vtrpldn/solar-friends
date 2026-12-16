@@ -7,7 +7,8 @@ export const DEV_TOOL_GROUPS = [
     title: "Preview scenes",
     tools: [
       ["Arrival", "./?arrival-preview", "First arrival on a fixed plot"],
-      ["Fishing village", "./?nature-preview=coast&land-seed=17&ocean-reach=32&harbor", "Fishing pier, moored canoe and tidal power"],
+      ["Canoe fishing", "./?nature-preview=coast&land-seed=17&ocean-reach=32&harbor", "Board, row out, set a high-tide net and bring the catch ashore"],
+      ["Line fishing", "./?nature-preview=coast&land-seed=17&ocean-reach=32&harbor=line", "Cast a line from the canoe and reel in a catch"],
       ["Atlantic shore", "./?nature-preview=coast&land-seed=17", "Tide pools, shellfish and the river mouth"],
       ["Wildlife", "./?wildlife-preview", "Animals around the fixed plot"],
       ["Utilities", "./?utilities-preview", "Water, power and waste in a built camp"],

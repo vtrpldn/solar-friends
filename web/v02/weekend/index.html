@@ -73,7 +73,7 @@
         <h3>Coastal fish</h3>
         <progress id="fish-meter" aria-label="Fish population"></progress>
         <span id="fish-stock"></span>
-        <p>A line catches 2 kg anytime. Nets bring in 5 kg around high tide. All piers share this stock.</p>
+        <p>Each pier has a canoe. A line catches 2 kg anytime. Nets bring in 5 kg around high tide. All piers share this stock.</p>
         <div class="shore-actions">
           <button id="site-pier">Build fishing pier</button>
           <button id="locate-pier" hidden>Visit pier</button>
@@ -167,6 +167,7 @@
         ><select id="production"></select
         ><button id="queue-production">Start batch</button
         >
+        <button id="follow-canoe" hidden>Follow canoe</button>
         <p id="production-activity" hidden></p><progress id="production-progress" aria-label="Production work completed" max="1" value="0" hidden></progress>
       </div>
       <details class="building-notes">

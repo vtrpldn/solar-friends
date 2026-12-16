@@ -1542,6 +1542,10 @@ header > .time { grid-column: 3; justify-self: end; }
 .relationship-row > div { flex: 1; }
 
 /* Options belong to the dock, not the width of whichever tray is open. */
+#village-actions #replay-canoe {
+  color: #fff9df; background: #356d65; border-color: #2c5c53;
+  box-shadow: 0 2px 0 #244742;
+}
 #village-actions .view-menu { position: relative; right: auto; bottom: auto; transform: none; margin: 0; flex: none; }
 #village-actions .view-menu > summary { font-size: 13px; padding: 10px 12px; cursor: pointer; border-radius: 12px; }
 #village-actions .view-menu[open] > summary { background: #e3ebcc; border-color: #7b9260; }

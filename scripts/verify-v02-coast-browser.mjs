@@ -88,6 +88,14 @@ try {
   assert.match(await page.locator('#production-activity').innerText(),/High-tide net/);
   assert.equal(await page.locator('#production').inputValue(),'tide_net');
   assert(await page.locator('#production').isDisabled());
+  await page.keyboard.press('3');
+  const follow=page.locator('#follow-canoe');
+  await follow.waitFor({state:'visible'});
+  await page.keyboard.press('1');
+  await follow.click();
+  assert.equal(await follow.innerText(),'Stop following');
+  await follow.click();
+  assert.equal(await follow.innerText(),'Follow canoe');
   assert.deepEqual(errors,[]);
   console.log('PASS ocean reach, village cap, previews, shellfish work, reload, pier, tidal and pump placement, water panel and inland start');
 } finally {

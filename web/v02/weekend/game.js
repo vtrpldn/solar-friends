@@ -1,3 +1,4 @@
+import {voyageLabel} from './canoe.js';
 import {equipGenerator,equipPier} from './marine-models.js';
 import {fishStock,fishSummary,isTidalGenerator,fishingAction,netWindow,pierRow,tidalPower} from './marine.js';
 import {createOcean,createIntakeGuide} from './ocean.js';
@@ -394,10 +395,15 @@ if(harborPreview){
     Object.assign(s.people[0],{x:pier.x+1,z:row-1,energy:98,
       needs:{hunger:95,bladder:95,bowels:95,hygiene:95,social:95,fun:95}});
     syncInfrastructure(s,PROJECTS);
-    queueProduction(s,pier.id,'tide_net');
+    const method=query.get('harbor')==='line'?'line_fish':'tide_net';
+    if(!queueProduction(s,pier.id,method)){
+      // The unsaved study resumes a partly worked batch so all parts of
+      // the crossing can be watched in a minute at ordinary speed.
+      s.operations.at(-1).work=PROCESSES[method].work-15;
+    }
   }
   plan(s,'hydro',24,pierRow(24,s.landSeed)-6);
-  s.log=['Select the pier to fish or open the tide chart beside the clock. This preview is not saved.'];
+  s.log=['Fishing trip · Following Iara’s canoe. Pan to look around. This preview is not saved.'];
 }
 
 const grid = new THREE.GridHelper(
@@ -937,7 +943,13 @@ function syncBuildings() {
       }
       entry.meal = true;
     }
-    if(fraction>=1 && p.key==='fishing-pier' && !entry.marine)entry.marine=equipPier(entry.root,p.id);
+    if(fraction>=1 && p.key==='fishing-pier' && !entry.marine){
+      // Selection bounds should stay on the deck as the boat departs.
+      entry.deck=new THREE.Group();
+      entry.deck.add(...entry.root.children);
+      entry.root.add(entry.deck);
+      entry.marine=equipPier(entry.root,p.id);
+    }
     if(fraction>=1 && p.key==='hydro' && isTidalGenerator(s,p) && !entry.marine)
       entry.marine=equipGenerator(entry.root,p,s.landSeed);
     if(def.kind==='home') {
@@ -987,7 +999,43 @@ function previewAccess(key,x,z,rotation){
   }
 }
 
+let followingCanoe=null;
+function stopFollowingCanoe(){
+  followingCanoe=null;
+  $('follow-canoe').textContent='Follow canoe';
+}
+controls.addEventListener('start',stopFollowingCanoe);
+function watchCanoe(r){
+  followingCanoe=r.id;
+  $('follow-canoe').textContent='Stop following';
+  const point=world(r.x,r.z);
+  camera.position.sub(controls.target).add(point);
+  controls.target.copy(point);
+  camera.zoom=Math.min(3.8,3.22*innerWidth/innerHeight);
+  camera.updateProjectionMatrix();
+  controls.update();
+  requestSceneRender();
+}
+function trackCanoe(visual,dt){
+  const index=s.people.findIndex(r=>r.id===followingCanoe);
+  const r=s.people[index];
+  // The first rendered frame can precede the first tick. The preview
+  // follows the walk down the deck as well as the voyage itself.
+  const approaching=harborPreview && r?.operation && s.operations.some(o=>
+    o.id===r.operation && !o.done && (o.phase==='pickup'||o.phase==='process'));
+  if(!r?.canoe && !approaching){
+    stopFollowingCanoe();return;
+  }
+  const location=visual.people[index];
+  const delta=world(location.x,location.z).sub(controls.target);
+  // Bias gently toward open water to leave space for a long cast.
+  if(r.canoe)delta.z+=1.05;
+  delta.multiplyScalar(1-Math.exp(-dt*5.6));
+  controls.target.add(delta);
+  camera.position.add(delta);
+}
 function focus(c) {
+  stopFollowingCanoe();
   const target = c ? world(c.x, c.z) : world(s.stock.x, s.stock.z + 2);
   controls.target.copy(target);
   camera.position.copy(target).add(new THREE.Vector3(32, 35, 32));
@@ -2084,6 +2132,9 @@ function renderUtilityUI() {
   );
   const op = p && (s.operations || []).find((o) => o.site === p.id && !o.done && !o.water);
   const fishingNow=p?.key==='fishing-pier' && !!op;
+  const crew=fishingNow && s.people.find(r=>r.canoe?.site===p.id);
+  $('follow-canoe').hidden=!crew;
+  $('follow-canoe').textContent=crew && followingCanoe===crew.id?'Stop following':'Follow canoe';
   $('production').disabled=fishingNow;
   if(fishingNow)$('production').value=op.recipe;
   const activity = p && productionActivity(s, p, PROCESSES);
@@ -2153,6 +2204,11 @@ $("haul-water").onclick = () => {
   );
   persist();
   renderUI();
+};
+$('follow-canoe').onclick=()=>{
+  const crew=s.people.find(r=>r.canoe?.site===selected);
+  if(crew && followingCanoe!==crew.id)watchCanoe(crew);
+  else stopFollowingCanoe();
 };
 $("production").onchange = () => refreshUI();
 $("queue-production").onclick = () => {
@@ -2315,7 +2371,7 @@ function renderUI() {
     placing,
     s.log,
     s.events,
-    s.people.map((r) => [r.home, r.action, r.job, r.cargo, r.stockRun, r.haulLoads, r.tentPhase, r.needTask?.label, r.needBlocked, Math.floor(r.work/10), JSON.stringify(r.friendships), JSON.stringify(r.mind), downtimeLabel(r), r.needTask?.elapsed>0, ...needMeters(r).map(([,value])=>Math.round(value))]),
+    s.people.map((r) => [r.home, r.action, r.canoe?.stage, r.job, r.cargo, r.stockRun, r.haulLoads, r.tentPhase, r.needTask?.label, r.needBlocked, Math.floor(r.work/10), JSON.stringify(r.friendships), JSON.stringify(r.mind), downtimeLabel(r), r.needTask?.elapsed>0, ...needMeters(r).map(([,value])=>Math.round(value))]),
     s.projects.map((p) => [
       p.id, p.delivered, p.staged, p.pendingMaterials, p.stores, p.storagePaused,
       Math.floor((p.work / PROJECTS[p.key].work) * 100),
@@ -2524,7 +2580,7 @@ function renderResidents() {
     const meters=needMeters(r), lowest=[...meters].sort((a,b)=>a[1]-b[1])[0];
     energy.textContent = `${lowest[0]} ${Math.round(lowest[1])}%`;
     const status = document.createElement("span");
-    status.textContent = r.needTask
+    status.textContent = r.canoe ? voyageLabel(r.canoe) : r.needTask
       ? (r.needTask.elapsed>0 ? r.needTask.label : {gather:"Walking to the gathering",hydration:"Walking to drinking water",hunger:"Getting something to eat",bladder:"Heading for a toilet break",bowels:"Heading for a toilet break",hygiene:r.needTask.river?"Walking to the river to wash":"Heading to wash up",social:"Meeting a friend",fun:"Taking a recreation break"}[r.needTask.kind])
       : r.tentPhase === "exit"
         ? "Leaving " +
@@ -2795,7 +2851,7 @@ function renderSelection() {
     $("selected-state").textContent = p.removal ? `${p.removal.status} · ${Math.floor(p.removal.work/p.removal.required*100)}%` : p.work < PROJECTS[p.key].work ? construction.phase : operationalStatus(p, s.infrastructure?.nodes[p.id], productionActivity(s,p,PROCESSES));
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
     if(isTidalGenerator(s,p))$('selected-benefit').textContent='Tidal current · '+tidalPower(s.time).toFixed(2)+' kW available now. Peaks at 1.2 kW between tides. The built-in battery covers slack water.';
-    if(p.key==='fishing-pier')$('selected-benefit').textContent='Line fishing yields 2 kg anytime. A net yields 5 kg near high tide. Residents wait for the right tide automatically.';
+    if(p.key==='fishing-pier')$('selected-benefit').textContent='Residents take this canoe offshore and bring the catch home. Line fishing yields 2 kg anytime. Nets yield 5 kg around high tide.';
     if(p.key==='wild-shellfish')$('selected-benefit').textContent=PROJECTS[p.key].description;
     if(p.key==='water-pump')$('selected-benefit').textContent=seaIntake(p.x,p.z,s.landSeed)
       ? p.desalination?'Sea intake · Up to 24 L/h of fresh water at 0.18 kW.':'Sea intake · Needs a filter before use. Supply 1 pump, 2 plumbing packs and 1 electrical pack.'
@@ -2971,6 +3027,17 @@ if (dreamPreview) {
   $("dream-light-panel").hidden = false;
   applyPreset();
 }
+if (harborPreview && s.operations?.some(o=>o.recipe==='tide_net'||o.recipe==='line_fish')){
+  const r=s.people[0],trip=s.operations.at(-1);
+  r.operation=trip.id;
+  watchCanoe(r);
+  const replay=document.createElement('button');
+  replay.id='replay-canoe';
+  replay.textContent='Replay canoe trip';
+  replay.title='Restart this unsaved fishing preview';
+  replay.onclick=()=>location.reload();
+  $('village-actions').prepend(replay);
+}
 requestSceneRender();
 function frame(now) {
   if (skippingTime) { previous = now; requestAnimationFrame(frame); return; }
@@ -3000,6 +3067,7 @@ function frame(now) {
   const keyboardMoved = navigation.update(dt);
   const cameraChanged = controls.update();
   if (keyboardMoved) {
+    stopFollowingCanoe();
     setKeyboardAim(true);
     const point = aimPoint(shiftPlacement);
     if (farmingUI.placingField()) farmingUI.previewCorner(point);
@@ -3023,6 +3091,7 @@ function frame(now) {
   wildlife.update(!paused && !document.hidden ? dt : 0);
   capybaras.update(!paused && !document.hidden ? dt : 0);
   const visual = interpolateMotion(previousMotion, s, previewCycle ? 1 : accumulator / 0.1);
+  if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
   const arrivalTime=Math.max(0,s.arrivalElapsed-(paused?0:0.1)+accumulator);
   drawCamp();
   // Most frames interpolate between two simulation ticks. Pointer and
@@ -3033,8 +3102,8 @@ function frame(now) {
   const fieldEdge=selectedModel?.userData.cultivatedField?selectedModel.getObjectByName('field-boundary'):null;
   if(fieldEdge!==selectedFieldEdge){if(selectedFieldEdge){selectedFieldEdge.material.color.set('#b5a16c');selectedFieldEdge.material.opacity=.65;}if(fieldEdge){fieldEdge.material.color.set('#3b6545');fieldEdge.material.opacity=1;}selectedFieldEdge=fieldEdge;}
   selectionOutline.visible = !!selectedModel && !placing && !fieldEdge;
-  if (selectionOutline.visible) { selectedModel.updateWorldMatrix(true, true); selectionOutline.setFromObject(selectedModel); }
-  animateBuildings(dt);
+  if (selectionOutline.visible) { selectedModel.updateWorldMatrix(true, true); selectionOutline.setFromObject(buildings.get(selected).deck||selectedModel); }
+  animateBuildings(dt,visual);
   placeVehicles(dt, visual, arrivalTime);
   animateResidents(dt, visual, arrivalTime);
   visitors.update(s, visual.time, paused ? 0 : dt * speed);
@@ -3072,13 +3141,13 @@ function frame(now) {
 }
 
 // Animals and fire in their buildings, and the camp entrance.
-function animateBuildings(dt) {
+function animateBuildings(dt,visual) {
   if (!paused && !document.hidden) animalTime += dt * speed;
   for (const [id, entry] of buildings){
     if (entry.animals.length)
       animateAnimals(entry.animals, animalTime + id * 2.73);
     if (entry.fire) animateFire(entry.fire, animalTime + id * 2.73);
-    if (entry.marine) entry.marine(s,riverTime,!paused&&!document.hidden?dt:0);
+    if (entry.marine) entry.marine(s,riverTime,!paused&&!document.hidden?dt:0,visual);
   }
   entrance.position.copy(world(s.stock.x, s.stock.z));
 }
@@ -3143,6 +3212,14 @@ function animateResidents(dt, visual, arrivalTime) {
         paused ? 0 : dt * speed,
       );
       continue;
+    }
+    if(r.canoe){
+      const attach=buildings.get(r.canoe.site)?.marine?.seatResident;
+      if(attach){
+        animateResident(g.rig,'idle',visual.time,paused?0:dt*speed);
+        attach(g);
+        continue;
+      }
     }
     const target = world(visual.people[i].x, visual.people[i].z),
       dx = target.x - g.position.x,

@@ -1,3 +1,7 @@
+import {canoePose} from './canoe.js';
+import {poseCanoeResident} from './canoe-rig.js';
+import {createCanoeWater} from './canoe-water.js';
+import {MOORING} from './sea-lane.js';
 import * as THREE from 'three';
 import {compactModel} from '../library/catalog.js';
 import {createFishingCanoe,createTidalBuoy} from '../library/seashore.js';
@@ -21,46 +25,170 @@ function float(color,r){
   return part;
 }
 
-// Moored boats follow the swell even when fishers are on their way home.
-// Only the gear in active use is extended from the end of the boardwalk.
-export function equipPier(root,id){
+// One boat per pier, with the crew still in the main resident layer for
+// selection. All local tackle and the rider follow the same hull transform.
+export function equipPier(root,id) {
   const boat=painted(createFishingCanoe());
-  const tackle=new THREE.Group(),net=new THREE.Group();
-  const cord=line([[.06,1.3,3.3],[.28,1.81,4.6],[-.12,1.95,5.94],[-.32,.18,7.12]],'#5a472d');
-  const bobber=float('#e75139',.108);
-  tackle.add(cord,bobber);
-  const corks=[];
-  const arc=[];
-  for(let i=0;i<=12;i++){
-    const a=Math.PI*i/12;
-    const x=-.48+Math.cos(a)*1.7,z=5.62+Math.sin(a)*2.53;
-    const cork=float(i%3===0?'#d85c34':'#f1cf88',.092);
-    cork.position.set(x,0,z);corks.push(cork);net.add(cork);
-    arc.push([x,0,z]);
-    if(i%2===0)net.add(line([[x,0,z],[0,.3,4.6]],'#976e42'));
-  }
-  net.add(line(arc,'#72432a'));
-  root.add(boat,tackle,net);
   const tether=line([[.91,.52,3.47],[1.08,.38,3.6],[1.55,.39,3.82]],'#af7d3e');
-  root.add(tether);
-  return (s,t)=>{
-    const wave=t*1.7+id;
-    boat.position.set(1.91+.035*Math.sin(wave),.122+.054*Math.sin(wave),4.04+.095*Math.cos(wave*.63));
-    boat.rotation.set(.022*Math.sin(wave),.055*Math.cos(wave*.63),.045*Math.sin(wave+.6));
-    const job=s.operations?.find(o=>o.site===id && !o.done && o.phase==='process');
-    const working=job && s.people.some(r=>r.operation===job.id && r.action==='produce');
-    tackle.visible=!!working && job.recipe==='line_fish';
-    net.visible=!!working && job.recipe==='tide_net';
-    if(tackle.visible){
-      bobber.position.set(-.32,.145+.047*Math.sin(2*wave),7.12+.19*Math.sin(.75*wave));
-      const tip=cord.geometry.attributes.position;
-      tip.setXYZ(3,bobber.position.x,bobber.position.y,bobber.position.z);
-      tip.needsUpdate=true;
+  const water=createCanoeWater(root),gear=createTackle(boat);
+  root.add(boat,tether);
+  poseCanoeResident(null,boat);
+  let pose;
+  function update(s,t,dt,visual){
+    const r=s.people.find(r=>r.canoe?.site===id);
+    pose=r?canoePose(r.canoe,visual.time):null;
+    const wave=t*1.7+id, row=pose?.rowing||0, stroke=pose?.stroke||0;
+    const ride=pose?.across||0;
+    const boarding=Math.sin(ride*Math.PI);
+    const roll=.037*Math.sin(wave+.6)+.014*row*Math.cos(stroke)-.093*boarding;
+    const pitch=.019*Math.sin(wave)+.024*row*Math.sin(stroke);
+    boat.position.set((pose?.x??MOORING.x)+.028*Math.sin(wave),
+      .132+.035*Math.sin(wave)-.021*ride-.025*boarding,
+      (pose?.z??MOORING.z)+.062*Math.cos(wave*.63));
+    boat.rotation.set(pitch,(pose?.yaw||0)+.027*Math.cos(wave*.63),roll,'YXZ');
+    const docked=pose?1-THREE.MathUtils.smoothstep(pose.step,.64,.97):1;
+    tether.visible=docked>0;
+    if(tether.visible){
+      const pos=tether.geometry.attributes.position;
+      pos.setXYZ(1,.91+.17*docked,.52-.14*docked,3.47+.13*docked);
+      pos.setXYZ(2,.91+(boat.position.x-.36-.91)*docked,
+        .52+(boat.position.y+.26-.52)*docked,3.47+(boat.position.z-.22-3.47)*docked);
+      pos.needsUpdate=true;
     }
-    if(net.visible){
-      net.position.y=.147+.036*Math.sin(wave);
-      net.scale.x=.96+.04*Math.sin(.84*wave);
-      corks.forEach((c,i)=>c.position.y=.035*Math.sin(wave+i*.65));
+    water(pose);
+    if(!r){
+      poseCanoeResident(null,boat);
+      gear(null);
+    }
+  }
+  const feet=new THREE.Vector3();
+  update.seatResident=g=>{
+    const p=pose;
+    if(!p)return;
+    const crossing=Math.sin(pi*p.across);
+    const turn=THREE.MathUtils.smoothstep(p.step,0,.25)*(1-p.across);
+    const step=.055*Math.sin(pi*Math.min(1,p.step/.28))+.205*crossing;
+    // The soles clear the gunwale before the hips settle on the thwart.
+    feet.set(0,.278*(1-p.seat),-.04).applyQuaternion(boat.quaternion).add(boat.position);
+    g.position.set(p.personX+(feet.x-p.x+.04*Math.sin(p.yaw))*p.across,
+      mix(.25,feet.y,p.across)+step,
+      p.personZ+(feet.z-p.z+.04*Math.cos(p.yaw))*p.across).add(root.position);
+    g.rotation.set(boat.rotation.x*p.seat,boat.rotation.y*p.across+turn*1.32,
+      boat.rotation.z*p.seat-.072*crossing,'YXZ');
+    const hands=poseCanoeResident(g,boat,p);
+    gear(p,hands);
+  };
+  return update;
+}
+
+const pi=Math.PI;
+const mix=THREE.MathUtils.lerp;
+const smooth=THREE.MathUtils.smoothstep;
+
+// Dynamic geometry stays allocated between casts. Lines and floats are
+// written in boat space, so the rod and hand never separate on a swell.
+function strands(group,count,color){
+  const geo=new THREE.BufferGeometry();
+  const vertices=new THREE.BufferAttribute(new Float32Array(count*6),3);
+  geo.setAttribute('position',vertices);
+  const mesh=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color}));
+  mesh.userData.ownedMaterial=true;
+  mesh.frustumCulled=false;
+  group.add(mesh);
+  return (i,a,b)=>{
+    vertices.setXYZ(2*i,a.x,a.y,a.z);
+    vertices.setXYZ(2*i+1,b.x,b.y,b.z);
+    if(i===count-1)vertices.needsUpdate=true;
+  };
+}
+
+function createTackle(boat){
+  const rod=new THREE.Group(),net=new THREE.Group(),catchBox=new THREE.Group();
+  boat.add(rod,net,catchBox);
+  const cane=new THREE.Mesh(new THREE.CylinderGeometry(.015,.032,1,7),new THREE.MeshStandardMaterial({color:'#d39b43'}));
+  cane.userData.ownedMaterial=true;
+  const bobber=float('#fb5525',.091),stop=float('#ffebbd',.059);
+  rod.add(cane,bobber,stop);
+  const thread=strands(rod,2,'#f1ddab');
+  const tip=new THREE.Vector3(),mid=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+  const count=16,rope=strands(net,count*2+2,'#efcf89');
+  const floats=Array.from({length:count},(_,i)=>{
+    const cork=float(i%2?'#fff1cf':'#ef5023',.072);
+    net.add(cork);return cork;
+  });
+  const knots=floats.map(()=>new THREE.Vector3());
+  const rings=strands(net,count,'#8cada4');
+  const fish=Array.from({length:3},(_,i)=>{
+    const body=float(i===0?'#48938c':'#94c7c1',.135);
+    body.scale.set(.72,.62,1.68);
+    const tail=float('#e3ad44',.096);
+    tail.scale.set(1.05,.29,.72);tail.position.z=-.226;
+    body.add(tail);
+    catchBox.add(body);
+    return body;
+  });
+  function surface(x,z){
+    return .112-boat.position.y+boat.rotation.x*z-boat.rotation.z*x;
+  }
+  return (p,hands)=>{
+    rod.visible=net.visible=catchBox.visible=false;
+    if(!p)return;
+    const {cast,net:usingNet,time,bite,fishing}=p;
+    if(p.caught){
+      catchBox.visible=true;
+      const pull=p.stage==='haul'?smooth(p.u,.28,.93):1;
+      const unload=p.stage==='land'?smooth(p.u,.19,.76):0;
+      for(const [i,b] of fish.entries()){
+        b.visible=usingNet||i===0;
+        const lift=Math.sin(pi*pull);
+        const side=(i-1)*.175;
+        b.position.set(mix(usingNet?side*3:-.45,side,pull)-.38*unload,
+          mix(.04,.24+unload*.44,pull)+lift*(.83+.15*i)+.026*Math.sin(time*10+i),
+          mix(usingNet?Math.min(2.85,p.range):p.range,-.55,pull)+i*.052);
+        b.rotation.set(lift*(.38*Math.cos(time*10)+.74),i*.35-.4,.06*Math.sin(time*8+i));
+        b.scale.set(.72,.62,1.68).multiplyScalar((1-unload)*smooth(pull,0,.1));
+      }
+    }
+    if(fishing<.002)return;
+    if(!usingNet){
+      rod.visible=true;
+      const hand=hands.right,windup=Math.sin(pi*cast);
+      tip.set(.27+.11*Math.sin(.83*time),1.16+windup*.85-.18*bite+.06*Math.cos(time*2),
+        .38+cast*1.62-.48*windup).multiplyScalar(fishing).add(hand);
+      mid.subVectors(tip,hand);
+      cane.scale.y=mid.length();
+      cane.quaternion.setFromUnitVectors(up,mid.normalize());
+      cane.position.lerpVectors(hand,tip,.5);
+      const x=-.45+.04*Math.sin(time*1.63),z=p.range+.036*Math.cos(time*.83);
+      bobber.position.set(x,surface(x,z)+.057-.081*bite,z).lerp(hand,1-cast);
+      bobber.position.y+=windup*.95;
+      stop.position.copy(bobber.position);stop.position.y+=.075;
+      bobber.scale.setScalar(fishing);stop.scale.setScalar(fishing);
+      mid.lerpVectors(tip,bobber.position,.5);mid.y-=.09+.08*windup;
+      thread(0,tip,mid);thread(1,mid,bobber.position);
+    }else{
+      net.visible=true;
+      const span=Math.min(1.52,p.range*.37),radius=span*(.92+.026*Math.cos(time*1.92));
+      const center=Math.min(2.85,p.range-radius*.42);
+      mid.lerpVectors(hands.left,hands.right,.5);
+      for(let i=0;i<count;i++){
+        const theta=i*2*pi/count+.09*Math.sin(time*.67);
+        const x=radius*Math.sin(theta),z=center+.72*radius*Math.cos(theta);
+        const cork=floats[i];
+        cork.position.set(x,surface(x,z)+.035+.035*Math.sin(time*2+i)-.048*bite,z)
+          .lerp(mid,1-cast);
+        cork.position.y+=.63*Math.sin(pi*cast);
+        cork.scale.setScalar(fishing);
+        knots[i].set(x*.55,surface(x*.55,(z+center)/2)-.013,(z+center)/2).lerp(mid,1-cast);
+        knots[i].y+=.46*Math.sin(pi*cast);
+      }
+      for(let i=0;i<count;i++){
+        rope(i,floats[i].position,floats[(i+1)%count].position);
+        rope(count+i,floats[i].position,knots[i]);
+        rings(i,knots[i],knots[(i+1)%count]);
+      }
+      rope(2*count,hands.left,floats[10].position);
+      rope(2*count+1,hands.right,floats[6].position);
     }
   };
 }

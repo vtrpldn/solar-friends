@@ -30,7 +30,9 @@ Choose **Build fishing pier** and move along the beach until the pier snaps into
 
 Choose **Place tidal generator** and use the highlighted land above the sand. Space offshore units at least 16 m apart. Each generates up to 1.2 kW mid-tide and stops at slack water. The built-in battery stores surplus power. The same kit placed on a freshwater riverbank uses river flow.
 
-Try the [unsaved fishing pier and tidal station](./?nature-preview=coast&land-seed=17&ocean-reach=32&harbor) or visit the [river mouth](./?nature-preview=coast&land-seed=17).
+Each pier has one canoe. Select **Follow canoe** on a working pier to watch the resident row out, set the net or cast a line, then moor and carry the catch to storage. Pan to leave the tracking view. Routes shorten near offshore rocks and the edge of the map. When the tide closes on an unfinished net, the resident brings the canoe back empty. The next crew can finish the same order on a later tide. Saving during a trip keeps the boat, resident and cargo together.
+
+Watch a [high-tide net trip](./?nature-preview=coast&land-seed=17&ocean-reach=32&harbor) or a [line fishing trip](./?nature-preview=coast&land-seed=17&ocean-reach=32&harbor=line). These unsaved previews resume a partly completed order so the whole trip fits in about a minute. **Replay canoe trip** restarts the preview. Visit the [river mouth](./?nature-preview=coast&land-seed=17) for a wider view.
 
 ## Residents and construction
 

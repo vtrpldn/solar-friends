@@ -404,13 +404,7 @@ export function createFishingCanoe() {
   for (let j=0; j<2; j++)
     part(g,new THREE.TorusGeometry(.11-.04*j,.017,4,12),straw,0,.475,1.338).rotation.x = 1.21;
 
-  // The oars lie inside the gunwales while the skiff is tied up.
-  for (const side of [-1,1]) {
-    spar(g,ochre,[side*.385,.323,-.75],[side*.341,.314,1.05],.026);
-    board(g,coral,.143,.052,.44,side*.39,.313,-.929);
-    board(g,straw,.146,.055,.067,side*.39,.313,-1.03);
-    spar(g,indigo,[side*.624,.285,-.14],[side*.624,.392,-.14],.021);
-  }
+  // Oars and pins are attached to the live canoe's rowing rig.
   return g;
 }
 
