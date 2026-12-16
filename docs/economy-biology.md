@@ -21,7 +21,7 @@ The calendar is shared with needs, billing and travel: 3,200 simulation seconds 
 | Bamboo | 365 | Annual managed stand assumption |
 | Compost | 60 | Engineering/game assumption |
 | Hen care/collection | 3 | Six eggs from three hens per cycle, not eight eggs every few hours |
-| Goat care/milking | 1 | Four liters from two dairy goats, three kg fodder and sixteen liters water per cycle |
+| Goat care/milking | 1 | Up to four liters from two dairy goats per day. Each visit uses sixteen liters of water and three kg of feed. With grazing enabled, one kg can come from the pasture. See [animal care](farming.md#animal-care-and-compost). |
 | Honey | 90 | Seasonal managed-hive assumption |
 
 [Embrapa lettuce guide](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1009227/1/DOC142.pdf) supplies the vegetable-cycle reference. [SENAR laying-hen guide](https://ead.senar.org.br/storage/senar-play/temp_zzpgvweijbxllsyjskspgunrvgglwrztcdgm/Cartilha-Completa-147.pdf) gives 115 g feed/bird/day in its example; the game's one kg for three hens over three days approximates that consumption. [Embrapa goat guidance](https://www.infoteca.cnptia.embrapa.br/bitstream/doc/54342/1/Doc85.pdf) notes dry-feed conditions can require eight liters/day. These references do not establish the remaining species yields or seasonal coefficients.

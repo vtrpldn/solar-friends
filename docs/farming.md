@@ -4,6 +4,29 @@ Fields, gardens and greenhouses share bed-level cultivation. Players designate r
 
 Fields reserve 2–32 cells per side. A cell is 2 m. Beds are 1.2 m wide with 0.8 m lateral aisles and 1 m headlands. Field beds are divided into 2 m sections so expansion preserves previously cultivated sections. Existing garden beds remain 1.2 × 4 m; greenhouse beds remain 1.2 × 8 m. The field follows terrain without a foundation pad. Greenhouse access respects the visible walls and end door openings.
 
+## Planning the next crop
+
+In the cultivation panel, choose **Crop rotation** for a whole site or inspect one bed. A new bed repeats its crop by default. Choose **Alternate with** to switch crops after every successful harvest. A failed or cleared crop leaves the pair in place for another try. **Rest after harvest** stops automatic preparation on cleared or harvested soil. Choose a new plan to resume. You can set the next plan while a crop is growing or a worker is on the way. The current job keeps its original seeds and harvest.
+
+Bush beans and cowpeas leave a fertility credit for the next planting. A full harvest can restore six percentage points when followed by a non-legume such as corn. A partial harvest earns proportionally less. Replanting legumes uses up the opportunity. The credit cannot stack or raise fertility above 100%.
+
+Open a growing bed for its estimated harvest time, based on current moisture, fertility, spacing and season. Advance days uses the same estimate. Residents queue ripe beds by earliest expiry and leave ripe cassava in the ground while the kitchen has enough. Stored compost is spread on growing beds below 70% fertility once three quarters of the previous dressing has decomposed. Residues left on a resting bed continue to break down.
+
+## Animal care and compost
+
+In Story, select a goat pen or chicken coop on the map, or choose **Manage animal care** in Resources. The trough meters show the ration the animals can use now. The tank and stored fodder are supplies for the next visit. Residents schedule a refill with six hours of care left. **Refill early** requests one full ration if there is space. Each trough holds two rations. A resident fetches fodder and fills the troughs from the pen's water tank. When the tank is short, residents can carry water from pumps, barrels, communal storage or the river.
+
+| Animals | Stored feed per visit | Water per visit | Ration lasts | Daily production at full health |
+| --- | ---: | ---: | ---: | --- |
+| 3 hens | 1 kg | 2 L | 3 days | 2 eggs |
+| 2 goats | 3 kg, or 2 kg with grass | 16 L | 1 day | 4 L milk |
+
+Goat pens start with **Rest pasture** selected. With **Allow grazing**, a resident uses 1 kg of pasture grass in place of 1 kg of fodder when enough grass has grown. Each pen holds up to 4 kg of grass in feed equivalents. It grows by up to 0.4 kg per day while resting or 0.2 kg while grazed. Rain, dry soil and season affect regrowth. Changing the policy after a resident has collected fodder affects the following visit.
+
+Fed and watered animals leave recoverable manure at the pen, up to 12 kg. The goat pair adds 1 kg per day and the hens add 0.2 kg. With a working compost station, residents automatically clean the pen at 4 kg, after collecting any ready milk or eggs. Manual cleaning is available from 1 kg. Residents haul up to 4 whole kilograms to the nearest accessible compost station or the outdoor heap. Fractions stay in the pen. Each batch of 4 kg of organic residues produces 2 kg of mature compost after 60 days plus resident work.
+
+These rates are gameplay estimates. Sandbox keeps unlimited supplies and skips routine animal care. Try [the working farm](/v2/?scale-preview=homestead) for a paused, unsaved scene with daily care and real inventories.
+
 ## Biological model
 
 One game day is 3,200 simulation seconds. `crops.js` is the only place a crop is defined; stock items, planting stock, shelf life, cooking recipes, trade and models read that table. Current standard-density values are:
@@ -36,7 +59,7 @@ Growth uses moisture, fertility and competition. Accumulated stress permanently 
 
 Each bed tracks moisture, fertility, organic matter, cover, cumulative irrigation/rain, evapotranspiration and drainage. Water capacity is 16 L/m². Rain supplies a modeled 6 L/m²/day outdoors. Existing utility supplies provide irrigation; failed withdrawals do not moisten the soil. Cover reduces demand by up to 40%. The model combines evaporation and plant transpiration in its outgoing water total.
 
-Residues decompose exponentially with a 60-day time constant; applied compost uses 30 days. The modeled split retains 20% as soil organic material and records 80% as gas/moisture losses. Those fractions are illustrative model assumptions, not measured compost chemistry. Fertility and organic matter are normalized indices; this is not an elemental nitrogen or carbon model. Cropped beds no longer recover fertility merely by waiting: amendments and residue decomposition provide recovery.
+Residues decompose exponentially with a 60-day time constant; applied compost uses 30 days. The modeled split retains 20% as soil organic material and records 80% as gas/moisture losses. Those fractions are illustrative model assumptions, not measured compost chemistry. Fertility and organic matter are normalized indices; this is not an elemental nitrogen or carbon model. Cropped beds recover fertility through amendments, residue decomposition and the one-planting legume credit.
 
 The bed ledger records seeds, simulated biological biomass input, applied compost, standing biomass, harvested products, collected residues, remaining amendments, retained organic matter, decomposition losses and field losses. Biological input represents environmental uptake; harvest is not treated as a closed transformation of seed mass alone. Inventory stays in whole stock units; uncollected fractional residues remain on the bed. Existing food-batch accounting handles subsequent spoilage.
 
@@ -46,11 +69,15 @@ Every crop is a distinct stock item, measured in kg, with the authored shelf lif
 
 Legacy garden/greenhouse jobs and already queued soil-care work finish before bed migration. Empty sites receive unprepared beds; migration creates no harvest or free seeds. Existing crop-product inventories missing from older saves initialize to zero. Sandbox preserves its existing resource conventions and skips biological waiting after resident planting.
 
-Active bed jobs lock configuration. Standing crops must be explicitly cleared before changing crops or shrinking through occupied beds. Field expansion retains matched beds' soil and crop state. Jobs must finish before resizing; shrinking cannot discard residues or pending amendments. Cultivated soil cannot be relocated with a building. No unlocks, ecological score, nitrogen-fixation bonus, pollination, pest system, erosion transport or machinery progression is implemented.
+Active bed jobs lock the current planting and care settings. Future rotation plans stay editable. Standing crops must be explicitly cleared before changing crops or shrinking through occupied beds. Field expansion retains matched beds' soil and crop state. Jobs must finish before resizing; shrinking cannot discard residues or pending amendments. Cultivated soil cannot be relocated with a building. The simulation omits pollination, pests, erosion transport and machinery progression.
 
 ## Checks
 
 - `node scripts/verify-v02-cultivation.mjs`: actual resident cycles for all crops in fields and greenhouses, operation-boundary saves, regular growth time, stress, cover, rainfall, field edits, legacy migration and resource balances.
+- `node scripts/verify-v02-crop-rotation.mjs` covers rotations, rest, legume credit and harvest estimates.
+- `node scripts/verify-v02-pasture.mjs` and `node scripts/verify-v02-farm-cycle.mjs` cover grazing, refills, manure collection and compost.
+- `node scripts/verify-v02-pen-motion.mjs` checks that each animal can reach both troughs.
+- `node scripts/verify-v02-husbandry-browser.mjs` checks the desktop controls and reload.
 - `node scripts/verify-v02-cultivation-browser.mjs`: desktop dragging, row rotation, confirmation, management, job queue, reload and day/night captures. `FARM_SCREENSHOTS` selects the output directory.
 - `node scripts/benchmark-v02-cultivation.mjs`: a fixed 100-bed, 10,000-plant scene with crops disabled/enabled. Records animation-frame intervals, CPU submission time, renderer, draw calls and memory counters. `FARM_BENCHMARK` selects the JSON output.
 
