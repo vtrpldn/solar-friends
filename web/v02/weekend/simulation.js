@@ -12,6 +12,7 @@ import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-po
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
 import {pantryForecast,foodSurplus} from './food-planning.js';
 import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGone} from './gathering.js';
+import {validSeedLoans} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
 import {foodPortions,FOOD_SERVINGS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
@@ -780,7 +781,7 @@ function bedHandsFull(s, r, {removalsPending, constructionPending}) {
 function isIndoorWork(s, op) {
   if (op.water) return false;
   const site = s.projects.find(p => p.id === op.site);
-  return !!site && (site.key === 'greenhouse' || ['kitchen','camp-kitchen','workshop'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
+  return !!site && (site.key === 'greenhouse' || ['kitchen','camp-kitchen','workshop','seed-house'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
 }
 // Residents stop taking new work after dusk and while it rains. Arrival is the
 // exception: until the camp has somewhere to sit, a roof and covered stores they keep going.
@@ -2051,7 +2052,7 @@ export function prioritize(s, id) {
     "The group will pick up this project next. Current carrying trips finish first.",
   );
 }
-function inboundStock(s){
+export function inboundStock(s){
   return activeTrips(s).reduce((n,t)=>n+purchaseQuantity(t,MATERIALS)+returnedFoodQuantity(s,t),purchaseQuantity(s.delivery,MATERIALS));
 }
 export function supplyRun(s,material="wood",project=null,saleOnly=false){
@@ -3961,6 +3962,7 @@ function restoreState(text, fail) {
     refreshSandboxFood(s);
     for (const [name, valid] of [
       ['Local stores', () => validStores(s,PROJECTS,MATERIALS)],
+      ['Seed loans', () => validSeedLoans(s)],
       ['FoodPolicy', () => validFoodPolicy(s)],
       ['AnimalCare', () => validAnimalCare(s,PROJECTS)],
       ['Hydrology', () => validHydrology(s)],

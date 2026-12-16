@@ -1,6 +1,6 @@
 import {tendedProjects} from './wild-land.js';
 import {productionLoad} from './production-hauling.js';
-import {CROPS} from './crops.js';
+import {CROPS,SEED_IDS} from './crops.js';
 
 // Shared material totals include the items on shelves. The balance is at
 // receiving. A carrier's load is checked out until physically put away.
@@ -9,6 +9,7 @@ const ingredients=[...Object.keys(CROPS),'honey','coffee'];
 const tools=['garden-tools','carpentry-tools','harvest-basket','watering-can','tool_heads','tools'];
 const parts=[...tools,'hardware','repair_supplies','planks','wood','electrical','plumbing','bamboo','logs','wheel_kit'];
 const rooms={
+  'seed-house':{name:'Seed shelves',capacity:40,items:SEED_IDS},
   home:{name:'Home pantry',capacity:12,items:pantry},
   kitchen:{name:'Kitchen stores',capacity:80,items:[...ingredients,...pantry]},
   'camp-kitchen':{name:'Kitchen shelf',capacity:24,items:[...ingredients,...pantry]},
@@ -91,6 +92,8 @@ export function furnishStores(s,defs){
     for(const id of parts)fill(p,id,8);
   for(const p of sites.filter(p=>defs[p.key].kind==='kitchen'))
     for(const id of [...pantry,...ingredients])fill(p,id,12);
+  for(const p of sites.filter(p=>defs[p.key].kind==='seed-house'))
+    for(const id of SEED_IDS)fill(p,id,8);
   for(const p of sites.filter(p=>!roomFor(p,defs).items))
     for(const [id,n] of Object.entries(stock))if(n>0)fill(p,id,s.mode==='sandbox'?8:n);
 }
@@ -110,7 +113,7 @@ export function stockJob(s,defs,r,protectedCount){
     if(free<=0||p.storagePaused)continue;
     const home=kind==='home', residents=s.people.filter(other=>other.home===p.id).length;
     if(home&&(!residents||used(p)>=residents*2))continue;
-    const ids=home?['meals','food']:kind==='workshop'?parts:kind==='tool-rack'?tools:room.items?ingredients:Object.keys(dock);
+    const ids=home?['meals','food']:kind==='workshop'?parts:kind==='tool-rack'?tools:kind==='seed-house'?SEED_IDS:room.items?ingredients:Object.keys(dock);
     for(const id of ids){
       if(!accepts(room,id))continue;
       const goal=home?residents*3-used(p):room.items||s.mode==='sandbox'?8-(p.stores?.[id]||0):free;

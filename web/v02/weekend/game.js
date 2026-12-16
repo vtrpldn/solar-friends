@@ -6,6 +6,7 @@ import {createDesalinationKit,createTidalStation} from '../library/seashore.js';
 import {reachMetres,coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} from './coast-layout.js';
 import {renderShelves} from './storage-ui.js';
 import {ANIMAL_RATIONS,PASTURE_CAPACITY} from './animal-care.js';
+import {renderSeedHouse} from './seed-house-ui.js';
 import {renderLeisure} from './leisure-ui.js';
 import {renderHusbandry} from './husbandry-ui.js';
 import {receivingStock} from './stores.js';
@@ -2841,6 +2842,7 @@ function renderSelection() {
   if (p) {
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
     const changed=text=>{message(text);persist();refreshUI();};
+    renderSeedHouse($('seed-house'),s,p,PROJECTS[p.key],changed);
     renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,screen=>management.open(screen));
     renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,changed);
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});

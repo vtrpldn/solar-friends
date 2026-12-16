@@ -1,5 +1,6 @@
 import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
+import {SEED_SAVING} from './seed-house.js';
 import {seedId} from './crops.js';
 import { siteDescription } from './site-space.js';
 import { craftingRule } from './crafting.js';
@@ -264,6 +265,7 @@ export function expandProjects(projects) {
   }
 }
 export const PROCESSES = {
+  ...SEED_SAVING,
   ...FISHING,
   desalination:{name:'Fit a seawater filter',kind:'water-pump',input:{pumps:1,plumbing:2,electrical:1},output:{},work:120,installation:true},
   solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:90},

@@ -57,7 +57,11 @@ export function workNeed(s,recipe,recipes,defs,count,batches=WORKING_BATCHES) {
   if (recipe.equipmentRepair) return equipmentSummary(s,recipe.equipmentRepair).broken > 0 ? -1 : null;
   const outputs = Object.keys(recipe.output);
   // Perishable food is harvested, cooked and bought against the food reserve instead.
-  if (!outputs.length || outputs.some(id => FOOD_SERVINGS[id])) return null;
+  // Keep at least one cooking batch of each crop before saving seed.
+  if (recipe.kind==='seed-house') {
+    for (const [id,n] of Object.entries(recipe.input))
+      if ((count(s,id)||0)-n < Math.max(4,protectedStock(s,id,recipes))) return null;
+  } else if (!outputs.length || outputs.some(id => FOOD_SERVINGS[id])) return null;
   for (const [id,n] of Object.entries(recipe.input))
     if (FOOD_SERVINGS[id] && (count(s,id)||0) - n < protectedStock(s,id,recipes)) return null;
   const id = outputs[0];
