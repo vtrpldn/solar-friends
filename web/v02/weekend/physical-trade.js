@@ -20,19 +20,25 @@ export function tradeDay(s){return Math.floor((540+s.time*.45)/1440);}
 export function transportCost(s){const q=tripEstimate(s.worldSettings?.town);return s.deliveryOnly?Math.round((35+q.km*.8)*100)/100:q.cost;}
 export function ensureTrade(s){return s.trade??={version:1,nextId:1,orders:[],market:{},dispatchAt:0};}
 export function pendingExports(s){return (s.trade?.orders||[]).filter(o=>o.status==='queued');}
+const aboardIds=s=>new Set(activeTrips(s).flatMap(trip=>trip.exports||[]));
+const activeOrder=(o,aboard)=>o.status==='queued'||o.status==='loaded'||o.returnFood||aboard.has(o.id);
+export function exportSlots(s){
+ const free=Math.max(0,32-pendingExports(s).length),orders=s.trade?.orders;
+ if(!orders||orders.length+free<=100)return free;
+ // Small batches can fill the entire history while drivers are still boarding.
+ const aboard=aboardIds(s);
+ return Math.min(free,100-orders.filter(o=>activeOrder(o,aboard)).length);
+}
 export function tradeQuote(s,id,materials,count,protect=0){
  const item=materials[id],t=ensureTrade(s),day=tradeDay(s),market=t.market[id],sold=market?.day===day?market.units:0;
  if(!item?.quantity||!item.price)return {error:'This resource cannot be traded.'};
  const quantity=Math.min(item.quantity,Math.floor(count(s,id)-protect));
  if(quantity<=0)return {error:'No unreserved stock available to sell.'};
- const buyer=buyerQuote(id,item,sold);
+ const buyer=buyerQuote(id,item,sold,quantity);
  if(sold+quantity>buyer.capacity)return {error:'The local buyer has enough for today. Demand returns tomorrow.'};
  if(!fitsCargo({[id]:quantity}))return {error:'This batch needs a larger delivery vehicle.'};
- if(t.orders.filter(o=>o.status==='queued').length>=32)return {error:'The sale queue is full.'};
- const boundary=(Math.floor(sold/item.quantity)+1)*item.quantity;
- const first=Math.min(quantity,boundary-sold), rest=quantity-first;
- const cents=Math.floor((buyer.cents*first+buyerQuote(id,item,sold+first).cents*rest)/item.quantity);
- return {quantity,cents,buyer:buyer.buyer,day,error:''};
+ if(!exportSlots(s))return {error:'The sale queue is full.'};
+ return {quantity,cents:buyer.cents,buyer:buyer.buyer,day,error:''};
 }
 export function reserveExport(s,id,materials,count,change,protect=0){
  const quote=tradeQuote(s,id,materials,count,protect);if(quote.error)return false;
@@ -40,25 +46,40 @@ export function reserveExport(s,id,materials,count,change,protect=0){
  if(t.market[id]?.day!==quote.day)t.market[id]={day:quote.day,units:0};
  t.market[id].units+=quote.quantity;
  t.orders.push({id:t.nextId++,material:id,quantity:quote.quantity,cents:quote.cents,buyer:quote.buyer,status:'queued',created:s.time,marketDay:quote.day,...(foodLots?.length?{foodLots}: {})});
- const active=t.orders.filter(o=>['queued','loaded'].includes(o.status)||o.returnFood||activeTrips(s).some(t=>(t.exports||[]).includes(o.id)));
- t.orders=[...t.orders.filter(o=>['sold','cancelled','spoiled'].includes(o.status)&&!active.includes(o)).slice(-(100-active.length)),...active];
+ const aboard=aboardIds(s),history=[],active=[];
+ for(const order of t.orders)(activeOrder(order,aboard)?active:history).push(order);
+ t.orders=[...history.slice(Math.max(0,t.orders.length-100)),...active];
  if(!t.dispatchAt)t.dispatchAt=s.time+TRADE_RULES.dispatchAfter;
  return true;
 }
 export function cancelExport(s,id,change){
  const t=ensureTrade(s),o=t.orders.find(o=>o.id===id&&o.status==='queued');if(!o)return false;
  change(s,o.material,o.quantity,o.foodLots);o.status='cancelled';
+ if(!pendingExports(s).length)t.dispatchAt=0;
  const m=t.market[o.material];if(m?.day===o.marketDay)m.units=Math.max(0,m.units-o.quantity);
  return true;
 }
 export function loadExports(s,trip,base={}){
  const t=ensureTrade(s),cargo={...base};trip.exports??=[];
- for(const id of trip.exports){const o=t.orders.find(o=>o.id===id);if(o?.status==='loaded')cargo[o.material]=(cargo[o.material]||0)+o.quantity;}
- for(const o of pendingExports(s)){
-  const next={...cargo,[o.material]:(cargo[o.material]||0)+o.quantity};if(!fitsCargo(next))continue;
-  Object.assign(cargo,next);o.status='loaded';trip.exports.push(o.id);
+ // Boarding can last long enough for food to spoil. Keep its cargo
+ // slot reserved until unloading, just as on the saved outbound manifest.
+ if(trip.exports.length){
+  const loaded=new Set(trip.exports);
+  for(const o of t.orders)if(loaded.has(o.id)&&(o.status==='loaded'||o.returnFood)){
+   cargo[o.material]=(cargo[o.material]||0)+o.quantity;
+  }
  }
- if(!pendingExports(s).length)t.dispatchAt=0;
+ let waiting=false;
+ const used=cargoSize(cargo);
+ for(const o of t.orders){
+  if(o.status!=='queued')continue;
+  const unit=cargoUnit(o.material),kg=unit.kg*o.quantity,m3=unit.m3*o.quantity;
+  if(used.kg+kg>TRADE_RULES.cargoKg+1e-8||used.m3+m3>TRADE_RULES.cargoM3+1e-8){waiting=true;continue;}
+  used.kg+=kg;used.m3+=m3;
+  cargo[o.material]=(cargo[o.material]||0)+o.quantity;
+  o.status='loaded';trip.exports.push(o.id);
+ }
+ if(!waiting)t.dispatchAt=0;
  return cargo;
 }
 export function settleExports(s,trip,transact){
@@ -95,12 +116,18 @@ export function validTrade(s,materials){
 }
 
 export function blueprintManifest(projects,limits=TRADE_RULES){
- const cargo={},shipments=[];
- for(const p of projects){const items={};for(const [id,amount]of Object.entries(p.pendingMaterials||{})){
-   const u=cargoUnit(id),used=cargoSize(cargo);
-   const take=Math.min(amount,Math.floor(Math.min((limits.cargoKg-used.kg)/u.kg,(limits.cargoM3-used.m3)/u.m3)+1e-8));
-   if(take>0){items[id]=take;cargo[id]=(cargo[id]||0)+take;}
- }if(Object.keys(items).length)shipments.push({project:p.id,items});}
+ const shipments=[];
+ let kg=0,m3=0;
+ for(const p of projects){
+  const items={};
+  for(const [id,amount]of Object.entries(p.pendingMaterials||{})){
+   const u=cargoUnit(id);
+   const room=Math.min((limits.cargoKg-kg)/u.kg,(limits.cargoM3-m3)/u.m3);
+   const take=Math.min(amount,Math.floor(room+1e-8));
+   if(take>0){items[id]=take;kg+=take*u.kg;m3+=take*u.m3;}
+  }
+  if(Object.keys(items).length)shipments.push({project:p.id,items});
+ }
  return shipments;
 }
 export function receiveBlueprintShipment(s,trip){

@@ -1,6 +1,7 @@
 import {FOOD_SERVINGS,foodPortions} from './food-storage.js';
 import { protectedEquipment } from './equipment.js';
 import {buyerQuote} from './local-market.js';
+import {exportSlots} from './physical-trade.js';
 // Shared by the simulation and the resource dialog; policies never create stock.
 export const WORK_GROUPS={food:'Food & water',maintenance:'Sanitation & maintenance',production:'Production & harvesting',construction:'Construction'};
 export function economyPolicies(s){
@@ -20,9 +21,13 @@ export function salePreview(s,id,materials,recipes,count){
  const reserve=protectedStock(s,id,recipes),day=Math.floor((540+s.time*.45)/1440);
  const sold=p.day===day?p.sold||0:0,limit=p.daily>0?Math.max(0,p.daily-sold):Infinity;
  const quantity=stock>Math.max(p.above,reserve)?Math.floor(Math.min(Math.max(0,stock-reserve),limit)/item.quantity)*item.quantity:0;
- const market=s.trade?.market?.[id],used=market?.day===day?market.units:0;let revenue=0,accepted=0;
- for(let n=0;n<quantity;n+=item.quantity){const quote=buyerQuote(id,item,used+n);if(quote.remaining<item.quantity)break;accepted+=item.quantity;revenue+=quote.cents/100;}
- return {quantity:accepted,revenue,reserve,day,reason:accepted?'Ready to sell':quantity?'Buyer demand exhausted':stock<=Math.max(p.above,reserve)?'Reserve protected':'Daily limit or batch size'};
+ const market=s.trade?.market?.[id],used=market?.day===day?market.units:0;
+ const slots=exportSlots(s),remaining=buyerQuote(id,item,used).remaining;
+ const accepted=Math.min(quantity,item.quantity*slots,Math.floor(remaining/item.quantity)*item.quantity);
+ // Reservations are made one whole batch at a time, just as the preview shows.
+ let cents=0;
+ for(let n=0;n<accepted;n+=item.quantity)cents+=buyerQuote(id,item,used+n).cents;
+ return {quantity:accepted,revenue:cents/100,reserve,day,reason:accepted?'Ready to sell':!slots?'Sale queue full':quantity?'Buyer demand exhausted':stock<=Math.max(p.above,reserve)?'Reserve protected':'Daily limit or batch size'};
 }
 export function validatePolicies(s,materials){
  if(!s.projects.every(p=>p.stockTarget===undefined||(Number.isInteger(p.stockTarget)&&p.stockTarget>=0&&p.stockTarget<=10000)))return false;

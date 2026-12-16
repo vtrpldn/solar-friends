@@ -80,6 +80,10 @@ export function dayShiftOffer(s, r) {
   const day = work?.day ?? (hour >= 11 || r.lastOutsideDay === absoluteDay ? absoluteDay + 1 : absoluteDay);
   const offer = {job: job.name, hours: shiftHours(job, fullDay), pay: shiftPay(job, fullDay), fare: COMMUTE_FARE, day};
 
+  if (r.favourBooked || work?.favour) {
+    return {...offer, status: 'favour', available: false, job: 'Helping a neighbour', pay: 0, fare: 0,
+      reason: work ? 'Returning a day of help to the neighbours.' : 'Already booked to help the neighbours.'};
+  }
   if (work) {
     const reason = {
       outbound: 'Walking to the bus for work.',
