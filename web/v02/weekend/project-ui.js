@@ -1,6 +1,8 @@
 import {voyageLabel} from './canoe.js';
 import {isFishing,netOpen,netWindow} from './marine.js';
 import {tideAt,tideText} from './coast-layout.js';
+import {DRYING} from './solar-drying.js';
+import {HOUR} from './weather.js';
 import {biologyLabel} from './biological-production.js';
 export {projectLabel} from './project-names.js';
 
@@ -62,6 +64,18 @@ export function productionActivity(state, project, processes) {
     const label = !name ? (bed?'Harvest queued':'Filter queued') : current;
     const status=operation.status?.startsWith('Waiting')?operation.status:name||'Waiting for a resident';
     return {progress,label,detail:`${status} · ${Math.round(progress*100)}% complete`};
+  }
+  if(DRYING[operation.recipe]){
+    // Loading and unloading each have half the resident work. The middle
+    // 80% tracks the actual accumulated sunlight, including overnight pauses.
+    const loaded=operation.planted;
+    const onTrays=operation.phase==='growing';
+    const sun=1-(operation.growthRemaining||0)/(DRYING[operation.recipe].sunHours*HOUR);
+    const carrying=operation.phase==='return';
+    const label=carrying?'Returning to stores':onTrays?'Solar drying':loaded?'Unload trays':'Load trays';
+    const detail=onTrays?operation.status:operation.returnItems?'Spoiled · returning usable remains':
+      `${recipe.name} · ${workers[0]?.name||'Waiting for a resident'} · ${label.toLowerCase()}`;
+    return {label,detail,progress:carrying?1:progress*.2+(loaded?sun*.8:0)};
   }
   if (operation.phase === 'growing') return {progress, label: biologyLabel(operation.recipe), detail: `${recipe.name} · ${operation.status || 'Developing naturally'} · No resident needs to wait here`};
   const reportedStatus = operation.status === 'Building switched off' && state.infrastructure?.nodes[project.id]?.enabled ? '' : operation.status;

@@ -73,6 +73,7 @@ import {
   infrastructureStep,
   connect,
   useWater,
+  availableWater,
   LIQUIDS,
   liquidIndex,
   retireUntreatedWater,
@@ -677,7 +678,7 @@ export function holdInGround(s,b) {
   return crop.window >= IN_GROUND_WINDOW && crop.shelf < crop.window && materialCount(s,b.crop) >= IN_GROUND_STOCK &&
     (s.time - b.ripeAt) / GAME_DAY < crop.window - IN_GROUND_MARGIN;
 }
-const farmProducts = {orchard:'fruit', grove:'bananas', coffee:'coffee', apiary:'honey', coop:'eggs', goat_pasture:'milk'};
+const farmProducts = {quintal:'quintal_harvest', orchard:'fruit', grove:'bananas', coffee:'coffee', apiary:'honey', coop:'eggs', goat_pasture:'milk'};
 
 function scheduleFarmWork(s) {
   if (s.stage !== 'playing') return;
@@ -847,11 +848,11 @@ export function maintainWater(s) {
   for(const op of [...(s.operations||[])]) {
     const recipe=PROCESSES[op.recipe],n=sys.nodes[op.site];
     if(op.done||(op.waterPaid&&op.phase!=="growing")||!recipe?.water||!n||s.operations.some(o=>!o.done&&o.water&&o.site===n.id))continue;
-    if(n.water[0]>=recipe.water)continue;
+    if(availableWater(sys,n)>=recipe.water)continue;
     if(n.capacity[0])queueWater(s,waterSource(sys,n),n.id);
   }
   for(const p of tendedProjects(s,PROJECTS)){
-    const n=sys.nodes[p.id];if(!n||!n.enabled||!n.capacity[0]||n.water[0]>=Math.min(12,n.capacity[0]*.5)||s.operations?.some(o=>!o.done&&o.water&&o.site===p.id))continue;
+    const n=sys.nodes[p.id];if(!n||!n.enabled||!n.capacity[0]||availableWater(sys,n)>=Math.min(12,n.capacity[0]*.5)||s.operations?.some(o=>!o.done&&o.water&&o.site===p.id))continue;
     const growing=p.cultivation?.beds.some(b=>b.irrigation&&['growing','harvestable'].includes(b.stage)&&!harvestExpired(b,s.time))||s.operations?.some(o=>!o.done&&o.site===p.id&&CROP_CARE[o.recipe]&&['growing','process'].includes(o.phase)&&p.irrigationPolicy!=='rainfed');
     if(growing)queueWater(s,waterSource(sys,n),p.id);
   }
@@ -931,7 +932,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
     if (
       recipe.water &&
       !op.waterPaid &&
-      node.water[0] < recipe.water
+      availableWater(sys,node) < recipe.water
     ) {
       op.status = "Waiting for usable water";
       return false;
@@ -1073,7 +1074,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
       )
     ) {
       // Water may be on hand while the used-water tank has no room left.
-      op.status = node.capacity[2] - node.water[2] < recipe.water * .8 && node.water[0] >= recipe.water
+      op.status = node.capacity[2] - node.water[2] < recipe.water * .8 && availableWater(sys,node) >= recipe.water
         ? "Greywater tank is full; waiting for it to be emptied" : "Waiting for usable water";
       r.action = "blocked";
       return true;

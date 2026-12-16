@@ -1,4 +1,5 @@
 import {projectLabel} from './project-names.js';
+import {DRYING,dryingEta} from './solar-drying.js';
 import {DAY} from './weather.js';
 import {BIOLOGY, CROP_CARE, growthRate} from './biological-production.js';
 import {CROPS, harvestExpired, daysToHarvest} from './cultivation.js';
@@ -29,6 +30,10 @@ export function upcomingMilestones(s, days, {projects = {}} = {}) {
       const p = s.projects?.find(p => p.id === op.site);
       const label = `${op.recipe.replaceAll('_', ' ')}${p ? ` · ${siteName(p)}` : ''}`;
       if (op.phase === 'growing') {
+        if(DRYING[op.recipe]){
+          add(dryingEta(s,op), `${label}: trays dry`, 'Based on forecast sunshine. Residents must unload the trays.', true);
+          continue;
+        }
         const moisture = CROP_CARE[op.recipe] && p ? (p.soilMoisture ?? .75) : 1;
         const fertility = CROP_CARE[op.recipe] && p ? .5 + .5 * (p.soilFertility ?? 1) : 1;
         const rate = growthRate(s, op.recipe) * (moisture < .1 ? 0 : Math.min(1, moisture / .4)) * fertility;

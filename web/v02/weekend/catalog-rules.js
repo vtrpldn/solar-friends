@@ -1,5 +1,6 @@
 import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
+import {DRYER_RECIPES} from './solar-drying.js';
 import {SEED_SAVING} from './seed-house.js';
 import {seedId} from './crops.js';
 import { siteDescription } from './site-space.js';
@@ -266,6 +267,11 @@ export function expandProjects(projects) {
 }
 export const PROCESSES = {
   ...SEED_SAVING,
+  ...DRYER_RECIPES,
+  quintal_harvest: {
+    name:'Grow fruit and cowpeas', input:{cowpea_seed:1},
+    output:{food:8,cowpea:8,scraps:4}, kind:'quintal', work:75,
+  },
   ...FISHING,
   desalination:{name:'Fit a seawater filter',kind:'water-pump',input:{pumps:1,plumbing:2,electrical:1},output:{},work:120,installation:true},
   solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:90},
