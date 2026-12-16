@@ -12,7 +12,7 @@ import { ensureAnimalCare, ANIMAL_RATIONS } from './animal-care.js';
 import { autoConnectUtilities } from './auto-utilities.js';
 import { furnishStores } from './stores.js';
 import { DAY, weatherStep } from './weather.js';
-import { BIOMES, applySettings } from './world-settings.js';
+import { BIOMES, DEFAULT_SETTINGS, applySettings } from './world-settings.js';
 
 // Isolated desktop fixture, never loaded from or autosaved over a village.
 // The test validates the layout through plan(); the browser seeds those same
@@ -27,7 +27,19 @@ export function createScalePreview(validate = false, collection = 'village', bio
     s.mode='story';
     s.stock={x:42,z:16};
   }
-  if (BIOMES[biome]) applySettings(s, {...s.worldSettings, biome});
+  if (BIOMES[biome]) applySettings(s, {...DEFAULT_SETTINGS, ...s.worldSettings, biome});
+  // Keep one flowering landmark among the shade trees. When previewing
+  // another biome, use its local canopy in the same planting positions.
+  function plantBorder(landmark,positions){
+    const habitat=BIOMES[biome]||BIOMES[DEFAULT_SETTINGS.biome];
+    const native=habitat.trees.filter(id=>PROJECTS['wild-'+id]);
+    for(const [i,[x,z]] of positions.entries()){
+      const tree=i===0
+        ? (habitat.flowering.includes(landmark)?landmark:habitat.flowering[0])
+        : native[i%native.length];
+      s.projects.push({id:s.nextId++,key:'wild-'+tree,x,z,natural:true,work:1,delivered:0});
+    }
+  }
   function place(key,x,z) {
     if(validate) {
       // The preview starts built. Supply its construction materials here so
@@ -63,11 +75,9 @@ export function createScalePreview(validate = false, collection = 'village', bio
     for(let x=34;x<=49;x++)place('road',x,15);
     for(let z=11;z<=19;z++)if(z!==15)place('road',43,z);
     for(const p of s.projects)if(p.key==='road')p.roadFinish=p.z===15?'flagstone':'brick';
-    for(const [tree,x,z] of [
-      ['ipe_rosa',33,14],['jucara',32,14],['quaresmeira',36,18],['ipe_amarelo',38,8],
-      ['jucara',43,9],['ipe_amarelo',49,14],['ipe_rosa',49,19],['jucara',48,19],
-      ['quaresmeira',50,11],['jucara',38,20],
-    ])s.projects.push({id:s.nextId++,key:'wild-'+tree,x,z,natural:true,work:1,delivered:0});
+    plantBorder('ipe_rosa',[
+      [33,14],[50,11],[32,14],[36,18],[38,8],[49,19],[49,14],[48,19],[43,9],[38,20],
+    ]);
     s.people.forEach((r,i)=>Object.assign(r,{x:40+i*.8,z:15+(i%3)*.4,walk:[],target:null}));
     for(const [id,amount] of Object.entries({cowpea:8,corn:12,pumpkin:6,food:8,cowpea_seed:2}))foodChange(s,id,amount);
     furnishStores(s,PROJECTS);
@@ -102,11 +112,9 @@ export function createScalePreview(validate = false, collection = 'village', bio
     place('garden-bench',36,12);
     place('garden-bench',45,18);
     for(const p of s.projects)if(p.key==='road')p.roadFinish=p.z===14?'flagstone':'brick';
-    for(const [tree,x,z] of [
-      ['ipe_rosa',35,12],['jucara',34,11],['quaresmeira',35,16],
-      ['ipe_amarelo',40,8],['jucara',42,8],['ipe_rosa',47,14],
-      ['quaresmeira',47,17],['ipe_amarelo',42,19],['jucara',42,20],
-    ])s.projects.push({id:s.nextId++,key:'wild-'+tree,x,z,natural:true,work:1,delivered:0});
+    plantBorder('ipe_amarelo',[
+      [40,8],[35,12],[34,11],[35,16],[47,14],[47,17],[42,20],[42,19],[42,8],
+    ]);
     autoConnectUtilities(s,PROJECTS);
     // Open mid-visit. All five positions come from the same reservations as
     // ordinary free time. After these breaks the scheduler takes over.
