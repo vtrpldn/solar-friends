@@ -102,7 +102,7 @@ export function validTrade(s,materials){
  const allExports=activeTrips(s).flatMap(t=>t.exports||[]);
  if(new Set(allExports).size!==allExports.length)return false;
  if(t.orders.some(o=>(o.status==='loaded'||o.returnFood)&&!allExports.includes(o.id)))return false;
- if(t.orders.some(o=>o.returnFood!==undefined&&(typeof o.returnFood!=='boolean'||(o.returnFood&&o.status!=='spoiled'))))return false;
+ if(t.orders.some(o=>o.returnFood!==undefined&&(typeof o.returnFood!=='boolean'||(o.returnFood&&(o.status!=='spoiled'||!Array.isArray(o.foodLots))))))return false;
  for(const trip of activeTrips(s)){
   const exports=trip.exports||[];if(!Array.isArray(exports))return false;
   if(exports.some(id=>!t.orders.some(o=>o.id===id&&['loaded','sold','spoiled'].includes(o.status))))return false;

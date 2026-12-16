@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {village,addSite} from './fixtures.mjs';
-import {MATERIALS,PROCESSES,automaticSales,materialCount,save,restore,sellMaterial,supplyRun} from '../web/v02/weekend/simulation.js';
+import {MATERIALS,PROCESSES,automaticSales,materialCount,save,restore,sellMaterial,supplyRun,storedMaterials,storageCapacity} from '../web/v02/weekend/simulation.js';
 import {foodChange,foodStorageStep} from '../web/v02/weekend/food-storage.js';
 import {economyPolicies,salePreview} from '../web/v02/weekend/economy-policies.js';
 import {buyerQuote} from '../web/v02/weekend/local-market.js';
@@ -50,6 +50,16 @@ for(let i=0;i<3;i++)assert(sellMaterial(car,'bamboo'));
 assert(fitsCargo(loadExports(car,car.trip)));
 assert.equal(pendingExports(car).length,1);
 assert(restore(save(car)));
+const missingCargo=JSON.parse(save(car));
+delete missingCargo.trade.orders[0].foodLots;
+assert.equal(restore(JSON.stringify(missingCargo)),null,'a returning load must have a lot list');
+
+// The unsold eleven portions still have to come back to the village.
+car.deliveryOnly=true;
+car.materials.stone+=storageCapacity(car)-storedMaterials(car)-22;
+assert(!supplyRun(car,'wood'),'returning portions need room, even on a sale-only trip');
+car.materials.stone--;
+assert(supplyRun(car,'wood'),'the spoiled portion no longer takes up a shelf slot');
 
 // One-egg orders can fill the 100-entry trade ledger while a car boards.
 const {s:small}=village({zero:true,wood:0});

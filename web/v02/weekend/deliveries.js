@@ -1,6 +1,6 @@
 import {reserveSupplier,purchaseCategory} from './supplier-stock.js';
 import {blueprintManifest,fitsCargo,receiveBlueprintShipment,transportCost,TRUCK_LIMITS} from './physical-trade.js';
-import {uncollectedProjects} from './trip-state.js';
+import {uncollectedProjects,purchaseQuantity} from './trip-state.js';
 import {transact} from './finances.js';
 import {spendableMoney} from './procurement-budget.js';
 import {freshLots,FOOD_DAYS} from './food-storage.js';
@@ -29,7 +29,7 @@ export function deliveryStep(s,dt,materials,changeMaterial,stored,capacity){
  d.unloaded=Math.min(TRUCK_UNLOAD,(d.unloaded||0)+dt);if(d.unloaded<TRUCK_UNLOAD)return;
  if(d.shipments)receiveBlueprintShipment(s,d);
  else{
-  const quantity=d.foodLots?d.foodLots.reduce((n,l)=>n+l.n,0):d.quantity;
+  const quantity=purchaseQuantity(d,materials);
   if(stored+quantity>capacity){d.status='Delivery waiting: storage full';return;}
   changeMaterial(s,d.material,quantity,d.foodLots);
  }

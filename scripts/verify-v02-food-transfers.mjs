@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {village,advanceUntil} from './fixtures.mjs';
-import {MATERIALS,PROCESSES,productionBlocker,queueProduction,storageCapacity,storedMaterials} from '../web/v02/weekend/simulation.js';
+import {MATERIALS,PROCESSES,productionBlocker,queueProduction,storageCapacity,storedMaterials,supplyRun,tick,save,restore} from '../web/v02/weekend/simulation.js';
 import {foodPolicy,kitchenPlan} from '../web/v02/weekend/food-policy.js';
 import {foodPortions,foodReserve,foodStorageStep} from '../web/v02/weekend/food-storage.js';
 import {pantryForecast} from '../web/v02/weekend/food-planning.js';
@@ -28,6 +28,21 @@ foodStorageStep(truck,PROCESSES,MATERIALS);
 foodStorageStep(truck,PROCESSES,MATERIALS);
 assert.equal(truck.foodStorage.spoiled.food,6);
 assert.equal(truck.delivery.foodLots.length,0);
+
+// Losing part of an incoming load used to reserve all its space while
+// counting none of its food, causing both overbuying and rejected orders.
+const {s:mixed}=village({seed:0,money:10000,zero:true});
+mixed.deliveryOnly=true;
+assert(supplyRun(mixed,'food'));
+mixed.delivery.foodLots=[{n:4,expires:1},{n:8,expires:10000}];
+mixed.deliveryOnly=false;
+mixed.foodReserveDays=8/(3*mixed.people.length);
+mixed.time=1;
+tick(mixed,.1);
+assert(!mixed.trip,'eight surviving portions meet the emergency target');
+mixed.materials.stone+=storageCapacity(mixed)-storedMaterials(mixed)-20;
+assert(supplyRun(mixed,'wood'),'eight portions plus twelve timber pieces fit');
+assert(restore(save(mixed)));
 
 // One pot replaces four units with four meals. Scraps belong to the outdoor heap.
 const {s,sites:[kitchen]}=village({seed:0,zero:true,food:{food:30},wood:0,buildings:['kitchen'],emergencyFood:false});

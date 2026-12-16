@@ -20,7 +20,7 @@ import {projectMaterials,captureProjectMaterials} from './project-materials.js';
 import {dispatchReady,validLogisticsPolicy} from './logistics-policy.js';
 import {requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
 import {orderDelivery,deliveryStep,validDelivery} from "./deliveries.js";
-import {activeTrips,uncollectedProjects} from "./trip-state.js";
+import {activeTrips,uncollectedProjects,purchaseQuantity,returnedFoodQuantity} from "./trip-state.js";
 import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceParts,ANIMAL_CARE} from "./asset-upkeep.js";
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
@@ -753,7 +753,11 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
 function maintainFood(s) {
   if(s.time<(s.nextFoodCheck||0))return;
   s.nextFoodCheck=s.time+10;
-  const incoming=[...activeTrips(s),s.delivery].filter(t=>t&&!t.foodSpoiled&&!t.saleOnly&&!t.project&&FOOD_SERVINGS[t.material]).reduce((n,t)=>n+Math.floor((t.foodLots?.reduce((q,l)=>q+(l.expires>s.time?l.n:0),0)??MATERIALS[t.material].quantity)/FOOD_SERVINGS[t.material]),0);
+  let incoming=0;
+  for(const trip of [...activeTrips(s),s.delivery]){
+    const serving=trip&&FOOD_SERVINGS[trip.material];
+    if(serving)incoming+=Math.floor(purchaseQuantity(trip,MATERIALS)/serving);
+  }
   const food=pantryForecast(s).served+incoming;
   const target=Math.ceil(s.people.length*3*(s.foodReserveDays??1.5));
   if(food>=target)return;
@@ -1923,7 +1927,9 @@ export function prioritize(s, id) {
     "The group will pick up this project next. Current carrying trips finish first.",
   );
 }
-function inboundStock(s){return [...activeTrips(s),s.delivery].filter(t=>t&&!t.saleOnly&&!t.project&&!t.shipments).reduce((n,t)=>n+(t.quantity??MATERIALS[t.material]?.quantity??0),0);}
+function inboundStock(s){
+  return activeTrips(s).reduce((n,t)=>n+purchaseQuantity(t,MATERIALS)+returnedFoodQuantity(s,t),purchaseQuantity(s.delivery,MATERIALS));
+}
 export function supplyRun(s,material="wood",project=null,saleOnly=false){
  const hour=((540+s.time*.45)/60)%24;
  if(hour<7||hour>=18)return false;
@@ -2936,7 +2942,7 @@ function tripStep(s, ctx) {
     if (trip.phase === "boarding" || trip.phase === "unloading") {
       const shopping=trip.phase==='unloading'&&!trip.project&&!trip.shipments&&!trip.saleOnly;
       const store=shopping && (trip.unloadAt ? storageStop(s,r,0,trip.unloadAt) :
-        storageDestination(s,r,0,{[trip.material]:MATERIALS[trip.material].quantity}));
+        storageDestination(s,r,0,{[trip.material]:purchaseQuantity(trip,MATERIALS)}));
       if(store?.site)trip.unloadAt=store.site.id;
       const target=trip.phase==='boarding'?carDoor(trip.vehicle):store?.site?store.point:{...s.stock};
       r.target = target;
@@ -2973,11 +2979,11 @@ function tripStep(s, ctx) {
             item = MATERIALS[id];
           const project = s.projects.find(p => p.id === trip.project);
           const orders = trip.projects || [trip.project];
+          const n=purchaseQuantity(trip,MATERIALS),unloading=n+returnedFoodQuantity(s,trip);
+          if(unloading>0&&storedMaterials(s)+unloading>storageCapacity(s))continue;
           if(trip.shipments) receiveBlueprintShipment(s,trip);
           else if (project) for (const p of s.projects.filter(p=>orders.includes(p.id))) delete p.pendingMaterials;
-          else if(!trip.saleOnly && storedMaterials(s)+(trip.foodLots?.reduce((n,l)=>n+l.n,0)??item.quantity)>storageCapacity(s))continue;
-          else if (!trip.saleOnly) {
-            const n=trip.foodSpoiled?trip.foodLots.reduce((n,l)=>n+l.n,0):item.quantity;
+          else if (n>0) {
             changeMaterial(s,id,n,trip.foodLots);
             putAway(store?.site,PROJECTS,id,n);
           }
@@ -2985,10 +2991,12 @@ function tripStep(s, ctx) {
           r.action = "idle";
           r.cargo = false;
           if(s.trip===trip)s.trip=null;else s.secondTrip=null;
-          say(
-            s,
-            trip.foodSpoiled ? `${r.name} returned; the purchased food spoiled during the trip.` : trip.saleOnly ? `${r.name} returned from selling the village surplus.` : project ? `${r.name} unloaded reserved materials for ${orders.length === 1 ? PROJECTS[project.key].name : `${orders.length} projects`}. Any remaining materials will follow on another trip.` : `${r.name} unloaded ${item.quantity} ${item.name} from the car.`,
-          );
+          if(trip.foodSpoiled){
+            say(s,n ? `${r.name} unloaded ${n} ${item.name}. The rest spoiled during the trip.`
+                    : `${r.name} returned. The purchased food spoiled during the trip.`);
+          }else if(trip.saleOnly)say(s,`${r.name} returned from selling the village surplus.`);
+          else if(project)say(s,`${r.name} unloaded reserved materials for ${orders.length === 1 ? PROJECTS[project.key].name : `${orders.length} projects`}. Any remaining materials will follow on another trip.`);
+          else say(s,`${r.name} unloaded ${n} ${item.name} from the car.`);
         }
       }
     } else {
