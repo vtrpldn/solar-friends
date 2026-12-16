@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import {createResident,RESIDENT_IDS,poseResident} from '../web/v02/residents/rig.js';
 import {createAsset} from '../web/v02/library/catalog.js';
 import {createHash} from 'node:crypto';
-const signatures=new Set(),baseline=createResident().rig;
+const faces=new Set(),signatures=new Set(),baseline=createResident().rig;
 const anchors=rig=>rig.joints.map(j=>[j.name,...j.position.toArray()]);
 poseResident(baseline,'idle',0);
 for(const id of RESIDENT_IDS.slice(1)){
  const resident=createResident(id),again=createResident(id),catalog=createAsset(id);
  assert.deepEqual(anchors(resident.rig),anchors(baseline),'identity preserves joint and tool alignment');
+ const face=resident.rig.head.getObjectByName('face');
+ faces.add(JSON.stringify([...face.geometry.attributes.position.array]));
  let triangles=0;const silhouette=createHash('sha256');
  catalog.updateMatrixWorld(true);
  catalog.traverse(mesh=>{
@@ -29,5 +31,6 @@ for(const id of RESIDENT_IDS.slice(1)){
  poseResident(baseline,'idle',0);
  console.log(`${id}: ${triangles} triangles`);
 }
+assert.equal(faces.size,5,"friends have distinct faces without hair, clothes or colour");
 assert.equal(signatures.size,5,'each friend has a different geometry silhouette, independent of color');
 console.log('PASS five distinct geometries, shared interaction anchors, matte materials, allocation reuse and triangle budgets');

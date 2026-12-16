@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { box, cylinder, ball, beam } from "../workshop/models.js";
+import { box, cylinder, ball, beam, mesh } from "../workshop/models.js";
 export const RESIDENT_IDS = [
   "resident",
   "iara",
@@ -30,13 +30,79 @@ function joint(parent, name, x = 0, y = 0, z = 0) {
   parent.add(g);
   return g;
 }
+// A flat panel across the cheekbones keeps the painted features legible.
+// Each row describes a horizontal cut, from chin to crown, in metres.
+const portraits = {
+  resident: { cheek:.19, jaw:.15, chin:-.17, brow:.005, nose:.065, smile:.012, tilt:.03 },
+  iara: { cheek:.173, jaw:.099, chin:-.19, brow:-.005, nose:.054, smile:.024, tilt:-.095 },
+  bento: { cheek:.218, jaw:.196, chin:-.17, brow:.004, nose:.084, smile:.013, tilt:.055 },
+  luz: { cheek:.205, jaw:.143, chin:-.157, brow:-.014, nose:.047, smile:.032, tilt:.12 },
+  caua: { cheek:.152, jaw:.118, chin:-.213, brow:-.008, nose:.092, smile:-.006, tilt:-.055 },
+  nina: { cheek:.188, jaw:.114, chin:-.15, brow:.002, nose:.044, smile:.017, tilt:-.13 },
+};
+function carve(parent, material, rows) {
+  const points = [], faces = [];
+  for (const [y,w,front,back,shift=0] of rows) {
+    const start = points.length / 3;
+    for (const [x,z] of [[.65,front],[-.65,front],[-1,0],[-.68,-back],[.68,-back],[1,0]])
+      points.push(x*w+shift,y,z);
+    if (start) for (let i=0;i<6;i++) {
+      const a=start+i,b=start+(i+1)%6;
+      faces.push(a-6,a,b,b,b-6,a-6);
+    }
+  }
+  const end=points.length/3-6;
+  for(let i=1;i<5;i++) faces.push(0,i,i+1,end,end+i+1,end+i);
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(points,3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  // Use the workshop palette so clothing and skin still take their identity colours.
+  return mesh(parent,shape,material,0,0,0);
+}
+
+function portrait(head,id) {
+  const {cheek,jaw,chin,brow,nose,smile}=portraits[id] || portraits.resident;
+  const face=carve(head,'skin',[[chin,jaw,.135,.08],[ -.09,cheek,.167,.15],
+    [.09,cheek,.167,.16],[.18,cheek*.81,.11,.125]]);
+  face.name="face";
+  const ink=[];
+  function stroke(x,y,u,v,weight) {
+    ink.push(x,y,.17, u,v,.17, x,y+weight,.17,
+             u,v,.17, u,v+weight*.7,.17, x,y+weight,.17);
+  }
+  for(const side of [-1,1]){
+    const x=side*cheek*.38;
+    const ear=mesh(head,new THREE.OctahedronGeometry(.045),"skin",side*cheek,-.035,0);
+    ear.scale.set(.74,1,.76);
+    const arch=id==="iara" && side===1 ? .063 : .046;
+    stroke(x-.035,arch-side*brow,x+.035,arch+side*brow, id==='bento' ? .023:.013);
+    if(id==='luz'){
+      stroke(x-.027,.002,x,.015,.011);
+      stroke(x,.015,x+.027,.004,.011);
+    }else{
+      stroke(x-.011,-.012,x+.011,-.012,id==='bento' ? .022:.035);
+    }
+  }
+  stroke(-.045,-.077+smile*.55,.005,-.077,.011);
+  stroke(.005,-.077,.05,-.077+smile,.011);
+  const marks=new THREE.BufferGeometry();
+  marks.setAttribute('position',new THREE.Float32BufferAttribute(ink,3));
+  marks.computeVertexNormals();
+  head.add(new THREE.Mesh(marks,detailMaterial('#281d22')));
+  // A wedge with a high bridge gives each silhouette a clear profile.
+  const bridge=carve(head,'skin',[[-.049,.032,.006,.01],[-.03,.034,nose,.01],[.047,.011,.002,.01]]);
+  bridge.position.z=.165;
+}
+
 export function createResident(id = "resident") {
   const look = looks[id] || looks.resident;
   const root = new THREE.Group(),
     hips = joint(root, "hips", 0, 0.9),
     head = joint(hips, "head", 0, 0.59);
-  const torso = cylinder(hips, 0.25, 0.21, 0.44, "shirt", 0, 0.2, 0, 6);
-  torso.scale.z = 0.68;
+  const hem = look.outfit==="apron" ? .29 : look.shorts ? .26 : .218;
+  const torso = carve(hips,"shirt",[[look.shorts?-.066:-.025,hem,.15,.146],
+    [.31,.266,.145,.145],[.424,.139,.094,.1]]);
   torso.scale.x = look.width;
   ball(hips,.22,"trousers",0,-.015,0,[1,.55,.7],0);
   const clothes = joint(hips, "clothing");
@@ -48,44 +114,44 @@ export function createResident(id = "resident") {
     if (look.outfit === "overalls")
       for (const x of [-0.12, 0.12])
         box(clothes, 0.045, 0.3, 0.035, material, x, 0.29, -0.15);
-    box(clothes, 0.13, 0.08, 0.015, material, 0, 0.15, 0.185);
+    box(clothes, 0.13, 0.08, 0.015, look.glasses ? "teal" : "earth", 0, 0.15, 0.185);
     if(look.outfit==='apron')box(clothes,.38,.26,.04,material,0,-.06,.155);
   } else if (look.outfit === "vest") {
     for (const x of [-0.14, 0.14])
       box(clothes, 0.17, 0.36, 0.055, "earth", x, 0.20, 0.14);
-    const back=box(clothes,.43,.34,.04,"earth",0,.21,-.145);
-    back.geometry.dispose();
-    back.geometry=new THREE.CylinderGeometry(.255,.215,.38,6,1,true,Math.PI/2,Math.PI);
-    back.position.set(0,.2,0);
-    back.scale.set(look.width,1,.7);
+    const vest=carve(clothes,"earth",[[.012,.273,.12,.158],[.32,.326,.113,.16],[.398,.206,.083,.124]]);
+    vest.position.z=-.008;
+    for(const x of [-.146,.146])
+      box(clothes,.131,.086,.012,"timber",x,.119,.173);
+  }
+  if(look.outfit==="apron"){
+    for(const y of [-.132,-.093])
+      box(clothes,.38,.017,.007,"tile",0,y,.177);
   }
   if(look.scarf){
-    const scarf=box(clothes,.15,.15,.035,"teal",.07,.36,.15);
+    cylinder(clothes,.128,.205,.085,"teal",0,.385,0,7);
+    const scarf=box(clothes,.092,.205,.035,"teal",.092,.298,.15);
     scarf.rotation.z=-.5;
   }
   cylinder(hips, 0.075, 0.08, 0.12, "skin", 0, 0.47, 0, 6);
-  ball(head, 0.235, "skin", 0, 0, 0, [0.91, 1.02, 0.88], 1);
+  portrait(head,id);
   const shortHair = look.hair === "short" && !look.hat;
-  if (look.hair !== "bun")
-    ball(head, 0.245, "hair", 0, shortHair ? 0.13 : 0.08, -0.035,
-      [0.94, shortHair ? 0.75 : 0.62, 0.91], 0);
-  for (const s of [-1, 1]) {
-    for(const [radius,material,x,y,z,scale] of [
-      [.018,"hair",s*.075,.025,.192,[1,1.15,.5]],
-      [.046,"skin",s*.205,0,-.005,[.6,1,.65]],
-    ]){
-      const detail=ball(head,radius,material,x,y,z,scale,0);
-      detail.geometry.dispose();detail.geometry=new THREE.OctahedronGeometry(radius);
-    }
+  const {cheek}=portraits[id] || portraits.resident;
+  if(shortHair || look.hat || look.glasses){
+    const hair=carve(head,'hair',[[.078,cheek+.013,.18,.18],
+    [.195,cheek+.026,.19,.19],[shortHair ? .305 : .242,cheek*.71,.12,.115,shortHair?-.064:0]]);
+    hair.rotation.z=shortHair ? .19 : -.045;
+    if(look.hat)hair.scale.y=.82;
+    if(look.glasses)hair.scale.y=.89;
   }
-  ball(head, 0.033, "skin", 0, -0.025, 0.211, [.9,.85,.8],0);
-  const mouth=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.035,-.087,.188),new THREE.Vector3(0,-.094,.196),new THREE.Vector3(.035,-.087,.188)]),new THREE.LineBasicMaterial({color:0x714c36}));
-  head.add(mouth);
+  ball(head,.19,'hair',0,.023,-.09,[1.03,.95,.76],0);
   const hairstyle = joint(head, "hairstyle");
   if (look.hat) {
-    const brim = id === "iara" ? 0.38 : 0.34;
-    cylinder(hairstyle, brim, brim, 0.045, "earth", 0, 0.19, 0, 8);
-    cylinder(hairstyle, 0.15, 0.19, 0.15, "earth", 0, 0.285, 0, 6);
+    const brim = id === "iara" ? 0.405 : 0.3;
+    hairstyle.rotation.z=id==="iara"?-.105:.045;
+    hairstyle.rotation.x=-.105;
+    cylinder(hairstyle, brim, brim, 0.045, "earth", 0, 0.20, 0, 8);
+    cylinder(hairstyle, 0.14, 0.19, 0.11, "earth", 0, 0.285, 0, 6);
     cylinder(
       hairstyle,
       0.19,
@@ -104,7 +170,7 @@ export function createResident(id = "resident") {
         hairstyle,
         0.095 - i * 0.014,
         "hair",
-        0.2,
+        0.215,
         -0.08 - i * 0.11,
         0.08,
         [1, 1, 1],
@@ -125,39 +191,46 @@ export function createResident(id = "resident") {
     for (const x of [-1, 1])
       ball(
         hairstyle,
-        look.hair === "puffs" ? 0.15 : 0.125,
+        look.hair === "puffs" ? 0.155 : 0.137,
         "hair",
         x * (look.hair === "puffs" ? 0.24 : 0.14),
-        look.hair === "puffs" ? 0.2 : 0.1,
+        look.hair === "puffs" ? 0.174 + x*.028 : 0.127,
         -0.065,
         [1, 1, 1],
         0,
       );
-    ball(hairstyle, 0.14, "hair", 0, 0.19, -0.045, [1, 0.75, 1], 0);
+    ball(hairstyle, 0.14, "hair", 0, 0.19, -.01, [1.1, .85, 1.36], 0);
+  }
+  if(look.beard){
+    ball(hairstyle,.137,"hair",0,.16,-.095,[1.2,1,.86],0);
+    for(const side of [-1,1])
+      ball(hairstyle,.105,"hair",side*.125,.166,.104,[1,1,.92],0);
   }
   if(look.glasses){
     const frames=joint(head,"glasses");
     for(const side of [-1,1]){
-      const rim=new THREE.Mesh(new THREE.RingGeometry(.048,.062,8),detailMaterial("#5b4235"));
-      rim.position.set(side*.077,.025,.213);frames.add(rim);
+      const rim=new THREE.Mesh(new THREE.RingGeometry(.048,.062,8),detailMaterial("#292338"));
+      rim.position.set(side*.073,.008,.183);frames.add(rim);
     }
-    box(frames,.045,.014,.014,"timber",0,.025,.218);
+    box(frames,.045,.014,.014,"timber",0,.008,.187);
   }
   if (look.beard)
-    ball(hairstyle, 0.175, "hair", 0, -0.13, 0.07, [1, 0.65, 0.8], 0);
+    carve(hairstyle,"hair",[[-.235,.119,.128,.09],[-.133,.21,.192,.12],[-.091,.22,.174,.11]]);
   const legs = [],
     arms = [];
   for (const s of [-1, 1]) {
     const hip = joint(hips, `hip-${s}`, s * 0.125),
       knee = joint(hip, `knee-${s}`, 0, -0.38);
-    cylinder(hip, 0.105*look.width, 0.095*look.width, 0.38, "trousers", 0, -0.19, 0, 6);
-    cylinder(knee, 0.095*look.width, 0.075*look.width, 0.42, look.shorts ? "skin" : "trousers", 0, -0.21, 0, 6);
-    const shoe=cylinder(knee,.1,.11,.13,"timber",0,-.455,.055,6);
-    shoe.scale.z=1.5;
+    cylinder(hip, 0.121*look.width, 0.105*look.width, 0.38, "trousers", 0, -0.19, 0, 5);
+    cylinder(knee, 0.105*look.width, (look.outfit==="overalls" ? .117:.073)*look.width, 0.42, look.shorts ? "skin" : "trousers", 0, -0.21, 0, 5);
+    const shoe=cylinder(knee,.113,.116,look.shorts ? .095:.13,"timber",0,-.455,.055,6);
+    shoe.geometry.translate(0,look.shorts ? -.0175 : 0,-.019);
+    shoe.scale.z=look.shorts?1.72:1.52;
+    shoe.material=detailMaterial(look.glasses?"#99402a":look.shorts?"#355760":"#56372b");
     legs.push({ hip, knee, shoe });
     const shoulder = joint(hips, `shoulder-${s}`, s * 0.26, 0.29),
       elbow = joint(shoulder, `elbow-${s}`, 0, -0.26);
-    cylinder(shoulder, 0.08, 0.07, 0.26, "shirt", 0, -0.13, 0, 6);
+    cylinder(shoulder, 0.098, look.outfit==="apron" ? .115:.083, 0.30, "shirt", 0, -0.1, 0, 6);
     if(look.shorts)cylinder(shoulder,.085,.085,.045,"plaster",0,-.24,0,6);
     cylinder(elbow, 0.055, 0.05, 0.25, "skin", 0, -0.125, 0, 6);
     ball(elbow, 0.065, "skin", 0, -0.25, 0, [0.8, 1, 1], 0);
@@ -227,13 +300,15 @@ export function createResident(id = "resident") {
       }
     });
   }
-  // Softer facial lighting without increasing the shared low-poly budget.
-  head.traverse(o=>{
-    if(!o.isMesh)return;
-    const key=`face-${o.material.uuid}`;
-    if(!palettes.has(key)){const m=o.material.clone();m.flatShading=false;palettes.set(key,m);}
-    o.material=palettes.get(key);
-  });
+  // Keep the cut planes on hair and hats. Soften only the face.
+  const face=head.getObjectByName("face");
+  const key=`face-${face.material.uuid}`;
+  if(!palettes.has(key)){
+    const smooth=face.material.clone();
+    smooth.flatShading=false;
+    palettes.set(key,smooth);
+  }
+  face.material=palettes.get(key);
   poseResident(rig, "idle", 0);
   return root;
 }
@@ -298,6 +373,28 @@ export function poseResident(rig, action, time, blend = 1) {
       a.elbow.rotation.x = -0.12;
     });
   } else hips.position.y += Math.sin(time * 2) * 0.003;
+  if (action === "idle") {
+    const {tilt}=portraits[rig.root.name] || portraits.resident;
+    head.rotation.z=tilt;
+    head.rotation.y=Math.sin(time*.68+tilt*19)*.14;
+    arms.forEach(({shoulder,elbow},i)=>{
+      const side=i?1:-1;
+      shoulder.rotation.z=side*.105+tilt*.42;
+      shoulder.rotation.x=.12+side*tilt;
+      elbow.rotation.x=-.33-side*tilt*2;
+      if ((rig.root.name==="luz" && i===1) || (rig.root.name==="iara" && i===0)) {
+        shoulder.rotation.z=side*.68;
+        shoulder.rotation.x=.12;
+        elbow.rotation.z=-side*1.68;
+        elbow.rotation.x=-.45;
+      }
+      if(rig.root.name==="bento"){
+        shoulder.rotation.z=side*.24;
+        shoulder.rotation.x=-.27;
+        elbow.rotation.x=-.59;
+      }
+    });
+  }
   if (action === "chop") {
     // Slow wind-up, quick strike, then recover before the next swing.
     const cycle = ((time % 1.4) + 1.4) % 1.4 / 1.4;
