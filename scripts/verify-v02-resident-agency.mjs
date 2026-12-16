@@ -25,7 +25,7 @@ for(const profile of Object.values(PROFILES)){
  for(const state of [{sleepUntil:100},{tentPhase:'inside'},{action:'rest'},{action:'town'},{cargo:true},{energy:20},{mind:{memories:[],quietUntil:100}},{needTask:{kind:'fun'}}]){
   const candidate={...bento,...state};assert(!wantsConversation(s,candidate,iara),JSON.stringify(state));
  }
- for(const field of ['hunger','bladder','bowels','hygiene'])assert(!wantsConversation(s,{...bento,needs:{...bento.needs,[field]:5}},iara));
+ for(const field of ['hunger','hydration','bladder','bowels','hygiene'])assert(!wantsConversation(s,{...bento,needs:{...bento.needs,[field]:5}},iara));
  assert(!wantsConversation(s,{...bento,job:1},iara),'do not drag a content worker away');
  assert(wantsConversation(s,{...bento,job:1,needs:{...bento.needs,social:20}},iara),'two lonely workers can agree to a break');
  iara.needs.social=45;

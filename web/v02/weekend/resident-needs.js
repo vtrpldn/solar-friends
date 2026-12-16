@@ -157,12 +157,16 @@ export function chooseNeed(s,r,i,api) {
 }
 // Both needed and spontaneous conversations share the same consent, travel,
 // completion, and cancellation rules. Fireside invitations stay local.
-export function inviteConversation(s,r,i,api,{center=api.camp(),near=null,idleOnly=false}={}) {
- if(r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.action==='town' || r.outsideWork || r.energy<35 || (r.mind?.quietUntil||0)>s.time)return false;
+export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=false}={}) {
+ if(r.canoe || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.action==='town' || r.outsideWork || r.energy<35 || (r.mind?.quietUntil||0)>s.time)return false;
  for(const partner of conversationPartners(s,r)) {
   if(idleOnly && (committed(partner) || (partner.walk.length && !partner.downtime)))continue;
   if(near && Math.hypot(partner.x-near.x,partner.z-near.z)>4)continue;
-  const spot=api.groundSpot(r,center,i),other=spot && api.groundSpot(partner,spot,i+1);
+  // Meet on nearby open ground. Distant friends use camp as a landmark.
+  const local=!center && Math.hypot(r.x-partner.x,r.z-partner.z)<=10;
+  const midpoint=local && {x:(r.x+partner.x)/2,z:(r.z+partner.z)/2};
+  const spot=(local && api.groundSpot(r,midpoint,i)) || api.groundSpot(r,center||api.camp(),i);
+  const other=spot && api.groundSpot(partner,spot,i+1);
   if(spot&&other&&Math.hypot(spot.x-other.x,spot.z-other.z)<=2.5){
    const conversation=conversationFor(s,r,partner);
    assign(s,r,'social',spot,{partner:partner.id,conversation,label:`Talking with ${partner.name} about ${conversation.topic}`,animation:'chat'});

@@ -1,7 +1,7 @@
 import {foodPortions} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
 
-const PHYSICAL = ['hunger', 'bladder', 'bowels', 'hygiene'];
+const PHYSICAL = ['hunger', 'hydration', 'bladder', 'bowels', 'hygiene'];
 const TOPICS = {
   growing: 'growing food', food: 'food and cooking', nature: 'the land around them',
   making: 'making and repairing things', books: 'books', home: 'making a home',
@@ -23,7 +23,7 @@ export function committed(r) {
 }
 
 export function wantsConversation(s, r, initiator) {
-  if (r === initiator || r.needTask || r.tentPhase || r.sleepUntil || r.action === 'rest' ||
+  if (r === initiator || r.canoe || r.needTask || r.tentPhase || r.sleepUntil || r.action === 'rest' ||
       r.action === 'town' || r.outsideWork || r.cargo || r.energy < 35 ||
       (r.mind?.quietUntil || 0) > s.time || PHYSICAL.some(k => r.needs?.[k] < 30)) return false;
   const operation=s.operations?.find(o=>o.id===r.operation && !o.done);
