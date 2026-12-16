@@ -1,0 +1,19 @@
+html body #selection:has(#seed-house:not([hidden])) {width:346px}
+#seed-house {clear:both; font-size:12px; line-height:1.35}
+#seed-house table {width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums}
+#seed-house tr {border-bottom:1px solid #deceab}
+#seed-house :is(th,td) {text-align:center; padding:3px}
+#seed-house th:first-child {text-align:left; padding-left:0}
+#seed-house thead th {color:#6a6546; font-weight:500}
+#seed-house tbody th::before {
+  content:""; display:inline-block; width:9px; height:12px; margin-right:7px;
+  border-radius:60% 40% 52% 48%; vertical-align:-2px; transform:rotate(28deg);
+  background:#93462d; box-shadow:inset -2px -1px #60371544, inset 2px 1px #ffffff40
+}
+#seed-house [data-crop="cowpea"] th::before {background:radial-gradient(ellipse at 25% 58%, #593422 22%, #dfc299 30%)}
+#seed-house [data-crop="corn"] th::before {background:#e7a52b; border-radius:40% 40% 60% 60%}
+#seed-house [data-crop="pumpkin"] th::before {background:#e5d7a3; border-radius:10% 80% 50% 80%}
+#selection #seed-house button {margin:0; padding:5px; min-height:29px; width:94px; box-shadow:none; border-radius:8px; border-width:1px}
+#selection #seed-house .on-loan button {color:#733d22; background:#fbe4bb; border-color:#ce9969}
+#selection #seed-house button:disabled {padding-right:24px; opacity:.7}
+#selection #seed-house p {color:#655e43}

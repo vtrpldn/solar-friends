@@ -1,0 +1,39 @@
+import {CROPS,seedId} from './crops.js';
+import {SEED_CROPS,BORROW,RETURN,seedExchangeBlocker,exchangeSeeds} from './seed-house.js';
+import {disabledReason} from './disabled-info.js';
+import {PROJECTS,storageCapacity,storedMaterials,inboundStock} from './simulation.js';
+
+const api={projects:PROJECTS,capacity:storageCapacity,stored:storedMaterials,inbound:inboundStock};
+
+function mountExchange(panel){
+  panel.innerHTML=`<table aria-label="Village harvest and seed loans">
+    <thead><tr><th>Village stock</th><th>kg</th><th>Packets</th><th>Neighbours</th></tr></thead>
+    <tbody>${SEED_CROPS.map(crop=>`<tr data-crop="${crop}">
+      <th scope="row" title="${CROPS[crop].local}">${CROPS[crop].name}</th>
+      <td></td><td></td><td><button type="button"></button></td>
+    </tr>`).join('')}</tbody>
+  </table>
+  <p>Borrow ${BORROW} packets per crop. Save seeds after harvest and give ${RETURN} back to borrow again.</p>`;
+}
+
+export function renderSeedHouse(panel,s,p,def,changed){
+  panel.hidden=def.kind!=='seed-house' || p.work<def.work || !!p.removal || s.mode==='sandbox';
+  if(panel.hidden)return;
+  if(!panel.firstElementChild)mountExchange(panel);
+  for(const row of panel.querySelectorAll('tbody tr')){
+    const crop=row.dataset.crop, name=CROPS[crop].name;
+    const due=s.seedLoans?.[crop];
+    const action=due?'return':'borrow';
+    const button=row.querySelector('button');
+    row.cells[1].textContent=s.materials[crop];
+    row.cells[2].textContent=s.materials[seedId(crop)];
+    row.classList.toggle('on-loan',!!due);
+    button.textContent=due?`Return ${due}`:`Borrow ${BORROW}`;
+    button.setAttribute('aria-label',`${button.textContent} packets · ${name}`);
+    const blocked=seedExchangeBlocker(s,p,crop,action,api);
+    button.disabled=!!blocked;
+    disabledReason(button,blocked);
+    button.onclick=()=>changed(exchangeSeeds(s,p,crop,action,api) ||
+      (due?`${name} · Gave ${due} packets back to the neighbours.`:`${name} · Borrowed ${BORROW} packets. Return ${RETURN} after harvest.`));
+  }
+}
