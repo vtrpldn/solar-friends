@@ -7,6 +7,7 @@ import {ART_STYLES, createPaintedView, paintVillageModel, villageClouds} from ".
 import {createGroundWear} from './ground-wear.js';
 import {orchardPlanting} from './biological-production.js';
 import {landWet} from './land-surface.js';
+import {createRain} from './rain.js';
 import "./keyboard-focus.js";
 import {renderDevTools} from './dev-tools.js';
 renderDevTools(document.getElementById('dev-tools'));
@@ -360,6 +361,8 @@ const groundWear = livedLook ? createGroundWear() : null;
 let wearPainted = -Infinity;
 const ground = createTerrain(s.landSeed, s.elevationSeed, s.terrainPads, groundWear?.texture);
 scene.add(ground);
+const rain = createRain(ground);
+scene.add(rain.mesh);
 let accessRoad = compactModel(createAccessRoad(s.elevationSeed, s.terrainPads));
 scene.add(accessRoad);
 const river = createRiver(s.landSeed);
@@ -940,24 +943,6 @@ function previewAccess(key,x,z,rotation){
   }
 }
 
-const drops = new THREE.BufferGeometry(),
-  rainPoints = new Float32Array(600 * 3);
-for (let i = 0; i < 600; i++) {
-  rainPoints[i * 3] = (Math.random() - 0.5) * 50;
-  rainPoints[i * 3 + 1] = Math.random() * 20;
-  rainPoints[i * 3 + 2] = (Math.random() - 0.5) * 50;
-}
-drops.setAttribute("position", new THREE.BufferAttribute(rainPoints, 3));
-const rainMesh = new THREE.Points(
-  drops,
-  new THREE.PointsMaterial({
-    color: "#dbe8ec",
-    size: 0.09,
-    transparent: true,
-    opacity: 0.7,
-  }),
-);
-scene.add(rainMesh);
 function focus(c) {
   const target = c ? world(c.x, c.z) : world(s.stock.x, s.stock.z + 2);
   controls.target.copy(target);
@@ -2893,14 +2878,7 @@ function frame(now) {
   foliageWind.update(!paused && !document.hidden ? dt : 0);
   riverTime+=!paused && !document.hidden ? dt : 0;
   river.update(riverTime);
-  rainMesh.visible = s.rain;
-  if (s.rain) {
-    for (let i = 0; i < 600; i++) {
-      rainPoints[i * 3 + 1] -= dt * 12;
-      if (rainPoints[i * 3 + 1] < 0) rainPoints[i * 3 + 1] = 20;
-    }
-    drops.attributes.position.needsUpdate = true;
-  }
+  rain.update(s.rain, dt, camera.zoom);
   updateSunlight(visual.time, dt);
   if (now - lastUI > 450) {
     if (s.log[0] !== latestMessage) {
