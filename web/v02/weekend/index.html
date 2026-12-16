@@ -61,16 +61,33 @@
     <section id="coast-info" popover aria-label="Atlantic shore">
       <button class="panel-close" popovertarget="coast-info" popovertargetaction="hide" aria-label="Close coast guide">×</button>
       <h2>Atlantic shore</h2>
+      <span id="coast-extent"></span>
       <svg viewBox="0 0 260 40" aria-label="Current tide from high to low and back" role="img">
         <path d="M6 7 C68 7 68 29 130 29 S192 7 254 7 V39 H6Z" fill="#b9e1d7"/>
         <path d="M6 7 C68 7 68 29 130 29 S192 7 254 7" fill="none" stroke="#397d79" stroke-width="2"/>
         <circle id="tide-marker" r="5" cy="29" cx="130" fill="#bc5934" stroke="#fff7df" stroke-width="2"/>
       </svg>
       <strong id="tide-window"></strong>
-      <p>Red flags mark shellfish beds. Queue a harvest now and a resident will collect 4 kg of ingredients at low tide.</p>
-      <button id="locate-bed">Find a shellfish bed</button>
-      <p>Build a pump 10–18 m inland. Fit a seawater filter and connect power for up to 24 L/h of fresh water.</p>
-      <button id="site-pump">Place a water pump</button>
+      <strong id="net-window"></strong>
+      <div class="shore-section">
+        <h3>Coastal fish</h3>
+        <progress id="fish-meter" aria-label="Fish population"></progress>
+        <span id="fish-stock"></span>
+        <p>A line catches 2 kg anytime. Nets bring in 5 kg around high tide. All piers share this stock.</p>
+        <div class="shore-actions">
+          <button id="site-pier">Build fishing pier</button>
+          <button id="locate-pier" hidden>Visit pier</button>
+        </div>
+        <p>Red flags mark shellfish beds. Gather 4 kg at low tide.</p>
+        <button id="locate-bed">Find a shellfish bed</button>
+      </div>
+      <div class="shore-section">
+        <h3>Tidal power</h3>
+        <p id="tidal-output"></p>
+        <button id="site-tidal">Place tidal generator</button>
+        <p>Fit a seawater filter to a powered pump 10–18 m inland for up to 24 L/h of fresh water.</p>
+        <button id="site-pump">Place a water pump</button>
+      </div>
     </section>
       <aside id="terrain-panel" class="paper" hidden>
         <button class="panel-close" data-close-panel aria-label="Close terrain tools">×</button>

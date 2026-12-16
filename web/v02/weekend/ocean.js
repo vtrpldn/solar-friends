@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {MAP_HALF, CELL_MIN, CELL_MAX} from './map-size.js';
-import {shoreZ, seaIntake, BEACH} from './coast-layout.js';
+import {shoreZ, seaIntake, coastAt, BEACH} from './coast-layout.js';
 import {riverCenter, riverWidth, riverBankAt} from './river-layout.js';
 import {landRandom} from './land-layout.js';
 import {CLOUD_GLSL, useVillageClouds, applyMatteFinish} from './painted-village.js';
@@ -50,8 +50,10 @@ function outcrops(seed, reefs) {
   for (let i = 0; i < REEFS; i++) {
     const x = MAP_HALF * ((i + .22 + random()*.56) * 2/REEFS - 1);
     const coast = shoreZ(x,seed);
-    const z = THREE.MathUtils.lerp(coast + 7, MAP_HALF - 6, random());
-    const size = 1.15 + random()*1.8;
+    const distance=random();
+    // Even at the shallowest setting keep a navigable strip beside the pier.
+    const size = Math.min(1.15 + random()*1.8,(MAP_HALF-coast-6)/4);
+    const z = THREE.MathUtils.lerp(coast + 6 + size*1.5, MAP_HALF - size*1.5, distance);
     reefs.push(new THREE.Vector4(x,z,size*1.18,size*.7));
     for (let j = 0; j < 9; j++) {
       const angle = j*2.4, distance = j === 0 ? 0 : size * (.48 + j*.14);
@@ -184,14 +186,17 @@ function finish(mesh, uniforms, water) {
 
 // Show intake reach on the placement grid. The regular ghost still checks
 // obstructions, access and foundations on the exact square under the cursor.
-export function createIntakeGuide(seed, world) {
+export function createIntakeGuide(seed, world, tidal=false) {
   const positions=[];
   for(let x=CELL_MIN+2;x<CELL_MAX-2;x++){
     const last=32+Math.floor((shoreZ((x-32)*2,seed)-BEACH)/2);
     for(let z=last-4;z<=last;z++){
-      if(!seaIntake(x,z,seed) || riverBankAt(x,z,-1,seed))continue;
+      if(!seaIntake(x,z,seed) || riverBankAt(x,z,tidal?8:-1,seed))continue;
+      // The generator occupies a 3x3 pad. Mark the anchor under the cursor.
+      if(tidal && [-1,0,1].some(dx=>coastAt(x+dx,z+1,BEACH,seed)))continue;
+      const inset=tidal?1:0;
       for(const [dx,dz] of [[-1,-1],[-1,1],[1,1],[-1,-1],[1,1],[1,-1]]){
-        const v=world(x+dx*.46,z+dz*.46);
+        const v=world(x-inset+dx*.46,z-inset+dz*.46);
         positions.push(v.x,v.y+.035,v.z);
       }
     }
@@ -211,7 +216,7 @@ export function createOcean(seed,beds=[]) {
   const rocks = outcrops(seed,reefs);
   const uniforms = {swellTime:{value:0}, ebb:{value:0}, coastSeed:{value:(seed%997)*.031}, reefs:{value:reefs}};
   const beach = new THREE.Mesh(strip(seed,.018,[-10,-6,-2,1,4]), new THREE.MeshStandardMaterial({roughness:1}));
-  const ocean = new THREE.Mesh(strip(seed,.087,[-4,-1,1,3,6,10,null],beds), new THREE.MeshStandardMaterial({roughness:.66}));
+  const ocean = new THREE.Mesh(strip(seed,.087,[-4,-1,1,3,6,7,null],beds), new THREE.MeshStandardMaterial({roughness:.66}));
   beach.name = 'Tidal sand';
   ocean.name = 'Atlantic surf';
   finish(beach,uniforms,false);

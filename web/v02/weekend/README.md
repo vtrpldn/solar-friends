@@ -20,13 +20,17 @@ Normal play supports speeds through 16×. Opening management/planning screens pa
 
 ## Atlantic shore
 
-**Map type** defaults to **Ocean coast** for fresh land and all five established villages in both modes. Choose **Inland** to keep the entire plot on land. The southern shore follows the map seed. Buildings, camp, roads and terrain tools stay above the beach. The river mouth is brackish, so residents fetch drinking water upstream.
+**Map type** defaults to **Ocean coast** for fresh land and all five established villages in both modes. Choose **Inland** to keep the entire plot on land. **Ocean reach** measures how far the sea extends from the southern edge. On fresh land, move the slider from 8% to 40% of the map depth (20–102 m). The default is 15% (38 m). The map preview follows the slider and the seed. Established villages allow up to 22% to keep every farm and building clear of the beach. Camps, roads, terrain tools and buildings other than piers stay above the sand. The river mouth is brackish, so residents fetch drinking water upstream.
 
 Click the tide beside the clock to visit the estuary. The curve follows village time, including Advance days. A red flag marks a shellfish bed. Queue work at any tide. Residents gather in the four-hour window around low water every 12.4 game hours. They leave unfinished beds as the water rises and can carry finished catches home at any tide. Each catch adds 4 kg of perishable ingredients on delivery. A bed takes 14 days to replenish.
 
 When placing a water pump, highlighted squares show seawater intake range, 10–18 m inland. Select the finished pump and choose **Fit seawater filter**. Installation uses one pump, two plumbing packs and one electrical pack. A powered unit produces up to 24 L/h at 0.18 kW and stops when its 12 L tank fills. Nearby storage connects automatically. The Water screen tracks desalination separately from the river and aquifer.
 
-Try the [unsaved shore preview](./?nature-preview=coast&land-seed=17).
+Choose **Build fishing pier** and move along the beach until the pier snaps into place. Keep it clear of the estuary, marked beds and tidal buoys. **Line fishing** brings in 2 kg at any tide. The **High-tide net** yields 5 kg and can be queued ahead of time. When the water recedes workers can take other jobs until the next high tide. Catches become perishable ingredients when residents deliver them to storage. Piers share one fish population, with more habitat on deeper ocean maps. Each queued catch reserves its share. The stock recovers by one eighth of capacity per game day.
+
+Choose **Place tidal generator** and use the highlighted land above the sand. Space offshore units at least 16 m apart. Each generates up to 1.2 kW mid-tide and stops at slack water. The built-in battery stores surplus power. The same kit placed on a freshwater riverbank uses river flow.
+
+Try the [unsaved fishing pier and tidal station](./?nature-preview=coast&land-seed=17&ocean-reach=32&harbor) or visit the [river mouth](./?nature-preview=coast&land-seed=17).
 
 ## Residents and construction
 

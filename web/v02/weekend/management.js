@@ -1,3 +1,4 @@
+import {fishSummary,fishingAction} from './marine.js';
 import {seaIntake,tideAt} from './coast-layout.js';
 import {storagePanel} from './storage-ui.js';
 import {projectLabel} from './project-names.js';
@@ -93,7 +94,7 @@ export function createManagement({
       ? "River · manual collection source"
       : n.id === 0
         ? "Camp stores"
-        : projectLabel(state().projects.find((p) => p.id === n.id), PROJECTS);
+        : projectLabel(state().projects.find((p) => p.id === n.id), PROJECTS,state());
   function open(next) {
     if (state().stage === "arrival") return;
     beforeOpen();
@@ -546,7 +547,7 @@ export function createManagement({
         const img = document.createElement("img");
         illustrate(img, PROJECTS[p.key].asset);
         const name = document.createElement("strong");
-        name.textContent = projectLabel(p,PROJECTS);
+        name.textContent = projectLabel(p,PROJECTS,s);
         if(Object.values(CROP_CARE).some(c=>c.kind===PROJECTS[p.key].kind)){
           const irrigationLabel=document.createElement('label');irrigationLabel.textContent='Crop irrigation ';
           const irrigation=document.createElement('select');irrigation.setAttribute('aria-label',`Irrigation for ${projectLabel(p,PROJECTS)}`);
@@ -562,7 +563,10 @@ export function createManagement({
         const op = (s.operations || []).find((o) => o.site === p.id && !o.done && !o.water);
         const remembered = recipeChoices.get(`${view}:${p.id}`);
         choice.value = recipes.some(([id]) => id === remembered) ? remembered : recipes[0][0];
-        choice.onchange = () => recipeChoices.set(`${view}:${p.id}`, choice.value);
+        if(p.key==='fishing-pier' && op){
+          choice.value=op.recipe;
+          choice.disabled=true;
+        }
         const activity = productionActivity(s, p, PROCESSES);
         const status = document.createElement("p");
         status.textContent =
@@ -573,6 +577,7 @@ export function createManagement({
         if(op && op.phase!=='growing' && !s.people.some(r=>r.operation===op.id && !r.needTask && !r.tentPhase))status.textContent=`${op.status?.startsWith('Waiting')?op.status:'Waiting for an available resident'} · residents may be resting or doing higher-priority work`;
         if(view==='food'&&!op)status.textContent=kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity},PROJECTS[p.key].kind).reason;
         if (activity) status.textContent = activity.detail;
+        else if(p.key==='fishing-pier')status.textContent=fishSummary(s);
         else if(gatheringStatus(s,p))status.textContent=gatheringStatus(s,p);
         const node = s.infrastructure.nodes[p.id];
         const availability = operationalStatus(p,node,null);
@@ -596,6 +601,7 @@ export function createManagement({
           start.textContent=node?.enabled===false?'Switch on to produce':activity?.label||(
             choice.value==='desalination'?(p.desalination?'Filter installed':'Fit seawater filter'):
             choice.value==='cold_storage'?(p.coldStorage?'Cold storage installed':'Install cold storage'):
+            p.key==='fishing-pier'?fishingAction(choice.value,s.time):
             p.key==='wild-shellfish'?(tideAt(s.time).low?'Gather shellfish':'Queue for low tide'):
             r.gathering?'Gather resources':'Start batch');
           recipeInfo.textContent=`${Object.entries(r.input).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(' + ')||'No material input'} → ${Object.entries(r.output).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(', ')||(r.equipmentRepair?'Restore one tool worth of condition':'Building upgrade')}${r.water?` · ${r.water} water`:''} · ${Math.ceil(r.work*.45)} game minutes of resident work${recipeLossText(choice.value,r)}${biologyText(choice.value,s)}${['vegetables','greenhouse'].includes(choice.value)&&!p.starterSeedlingsUsed&&!p.harvestCount?' · First planting seeds included in the building bill.':''}${choice.value==='desalination'?' · Up to 24 L/h of fresh water at 0.18 kW.':choice.value==='cold_storage'?' · 80 L of food, 0.08 kW average cooling load; ages food at one-quarter speed while powered.':''}${r.preservedDays?` · Dried provisions keep for ${r.preservedDays.meals} game days from completion; extra ingredients and work are required.`:''}`;};
@@ -613,7 +619,7 @@ export function createManagement({
             : "Build a garden, workshop or other production site to start making supplies here.";
       if (search) {
         const producers = Object.entries(PROJECTS).filter(([key,d]) => isBuildOption(key, d) &&
-          (key!=='water-pump'||s.worldSettings?.coast==='ocean') &&
+          (!['water-pump','fishing-pier'].includes(key)||s.worldSettings?.coast==='ocean') &&
           Object.values(PROCESSES).some(recipe => recipe.kind === d.kind) &&
           productionSearchText(d, PROCESSES, MATERIALS).includes(search));
         for (const [key, definition] of producers) {

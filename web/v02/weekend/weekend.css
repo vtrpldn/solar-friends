@@ -1580,16 +1580,30 @@ header > .time { grid-column: 3; justify-self: end; }
 .time #ocean-view:hover { background: #c0e3d9; }
 #ocean-view[hidden], #coast-view[hidden] { display: none; }
 #coast-info {
-  position: fixed; inset: 128px auto auto 20px; margin: 0; width: 312px;
+  position: fixed; inset: 122px auto auto 20px; margin: 0; width: 348px;
+  max-height: calc(100vh - 148px); overflow: auto; font-size: 13px;
   padding: 18px; color: var(--ink); background: var(--paper); line-height: 1.4;
   border: 2px solid var(--edge); border-radius: 16px; box-shadow: 0 3px 0 #aa9163,0 8px 18px #43391e20;
 }
 #coast-info h2 { margin: 0; color: #285f5a; }
 #coast-info svg { width: 100%; margin: 9px 0; display: block; }
-#coast-info strong { font-size: 13px; color: #29645f; }
-#coast-info p { margin: 12px 0 8px; }
+#coast-info strong { display: block; font-size: 13px; color: #29645f; }
+#coast-info p { margin: 7px 0; }
+#coast-info h3 { font-size: 15px; margin: 0; color: #285f5a; }
+#coast-extent, #fish-stock { display: block; font-size: 12px; font-variant-numeric: tabular-nums; }
+#coast-info .shore-section { margin-top: 11px; border-top: 1px solid var(--edge); padding-top: 9px; }
+.shore-actions { display: flex; gap: 7px; }
+#coast-info .shore-actions button { width: auto; flex: auto; }
+@media (max-height: 840px) {
+  #coast-info { padding: 12px 16px; }
+  #coast-info svg { margin: 4px 0; height: 32px; }
+  #coast-info .shore-section { margin-top: 7px; padding-top: 6px; }
+  #coast-info p { margin: 4px 0; }
+  #coast-info button:not(.panel-close) { padding: 5px; min-height: 30px; }
+}
+#fish-meter { display: block; width: 100%; height: 8px; margin: 6px 0; accent-color: #378880; }
 #coast-info button:not(.panel-close) { width: 100%; padding: 7px; }
-#coast-info #locate-bed { background:#356d65; border-color:#2c5c53; color:#fff9df; box-shadow:0 2px 0 #244742; }
+#coast-info #site-pier { background:#356d65; border-color:#2c5c53; color:#fff9df; box-shadow:0 2px 0 #244742; }
 .session-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .view-control-row button, .view-control-row .controls-help summary {
   width: 100%; height: 34px; margin: 0; padding: 0 6px; font-size: 12px;

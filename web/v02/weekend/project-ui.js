@@ -1,3 +1,4 @@
+import {isFishing,netOpen,netWindow} from './marine.js';
 import {tideAt,tideText} from './coast-layout.js';
 import {biologyLabel} from './biological-production.js';
 export {projectLabel} from './project-names.js';
@@ -30,6 +31,12 @@ export function productionActivity(state, project, processes) {
   const recipe = processes[operation.recipe];
   const workers = state.people.filter(r => r.operation === operation.id && !r.needTask && !r.tentPhase);
   const progress = Math.min(1, operation.work / recipe.work);
+  if(isFishing(operation.recipe)){
+    if(operation.recipe==='tide_net' && operation.phase!=='return' && !netOpen(state.time))
+      return {progress,label:'Queued for high tide',detail:netWindow(state.time)+' · Residents resume automatically.'};
+    const label=operation.phase==='return'?'Carrying catch home':workers[0]?.action==='produce'?'Fishing':workers.length?'Walking to the pier':'Fishing queued';
+    return {progress,label,detail:`${recipe.name} · ${workers[0]?.name||operation.status||'Waiting for a resident'} · ${Math.round(progress*100)}% complete`};
+  }
   if (operation.recipe === 'gather-wild-shellfish' && operation.phase!=='return' && !tideAt(state.time).low)
     return {progress,label:'Queued for low tide',detail:tideText(state.time)+' · Work resumes automatically.'};
   if (operation.recipe === 'gather-wild-shellfish' || operation.recipe === 'desalination') {
