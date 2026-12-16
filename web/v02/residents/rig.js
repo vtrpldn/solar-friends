@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { footHeight, poseLeisure } from "./leisure-motion.js";
 import { box, cylinder, ball, beam, mesh } from "../workshop/models.js";
 export const RESIDENT_IDS = [
   "resident",
@@ -316,7 +317,12 @@ export function createResident(id = "resident") {
   poseResident(rig, "idle", 0);
   return root;
 }
-function reach(arm, y, z) {
+const up = new THREE.Vector3(0, 1, 0);
+function reach(arm, y, z, x = arm.shoulder.position.x) {
+  // Solve in the arm's vertical plane, then swing it across the body.
+  const dx = x - arm.shoulder.position.x;
+  const yaw = dx ? Math.atan2(dx, z) : 0;
+  if (dx) z = Math.hypot(dx, z);
   const dy = y - 0.29,
     d = Math.min(0.509, Math.max(0.02, Math.hypot(dy, z)));
   arm.shoulder.rotation.x =
@@ -328,6 +334,7 @@ function reach(arm, y, z) {
         1,
       ),
     );
+  if (yaw) arm.shoulder.rotateOnWorldAxis(up, yaw);
   arm.elbow.rotation.x =
     -Math.PI +
     Math.acos(
@@ -338,7 +345,7 @@ function reach(arm, y, z) {
       ),
     );
 }
-export function poseResident(rig, action, time, blend = 1) {
+export function poseResident(rig, action, time, blend = 1, propScale = 1) {
   const { hips, head, legs, arms, cargo, can, stream } = rig,
     phase = time * 8;
   const previous = [];
@@ -623,7 +630,10 @@ export function poseResident(rig, action, time, blend = 1) {
     rig.bowl.rotation.x=-forearm;
     rig.book.rotation.x=-forearm-.5;
   }
-  for(const l of legs)l.shoe.rotation.x=action==='rest'?0:-(hips.rotation.x+l.hip.rotation.x+l.knee.rotation.x);
+  poseLeisure(rig, action, time, reach, propScale);
+  if (action !== 'dance') {
+    for (const l of legs) l.shoe.rotation.set(action === 'rest' ? 0 : -(hips.rotation.x+l.hip.rotation.x+l.knee.rotation.x), 0, 0);
+  }
   if(['duck-walk','tend','wave','listen','laugh','neck-stretch','shoulder-roll','yawn'].includes(action)){
     rig.root.updateMatrixWorld(true);
     const rootY=rig.root.getWorldPosition(new THREE.Vector3()).y;
@@ -651,15 +661,17 @@ export function animateResident(rig, action, time, dt) {
     rig.motion = {
       action,
       elapsed: 0,
+      floor: ['dominoes', 'dance'].some(pose => pose === action || pose === rig.motion?.action) ? footHeight(rig) : null,
       from: rig.joints.map((j) => [j.position.clone(), j.quaternion.clone()]),
     };
   }
   const motion = rig.motion;
   motion.elapsed += Math.max(0, dt);
-  poseResident(rig, action, time);
   const t = Math.min(1, motion.elapsed / 0.45);
   const weight = t * t * t * (t * (t * 6 - 15) + 10);
-  if (t < 1)
+  poseResident(rig, action, time, 1, weight);
+  if (t < 1) {
+    const floor = motion.floor === null ? null : THREE.MathUtils.lerp(motion.floor, footHeight(rig), weight);
     rig.joints.forEach((j, i) => {
       j.position.lerpVectors(motion.from[i][0], j.position, weight);
       j.quaternion.slerpQuaternions(
@@ -668,5 +680,9 @@ export function animateResident(rig, action, time, dt) {
         weight,
       );
     });
+    // With bent knees, linear hip movement alone would drive the feet
+    // below ground. Keep the original and final foot levels.
+    if (floor !== null) rig.hips.position.y += floor - footHeight(rig);
+  }
   rig.root.updateMatrixWorld(true);
 }
