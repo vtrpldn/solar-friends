@@ -3,6 +3,8 @@ import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
 import {committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
+import {ensureHydrology,extractWater} from './hydrology.js';
+import {nodeIndex} from './wild-land.js';
 import { useWater } from './infrastructure.js';
 export const NEED_KEYS=['hunger','bladder','bowels','hygiene','social','fun','hydration'];
 // The clock starts at 09:00 and advances 0.45 game minutes per second.
@@ -74,7 +76,7 @@ export function chooseNeed(s,r,i,api) {
   if(spot){assign(s,r,'gather',spot,{gathering:gathering.id,label:gathering.label,animation:gathering.animation,facing:{x:gathering.centre.x,z:gathering.centre.z}});return;}
  }
  if(!pending.length){r.needBlocked=null;return;}
- const nodes=Object.values(s.infrastructure.nodes);
+ const nodes=nodeIndex(s.infrastructure).live;
  const free=node=>!s.people.some(p=>p!==r && p.needTask?.site===node.id);
  const choose=predicate=>{
    const candidates=nodes.filter(a=>a.enabled && predicate(a) && free(a)).sort((a,b)=>{
@@ -112,7 +114,7 @@ export function chooseNeed(s,r,i,api) {
   if(kind==='hygiene') {
    const facility=choose(node=>['home','wash-station','eco_toilet','camp'].includes(node.kind) && node.water[0]>=1 && node.capacity[2]-node.water[2]>=.8);
    if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:facility.node.kind==='home',label:facility.node.kind==='home'?'Bathing at home':'Washing up',animation:facility.node.kind==='home'?'bathe':'wash'});return;}
-   const bank=api.river(r);
+   const bank=ensureHydrology(s).river>=1 && api.river(r);
    const spot=bank && api.groundSpot(r,bank,i);
    if(spot){assign(s,r,kind,spot,{river:true,label:'Washing by the river',animation:'bathe'});return;}
   }
@@ -169,15 +171,28 @@ export function advanceNeed(s,r,dt,api) {
  if(r.action==='toilet')r.toiletTime=task.elapsed;
  if(r.action==='wash')r.washTime=task.elapsed;
  if(task.elapsed<task.duration)return true;
+ // The stock may have changed during the walk. A failed visit should
+ // neither satisfy a need nor count as a completed activity in the history.
+ const retry=message=>{
+  release(r);r.needBlocked=message;r.needRetryAt=s.time+3;
+  return true;
+ };
  const n=r.needs;
  if(task.kind==='hydration'){
   if(drinkWater(s,task.site,.5))n.hydration=Math.min(100,n.hydration+20);
-  else r.needBlocked='Drinking source emptied; carry water to a tank';
+  else return retry('Drinking source emptied. Carry water to a tank.');
  } else if(task.kind==='hunger') {
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
-  if((!task.shelf||shelf)&&eatMeal(s,shelf)){r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);}
+  if((task.shelf&&!shelf)||!eatMeal(s,shelf))return retry('No serving left here. Looking for food elsewhere.');
+  r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
  } else if(task.kind==='hygiene') {
-  if(task.river || (node && useWater(s,node.id,1))){n.hygiene=task.river?78:95;r.cleanedAtWork=r.work;}
+  if(task.river){
+   if(ensureHydrology(s).river<1)return retry('Not enough river water to wash.');
+   const used=extractWater(s,'river',1);
+   s.infrastructure.account.waterReceived+=used;
+   s.infrastructure.account.waterUsed+=used;
+  }else if(!node||!useWater(s,node.id,1))return retry('Washing needs fresh water and space for greywater.');
+  n.hygiene=task.river?78:95;r.cleanedAtWork=r.work;
  } else if(task.kind==='bladder'||task.kind==='bowels') {
   if(node) {
    if(node.capacity[3]-node.water[3]<task.waste){release(r);return true;}

@@ -567,8 +567,18 @@ export function moveCraftJob(s,operation,site) {
   const p=s.projects.find(p=>p.id===site),recipe=PROCESSES[op?.recipe];
   if(!recipe?.craft || !p || PROJECTS[p.key].kind!==recipe.kind || p.work<PROJECTS[p.key].work)return 'Choose a completed compatible workspace.';
   if(s.operations.some(o=>o!==op&&!o.done&&!o.water&&o.site===site))return 'This workspace already has a job.';
-  for(const r of s.people)if(r.operation===op.id){r.operation=null;r.cargo=false;r.walk=[];r.target=null;r.action='idle';}
-  op.site=site;op.phase='pickup';op.status='Moving materials and unfinished work to the new workspace.';
+  if(site===op.site)return '';
+  // A batch already under way is at its old bench. Uncollected inputs
+  // keep their shelf itinerary. A carrier can continue to the new site.
+  const carrier=s.people.find(r=>r.operation===op.id&&r.cargo);
+  if(!carrier && op.phase==='process')op.pickups=[op.site];
+  for(const r of s.people)if(r.operation===op.id){
+    r.walk=[];r.target=null;
+    if(r!==carrier){r.operation=null;r.action='idle';}
+  }
+  op.site=site;op.inputsDelivered=false;
+  if(!carrier)op.phase='pickup';
+  op.status='Moving materials and unfinished work to the new workspace.';
   releaseEquipment(s);wakeHelpers(s);return '';
 }
 export function queueWater(s, from, to, kind = "fresh") {
@@ -576,7 +586,7 @@ export function queueWater(s, from, to, kind = "fresh") {
   from = Number(from);
   to = Number(to);
   if (
-    !LIQUIDS.includes(kind) ||
+    !LIQUIDS.includes(kind) || (from===-1 && kind!=='fresh') ||
     !sys.nodes[to] ||
     (from !== -1 && !sys.nodes[from]) ||
     from === to
@@ -945,7 +955,7 @@ function operationalWork(s, r, i, dt, waterOnly = false, group = null) {
   }
   // Walking to a no-input job carries nothing. A blocked gathering/bed job
   // must not suppress hunger, toilet or rest breaks through phantom cargo.
-  r.cargo = !op.inputsDelivered && op.work===0 && Object.values(op.input||recipe.input).some(n=>n>0);
+  r.cargo = !op.inputsDelivered && (op.work===0 || op.inputsDelivered===false) && Object.values(op.input||recipe.input).some(n=>n>0);
   r.action = r.cargo ? "carry" : "walk";
   const bed=op.farm&&p.cultivation.beds[op.farm.bed];
   const center=bed&&bedWorld(p,bed,footprint(p));
@@ -1082,6 +1092,14 @@ function waterOperation(s, r, dt, op, node, sys) {
         (op.accessRetryAt??={})[r.id]=s.time+30;
         r.operation=null;r.walk=[];r.action='idle';
         return false;
+      }
+      // Pipes or rain may have filled the tank while somebody was walking.
+      // An empty source must not start a fictional load or block another job.
+      if(node.capacity[index]-node.water[index]<1e-8 ||
+         (w.from!==-1 && sys.nodes[w.from].water[index]<1e-8)){
+        op.done=true;r.operation=null;r.action='idle';r.target=null;
+        op.status='No transfer needed';
+        return true;
       }
       let start;
       if (w.from === -1) {
@@ -2182,9 +2200,9 @@ function naturalPath(s, from, path) {
 export function route(s,from,to,reachOnly=false){
   if(!fastNavigationStates.has(s))return routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly);
   const previous=activeNavigation;
-  // A tick already checked the map. Construction, felling and removal
-  // invalidate it immediately when they change the walkable geometry.
-  if(previous?.state!==s || previous.projects.length!==s.projects.length)activeNavigation=prepareNavigation(s);
+  // Legacy fields can acquire physical beds after a tick begins. Verify
+  // the geometry again before routing, even if the site count is unchanged.
+  activeNavigation=prepareNavigation(s);
   try{
     const cache=activeNavigation.routes,key=`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
     if(cache.has(key)){const result=cache.get(key);return result?.map(p=>({...p}))??null;}
@@ -2540,6 +2558,13 @@ function restSpot(s, i) {
 // reachable unloading point if another project covers the preferred door.
 function shelfDoor(s,r,site) {
   if(!site||site.removal||!roomFor(site,PROJECTS))return null;
+  // Leave the working position free for the craftsperson. Restocking
+  // can use the side of a busy bench or workshop instead.
+  if(r.stockRun && ['workshop','supply-5'].includes(PROJECTS[site.key].kind) &&
+     s.operations?.some(op=>op.site===site.id&&!op.done&&!op.water)){
+    const side=workSpot(s,r,site);
+    if(side)return side;
+  }
   const geometry=accessGeometry(site,PROJECTS[site.key],footprint(site));
   return geometry.work.find(t=>!occupied(s,t.x,t.z)&&route(s,r,t,true)) || workSpot(s,r,site);
 }
@@ -3298,6 +3323,10 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         }
       }
       if (!p) {
+        // A skilled resident returning from a break should resume their
+        // unfinished craft before volunteering for a restocking run.
+        if(operationsPending && s.operations.some(o=>!o.done && o.crafter===r.id) &&
+           operationalWork(s,r,i,dt))continue;
         if(startStockRun(s,r,i))continue;
         if (operationalWork(s, r, i, dt)) continue;
         relax(s, r, i, dt, needApi);

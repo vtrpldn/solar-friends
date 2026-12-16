@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {createWeekend,chooseCamp,PROJECTS,MATERIALS,save,restore} from '../web/v02/weekend/simulation.js';
+import {inventoryOwnership} from "../web/v02/weekend/economy-inventory.js";
+import {PROCESSES,createWeekend,chooseCamp,PROJECTS,MATERIALS,save,restore} from '../web/v02/weekend/simulation.js';
 import {upkeep,upkeepStep,recordVehicleDistance,serviceFactor} from '../web/v02/weekend/asset-upkeep.js';
 import {GAME_DAY} from '../web/v02/weekend/biological-production.js';
 import {village as fixtureVillage,advance} from './fixtures.mjs';
@@ -15,7 +16,12 @@ assert(restore(save(s)),'completed service restores');
 recordVehicleDistance(s,0,5001);upkeepStep(s,PROJECTS,0);assert(s.upkeep.jobs.some(j=>j.vehicle===0));
 assert(serviceFactor({condition:20})<serviceFactor({condition:100}));
 const denied=fixtureVillage({seed:43,fast:false}).s;denied.projects.push({...p,id:denied.nextId++,condition:60});upkeep(denied).dailyBudget=0;
-advance(denied,{seconds:10});assert.equal(denied.materials.tools,4,'budget prevents material consumption');
+advance(denied,{seconds:10});
+// Shelving supplies temporarily checks them out of available inventory.
+const {tools}=inventoryOwnership(denied,PROJECTS,PROCESSES,MATERIALS).rows;
+assert.equal(tools.available+tools.transit,4,'budget prevents material consumption');
+assert.equal(denied.upkeep.used,0);
+assert.equal(denied.upkeep.jobs[0].partsPaid,false);
 const bad=JSON.parse(save(s));bad.upkeep.vehicles[0].condition=-1;assert.equal(restore(JSON.stringify(bad)),null);
 console.log('PASS wear, automatic resident service, exact parts consumption, budget limits, vehicle mileage and save validation');
 const aged=fixtureVillage({seed:45}).s;
