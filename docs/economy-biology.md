@@ -30,9 +30,9 @@ Ripe produce has a harvest window, then loses recoverable output gradually over 
 
 ## Optional outside contracts
 
-Residents can enable a weekday part-time contract in their Overview. Iara works at a nursery, Bento does carpentry repairs, Luz cooks at a café, Cauã assists solar installers and Nina teaches environmental education. A four-hour shift pays R$80–100 gross, with an R$8 return bus fare. These are authored scenario rates, not researched occupational wage quotations.
+Residents can enable a weekday part-time contract in their Overview. Iara works at a nursery, Bento does carpentry repairs, Luz cooks at a café, Cauã assists solar installers and Nina teaches environmental education. A four-hour shift pays R$52–65 gross. A bus round trip costs R$12. A resident cycling to a nearby job saves the fare. See [2026 wage and commute assumptions](economy-work.md).
 
-A resident leaves only when rested, needs are reasonably met, no cargo is held and essential physical needs are met. If uncommitted cash cannot cover the fare, the employer deducts it from the return payment, avoiding a zero-cash commuting deadlock. They walk to the entrance, spend the commute and shift offsite, return to camp, then receive one ledger payment. Employers supply meals and toilet breaks. Work consumes energy; these residents are unavailable for village jobs. Disabling work during a shift takes effect afterward. Save/load preserves the shift and prevents duplicate settlement. The village's own work has no compulsory shared shift.
+A resident leaves only when rested, needs are reasonably met, no cargo is held and essential physical needs are met. If uncommitted cash cannot cover the fare, the employer deducts it from the return payment, avoiding a zero-cash commuting deadlock. They walk to the entrance, spend the commute and shift offsite, return to camp, then receive one wage payment. The ledger lists the fare separately. Employers supply meals and toilet breaks. Work consumes energy; these residents are unavailable for village jobs. Disabling work during a shift takes effect afterward. Save/load preserves the shift and prevents duplicate settlement. The village's own work has no compulsory shared shift.
 
 ## Evidence and remaining calibration
 

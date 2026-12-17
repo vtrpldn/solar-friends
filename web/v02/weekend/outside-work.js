@@ -1,24 +1,34 @@
 import { brl } from "./money.js";
 import {equipmentSummary, finishBikeRide} from './equipment.js';
 import {activeTrips} from './trip-state.js';
-import {transact} from './finances.js';
+import {recordMoney, transact} from './finances.js';
 import {spendableMoney} from './procurement-budget.js';
-import {tripEstimate} from './economy-reference.js';
+import {ECONOMY_REFERENCE, tripEstimate} from './economy-reference.js';
 import {clearDowntime} from './resident-downtime.js';
 import {calendar, HOUR} from './weather.js';
 import {CELL_MIN} from './map-size.js';
 import {settleFavour, departureDay, teachingOn} from './village-life.js';
 
-// Scenario contracts for the residents' trades. Day shifts use the same hourly rates.
-export const OUTSIDE_JOBS = {
-  iara: {name: 'Plant nursery assistant', hours: 4, pay: 80},
-  bento: {name: 'Carpentry repairs', hours: 4, pay: 100},
-  luz: {name: 'Community café cook', hours: 4, pay: 80},
-  caua: {name: 'Solar installation assistant', hours: 4, pay: 100},
-  nina: {name: 'Environmental education tutor', hours: 4, pay: 90},
-};
-export const COMMUTE_FARE = 8;
+// Campinas, 2026. See docs/economy-work.md for the construction agreement,
+// October Novo Caged hiring wages and assumptions for occasional paid shifts.
 const DAY_SHIFT_HOURS = 8;
+const WORKDAYS_PER_MONTH = 22;
+const SP_WAGE_FACTOR = 2722.55 / 2420.63;
+function contract(name, monthlyPay) {
+  const hours = 4;
+  const pay = Math.round(monthlyPay * hours / (WORKDAYS_PER_MONTH * DAY_SHIFT_HOURS));
+  return {name, hours, pay};
+}
+export const OUTSIDE_JOBS = {
+  iara: contract('Plant nursery assistant', 2279.97 * SP_WAGE_FACTOR),
+  bento: contract('Carpentry repairs', 2801.98),
+  luz: contract('Community café cook', 2016.61 * SP_WAGE_FACTOR),
+  caua: contract('Solar installation assistant', 2552.37),
+  nina: contract('Environmental education tutor', 2559.28 * SP_WAGE_FACTOR),
+};
+export const COMMUTE_FARE = 2 * 6; // Two Bilhete Único Comum fares, outside the transfer window.
+const BUS_KMH = 20;
+const BUS_WAIT_MINUTES = 6; // Each way.
 const BUS_STOP = {x: 29, z: CELL_MIN + 1};
 
 function shiftHours(job, fullDay) {
@@ -33,12 +43,14 @@ const CYCLING_KMH = 15;
 function canCycle(s) {
   return s.worldSettings?.town !== 'remote' && s.materials?.bicycle > 0 && equipmentSummary(s, 'bicycle').available > 0;
 }
-function commuteMinutes(s, bicycle) {
-  const trip = tripEstimate(s.worldSettings?.town);
-  return bicycle ? trip.km / CYCLING_KMH * 60 : trip.minutes;
+function commuteMinutes(s, bicycle, lift = false) {
+  const {km} = tripEstimate(s.worldSettings?.town);
+  if (bicycle) return km / CYCLING_KMH * 60;
+  if (lift) return km / ECONOMY_REFERENCE.transport.roadKmPerHour * 60;
+  return km / BUS_KMH * 60 + 2 * BUS_WAIT_MINUTES;
 }
 function shiftDuration(s, job, work) {
-  return (shiftHours(job, work.fullDay) + commuteMinutes(s, work.bicycle) / 60) * HOUR;
+  return (shiftHours(job, work.fullDay) + commuteMinutes(s, work.bicycle, work.favour) / 60) * HOUR;
 }
 
 export function setOutsideWork(s, r, enabled) {
@@ -50,7 +62,7 @@ export function outsideWorkText(r) {
   const job = OUTSIDE_JOBS[r.id];
   const schedule = r.outsideJobEnabled ? 'Scheduled on weekday mornings when rested and free.' : 'Weekday shifts are off.';
   const current = r.outsideWork ? ' The current shift finishes on return.' : '';
-  return `${job.name} · ${job.hours} hours · ${brl(job.pay)} gross per weekday shift. A village bicycle saves the bus fare on shorter trips. The ${brl(COMMUTE_FARE)} return fare can come out of wages. Meals, drinking water and toilet breaks are provided at work. ${schedule}${current}`;
+  return `${job.name} · ${job.hours} hours · ${brl(job.pay)} gross per weekday shift. A ${brl(COMMUTE_FARE)} bus round trip leaves ${brl(job.pay - COMMUTE_FARE)}. The employer can advance the fare. Cycling saves the fare on shorter trips. Meals, drinking water and toilet breaks are provided at work. ${schedule}${current}`;
 }
 
 function departureBlocker(s, r) {
@@ -91,11 +103,12 @@ export function dayShiftOffer(s, r) {
   const fullDay = !work || work.fullDay;
   const day = work?.day ?? departureDay(s, r);
   // Offers quote current availability. The first resident to leave gets the bicycle.
-  const bicycle = work ? !!work.bicycle : !r.favourBooked && canCycle(s);
+  const favour = r.favourBooked || work?.favour;
+  const bicycle = work ? !!work.bicycle : !favour && canCycle(s);
   const offer = {job: job.name, hours: shiftHours(job, fullDay), pay: shiftPay(job, fullDay),
-    fare: bicycle ? 0 : COMMUTE_FARE, day, bicycle, travelMinutes: commuteMinutes(s, bicycle)};
+    fare: bicycle ? 0 : COMMUTE_FARE, day, bicycle, travelMinutes: commuteMinutes(s, bicycle, favour)};
 
-  if (r.favourBooked || work?.favour) {
+  if (favour) {
     return {...offer, status: 'favour', available: false, job: 'Helping a neighbour', pay: 0, fare: 0,
       reason: work ? 'Returning a day of help to the neighbours.' : 'Already booked to help the neighbours.'};
   }
@@ -153,7 +166,7 @@ export function startOutsideWork(s, r, route) {
   const bicycle = !favour && canCycle(s);
   const bus = !favour && !bicycle;
   const fareDue = bus && spendableMoney(s) < COMMUTE_FARE;
-  if (bus && !fareDue) transact(s, -COMMUTE_FARE, 'commuting', `${r.name}: return bus fare`);
+  if (bus && !fareDue) transact(s, -COMMUTE_FARE, 'commuting', `${r.name}: round-trip bus fare`);
   r.outsideWork = {phase: 'outbound', day: clock.absoluteDay, exit: BUS_STOP, fareDue};
   if (bicycle) r.outsideWork.bicycle = true;
   if (favour) {
@@ -213,8 +226,18 @@ export function outsideWorkStep(s, r, dt, go, say) {
       return;
     }
     if (work.bicycle) finishBikeRide(s, commuteMinutes(s, true) / 60 * HOUR);
-    const paid = shiftPay(job, work.fullDay) - (work.fareDue ? COMMUTE_FARE : 0);
-    transact(s, paid, 'outsideWork', `${r.name}: ${job.name}${work.fareDue ? ' (bus fare deducted by employer)' : ''}`);
+    const gross = shiftPay(job, work.fullDay);
+    const paid = gross - (work.fareDue ? COMMUTE_FARE : 0);
+    const description = `${r.name}: ${job.name}`;
+    if (work.fareDue) {
+      // The employer withholds the fare before handing over the money.
+      // Only the net wage can fund outstanding freight commitments.
+      recordMoney(s, gross, 'outsideWork', description);
+      recordMoney(s, -COMMUTE_FARE, 'commuting', `${r.name}: round-trip bus fare withheld from pay`);
+      s.money = (Math.round(s.money * 100) + Math.round(paid * 100)) / 100;
+    } else {
+      transact(s, gross, 'outsideWork', description);
+    }
     r.outsideWork = null;
     r.action = 'idle';
     say(s, `${r.name} returned from work and deposited ${brl(paid)} in village savings.`);
@@ -236,11 +259,12 @@ export function validOutsideWork(s) {
     if (r.lastOutsideDay !== undefined && (!Number.isInteger(r.lastOutsideDay) || r.lastOutsideDay < 0 || r.lastOutsideDay > absoluteDay)) return false;
     const work = r.outsideWork;
     if (!work) return true;
+    if (s.mode === 'sandbox' && !work.favour) return false;
     if (activeTrips(s).some(t => t.person === r.id)) return false;
     if (work.fullDay !== undefined && typeof work.fullDay !== 'boolean') return false;
     if (work.bicycle !== undefined && (typeof work.bicycle !== 'boolean' || (work.bicycle && (work.favour || work.fareDue)))) return false;
     if (work.fareDue !== undefined && typeof work.fareDue !== 'boolean') return false;
-    if (work.favour !== undefined && typeof work.favour !== 'boolean') return false;
+    if (work.favour !== undefined && (typeof work.favour !== 'boolean' || (work.favour && work.fareDue))) return false;
     if (!Number.isInteger(work.day) || work.day !== r.lastOutsideDay || work.exit?.x !== BUS_STOP.x || work.exit?.z !== BUS_STOP.z) return false;
     if (work.phase === 'outbound') return true;
     return ['away', 'inbound'].includes(work.phase) && Number.isFinite(work.until) && work.until >= 0

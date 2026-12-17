@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import {createWeekend,chooseCamp,tick,save,restore,enableFastNavigation,requiredLoads} from '../web/v02/weekend/simulation.js';
 import {village,advance} from './fixtures.mjs';
-import {setOutsideWork,requestDayShift,cancelDayShift,dayShiftOffer,OUTSIDE_JOBS,COMMUTE_FARE} from '../web/v02/weekend/outside-work.js';
+import {startOutsideWork,outsideWorkStep,setOutsideWork,requestDayShift,cancelDayShift,dayShiftOffer,OUTSIDE_JOBS,COMMUTE_FARE} from '../web/v02/weekend/outside-work.js';
 import {applySettings,DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
 import {EQUIPMENT_LIFE,equipmentSummary} from '../web/v02/weekend/equipment.js';
 import {tripEstimate} from '../web/v02/weekend/economy-reference.js';
+assert.deepEqual(Object.fromEntries(Object.entries(OUTSIDE_JOBS).map(([id,job])=>[id,job.pay])),
+  {iara:58,bento:64,luz:52,caua:58,nina:65},'Campinas 2026 gross wages for four hours');
+assert.equal(COMMUTE_FARE,12,'two R$6 municipal fares');
 const {s}=village();
 const r=s.people[0];setOutsideWork(s,r,true);
 const seen=new Set();let savedAway;
@@ -17,14 +20,38 @@ assert.equal(s.finances.categories.outsideWork,OUTSIDE_JOBS.iara.pay);assert.equ
 assert.equal(r.outsideWork,null);assert(r.energy<85,'work consumes energy');
 const loaded=restore(savedAway);assert(loaded,'offsite save loads');enableFastNavigation(loaded);setOutsideWork(loaded,loaded.people[0],false);
 advance(loaded,{seconds:1500,until:()=>!loaded.people[0].outsideWork});
-assert.equal(loaded.finances.categories.outsideWork,80,'mid-shift reload settles once');
-advance(loaded,{seconds:10});assert.equal(loaded.finances.categories.outsideWork,80);
+assert.equal(loaded.finances.categories.outsideWork,OUTSIDE_JOBS.iara.pay,'mid-shift reload settles once');
+advance(loaded,{seconds:10});assert.equal(loaded.finances.categories.outsideWork,OUTSIDE_JOBS.iara.pay);
 const malformed=JSON.parse(savedAway);malformed.people[0].outsideWork.until=Infinity;assert.equal(restore(JSON.stringify(malformed)),null);
 console.log('PASS optional contract, walking commute, offsite work, deferred pay, energy, disable-after-shift and save settlement');
-const {s:broke}=village({money:0});setOutsideWork(broke,broke.people[0],true);
+const {s:broke}=village({money:0,grid:false,emergencyFood:false});setOutsideWork(broke,broke.people[0],true);
 advance(broke,{seconds:1500,until:()=>broke.finances?.categories.outsideWork});
-assert.equal(broke.finances.categories.outsideWork,72,'zero cash can recover through work with employer-deducted fare');
+assert.equal(broke.finances.categories.outsideWork,58);
+assert.equal(broke.finances.categories.commuting,-12);
+assert.equal(broke.money,46,'zero cash can recover through work with employer-deducted fare');
 console.log('PASS outside work recovers from zero savings without free money or an upfront fare deadlock');
+
+// Isolate settlement from incidental household spending. Both sides of the fare
+// threshold must leave identical earnings and preserve existing centavos.
+for (const [money, town, minutes] of [[11.99,'nearby',36],[12,'drive',48],[12.01,'remote',120]]) {
+  const {s} = village({money});
+  s.worldSettings = {...DEFAULT_SETTINGS, town};
+  const resident = s.people[2];
+  setOutsideWork(s,resident,true);
+  assert.equal(dayShiftOffer(s,resident).travelMinutes,minutes);
+  assert(startOutsideWork(s,resident,()=>[]));
+  assert.equal(resident.outsideWork.fareDue,money<12);
+  assert.equal(s.money,money<12 ? money : Math.round((money-12)*100)/100);
+  // If commitments grew while away, the advance still comes out of the wage.
+  if (money < 12) s.projects.push({id:s.nextId++,pendingMaterials:{wood:400}});
+  resident.outsideWork.phase = 'inbound';
+  outsideWorkStep(s,resident,1,()=>true,()=>{});
+  assert.equal(s.money,Math.round((money+40)*100)/100);
+  assert.equal(s.finances.incomeCents,5200);
+  assert.equal(s.finances.expenseCents,1200);
+  assert.equal(s.finances.entries.length,2);
+}
+console.log('PASS one-cent fare boundary, consistent gross and net pay, and bus travel at each distance');
 
 function advanceUntil(village, condition, limit, message) {
   for (let elapsed = 0; elapsed < limit && !condition(); elapsed++) tick(village, 1);
@@ -70,7 +97,7 @@ advanceUntil(remote, () => worker.outsideWork?.phase === 'away', 250, 'full-day 
 assert.equal(worker.outsideWork.fullDay, true);
 assert.equal(cancelDayShift(remote, worker), false, 'an in-progress shift finishes normally');
 assert.equal(requestDayShift(remote, worker), false);
-assert(Math.abs((worker.outsideWork.until - remote.time) * .45 - (offer.hours * 60 + tripEstimate('remote').minutes)) < .001, 'worker spends the advertised full day and commute off-site');
+assert(Math.abs((worker.outsideWork.until - remote.time) * .45 - (offer.hours * 60 + offer.travelMinutes)) < .001, 'worker spends the advertised full day and commute off-site');
 assert.equal(remote.finances.categories.outsideWork, undefined);
 assert.equal(remote.finances.categories.commuting, undefined, 'fare waits for payday when broke');
 const returned = reload(remote);
@@ -83,13 +110,15 @@ advanceUntil(returned, () => {
   return !earner.outsideWork;
 }, 1650, 'restored remote shift pays on return to camp');
 assert.equal(earner.outsideJobEnabled, true, 'finishing a day shift preserves the recurring contract');
-const netPay = offer.pay - offer.fare;
+
 assert(returned.projects[0].work > 0, 'residents who stay in camp can keep working on the house');
-assert.equal(returned.finances.categories.outsideWork, netPay);
+assert.equal(returned.finances.categories.outsideWork, offer.pay);
+assert.equal(returned.finances.categories.commuting, -offer.fare);
 assert.equal(returned.finances.entries.filter(e => e.category === 'outsideWork').length, 1);
 const paid = reload(returned);
 advance(paid, {seconds: 30, dt: 1});
-assert.equal(paid.finances.categories.outsideWork, netPay, 'reloading after payday cannot earn the shift twice');
+assert.equal(paid.finances.categories.outsideWork, offer.pay, 'reloading after payday cannot earn the shift twice');
+assert.equal(paid.finances.categories.commuting, -offer.fare, 'reloading does not duplicate the fare');
 assert(!paid.people[0].outsideWork, 'recurring contract cannot dispatch a second time that day');
 console.log('PASS one-off full day, cancellation before departure, recurring contract coexistence, village work exclusion and remote zero-cash settlement');
 

@@ -27,11 +27,11 @@ export function dayShiftControls(state, resident, refresh, chooseResident) {
   const job = document.createElement('strong');
   job.textContent = `${offer.job} · ${offer.hours}-hour shift`;
   const pay = document.createElement('p');
-  pay.textContent = `${brl(offer.pay)} gross · ${brl(offer.fare)} round-trip bus fare · ${brl(offer.pay - offer.fare)} take-home. Wages go into village savings on return.`;
+  pay.textContent = `${brl(offer.pay)} gross · ${brl(offer.pay - offer.fare)} after bus fare. Round trip costs ${brl(offer.fare)} and takes ${offer.travelMinutes} min. Wages arrive on return.`;
   if (offer.status === 'favour') {
     pay.textContent = 'An unpaid day of work with a lift provided by the neighbours.';
   } else if (offer.bicycle) {
-    pay.textContent = `${brl(offer.pay)} take-home · ${offer.travelMinutes} min round trip by bicycle. No fare.`;
+    pay.textContent = `${brl(offer.pay)} on return · ${offer.travelMinutes} min round trip by bicycle. No fare.`;
     if (!resident.outsideWork) pay.append(` If the bicycle is in use at departure, the bus costs ${brl(COMMUTE_FARE)}.`);
   } else if (resident.outsideWork ? resident.outsideWork.fareDue : spendableMoney(state) < offer.fare) {
     pay.append(' The employer covers the bus fare up front and deducts it from pay.');
