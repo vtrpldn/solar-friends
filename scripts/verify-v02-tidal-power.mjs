@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {village, addSite, HOUR} from './fixtures.mjs';
 import {PROJECTS, save, restore, placementError} from '../web/v02/weekend/simulation.js';
 import {DEFAULT_SETTINGS, applySettings} from '../web/v02/weekend/world-settings.js';
+import {weatherStep} from '../web/v02/weekend/weather.js';
+import {riverPower,riverHead,riverPowerPreview} from '../web/v02/weekend/river-power.js';
 import {isTidalGenerator} from '../web/v02/weekend/marine.js';
 import {autoConnectUtilities} from '../web/v02/weekend/auto-utilities.js';
 import {infrastructureStep, switchBuilding} from '../web/v02/weekend/infrastructure.js';
@@ -57,5 +59,59 @@ autoConnectUtilities(s,PROJECTS);
 sample(12.4,0);
 const kw = sys.nodes[river.id].generation;
 assert(kw>0);
-near(kw,Math.min(2.34,s.hydrology.flowLitersPerDay*9.81*5*.65/86400000));
+// The river uses the local valley drop and stream discharge. A tidal
+// generator on this map cannot take a share of the river intake.
+const discharge=Math.min(.065,.02*s.hydrology.flowLitersPerDay/8000);
+near(kw,9.81*riverHead(s,river)*.65*discharge);
 console.log('PASS ebb, flood, slack, coast spacing, off-grid desalination, battery balance, wear, reload and separate river generation');
+
+// Two different drops in a shared stretch. Moving the preview excludes
+// the generator being moved and does not create a hydrology ledger.
+{
+  const {s}=village({grid:false});
+  applySettings(s,DEFAULT_SETTINGS);
+  const a={x:8,z:16}, b={x:8,z:20};
+  const before=save(s);
+  const forecast=riverPowerPreview(s,b);
+  assert.match(forecast,/W now .*kWh\/day by season/);
+  assert.equal(save(s),before);
+  assert.equal(placementError(s,'hydro',a.x,a.z),'');
+  const first=addSite(s,'hydro',a);
+  const sys=autoConnectUtilities(s,PROJECTS);
+  assert.match(riverPowerPreview(s,b),/2 share flow/);
+  assert.equal(riverPowerPreview(s,b,first.id),forecast);
+  assert.equal(placementError(s,'hydro',b.x,b.z),'');
+  const second=addSite(s,'hydro',b);
+  autoConnectUtilities(s,PROJECTS);
+  const ga=sys.nodes[first.id], gb=sys.nodes[second.id];
+  const sample=()=>infrastructureStep(s,PROJECTS,HOUR/4);
+  sample();
+  assert(riverHead(s,a)<riverHead(s,b),'higher valley side on this bank at the second intake');
+  assert(ga.generation>0 && gb.generation>ga.generation);
+  const shared=ga.generation/s.hydrology.flowLitersPerDay;
+  const previewWatts=()=>Number(riverPowerPreview(s,a,first.id).match(/(\d+) W now/)[1]);
+  assert.equal(previewWatts(),Math.round(ga.generation*1000));
+  ga.serviceFactor=.5;
+  assert.equal(previewWatts(),Math.round(ga.generation*500));
+  ga.serviceFactor=1;
+  assert(switchBuilding(sys,second.id));
+  sample();
+  near(gb.generation,0);
+  near(ga.generation/s.hydrology.flowLitersPerDay,shared*2);
+  weatherStep(s);
+  const loaded=restore(save(s));
+  infrastructureStep(loaded,PROJECTS,HOUR/4);
+  sample();
+  near(loaded.infrastructure.nodes[first.id].generation,ga.generation);
+  s.hydrology.flowLitersPerDay=0;
+  near(riverPower(s,ga,[ga,gb]),0);
+  s.hydrology.flowLitersPerDay=8000;
+  const solo=riverPower(s,ga,[ga,gb]);
+  assert(solo>.08 && solo<.45,'supports a fridge, falls short of a loaded workshop');
+  gb.enabled=true;
+  gb.z=ga.z+8;
+  near(riverPower(s,ga,[ga,gb]),solo);
+  s.hydrology.flowLitersPerDay=1e9;
+  assert(riverPower(s,ga,[ga,gb])<=2.34);
+}
+console.log('PASS river site estimates, shared intakes, output limits and reload');
