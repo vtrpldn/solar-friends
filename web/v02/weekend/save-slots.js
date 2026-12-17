@@ -19,9 +19,41 @@ function add(db, label, mode, data, updated = Date.now()) {
   return slot;
 }
 
-export function saveSlots(storage) {
+// Delay access until the caller's error handler is in place. Some browsers
+// deny access to localStorage itself when local storage is disabled.
+const browserStorage = {
+  getItem: key => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: key => localStorage.removeItem(key),
+};
+
+export function saveSlots(storage = browserStorage) {
   const read = () => parse(storage.getItem(SLOT_KEY));
   const write = db => storage.setItem(SLOT_KEY, JSON.stringify(db));
+
+  // Held by one running game. Comparing just the active ID cannot distinguish
+  // two unnamed villages, or two tabs editing the same named village. Keep the
+  // exact bytes we opened or last wrote. Listing saves never refreshes this.
+  const revisions = new Map();
+  const active = (mode, db) => db.active[mode] || null;
+  function track(mode) {
+    revisions.set(mode, {id: active(mode, read()), data: storage.getItem(saveKey(mode))});
+  }
+  function changed(mode, db = read()) {
+    const old = revisions.get(mode);
+    return !!old && (old.id !== active(mode, db) || old.data !== storage.getItem(saveKey(mode)));
+  }
+  function saveCopy(label, mode, data, db = read()) {
+    const slot = add(db, label, mode, data);
+    write(db);
+    return {...slot, detached:true};
+  }
+  function editable(db, id, expected) {
+    const slot = find(db, id);
+    if (expected && (slot.name !== expected.name || slot.data !== expected.data || slot.previous !== expected.previous))
+      throw Error('Another tab changed this village. Reopen Save & load to review its latest version.');
+    return slot;
+  }
 
   function current(mode, db) {
     const data = storage.getItem(saveKey(mode));
@@ -49,6 +81,7 @@ export function saveSlots(storage) {
       }
       throw error;
     }
+    revisions.set(mode, {id: db ? active(mode, db) : null, data});
     // A timestamp is optional if a full storage area can only fit the village.
     if (!db?.active[mode]) {
       try { storage.setItem(updatedKey(mode), String(Date.now())); } catch {}
@@ -86,11 +119,15 @@ export function saveSlots(storage) {
   }
 
   return {
-    active: mode => read().active[mode] || null,
+    track,
+    changed: mode => changed(mode),
+    active: mode => active(mode, read()),
+    copy: (label, mode, data) => saveCopy(label, mode, data),
     current: mode => current(mode),
     list: () => read().slots.sort((a,b) => b.updated - a.updated),
     create(label, mode, data) {
       const original = storage.getItem(SLOT_KEY), db = parse(original);
+      if (changed(mode, db)) return saveCopy(label, mode, data, db);
       const slot = add(db, label, mode, data);
       db.active[mode] = slot.id;
       commit(mode, data, db, original);
@@ -98,7 +135,7 @@ export function saveSlots(storage) {
     },
     autosave(mode, data, expected) {
       const original = storage.getItem(SLOT_KEY), db = parse(original);
-      if (expected !== undefined && (db.active[mode] || null) !== expected) return false;
+      if ((expected !== undefined && active(mode, db) !== expected) || changed(mode, db)) return false;
       const slot = db.slots.find(s => s.id === db.active[mode]);
       if (slot) {
         if (slot.data !== data) slot.previous = slot.data;
@@ -110,8 +147,10 @@ export function saveSlots(storage) {
     },
     detach(mode) {
       const db = read();
+      if (changed(mode, db)) throw Error('Another tab changed the current village.');
       delete db.active[mode];
       write(db);
+      if (revisions.has(mode)) revisions.get(mode).id = null;
     },
     start(mode, data, options) {
       const original = storage.getItem(SLOT_KEY);
@@ -119,16 +158,20 @@ export function saveSlots(storage) {
     },
     load: (id, options) => load(id, false, options),
     recover: (id, options) => load(id, true, options),
-    rename(id, label) {
+    rename(id, label, expected) {
       const db = read();
-      find(db, id).name = name(label);
+      editable(db, id, expected).name = name(label);
       write(db);
     },
-    remove(id) {
+    remove(id, expected) {
       const db = read();
+      const {mode} = editable(db, id, expected);
+      const detaching = active(mode, db) === id;
+      if (detaching && changed(mode, db)) throw Error('Another tab is playing this village. Its save was kept.');
       db.slots = db.slots.filter(s => s.id !== id);
-      for (const mode of Object.keys(db.active)) if (db.active[mode] === id) delete db.active[mode];
+      if (detaching) delete db.active[mode];
       write(db);
+      if (detaching && revisions.has(mode)) revisions.get(mode).id = null;
     },
   };
 }

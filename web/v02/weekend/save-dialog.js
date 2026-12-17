@@ -1,4 +1,5 @@
 import {saveSlots} from './save-slots.js';
+import {readVillageFile} from './save-import.js';
 import {restore} from './simulation.js';
 import {calendar} from './weather.js';
 import {registerWorld, settingsFor} from './world-settings.js';
@@ -21,9 +22,8 @@ function download(save) {
 }
 
 export function installSaveDialog(button, {
-  current, beforeOpen = () => {}, afterClose = () => {}, onSaved = () => {}, beforeNavigate = () => {},
+  slots = saveSlots(), current, beforeOpen = () => {}, afterClose = () => {}, onSaved = () => {}, beforeNavigate = () => {},
 } = {}) {
-  const slots = saveSlots(localStorage);
   const dialog = document.createElement('dialog');
   dialog.className = 'village-saves';
   dialog.setAttribute('aria-labelledby', 'village-saves-title');
@@ -36,7 +36,26 @@ export function installSaveDialog(button, {
     </form>
     <p role="status"></p>
     <div class="save-list"></div>
-    <button type="button" class="save-close">Back</button>`;
+    <div class="save-foot">
+      <button type="button" class="save-close">Back</button>
+      <button type="button" class="save-import">Import village…</button>
+      <input type="file" accept=".json,application/json" aria-label="Choose a village file" hidden>
+    </div>`;
+  const preview = document.createElement('dialog');
+  preview.className = 'save-preview';
+  preview.setAttribute('aria-labelledby', 'save-preview-title');
+  preview.innerHTML = `
+    <form>
+      <h2 id="save-preview-title">Import village</h2>
+      <strong></strong>
+      <p>The village will appear in Named villages. Both current autosaves will stay in place.</p>
+      <label>Imported village name <input required maxlength="60"></label>
+      <p role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" autofocus>Cancel</button>
+        <button type="submit" class="primary-action">Import as new village</button>
+      </div>
+    </form>`;
   const prompt = document.createElement('dialog');
   prompt.className = 'save-replace';
   prompt.setAttribute('aria-labelledby', 'save-replace-title');
@@ -56,7 +75,12 @@ export function installSaveDialog(button, {
     .village-saves [role=status]:empty { display: none; }
     .village-saves [role=status] { font-weight: 600; color: #75411d; }
     .village-saves button, .save-replace button { margin: 0; font-size: 14px; flex: none; }
-    .village-saves .save-close { align-self: start; margin-top: 14px; }
+    .village-saves .save-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+    .save-preview { width: min(460px, 90vw); padding: 24px; }
+    .save-preview label { display: grid; gap: 5px; font-weight: 600; }
+    .save-preview input { padding: 8px; border: 1px solid #aa986d; border-radius: 8px; background: #fffdf0; }
+    .save-preview [role=status] { color: #75411d; }
+    .save-preview .dialog-actions { display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
     .village-saves .save-list { overflow: auto; padding: 6px; }
     .village-saves h3 { font-size: 17px; margin: 0 0 6px; }
     .village-saves article + h3 { margin-top: 20px; }
@@ -75,22 +99,27 @@ export function installSaveDialog(button, {
     .save-replace p { overflow-wrap: anywhere; }
   `;
   document.head.append(style);
-  document.body.append(dialog, prompt);
+  document.body.append(dialog, prompt, preview);
   const form = dialog.querySelector('form'), status = dialog.querySelector('[role=status]');
   const list = dialog.querySelector('.save-list');
-  let unsaved = false;
+  const chooseFile = dialog.querySelector('[type=file]'), importButton = dialog.querySelector('.save-import');
+  let unsaved = false, separateCopy = false, reading = 0;
 
   // Do not navigate away from newer, in-memory progress after a failed write.
   function checkProgress() {
     if (unsaved) throw Error('Current progress could not autosave. Save a named copy before loading another village.');
+    if (current && !separateCopy && slots.changed(current().mode))
+      throw Error('Another tab changed the village. Save a named copy of this tab first.');
   }
 
-  function attempt(action) {
+  function attempt(action, output = status) {
     try { action(); }
     catch (error) {
-      status.textContent = error.name === 'QuotaExceededError'
-        ? 'Browser storage is full. Your current save is intact. Export it before freeing space.'
-        : error.message || 'Could not save. Check browser storage and try again.';
+      if (error.name === 'QuotaExceededError')
+        output.textContent = 'Browser storage is full. Your current save is intact. Export it before freeing space.';
+      else if (error.name === 'SecurityError')
+        output.textContent = 'This browser blocked local storage. Allow storage to use saved villages.';
+      else output.textContent = error.message || 'Could not save. Check browser storage and try again.';
     }
   }
   function control(label, action) {
@@ -104,18 +133,59 @@ export function installSaveDialog(button, {
     beforeNavigate();
     location.href = './?mode=' + mode;
   }
-  function valid(save) {
+  function inspect(read) {
     // restore() registers terrain by seed. Inspecting a save must not change
     // the open game's terrain if two villages share a map seed.
     const seed = current && JSON.parse(current().data).landSeed;
     const settings = current && settingsFor(seed);
     try {
-      const state = restore(save.data);
-      return !!state && (state.mode || 'story') === save.mode;
+      return read();
     } finally {
       if (current) registerWorld(seed, settings);
     }
   }
+
+  function valid(save) {
+    const state = inspect(() => restore(save.data));
+    return !!state && (state.mode || 'story') === save.mode;
+  }
+
+  // Preview is read-only. The import never becomes active unless the player
+  // later chooses Load, which has its own protection for unnamed saves.
+  importButton.onclick = () => chooseFile.click();
+  chooseFile.onchange = async () => {
+    const file = chooseFile.files[0];
+    if (!file) return;
+    chooseFile.value = '';
+    const request = ++reading;
+    status.textContent = 'Checking village…';
+    try {
+      if (file.size > 10 * 1024 * 1024) throw Error('Choose a village JSON file up to 10 MB.');
+      const raw = await file.text();
+      if (request !== reading || !dialog.open) return;
+      const imported = inspect(() => readVillageFile(raw));
+      const label = preview.querySelector('input'), error = preview.querySelector('[role=status]');
+      label.value = file.name.replace(/\.json$/i, '').trim().slice(0, 60) || 'Imported village';
+      preview.querySelector('strong').textContent = modeName(imported.mode) + ' · ' + details(imported);
+      error.textContent = '';
+      preview.querySelector('form').onsubmit = event => {
+        event.preventDefault();
+        attempt(() => {
+          const slot = slots.copy(label.value, imported.mode, imported.data);
+          preview.close();
+          render();
+          status.textContent = 'Imported “' + slot.name + '”. Choose Load to play.';
+          list.querySelector('[data-slot="' + slot.id + '"] .load-village')?.focus();
+        }, error);
+      };
+      status.textContent = '';
+      preview.showModal();
+    } catch (error) {
+      if (request === reading) status.textContent = error.message || 'Could not read this village file.';
+    }
+  };
+  preview.querySelector('[type=button]').onclick = () => preview.close();
+  preview.onclose = () => { preview.querySelector('form').onsubmit = null; };
 
   function load(slot, previous = false) {
     checkProgress();
@@ -125,6 +195,7 @@ export function installSaveDialog(button, {
     const old = slots.current(slot.mode);
     const proceed = decision => {
       const options = {decision, expected: old?.data ?? null, source};
+      checkProgress();
       if (previous) slots.recover(slot.id, options);
       else slots.load(slot.id, options);
       navigate(slot.mode);
@@ -166,7 +237,7 @@ export function installSaveDialog(button, {
     if (!save) return;
     if (valid(save)) {
       article.append(control('Continue', () => {
-        if (current?.().mode === mode) dialog.close();
+        if (current?.().mode === mode && !separateCopy) dialog.close();
         else navigate(mode);
       }));
     } else {
@@ -177,15 +248,18 @@ export function installSaveDialog(button, {
   }
   function named(slot) {
     const article = row(slot.name, modeName(slot.mode) + ' · ' + details(slot));
+    article.dataset.slot = slot.id;
     const input = document.createElement('input');
     input.value = slot.name;
     input.maxLength = 60;
     input.setAttribute('aria-label', 'Rename ' + slot.name);
     article.querySelector('strong').replaceWith(input);
+    const loadButton = control('Load', () => load(slot));
+    loadButton.className = 'load-village';
     article.append(control('Rename', () => {
-      slots.rename(slot.id, input.value);
+      slots.rename(slot.id, input.value, slot);
       render();
-    }), control('Load', () => load(slot)));
+    }), loadButton);
     const tools = document.createElement('div');
     tools.className = 'save-tools';
     if (slot.previous) tools.append(control('Load previous save', () => load(slot, true)));
@@ -193,7 +267,7 @@ export function installSaveDialog(button, {
       const active = slots.active(slot.mode) === slot.id;
       const note = active ? ' The current autosave will stay unnamed.' : '';
       if (!confirm('Delete “' + slot.name + '” and its recovery copy?' + note + ' This cannot be undone.')) return;
-      slots.remove(slot.id);
+      slots.remove(slot.id, slot);
       if (active && current?.().mode === slot.mode) onSaved({id:null});
       render();
     }));
@@ -202,7 +276,11 @@ export function installSaveDialog(button, {
   function render() {
     list.replaceChildren();
     if (unsaved) {
-      const rowNow = row('Unsaved changes', 'Save a named copy before leaving. You can also export the running village.');
+      let conflict = false;
+      try { conflict = slots.changed(current().mode); } catch {}
+      const rowNow = row('Unsaved changes', conflict
+        ? 'Another tab changed this village. Save a separate named copy or export your progress before leaving.'
+        : 'Save a named copy before leaving. You can also export the running village.');
       rowNow.dataset.damaged = '';
       rowNow.append(control('Export current progress', () => download(current())));
     }
@@ -225,20 +303,28 @@ export function installSaveDialog(button, {
     event.preventDefault();
     attempt(() => {
       const value = current();
-      onSaved(slots.create(form.querySelector('input').value, value.mode, value.data));
+      const slot = slots.create(form.querySelector('input').value, value.mode, value.data);
+      separateCopy = !!slot.detached;
+      if (!separateCopy) onSaved(slot);
       unsaved = false;
       form.reset();
-      status.textContent = 'Village saved. Progress now autosaves to this slot.';
+      status.textContent = separateCopy
+        ? 'Saved a separate copy. The other tab keeps its autosave. Choose Load on your copy to continue playing it.'
+        : 'Village saved. Progress now autosaves to this slot.';
       render();
     });
   };
   button.onclick = () => {
     unsaved = beforeOpen() === false;
+    separateCopy = false;
     status.textContent = '';
     attempt(render);
     dialog.showModal();
     list.scrollTop = 0;
   };
   dialog.querySelector('.save-close').onclick = () => dialog.close();
-  dialog.onclose = afterClose;
+  dialog.onclose = () => {
+    reading++;
+    afterClose();
+  };
 }

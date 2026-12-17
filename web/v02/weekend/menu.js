@@ -26,7 +26,8 @@ reachSlider.oninput = () => {
   preferredReach = reachSlider.valueAsNumber;
   updatePreview();
 };
-installSaveDialog($("saved-villages"));
+const menuSaves = saveSlots();
+installSaveDialog($("saved-villages"), {slots: menuSaves});
 function existing(mode) {
   try {
     return restore(localStorage.getItem(saveKey(mode)));
@@ -61,7 +62,7 @@ function start(mode, decision) {
       : beginArrival(applySettings(mode === "sandbox"
           ? createSandbox(seed) : createWeekend(seed), settings));
     const data = save(state);
-    saveSlots(localStorage).start(mode, data, {decision, expected: pendingSave});
+    menuSaves.start(mode, data, {decision, expected: pendingSave});
     enter(mode);
   } catch (error) {
     $("replace-save").close();
@@ -200,7 +201,12 @@ $('setup-start').onclick = () => {
     $('setup-seed').reportValidity();
     return;
   }
-  const old = saveSlots(localStorage).current(pending);
+  let old;
+  try { old = menuSaves.current(pending); }
+  catch {
+    $('setup-error').textContent = 'This browser blocked local storage. Allow storage before starting a new village.';
+    return;
+  }
   pendingSave = old?.data ?? null;
   if (!old) return start(pending);
   const label = pending === 'sandbox' ? 'Sandbox' : 'Story';

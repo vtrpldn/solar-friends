@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict';
 import {saveSlots,SLOT_KEY} from '../web/v02/weekend/save-slots.js';
 import {saveKey} from '../web/v02/weekend/modes.js';
+import {village} from './fixtures.mjs';
+import {save} from '../web/v02/weekend/simulation.js';
+import {readVillageFile} from '../web/v02/weekend/save-import.js';
+
+{
+  const {s} = village({story:true});
+  const data = save(s), raw = JSON.parse(data);
+  assert.deepEqual(readVillageFile(data), {mode:'story',data});
+  for (const bad of ['broken', '{}', '{"version":2,"projects":[]}',
+      JSON.stringify({...raw, mode:'unknown'}), JSON.stringify({...raw, version:3}),
+      JSON.stringify({...raw, projects:[{key:'constructor'}]}),
+      JSON.stringify({...raw, projects:[{key:'house', number:'invalid'}]}),
+      JSON.stringify({...raw, log:['<b>markup</b>']}).replaceAll('<','\\u003c'),
+      '{"__proto__":{},' + data.slice(1), '{"attribute":1e999,' + data.slice(1)]) {
+    assert.throws(() => readVillageFile(bad));
+  }
+}
+console.log('PASS file import validates mode, version, contents and decoded markup before saving');
 const values=new Map(),storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)};
 const slots=saveSlots(storage),a=slots.create(' Forest ','story','a'),b=slots.create('Desert','sandbox','b');
 slots.autosave('story','new-a');assert.equal(slots.list().find(s=>s.id===a.id).data,'new-a');assert.equal(slots.list().find(s=>s.id===b.id).data,'b');
@@ -19,6 +37,42 @@ assert.equal(slots.list().find(s=>s.id===second.id).previous,'two');
 slots.recover(second.id);
 assert.equal(storage.getItem(saveKey('story')),'two');
 assert.equal(slots.list().find(s=>s.id===second.id).previous,'updated-two');
+// Multiple views of a single origin, including pagehide's final write.
+for(const named of [false,true]) {
+  const values = new Map();
+  const storage = {getItem:key=>values.get(key)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const one = saveSlots(storage), two = saveSlots(storage);
+  if (named) one.create('Shared','story','first');
+  else one.start('story','first');
+  one.track('story');
+  two.track('story');
+  const id = one.active('story'), prior = one.list()[0];
+  if (named) assert(two.autosave('story','second',id));
+  else two.start('story','second',{decision:'copy'});
+  const intact = new Map(values);
+  assert.equal(one.current('story').data,'second');
+  assert.equal(one.autosave('story','old tab closes',id),false);
+  assert.throws(()=>one.detach('story'),/Another tab/);
+  if (named) {
+    assert.throws(()=>one.rename(id,'stale',prior),/Another tab/);
+    assert.throws(()=>one.remove(id,prior),/Another tab/);
+  }
+  assert.deepEqual(values,intact);
+  const copy = one.create('Rescued','story','old tab');
+  assert(copy.detached);
+  assert.equal(one.list().find(s=>s.id===copy.id).data,'old tab');
+  assert.equal(one.active('story'),id);
+  assert.equal(one.current('story').data,'second');
+  assert.equal(one.autosave('story','still stale',id),false);
+  assert(two.autosave('story','third',id));
+  assert.equal(two.current('story').data,'third');
+  assert(one.autosave('sandbox','separate mode'));
+  const imported = one.copy('Imported','story','other village');
+  assert.equal(two.current('story').data,'third');
+  assert.equal(two.active('story'),id);
+  assert.equal(one.list().find(s=>s.id===imported.id).data,'other village');
+}
+console.log('PASS stale unnamed and same-slot writers cannot overwrite newer saves, including after saving a separate copy');
 const {loadVillage}=await import('../web/v02/weekend/load-village.js');
 const before=new Map(values);
 assert.throws(()=>loadVillage(storage,saveKey('story'),()=>null),/preserved/);
