@@ -1,3 +1,4 @@
+import {chairPose,neighbourhoodProps,poseNeighbourhood} from './neighbourhood-motion.js';
 import {siteKits,poseSite} from './site-motion.js';
 import * as THREE from "three";
 import { poseLeisure } from "./leisure-motion.js";
@@ -453,10 +454,10 @@ function reach(arm, y, z, x = arm.shoulder.position.x) {
       ),
     );
 }
-const propKeys=[...siteKits,'cargo','barrow','axe','can','book','bowl','cafe','terere','chimarrao','violao','football','drum','palette','brush','domino'];
+const propKeys=[...neighbourhoodProps,...siteKits,'cargo','barrow','axe','can','book','bowl','cafe','terere','chimarrao','violao','football','drum','palette','brush','domino'];
 const onGround = action => action==='ground-read' || action==='ground-relax' || action==='fire-sit';
-const walking = action => action==='walk' || action==='carry-walk' || action==='duck-walk';
-const seated = action => action==='sit' || action==='toilet' || action==='dominoes';
+const walking = action => action==='trayWalk' || action==='washWalk' || action==='walk' || action==='carry-walk' || action==='duck-walk';
+const seated = action => chairPose(action) || action==='sit' || action==='toilet' || action==='dominoes';
 const {smoothstep, smootherstep, lerp}=THREE.MathUtils;
 
 function samplePose(rig,action,time,propScale,turn) {
@@ -485,6 +486,7 @@ function samplePose(rig,action,time,propScale,turn) {
     rig.bowl.position.set(0,-.21,.07);
   }
   poseLeisure(rig,action,time,reach,propScale);
+  poseNeighbourhood(rig,action,time,reach);
   if(action==='read')plantFeet(rig);
   if(seated(action)) {
     for(const leg of legs)leg.shoe.quaternion.copy(hips.quaternion)
