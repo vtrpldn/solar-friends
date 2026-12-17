@@ -53,7 +53,8 @@ import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} f
 import {depositCapacity} from './land-layout.js';
 import {idleActivity,clearDowntime,downtimeInvalid} from './resident-downtime.js';
 import {workMultiplier,profileFor} from './resident-personality.js';
-import {workPreference,noticeAspiration,validMind} from './resident-mind.js';
+import {assignmentScore,discipline,level,practise,shiftForecast,validDecisions} from './resident-decisions.js';
+import {noticeAspiration,validMind} from './resident-mind.js';
 import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed } from "./resident-needs.js";
 import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
@@ -999,11 +1000,15 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   let op = (s.operations || []).find(
     (o) => o.id === r.operation && eligible(o),
   );
-  if (!op) op = (s.operations || []).filter(o=>!o.done).sort((a,b)=>{
-    const priority=o=>o.water?0:(Object.keys(PROCESSES[o.recipe]?.output||{}).some(id=>FOOD_SERVINGS[id])&&s.infrastructure.hungry?1:2);
-    // Orders from the player come before work residents started themselves.
-    return priority(a)-priority(b) || Number(!!a.auto)-Number(!!b.auto) || workPreference(r,workSite(s,b.site)?.key)-workPreference(r,workSite(s,a.site)?.key);
-  }).find(eligible);
+  if (!op) {
+    let forecast;
+    const score=o=>assignmentScore(s,r,workSite(s,o.site),o,farmRecipe(o,PROCESSES),forecast??=shiftForecast(s));
+    op = (s.operations || []).filter(o=>!o.done && !o.waitingSeeds && o.phase!=='growing').sort((a,b)=>{
+      const priority=o=>o.water?0:(s.infrastructure.hungry && Object.keys(PROCESSES[o.recipe]?.output||{}).some(id=>FOOD_SERVINGS[id])?1:2);
+      // Orders from the player come before work residents started themselves.
+      return priority(a)-priority(b) || Number(!!a.auto)-Number(!!b.auto) || score(b)-score(a);
+    }).find(eligible);
+  }
   if ((penWaterOnly || group) && !op) return false;
   // An unfinished utility line must not interrupt a care round or divert
   // a resident who already picked up water or harvested goods.
@@ -1045,7 +1050,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
     if (!dest) return false;
     r.action = "install";
     if (go(s, r, dest)) {
-      link.work = Math.min(link.required, link.work + dt);
+      link.work = Math.min(link.required, link.work + dt*practise(s,r,'utilities',dt));
       r.work += dt;
       r.energy = Math.max(0, r.energy - dt * 0.1);
     }
@@ -1173,7 +1178,7 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
   if(recipe.craft) {
     op.crafter=r.id;
     op.work+=dt*practiceCraft(r,recipe,dt)*hydrationWorkFactor(r);
-  } else op.work += dt * toolBonus * workMultiplier(r,p.key) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
+  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * workMultiplier(r,p.key) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
   r.work += dt;
   r.energy = Math.max(0, r.energy - dt * 0.12);
   if(op.work>=recipe.work*(BIOLOGY[op.recipe]?.plantingFraction??.5) && beginBiology(s,op,r))return true;
@@ -2168,7 +2173,7 @@ function startSupplyRun(s, material = "wood", project = null, saleOnly = false) 
   const vehicles=[s.nextTripVehicle||0,1-(s.nextTripVehicle||0)].filter(i=>s.secondTrip?.vehicle!==i&&(s.upkeep?.vehicles[i]?.condition??100)>10);
   const drivers = s.people
     .filter((r) => !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !r.cargo && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
-    .sort((a, b) => b.energy - a.energy);
+    .sort((a,b)=>b.energy-a.energy+3*(level(b,'trading')-level(a,'trading')));
   let vehicle,r;
   for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate)));if(driver){vehicle=candidate;r=driver;break;}}
   if (!r) return false;
@@ -2832,7 +2837,7 @@ function mealShelf(s,r){
   }
 }
 
-// One runner at a time, after priority jobs. An empty-handed trip can yield
+// Two independent shelf runs at most, after priority jobs. An empty-handed trip can yield
 // to a need. Once collected, the goods and their expiry dates travel together.
 function stockRunStep(s,r,i){
   const job=r.stockRun;
@@ -2863,7 +2868,7 @@ function stockRunStep(s,r,i){
 }
 function startStockRun(s,r,i,homeOnly=false){
   if(s.time<(s.nextShelfCheck||0)||r.energy<35||r.operation||r.linkJob||r.cargo||r.removalJob||
-    r.dayShiftBooked||r.favourBooked||s.people.some(a=>a.stockRun))return false;
+    r.dayShiftBooked||r.favourBooked||s.people.filter(a=>a.stockRun).length>=2)return false;
   const job=stockJob(s,PROJECTS,r,protectedEquipment);
   if(homeOnly&&job&&job.to!==r.home)return false;
   s.nextShelfCheck=s.time+12;
@@ -2960,10 +2965,11 @@ function roomOnCrew(s, r, p) {
   return missing<=0 || claimed<missing;
 }
 function availableProject(s, r) {
-  const distance=p=>(p.x-r.x)**2+(p.z-r.z)**2;
+  let forecast;
+  const score=p=>assignmentScore(s,r,p,null,null,forecast??=shiftForecast(s));
   return tendedProjects(s,PROJECTS).filter(p=>!p.removal && !p.pendingMaterials && p.work<PROJECTS[p.key].work)
     .sort((a,b)=>Number(!!b.prioritized)-Number(!!a.prioritized) ||
-      workPreference(r,b.key)-workPreference(r,a.key) || distance(a)-distance(b))
+      score(b)-score(a))
     .find(p=>roomOnCrew(s,r,p) && workSpot(s,r,p));
 }
 export function canFinish(s) {
@@ -3221,6 +3227,7 @@ function tripStep(s, ctx) {
             putAway(store?.site,PROJECTS,id,n);
           }
           returnUnsoldFood(s,trip);
+          practise(s,r,'trading',60);
           r.action = "idle";
           r.cargo = false;
           if(s.trip===trip)s.trip=null;else s.secondTrip=null;
@@ -3294,10 +3301,19 @@ function residentsStep(s, ctx) {
   const waterShortage=operationsPending && s.infrastructure.thirst &&
     s.people.some(r=>here(r) && r.needs.hydration<30 && r.needTask?.kind!=='hydration') &&
     !nodeIndex(s.infrastructure).live.some(n=>n.enabled && ['camp','well','water-storage'].includes(n.kind) && n.water[0]>=.5);
-  const pending = {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending, mealShortage, waterShortage, offDuty: offDuty(s)};
+  // Prepare for the next shared meal and refill before the last round of drinks.
+  // Predictive jobs never extend the workday or displace an assigned worker.
+  const off=offDuty(s);
+  const prepareMeal=!off && operationsPending && foodPortions(s)<s.people.length*2 &&
+    s.operations.some(op=>!op.done && providesMeal(op));
+  const topUp=!off && operationsPending && s.operations.some(op=>!op.done && matchesWorkGroup(s,op,'drink') &&
+    s.infrastructure.nodes[op.site].water[0]<s.people.length*.5);
+  const pending = {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending, mealShortage, waterShortage, prepareMeal, topUp, offDuty: off};
   for (const [i,r] of s.people.entries()){
     if(r.handling && s.time-r.handling.start<1.15 && r.action!=='town')continue;
     delete r.handling;
+    if(r.resumeWork && (s.time>=r.resumeWork.until ||
+       r.resumeWork.id===(r.resumeWork.kind==='operation'?r.operation:r.job)))delete r.resumeWork;
     const carrying=r.cargo,run=r.stockRun;
     residentTurn(s,r,i,dt,needApi,pending);
     if(!!carrying!==!!r.cargo && r.action!=='town' && !r.tentPhase && !r.needTask && !r.outsideWork){
@@ -3509,6 +3525,8 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
+        if(!r.job && pending.topUp && operationalWork(s,r,i,dt,false,'drink'))continue;
+        if(!r.job && pending.prepareMeal && operationalWork(s,r,i,dt,false,'meal'))continue;
         // One runner can refill an empty home even on a busy farm.
         if(r.home&&!r.job&&!pending.constructionPending&&!s.infrastructure.hungry&&
           !s.projects.find(p=>p.id===r.home)?.stores?.meals && startStockRun(s,r,i,true))continue;
@@ -3654,7 +3672,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         PROJECTS[p.key].work,
         p.work +
           dt *
-            workMultiplier(r,p.key) *
+            practise(s,r,'building',dt) * workMultiplier(r,p.key) *
             crewEfficiency(s.people.filter(other=>other.job===p.id&&other.action==='build').length) *
             useEquipment(s,r,"carpentry-tools",`job:${p.id}`,dt,PROJECTS[p.key].work) *
             (s.opening &&
@@ -3978,6 +3996,7 @@ function restoreState(text, fail) {
         if (r[k] !== undefined && (!Number.isFinite(r[k]) || r[k] < 0))
           return fail('resident wash/toilet times');
       if (r.lastMealAt!==undefined && (!Number.isFinite(r.lastMealAt) || r.lastMealAt<0 || r.lastMealAt>s.time)) return fail('resident lastMealAt');
+      if (!validDecisions(r,s.time)) return fail('resident decisions');
       if (!validNeeds(r)) return fail('resident needs'); if (!validCraftSkills(r)) return fail('resident craft skills'); if (!validMind(r,fresh.people,s.time)) return fail('resident mind');
       if(r.friendships!==undefined && (!r.friendships || typeof r.friendships!=='object' || Array.isArray(r.friendships) || Object.entries(r.friendships).some(([id,value])=>id===r.id || !fresh.people.some(p=>p.id===id) || !Number.isFinite(value) || value<0 || value>100))) return fail('resident friendships');
       ensureNeeds(r,i);

@@ -1,3 +1,4 @@
+import {rememberAssignment} from './resident-decisions.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
 import {reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
@@ -50,6 +51,7 @@ export function cancelNeed(s,r) {
  release(r);
 }
 function assign(s,r,kind,spot,details={}) {
+ rememberAssignment(s,r);
  r.downtime=null;
  r.job=null;r.workSpot=null;r.linkJob=null;r.operation=null;r.supplyGoal=null;
  r.walk=[];r.target=null;r.idleGoal=null;r.idleUntil=0;

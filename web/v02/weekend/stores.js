@@ -106,11 +106,12 @@ export function stockJob(s,defs,r,protectedCount){
   const sites=available(s,defs);
   if(!sites.length)return;
   const dock=receivingStock(s,defs);
+  const runs=s.people.filter(other=>other!==r&&other.stockRun).map(other=>other.stockRun);
   const rank=p=>p.id===r.home?0:defs[p.key].kind==='home'?1:roomFor(p,defs).items?2:3;
   sites.sort((a,b)=>rank(a)-rank(b)||distance(a,r)-distance(b,r)||a.id-b.id);
   for(const p of sites){
     const room=roomFor(p,defs),kind=defs[p.key].kind,free=room.capacity-used(p);
-    if(free<=0||p.storagePaused)continue;
+    if(free<=0||p.storagePaused||runs.some(job=>job.to===p.id))continue;
     const home=kind==='home', residents=s.people.filter(other=>other.home===p.id).length;
     if(home&&(!residents||used(p)>=residents*2))continue;
     const ids=home?['meals','food']:kind==='workshop'?parts:kind==='tool-rack'?tools:kind==='seed-house'?SEED_IDS:room.items?ingredients:Object.keys(dock);
@@ -118,7 +119,13 @@ export function stockJob(s,defs,r,protectedCount){
       if(!accepts(room,id))continue;
       const goal=home?residents*3-used(p):room.items||s.mode==='sandbox'?8-(p.stores?.[id]||0):free;
       if(goal<=0)continue;
-      const source=sites.find(q=>q!==p&&q.stores?.[id]&&rank(q)>rank(p)&&defs[q.key].kind!=='home');
+      // Prefer the shortest pickup plus delivery, not just the closest
+      // source. Avoid promising the same stock to two runners.
+      const reserved=from=>runs.some(job=>!job.picked&&job.from===from&&job.id===id);
+      const cost=q=>distance(q,r)+distance(q,p);
+      const source=sites.filter(q=>q!==p&&q.stores?.[id]&&rank(q)>rank(p)&&defs[q.key].kind!=='home'&&!reserved(q.id))
+        .sort((a,b)=>cost(a)-cost(b)||a.id-b.id)[0];
+      if(!source&&reserved(0))continue;
       // Leave a ready serving for anyone who needs to eat during the walk.
       const limit=transferable(s,id,protectedCount);
       const n=Math.min(source?.stores[id]||dock[id]||0,goal,free,16,limit);
