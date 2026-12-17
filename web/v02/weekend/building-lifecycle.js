@@ -1,3 +1,4 @@
+import {recoveryRate} from '../library/physical-calibration.js';
 import {eventSiteError} from './village-life.js';
 import {installedProjectMaterials} from './project-materials.js';
 import {nodesChanged} from './wild-land.js';
@@ -9,8 +10,14 @@ export function removalYield(p,defs,recipes,mode){
  const recovered={},lost={};
  for(const [id,n]of Object.entries(items)){
   const living=['goats','hens','bees'].includes(id);
-  const factor=living||p.work===0?1:mode==='salvage'?.5:0;
+  const factor=living||p.work===0?1:mode==='salvage'?recoveryRate(id,Math.ceil(p.condition??100)):0;
   recovered[id]=Math.floor(n*factor);lost[id]=n-recovered[id];
+ }
+ if(mode==='salvage'&&p.work>0){
+  if(recovered.planks){recovered.reclaimed=(recovered.reclaimed||0)+recovered.planks;delete recovered.planks;}
+  for(const id of ['bricks','walls'])if(recovered[id]){
+   recovered.aggregate=(recovered.aggregate||0)+recovered[id];delete recovered[id];
+  }
  }
  return {recovered,lost};
 }

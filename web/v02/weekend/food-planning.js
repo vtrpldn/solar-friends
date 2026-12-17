@@ -2,10 +2,17 @@ import {ensureFoodStorage,FOOD_SERVINGS,FOOD_DAYS,foodReserve} from './food-stor
 
 const DAY=3200;
 // Estimate evenly spaced portions, without future harvests, shopping or cooling.
-export function pantryForecast(s,days=s.foodReserveDays??1.5){
+export function pantryForecast(s,days=s.foodReserveDays??1.5,incoming=[]){
  const demand=s.people.length*3,horizon=Math.max(0,Math.min(7,days));
  const storage=ensureFoodStorage(s);
  const lots=Object.fromEntries(Object.keys(FOOD_SERVINGS).map(id=>[id,storage.lots[id].map(l=>({...l})).sort((a,b)=>a.expires-b.expires)]));
+ // Optional town orders retain the supplier's expiry. Count only the servings
+ // the household could eat by then, even when its target is a whole week.
+ for(const {material,foodLots} of incoming){
+  if(!lots[material]||!foodLots)continue;
+  lots[material].push(...foodLots.map(l=>({...l})));
+  lots[material].sort((a,b)=>a.expires-b.expires);
+ }
  // Include local deliveries without refreshing their expiry dates or
  // triggering a town purchase for meals already on their way home.
  for(const r of s.people){

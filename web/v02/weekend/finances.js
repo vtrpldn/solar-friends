@@ -10,13 +10,19 @@ export function recordMoney(s, amount, category, description) {
   if (!Number.isFinite(amount) || amount === 0 || s.mode === 'sandbox') return;
   const f=ensureFinances(s);
   f.incomeCents??=Math.round(f.income*100);f.expenseCents??=Math.round(f.expenses*100);
-  if(amount>0)f.incomeCents+=Math.round(amount*100);else f.expenseCents-=Math.round(amount*100);
+  const cents=Math.round(amount*100);
+  // A cancelled blueprint reverses materials and unused fuel. Keep both
+  // receipts visible without counting the same cash as new earnings.
+  const returned=cents>0 && (category==='construction'||category==='transport')
+    ? Math.min(cents, f.expenseCents, Math.max(0,-Math.round((f.categories[category]||0)*100))) : 0;
+  f.incomeCents+=Math.max(0,cents)-returned;
+  f.expenseCents+=Math.max(0,-cents)-returned;
   f.income=f.incomeCents/100;f.expenses=f.expenseCents/100;
-  f.categories[category]=(f.categories[category]||0)+amount;
+  f.categories[category]=(Math.round((f.categories[category]||0)*100)+cents)/100;
   const day=Math.floor((540+(s.time||0)*.45)/1440);
   f.daily??=[];let daily=f.daily.find(d=>d.day===day);
   if(!daily){daily={day,categories:{}};f.daily.push(daily);f.daily=f.daily.filter(d=>d.day>=day-90);}
-  daily.categories[category]=(daily.categories[category]||0)+Math.round(amount*100);
+  daily.categories[category]=(daily.categories[category]||0)+cents;
   const hour=Math.floor((s.time||0)*.45/60);
   const previous=category==='electricity' && f.entries.find(e=>e.category===category && Math.floor((540+e.time*.45)/1440)===day);
   if(previous){previous.amount=Math.round((previous.amount+amount)*100)/100;previous.description='Grid electricity — daily total';}
@@ -52,7 +58,7 @@ export function transactionHistory(entries) {
 }
 export function financeSummary(s) {
   const f=ensureFinances(s);
-  return {...f,entries:transactionHistory(f.entries),balance:s.money,committed:collectionBudget(s).cost,available:spendableMoney(s),net:f.income-f.expenses,gridRate:(s.infrastructure?.grid?.importing||0)*GRID_TARIFF};
+  return {...f,entries:transactionHistory(f.entries),balance:s.money,committed:collectionBudget(s).cost,available:spendableMoney(s),net:Math.round((f.income-f.expenses)*100)/100,gridRate:(s.infrastructure?.grid?.importing||0)*GRID_TARIFF};
 }
 
 // Whole centavos are posted; sub-cent utility consumption accumulates rather

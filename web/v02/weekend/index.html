@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="./lenses.css" />
     <link rel="stylesheet" href="./almanac.css" />
     <link rel="stylesheet" href="./cultivation.css" />
+    <link rel="stylesheet" href="./field-planner.css" />
     <link rel="stylesheet" href="./husbandry.css" />
     <link rel="stylesheet" href="./seed-house.css" />
     <link rel="stylesheet" href="./quintal.css" />
@@ -34,7 +35,14 @@
     <link rel="stylesheet" href="./camp.css" />
     <link rel="stylesheet" href="./interface.css" />
     <link rel="stylesheet" href="./village-screen.css" />
+    <link rel="stylesheet" href="./almanac-stores.css" />
+    <link rel="stylesheet" href="./almanac-utilities.css" />
+    <link rel="stylesheet" href="./almanac-pages.css" />
+    <link rel="stylesheet" href="./naturalist.css" />
     <link rel="stylesheet" href="./accessibility.css" />
+    <link rel="stylesheet" href="./alerts.css" />
+    <link rel="stylesheet" href="./first-person.css" />
+    <link rel="stylesheet" href="./resident-bubbles.css" />
   </head>
   <body data-tray="closed">
     <canvas
@@ -43,8 +51,46 @@
       tabindex="0"
     ></canvas>
     <div class="paper" id="dream-light-panel" hidden><label>Lighting <select id="dream-light"></select></label><label>Art style <select id="dream-art-style"></select></label><label><input type="checkbox" id="dream-lived"> Lived-in look</label><button id="dream-frame">Frame all</button></div>
+    <div id="resident-bubbles" hidden></div>
+    <section id="walk-hud" hidden aria-label="First-person exploration">
+      <div class="walk-top">
+        <div><strong></strong><span class="walk-heading"></span></div>
+        <div class="walk-home">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="#ffdb84" d="M10 1 18 18 10 14 2 18Z" /></svg>
+          <select aria-label="Compass destination"></select><span></span>
+        </div>
+        <button class="walk-exit">Back to village <span data-walk-key="back"></span></button>
+      </div>
+      <div class="walk-status">
+        <button class="walk-clock"></button>
+        <button class="walk-alert" hidden></button>
+        <button class="walk-care" hidden>Resume care</button>
+      </div>
+      <div class="walk-bottom">
+        <div class="walk-actions"></div>
+        <div class="walk-needs"></div>
+        <div class="walk-help"><span><span data-walk-key="pan"></span> Walk</span><span class="walk-jog"><span data-walk-key="pan-fast"></span> Jog</span><span>Drag or use <span class="look-keys"></span> to look</span><span><span data-walk-key="pause"></span> Pause / resume</span></div>
+      </div>
+    </section>
+    <button id="wild-watch" hidden></button>
     <span id="map-reticle" aria-hidden="true" hidden></span>
     <header>
+      <div id="alert-slot" hidden>
+        <button id="show-alerts" aria-label="Village alerts" aria-haspopup="dialog" aria-controls="village-alerts">
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+            <circle cx="16" cy="5" r="2.4" fill="none"/>
+            <circle cx="16" cy="24" r="4" fill="#df9756"/>
+            <path d="M5 24c0-5 3-3 3-10a8 8 0 0 1 16 0c0 7 3 5 3 10Z" fill="#ffcb65"/>
+            <path d="M8 20h16M12 14q0-3 3-4" fill="none"/>
+            <path d="m3 13 1-4 2-2m23 6-1-4-2-2" fill="none"/>
+          </svg>
+          <span>Alerts</span><b id="alert-count" hidden></b>
+        </button>
+      </div>
+      <div id="alert-banner" hidden>
+        <button id="read-alert"><span></span><strong></strong></button>
+        <button id="dismiss-alert" aria-label="Dismiss banner">×</button>
+      </div>
       <button id="tank-attention" hidden title="Review waste tanks"></button>
       <div id="supplies" aria-label="Community supplies"></div>
       <div class="time">
@@ -64,6 +110,26 @@
         </div>
       </div>
     </header>
+    <span id="alert-announcement" role="status" aria-atomic="true"></span>
+    <dialog id="village-alerts" aria-labelledby="alerts-title">
+      <div class="alerts-heading">
+        <div><h2 id="alerts-title">Village alerts</h2><span>Ⅱ &nbsp;Village paused</span></div>
+        <button id="close-alerts" aria-label="Close alerts" autofocus>×</button>
+      </div>
+      <div class="alert-views" role="group" aria-label="Notifications">
+        <button data-alert-view="active" aria-pressed="true">Active <b></b></button>
+        <button data-alert-view="resolved" aria-pressed="false">Resolved <b></b></button>
+        <button data-alert-view="log" aria-pressed="false">Village log</button>
+      </div>
+      <div id="alert-entries" tabindex="0" role="region" aria-label="Active alerts"></div>
+      <label class="alert-settings">On-screen banners
+        <select id="alert-preference">
+          <option value="all">All alerts</option>
+          <option value="urgent">Urgent only</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+    </dialog>
     <section id="coast-info" popover aria-label="Atlantic shore">
       <button class="panel-close" popovertarget="coast-info" popovertargetaction="hide" aria-label="Close coast guide">×</button>
       <h2>Atlantic shore</h2>
@@ -307,6 +373,7 @@
         <button data-manage="directory">Buildings</button>
         <button data-manage="finances">Finances</button>
         <button data-manage="neighbours">Neighbours</button>
+        <button data-manage="journal">Naturalist’s Journal</button>
         <button data-manage="items">Items &amp; equipment</button>
         <button data-manage="crafting">Crafting</button>
         <button data-manage="food">Food</button>
@@ -323,6 +390,10 @@
         <div class="controls">
           <div class="view-control-row session-row"><button id="saved-villages" class="primary-action">Save &amp; load</button><button id="main-menu">Main menu</button></div>
           <strong>Camera &amp; controls</strong>
+          <label>Resident bubbles <select id="bubble-mode">
+            <option value="all">Speech &amp; thoughts</option><option value="speech">Speech only</option><option value="off">Off</option>
+          </select></label>
+          <button id="walk-picker" aria-haspopup="dialog">First person · Choose a resident</button>
           <div class="view-control-row camera-row">
           <button id="show-controls" aria-label="Keyboard and camera controls" aria-haspopup="dialog">Controls</button>
           <button id="rotate-left" data-shortcut="Q" aria-keyshortcuts="Q" aria-label="Rotate camera left" title="Q">
@@ -360,26 +431,35 @@
     </dialog>
     <dialog id="management" aria-labelledby="management-title">
       <div class="management-heading">
-        <div>
-          <small>VILLAGE ALMANAC</small>
-          <h2 id="management-title">Resources</h2>
+        <h2 id="management-title">Resources</h2>
+        <div class="almanac-finder">
+          <input id="almanac-search" type="text" role="combobox" autocomplete="off"
+                 aria-label="Search the Almanac" placeholder="Find in Almanac…"
+                 aria-controls="almanac-results" aria-expanded="false" aria-autocomplete="list"/>
+          <div id="almanac-results" role="listbox" tabindex="-1" aria-label="Almanac matches" hidden></div>
         </div>
-        <button id="close-management" aria-label="Close management screen">
-          ×
-        </button>
+        <button id="almanac-pin" type="button" aria-label="Pin page to dock"></button>
+        <button id="close-management" autofocus aria-label="Close management screen" title="Close Almanac (Esc)">×</button>
+        <button id="almanac-back" type="button" hidden></button>
       </div>
       <nav class="management-tabs" aria-label="Management screens">
+        <div class="almanac-cover">Village Almanac</div>
+        <div class="almanac-group">Village</div>
         <button data-manage="overview">Overview</button>
         <button data-manage="directory">Buildings</button>
         <button data-manage="finances">Finances</button>
         <button data-manage="neighbours">Neighbours</button>
+        <button data-manage="journal">Naturalist’s Journal</button>
+        <div class="almanac-group">Supplies</div>
         <button data-manage="items">Items &amp; equipment</button>
         <button data-manage="crafting">Crafting &amp; repairs</button>
         <button data-manage="food">Food</button>
         <button data-manage="resources">Resources</button
-        ><button data-manage="water">Water &amp; sanitation</button
+        >
+        <div class="almanac-group">Utilities</div>
+        <button data-manage="water">Water &amp; sanitation</button
         ><button data-manage="power">Power</button
-        ><span>Ⅱ Village paused</span>
+        ><div class="almanac-date"><time></time>Ⅱ Village paused</div>
       </nav>
       <p id="management-intro"></p>
       <div id="management-stats" class="management-stats"></div>
@@ -387,6 +467,7 @@
         <div class="management-main">
           <section id="village-screen" hidden></section>
           <section id="finance-screen" hidden></section>
+          <section id="journal-screen" hidden></section>
           <section id="neighbours-screen" hidden></section>
           <section id="crafting-screen" hidden></section>
           <section id="resource-screen">
@@ -399,6 +480,8 @@
                 aria-label="Find a resource"
               />
             </div>
+            <details id="source-guide" hidden></details>
+            <details id="local-production" hidden></details>
             <div id="resource-grid"></div>
             <h3 id="production-heading">Making things together</h3>
             <div id="production-sites"></div>

@@ -1,0 +1,202 @@
+/* Water and power share a network index and a facing page for the selected site. */
+#management #network-screen {
+  --network-ink: #36583f;
+  --network-alert: #923e24;
+  --network-rule: #d8ccaa;
+  gap: 9px;
+}
+#management #watershed-summary:not([hidden]), #management #grid-power-panel:not([hidden]) {
+  border: 0;
+  border-left: 3px solid #638f85;
+  background: #e9efe0;
+  border-radius: 2px 7px 7px 2px;
+  padding: 8px 13px;
+}
+#management #grid-power-panel:not([hidden]) {
+  background: #f6eccd;
+  border-left-color: #be893b;
+}
+#management .network-toolbar {
+  gap: 4px;
+  padding: 0 0 8px;
+  align-items: center;
+}
+#management .network-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+#management .network-toolbar [aria-pressed="true"] {
+  background: var(--network-ink);
+  border-color: var(--network-ink);
+}
+#management .network-count {
+  font-size: .92em;
+  font-variant-numeric: tabular-nums;
+  padding-left: 8px;
+  border-left: 1px solid currentColor;
+}
+#management [data-network-filter="attention"][aria-pressed="false"].has-alerts,
+#management .network-toolbar .next-issue {
+  color: var(--network-alert);
+}
+#management #network-search {
+  width: 30%;
+  min-width: 0;
+  flex: 0 1 30%;
+  background-color: #fffaf0;
+}
+#management .network-layout { gap: 12px; }
+#management #network-nodes {
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+#management .network-entry {
+  padding: 9px 12px;
+  margin-bottom: 2px;
+  line-height: 1.35;
+}
+#management .network-entry[aria-pressed="true"] {
+  box-shadow: inset 4px 0 0 var(--network-ink);
+  background: #e5ecd9;
+}
+#management .network-entry strong { font-weight: 680; }
+#management .network-entry small { font-size: 13px; font-variant-numeric: tabular-nums; }
+#management .network-entry .network-warning { font-weight: 550; }
+#management .network-entry .network-warning::before {
+  content: "!";
+  display: inline-block;
+  min-width: 1.25em;
+  margin-right: 5px;
+  vertical-align: 1px;
+  text-align: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: .85em;
+  line-height: 1.25;
+  font-weight: 750;
+}
+#management #network-detail {
+  padding: 0;
+  background: #fff9e9;
+  border: 1px solid var(--network-rule);
+  border-radius: 9px;
+}
+#management #network-detail .network-node {
+  padding: 12px 16px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+#management .node-heading {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--network-rule);
+}
+#management .node-heading strong { flex: 1 1 110px; line-height: 1.2; }
+#management .node-heading [data-action="connections"] {
+  color: var(--network-ink);
+  box-shadow: none;
+  background: transparent;
+  border: 1px solid #b3bd9e;
+}
+#management .node-heading [data-action="connections"].has-disconnection {
+  color: var(--network-alert);
+  border-color: #cd977c;
+}
+#management .node-detail { font-variant-numeric: tabular-nums; }
+#management .node-detail .water-level { display: flex; flex-direction: column; justify-content: space-between; }
+#management .node-detail progress::-webkit-progress-value { box-shadow: none; }
+#management .node-detail .network-warning progress::-webkit-progress-value {
+  background: var(--network-alert);
+}
+#management #network-detail .network-node > p { font-size: 13px; color: #64593e; }
+#management #network-detail .network-node > p.network-warning { color: var(--network-alert); }
+#management .node-actions .primary-action:enabled { background: var(--network-ink); }
+#management #network-nodes:has(.network-empty) { grid-column: 1 / -1; }
+#management .network-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 16px;
+  border-bottom: 1px solid var(--network-rule);
+  font-size: 15px;
+}
+#management .network-empty p { margin: 0; line-height: 1.5; }
+#management .network-empty button { padding: 8px 12px; }
+#management #network-connections { flex: 1; }
+#management #network-connections #connection-hint { line-height: 1.5; color: #5e563e; }
+#management #utility-links { gap: 0; }
+#management .network-route {
+  display: grid;
+  grid-template-columns: minmax(90px, .8fr) minmax(0, 2fr) auto minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 4px;
+  border-top: 1px solid var(--network-rule);
+  font-size: 14px;
+}
+#management .network-route > strong { font-size: 13px; }
+#management .network-route > strong small { display: block; font-weight: 500; }
+#management #utility-links .network-route button {
+  border: 1px solid transparent;
+  padding: 7px 9px;
+  line-height: 1.35;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  transform: none;
+}
+#management #utility-links .network-route .network-end {
+  color: var(--network-ink);
+  text-decoration: underline;
+  text-decoration-color: #859373;
+  text-underline-offset: 4px;
+}
+#management .network-direction { color: #876433; font-size: 21px; }
+#management #utility-links .network-route button[aria-pressed] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-width: 88px;
+  color: var(--network-ink);
+  border-color: #97ad86;
+  background-color: #eaf0da;
+}
+#management #utility-links .network-route button[aria-pressed="false"] {
+  background-color: #fcf0df;
+  color: var(--network-alert);
+  border-color: #cd977c;
+}
+#management #utility-links .network-route button[aria-pressed]:hover { border-color: currentColor; }
+#management .network-route button[aria-pressed]::after {
+  content: "";
+  width: 26px;
+  height: 15px;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  background: radial-gradient(circle 5px at calc(100% - 7px) 50%, currentColor 95%, transparent);
+}
+#management .network-route button[aria-pressed="false"]::after {
+  background-image: radial-gradient(circle 5px at 7px 50%, currentColor 95%, transparent);
+}
+#management #utility-links .network-route .network-remove {
+  grid-column: 2 / -1;
+  color: var(--network-alert);
+  border-color: #e5ceb8;
+}
+@media (max-height: 780px) {
+  #management #network-screen { gap: 6px; }
+  #management .network-toolbar { padding-bottom: 6px; }
+  #management #network-detail .network-node { padding: 9px 12px; gap: 9px; }
+  #management .node-heading { padding-bottom: 6px; }
+}
+#management .network-result-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

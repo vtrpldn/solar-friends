@@ -18,6 +18,10 @@ try{
  await page.goto(`http://127.0.0.1:${server.address().port}/bulk-test`);await page.waitForSelector('#farm-inspect-bed');
  assert.equal(await page.locator('#farm-bed').count(),0,'overview has no long bed dropdown');
  assert.match(await page.locator('#farm-content').innerText(),/72 beds/);
+ const care=page.locator('.farm-care-status'),manual=page.locator('.farm-manual');
+ assert.match(await care.innerText(),/Residents prepare, plant and tend/);
+ assert.equal(await manual.getAttribute('open'),null,'manual work stays out of the normal care flow');
+ if(process.env.FARM_CARE_SCREENSHOT)await page.locator('#cultivation-panel').screenshot({path:process.env.FARM_CARE_SCREENSHOT});
  await page.locator('#farm-crop').selectOption('beans');
  assert(await page.evaluate(()=>fixture.p.cultivation.beds.every(b=>b.crop==='beans')));
  await page.locator('#farm-density').selectOption('0.5');
@@ -32,17 +36,34 @@ try{
  if(process.env.FARM_AUTOBUY_SCREENSHOT)await page.screenshot({path:process.env.FARM_AUTOBUY_SCREENSHOT});
  await autoBuy.selectOption('never');assert.equal(await page.evaluate(()=>fixture.p.autoBuyInputs),false);
  await page.screenshot({path:process.env.FARM_BULK_SCREENSHOT||'/tmp/farming-bulk-overview.png'});
+ await manual.locator('summary').click();
  await page.locator('[data-farm-action="prepare"]').click();
+ assert.match(await care.innerText(),/queued work/);
+ await page.evaluate(()=>{
+  const op=fixture.s.operations[0];fixture.s.people=[{name:'Iara',operation:op.id}];
+  op.work=1;fixture.ui.refresh();
+ });
+ assert.match(await care.innerText(),/Preparing soil.*bed 1.*Iara.*Bush beans/s);
  assert.equal(await page.evaluate(()=>fixture.s.operations.length),72);
  assert(await page.locator('#farm-crop').isDisabled());
  await page.evaluate(()=>fixture.finish());
  await page.locator('[data-farm-action="plant"]').click();
  assert.match(await page.locator('#farm-feedback').innerText(),/3 beds queued.*69 beds skipped.*Auto-buy is off/);
  assert.equal(await page.evaluate(()=>fixture.s.materials.beans_seed),0);
+ assert.match(await care.innerText(),/Auto-buy is off/);
+ await care.getByRole('button',{name:'Review supply settings'}).click();
+ assert(await autoBuy.evaluate(el=>el===document.activeElement));
+ await autoBuy.blur();
+ await page.evaluate(()=>{fixture.p.autoBuyInputs=true;fixture.s.money=10;fixture.ui.refresh();});
+ assert.match(await care.innerText(),/savings/);
+ await page.evaluate(()=>{fixture.p.autoBuyInputs=false;fixture.ui.refresh();});
  await page.evaluate(()=>{fixture.s.materials.beans_seed=69;});
  await page.locator('[data-farm-action="plant"]').click();
  assert.equal(await page.evaluate(()=>fixture.s.operations.filter(o=>!o.done).length),72);
  await page.evaluate(()=>fixture.finish());
+ assert.match(await care.innerText(),/Next harvest in/);
+ await page.evaluate(()=>{fixture.p.cultivation.beds[47].moisture=.1;fixture.ui.refresh();});
+ assert.match(await care.innerText(),/Dry soil in bed 48.*Enable irrigation/s);
  await page.locator('#farm-inspect-bed').click();await page.locator('#farm-bed').selectOption('47');
  assert.equal(await page.locator('#farm-bed').inputValue(),'47');
  assert.equal(await autoBuy.inputValue(),'never','bed view shows the same farm policy');
@@ -50,9 +71,15 @@ try{
  assert(await page.evaluate(()=>!('autoBuyInputs' in fixture.p)));
  if(process.env.FARM_AUTOBUY_SCREENSHOT)await page.screenshot({path:process.env.FARM_AUTOBUY_SCREENSHOT.replace('.png','-bed.png')});
  await page.locator('#farm-whole-site').click();assert.equal(await page.locator('#farm-bed').count(),0);
- await page.locator('.farm-details summary').click();
+ await manual.locator('summary').click();
  page.once('dialog',dialog=>dialog.dismiss());await page.locator('[data-farm-action="clear"]').click();
  assert.equal(await page.evaluate(()=>fixture.s.operations.filter(o=>!o.done).length),0,'cancelled clearing changes nothing');
+ await page.evaluate(()=>{
+  fixture.s.mode='sandbox';
+  for(const b of fixture.p.cultivation.beds)Object.assign(b,{stage:'harvestable',ripeAt:0,growth:1,moisture:.75});
+  fixture.ui.refresh();
+ });
+ assert.match(await care.innerText(),/sandbox crops/);
  assert.deepEqual(errors,[]);
  console.log('PASS desktop 72-bed overview, bulk settings, farm auto-buy switch, prepare, partial planting, retry, individual inspection and cancelled clearing');
 }finally{await browser.close();server.close();}

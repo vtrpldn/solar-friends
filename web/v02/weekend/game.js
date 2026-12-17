@@ -1,3 +1,4 @@
+import {applyLocalFinishes} from "../library/local-finishes.js";
 import {voyageLabel} from './canoe.js';
 import {equipGenerator,equipPier} from './marine-models.js';
 import {fishStock,fishSummary,isTidalGenerator,fishingAction,netWindow,pierRow,tidalPower} from './marine.js';
@@ -28,6 +29,7 @@ import {skipDays} from './time-skip.js';
 import {snapshotVillage, summarizeSkip} from './time-skip-summary.js';
 import {renderSkipSummary} from './time-skip-summary-ui.js';
 import {basicNeeds,renderBasicNeeds} from './basic-needs.js';
+import {installAlerts} from './alert-center.js';
 import {installAccessibility,reducedMotion} from './accessibility.js';
 import {createVillageScreens} from './village-screen.js';
 import {forecast,weatherText,HOUR} from './weather.js';
@@ -43,8 +45,11 @@ import {returnPickup,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
+import {marketJourney} from './market-activity.js';
+import {riverPowerPreview} from './river-power.js';
 import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
+import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
 import {spendableMoney} from './procurement-budget.js';
 import {tradeQuote,transportCost,pendingExports} from './physical-trade.js';
@@ -54,7 +59,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import { availableHomes, homeResidents, assignHome } from './simulation.js';
-import { dressMenuVillage, menuHills } from "./menu-landscape.js";
+import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
@@ -65,13 +70,15 @@ import { buildingOperatingStatus } from './simulation.js';
 import { disabledReason, installDisabledInfo } from './disabled-info.js';
 import { protectedEquipment } from './equipment.js';
 import {loadVillage} from './load-village.js';
+import {fieldNote} from './tree-field-notes.js';
 import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
 import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,mergeTreeColours,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog} from "./save-dialog.js";
-import {createCapybaraVisitors} from "./capybaras.js";
+import {fauna} from './fauna.js';
+import {fieldWildlife} from "./field-wildlife.js";
 import { constructionProgress } from "./construction-logistics.js";
 import { createPlannedSites } from "./planned-sites.js";
 import { BUILD_CATEGORIES, buildingCategory, inBuildCategory, isBuildOption } from "./build-categories.js";
@@ -83,13 +90,15 @@ import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_R
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
 import {profileFor,friendshipLabel} from './resident-personality.js';
-import {conversationMotion} from './resident-motion.js';
+import {residentAction,gestureTime,turnResident} from './resident-motion.js';
+import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
+import {residentPlan,disciplines,level} from './resident-decisions.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
-import { roadConnections, villageRoad } from "./village-road.js";
+import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
 import { terraform } from "./terraform.js";
 import { roadLine } from "./placement-helpers.js";
@@ -127,7 +136,7 @@ import {
   arrivalLaneAt,
 } from "./arrival.js";
 import { createRiver } from "./river.js";
-import { riverBankAt, riverAccess, riverCenter } from "./river-layout.js";
+import { riverBankAt, riverAccess, riverCenter, riverWidth } from "./river-layout.js";
 import { installCampUI } from "./camp-ui.js";
 import { installDock, constructionMeters, searchBuildings } from './desktop-ui.js';
 import { campFacing, CAMP_LOADS } from "./camp.js";
@@ -142,9 +151,13 @@ import {
 } from "../library/catalog.js";
 import { createResident, animateResident } from "../residents/rig.js";
 import { mergeRigColours } from './model-batching.js';
+import { walkingHills } from "./terrain.js";
+import { walkingSky } from "./walking-sky.js";
+import {installBubbles} from "./resident-bubbles.js";
+import { firstPerson } from "./first-person.js";
 import { createVisitors } from "./visitors.js";
 import {
-  enableFastNavigation,
+  enableFastNavigation, walkUnavailable,
   CAMPS,
   PROJECTS,
   PROCESSES,
@@ -158,10 +171,11 @@ import {
   sellMaterial,
   storageCapacity,
   storedMaterials,
+  inboundStock,
   restingDoor,
   MATERIALS,
   materialText,
-  recipeText,
+  recipeText, planMaterials,
   materialCount,
   missingMaterials,
   blueprintQuote, quoteText,
@@ -183,6 +197,7 @@ import {
   save,
   restore,
   placementError,
+  usesPaving,
 } from "./simulation.js";
 const $ = (id) => document.getElementById(id),
   SAVE = saveKey(query.get("mode"));
@@ -217,7 +232,7 @@ const arrivalPreview =
   utilitiesPreview ||
   restPreview ||
   query.has("arrival-preview");
-let s = menuPreview ? createEcovillage(ECOVILLAGES.find(v => v.id === "livros")) : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
+let s = menuPreview ? createEcovillage(ECOVILLAGES[0], "sandbox") : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
   ? createUtilitiesPreview(
       query.has("interactions"),
       Number(query.get("land-seed")) >>> 0,
@@ -317,7 +332,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-// The painted pass interprets depth as linear and requires the orthographic game camera.
+// Both playable cameras share the selected art treatment.
 const renderPaintedView = menuPreview ? null : createPaintedView(renderer);
 const camera = menuPreview
   ? new THREE.PerspectiveCamera(44, innerWidth / innerHeight, .25, 180)
@@ -330,7 +345,6 @@ controls.maxPolarAngle = Math.PI * 0.46;
 controls.minPolarAngle = 0.25;
 const navigation = installCameraNavigation(camera, controls, {
   home: () => focus(campLocation(s)),
-  allowDisabledControls: () => farmingUI.placingField(),
 });
 const daylight = new THREE.HemisphereLight("#e0f3f6", "#607c70", 1.4);
 scene.add(daylight);
@@ -346,7 +360,6 @@ Object.assign(sun.shadow.camera, {
   near: 1,
   far: 190,
 });
-sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 let cloudCover = dreamPreview ? 0 : Math.max(s.weather?.cloudCover ?? 0, s.rain ? .7 : 0);
 const overcastColor = new THREE.Color("#d6e3ef");
@@ -388,10 +401,11 @@ function updateSunlight(time, dt) {
     scene.fog.color.set("#9daea1");
     scene.background.set("#ffe4bb");
   } else scene.background.copy(scene.fog.color);
+  updateWalkingSky(walk.resident && walk.camera,sun,solar.daylight,cloudCover,riverTime);
   atmosphere.bloom = mix("bloom") * (1 - .4 * cloudCover);
   atmosphere.paint = mix("paint");
   atmosphere.lamps = fixedLighting?.lamps ?? solar.lamps;
-  atmosphere.shadowTint.setRGB(.49, .49, .49).lerp(daylight.groundColor, .45);
+  atmosphere.shadowTint.setRGB(.33, .40, .44).lerp(daylight.groundColor, .25);
 }
 const mat = (color) =>
   new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
@@ -399,13 +413,16 @@ const groundWear = livedLook ? createGroundWear() : null;
 let wearPainted = -Infinity;
 const ground = createTerrain(s.landSeed, s.elevationSeed, s.terrainPads, groundWear?.texture);
 scene.add(ground);
+const horizon=walkingHills(ground,s.landSeed);
+scene.add(horizon.mesh);
 const rain = createRain(ground);
 scene.add(rain.mesh);
-let accessRoad = compactModel(createAccessRoad(s.elevationSeed, s.terrainPads));
+const finishStatic = model => compactModel(paintVillageModel(model));
+let accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
 scene.add(accessRoad);
 const river = createRiver(s.landSeed);
 let riverTime=0;
-scene.add(compactModel(river.root), river.current);
+scene.add(finishStatic(river.root), paintVillageModel(river.current));
 // Generate the marked beds before shaping small tidal pools around them.
 ensureNaturalLand(s,PROJECTS);
 const ocean = isCoastal(s.landSeed) ? createOcean(s.landSeed,s.projects.filter(p=>p.key==='wild-shellfish')) : null;
@@ -482,13 +499,13 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production} = {}) {
+function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes} = {}) {
   const model=tidalStage!==null ? createTidalStation(tidalStage) :
     createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed), production);
+  if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
-  paintVillageModel(model);
-  const g = compactModel(model);
+  const g = finishStatic(model);
   if(TREE_SPECIES[id])foliageWind.apply(mergeTreeColours(g));
   g.position.copy(world(x, z));
   g.rotation.y = rotation;
@@ -514,8 +531,7 @@ for(let i=0;i<100&&!natureLook;i++){
   scenery.add(prop(groundPlants[Math.floor(undergrowthRandom()*groundPlants.length)],x,z,undergrowthRandom()*Math.PI*2));
 }
 if (menuPreview) {
-  dressMenuVillage(scenery, prop, s.stock, undergrowthRandom);
-  scene.add(menuHills(world(s.stock.x, s.stock.z - 4), new THREE.Color("#9daea1")));
+  scene.add(menuHills(world(s.stock.x, s.stock.z + 1), new THREE.Color("#9daea1")));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
 scenery.add(prop("garden-bench", s.stock.x - 2, s.stock.z + 1));
@@ -535,8 +551,7 @@ if (natureLook) {
     if (item.asset) model = prop(item.asset, item.x, item.z, item.rotation);
     else {
       const raw = item.build();
-      paintVillageModel(raw);
-      model = compactModel(raw);
+      model = finishStatic(raw);
       model.rotation.y = item.rotation;
     }
     model.scale.multiplyScalar(item.scale);
@@ -578,7 +593,7 @@ function box(g, w, h, d, color, x, y, z) {
   return m;
 }
 const vehicles = [0, 1].map((index) => {
-  const model = createJimny(index),
+  const model = paintVillageModel(createJimny(index)),
     wheels = model.children.filter((part) => part.userData.wheel);
   for (const wheel of wheels) model.remove(wheel);
   const root = compactModel(model);
@@ -590,7 +605,7 @@ const vehicles = [0, 1].map((index) => {
 });
 // The supplier truck, its crane, the lifts on its bed and the receiving pile.
 const truck = (() => {
-  const model = createDeliveryTruck(),
+  const model = paintVillageModel(createDeliveryTruck()),
     wheels = model.children.filter((part) => part.userData.wheel),
     crane = model.getObjectByName("crane");
   for (const part of [...wheels, crane]) model.remove(part);
@@ -600,7 +615,7 @@ const truck = (() => {
   scene.add(root);
   const bundle = (parent) => {
     const g = new THREE.Group();
-    g.add(...[0, 1, 2].map((kind) => compactModel(createCargoBundle(kind))));
+    g.add(...[0, 1, 2].map((kind) => finishStatic(createCargoBundle(kind))));
     g.visible = false;
     parent.add(g);
     return g;
@@ -712,13 +727,15 @@ scene.add(border);
 const diagnostics=createDiagnostics();
 addEventListener('error',event=>diagnostics.error('error',event.error??event.message));
 addEventListener('unhandledrejection',event=>diagnostics.error('unhandledrejection',event.reason));
-const actors = s.people.map((r) => {
-  const root = mergeRigColours(createResident(r.id));
+const actors = s.people.map((r,index) => {
+  const root = mergeRigColours(paintVillageModel(createResident(r.id)));
   root.userData.residentId = r.id;
+  // Offset the leading foot without changing the distance travelled per step.
+  root.rig.stride=(.23+index*.43)%1;
   scene.add(root);
   return root;
 });
-const visitors = createVisitors(scene, { world });
+const visitors = createVisitors(scene, { world, finish: paintVillageModel });
 const utilityLights = [], emitters = new Map();
 scene.add(lampGlints);
 // Connection diagrams belong to the Water and Power lenses, not the world.
@@ -735,7 +752,7 @@ function updateUtilityLighting() {
   updateGroundLights(emitters,night);
   // Fade the point contribution near the ninth emitter so crossing the
   // boundary never pops an entire wall from dark to bright.
-  const lit=night ? selectBuildingLights(sys.nodes,emitters,controls.target,world,9,dreamPreview) : [];
+  const lit=night ? selectBuildingLights(sys.nodes,emitters,walk.resident ? walk.camera.position : controls.target,world,9,dreamPreview) : [];
   const boundary=lit[8] && emitters.get(lit[8].id).houseLighting.distance;
   for (let index = 0; index < 8; index++) {
     let light = utilityLights[index];
@@ -776,7 +793,7 @@ function syncTerrain() {
   updateTerrain(ground, s.elevationSeed, s.terrainPads);
   scene.remove(accessRoad);
   disposeModel(accessRoad);
-  accessRoad = compactModel(createAccessRoad(s.elevationSeed, s.terrainPads));
+  accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
   scene.add(accessRoad);
   for (const p of s.projects.filter((p) => p.key === "road")) {
     const entry = buildings.get(p.id);
@@ -822,8 +839,7 @@ function natureModel(p, def, depositKind) {
   const [w, d] = footprint(p), centre = world(p.x + (w - 1) / 2, p.z + (d - 1) / 2);
   const ground = (x, z) => elevationAt(centre.x + x, centre.z + z, s.elevationSeed, s.terrainPads) - centre.y;
   const raw = depositKind ? depositModel(depositKind, s.landSeed, p, depositStep(s.landSeed, p, PROCESSES[depositKind]), ground) : stumpModel(s, p, def.asset);
-  paintVillageModel(raw);
-  const root = compactModel(raw);
+  const root = finishStatic(raw);
   scene.add(root);
   return root;
 }
@@ -837,6 +853,7 @@ function syncBuildings() {
   lastBuildingState=s;
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
   const connections = roadConnections(s.projects, PROJECTS.road.work);
+  const coveredRoads = coveredRoadCells(s.projects, footprint);
   const ids = new Set(s.projects.map(p => p.id));
   for (const [id, entry] of buildings) if (!ids.has(id)) {
     scene.remove(entry.root);
@@ -844,7 +861,8 @@ function syncBuildings() {
     buildings.delete(id);
   }
   syncTerrain();
-  ground.userData.surface.update(s.projects,PROJECTS,footprint,natureLook);
+  ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
+    p => treeLook(s, PROJECTS, p));
   syncNatureScatter();
   groundWear?.settle(s.projects,PROJECTS,footprint);
   autoConnectUtilities(s, PROJECTS);
@@ -898,7 +916,7 @@ function syncBuildings() {
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
-        0, {desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
+        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
           tidalStage:isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null},
       );
       if (p.key === "road" && !finishedRoad) {
@@ -910,7 +928,7 @@ function syncBuildings() {
           previous.dispose();
         });
       }
-      if(cultivation || finishedRoad)scene.add(root);
+      if(cultivation || finishedRoad)scene.add(cultivation ? paintVillageModel(root) : root);
       root.userData.projectId = p.id;
       entry = {
         root,
@@ -933,7 +951,8 @@ function syncBuildings() {
     );
     entry.root.scale.z = bridgeWidthScale(p);
     entry.root.rotation.y = finishedRoad ? 0 : ((p.rotation || 0) * Math.PI) / 2;
-    entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def);
+    entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def) &&
+      !(finishedRoad && coveredRoads.has(p.x+","+p.z));
     if(def.kind==='wild-tree'){
       entry.standingTree=p.felled?null:p;
       entry.terrainRevision=terrainRevision;
@@ -1023,6 +1042,40 @@ function previewAccess(key,x,z,rotation){
   }
 }
 
+let followingFauna=null;
+const obstructing=new Set(),sightline=new THREE.Ray(),towardsCamera=new THREE.Vector3();
+function releaseAnimal(){
+  if(!followingFauna)return;
+  followingFauna=null;
+  $('wild-watch').hidden=true;
+  for(const model of obstructing)model.visible=true;
+  obstructing.clear();
+  requestSceneRender();
+}
+function trackAnimal(){
+  if(!followingFauna)return;
+  const point=wildlifeSurvey.position(followingFauna.id);
+  if(!point||s.nature.slot!==followingFauna.slot){releaseAnimal();return;}
+  const offset=towardsCamera.subVectors(camera.position,controls.target);
+  camera.position.copy(point).add(offset);controls.target.copy(point);
+  camera.updateMatrixWorld();
+  sightline.set(point,offset.normalize());
+  // Only suppress intervening tree crowns, and only while observing.
+  // The visitor can move underneath new branches during the observation.
+  for(const entry of buildings.values()){
+    const model=entry.root;
+    if(!entry.standingTree||!model.visible||model.position.distanceToSquared(point)>260)continue;
+    const height=point.y-model.position.y;
+    if(height>12)continue;
+    const box=entry.sightBounds??=new THREE.Box3().setFromObject(model);
+    if(sightline.intersectsBox(box)){
+      obstructing.add(model);model.visible=false;
+    }
+  }
+}
+controls.addEventListener('start',releaseAnimal);
+$('wild-watch').onclick=releaseAnimal;
+
 let followingCanoe=null;
 function stopFollowingCanoe(){
   followingCanoe=null;
@@ -1030,6 +1083,7 @@ function stopFollowingCanoe(){
 }
 controls.addEventListener('start',stopFollowingCanoe);
 function watchCanoe(r){
+  releaseAnimal();
   followingCanoe=r.id;
   $('follow-canoe').textContent='Stop following';
   const point=world(r.x,r.z);
@@ -1059,7 +1113,7 @@ function trackCanoe(visual,dt){
   camera.position.add(delta);
 }
 function focus(c) {
-  stopFollowingCanoe();
+  releaseAnimal();stopFollowingCanoe();
   const target = c ? world(c.x, c.z) : world(s.stock.x, s.stock.z + 2);
   controls.target.copy(target);
   camera.position.copy(target).add(new THREE.Vector3(32, 35, 32));
@@ -1107,7 +1161,6 @@ function resize() {
   // on large/retina displays; ordinary desktop windows avoid four times the texels.
   const shadowSize = menuPreview ? 1024 : THREE.MathUtils.clamp(THREE.MathUtils.ceilPowerOfTwo(
     Math.max(renderer.domElement.width, renderer.domElement.height)), 1024, 4096);
-  sun.shadow.normalBias = .04 * 4096 / shadowSize;
   if (sun.shadow.mapSize.x !== shadowSize) {
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.map?.dispose();
@@ -1144,10 +1197,11 @@ function releasePause(resume) {
 let pauseResume = false;
 function viewPauseState() {
   if (document.querySelector('.village-saves[open]')) return savesWasPaused;
-  if (document.querySelector('.building-decision[open], #accessibility-dialog[open]')) return pauseResume;
+  if (document.querySelector('.building-decision[open], #accessibility-dialog[open], #village-alerts[open]')) return pauseResume;
   if ($('controls-dialog').open) return controlsWasPaused;
   if (management?.isOpen) return management.resumePaused;
   if (openPanel) return openPanel === 'people' ? residentsWasPaused : trayWasPaused;
+  if (pauseHolds && farmingUI.placingField()) return pauseResume;
   return roadWasPaused ?? paused;
 }
 function saveWithView(pauseState = viewPauseState()) {
@@ -1193,6 +1247,7 @@ entranceMarker.visible = false;
 scene.add(entranceMarker);
 const rotateButton = $("rotate-placement");
 function rotatePlacement(direction = 1) {
+  if (farmingUI.placingField()) return farmingUI.rotate();
   if (!placing || placing==='fishing-pier') return;
   placementRotation = (placementRotation + direction + 4) % 4;
   rotateButton.textContent = `Rotate · ${placementRotation * 90}°`;
@@ -1255,6 +1310,8 @@ function placementModel(key,id,tidal=false) {
   wireframe.visible = false;
 }
 function startPlacement(key, id = null) {
+  if(key==='field' && id===null) return farmingUI.start();
+  if(farmingUI.placingField()) $("close-farm").click();
   if (placing) cancel();
   if (openPanel === "terrain-panel") setPanel(null);
   lastRoad = null;
@@ -1327,7 +1384,7 @@ for (const [key, d] of Object.entries(PROJECTS).sort(([, a], [, b]) => buildOrde
   b.innerHTML = `<span class="material-warning" aria-hidden="true">!</span><img class="build-art" alt=""/><strong>${d.name}</strong><span class="build-cost">${s.mode === "sandbox" ? "Free" : `${count} materials`} <i>· ${d.size.join("×")}</i></span>`;
   const buildName=ocean && key==='hydro'?'River or tidal generator':d.name;
   b.querySelector('strong').textContent=buildName;
-  b.setAttribute("aria-label", `${buildName}. ${recipeText(key)}`);
+  b.setAttribute("aria-label", `${buildName}. ${recipeText(key,s)}`);
   b.title = `${d.description} ${constructionSpecText(d)}`;
   if(ocean && key==='water-pump')b.title+=' On the coast, install a seawater filter to desalinate up to 24 L/h.';
   buildMaterialTooltip.attach(b);
@@ -1375,14 +1432,21 @@ function hit(e) {
   return ray.intersectObject(ground)[0]?.point;
 }
 let fieldGridPrevious=null;
-let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,controls,
+let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,
   placementGrid:active=>{if(active){fieldGridPrevious??={visible:grid.visible,opacity:grid.material.opacity,transparent:grid.material.transparent};grid.visible=true;grid.material.transparent=true;grid.material.opacity=.35;}else if(fieldGridPrevious!==null){grid.visible=fieldGridPrevious.visible;grid.material.opacity=fieldGridPrevious.opacity;grid.material.transparent=fieldGridPrevious.transparent;fieldGridPrevious=null;}},
   select:id=>{selected=id;syncBuildings();persist();renderUI();},
   changed:()=>{syncBuildings();persist();renderUI();},message,
-  begin:()=>{setPanel(null);ghost.visible=false;},
+  begin:()=>{
+    setPanel(null);
+    selected=null;
+    ghost.visible=false;
+    message('');
+    const resume=holdPause();
+    return ()=>releasePause(resume);
+  },
 });
 campUI = installCampUI({state:()=>s,scene,campGroup,actors,world,hit,camera,message,persist,
-  finish:model=>{paintVillageModel(model);return compactModel(model);},
+  finish: finishStatic,
   placing:()=>!!placing||!!openPanel||farmingUI.placingField(),
   refresh:()=>{refreshUI();},
 });
@@ -1392,7 +1456,7 @@ $("world").addEventListener("pointerdown", (e) => {
 $("world").addEventListener("pointermove", (e) => {
   terrainStroke = null;
   setKeyboardAim(false);
-  if (!farmingUI.placingField()) previewMapAction(e);
+  if (!walk.resident && !farmingUI.placingField()) previewMapAction(e);
 }, true);
 function previewMapAction(e) {
   if (openPanel === "terrain-panel") {
@@ -1494,6 +1558,7 @@ function updatePlacementPreview() {
     if(!error && placing==='fishing-pier')hint='Fishing pier · Snapped to the waterline. '+hint;
     if(!error && placing==='hydro' && isTidalGenerator(s,{...cell,key:placing}))
       hint='Tidal generator · Up to 1.2 kW between high and low tide. '+hint;
+    else if(!error && placing==='hydro')hint=riverPowerPreview(s,cell,moving);
     if(!error && placing==='water-pump' && seaIntake(cell.x,cell.z,s.landSeed))
       hint='Sea intake · Fit the seawater filter after construction. '+hint;
     if (placing === "road" && shiftPlacement && lastRoad) {
@@ -1531,7 +1596,7 @@ function updatePlacementPreview() {
     ghost.visible = true;
     wireframe.visible = true;
     wireframe.position.copy(ghost.position);
-    const pad = foundationPad(
+    const pad = !usesPaving(s,placing,cell.x,cell.z,size) && foundationPad(
       cell.x,
       cell.z,
       size[0],
@@ -1623,14 +1688,18 @@ function activateMap(e) {
       return;
     }
     inspectionOrigin=null;
-    selected = picked?.userData.projectId ||
+    // The ground under a blueprint can be the first mesh hit. Prefer the
+    // object on that tile, while still letting a direct model hit win.
+    const hitId = picked?.userData.projectId;
+    const hitRoad = hitId && s.projects.find(p=>p.id===hitId)?.key==="road";
+    selected = (!hitRoad && hitId) ||
       s.projects.find(
         (p) =>
-          !p.felled && x >= p.x &&
+          !p.felled && p.key !== "road" && x >= p.x &&
           x < p.x + footprint(p)[0] &&
           z >= p.z &&
           z < p.z + footprint(p)[1],
-      )?.id || null;
+      )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id || null;
     if (!selected && coastAt(x,z,0,s.landSeed))message(tideText(s.time)+' · Click the tide beside the clock to visit the shore.');
     if (selected && lenses.active && openPanel) setPanel(null);
     renderUI();
@@ -1779,7 +1848,8 @@ function stepBack(e) {
     return;
   }
   if (lenses.menuOpen) { lenses.closeMenu(); return; }
-  if (placing) { cancel(); focusWorld(); }
+  if (farmingUI.placingField()) { $("close-farm").click(); focusWorld(); }
+  else if (placing) { cancel(); focusWorld(); }
   else if (openPanel && !selected) setPanel(null);
   else if (selected) closeInspection();
   else if (lenses.active) lenses.clear();
@@ -1800,7 +1870,9 @@ function activateAtReticle(e) {
 }
 function togglePanel(panel) {
   if (s.stage !== 'playing') return;
-  setPanel(openPanel === panel ? null : panel);
+  // Escape closes a native dialog before its queued close event runs.
+  const open = panel === 'people' ? $("people").open : openPanel === panel;
+  setPanel(open ? null : panel);
 }
 function toggleScreen(screen) {
   if (s.stage !== 'playing') return;
@@ -1828,6 +1900,7 @@ const shortcutActions = {
   build: () => togglePanel('build'),
   projects: () => togglePanel('projects-panel'),
   residents: () => togglePanel('people'),
+  alerts: () => alerts.toggle(),
   terrain: () => togglePanel('terrain-panel'),
   search: () => {
     if (!management.isOpen) {
@@ -1835,13 +1908,14 @@ const shortcutActions = {
       setPanel('build');
     }
     const input = management.isOpen
-      ? [...$('management').querySelectorAll('input[type="search"]')].find(el => el.getClientRects().length)
+      ? [...$('management').querySelectorAll('input[type="search"]')].find(el => el.getClientRects().length) || $('almanac-search')
       : $('build-search');
     if (input) { input.focus(); input.select(); }
   },
   overview: () => toggleScreen('overview'),
   directory: () => toggleScreen('directory'),
   finances: () => toggleScreen('finances'),
+  journal: () => toggleScreen('journal'),
   neighbours: () => toggleScreen('neighbours'),
   items: () => toggleScreen('items'),
   crafting: () => toggleScreen('crafting'),
@@ -1882,7 +1956,7 @@ addEventListener("keydown", (e) => {
   if (dialog && bound.modal !== dialog.id) return;
   // Enter and Space keep their native meaning on a focused control.
   if (['activate', 'activate-repeat', 'pause'].includes(bound.id) && e.target.closest?.('button,summary,a,[role="button"]')) return;
-  if (['rotate', 'rotate-back'].includes(bound.id) && !placing) return;
+  if (['rotate', 'rotate-back'].includes(bound.id) && !placing && !farmingUI.placingField()) return;
   e.preventDefault();
   shortcutActions[bound.id](e);
 });
@@ -1927,6 +2001,10 @@ function updatePauseButton() {
 }
 updatePauseButton();
 $("pause").onclick = () => {
+  if (farmingUI.placingField()) {
+    message('Place the field or press Esc to leave the planner.');
+    return;
+  }
   if (roadWasPaused !== null) { cancel(); return; }
   paused = !paused;
   if (paused) { catchUpSeconds = 0; resetPace(pace); }
@@ -2178,7 +2256,7 @@ const actionText = {
   produce: "Preparing supplies",
   install: "Installing utilities",
   "fetch-water": "Fetching water",
-  blocked: "Waiting for supplies or utilities",
+  blocked: "Check route, supplies or utilities",
   rest: "Resting in the tent",
   relax: "Enjoying the clearing",
   look: "Taking in the surroundings",
@@ -2319,7 +2397,11 @@ function renderUtilityUI() {
           " · ",
         )} ${op ? op.status || "Resident job queued" : p.productionStatus || (p.readyAt > s.time ? `Growing: about ${Math.ceil((p.readyAt - s.time) * .45)} game minutes left` : "")}`
     : "";
-  if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent.trim();$("building-service").textContent=`${status.state}: ${status.reason}${rest?` · ${rest}`:''}`;}
+  if(p && PROJECTS[p.key].kind==='wild-tree' && !op && !p.felled){
+    const z=(p.z-32)*2;
+    const metres=Math.abs((p.x-32)*2-riverCenter(z,s.landSeed))-riverWidth(z,s.landSeed);
+    $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling removes the canopy. Dispersed seeds may return to a clear gap.';
+  }else if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent.trim();$("building-service").textContent=`${status.state}: ${status.reason}${rest?` · ${rest}`:''}`;}
   const recipe=PROCESSES[$("production").value];
   if(p?.key==='fishing-pier')$('building-service').textContent=fishSummary(s)+(batchBlocker&&!activity?' · '+batchBlocker:'');
   if(p?.key==='wild-shellfish')$('building-service').textContent=p.readyAt>s.time ?
@@ -2434,6 +2516,7 @@ function focusPanel(panel) {
   target?.focus({preventScroll: true});
 }
 function setPanel(panel) {
+  if(panel && farmingUI.placingField()) $("close-farm").click();
   const previousPanel = openPanel;
   if (panel && !previousPanel) panelOpener = document.activeElement;
   if(openPanel && openPanel!=='people')releasePause(trayWasPaused);
@@ -2471,7 +2554,7 @@ document
   .forEach((button) => (button.onclick = () => setPanel(null)));
 $("people").addEventListener('close',()=>{
   releasePause(residentsWasPaused);
-  if(openPanel==='people')openPanel=null;
+  if(openPanel==='people' && !$('people').open)openPanel=null;
   refreshUI();
 });
 $("toggle-build-list").onclick = () => setPanel(null);
@@ -2479,12 +2562,13 @@ filterBuildings();
 let arrivalMessageShown = false;
 function renderUI() {
   farmingUI?.refresh();
+  const needs = basicNeeds(s);
   const signature = JSON.stringify([
-    basicNeeds(s),
+    needs,
     openPanel,
     s.stage,
     s.opening,
-    s.autoBuy, s.unpack?.delivered.length,
+    s.autoBuy, s.industry, s.unpack?.delivered.length,
     s.instantBuild,
     s.arrivalElapsed < ARRIVAL_DURATION,
     s.camp,
@@ -2504,7 +2588,7 @@ function renderUI() {
     s.operations?.map((o) => [o.id, o.done, Math.floor(o.work), o.status]),
     $("purchase").value,
     Math.floor(s.time * 0.45),
-    s.trip && Math.ceil(s.trip.left),
+    ...activeTrips(s).map(t=>[t.vehicle,t.person,Math.ceil(t.left),t.phase,t.toCar,t.barrow,t.remaining,t.spaceNeeded]),
     s.rain,
     s.rainSeen,
     s.rainResolved,
@@ -2525,7 +2609,8 @@ function renderUI() {
   renderArrivalMessages();
   renderVillageControls();
   renderCampProgress();
-  renderSupplyCounters();
+  renderSupplyCounters(needs);
+  alerts.render(needs, uiActive() && !arrivalPreview && s.stage === "playing");
   renderClockAndWeather();
   renderProjectLists();
   if (openPanel === 'people') renderResidents();
@@ -2590,7 +2675,7 @@ function renderVillageControls() {
 }
 
 // The resource counters in the header, with trends and basic needs.
-function renderSupplyCounters() {
+function renderSupplyCounters(needs) {
   const active = uiActive();
   const snapshot=resourceSnapshot(s);
   const trends=resourceTrends(s.time,snapshot);
@@ -2630,7 +2715,7 @@ function renderSupplyCounters() {
     disabledReason(button, "Wait for the residents to arrive and choose a campsite to manage village supplies.");
     button.disabled = !active;
   });
-  renderBasicNeeds($("supplies"),s);
+  renderBasicNeeds($("supplies"),s,needs);
   illustrateResources($("supplies"));
 }
 
@@ -2770,11 +2855,17 @@ function renderResidents() {
     const care=residentCareJob(s,r);
     if(care)status.textContent=care.status||'Caring for animals';
     else if(r.action==='service')status.textContent='Servicing village equipment';
+    if (r.action==='town') {
+      const trip=activeTrips(s).find(t=>t.person===r.id);
+      status.textContent=marketJourney(s,trip,MATERIALS)||status.textContent;
+    }
     if (r.outsideWork) status.textContent = {
       outbound: 'Leaving for work in town',
       away: 'Working in town',
       inbound: 'Returning from work',
     }[r.outsideWork.phase];
+    const basket=marketJourney(s,r.outsideWork,MATERIALS,true);
+    if(basket)status.textContent=r.outsideWork.tradeSettled?status.textContent+' · '+basket:basket;
     const jobProject = residentProject(s, r);
     if (jobProject) status.textContent += ` · ${projectLabel(jobProject, PROJECTS,s)}`;
     if(r.needBlocked && !r.needTask) status.textContent += ` · ${r.needBlocked}`;
@@ -2816,7 +2907,17 @@ function renderResidents() {
         focus(r);
         message(`${r.name} · ${status.textContent}`);
       };
-      heading.append(locate);
+      const actions=document.createElement("div");
+      actions.className="resident-actions";
+      const start=document.createElement("button");
+      start.id="start-walk";
+      start.textContent="First person";
+      start.setAttribute("aria-label","Explore as "+r.name+" in first person");
+      const unavailable=walkUnavailable(s,r);
+      if(unavailable){start.disabled=true;disabledReason(start,unavailable);}
+      start.onclick=()=>explore(r);
+      actions.append(start,locate);
+      heading.append(actions);
       if (jobProject) {
         const viewJob = document.createElement('button');
         viewJob.textContent = `View project · ${projectLabel(jobProject, PROJECTS,s)}`;
@@ -2835,6 +2936,20 @@ function renderResidents() {
         paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3');
         paragraph('Full bars mean needs are met.','small');
         detail.append(needs);
+        const plan=residentPlan(s,r,PROJECTS,PROCESSES);
+        const choices=document.createElement('dl');
+        choices.className='resident-plan';
+        for(const [label,text] of [['Why',plan.why],['Up next',plan.next],['Suggestion',plan.suggestion]]){
+          const term=document.createElement('dt'),value=document.createElement('dd');
+          term.textContent=label;
+          value.textContent=text;
+          choices.append(term,value);
+        }
+        const follow=document.createElement('button');
+        follow.textContent='Open '+({food:'Food',water:'Water',finances:'Finances',resources:'Resources',directory:'Building directory'})[plan.screen];
+        follow.onclick=()=>{setPanel(null);management.open(plan.screen);};
+        choices.lastElementChild.append(document.createElement('br'),follow);
+        detail.append(choices);
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
         const wish=aspirationStatus(s,r,PROJECTS);
         paragraph('A personal hope','h3');paragraph(`${wish.label} · ${wish.status}`);paragraph(wish.reason);
@@ -2894,6 +3009,18 @@ function renderResidents() {
         paragraph('Learning by doing','h3');paragraph(`+${Math.floor(bonus)}% speed on all work`);
         const progress=document.createElement('progress');progress.max=15;progress.value=bonus;progress.setAttribute('aria-label','Experience bonus');detail.append(progress);
         paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus.');
+        paragraph('Practical skills','h3');
+        paragraph('Trading helps decide who drives to town. Each level in other skills adds 2% work speed. Building alongside a more experienced friend speeds up learning.');
+        const skills=document.createElement('div');
+        skills.className='resident-practice';
+        for(const [field,title] of Object.entries(disciplines)){
+          const row=document.createElement('label'),meter=document.createElement('progress');
+          const value=r.practice?.[field]||0;
+          row.textContent=title+' · '+level(r,field)+'/5';
+          meter.max=1500;meter.value=value;meter.setAttribute('aria-label',title+' practice');
+          row.append(meter);skills.append(row);
+        }
+        detail.append(skills);
       } else {
         paragraph('Growing together','h3');paragraph('Residents make time for willing friends, shared interests, and listening. Sleep, urgent needs, and quiet time come first.');
         for(const friend of s.people.filter(p=>p!==r)){
@@ -2921,24 +3048,39 @@ function renderTownAndTrade() {
     `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl((purchase.price + pickupFare(s)))} ${returnPickup(s)?"· existing trip, no extra fuel":"incl. transport"}`;
   const townHour=((540+s.time*.45)/60)%24;
   const supplierIssue=(townHour<7||townHour>=18) ? "Town opens at 07:00; pickups stop departing at 18:00. Planned construction and food pickups retry automatically." : supplierError(s,{[$("purchase").value]:purchase.quantity},MATERIALS);
-  disabledReason($("town"), supplierIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
+  const missingSpace = Math.ceil(storedMaterials(s) + inboundStock(s) + purchase.quantity - storageCapacity(s));
+  const storageIssue = missingSpace > 0 ? `Free ${missingSpace} storage ${missingSpace===1?'space':'spaces'} for this order. Incoming supplies already have space reserved.` : '';
+  disabledReason($("town"), supplierIssue || storageIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
   $("town").disabled =
-    !!supplierIssue ||     (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
+    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
   $("inventory").textContent = Object.keys(MATERIALS)
     .map((id) => materialText(id, materialCount(s, id)))
     .join(" · ");
-  const sale=tradeQuote(s,$("purchase").value,MATERIALS,materialCount,protectedEquipment(s,$("purchase").value));
-  $("sell").textContent =
-    `Queue sale: ${materialText($("purchase").value, sale.quantity || 0)} · ${brl(((sale.cents || 0)/100))} gross · ${brl(((sale.cents||0)/100-transportCost({...s,deliveryOnly:false})))} after dedicated fuel`;
-  $("sell").disabled =
-    !!tradeQuote(s,$("purchase").value,MATERIALS,materialCount).error;
-  $("sell").title=tradeQuote(s,$("purchase").value,MATERIALS,materialCount).error || "Payment after trading in town; combine batches to share transport costs.";
-  const journeys=activeTrips(s).map(trip=>`${s.people.find(r=>r.id===trip.person).name}: ${{boarding:"walking to the car",outbound:"driving to town",away:"trading in town",inbound:"driving home",unloading:"unloading supplies"}[trip.phase]}`);
+  const id=$("purchase").value, protectedCount=protectedEquipment(s,id);
+  const sale=tradeQuote(s,id,MATERIALS,materialCount,protectedCount);
+  const reason=protectedCount>0 && materialCount(s,id)-protectedCount<1
+    ? "Return borrowed equipment or repair worn equipment before selling it." : sale.error;
+  const sell=$("sell");
+  sell.disabled=!!reason;
+  sell.title=reason || "Payment arrives after the trade. Combine batches to share transport costs.";
+  sell.textContent=reason ? "Sale unavailable · "+reason
+    : `Queue sale · ${materialText(id,sale.quantity)} · ${brl(sale.cents/100)} gross · ${brl(sale.cents/100-transportCost({...s,deliveryOnly:false}))} after dedicated fuel`;
+  disabledReason(sell,sell.title);
+  const journeys=activeTrips(s).map(trip=>{
+    const person=s.people.find(r=>r.id===trip.person);
+    if(!person)return `Car ${trip.vehicle+1} parked · ${trip.spaceNeeded ? 'Free '+trip.spaceNeeded+' storage '+(trip.spaceNeeded===1?'space':'spaces')+' to unload' : 'Waiting for a carrier'}`;
+    const market=marketJourney(s,trip,MATERIALS);
+    if(market)return person.name+' · '+market;
+    const unloading=trip.toCar?'returning for the next load':trip.barrow?'unloading by wheelbarrow':'unloading supplies';
+    return `${person.name} · ${{boarding:"walking to the car",outbound:"driving to town",away:"trading in town",inbound:"driving home",unloading}[trip.phase]}`;
+  });
+  for(const r of s.people){
+    if(!r.outsideWork?.exports||r.outsideWork.tradeSettled)continue;
+    const basket=marketJourney(s,r.outsideWork,MATERIALS,true);
+    if(basket)journeys.push(r.name+' · '+basket);
+  }
   if(s.delivery)journeys.push(s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
   $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${Math.round(storedMaterials(s))}/${storageCapacity(s)} units. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
-  const equipmentBlocked = protectedEquipment(s,$("purchase").value)>0 && materialCount(s,$("purchase").value)-protectedEquipment(s,$("purchase").value)<1;
-  $("sell").disabled ||= equipmentBlocked;
-  disabledReason($("sell"),equipmentBlocked ? "Return borrowed equipment or repair worn equipment before selling it." : $("sell").title);
   $("rain").hidden = !s.rainSeen || s.rainResolved;
   disabledReason($("boards"), `You need 2 timber pieces to protect the supplies; ${s.wood} are available.`);
   $("boards").disabled = s.wood < 2;
@@ -2967,9 +3109,15 @@ function renderBuildCatalog() {
       s.mode !== "sandbox" &&
       !PROJECTS[key].repeatable &&
       s.projects.some((p) => p.key === key);
+    if (key==='field') {
+      b.querySelector('.build-cost').textContent='Draw size · Choose crops';
+      b.title='Mark two corners and choose the crops. Residents prepare the ground and tend the field.';
+      b.setAttribute('aria-label',PROJECTS.field.name+'. '+b.title);
+      continue;
+    }
     const missing = missingMaterials(s, key);
     const purchase = blueprintQuote(s, key);
-    b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key])} Materials: ${recipeText(key)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
+    b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key],s.industry?.key===key?planMaterials(s,key):null)} Materials: ${recipeText(key,s)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
     // The badge marks only plans that cannot start yet; an affordable purchase is just a price.
     const blocked = s.mode !== "sandbox" && missing.length > 0 && !!purchase.error;
     const footprint = PROJECTS[key].size.join("×");
@@ -2982,7 +3130,7 @@ function renderBuildCatalog() {
       : blocked && shortfall > 0 ? `${brl(total)} · ${brl(shortfall)} short · ${footprint}`
       : blocked ? `${brl(total)} · supplies unavailable · ${footprint}`
       : `${brl(total)} total · ${purchase.method} · ${footprint}`;
-    b.setAttribute('aria-label',`${b.querySelector('strong').textContent}. ${b.querySelector('.build-cost').textContent}. ${recipeText(key)}`);
+    b.setAttribute('aria-label',`${b.querySelector('strong').textContent}. ${b.querySelector('.build-cost').textContent}. ${recipeText(key,s)}`);
     buildMaterialTooltip.update(b, missing, blocked ? purchase.error : "");
     b.classList.toggle("active", placing === key);
     b.classList.toggle("needs-materials", blocked);
@@ -3006,7 +3154,7 @@ function renderSelection() {
     const changed=text=>{message(text);persist();refreshUI();};
     renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
     renderSeedHouse($('seed-house'),s,p,PROJECTS[p.key],changed);
-    renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,screen=>management.open(screen));
+    renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,(screen,options)=>management.open(screen,options));
     renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,changed);
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
@@ -3027,6 +3175,10 @@ function renderSelection() {
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
     if(isTidalGenerator(s,p))$('selected-benefit').textContent='Tidal current · '+tidalPower(s.time).toFixed(2)+' kW available now. Peaks at 1.2 kW between tides. The built-in battery covers slack water.';
     if(p.key==='fishing-pier')$('selected-benefit').textContent='Residents take this canoe offshore and bring the catch home. Line fishing yields 2 kg anytime. Nets yield 5 kg around high tide.';
+    if(PROJECTS[p.key].kind==='wild-tree'&&!p.felled){
+      $('selected-benefit').textContent=fieldNote(s,p,PROJECTS);
+      if(!productionActivity(s,p,PROCESSES))$('selected-state').textContent='Wild tree';
+    }
     if(p.key==='wild-shellfish')$('selected-benefit').textContent=PROJECTS[p.key].description;
     if(p.key==='water-pump')$('selected-benefit').textContent=seaIntake(p.x,p.z,s.landSeed)
       ? p.desalination?'Sea intake · Up to 24 L/h of fresh water at 0.18 kW.':'Sea intake · Needs a filter before use. Supply 1 pump, 2 plumbing packs and 1 electrical pack.'
@@ -3046,8 +3198,9 @@ function renderSelection() {
           : p.key === "goat-pasture-empty"
             ? " Housing: 0 goats / 2 places."
             : "";
+    const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
-      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key])}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work * 0.45)}/${Math.round(PROJECTS[p.key].work * 0.45)} person-minutes.`;
+      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
     disabledReason($("priority"), "Construction is complete; this building no longer needs construction priority.");
     $("priority").disabled = p.work >= PROJECTS[p.key].work;
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;
@@ -3091,10 +3244,25 @@ const villageScreens=createVillageScreens({
   }
 });
 management = createManagement({
+  persist,
   build: (key) => { setPanel(null); document.querySelector(".view-menu").open = false; startPlacement(key); },
-  beforeOpen: () => { if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
+  beforeOpen: () => { releaseAnimal();if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
+  watchWildlife(visit,live){
+    setPanel(null);selected=null;
+    focus(visit);
+    if(live){
+      wildlifeSurvey.update(0);
+      followingFauna={id:visit.id,slot:s.nature.slot};
+      $('wild-watch').textContent=fauna[visit.id].name+' · Stop watching ×';
+      $('wild-watch').hidden=false;
+      trackAnimal();
+    }
+    camera.zoom=live?6:2.4;camera.updateProjectionMatrix();controls.update();
+    requestSceneRender();
+    refreshUI();
+  },
   trends: () => lastResourceTrends,
-  renderVillageScreen: view => villageScreens.render(view,s,lastResourceTrends),
+  renderVillageScreen: (view,options) => villageScreens.render(view,s,lastResourceTrends,options),
   state: () => s,
   refresh: () => {
     refreshUI();
@@ -3138,14 +3306,104 @@ $("purchase").onchange = () => {
 // A paused lighting study may only draw the HUD once, so all shortcut
 // targets must exist before the first render.
 const lenses = installLenses({state:()=>s,camera,world,focus,inspect:id=>{setPanel(null);selected=id;renderUI();}});
+const alerts = installAlerts({
+  state: () => s, holdPause, releasePause,
+  beforeOpen: () => {
+    $("almanac-menu").open = viewMenu.open = false;
+    if (lenses.menuOpen) lenses.closeMenu();
+    refreshUI();
+  },
+  visit: ({screen,options}) => {
+    if (screen !== 'inspect') return management.open(screen,options);
+    const site = s.projects.find(p => p.id === options.siteId);
+    if (!site) return;
+    if (farmingUI.placingField()) $("close-farm").click();
+    setPanel(null);
+    inspectionOrigin = null;
+    selected = site.id;
+    $("focus-selection").click();
+    if (site.cultivation) farmingUI.open(options.bedId);
+    refreshUI();
+    $("selection").scrollTop = 0;
+    ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
+  },
+});
+const drawBubbles=installBubbles(actors,PROJECTS,()=>requestSceneRender());
+const updateWalkingSky=walkingSky(scene);
+let gridBeforeWalk=false;
+const walk=firstPerson({
+  state:()=>s, ground:residentGround, reducedMotion,
+  mapPin:()=>({x:32+controls.target.x/METRES_PER_CELL,z:32+controls.target.z/METRES_PER_CELL}),
+  paused:()=>paused, togglePause:()=>$("pause").click(),
+  urgent:()=>alerts.urgent, showAlerts:()=>alerts.toggle(),
+  wildlife:()=>wildlifeSurvey,
+  identify:id=>management.open("journal",{species:id}),
+  profile:id=>{expandedResident=id;residentTab="Overview";setPanel("people");},
+  inspect:p=>{
+    selected=p.id;
+    focus(p);
+    refreshUI();
+    if(p.cultivation)farmingUI.open();
+  },
+  onExit(r,reason){
+    controls.enabled=true;
+    horizon.mesh.visible=false;
+    grid.visible=gridBeforeWalk;
+    previousMotion=captureMotion(s);
+    focusWorld();
+    requestSceneRender();
+    refreshUI();
+    if(reason)message(reason);
+  },
+});
+$("walk-picker").onclick=()=>{
+  const available=s.people.find(r=>!walkUnavailable(s,r));
+  expandedResident=available?.id ?? s.people[0]?.id;
+  setPanel("people");
+  $("start-walk")?.focus();
+};
+function explore(r){
+  if(!walk.enter(r))return;
+  campUI.cancelMove();
+  horizon.show();
+  setPanel(null);
+  releaseAnimal();
+  stopFollowingCanoe();
+  lenses.clear();
+  setKeyboardAim(false);
+  gridBeforeWalk=grid.visible;
+  grid.visible=false;
+  controls.enabled=false;
+  down=null;
+  focusWorld();
+  requestSceneRender();
+}
+
+function residentGround({x,z}){
+  const target=world(x,z);
+  if(ocean && coastAt(x,z,BEACH,s.landSeed)){
+    const pier=s.projects.find(p=>p.key==='fishing-pier' && p.work>=PROJECTS[p.key].work &&
+      Math.abs(x-p.x-1)<.5 && z>=p.z-1 && z<=p.z+4.5);
+    if(pier)target.y+=.25*THREE.MathUtils.smoothstep(z-pier.z,-.85,0);
+  }
+  const crossing = crossingAt(s, x, z);
+  if (crossing)
+    target.y =
+      world(
+        crossing.x + (footprint(crossing)[0] - 1) / 2,
+        crossing.z + (footprint(crossing)[1] - 1) / 2,
+      ).y +
+      bridgeDeckHeight(crossing, x, z);
+  return target;
+}
 installDock({viewMenu, lenses, open: key=>management.open(key)});
 renderUI();
 // The land takes the keys from the first press; panels take focus when opened.
 if (!menuPreview) $("world").focus({preventScroll: true});
 if (s.stage !== "arrival") message(s.log[0] || "Welcome back to your camp.");
 const recordPerformance = performanceReadout(renderer);
-const capybaras = createCapybaraVisitors(scene,s);
-const wildlife = createWildlife(scene,s,wildlifePreview ? {random:()=>.75} : {});
+const wildlifeSurvey=fieldWildlife(scene,s,buildings,plants,PROJECTS);
+const wildlife = createWildlife(scene,s,wildlifePreview ? {random:()=>.75} : {nearbyFlower:plants?.nearbyFlower});
 if(wildlifePreview) for(let i=0;i<270;i++) wildlife.update(.1);
 let animalTime = 0;
 let previous = performance.now(),
@@ -3267,9 +3525,9 @@ function frame(now) {
       return;
     }
     orbitAngle += Math.min(100, now - previous) * .000036;
-    controls.target.copy(world(s.stock.x, s.stock.z - 4));
+    controls.target.copy(world(s.stock.x, s.stock.z + 1));
     controls.target.y += 2;
-    camera.position.set(31 * Math.sin(orbitAngle), 11, 31 * Math.cos(orbitAngle)).add(controls.target);
+    camera.position.set(43 * Math.sin(orbitAngle), 23, 43 * Math.cos(orbitAngle)).add(controls.target);
   }
   if (skippingTime) { previous = now; requestAnimationFrame(frame); return; }
   // Camera and effects use a clamped step. The simulation is owed the whole interval.
@@ -3290,18 +3548,19 @@ function frame(now) {
       accumulator = result.accumulator;
       previousMotion = captureMotion(s);
     }
-    accumulator = simulationFrame(accumulator, wall, () => simulationSpeed(s, speed), step => {
+    accumulator = simulationFrame(accumulator, wall, () => walk.resident ? 1 : simulationSpeed(s, speed), step => {
       previousMotion = captureMotion(s);
       tick(s, step, step, frameTicks++ > 0);
     }, undefined, pace);
   } else resetPace(pace);
   diagnostics.observe(s);
   updateSpeedButton();
-  const keyboardMoved = navigation.update(dt);
-  const cameraChanged = controls.update();
+  const walkingViewChanged=walk.update(dt);
+  const keyboardMoved = !walk.resident && navigation.update(dt);
+  const cameraChanged = walk.resident ? walkingViewChanged : controls.update();
   if (cameraChanged && placing) positionQuote();
   if (keyboardMoved) {
-    stopFollowingCanoe();
+    releaseAnimal();stopFollowingCanoe();
     setKeyboardAim(true);
     const point = aimPoint(shiftPlacement);
     if (farmingUI.placingField()) farmingUI.previewCorner(point);
@@ -3322,11 +3581,12 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  wildlife.update(!paused && !document.hidden ? dt : 0);
-  capybaras.update(!paused && !document.hidden ? dt : 0);
+  if(s.nature)wildlifeSurvey.update(!paused&&!document.hidden?dt:0);
+  else wildlife.update(!paused&&!document.hidden?dt:0);
   const visual = interpolateMotion(previousMotion, s, previewCycle ? 1 : accumulator / 0.1);
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
-  const arrivalTime=Math.max(0,s.arrivalElapsed-(paused?0:0.1)+accumulator);
+  if(followingFauna)trackAnimal();
+  const arrivalTime=visual.arrivalElapsed;
   drawCamp();
   // Most frames interpolate between two simulation ticks. Pointer and
   // keyboard edits also request a sync, including when the game is paused.
@@ -3339,14 +3599,16 @@ function frame(now) {
   if (selectionOutline.visible) { selectedModel.updateWorldMatrix(true, true); selectionOutline.setFromObject(buildings.get(selected).deck||selectedModel); }
   animateBuildings(dt,visual);
   placeVehicles(dt, visual, arrivalTime);
-  animateResidents(dt, visual, arrivalTime);
-  visitors.update(s, visual.time, paused ? 0 : dt * speed);
+  const residentSeconds=paused || document.hidden ? 0
+    : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
+  animateResidents(residentSeconds, visual, arrivalTime);
+  visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
   foliageWind.update(ambientMotion ? dt : 0);
   riverTime += ambientMotion ? dt : 0;
   river.update(riverTime);
   if(ocean)ocean.update(riverTime,tideAt(visual.time).level);
-  rain.update(s.rain && !reducedMotion(), dt, camera.zoom);
+  rain.update(s.rain && !reducedMotion(), dt, walk.resident ? 1 : camera.zoom);
   updateSunlight(visual.time, dt);
   if (!menuPreview && now - lastUI > 450) {
     if (s.log[0] !== latestMessage) {
@@ -3366,9 +3628,13 @@ function frame(now) {
   const rendered = !paused || s.rain || cameraChanged || now < renderUntil || renderOwed || livedPreview;
   if (rendered) {
     updateUtilityLighting();
-    plants?.frame(camera);
+    const view=walk.resident ? walk.camera : camera;
+    plants?.frame(view);
     if (menuPreview) renderer.render(scene, camera);
-    else renderPaintedView(scene, camera, atmosphere);
+    else {
+      renderPaintedView(scene, view, atmosphere);
+      drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1);
+    }
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");
     renderOwed = false;
@@ -3404,128 +3670,128 @@ function placeVehicles(dt, visual, arrivalTime) {
   updateTruck(s.time - visual.time, dt);
 }
 
+// Use the displayed path length in metres, after positioning at the door,
+// bridge or work surface. The actor may have just reappeared from town.
+function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
+  const look=turnResident(g,yaw,seconds,initial);
+  g.rig.rollDistance=0;
+  if(g.rig.carryTool==='wheelbarrow'){
+    const x=g.position.x+1.52*Math.sin(g.rotation.y), z=g.position.z+1.52*Math.cos(g.rotation.y);
+    g.rig.axleRise=THREE.MathUtils.clamp(elevationAt(x,z,s.elevationSeed,s.terrainPads)-g.position.y,-.34,.34);
+  }
+  if(action==='walk'||action==='carry-walk'||action==='duck-walk') {
+    const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ);
+    const rise=g.position.y-(g.rig.pathHeight ?? g.position.y);
+    const jump=initial || distance>Math.max(.6,seconds*4);
+    if(jump)g.rig.grade=0;
+    if(g.rig.carryTool==='wheelbarrow' && !jump)g.rig.rollDistance=Math.hypot(distance,rise);
+    time=strideTime(g.rig,action,jump?0:distance,rise);
+  } else g.rig.grade=0;
+  g.rig.pathHeight=g.position.y;
+  animateResident(g.rig,action,time,initial ? 1 : seconds,look,clock);
+}
+
 // Residents: position, pose, carried items and labels, from the interpolated state.
-function animateResidents(dt, visual, arrivalTime) {
+function animateResidents(seconds, visual, arrivalTime) {
+  const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
-    const g = actors[i];
-    if(s.arrivalAnimating){
+    const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
+    if(r===walk.resident){g.visible=false;continue;}
+    const initial=!g.rig.motion || !g.visible;
+    const clock=visual.time+i*.7;
+    const trip=r.action==='town' && activeTrips(s).find(t=>t.person===r.id);
+    g.rig.carryTool=trip?.barrow ? 'wheelbarrow' : r.cargo ? s.equipment?.loans[r.id]?.item : null;
+    g.rig.emptyBarrow=!!trip?.toCar;
+    if(s.arrivalAnimating) {
       const pose=arrivalPose(arrivalTime,i);
-      g.visible=pose.visible;g.position.set(pose.x,pose.y+elevationAt(pose.x,pose.z,s.elevationSeed,s.terrainPads),pose.z);g.rotation.y=pose.yaw;
-      animateResident(g.rig,pose.walking?'walk':'idle',arrivalTime+i*.7,paused?0:dt*speed);
+      g.visible=pose.visible;
+      if(!g.visible)continue;
+      g.position.set(pose.x,pose.y+elevationAt(pose.x,pose.z,s.elevationSeed,s.terrainPads),pose.z);
+      moveResident(g,pose.walking?'walk':'idle',pose.yaw,seconds,arrivalTime+i*.7,arrivalTime+i*.7,fromX,fromZ,initial);
       continue;
     }
+    const visit=r.needTask;
+    const visitTime=Math.max(0,(visit?.elapsed||0)-lag);
     g.visible = r.outsideWork?.phase!=='away' &&
       (r.action !== "town" ||
-        ["boarding", "unloading"].includes(activeTrips(s).find(t=>t.person===r.id)?.phase)) &&
+        ["boarding", "unloading"].includes(trip?.phase)) &&
       r.tentPhase !== "inside" &&
-      !(r.needTask?.private && r.needTask.elapsed > 1 && r.needTask.elapsed < r.needTask.duration-1);
+      !(visit?.private && visitTime>1 && visitTime<visit.duration-1);
+    if(!g.visible)continue;
     if (r.tentPhase) {
-      const door = restingDoor(s, i),
-        t = Math.max(0, Math.min(1, (visual.time - r.tentAt) / 1.5));
-      const inward =
-        r.tentPhase === "exit" ? 1 - t : r.tentPhase === "inside" ? 1 : t;
-      const restingBuilding = s.projects.find((p) => p.id === r.restSite);
-      const isHome =
-        restingBuilding && PROJECTS[restingBuilding.key].kind === "home";
-      const recessed = isHome && /veranda|courtyard/.test(restingBuilding.key);
-      const travel = isHome ? (recessed ? 1.15 : 0.75) : 1.35;
-      // Enter at the authored door, including recessed house verandas.
-      g.visible = inward < (isHome ? 0.82 : 0.64);
-      const facing = restingBuilding ? ((restingBuilding.rotation || 0) * Math.PI) / 2 : campFacing(campLocation(s));
-      g.position.copy(
-        world(
-          door.x - Math.sin(facing) * inward * travel,
-          door.z - Math.cos(facing) * inward * travel,
-        ),
-      );
-      // Duck beneath the ridge while passing through the open tent door.
-      // Keep the entrance animation on the actual foundation elevation.
-      g.rotation.y = facing + (r.tentPhase === "exit" ? 0 : Math.PI);
-      animateResident(
-        g.rig,
-        r.restSite &&
-          PROJECTS[s.projects.find((p) => p.id === r.restSite)?.key]?.kind ===
-            "home"
-          ? "walk"
-          : "duck-walk",
-        visual.time + i * 0.7,
-        paused ? 0 : dt * speed,
-      );
+      const door=restingDoor(s,i);
+      const t=THREE.MathUtils.smoothstep(visual.time-r.tentAt,0,1.5);
+      const inward=r.tentPhase==='exit' ? 1-t : t;
+      const home=s.projects.find(p=>p.id===r.restSite);
+      const isHome=home && PROJECTS[home.key].kind==='home';
+      const travel=isHome ? (/veranda|courtyard/.test(home.key)?1.15:.75) : 1.35;
+      g.visible=inward<(isHome ? .82 : .64);
+      if(!g.visible)continue;
+      const facing=home ? (home.rotation||0)*Math.PI/2 : campFacing(campLocation(s));
+      g.position.copy(world(door.x-Math.sin(facing)*inward*travel,door.z-Math.cos(facing)*inward*travel));
+      const heading=facing+(r.tentPhase==='exit'?0:Math.PI);
+      moveResident(g,isHome?'walk':'duck-walk',heading,seconds,clock,clock,fromX,fromZ,initial);
       continue;
     }
-    if(r.canoe){
+    if(r.canoe) {
       const attach=buildings.get(r.canoe.site)?.marine?.seatResident;
       if(attach){
-        animateResident(g.rig,'idle',visual.time,paused?0:dt*speed);
+        animateResident(g.rig,'idle',clock,initial ? 1 : seconds);
         attach(g);
         continue;
       }
     }
-    const target = world(visual.people[i].x, visual.people[i].z),
+    const target = residentGround(visual.people[i]),
       dx = target.x - g.position.x,
       dz = target.z - g.position.z;
-    if(ocean && coastAt(visual.people[i].x,visual.people[i].z,BEACH,s.landSeed)){
-      const pier=s.projects.find(p=>p.key==='fishing-pier' && p.work>=PROJECTS[p.key].work &&
-        Math.abs(visual.people[i].x-p.x-1)<.5 && visual.people[i].z>=p.z-1 && visual.people[i].z<=p.z+4.5);
-      if(pier)target.y+=.25*THREE.MathUtils.smoothstep(visual.people[i].z-pier.z,-.85,0);
+    let desiredYaw=g.rotation.y;
+    if(r.walk.length) {
+      // Look into the next segment as the current waypoint approaches.
+      const here=visual.people[i], next=r.walk[0], after=r.walk[1];
+      let aheadX=next.x-here.x,aheadZ=next.z-here.z;
+      if(after) {
+        const lead=.28*(1-THREE.MathUtils.smoothstep(Math.hypot(aheadX,aheadZ),0,.4));
+        const x=after.x-next.x,z=after.z-next.z;
+        const weight=lead/Math.max(.001,Math.hypot(x,z));
+        aheadX+=x*weight;
+        aheadZ+=z*weight;
+      }
+      if(Math.hypot(aheadX,aheadZ)>.001)desiredYaw=Math.atan2(aheadX,aheadZ);
+      else if(Math.hypot(dx,dz)>.001)desiredYaw=Math.atan2(dx,dz);
+    } else if (r.lookAt) {
+      const friend=s.people.find(p=>p.id===r.lookAt);
+      if(friend)desiredYaw=Math.atan2(friend.x-r.x,friend.z-r.z);
     }
-    const crossing = crossingAt(s, visual.people[i].x, visual.people[i].z);
-    if (crossing)
-      target.y =
-        world(
-          crossing.x + (footprint(crossing)[0] - 1) / 2,
-          crossing.z + (footprint(crossing)[1] - 1) / 2,
-        ).y +
-        bridgeDeckHeight(crossing, visual.people[i].x, visual.people[i].z);
-    if (r.walk.length && Math.hypot(dx, dz) < 1)
-      g.userData.walkTime =
-        (g.userData.walkTime || 0) + Math.hypot(dx, dz) / 1.9;
-    let desiredYaw = g.rotation.y;
-    if (Math.hypot(dx, dz) > 0.001) desiredYaw = Math.atan2(dx, dz);
-    else if (r.lookAt) {
-      const friend = s.people.find((p) => p.id === r.lookAt);
-      if (friend) desiredYaw = Math.atan2(friend.x - r.x, friend.z - r.z);
-    }
-    const leisureFacing=downtimeMotion(r)?r.downtime.facing:r.needTask?.elapsed>0&&!r.walk.length?r.needTask.facing:null;
-    if(leisureFacing)desiredYaw=Math.atan2(leisureFacing.x-r.x,leisureFacing.z-r.z);
-    const initialVisit=paused && !g.rig.motion && leisureFacing;
-    if(initialVisit)g.rotation.y=desiredYaw;
-    const facing=r.handling?.facing;
+    const downtime=downtimeMotion(r);
+    const facing=r.handling?.facing || (downtime ? r.downtime.facing : visitTime>0 && !r.walk.length ? visit?.facing : null);
     if(facing)desiredYaw=Math.atan2(facing.x-r.x,facing.z-r.z);
-    const turn = Math.atan2(
-      Math.sin(desiredYaw - g.rotation.y),
-      Math.cos(desiredYaw - g.rotation.y),
-    );
-    g.rotation.y += turn * (1 - Math.exp(-dt * 9));
-    const gathering = r.action==="meal" && firstMealTable();
-    let seated = false;
-    if (r.action === "meal" && !r.walk.length && gathering) {
-      const table = buildings.get(gathering.id).root;
-      const seat = table.localToWorld(new THREE.Vector3(((i % 3) - 1) * .65, 0, i < 3 ? .85 : -.85));
-      g.position.lerp(seat, 1 - Math.exp(-dt * 3));
-      seated = g.position.distanceTo(seat) < 0.15;
-      g.rotation.y = table.rotation.y + (i < 3 ? Math.PI : 0);
-    } else g.position.copy(target);
-    const care=r.action==='service' && residentCareJob(s,r);
+    const gathering=r.action==='meal' && !r.walk.length && firstMealTable();
+    const offset=new THREE.Vector3();
+    if(gathering) {
+      const table=buildings.get(gathering.id).root;
+      offset.set(((i%3)-1)*.65,0,i<3 ? .85 : -.85);
+      table.localToWorld(offset).sub(target);
+      desiredYaw=table.rotation.y+(i<3 ? Math.PI : 0);
+    }
+    const upkeep=r.action==='service' && s.upkeep?.jobs.find(j=>!j.done && j.person===r.id);
     const batch=r.action==='produce' && s.operations.find(o=>o.id===r.operation);
-    if ((care || ["build", "produce", "install", "wash"].includes(r.action)) && !r.walk.length) {
+    if ((upkeep || ["build", "produce", "install", "wash"].includes(r.action)) && !r.walk.length) {
       const site =
         r.action === "build"
-          ? r.job
+          ? r.removalJob ?? r.job
           : r.action === "wash"
             ? r.washSite
             : r.action === "install"
               ? s.infrastructure.links.find((l) => l.id === r.linkJob)?.from
-              : care ? care.target : batch?.site;
+              : upkeep ? upkeep.target : batch?.site;
       const p = s.projects.find((p) => p.id === site);
       if (p && !r.handling) {
         // Turn toward the actual row, including on rotated and very long fields.
         const bed=batch?.farm && p.cultivation?.beds[batch.farm.bed];
-        const pen=care || ANIMAL_RATIONS[PROJECTS[p.key].kind];
+        const pen=upkeep || ANIMAL_RATIONS[PROJECTS[p.key].kind];
         const point=bed ? bedWorld(p,bed,footprint(p)) : pen ?
           {x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2} : {x:p.x+.5,z:p.z+.5};
-        const face=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
-        g.rotation.y+=Math.atan2(Math.sin(face-g.rotation.y),Math.cos(face-g.rotation.y))*(1-Math.exp(-dt*10));
+        desiredYaw=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
       }
     }
     const serviceId =
@@ -3540,9 +3806,8 @@ function animateResidents(dt, visual, arrivalTime) {
         kitchen: [-1.55, 1.87],
         "wash-station": [0, 0.52],
       }[PROJECTS[service.key].kind];
-    const offset = new THREE.Vector3();
     if (
-      anchor && !r.handling &&
+      anchor && !r.handling && !gathering &&
       !r.walk.length &&
       Math.hypot(
         r.x - buildingFront(service).x,
@@ -3564,66 +3829,16 @@ function animateResidents(dt, visual, arrivalTime) {
         .sub(target);
     }
     g.userData.serviceOffset ??= new THREE.Vector3();
-    g.userData.serviceOffset.lerp(offset, paused ? 0 : 1 - Math.exp(-dt * 5));
-    if (!seated) g.position.add(g.userData.serviceOffset);
+    g.userData.serviceOffset.lerp(offset,initial ? 1 : 1-Math.exp(-seconds*5));
+    g.position.copy(target).add(g.userData.serviceOffset);
+    if(walk.resident && Math.hypot(g.position.x-walk.camera.position.x,g.position.z-walk.camera.position.z)<.49)g.visible=false;
+    const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];
-    const tending = care || batch?.farm ||
-      production && (production.gathering ||
-      [
-        "garden",
-        "greenhouse",
-        "orchard",
-        "quintal",
-        "grove",
-        "coffee",
-        "coop",
-        "goat_pasture",
-        "compost",
-        "apiary",
-      ].includes(production.kind));
-    const visit=r.needTask;
-    if(visit?.private && visit.elapsed>0 && !r.walk.length) {
-      const site=s.projects.find(p=>p.id===visit.site);
-      if(site) {
-        const center=world(site.x+(footprint(site)[0]-1)/2,site.z+(footprint(site)[1]-1)/2);
-        const amount=Math.min(1,visit.elapsed,visit.duration-visit.elapsed);
-        g.position.lerp(center,Math.max(0,amount));
-      }
-    }
-    const handoff=r.handling;
-    const motion = handoff ? (handoff.lifting?'pickup':'put-down') : r.walk.length
-      ? r.cargo || (care?.partsPaid && !care.waterPaid) || r.unpack?.phase === "carry"
-        ? "carry-walk"
-        : "walk"
-      : r.cargo ? "carry" : visit?.animation
-        ? (visit.private ? "duck-walk" : conversationMotion(r) || visit.animation)
-      : downtimeMotion(r)
-        ? downtimeMotion(r)
-      : seated
-        ? "sit"
-        : r.action === "wash"
-          ? "wash"
-          : production?.kind === "wild-tree"
-            ? "chop"
-          : tending
-            ? "tend"
-            : ["build", "produce", "install"].includes(r.action)
-              ? "work"
-              : r.action === "rest"
-                ? "idle"
-                : ["look", "stretch", "chat", "breathe"].includes(r.action)
-                  ? r.action
-                  : "idle";
-    // Partners share the beat. Opposite domino players take turns six
-    // seconds per round, and a second drum answers a fraction later.
-    const slot=visit?.slot??r.downtime?.slot??0;
-    const phase=motion==='dance'?0:motion==='dominoes'?slot*3:motion==='drum'?slot*.15:i*.7;
-    animateResident(
-      g.rig,
-      motion,
-      handoff ? (visual.time-handoff.start)/1.15 : (r.walk.length ? g.userData.walkTime || 0 : visual.time) + phase,
-      initialVisit ? .45 : paused ? 0 : dt * speed,
-    );
+    const motion=trip?.barrow ? (r.walk.length?'carry-walk':'carry')
+      : residentAction(r,upkeep,batch,production,downtime,seated);
+    const time=motion==='water' && batch ? Math.max(0,batch.work-lag)
+      : gestureTime(r,motion,visual.time,lag,i);
+    moveResident(g,motion,desiredYaw,seconds,clock,time,fromX,fromZ,initial);
   }
 }
 
@@ -3639,7 +3854,7 @@ function updateSkyAndShadows(now, dt, visual) {
     villageClouds.offset.value.x += dt * 2.4;
     villageClouds.offset.value.y += dt * 1.1;
     // Cloud shadows need a sun to cast them: none at night or under overcast.
-    villageClouds.strength.value = .46 * lightingAt(visual.time).sun.daylight * (1 - cloudCover);
+    villageClouds.strength.value = .32 * lightingAt(visual.time).sun.daylight * (1 - cloudCover);
     // Paths change slowly; redrawing them once a second is plenty.
     if (now - wearPainted > 1000) { wearPainted = now; groundWear.paint(s.footfall, s.landSeed); }
   }
@@ -3650,12 +3865,18 @@ function updateSkyAndShadows(now, dt, visual) {
     scene.fog.far = camera.far + 1;
   }
   if (menuPreview) { scene.fog.near = 34; scene.fog.far = 108; }
+  if(walk.resident){scene.fog.near=42;scene.fog.far=158;}
   atmosphere.focusDistance = camera.position.distanceTo(controls.target);
   // Keep the shadow volume over the viewed land, not the world origin.
   // Moving light and target together preserves the time-of-day sun direction.
-  const shadowExtent = menuPreview ? 42 : Math.max(16, Math.hypot(camera.right - camera.left, camera.top - camera.bottom) / (2 * camera.zoom) + 12);
+  const shadowExtent = walk.resident ? 34 : menuPreview ? 42 : Math.max(16, Math.hypot(camera.right - camera.left, camera.top - camera.bottom) / (2 * camera.zoom) + 12);
+  // Keep the sun's soft edge close to 11 cm over the usual desktop zooms.
+  // Cap the filter at close range so its individual samples stay invisible.
+  const shadowTexel = 2 * shadowExtent / sun.shadow.mapSize.x;
+  sun.shadow.radius = THREE.MathUtils.clamp(.11 / shadowTexel, 1.2, 2.6);
+  sun.shadow.normalBias = THREE.MathUtils.clamp(shadowTexel * 1.1, .018, .12);
   sun.position.sub(sun.target.position).normalize().multiplyScalar(400);
-  sun.target.position.copy(controls.target);
+  sun.target.position.copy(walk.resident ? walk.camera.position : controls.target);
   sun.position.add(sun.target.position);
   Object.assign(sun.shadow.camera, { left: -shadowExtent, right: shadowExtent,
     top: shadowExtent, bottom: -shadowExtent, near: 1, far: 900 });

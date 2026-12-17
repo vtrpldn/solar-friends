@@ -5,6 +5,11 @@ import {METRES_PER_CELL} from '../library/scale.js';
 import { COMMUNITY } from '../library/community-defs.js';
 // Coordinates are simulation cells (2 metres). Placement reservations remain unchanged.
 export const BODY_RADIUS=.16;
+// These items stand directly on existing paving without a graded foundation.
+const streetFurniture=new Set(['garden-bench','picnic-table','streetlight','wayfinding-sign',
+ 'rain-barrel','tool-rack','seedling-bench','woodpile','clothesline','hammock','wash-station',
+ 'farm-gate','fire-circle','table-canopy','camp-kitchen','food-safe']);
+export const standsOnRoad=key=>streetFurniture.has(key);
 const small={ 'rain-barrel':[.48,.425], 'wayfinding-sign':[.18,.18], 'tool-rack':[.65,.24], 'supply-5':[1,.45], 'garden-bench':[.8,.3] };
 export function accessGeometry(p,def,size) {
  const [w,d]=size,cx=p.x+(w-1)/2,cz=p.z+(d-1)/2;
@@ -17,6 +22,17 @@ export function accessGeometry(p,def,size) {
   }
   const work=beds.map(b=>{const c=bedWorld(p,b,size);return {x:c.x+Math.cos(a)*.5,z:c.z-Math.sin(a)*.5};});
   return {solids,entrances:[],work,delivery:work,placement:{x:cx,z:cz,w,d}};
+ }
+ if(completed&&p.key==='square'){
+  const solids=[],turned=(p.rotation||0)%2;
+  const add=(x,z,w,d)=>solids.push({...bedWorld(p,{x,z},size),w:(turned?d:w)/2,d:(turned?w:d)/2});
+  for(const side of [-3.5,3.5]){
+   add(0,side,2.4,.64);
+   add(side,0,.64,2.4);
+   for(const x of [-1.7,1.7])add(x,side,.72,.72);
+  }
+  const front=bedWorld(p,{x:0,z:4.9},size);
+  return {solids,entrances:[],work:[front],delivery:[front],placement:{x:cx,z:cz,w,d}};
  }
  if(completed&&COMMUNITY[def.kind]?.leisure){
   const solids=[];

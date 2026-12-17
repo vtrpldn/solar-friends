@@ -27,13 +27,15 @@ export function landParameters(seed = 0) {
 }
 function shapeLand(seed) {
   const random = landRandom(seed);
+  const settings=settingsFor(seed);
+  const width=({amazonia:1.45,pantanal:1.6,pampa:.8}[settings.biome]??1)*(.4+1.2*(settings.channel??50)/100);
   return {
     offset: -65 + random() * 29,
     bend: 4 + random() * 10,
     phase: random() * Math.PI * 2,
     frequency: 0.045 + random() * 0.025,
-    width: (2.1 + random() * 1.3)*Math.sqrt(waterFactor(settingsFor(seed).water)),
-    hillHeight: (4 + random() * 5)*({gentle:.35,rolling:1,rugged:1.7}[settingsFor(seed).landscape]),
+    width: (2.1 + random() * 1.3)*Math.sqrt(waterFactor(settings.water))*Math.min(2.1,width),
+    hillHeight: (4 + random() * 5)*({gentle:.35,rolling:1,rugged:1.7}[settings.landscape])*((settings.slope??50)/50),
     hillScaleX: .025 + random() * .065,
     hillScaleZ: .025 + random() * .065,
     ridge: .5 + random() * 3,

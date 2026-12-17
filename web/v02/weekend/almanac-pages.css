@@ -1,0 +1,253 @@
+/* The cloth index stays in view while an open page scrolls independently. */
+.almanac-mark {
+  width:19px; height:19px; flex:none; fill:none; stroke:currentColor;
+  stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round;
+}
+#management {
+  --forest:#294c3c; --rule:#d4c69e; --paper-pad:24px;
+  width:min(1320px,calc(100vw - 44px)); height:min(900px,calc(100dvh - 40px));
+  max-height:calc(100dvh - 40px); padding:0 var(--paper-pad) 0 0;
+  background:#fff9e8; color:#324937; border:2px solid #bca879;
+}
+#management[open] {
+  grid-template-columns:218px minmax(0,1fr);
+  grid-template-rows:auto auto auto minmax(0,1fr) auto;
+  gap:12px var(--paper-pad);
+}
+#management .management-tabs {
+  grid-row:1 / -1; grid-column:1; gap:3px;
+  padding:0 12px 16px 16px; border:none; color:#fff5d9;
+  background:linear-gradient(90deg,#1e3e33 0 5px,transparent 5px calc(100% - 5px),#19342854),
+    linear-gradient(#305743,#244435);
+  scrollbar-color:#a5b995 transparent;
+}
+.almanac-cover {
+  flex-shrink:0; padding:17px 0 5px; text-align:center; color:#fff2c7;
+  font-size:20px; letter-spacing:.1px; font-weight:750; line-height:1.25;
+}
+.almanac-group { margin:14px 10px 4px; font-size:11px; text-transform:uppercase; color:#dfc58e; font-weight:650; letter-spacing:1.9px; }
+#management .management-tabs button {
+  display:flex; align-items:center; gap:9px; padding:10px 8px;
+  font-size:14px; line-height:1.25; border-radius:7px; min-height:41px;
+  color:inherit; font-weight:520; transition:background-color .12s;
+}
+#management .management-tabs button .almanac-mark { color:#d2dcac; }
+#management .management-tabs button::after {
+  margin:0 0 0 auto; padding:1px 4px; color:inherit; opacity:.82; line-height:1.3;
+  font-size:11px; border-color:#fff4cb44;
+}
+#management .management-tabs button:hover:not(:disabled) { background:#ffffff14; transform:none; box-shadow:none; }
+#management .management-tabs button.active, #management .management-tabs button.active:hover {
+  background:#f9dfa0; color:#263f32; font-weight:700; border-color:#f9dfa0;
+}
+#management .management-tabs button.active::after { border-color:#93723569; }
+#management .management-tabs .active .almanac-mark { color:#674528; }
+#management .management-tabs button:focus-visible { outline:2px solid #fed873; outline-offset:1px; }
+#management .almanac-date {
+  margin:auto 8px 0; padding-top:18px; font-size:13px; color:#d3dfbc; font-variant-numeric:tabular-nums;
+}
+.almanac-date time { display:block; font-size:15px; line-height:1.8; font-weight:650; color:#fff4cf; border-top:1px solid #c4d3ad50; padding-top:8px; }
+#management .management-heading {
+  grid-column:2; grid-row:1; display:flex; align-items:center; gap:9px; border:0;
+  padding:var(--paper-pad) 0 0;
+}
+#management .management-heading h2 {
+  letter-spacing:-.65px; font-size:clamp(24px,2.2vw,31px); line-height:1.12;
+  margin:0 auto 0 0; color:#294c3c;
+}
+#management .management-heading button {
+  display:grid; place-items:center; width:36px; height:36px; border-radius:50%;
+  box-shadow:none; padding:0; border:1px solid #bfaf88; background:transparent; flex:none;
+}
+#management .management-heading button:hover { background:#f4e8c6; transform:none; }
+#management #close-management {font-size:24px;}
+#management #almanac-back { order:-1; }
+#management #almanac-pin[aria-pressed=true] { background:#f6da8c; border-color:#b48636; }
+#almanac-pin[aria-pressed=true] .almanac-mark { fill:#8a511f; stroke:#8a511f; }
+#management-intro {
+  grid-row:2; display:block; margin:-5px 0 0; color:#5b624b; font-size:14px;
+  line-height:1.42; max-width:none;
+}
+#management .management-stats {
+  grid-row:3; padding:12px 0; border-color:var(--rule); font-variant-numeric:tabular-nums;
+}
+#management[data-screen=neighbours] .management-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#management .management-stats > div {padding-inline:14px; border-left-color:var(--rule);}
+#management:is([data-screen="power"],[data-screen="water"]) .management-stats > div { background:transparent; }
+#management .management-stats small { line-height:1.35; color:#675838; font-weight:700; font-size:12px; }
+#management .management-stats strong { line-height:1.18; letter-spacing:-.25px; color:#284d38; }
+#management .management-layout { min-height:0; display:grid; }
+#management .management-main, #management .management-side { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
+#management .management-main { scrollbar-color:#b9a77a transparent; padding-right:4px; }
+#management #management-message:not(:empty) { grid-row:5; padding:8px 12px; margin-bottom:10px; background:#e9eed6; border-radius:6px; color:#304432; }
+#management button:hover:not(:disabled) { transform:none; }
+#management .management-layout button:focus-visible {outline:3px solid #944b26; outline-offset:-3px;}
+
+/* Search across chapters. Keep keyboard focus in the input while reading results. */
+.almanac-finder { width:clamp(205px,20vw,285px); position:relative; flex:none; }
+.almanac-finder > svg { position:absolute; left:10px; top:calc(50% - 9px); pointer-events:none; }
+#almanac-search {
+  width:100%; height:37px; margin:0; padding:5px 10px 5px 36px;
+  background:#fffdf4; border:1px solid #bcaf8b; border-radius:9px;
+  font-size:14px; font-weight:500;
+}
+#almanac-search::placeholder {color:#696d58;}
+#almanac-results {
+  position:absolute; top:calc(100% + 7px); right:0; z-index:20;
+  width:min(400px,55vw); max-height:min(435px,54dvh); overflow:auto; overscroll-behavior:contain;
+  padding:6px; border:1px solid #bca87d; border-radius:12px; background:#fffaf0;
+  box-shadow:0 5px 0 #4b422520,0 14px 30px #4b422525; scrollbar-width:thin;
+}
+#almanac-results [role=option] {
+  display:flex; align-items:center; gap:10px; padding:11px; border-radius:7px;
+  font-weight:600; cursor:pointer;
+}
+#management #almanac-results small { margin-left:auto; font-weight:500; color:#65644d; font-size:12px; letter-spacing:0; }
+#almanac-results p {margin:10px 14px;}
+#almanac-results [aria-selected=true] {background:#dfe9ca; box-shadow:inset 3px 0 var(--forest);}
+#almanac-results [role=option]:hover {background:#f6e4b9;}
+#almanac-menu .almanac-choices button { gap:8px; border:1px solid #d9cca8; box-shadow:none; }
+#almanac-menu .almanac-choices button::after {margin-left:auto;}
+#almanac-menu .almanac-choices button:hover {background:#ecf0d3;transform:none;}
+#almanac-menu .almanac-choices strong {color:#294c3c;}
+#almanac-menu .almanac-choices label { border-top:1px solid var(--edge); }
+#almanac-menu .almanac-choices select { max-width:62%; }
+#almanac-menu .almanac-mark { color:#527243; }
+@media (max-height:815px), (max-width:1180px) {
+  #management { --paper-pad:16px; }
+  #management[open] {grid-template-columns:205px minmax(0,1fr); row-gap:10px;}
+  #management .management-tabs {padding-inline:12px; gap:2px;}
+  #management .management-tabs button { min-height:36px; font-size:13px; padding:7px; gap:7px; }
+  .almanac-group {margin:8px 8px 3px;}
+  .almanac-cover {padding-top:13px; font-size:18px;}
+  #management .almanac-date {padding-top:9px;}
+  #management .management-stats {padding:9px 0;}
+  #management .management-stats > div {padding-inline:9px;}
+}
+html:is([data-scaled],[data-large-text]) body #management[open] {padding:0 14px 0 0; column-gap:14px;}
+html:is([data-scaled],[data-large-text]) #management .management-tabs {padding-right:12px;}
+html:is([data-scaled],[data-large-text]) #management .management-tabs button {padding:7px; gap:6px;}
+html:is([data-scaled],[data-large-text]) #management .management-heading {padding:12px 0 0;}
+html[data-high-contrast] #management .management-tabs .almanac-mark {color:inherit;}
+html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;stroke:currentColor;}
+
+/* A common page index for the cashbook, community calendar and workbench. */
+#management :is(.almanac-sections,.craft-tabs) {
+  display:flex; flex-wrap:wrap; gap:5px; align-items:center;
+  border-block:1px solid var(--rule); padding:7px 3px; margin:0;
+}
+#management .almanac-sections {
+  position:sticky; z-index:1; top:0; background:var(--paper,#fff9e8);
+  margin-bottom:14px; border-top:0;
+}
+#management :is(.almanac-sections,.craft-tabs) button {
+  background:transparent; border:1px solid transparent; box-shadow:none;
+  padding:8px 14px; border-radius:7px; font-size:14px; font-weight:650;
+}
+#management :is(.almanac-sections,.craft-tabs) button:hover {background:#e8ecd4;}
+#management :is(.almanac-sections,.craft-tabs) button[aria-pressed=true] {
+  background:#36583f; color:#fff8df;
+}
+#management :is(#finance-screen,#neighbours-screen) {
+  --paper:#fff9e8; font-size:14px; line-height:1.48; font-variant-numeric:tabular-nums;
+  padding:0 6px 8px 1px;
+}
+#management:is([data-screen=finances],[data-screen=neighbours]) .management-main {scroll-padding-top:64px;}
+#management :is(#finance-screen,#neighbours-screen) h3 {font-size:18px; margin:14px 0 6px;}
+#management :is(#finance-screen,#neighbours-screen) h3:first-child {margin-top:0;}
+#management :is(#finance-screen,#neighbours-screen) p {margin:5px 0 10px; color:#565d45;}
+#management :is(#finance-screen,#neighbours-screen) summary {font-weight:650; padding-block:11px; color:#36583f;}
+#management :is(#finance-screen,#neighbours-screen) details {border-block:1px solid var(--rule); margin:10px 0;}
+#management :is(#finance-screen,#neighbours-screen) article {border-top:1px solid var(--rule); padding:10px 0;}
+#management :is(#finance-screen,#neighbours-screen) section button {
+  padding:8px 13px; border:1px solid #a79669; border-radius:8px; font-size:14px; box-shadow:0 2px #d6c69f;
+}
+#management :is(#finance-screen,#neighbours-screen) select {display:block; margin:4px 0; font-size:14px;}
+#management :is(#finance-screen .day-shift,#neighbours-screen .neighbour-card) {
+  margin:0; padding:16px; border-radius:10px; min-width:0; gap:8px; align-content:start;
+  background:#f8f1db; border-color:#dacba4;
+}
+#management :is(#finance-screen .day-shift,#neighbours-screen .neighbour-card) button:enabled:not([data-neighbour^=cancel]),
+#management #finance-screen button[aria-pressed=true] {
+  background:#36583f; color:#fff9df; border-color:#36583f; box-shadow:none;
+}
+#management :is(#finance-screen .day-shift,#neighbours-screen .neighbour-card) p { margin:0; }
+#management :is(#finance-screen .day-shift,#neighbours-screen .neighbour-card) label {display:block; width:100%; font-size:13px; font-weight:600;}
+#finance-screen .finance-columns {display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start;}
+#finance-screen .finance-columns > div:only-child {grid-column:1/-1;}
+#finance-screen .finance-balance {font-size:28px; color:#36583f;}
+#finance-screen .finance-range {font-size:18px;}
+#finance-screen .finance-line, #management #finance-screen .finance-limit {
+  display:flex; align-items:center; gap:16px; justify-content:space-between;
+  border-bottom:1px solid #ded4b8; padding:9px 0;
+}
+#finance-screen .finance-line strong {text-align:right;}
+#management #finance-screen .finance-line h3, #management #finance-screen .finance-limit p {margin:0;}
+#management #finance-screen .finance-limit {padding:14px 0; font-size:14px; color:var(--ink); font-weight:400;}
+#management #finance-screen .finance-limit strong {display:block; font-size:15px; margin-bottom:3px;}
+#management #finance-screen .finance-limit input {font-size:15px; font-weight:600;}
+#finance-screen .finance-limit input {
+  width:145px; flex:none; text-align:right; padding:10px;
+  border-radius:7px; background:#fffdf4; border:1px solid #af9c72;
+}
+#finance-screen .finance-ledger .debit {color:#943d26;}
+#finance-screen .finance-ledger .credit {color:#2c643c;}
+#finance-screen .finance-ledger td:last-child {font-weight:700;}
+#finance-screen .finance-ledger th {background:#ede5c9;}
+#management #neighbours-screen .neighbour-card {
+  width:100%; max-width:none; display:flex; flex-wrap:wrap; align-items:start; gap:12px;
+}
+#management #neighbours-screen .neighbour-card > :is(h3,p,strong) {flex-basis:100%;}
+#management #neighbours-screen .neighbour-card > label {flex:1 1 142px; min-width:0;}
+#management #neighbours-screen .neighbour-card > label:first-of-type {flex-grow:2;}
+#management #neighbours-screen .neighbour-card p.neighbour-blocked {color:#8b391e; font-weight:550; align-self:center; flex:1 1 260px;}
+#management #neighbours-screen .neighbour-card h3 {margin:0;}
+#management #neighbours-screen .neighbour-card > :is(button,select) {align-self:end;}
+#management #neighbours-screen .neighbour-summary {
+  display:block; max-width:none; padding:0 0 12px;
+  margin:12px 0; border:0; border-bottom:1px solid var(--rule); background:none;
+}
+#management #neighbours-screen .neighbour-summary p {margin:4px 0;}
+#management #neighbours-screen .neighbour-summary button {margin:4px 0;}
+#management #neighbours-screen .neighbour-summary label {width:min(100%,260px);}
+#management #neighbours-screen .neighbour-summary h3 {font-size:16px;}
+#management :is(.craft-entry strong,.craft-detail h4,.craft-workspace,.craft-workspace select,.craft-action button) {font-size:14px;}
+#management :is(.craft-entry small,.craft-detail p,.craft-method,.craft-materials,.craft-note) {font-size:13px; line-height:1.5;}
+#management .craft-entry[aria-pressed=true] {box-shadow:inset 4px 0 #36583f;}
+#management .craft-entry:hover {background:#edead1;}
+#management .craft-action button:enabled {background:#36583f; color:#fff6d9; box-shadow:none; border-color:transparent;}
+#management .craft-materials button {
+  display:inline-block; font-size:inherit; color:#79412b; background:none; padding:0;
+  text-decoration:underline; text-underline-offset:3px; border:0; border-radius:2px; box-shadow:none;
+}
+#management .craft-materials dd {text-align:right;}
+#management .craft-materials dt {min-width:0;}
+#management .craft-ready small {color:#305f31; font-weight:600;}
+#management .craft-detail {background:#faf3dc;}
+#management .craft-entry {padding:12px 10px;}
+@media(max-width:1150px) {
+  #management :is(.almanac-sections,.craft-tabs) button {padding:8px 10px;}
+  #finance-screen .finance-columns {gap:16px;}
+}
+
+/* Popovers use viewport coordinates, already measured at the selected scale. */
+[data-scaled] #management :is(.disabled-info,.disabled-action-tooltip) { zoom:calc(1 / var(--ui-scale)); }
+#management #neighbours-screen .neighbour-summary {border-radius:0;}
+#management #neighbours-screen .neighbour-card > details {flex-basis:100%; margin:0;}
+#management #neighbours-screen .neighbour-card > label:has([data-neighbour=mutirao-site]) {flex-basis:240px;}
+#management .craft-action .craft-plan {margin:0 0 5px; font-size:14px;}
+#management .craft-action:has(.craft-plan) .craft-readiness {margin:0 0 6px;}
+#management .craft-action:has(.craft-plan) {padding-block:10px;}
+#management #management-message {max-height:90px; overflow-y:auto;}
+
+/* Leave room for two-line chapter names at the largest reading settings. */
+@media (max-height:800px) {
+  html:is([data-scaled],[data-large-text]) #management .almanac-cover { padding:12px 0 4px; }
+  html:is([data-scaled],[data-large-text]) #management .management-tabs { gap:1px; padding-bottom:6px; }
+  html:is([data-scaled],[data-large-text]) #management .management-tabs button {
+    min-height:31px; padding-block:5px; line-height:1.15;
+  }
+  html:is([data-scaled],[data-large-text]) #management .almanac-group {margin:5px 8px 2px;}
+  html:is([data-scaled],[data-large-text]) #management .almanac-date {padding-top:4px;}
+  html:is([data-scaled],[data-large-text]) #management .almanac-date time {padding-top:3px;line-height:1.35;}
+}

@@ -1,12 +1,26 @@
 import * as THREE from 'three';
 import {elevationAt} from './elevation.js';
-import {roadSwatch} from './road-finishes.js';
+import {roadSwatch,ROAD_REPEAT_METRES} from './road-finishes.js';
 import {useGroundLights} from './ground-lights.js';
+import {standsOnRoad} from './building-access.js';
 import {landWet} from './land-surface.js';
 
 // A completed road faces its neighbours regardless of the placement rotation.
 // Include diagonals so that a bend rounds off the inside of the corner.
 const directions = [[1,0],[0,1],[-1,0],[0,-1]];
+// Furniture stands on the paving. Hide the surface under larger foundations
+// and planted beds until the site moves or is removed, preserving its finish.
+export function coveredRoadCells(projects, footprint) {
+  const covered=new Set();
+  if(!projects.some(p=>p.key==='road'))return covered;
+  for(const p of projects){
+    if(p.natural || p.felled || p.key==='road' || standsOnRoad(p.key))continue;
+    const [w,d]=footprint(p);
+    for(let x=p.x;x<p.x+w;x++)for(let z=p.z;z<p.z+d;z++)covered.add(x+','+z);
+  }
+  return covered;
+}
+
 export function roadConnections(projects, work) {
   const roads = new Set(projects.filter(p=>p.key==='road' && !p.felled && p.work>=work)
     .map(p=>p.x+','+p.z));
@@ -21,7 +35,7 @@ export function roadConnections(projects, work) {
   };
 }
 
-const earth = new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
+const earth = new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,roughness:1});
 earth.onBeforeCompile = shader=>{
   useGroundLights(shader);
   shader.uniforms.roadWet=landWet;
@@ -41,7 +55,7 @@ function roadMaterial(id){
     map.anisotropy=4;
     map.needsUpdate=true;
     const material=new THREE.MeshStandardMaterial({
-      vertexColors:true,map,bumpMap:map,bumpScale:.037,roughness:.91,
+      vertexColors:true,transparent:true,map,roughness:1,
     });
     material.onBeforeCompile=earth.onBeforeCompile;
     materials.set(id,material);
@@ -52,7 +66,7 @@ const noise=(x,z)=>{
   const n=Math.sin(x*73.17+z*117.91)*43758.5453;
   return n-Math.floor(n);
 };
-const verge=new THREE.Color('#81553b'), clay=new THREE.Color('#cc9260');
+const verge=new THREE.Color('#a27c53'), clay=new THREE.Color('#cc9c69');
 const gravel=['#c4ac85','#a98863','#e0c599','#96785f'].map(c=>new THREE.Color(c));
 
 export function villageRoad(origin, mask, seed, pads, finish='earth') {
@@ -60,9 +74,9 @@ export function villageRoad(origin, mask, seed, pads, finish='earth') {
   const vertices=[],colors=[];
   const ground=(x,z)=>elevationAt(origin.x+x,origin.z+z,seed,pads)-origin.y;
   function triangle(...points){
-    for(const [x,y,z,c] of points){
+    for(const [x,y,z,c,alpha=1] of points){
       vertices.push(x,y,z);
-      colors.push(c.r,c.g,c.b);
+      colors.push(c.r,c.g,c.b,alpha);
     }
   }
   // Distance to the nearest open verge, continuous across shared tile edges.
@@ -86,12 +100,13 @@ export function villageRoad(origin, mask, seed, pads, finish='earth') {
       const d=distance(x,z), fleck=noise(origin.x+x,origin.z+z);
       const rut=Math.max(0,1-Math.abs(d-.5)*6);
       const shoulder=Math.min(1,d/.29);
-      const y=.026+.055*Math.min(1,d/.75)-.031*rut+.006*fleck;
-      // Keep the same profile at mixed joins. Mortar, rather than a dirt
-      // shoulder, meets the grass on the paved variants.
-      const color=paved ? new THREE.Color().multiplyScalar(.58+.42*shoulder)
-        : verge.clone().lerp(clay,shoulder).multiplyScalar(.84+.32*fleck-.42*rut);
-      const point=[x,ground(x,z)+y,z,color];
+      const y=.026+.055*Math.min(1,d/.75)-.012*rut+.003*fleck;
+      // Let the ground show through an uneven shoulder. World-space flecks
+      // keep both sides of a joined edge in sync, even across finishes.
+      const alpha=THREE.MathUtils.smoothstep(d,.02+.13*fleck,.44+.33*fleck);
+      const color=paved ? new THREE.Color().multiplyScalar(.78+.22*shoulder)
+        : verge.clone().lerp(clay,shoulder).multiplyScalar(.94+.12*fleck-.09*rut);
+      const point=[x,ground(x,z)+y,z,color,alpha];
       row.push(point);
       if(i&&j){
         const prev=rows[j-1];
@@ -128,9 +143,9 @@ export function villageRoad(origin, mask, seed, pads, finish='earth') {
     for(let j=0;j<5;j++){
       const t=(j-2)*.38;
       const n=noise(origin.x+dx-t*dz,origin.z+dz+t*dx);
-      if(n<.23)continue;
-      const side=.85+.06*n;
-      const length=.10+.08*n;
+      if(n<.64)continue;
+      const side=.60+.30*noise(origin.x+dx+t,origin.z+dz-t+.71);
+      const length=.065+.065*n;
       stone(dx*side-dz*t,dz*side+dx*t,dx ? .085 : length,dz ? .085 : length,n);
     }
   }
@@ -142,15 +157,17 @@ export function villageRoad(origin, mask, seed, pads, finish='earth') {
   }
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));
   geometry.computeVertexNormals();
   if(paved){
     const uv=[];
     for(let i=0;i<vertices.length;i+=3)
-      uv.push((origin.x+vertices[i])/4,(origin.z+vertices[i+2])/4);
+      uv.push((origin.x+vertices[i])/ROAD_REPEAT_METRES,(origin.z+vertices[i+2])/ROAD_REPEAT_METRES);
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   }
   const mesh=new THREE.Mesh(geometry,roadMaterial(finish));
+  // Draw before translucent props and placement overlays.
+  mesh.renderOrder=-1;
   mesh.receiveShadow=true;
   return mesh;
 }

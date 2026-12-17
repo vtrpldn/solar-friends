@@ -1,0 +1,36 @@
+#management .management-tabs {overflow-y:auto;min-height:0}
+#management[data-screen=journal] .management-main {padding-right:0}
+.field-book {display:grid;grid-template-columns:minmax(212px,29%) 1fr;gap:18px;color:#364634;font-size:14px;line-height:1.45}
+#wild-watch {position:fixed;left:50%;bottom:147px;transform:translateX(-50%);z-index:8;background:#214939;color:#fff7da;border:2px solid #ffedb3;box-shadow:0 2px 8px #18281950;border-radius:22px;padding:10px 18px;font-size:14px}
+#journal-screen .species-list button[aria-pressed=true] small {color:#f2f0cb}
+.species-index {position:sticky;top:0;align-self:start;min-width:0}
+.journal-filters {display:flex;gap:6px;margin-bottom:9px}
+#journal-screen .journal-filters :is(input,select) {min-width:0;padding:8px;font-size:13px}
+#journal-screen .journal-filters input {flex:1}
+#journal-screen .journal-filters select {width:94px}
+.species-list {display:grid;gap:5px;max-height:clamp(225px,100vh - 414px,480px);overflow:auto;padding:0 6px 5px 0}
+#journal-screen button {font-size:14px;box-shadow:none;padding:9px 12px;margin:0}
+#journal-screen .species-list button {text-align:left;background:#f8f0d9;border:1px solid #dfd2ad;color:#374835}
+#journal-screen .species-list button[aria-pressed=true],#journal-screen .journal-find {background:#355942;color:#fff9e0;border-color:#355942}
+#journal-screen small {color:inherit;letter-spacing:normal;text-transform:none;display:block;font-size:12px;line-height:1.5;font-weight:450}
+.journal-leaf {min-width:0}
+.journal-leaf article {background:#fff9e8;border:1px solid #ded1af;padding:18px 21px;border-radius:14px}
+.journal-tag {font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#816336}
+#journal-screen h3 {font-size:24px;margin:2px 0 12px;line-height:1.25}
+.journal-leaf em {display:inline-block;font-size:16px;font-weight:500;color:#667a52}
+.journal-profile {display:grid;grid-template-columns:46% 1fr;gap:16px;align-items:center}
+.journal-profile figure {background:radial-gradient(ellipse at 48% 40%,#f6efd4,#d5e0bf);border-radius:42% 42% 12px 12px;margin:0;position:relative}
+#journal-screen canvas {display:block;position:static;inset:auto;width:100%;height:auto;aspect-ratio:1.5;cursor:grab}
+.journal-profile figcaption {text-align:center;font-size:11px;padding:3px 0 7px}
+.journal-profile p {margin:8px 0 0}
+.journal-record {margin:14px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-block:1px solid #e4d5af;padding:10px 0;font-size:13px}
+.journal-trend {display:flex;gap:6px;align-items:center;font-size:13px;flex-wrap:wrap}
+.journal-trend div {display:flex;gap:3px;height:26px;align-items:end;margin-left:auto}
+.journal-trend i {background:#618459;width:9px;border-radius:2px}
+.journal-leaf details {margin:10px 0;background:#e7ecd4;border-radius:12px;padding:12px 16px}
+#journal-screen .journal-quiz {background:#f1e7c8}
+#journal-screen .journal-quiz button {margin:10px 6px 0 0;font-size:13px}
+#journal-screen .journal-quiz button[aria-pressed=true] {background:#395841;color:#fffbe0}
+.journal-quiz p {margin-bottom:0}
+.journal-leaf summary {font-weight:700;cursor:pointer}
+@media(max-height:810px){#management .management-tabs {gap:3px}#management .management-tabs button{padding-block:7px}}

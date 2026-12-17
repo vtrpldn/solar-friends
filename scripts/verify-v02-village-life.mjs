@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import {PROJECTS,plan,tick,save,restore,enableFastNavigation,requiredLoads} from '../web/v02/weekend/simulation.js';
-import {ensureCommunity,planEvent,planError,cancelEvent,eventSites,eventDays,communityVisitors,communityStep,clock as calendar,bookFavour,favourError,maxHelpers,maxGuests,validCommunity,COURSE_FEE,COURSE_FEE_NO_LUNCH,HELPER_PACE,RAIN_PACE,mutiraoShare} from '../web/v02/weekend/village-life.js';
+import {PROJECTS,plan,supplyRun,tick,save,restore,enableFastNavigation,requiredLoads} from '../web/v02/weekend/simulation.js';
+import {dayShiftOffer,requestDayShift,cancelDayShift} from '../web/v02/weekend/outside-work.js';
+import {attend,ensureCommunity,planEvent,planError,cancelEvent,eventSites,eventDays,communityVisitors,communityStep,clock as calendar,bookFavour,favourError,maxHelpers,maxGuests,validCommunity,COURSE_FEE,COURSE_FEE_NO_LUNCH,HELPER_PACE,RAIN_PACE,mutiraoShare} from '../web/v02/weekend/village-life.js';
 import {DAY,HOUR} from '../web/v02/weekend/weather.js';
-import {village} from './fixtures.mjs';
+import {village,advance} from './fixtures.mjs';
 
 // A sandbox village with a fire circle, a classroom and a house still to build.
 let {s}=village({sandbox:true});
@@ -94,12 +95,94 @@ console.log('PASS planning rules, mutirão work and debt, returned favour, weekl
 // Rain: half the neighbours stay home from an open-air festa, none from one in the hall,
 // and neighbours at a mutirão work at half pace. The form's estimate is the dry-day share.
 {const api={say(){},ready:()=>true},village=(key)=>({time:8.5*HOUR,stage:'playing',mode:'story',rain:true,landSeed:3,wood:9,materials:{meals:40},foodStorage:{version:1,lots:{meals:[{n:40,expires:1e9}]},spoiled:{}},
-  people:[{id:'luz',name:'Luz',needs:{hunger:20}}],projects:[{id:1,key,x:40,z:40,work:PROJECTS[key].work},{id:2,key:'house',x:50,z:50,work:0}],operations:[],log:[]});
+  people:[{id:'luz',name:'Luz',needs:{hunger:20,bowels:65,bladder:73}}],projects:[{id:1,key,x:40,z:40,work:PROJECTS[key].work},{id:2,key:'house',x:50,z:50,work:0}],operations:[],log:[]});
  for(const [key,expected] of [['fire-circle',3],['community-hall',6]]){const s=village(key);ensureCommunity(s).events.push({id:1,kind:'festa',site:1,day:0,guests:6,phase:'planned'});s.community.nextId=2;
-  communityStep(s,1,PROJECTS,api);const e=s.community.events[0];assert.equal(e.here,expected,key);assert.equal(s.materials.meals,40-expected-1);assert.equal(s.people[0].needs.hunger,90,'the friends have eaten at the festa');}
+  communityStep(s,1,PROJECTS,api);const e=s.community.events[0];assert.equal(e.here,expected,key);
+  assert.equal(s.materials.meals,40,'a resident still on the way has not eaten');
+  attend(s,s.people[0],1,1);assert.equal(s.materials.meals,39);assert.equal(s.people[0].needs.hunger,90);
+  s.time=9.1*HOUR;communityStep(s,1,PROJECTS,api);assert.equal(s.materials.meals,39-expected,'only guests who came eat dinner');
+  attend(s,s.people[0],1,1);assert.equal(s.materials.meals,39-expected,'return visits do not use a second meal');}
  const wet=village('fire-circle'),dry=village('fire-circle');dry.rain=false;
  for(const s of [wet,dry]){ensureCommunity(s).events.push({id:1,kind:'mutirao',site:2,day:0,guests:4,phase:'running',until:s.time+HOUR,centre:{x:50,z:50,radius:2},here:4,worked:0});s.community.nextId=2;for(let i=0;i<100;i++){s.time+=1;communityStep(s,1,PROJECTS,api);}}
  assert(Math.abs(dry.projects[1].work-100*4*HELPER_PACE)<1e-6);assert(Math.abs(wet.projects[1].work-dry.projects[1].work*RAIN_PACE)<1e-6);
  const house={key:'house',work:0};assert(Math.abs(mutiraoShare(house,4,PROJECTS)-8*HOUR*4*HELPER_PACE/PROJECTS.house.work)<1e-9);
  assert.equal(mutiraoShare({key:'house',work:PROJECTS.house.work*.97},4,PROJECTS),0);}
 console.log('PASS course fees with and without lunch, an absent teacher, neighbours sent home hungry, goodwill fading, and rain');
+
+const at=(day,hour)=>day*DAY+(hour-9)*HOUR;
+const eventApi={say(){},ready:()=>true};
+for (const outcome of ['complete','missed','called off']) {
+ const {s,sites:[,p]}=village({buildings:['square',{key:'house',built:false}]});
+ const visit=(d,h)=>{s.time=at(d,h);communityStep(s,.1,PROJECTS,eventApi);};
+ for(let day=6;day<84;day+=7) {visit(day,18.1);visit(day,20);}
+ assert.equal(s.community.history.length,12);
+ assert.equal(planEvent(s,'mutirao',{day:89,site:p.id,guests:2},PROJECTS),'');
+ if(outcome==='called off')p.work=PROJECTS.house.work;
+ assert(restore(save(s)));
+ if(outcome!=='missed')visit(89,8.1);
+ if(outcome!=='called off')visit(89,16.1);
+ const logged=s.community.history;
+ assert.equal(logged.length,12);
+ assert.equal(logged[0].day,89);assert.equal(logged[11].day,13);
+ assert.match(logged[0].text,outcome==='complete'?/Mutirão over/:new RegExp(outcome));
+ assert(restore(save(s)),outcome+' event round-trips immediately');
+}
+{
+ const {s,sites:[square]}=village({buildings:['square'],zero:true,food:{meals:10},emergencyFood:false});
+ assert.equal(planEvent(s,'festa',{site:square.id,day:0,guests:0},PROJECTS),'');
+ s.people.forEach(r=>assert(requestDayShift(s,r)));
+ advance(s,{seconds:8*HOUR+.5});
+ assert(s.people.every(r=>r.action==='outside' && r.needs.hunger<90));
+ assert.equal(s.materials.meals,10,'no remote dining');
+ assert(!s.community.events[0].fire,'nobody lit a fire while away');
+}
+{
+ const {s,sites:[square]}=village({buildings:['square'],zero:true,wood:0,food:{meals:3},emergencyFood:false});
+ assert.equal(planEvent(s,'festa',{site:square.id,day:0,guests:2},PROJECTS),'');
+ s.time=at(0,17.1);communityStep(s,.1,PROJECTS,eventApi);
+ attend(s,s.people[4],1,1);
+ const after=restore(save(s));assert(after);
+ attend(after,after.people[4],1,1);
+ assert.equal(after.materials.meals,2,'reload keeps the first serving');
+ after.time=at(0,18.1);communityStep(after,.1,PROJECTS,eventApi);
+ assert.equal(after.materials.meals,0,'two guest meals');
+ const late=after.people[1],hunger=late.needs.hunger;
+ attend(after,late,1,1);assert.equal(late.needs.hunger,hunger,'no portion left for a late arrival');
+ after.time=at(0,21.1);communityStep(after,.1,PROJECTS,eventApi);
+ assert.equal(after.community.goodwill,43,'one hungry attendee, three absentees');
+}
+{
+ const {s,sites:[room]}=village({buildings:['outdoor-classroom'],time:at(5,7.5)});
+ const r=s.people[0],options={teacher:r.id,site:room.id,day:5};
+ assert(requestDayShift(s,r));
+ assert.match(planError(s,'course',options,PROJECTS),/booked to work away/);
+ assert(cancelDayShift(s,r));ensureCommunity(s).owed=1;
+ assert.equal(planEvent(s,'course',options,PROJECTS),'');
+ assert.match(dayShiftOffer(s,r).reason,/teaching today/);
+ assert(!requestDayShift(s,r));assert(!bookFavour(s,r));
+ advance(s,{seconds:7.6*HOUR,dt:1});
+ assert.match(s.community.history[0].text,/Course finished/);
+ assert(requestDayShift(s,r),'tomorrow is free');
+}
+{
+ const {s,sites:[room]}=village({buildings:['community-hall'],time:at(5,7.5)});
+ const teacher=s.people[0];teacher.energy=100;
+ assert.equal(planEvent(s,'course',{teacher:teacher.id,site:room.id,day:5},PROJECTS),'');
+ assert(supplyRun(s,'stone'));
+ assert.notEqual(s.trip.person,teacher.id,'someone else handles the morning pickup');
+}
+{
+ const {s,sites:[room]}=village({buildings:['community-hall'],time:at(4,10)});
+ const r=s.people[0];
+ assert(requestDayShift(s,r));
+ assert.equal(planEvent(s,'course',{teacher:r.id,site:room.id,day:5},PROJECTS),'');
+ // Friday's bus was missed. The waiting trip may only resume after the course.
+ s.time=at(5,8.1);
+ advance(s,{seconds:60,dt:1});
+ assert(!r.outsideWork);assert(r.dayShiftBooked);
+ assert.match(dayShiftOffer(s,r).reason,/teaching/);
+ s.time=at(5,15.1);communityStep(s,1,PROJECTS,eventApi);
+ s.time=at(6,8.1);advance(s,{seconds:20,dt:1});
+ assert(r.outsideWork,'next free morning');
+}
+console.log('PASS capped community history, attendance-based dinners and non-overlapping commitments');

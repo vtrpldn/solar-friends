@@ -1,3 +1,4 @@
+import {pierSiteError} from '../web/v02/weekend/marine.js';
 import assert from 'node:assert/strict';
 import {village} from './fixtures.mjs';
 import {DEFAULT_SETTINGS,OCEAN_REACH,OPTIONS,applySettings,registerWorld,settingsFor} from '../web/v02/weekend/world-settings.js';
@@ -29,7 +30,9 @@ function check(s,coast,reach=OCEAN_REACH.default){
   for(const p of s.projects){
     const [w,d] = footprint(p);
     assert(p.x>=CELL_MIN && p.z>=CELL_MIN && p.x+w<=CELL_MAX && p.z+d<=CELL_MAX,p.key+' outside map');
-    if(p.key==='wild-shellfish'){
+    if(p.key==='fishing-pier'){
+      assert.equal(pierSiteError(s,p.x,p.z,p.rotation),'');
+    }else if(p.key==='wild-shellfish'){
       const x=p.x+(w-1)/2;
       assert(p.natural && coastAt(x,p.z,BEACH,seed) && !coastAt(x,p.z,0,seed),'bed on shore');
       assert(!riverBankAt(x,p.z,0,seed),'bed clear of estuary');
@@ -95,4 +98,4 @@ delete legacy.worldSettings.oceanReach;
 check(legacy,'inland');
 legacy.worldSettings.coast='invalid';
 assert.equal(restoreWithReason(save(legacy)).reason,'world settings');
-console.log('PASS',maps,'coastal, inland and legacy maps, both modes, three biomes, presets and reloads');
+console.log('PASS',maps,'coastal, inland and legacy maps, both modes, six biomes, presets and reloads');

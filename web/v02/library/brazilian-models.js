@@ -1,3 +1,4 @@
+import {INDUSTRY} from "./industry-defs.js";
 import * as THREE from 'three';
 import {ball, beam, box, cylinder, shapeCrown} from '../workshop/models.js';
 import {gableRoof} from './roof-forms.js';
@@ -373,7 +374,65 @@ function quintal(g, stage, growth=4) {
 
 export function createBrazilianFacility(id, stage=2, production) {
   const g = new THREE.Group();
+  if(INDUSTRY[id]){industryModel(g,id,stage);return g;}
   const draw = {calcadao, 'seed-house': seedHouse, 'solar-dryer': solarDryer, quintal}[id];
   draw(g, stage, production);
   return g;
+}
+
+function industryModel(g,id,stage){
+  const width=INDUSTRY[id].size[0]*2-.6;
+  box(g,width,.12,3.4,'earth',0,.06,0);
+  for(const z of sides)box(g,width,.12,.13,'stone',0,.15,z*1.62);
+  if(!stage)return;
+  const roof=['carpentry','weaving','drying-rack','earthworks'].includes(id);
+  if(roof){
+    for(const x of sides)for(const z of sides)
+      box(g,.14,2.35,.14,'timber',x*(width/2-.28),1.28,z*1.25);
+    if(stage===2)gableRoof(g,width+.25,3.55,2.35,.65);
+  }
+  const plank=(x,y,z,w,d)=>box(g,w,.1,d,'timberLight',x,y,z);
+  const blocks=(y,n)=>{for(let i=0;i<n;i++)for(let j=0;j<4;j++)
+    dye(box(g,.52,.16,.28,'earth',(i-(n-1)/2)*.6,y,(j-1.5)*.38),i%2?'ochre':'guava');};
+  if(id==='kiln'){
+    for(let i=0;i<(stage===1?3:9);i++){
+      const r=1.33-Math.max(0,i-4)*.16;
+      dye(cylinder(g,r-.04,r,.21,'tile',0,.23+i*.21,0,14),i%2?'bean':'guava');
+    }
+    if(stage===2){
+      cylinder(g,.32,.5,.9,'tile',0,2.34,0,10);
+      dye(box(g,.65,.6,.25,'stone',0,.43,1.29),'indigo');
+      for(let i=-1;i<=1;i++)box(g,.14,.14,.7,'timber',i*.18,.22,1.34);
+    }
+  }else if(id==='adobe-yard'){
+    for(const z of [-1,0,1])plank(0,.19,z,4.9,.68);
+    if(stage===2)blocks(.32,8);
+  }else if(id==='bamboo-tank'){
+    dye(box(g,4.95,.76,1.85,'stone',0,.5,0),'blue');
+    if(stage===2){
+      dye(box(g,4.65,.05,1.57,'glass',0,.89,0),'cool');
+      for(let i=-3;i<=3;i++)beam(g,[-2.14,.94,i*.21],[2.14,.94,i*.21],.14,'timberLight');
+    }
+  }else{
+    for(const x of sides)for(const z of sides)box(g,.13,.86,.13,'timber',x*1.12,.56,z*.65);
+    plank(0,1,0,2.65,1.65);
+    if(stage===1)return;
+    if(id==='drying-rack'){
+      for(const y of [.4,1.58])plank(0,y,0,2.65,1.65);
+      for(const y of [.54,1.14,1.72])blocks(y,4);
+    }else if(id==='press'){
+      for(const x of sides)dye(box(g,.16,1.25,.26,'stone',x*.68,1.6,0),'blue');
+      dye(box(g,1.52,.18,.55,'stone',0,2.17,0),'blue');
+      cylinder(g,.1,.1,.67,'stone',0,1.79,0);
+      beam(g,[0,2.23,0],[1.4,2.75,0],.1,'timber');
+      box(g,1.17,.24,.6,'tile',0,1.24,0);
+    }else if(id==='weaving'){
+      for(let i=-8;i<=8;i++)box(g,.09,1.25,.06,'timberLight',i*.12,1.61,0);
+      for(let i=0;i<8;i++)dye(box(g,2.22,.1,.06,'earth',0,1.1+i*.14,.06),i%3?'straw':'blue');
+    }else if(id==='earthworks')blocks(1.14,4);
+    else{
+      for(let i=0;i<5;i++)plank(0,1.1+i*.11,0,2.2-i*.17,.43);
+      for(let i=-1;i<=1;i++)dye(box(g,.72,.56,.59,'timber',i*.84,.42,1.2),id==='sorting'?'blue':'ochre');
+    }
+  }
 }

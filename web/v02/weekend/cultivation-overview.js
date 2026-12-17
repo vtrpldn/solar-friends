@@ -1,6 +1,6 @@
-import {CROPS,LEGUME_CREDIT,cropPlan,setCropPlan,restingBed,farmAutoBuy,farmJobError,seedUnits,harvestExpired} from './cultivation.js';
-import {cropLabel,cropFacts} from './crops.js';
-import {configureBed,queueBedJob} from './simulation.js';
+import {CROPS,LEGUME_CREDIT,cropPlan,setCropPlan,restingBed,farmAutoBuy,farmJobError,seedUnits,harvestExpired,daysToHarvest} from './cultivation.js';
+import {cropFacts} from './crops.js';
+import {configureBed,queueBedJob,plantingPurchase,holdInGround} from './simulation.js';
 
 export const stages={expired:'Harvest expired',failed:'Crop failed',planted:'Planting',unprepared:'Unworked soil',prepared:'Ready to plant',growing:'Growing',harvestable:'Ready to harvest',harvested:'Harvest complete',resting:'Resting soil'};
 export const bedStage=(b,time)=>restingBed(b)?'resting':harvestExpired(b,time)?'expired':b.stage;
@@ -102,31 +102,116 @@ export function autoBuyToggle(s,p,changed,bedView=false){
  note.textContent=(on?'Residents order missing seeds, cuttings and compost when savings cover them and collection. Work starts after they arrive.':'Planting and compost work need stock in stores. Buy seeds, cuttings and compost in Resources.')+(bedView?' Applies to every bed here.':'');
  return [label,note];
 }
-export function renderCultivationOverview({content,s,p,changed,message,inspect,feedback}){
+// Report the work the village already schedules. Only use a warning for
+// something that actually needs the player's attention.
+function residentCare(s,p,jobs,planting){
  const beds=p.cultivation.beds;
- const counts={};
+ if(s.infrastructure?.nodes[p.id]?.enabled===false)
+  return ['Care paused','Switch this site back on to resume fieldwork.',true];
+ if(jobs.some(o=>o.status?.startsWith('Storage full')))
+  return ['Harvest waiting','Free space in the stores so residents can bring the crop home.',true];
+ if(jobs.some(o=>o.accessRetryAt&&Object.values(o.accessRetryAt).some(t=>t>s.time)))
+  return ['Access blocked','Check the path between the stores and the beds. Residents will try again.',true];
+ const dry=beds.find(b=>b.moisture<.2 && (b.stage==='growing'||b.stage==='harvestable'&&!harvestExpired(b,s.time)));
+ if(dry)return ['Dry soil in bed '+(dry.id+1),dry.irrigation?'Check the water supply for irrigation.':'Enable irrigation to help the crop through dry weather.',true];
+ const waiting=jobs.find(o=>o.waitingSeeds);
+ if(waiting){
+  const issue=waiting.status?.includes('Auto-buy is off')?'supplies':waiting.status?.includes('savings');
+  return [waiting.farm.action==='amend'?'Compost needed':'Planting supplies',waiting.status||'Residents will collect supplies when they arrive.',issue];
+ }
+ if(s.mode!=='sandbox'){
+  // Check the next bed per crop. One seed order can supply several beds.
+  const checked=new Set();
+  for(const b of planting){
+   if(b.stage!=='prepared'||checked.has(b.crop))continue;
+   checked.add(b.crop);
+   const {error}=plantingPurchase(s,b,p);
+   if(error)return [CROPS[b.crop].name+' · planting on hold',
+    farmAutoBuy(s,p)?error:`Auto-buy is off. Enable purchases below or buy ${CROPS[b.crop].start[0]} in Resources.`,
+    farmAutoBuy(s,p)?true:'supplies'];
+  }
+ }
+ if(jobs.length){
+  const workers=new Map(s.people.filter(r=>r.operation&&!['rest','town'].includes(r.action)).map(r=>[r.operation,r]));
+  const active=jobs.find(o=>workers.has(o.id));
+  const o=active||jobs[0],bed=beds[o.farm.bed];
+  const action={prepare:'Preparing soil',plant:'Planting',amend:'Adding compost',clear:'Clearing crops',collect:'Collecting residues',harvest:'Harvesting'};
+  const title=o.phase==='return'?'Bringing the load to stores':action[o.farm.action];
+  const worker=workers.get(o.id);
+  return [title+' · bed '+(bed.id+1),worker
+   ? `${worker.name} · ${CROPS[o.farm.crop].name} · ${jobs.length} of ${beds.length} beds in the work queue.`
+   : 'Residents will pick up queued work as they become available.'];
+ }
+ if(beds.every(restingBed))return ['Resting after harvest','Choose another crop rotation to resume planting.'];
+ if(beds.some(b=>b.stage==='failed'||harvestExpired(b,s.time)))
+  return ['Clearing next','Residents will remove lost crops and prepare the soil again.'];
+ const ripe=beds.filter(b=>b.stage==='harvestable');
+ if(ripe.length){
+  if(ripe.every(b=>holdInGround(s,b)))return ['Keeping crops in the ground',s.mode==='sandbox'
+   ? 'Residents leave instant sandbox crops standing for a few hours before harvesting.'
+   : 'Residents will lift ripe crops as stores run low or the harvest window closes.'];
+  return ['Harvest ahead','Residents will gather the ripe crops and follow your rotation plan.'];
+ }
+ if(planting.some(b=>!restingBed(b)))return [planting.some(b=>b.stage==='prepared')?'Planting next':'Soil preparation next',
+  'Residents prepare, plant and tend the beds, then harvest and follow your rotation plan.'];
+ const days=Math.min(...beds.filter(b=>b.stage==='growing').map(b=>daysToHarvest(s,p,b)));
+ return ['Tending crops',Number.isFinite(days)
+  ? `Next harvest in about ${days<=1?'a day':Math.ceil(days)+' days'} if conditions hold.`
+  : 'Residents continue to look after these beds.'];
+}
+
+export function renderCultivationOverview({content,s,p,changed,message,inspect,feedback}){
+ const ordersOpen=content.querySelector('.farm-manual[open]')?.dataset.site===String(p.id);
+ const beds=p.cultivation.beds;
+ const counts={},crops={};
  for(const b of beds){
   const stage=bedStage(b,s.time);
   counts[stage]=(counts[stage]||0)+1;
+  crops[b.crop]=(crops[b.crop]||0)+1;
  }
- const busy=b=>(s.operations||[]).some(o=>!o.done&&o.site===p.id&&o.farm?.bed===b.id);
+ const jobs=(s.operations||[]).filter(o=>!o.done&&o.site===p.id&&o.farm);
+ const involved=new Set(jobs.map(o=>o.farm.bed));
+ const busy=b=>involved.has(b.id);
  const editable=b=>!busy(b)&&['unprepared','prepared','harvested'].includes(b.stage);
  const planting=beds.filter(editable),care=beds.filter(b=>!busy(b));
  const common=(items,key)=>items.length&&items.every(b=>b[key]===items[0][key])?String(items[0][key]):'';
  // With nothing to match, the placeholder must be the selected option: a
  // disabled first option is skipped, and the list would show its first real choice.
- const options=(items,key,choices)=>`<option value="" disabled ${choices.some(([value])=>common(items,key)===String(value))?'':'selected'}>${items.length?'Mixed':'In use'}</option>`+choices.map(([value,label])=>`<option value="${value}" ${common(items,key)===String(value)?'selected':''}>${label}</option>`).join('');
- content.innerHTML=`<section class="farm-overview"><div class="farm-overview-heading"><div><h3>Whole ${p.key==='field'?'field':p.key==='garden'?'garden':'greenhouse'}</h3><span class="farm-area">${beds.length} beds · ${beds.reduce((n,b)=>n+b.w*b.d,0).toFixed(1)} m² cultivated</span></div><span class="farm-stage">${beds.filter(busy).length} busy</span></div>
+ const options=(items,key,choices)=>{
+  const current=common(items,key);
+  return `<option value="" disabled ${choices.some(([value])=>current===String(value))?'':'selected'}>${items.length?'Mixed':'In use'}</option>`+
+   choices.map(([value,label])=>`<option value="${value}" ${current===String(value)?'selected':''}>${label}</option>`).join('');
+ };
+ content.innerHTML=`<section class="farm-overview"><div class="farm-overview-heading"><div><h3>Whole ${p.key==='field'?'field':p.key==='garden'?'garden':'greenhouse'}</h3><span class="farm-area">${beds.length} beds · ${beds.reduce((n,b)=>n+b.w*b.d,0).toFixed(1)} m² cultivated</span></div><span class="farm-stage">Automatic care</span></div>
+ <div class="farm-care-status" role="status"><strong></strong><p></p></div>
+ ${Object.keys(crops).length>1?`<p class="farm-crop-list">${Object.entries(crops).map(([id,total])=>`${CROPS[id].name} × ${total}`).join(' · ')}</p>`:''}
  <div class="farm-stage-list">${Object.entries(stages).filter(([stage])=>counts[stage]).map(([stage,label])=>`<div><span>${label}</span><strong>${counts[stage]}</strong></div>`).join('')}</div>
- <p class="farm-intro">Manage this entire planting area. Residents work through queued beds as they become available.</p><div id="farm-bulk-actions"></div><p id="farm-feedback" role="status"></p></section>
+ <p id="farm-feedback" role="status"></p></section>
+ <button id="farm-inspect-bed" class="farm-inspect">Inspect an individual bed</button>
  <section class="farm-settings"><h4>Planting & care</h4><p class="farm-intro">${planting.length?`Set the crop and spacing for ${planting.length} available bed${planting.length===1?'':'s'}.`:'All beds are in use. You can still plan the next crop.'}</p>
- <div class="farm-control-pair"><label>Crop<select id="farm-crop" ${planting.length?'':'disabled'}>${options(planting,'crop',Object.keys(CROPS).map(id=>[id,cropLabel(id)]))}</select></label><label>Spacing<select id="farm-density" ${planting.length?'':'disabled'}>${options(planting,'density',[[.5,'Wide'],[1,'Standard'],[1.5,'Dense']])}</select></label></div>${CROPS[common(planting,'crop')]?`<p class="farm-crop-facts">${cropFacts(common(planting,'crop'))}</p>`:''}
+ <div class="farm-control-pair"><label>Crop<select id="farm-crop" ${planting.length?'':'disabled'}>${options(planting,'crop',Object.keys(CROPS).map(id=>[id,CROPS[id].name]))}</select></label><label>Spacing<select id="farm-density" ${planting.length?'':'disabled'}>${options(planting,'density',[[.5,'Wide'],[1,'Standard'],[1.5,'Dense']])}</select></label></div>${CROPS[common(planting,'crop')]?`<p class="farm-crop-facts">${CROPS[common(planting,'crop')].local} · ${cropFacts(common(planting,'crop'))}</p>`:''}
  <div id="farm-plan-slot"></div>
  <label class="farm-check"><input id="farm-irrigation" type="checkbox" ${care.length?'':'disabled'}><span>Irrigate from village supplies</span></label>
  <label class="farm-residues-label">Crop residues<select id="farm-residues" ${care.length?'':'disabled'}>${options(care,'residues',[['leave','Leave residues as cover'],['collect','Collect for compost']])}</select></label>
  <p class="farm-care-note">Care settings apply to ${care.length} beds without queued work.</p><div id="farm-auto-buy-slot"></div></section>
- <details class="farm-details"><summary>Soil care & clearing</summary><div id="farm-secondary-actions"></div></details>
- <button id="farm-inspect-bed" class="farm-inspect">Inspect an individual bed</button>`;
+ <details class="farm-details farm-manual" data-site="${p.id}" ${ordersOpen?'open':''}>
+  <summary>Manual work orders</summary>
+  <p>Optional. Queue work now for every available bed.</p>
+  <div id="farm-bulk-actions"></div><div id="farm-secondary-actions"></div>
+ </details>`;
+ const [title,note,warning]=residentCare(s,p,jobs,planting);
+ const status=content.querySelector('.farm-care-status');
+ status.querySelector('strong').textContent=title;
+ status.querySelector('p').textContent=note;
+ if(warning){
+  status.classList.add('needs-attention');
+  if(warning==='supplies'){
+   const link=document.createElement('button');
+   link.textContent='Review supply settings';
+   link.onclick=()=>content.querySelector('#farm-auto-buy').focus();
+   status.append(link);
+  }
+ }
  content.querySelector('#farm-feedback').textContent=feedback||'';
  content.querySelector('#farm-plan-slot').replaceWith(cropPlanControl(beds,changed));
  content.querySelector('#farm-auto-buy-slot').replaceWith(...autoBuyToggle(s,p,changed));
@@ -137,17 +222,26 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
   const value=key==='irrigation'?e.target.checked:key==='density'?Number(e.target.value):e.target.value;
   const result=configureCultivation(s,p,{[key]:value});e.target.blur();message(`Updated ${result.updated} beds.${result.skipped?` ${result.skipped} busy or planted beds unchanged.`:''}`);changed();
  };
- for(const [action,label,secondary]of [['prepare','Prepare soil'],['plant','Plant'],['harvest','Harvest'],['amend','Apply compost',true],['collect','Collect residues',true],['clear','Clear crops',true]]){
-  const available=beds.filter(b=>!farmJobError(s,p,b,action)).length;
-  if(!available)continue;
-  const button=document.createElement('button');button.dataset.farmAction=action;button.textContent=`${label} · ${available} bed${available===1?'':'s'}`;button.className=secondary?(action==='clear'?'farm-danger':''):'farm-primary';
-  button.onclick=()=>{
-   if(action==='clear'&&!confirm(`Clear standing crops in ${available} beds? Only recoverable residues will remain.`))return;
-   const result=queueCultivation(s,p,action);
-   message(`${label}: ${result.queued} beds queued.${result.skipped?` ${result.skipped} beds skipped.`:''}${result.errors.size?` ${[...result.errors].join(' ')}`:''}`);changed();
-  };
-  content.querySelector(secondary?'#farm-secondary-actions':'#farm-bulk-actions').append(button);
+ // Eligibility checks scale with both bed and operation counts. Defer
+ // that work until somebody actually opens the optional orders.
+ const manual=content.querySelector('.farm-manual');
+ function showOrders(){
+  if(!manual.open||manual.dataset.ready||!content.contains(manual))return;
+  manual.dataset.ready='yes';
+  for(const [action,label,secondary]of [['prepare','Prepare soil'],['plant','Plant'],['harvest','Harvest'],['amend','Apply compost',true],['collect','Collect residues',true],['clear','Clear crops',true]]){
+   const available=beds.filter(b=>!farmJobError(s,p,b,action)).length;
+   if(!available)continue;
+   const button=document.createElement('button');button.dataset.farmAction=action;button.textContent=`${label} · ${available} bed${available===1?'':'s'}`;if(action==='clear')button.className='farm-danger';
+   button.onclick=()=>{
+    if(action==='clear'&&!confirm(`Clear standing crops in ${available} beds? Only recoverable residues will remain.`))return;
+    const result=queueCultivation(s,p,action);
+    message(`${label} · ${result.queued} beds queued.${result.skipped?` ${result.skipped} beds skipped.`:''}${result.errors.size?` ${[...result.errors].join(' ')}`:''}`);changed();
+   };
+   content.querySelector(secondary?'#farm-secondary-actions':'#farm-bulk-actions').append(button);
+  }
+  if(!content.querySelector('#farm-bulk-actions').children.length)content.querySelector('#farm-bulk-actions').textContent=beds.some(busy)?'Residents are handling queued work.':'No planting or harvest work needed right now.';
  }
- if(!content.querySelector('#farm-bulk-actions').children.length)content.querySelector('#farm-bulk-actions').textContent=beds.some(busy)?'Residents are handling queued work.':'No planting or harvest work needed right now.';
+ manual.ontoggle=showOrders;
+ showOrders();
  content.querySelector('#farm-inspect-bed').onclick=inspect;
 }

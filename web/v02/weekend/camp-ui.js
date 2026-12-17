@@ -388,6 +388,7 @@ export function installCampUI({
     hover,
     click,
     pitching,
+    cancelMove:()=>{if(moving)stopMoving();},
     // Once per rendered frame. Returns true while something is still animating.
     update(now) {
       const s = state();

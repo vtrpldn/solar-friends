@@ -64,6 +64,9 @@ export function mergeColours(parent) {
     geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
     geometry.computeBoundingSphere();
     const material = first.material.clone();
+    // Cloning does not copy shader hooks, and the finish lives in them.
+    material.onBeforeCompile = first.material.onBeforeCompile;
+    material.customProgramCacheKey = first.material.customProgramCacheKey;
     material.color.setRGB(1, 1, 1);
     material.vertexColors = true;
     const merged = new THREE.Mesh(geometry, material);

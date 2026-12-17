@@ -58,6 +58,11 @@ export function recordFootfall(s, before, dt) {
     const length = Math.hypot(r.x - from[0], r.z - from[1]);
     // Nobody walks faster than a cell a second; anything more was a ride or a relocation.
     if (!(length > 0) || length > dt * 1.2 + .05) return;
+    recordStride(f,r,from,length);
+  });
+}
+
+export function recordStride(f,r,from,length){
     let due = (carried.get(r) || 0) + length;
     for (; due >= STRIDE; due -= STRIDE) {
       const t = 1 - (due - STRIDE) / length;
@@ -65,7 +70,6 @@ export function recordFootfall(s, before, dt) {
       if (square >= 0) f.squares[square] = (f.squares[square] || 0) + 1;
     }
     carried.set(r, due);
-  });
 }
 // A damaged record is dropped rather than refusing the whole village.
 export function repairFootfall(s) {

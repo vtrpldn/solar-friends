@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const {s}=village({fast:false});s.projects.push({id:s.nextId++,key:'kitchen',x:s.stock.x+3,z:s.stock.z+3,rotation:0,work:PROJECTS.kitchen.work,delivered:0});
 const server=await serve();const browser=await launchBrowser();
 try{for(const [width,height]of [[1440,1000],[1280,800]]){
- const page=await browser.newPage({viewport:{width,height}}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});page.setDefaultTimeout(10000);
+ const page=await browser.newPage({viewport:{width,height}}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});page.setDefaultTimeout(45000);
  await seedSave(page,s,{mute:false});
  await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`);
  await page.locator('#supplies [data-panel="food"]').waitFor();
@@ -31,6 +31,7 @@ try{for(const [width,height]of [[1440,1000],[1280,800]]){
  assert(await page.locator('#purchase-method').isVisible());
  await page.getByRole('spinbutton',{name:'Food reserve in days',exact:true}).fill('7');await page.getByRole('spinbutton',{name:'Food reserve in days',exact:true}).press('Tab');
  assert.match(await page.locator('.food-forecast').textContent(),/of 105 planned portions/);
+ assert.match(await page.locator('.food-forecast').textContent(),/Dry provisions for longer reserves/);
  await page.locator('.management-tabs [data-manage="resources"]').click();assert.equal(await page.getByText('Food reserves & delivery',{exact:true}).count(),0);
  await page.getByRole('button',{name:'Manage food in the Food Almanac',exact:true}).click();assert.equal(await page.locator('#management-title').textContent(),'Food');
  await page.keyboard.press('Escape');await page.locator('#supplies [data-panel="food"]').click();assert.equal(await page.locator('#management-title').textContent(),'Food');

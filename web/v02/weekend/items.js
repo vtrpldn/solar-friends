@@ -6,10 +6,10 @@ export const ITEMS = {
   'carpentry-tools': {name:'Carpentry tools',price:120,art:'resource-tools',durable:true,description:'Shared hand saw and hammer. Construction and timber work is 25% faster. Buy specialist metal tools in town.'},
   'harvest-basket': {name:'Harvest basket',price:25,art:'produce-crates',durable:true,description:'Shared woven basket. Orchard and banana harvesting is 25% faster. Residents can weave one from split bamboo.',recipe:{input:{bamboo:2},work:45}},
   'cleaning-kit': {name:'Cleaning kit',price:55,art:'resource-sanitation',durable:true,description:'Shared brushes and cleaning equipment. Waste servicing is 25% faster with soap. One soap refill lasts 10 game hours of active cleaning.'},
-  'watering-can': {name:'Watering can', price:45, description:'Portable watering equipment. Bought in town; metal fabrication is not available in the village.'},
-  wheelbarrow: {name:'Wheelbarrow', price:180, description:'Buy in town or assemble at a workshop with planks, fasteners and a wheel-and-axle kit.', recipe:{input:{planks:4,hardware:1,wheel_kit:1},work:75}},
-  bicycle: {name:'Bicycle', price:450, description:'Bought in town. Frames, brakes and drivetrain require specialist manufacturing.'},
-  'produce-crates': {name:'Produce crate', price:25, description:'Buy in town or make at the timber workbench with planks and fasteners.', recipe:{input:{planks:2,hardware:1},work:30}},
+  'watering-can': {name:'Watering can', price:45, durable:true, description:'Carry irrigation water to fields, gardens and orchards 25% faster. A bucket can cover other deliveries.'},
+  wheelbarrow: {name:'Wheelbarrow', price:180, durable:true, description:'Move up to 80 kg or 200 L per trip from a parked car. Assemble at a workshop or buy in town.', recipe:{input:{planks:4,hardware:1,wheel_kit:1},work:75}},
+  bicycle: {name:'Bicycle', price:450, durable:true, description:'One commuter can cycle to work instead of paying the bus fare. Available for towns up to 6 km away.'},
+  'produce-crates': {name:'Produce crate', price:25, durable:true, description:'Carry freshly harvested produce to storage 25% faster. Buy in town or make at the timber workbench.', recipe:{input:{planks:2,hardware:1},work:30}},
 };
 
 export function migrateItemProjects(s) {

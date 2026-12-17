@@ -1,7 +1,9 @@
+import {industryUnits} from "../library/local-industry.js";
 // Existing stock counts remain pieces/packs. Explicit definitions avoid the old
 // silent 2 kg fallback. Except eggs, these remain engineering/game assumptions.
 import {CROPS,seedId} from './crops.js';
 export const MATERIAL_UNITS=Object.freeze({
+ ...industryUnits,
  ...Object.fromEntries(Object.entries(CROPS).flatMap(([id,c])=>[[id,[c.measure[0],1,c.measure[1]]],[seedId(id),[c.start[0].replace(/s$/,''),c.start[1],c.start[1]*.002]]])),
  bucket:['bucket',1,.015],'garden-tools':['tool set',3,.025],'carpentry-tools':['tool set',4,.02],
  'harvest-basket':['basket',1,.04],'cleaning-kit':['cleaning kit',2,.02],'watering-can':['watering can',1,.015],
@@ -31,7 +33,7 @@ export function materialMass(items){return Object.entries(items).reduce((sum,[id
 // Physical read/write boundary. Old saves encode bulk goods as fixed packs;
 // player controls and accounting can use canonical mass without reinterpreting
 // an existing paid manifest. Discrete equipment remains a count, milk is liters.
-const BULK=new Set([...Object.keys(CROPS),'wood','logs','earth','stone','walls','tiles','food','fodder','compost','scraps','honey','coffee']);
+const BULK=new Set(['cement','sifted','clay','aggregate','plaster','fibre','stalks','dust','offcuts','shards','digestate','fuel',...Object.keys(CROPS),'wood','logs','earth','stone','walls','tiles','food','fodder','compost','scraps','honey','coffee']);
 export function physicalUnit(id){const [name,kg]=MATERIAL_UNITS[id];return {unit:BULK.has(id)?'kg':id==='milk'?'L':'units',factor:BULK.has(id)?kg:1,name};}
 export function physicalQuantity(id,stockUnits){const {unit,factor}=physicalUnit(id);return {amount:stockUnits*factor,unit};}
 export function stockQuantity(id,physicalAmount){return Math.max(0,Math.floor((physicalAmount+1e-8)/physicalUnit(id).factor));}

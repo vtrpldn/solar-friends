@@ -66,9 +66,8 @@ function bedding(seed) {
   const random = landRandom(seed ^ 0x5bd1e995);
   return {yaw: random() * Math.PI * 2, dip: .12 + random() * .2};
 }
-// The village paint turns greys into the game's slate; anything paler than
-// these would be repainted as plaster pink.
-const STONE = ['#7f7d79', '#73716d', '#8b8985', '#696764'], CUT_STONE = ['#9d9b97', '#959390'];
+// Cool slate sets outcrops apart from the red earth. Fresh cuts are paler.
+const STONE = ['#778183', '#6b7579', '#858e8b', '#606c70'], CUT_STONE = ['#a2aaa5', '#939e9c'];
 function placeRock(g, shared, bed, {x, z, size, slab = false, ground, sink = .3, tones = STONE, seed}) {
   const random = seed === undefined ? shared : landRandom(seed);
   const tone = tones[Math.floor(random() * tones.length)];
@@ -416,6 +415,9 @@ export const stumpModel = (s, p, species) => createStump(species, cellSeed(s.lan
 
 const GROUND_PLANTS = {
   'mata-atlantica': ['forest-fern-patch-1', 'forest-fern-patch-2', 'bromeliad-patch-1', 'bromeliad-patch-2'],
+  amazonia: ['fern','bromeliad','campo'],
+  pantanal: ['campo','bunchgrass-patch-1','bunchgrass'],
+  pampa: ['bunchgrass','bunchgrass-patch-2','campo'],
   cerrado: ['bunchgrass', 'bunchgrass-patch-1', 'bunchgrass-patch-2', 'campo'],
   caatinga: ['macambira', 'macambira-patch-1', 'bunchgrass-patch-2', 'mandacaru'],
 };

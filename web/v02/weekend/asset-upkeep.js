@@ -1,3 +1,4 @@
+import {practise} from './resident-decisions.js';
 import { brl } from "./money.js";
 import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze} from './animal-care.js';
 import {projectMaterials} from './project-materials.js';
@@ -62,11 +63,14 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
  for(const p of tendedProjects(s,defs)){const d=defs[p.key];if(p.removal||p.work<d.work)continue;
   // Loose natural resources and plain structures need no upkeep at all.
   if(!upkeepKind(d.kind)&&!p.solarUpgrade&&!(projectMaterials(p,defs)?.batteries>0))continue;
-  const interval=INTERVALS[d.kind];
+  const shell=p.localDesign&&d.kind==='home'?p.billOfMaterials:null;
+  const exposure=shell&&(shell.thatch||shell.adobe_bricks||shell.lattice||shell.rammed);
+  const weathering=exposure&&s.rain?(shell.plaster?1.15:2):1;
+  const interval=INTERVALS[d.kind]/weathering;
   if(REPLACEMENT_YEARS[d.kind]){
    p.assetAgeDays=(p.assetAgeDays||0)+dt/GAME_DAY;
    if(u.automatic&&p.assetAgeDays>=REPLACEMENT_YEARS[d.kind]*365&&!u.jobs.some(j=>j.target===p.id&&!j.done)){
-    const bill=projectMaterials(p,defs),parts=d.kind==='solar_farm'?{panels:bill.panels||1,electrical:1}:['well','water-pump'].includes(d.kind)?{pumps:1,plumbing:1}:Object.fromEntries(['tiles','roofing','wood','hardware'].filter(id=>bill[id]).map(id=>[id,id==='wood'?Math.ceil(bill[id]*.25):bill[id]]));
+    const bill=projectMaterials(p,defs),parts=d.kind==='solar_farm'?{panels:bill.panels||1,electrical:1}:['well','water-pump'].includes(d.kind)?{pumps:1,plumbing:1}:Object.fromEntries(['tiles','roofing','wood','hardware','thatch','seasoned','beams','plaster'].filter(id=>bill[id]).map(id=>[id,id==='wood'?Math.ceil(bill[id]*.25):bill[id]]));
     u.jobs.push({target:p.id,replacementParts:parts,work:0,partsPaid:false,done:false});
    }
   }
@@ -150,7 +154,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  if(!target){job.status="No accessible service position";r.action="idle";return false;}
  if(!go(s,r,target))return true;
  if(care&&!job.waterPaid){if(!useWater(s,p.id,care.water,false)){job.status='Waiting for animal drinking water';return true;}job.waterPaid=true;}
- job.status=care?'Feeding and caring for animals':job.soil?'Spreading compost over the planting area':job.replacementParts?'Replacing worn equipment or roof materials':job.battery?'Replacing the battery':'Resident servicing equipment';job.work+=dt;r.work+=dt;r.energy=Math.max(0,r.energy-dt*.12);
+ job.status=care?'Feeding and caring for animals':job.soil?'Spreading compost over the planting area':job.replacementParts?'Replacing worn equipment or roof materials':job.battery?'Replacing the battery':'Resident servicing equipment';job.work+=dt*practise(s,r,care?'animals':job.soil?'farming':'utilities',dt);r.work+=dt;r.energy=Math.max(0,r.energy-dt*.12);
  if(job.work>=(care?.work||(job.replacementParts?1800:job.soil?60:job.battery?360:240))){
   if(care){
    const a=ensureAnimalCare(s,p,job.care);
@@ -190,5 +194,5 @@ function validCareJobs(s,jobs){
 export function validUpkeep(s){if(!s.projects.every(p=>(p.assetAgeDays===undefined||(Number.isFinite(p.assetAgeDays)&&p.assetAgeDays>=0))&&(p.batteryAgeDays===undefined||(Number.isFinite(p.batteryAgeDays)&&p.batteryAgeDays>=0))&&(p.animalHealth===undefined||(Number.isFinite(p.animalHealth)&&p.animalHealth>=0&&p.animalHealth<=100))&&(p.careUntil===undefined||(Number.isFinite(p.careUntil)&&p.careUntil>=0))&&(p.condition===undefined||(Number.isFinite(p.condition)&&p.condition>=0&&p.condition<=100))))return false;
  const u=s.upkeep;if(u===undefined)return true;
  if(!Array.isArray(u?.jobs)||u.jobs.length>514||!validCareJobs(s,u.jobs))return false;
- return u?.version===1&&[u.restockBudget,u.restockSpent].every(n=>n===undefined||(Number.isFinite(n)&&n>=0&&n<=100000))&&typeof u.automatic==='boolean'&&Number.isFinite(u.dailyBudget)&&u.dailyBudget>=0&&u.dailyBudget<=100000&&Number.isFinite(u.used)&&u.used>=0&&Number.isInteger(u.day)&&Array.isArray(u.vehicles)&&u.vehicles.length===2&&u.vehicles.every(v=>Number.isFinite(v.condition)&&v.condition>=0&&v.condition<=100&&Number.isFinite(v.km)&&v.km>=0)&&Array.isArray(u.jobs)&&u.jobs.length<=514&&u.jobs.every(j=>Number.isFinite(j.work)&&j.work>=0&&j.work<=(j.replacementParts?1801:361)&&(j.replacementParts===undefined||(j.replacementParts&&Object.entries(j.replacementParts).every(([id,n])=>['panels','electrical','pumps','plumbing','tiles','roofing','wood','hardware'].includes(id)&&Number.isInteger(n)&&n>0&&n<=100000)))&&typeof j.partsPaid==='boolean'&&typeof j.done==='boolean'&&(j.battery===undefined||typeof j.battery==='boolean')&&(j.soil===undefined||(j.soil===true&&Number.isInteger(j.compost)&&j.compost>0&&j.compost<=16))&&(!j.care||!!ANIMAL_CARE[j.care])&&(j.vehicle===undefined?s.projects.some(p=>p.id===j.target):[0,1].includes(j.vehicle)))&&s.projects.every(p=>p.condition===undefined||(Number.isFinite(p.condition)&&p.condition>=0&&p.condition<=100));
+ return u?.version===1&&[u.restockBudget,u.restockSpent].every(n=>n===undefined||(Number.isFinite(n)&&n>=0&&n<=100000))&&typeof u.automatic==='boolean'&&Number.isFinite(u.dailyBudget)&&u.dailyBudget>=0&&u.dailyBudget<=100000&&Number.isFinite(u.used)&&u.used>=0&&Number.isInteger(u.day)&&Array.isArray(u.vehicles)&&u.vehicles.length===2&&u.vehicles.every(v=>Number.isFinite(v.condition)&&v.condition>=0&&v.condition<=100&&Number.isFinite(v.km)&&v.km>=0)&&Array.isArray(u.jobs)&&u.jobs.length<=514&&u.jobs.every(j=>Number.isFinite(j.work)&&j.work>=0&&j.work<=(j.replacementParts?1801:361)&&(j.replacementParts===undefined||(j.replacementParts&&Object.entries(j.replacementParts).every(([id,n])=>['panels','electrical','pumps','plumbing','tiles','roofing','wood','hardware','thatch','seasoned','beams','plaster'].includes(id)&&Number.isInteger(n)&&n>0&&n<=100000)))&&typeof j.partsPaid==='boolean'&&typeof j.done==='boolean'&&(j.battery===undefined||typeof j.battery==='boolean')&&(j.soil===undefined||(j.soil===true&&Number.isInteger(j.compost)&&j.compost>0&&j.compost<=16))&&(!j.care||!!ANIMAL_CARE[j.care])&&(j.vehicle===undefined?s.projects.some(p=>p.id===j.target):[0,1].includes(j.vehicle)))&&s.projects.every(p=>p.condition===undefined||(Number.isFinite(p.condition)&&p.condition>=0&&p.condition<=100));
 }

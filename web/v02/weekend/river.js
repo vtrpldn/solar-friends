@@ -57,7 +57,7 @@ export function createRiver(seed=0){
  }
  const biome=settingsFor(seed).biome;
  const reedColors=biome==='caatinga'?['#8e9059','#aaa16b']:['#627d4e','#829653'];
- const clusters=biome==='caatinga'?22:38;
+ const clusters=({caatinga:22,pantanal:78,amazonia:54,pampa:30})[biome]??38;
  for(let i=0;i<clusters;i++){
   const z=-MAP_HALF+5+random()*(MAP_HALF*2-10),side=random()<.5?-1:1;
   const x=center(z)+side*(width(z)+.65+random()*.35);

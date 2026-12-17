@@ -1,4 +1,4 @@
-import {withdraw} from './stores.js';
+import {withdraw,putAway,locateShelves} from './stores.js';
 import {recordMaterial} from './material-ledger.js';
 import {materialMass} from './material-measures.js';
 import {activeTrips} from "./trip-state.js";
@@ -16,24 +16,56 @@ export function ensureFoodStorage(s){
  for(const id of FOOD_IDS)if(s.materials[id]===undefined)s.materials[id]=0;
  if(!s.foodStorage)s.foodStorage={version:1,lots:Object.fromEntries(FOOD_IDS.map(id=>[id,freshLots(s,id,s.materials[id]||0)])),spoiled:{}};
  for(const id of FOOD_IDS)s.foodStorage.lots[id]??=freshLots(s,id,s.materials[id]||0);
+ if(s.mode!=='sandbox')locateShelves(s,s.foodStorage);
  return s.foodStorage;
 }
 function merge(lots){
  const result=[];for(const lot of lots.sort((a,b)=>a.expires-b.expires)){
   // Hour-sized buckets retain the earliest expiry, never making old food fresh.
-  const last=result.at(-1);if(last&&!!last.preserved===!!lot.preserved&&!!last.chilled===!!lot.chilled&&lot.expires-last.expires<day/24)last.n+=lot.n;else result.push({...lot});
+  const last=result.at(-1);if(last&&last.site===lot.site&&!!last.preserved===!!lot.preserved&&!!last.chilled===!!lot.chilled&&lot.expires-last.expires<day/24)last.n+=lot.n;else result.push({...lot});
  }return result;
 }
 export function foodChange(s,id,n,lots,reason='transfer',request){
- if(n<0)withdraw(s,id,-n,request);
+ const perishable=FOOD_DAYS[id]&&s.mode!=='sandbox';
+ if(n<0&&!perishable)withdraw(s,id,-n,request);
  recordMaterial(s,id,n,reason);
  if(id==='wood'){s.wood+=n;return [];}
  if(!FOOD_DAYS[id]||s.mode==='sandbox'){s.materials[id]+=n;refreshSandboxFood(s);return [];}
  const f=ensureFoodStorage(s),taken=[];
- if(n<0){let left=-n;for(const lot of f.lots[id]){const q=Math.min(left,lot.n);if(q>0){taken.push({...lot,n:q});lot.n-=q;left-=q;}}
-  f.lots[id]=f.lots[id].filter(l=>l.n>1e-8);
+ if(n<0){
+  // A resident at a particular shelf takes that shelf's oldest stock. For
+  // village-wide spending, follow expiry and debit the shelf of each batch.
+  const preferred=request?.preferred;
+  const batches=f.lots[id];
+  const order=preferred===undefined?batches:[...batches].sort((a,b)=>
+    Number((b.site||0)===preferred)-Number((a.site||0)===preferred));
+  let left=-n;
+  for(const lot of order){
+   if(left<=0)break;
+   // Market packing has already discounted lots too old for the journey.
+   if(request?.expiresAfter!==undefined && lot.expires<=request.expiresAfter)continue;
+   const q=Math.min(left,lot.n);
+   withdraw(s,id,q,{preferred:lot.site||0,stops:request?.stops});
+   const moved={...lot,n:q};delete moved.site;delete moved.chilled;
+   taken.push(moved);lot.n-=q;left-=q;
+  }
+  f.lots[id]=batches.filter(l=>l.n>1e-8);
  }else f.lots[id]=merge([...f.lots[id],...(lots||freshLots(s,id,n))]);
  s.materials[id]+=n;return taken;
+}
+// Put the physical units and their exact expiry dates on the same shelf.
+// If that shelf filled up during the walk, the excess stays at receiving.
+export function deliverToStore(s,site,defs,id,n,lots,reason){
+ const fresh=FOOD_DAYS[id]&&s.mode!=='sandbox';
+ if(fresh)ensureFoodStorage(s);
+ const placed=putAway(site,defs,id,n,true);
+ if(fresh&&placed){
+  const rest=lots?.map(lot=>({...lot}))||freshLots(s,id,n);
+  const stored=takeFoodLots(rest,placed);
+  for(const lot of stored)lot.site=site.id;
+  lots=stored.concat(rest);
+ }
+ foodChange(s,id,n,lots,reason);
 }
 export function addOrganicWaste(s,kg){
  const f=ensureFoodStorage(s);const total=(f.wasteRemainderKg||0)+kg,whole=Math.floor(total+1e-9);
@@ -52,11 +84,12 @@ export function foodStorageStep(s,recipes,materials={}){
  const f=ensureFoodStorage(s);
  for(const id of FOOD_IDS){
   if(!f.lots[id].length)continue;
-  const {good,lost}=expire(s,id,f.lots[id]);
+  const batches=f.lots[id];
+  const {good,lost}=expire(s,id,batches);
   if(!lost)continue;
   f.lots[id]=good;
   recordMaterial(s,id,-lost,'spoilage');
-  withdraw(s,id,lost);
+  for(const lot of batches)if(lot.expires<=s.time)withdraw(s,id,lot.n,{preferred:lot.site||0});
   s.materials[id]-=lost;
  }
  // Perishables keep ageing while walking between two buildings.
@@ -98,7 +131,7 @@ export function validFoodStorage(s,recipes={},materials={}){
  const f=s.foodStorage;if(f===undefined)return true;
  if(f?.wasteRemainderKg!==undefined&&(!Number.isFinite(f.wasteRemainderKg)||f.wasteRemainderKg<0||f.wasteRemainderKg>=1))return false;
  if(!f||f.version!==1||!f.lots||!f.spoiled)return false;
- const valid=lots=>Array.isArray(lots)&&lots.length<=100000&&lots.every(l=>l&&Number.isFinite(l.n)&&l.n>0&&Number.isFinite(l.expires)&&l.expires>=0&&(l.preserved===undefined||typeof l.preserved==='boolean')&&(l.chilled===undefined||typeof l.chilled==='boolean'));
+ const valid=lots=>Array.isArray(lots)&&lots.length<=100000&&lots.every(l=>l&&Number.isFinite(l.n)&&l.n>0&&Number.isFinite(l.expires)&&l.expires>=0&&(l.preserved===undefined||typeof l.preserved==='boolean')&&(l.chilled===undefined||typeof l.chilled==='boolean')&&(l.site===undefined||Number.isSafeInteger(l.site)&&l.site>0));
  if(Object.keys(f.lots).some(id=>!FOOD_DAYS[id])||Object.entries(f.spoiled).some(([id,n])=>!FOOD_DAYS[id]||!Number.isFinite(n)||n<0))return false;
  for(const id of FOOD_IDS)if(!valid(f.lots[id])||Math.abs(f.lots[id].reduce((n,l)=>n+l.n,0)-(s.materials[id]||0))>1e-6)return false;
  for(const r of s.people||[]){
@@ -114,7 +147,7 @@ export function validFoodStorage(s,recipes={},materials={}){
    if(op[field])for(const [id,lots]of Object.entries(op[field]))if(lots.reduce((n,l)=>n+l.n,0)>(expected[id]||0)+1e-6)return false;
   }
  }
- return [...activeTrips(s),s.delivery].filter(Boolean).every(t=>!t.foodLots||(valid(t.foodLots)&&(!materials[t.material]||t.foodLots.reduce((n,l)=>n+l.n,0)<=materials[t.material].quantity+1e-6)));
+ return [...activeTrips(s),s.delivery].filter(Boolean).every(t=>!t.foodLots||(valid(t.foodLots)&&(!materials[t.material]||t.foodLots.reduce((n,l)=>n+l.n,0)<=(t.quantity??materials[t.material].quantity)+1e-6)));
 }
 export function foodStorageText(s){
  if(s.mode==='sandbox')return 'Food spoilage is disabled in sandbox.';
@@ -155,7 +188,7 @@ export function foodReserve(s){
  return countPortions(quantities);
 }
 const servings=Object.entries(FOOD_SERVINGS);
-function countPortions(items){
+export function countPortions(items){
  let portions=0;
  for(const [id,size] of servings)portions+=Math.floor((items[id]||0)/size);
  return portions;

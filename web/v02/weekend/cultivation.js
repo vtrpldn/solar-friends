@@ -21,7 +21,7 @@ export const harvestExpired=(b,time)=>b.stage==='harvestable'&&harvestFactor(b,t
 export const harvestYield=(b,time)=>Math.floor(edibleYield(b,time));
 function edibleYield(b,time){
  const health=b.stage==='failed'?0:Math.min(b.elapsed?Math.max(0,1-b.stress/b.elapsed):1,1-(b.droughtDamage||0));
- return b.w*b.d*CROPS[b.crop].yieldKg*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)*health*harvestFactor(b,time);
+ return b.w*b.d*CROPS[b.crop].yieldKg*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)*health*harvestFactor(b,time)*(1+(b.pollination||0))*(b.browsed?.92:1);
 }
 // Per-site switch for seed and compost orders. Unset follows the village Auto-buy setting.
 export const farmAutoBuy=(s,p)=>p?.autoBuyInputs??s.autoBuy!==false;
@@ -97,6 +97,7 @@ export function finishFarmJob(s,p,op){
  case 'plant':
   if(b.legumeCredit&&!crop.legume)b.fertility=Math.min(1,b.fertility+b.legumeCredit);
   delete b.legumeCredit;
+  delete b.browsed;delete b.pollination;
   Object.assign(b,{stage:s.mode==='sandbox'?'harvestable':'growing',growth:s.mode==='sandbox'?1:0,stress:0,elapsed:0,drySeconds:0,droughtDamage:0,plantedAt:s.time});
   {const seeds=materialMass(op.input),grown=s.mode==='sandbox'?potentialBiomass(b):0;b.sownSeedKg+=seeds;b.grownBiomassKg+=grown;b.standingBiomassKg=seeds+grown;}
   if(s.mode==='sandbox')b.ripeAt=s.time;else delete b.ripeAt;
@@ -106,6 +107,7 @@ export function finishFarmJob(s,p,op){
  case 'clear':case 'harvest':{
   const health=Math.min(b.elapsed?Math.max(0,1-b.stress/b.elapsed):1,1-(b.droughtDamage||0));
   const edible=op.farm.action==='harvest'?edibleYield(b,s.time):0;
+  if(b.browsed&&s.nature)s.nature.lost+=edible*.08/.92;
   const carry=p.harvestRemainder??={};
   const combined=edible+(carry[b.crop]||0);
   const kg=Math.floor(combined);
@@ -123,6 +125,10 @@ export function finishFarmJob(s,p,op){
  }
  }
  b.cover=Math.min(1,b.residueKg/(area*.5));
+ // Only separated plant material can become construction fibre.
+ if(s.industry?.separate&&output.scraps){
+   output.stalks=output.scraps;delete output.scraps;
+ }
  op.harvestOutput=output;
 }
 export function cultivationStep(s,dt,useWater,defs){
@@ -143,7 +149,7 @@ export function cultivationStep(s,dt,useWater,defs){
     if(s.mode==='sandbox')continue;
     const growing=b.stage==='growing',standing=growing||b.stage==='harvestable',crop=CROPS[b.crop],capacity=area*16;
     // Hot air dries soil faster: about 5% more water per degree above 22 °C.
-    const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days;
+    const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days*(p.billOfMaterials?.ollas ? .8 : 1);
     const rain=p.key!=='greenhouse'?area*rainRate*24*days:0;
     const refill=Math.max(0,demand-rain)+area*2*days;
     const irrigate=standing&&!harvestExpired(b,s.time)&&b.irrigation&&s.infrastructure?.nodes[p.id]?.enabled!==false&&b.moisture<.75&&rain<demand&&useWater(s,p.id,refill,true)?refill:0;
@@ -158,7 +164,9 @@ export function cultivationStep(s,dt,useWater,defs){
     if(!growing)continue;
     const before=b.growth;
     b.growth=Math.min(1,b.growth+days/crop.days*condition*bedSeason(p,crop,season));
-    const biomass=(b.growth-before)*potentialBiomass(b);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
+    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*(s.nature?.pollen||0):0;
+    if(extra)b.pollination=Math.min(.12,(b.pollination||0)+extra);
+    const biomass=(b.growth-before)*potentialBiomass(b)+extra*(potentialBiomass(b)-area*crop.residue);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
     if(b.growth>=1){b.stage='harvestable';b.ripeAt=s.time;}
    }
   }
@@ -174,6 +182,7 @@ export function validCultivation(s){
   if(!CULTIVATION_KEYS.includes(p.key)||f.version!==1||!Array.isArray(f.beds)||f.beds.length!==layout.length)return false;
   for(const [i,b]of f.beds.entries()){
    if(!validCropStress(b))return false;
+   if(b.browsed!==undefined&&typeof b.browsed!=='boolean'||b.pollination!==undefined&&(!Number.isFinite(b.pollination)||b.pollination<0||b.pollination>.12))return false;
    if(b.id!==i||['x','z','w','d'].some(k=>b[k]!==layout[i][k])||!cropId(b.crop)||![.5,1,1.5].includes(b.density)||typeof b.irrigation!=='boolean'||!['leave','collect'].includes(b.residues))return false;
    if(b.rotation!==undefined&&b.rotation!=='rest'&&!cropId(b.rotation))return false;
    if(b.legumeCredit!==undefined&&(!Number.isFinite(b.legumeCredit)||b.legumeCredit<=0||b.legumeCredit>LEGUME_CREDIT||!['harvested','prepared','planted'].includes(b.stage)))return false;
@@ -192,7 +201,7 @@ export function validCultivation(s){
   if(o.waitingSeeds!==undefined&&(o.waitingSeeds!==true||o.done||!['plant','amend'].includes(o.farm.action)||o.phase!=='pickup'||o.work!==0))return false;
   if(!o.input||Object.entries(o.input).some(([id,n])=>!['compost',...SEED_IDS].includes(id)||!Number.isInteger(n)||n<0||n>100))return false;
   // A small bed can complete a kilo with the fractional harvest from other beds.
-  if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'?1000000:Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg))))return false;
+  if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps','stalks'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'||id==='stalks'?1000000:Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg))))return false;
  }
  return true;
 }

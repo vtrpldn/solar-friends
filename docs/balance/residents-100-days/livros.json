@@ -1,0 +1,83 @@
+{
+  "ticks": 320000,
+  "completed": 831,
+  "meanOperationTicks": 681,
+  "parallelHauls": 3378,
+  "residents": [
+    {
+      "id": "iara",
+      "emptyTicks": 115794,
+      "interruptions": 498,
+      "resumed": 231,
+      "abandoned": 267,
+      "distance": 81558,
+      "emptyDistance": 74565,
+      "workingPct": 10.72,
+      "idlePct": 0.82,
+      "socialPct": 3.63,
+      "exhaustedPct": 2.57,
+      "unmetPct": 3.19,
+      "meanFunAndSocial": 85.72
+    },
+    {
+      "id": "bento",
+      "emptyTicks": 98390,
+      "interruptions": 342,
+      "resumed": 158,
+      "abandoned": 184,
+      "distance": 68689,
+      "emptyDistance": 64902,
+      "workingPct": 5.99,
+      "idlePct": 0.65,
+      "socialPct": 1.45,
+      "exhaustedPct": 2.53,
+      "unmetPct": 2.71,
+      "meanFunAndSocial": 83.27
+    },
+    {
+      "id": "luz",
+      "emptyTicks": 113985,
+      "interruptions": 501,
+      "resumed": 273,
+      "abandoned": 228,
+      "distance": 82890,
+      "emptyDistance": 77583,
+      "workingPct": 8.56,
+      "idlePct": 0.8,
+      "socialPct": 5.52,
+      "exhaustedPct": 2.52,
+      "unmetPct": 3.56,
+      "meanFunAndSocial": 84.4
+    },
+    {
+      "id": "caua",
+      "emptyTicks": 96728,
+      "interruptions": 292,
+      "resumed": 134,
+      "abandoned": 158,
+      "distance": 70484,
+      "emptyDistance": 67618,
+      "workingPct": 4.36,
+      "idlePct": 0.61,
+      "socialPct": 1.81,
+      "exhaustedPct": 2.41,
+      "unmetPct": 3.36,
+      "meanFunAndSocial": 84.97
+    },
+    {
+      "id": "nina",
+      "emptyTicks": 105327,
+      "interruptions": 528,
+      "resumed": 294,
+      "abandoned": 234,
+      "distance": 81537,
+      "emptyDistance": 75795,
+      "workingPct": 9.45,
+      "idlePct": 0.72,
+      "socialPct": 2.85,
+      "exhaustedPct": 2.24,
+      "unmetPct": 2.54,
+      "meanFunAndSocial": 84.82
+    }
+  ]
+}

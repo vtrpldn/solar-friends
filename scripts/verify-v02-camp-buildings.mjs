@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {village, advance, advanceUntil, DAY} from './fixtures.mjs';
 import {PROJECTS, PROCESSES, save, restoreWithReason} from '../web/v02/weekend/simulation.js';
 import {inBuildCategory, isBuildOption} from '../web/v02/weekend/build-categories.js';
-import {ensureFoodStorage} from '../web/v02/weekend/food-storage.js';
-import {FOOD_SAFE} from '../web/v02/weekend/camp-buildings.js';
+import {ensureFoodStorage,deliverToStore} from '../web/v02/weekend/food-storage.js';
+import {FOOD_SAFE,shadeStoredFood} from '../web/v02/weekend/camp-buildings.js';
 
 // Catalogue: all three are offered at camp, with the fire circle and wash station.
 for (const key of ['table-canopy', 'camp-kitchen', 'food-safe', 'fire-circle', 'wash-station']) {
@@ -18,10 +18,14 @@ const roundTrip = s => { const r = restoreWithReason(save(s)); assert(r.state, `
 
 // Camp kitchen: crops nobody could eat become meals, on firewood, without a kitchen.
 {
-  const {s, sites: [kitchen]} = village({zero: true, food: {corn: 8, food: 30}, wood: 10, time: 600, emergencyFood: false, buildings: ['camp-kitchen']});
+  const {s, sites: [kitchen]} = village({zero: true, food: {corn: 8, food: 30}, wood: 10, materials: {logs: 2}, time: 600, emergencyFood: false, buildings: ['camp-kitchen']});
   advanceUntil(s, () => s.materials.meals >= 4, {seconds: DAY, message: 'residents cook corn on the camp stove'});
   assert(s.materials.corn <= 4, 'the corn went into the pot');
-  assert(s.wood < 10, 'cooking burned firewood');
+  // Gatherers can deliver fresh logs before the meal reaches the shelf.
+  assert(s.operations.some(o=>o.done && o.recipe==='camp_cook_corn' && o.input.logs===1));
+  assert(s.materialLedger.entries.some(e=>e.id==='logs' && e.reason==='production input' && e.quantity===-1),
+    'cooking burned raw firewood');
+  assert.equal(s.wood, 10, 'camp stoves leave construction timber alone');
   advanceUntil(s, () => s.people.some(r => r.needTask?.kind === 'hunger'), {seconds: DAY, message: 'someone gets hungry'});
   const eater = s.people.find(r => r.needTask?.kind === 'hunger');
   assert.equal(eater.needTask.label, 'Eating by the camp kitchen');
@@ -31,22 +35,24 @@ const roundTrip = s => { const r = restoreWithReason(save(s)); assert(r.state, `
 
 // Food safe: the same food lasts longer, by the authored rate, and only up to its volume.
 {
-  const expiry = buildings => {
-    const {s} = village({zero: true, food: {food: 10}, emergencyFood: false, buildings});
-    for (const r of s.people) r.needs.hunger = 100;
-    const before = ensureFoodStorage(s).lots.food[0].expires;
-    advance(s, {seconds: 200});
-    return {s, gained: ensureFoodStorage(s).lots.food[0].expires - before};
-  };
-  const plain = expiry([]), safe = expiry(['food-safe']);
-  assert.equal(plain.gained, 0, 'without a safe food ages in real time');
-  assert(Math.abs(safe.gained - 200 * (1 - FOOD_SAFE.agingRate)) < 1, `a safe slows ageing (gained ${safe.gained})`);
-  const {s: crowded} = village({zero: true, food: {food: 4000}, emergencyFood: false, buildings: ['food-safe']});
-  const lot = ensureFoodStorage(crowded).lots.food[0], start = lot.expires;
-  advance(crowded, {seconds: 100});
-  const gain = ensureFoodStorage(crowded).lots.food[0].expires - start;
-  assert(gain > 0 && gain < 100 * (1 - FOOD_SAFE.agingRate) / 2, `a safe holds 60 litres, not the whole store (gained ${gain})`);
-  roundTrip(safe.s);
+  const {s,sites:[safe]}=village({zero:true,food:{milk:10},emergencyFood:false,buildings:['food-safe']});
+  const expiry=ensureFoodStorage(s).lots.milk[0].expires;
+  advanceUntil(s,()=>s.people.some(r=>r.stockRun?.picked&&r.stockRun.id==='milk'),{seconds:200});
+  const job=s.people.find(r=>r.stockRun?.picked).stockRun;
+  assert.equal(job.lots[0].expires,expiry,'the safe does not cool food waiting at receiving or on the way');
+  advanceUntil(s,()=>safe.stores?.milk===10,{seconds:150});
+  const lot=ensureFoodStorage(s).lots.milk[0];
+  assert.equal(lot.site,safe.id);
+  const before=lot.expires;
+  shadeStoredFood(s,100);
+  assert(Math.abs(lot.expires-before-100*(1-FOOD_SAFE.agingRate))<1e-6,'delivered milk ages at the safe rate');
+  roundTrip(s);
+  // Thirty kilograms of greens need 120 litres. Only half will fit.
+  const {s:crowded,sites:[larder]}=village({zero:true,buildings:['food-safe']});
+  deliverToStore(crowded,larder,PROJECTS,'greens',30);
+  const batch=crowded.foodStorage.lots.greens[0],start=batch.expires;
+  shadeStoredFood(crowded,100);
+  assert(Math.abs(batch.expires-start-50*(1-FOOD_SAFE.agingRate))<1e-6,'the volume of the safe limits the benefit');
 }
 
 // Table canopy: in rain, free residents go and sit or read under it.

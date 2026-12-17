@@ -16,15 +16,19 @@ export const CLOUD_GLSL = `
   }
   float cloudLight(vec2 p) {
     p += cloudOffset;
-    float cover = cloudNoise(p * .011) * .62 + cloudNoise(p * .029 + 11.0) * .28 + cloudNoise(p * .08) * .10;
-    return 1.0 - cloudStrength * smoothstep(.50, .61, cover);
+    float cover = cloudNoise(p * .011) * .72 + cloudNoise(p * .029 + 11.0) * .28;
+    return 1.0 - cloudStrength * smoothstep(.44, .70, cover);
   }`;
 export function useVillageClouds(shader) {
   shader.uniforms.cloudOffset = villageClouds.offset;
   shader.uniforms.cloudStrength = villageClouds.strength;
 }
 
+// Field meshes can already carry this hook before their parent is painted.
+const matteMaterials = new WeakSet();
 export function applyMatteFinish(material) {
+  if (matteMaterials.has(material)) return;
+  matteMaterials.add(material);
   material.roughness = Math.max(.92, material.roughness);
   const compile = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
@@ -43,39 +47,13 @@ export function applyMatteFinish(material) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 paintWorld;
-        ${CLOUD_GLSL}
-        float paintHash(vec3 p) {
-          p = fract(p * 0.3183099 + vec3(.11, .29, .41));
-          p *= 17.0;
-          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-        }
-        float paintNoise(vec3 p) {
-          vec3 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(mix(paintHash(i), paintHash(i + vec3(1,0,0)), f.x),
-                mix(paintHash(i + vec3(0,1,0)), paintHash(i + vec3(1,1,0)), f.x), f.y),
-            mix(mix(paintHash(i + vec3(0,0,1)), paintHash(i + vec3(1,0,1)), f.x),
-                mix(paintHash(i + vec3(0,1,1)), paintHash(i + vec3(1,1,1)), f.x), f.y), f.z);
-        }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float wash = smoothstep(.22, .78, paintNoise(paintWorld * .65));
-        float tooth = paintNoise(paintWorld * 3.0) - .5;
-        tooth *= 1.0 - smoothstep(.10, .40, length(fwidth(paintWorld)));
-        diffuseColor.rgb *= mix(vec3(.84,.77,.77), vec3(1.13,1.13,1.18), wash) + tooth * .07;`)
+        ${CLOUD_GLSL}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        // Let the planes of the model carry the light. Direct sunlight
+        // fades under cloud, while the skylight continues to fill the shade.
         reflectedLight.directDiffuse *= cloudLight(paintWorld.xz);
-        // Use broad, soft bands in diffuse light while retaining light colour.
-        float lit = dot(reflectedLight.directDiffuse, vec3(.2126,.7152,.0722));
-        float base = max(dot(diffuseColor.rgb, vec3(.2126,.7152,.0722)), .015);
-        float level = lit / base;
-        float bands = .20 * smoothstep(.07,.19,level)
-                    + .28 * smoothstep(.27,.42,level)
-                    + .40 * smoothstep(.54,.76,level)
-                    + max(0.0, level - .88);
-        reflectedLight.directDiffuse *= mix(1.0, bands / max(level, .001), .53);
         reflectedLight.directSpecular *= .22;
-        reflectedLight.indirectSpecular *= .45;`);
+        reflectedLight.indirectSpecular *= .35;`);
   };
 }
 
@@ -85,25 +63,19 @@ export function paintVillageModel(model) {
     if (!source?.isMeshStandardMaterial || source.transparent || source.userData.windowPane ||
         source.emissive.getHex() !== 0) return;
     if (!paintedColors.has(source)) {
-      const color = source.color.clone().convertLinearToSRGB();
-      const {h, s, l} = color.getHSL({});
-      if (!source.userData.preserveColor && l >= .1) {
-        if (s < .28 && l > .62) color.lerp(new THREE.Color().setRGB(.91, .62, .60), .8);
-        else if (s < .18) color.setHSL(.59, .19, l);
-        else if (h >= .17 && h < .46) {
-          const light = THREE.MathUtils.smoothstep(l, .17, .65);
-          color.setHSL(THREE.MathUtils.lerp(.40, .22, light), Math.max(s, .52), l);
-        } else if (h < .045 || h > .93) color.setHSL(.035, .6, l);
-        else if (h < .13) color.setHSL(.07, Math.min(.8, s * 1.2), l);
-      }
       const material = mesh.userData.ownedMaterial ? source : source.clone();
-      material.color.copy(color.convertSRGBToLinear());
+      // Preserve the authored hue, especially pale bark, silvery leaves and
+      // teal joinery. Compress only the most saturated pigments. White is
+      // also the multiplier for vertex-painted fields and instanced crops.
+      const {h, s, l} = source.color.getHSL({}, THREE.SRGBColorSpace);
+      if (!source.userData.preserveColor && s > .42) material.color.setHSL(h, .42 + (s - .42) * .45, l, THREE.SRGBColorSpace);
       applyMatteFinish(material);
       paintedColors.set(source, material);
       paintedColors.set(material, material);
     }
     mesh.material = paintedColors.get(source);
   });
+  return model;
 }
 
 // Stable storage keys are independent of the order in the settings menu.
@@ -136,7 +108,7 @@ export function createPaintedView(renderer) {
     uniforms: {
       village: {value: target.texture}, pixel: {value: new THREE.Vector2()},
       edition: {value: 0}, studies: {value: false}, glow: {value: 0}, gouache: {value: false}, brush: {value: 1},
-      villageDepth: {value: target.depthTexture}, depthRange: {value: 1},
+      villageDepth: {value: target.depthTexture}, depthRange: {value: 1}, perspectiveNear: {value: 0},
       focusDepth: {value: 0}, viewHeight: {value: 1},
       contactRadius: {value: 1}, shadowTint: {value: new THREE.Color()},
     },
@@ -150,11 +122,19 @@ export function createPaintedView(renderer) {
       uniform sampler2D village, villageDepth;
       uniform vec2 pixel;
       uniform float glow, brush, depthRange, contactRadius, focusDepth, viewHeight;
+      uniform float perspectiveNear;
       uniform bool gouache;
       uniform int edition;
       uniform bool studies;
       uniform vec3 shadowTint;
       varying vec2 paintUV;
+      // Convert perspective depth to the same normalized distance used for
+      // painted edges, occlusion and paper shadows in the village view.
+      float depthAt(vec2 uv) {
+        float d=texture2D(villageDepth,uv).r;
+        if(perspectiveNear==0.)return d;
+        return d*perspectiveNear/(perspectiveNear+(1.-d)*depthRange);
+      }
       // Change the tonal ramp at each pixel, without blending across edges.
       vec3 gouacheTones(vec3 color) {
         vec3 luma = vec3(.2126, .7152, .0722);
@@ -256,7 +236,7 @@ export function createPaintedView(renderer) {
         float rim=0.;
         for(int j=1;j<7;j++){
           vec2 off=pixel*float(j)*vec2(-.68,.97);
-          float above=(depth-texture2D(villageDepth,paintUV+off).r)*depthRange;
+          float above=(depth-depthAt(paintUV+off))*depthRange;
           drop+=smoothstep(.28,1.2,above)/6.;
           if(j==1)rim=smoothstep(.26,1.0,-above);
         }
@@ -283,7 +263,7 @@ export function createPaintedView(renderer) {
         vec3 center = texture2D(village, paintUV).rgb;
         vec3 paint = center;
         float total = 1.0;
-        float centerDepth = texture2D(villageDepth, paintUV).r;
+        float centerDepth = depthAt(paintUV);
         float occlusion = 0.0;
         float contour = 0.0;
         // Opposite samples cancel the depth gradient of an uninterrupted slope.
@@ -295,8 +275,8 @@ export function createPaintedView(renderer) {
           // and shutters. Keep miniature contact shading against the join.
           float reach = (!studies && edition==1) ? min(contactRadius, 2.0) : contactRadius;
           vec2 offset = direction * pixel * reach;
-          float front = (centerDepth - texture2D(villageDepth, paintUV + offset).r) * depthRange;
-          float back = (centerDepth - texture2D(villageDepth, paintUV - offset).r) * depthRange;
+          float front = (centerDepth - depthAt(paintUV + offset)) * depthRange;
+          float back = (centerDepth - depthAt(paintUV - offset)) * depthRange;
           float nearest = max(front, back);
           float crease = smoothstep(.25, .85, front + back);
           occlusion += crease * (1.0 - smoothstep(1.05, 2.1, nearest));
@@ -305,7 +285,7 @@ export function createPaintedView(renderer) {
           // Balance the filter across both screen axes.
           offset = vec2(cos(angle * 2.0), sin(angle * 2.0)) * pixel * brush;
           vec3 nearby = texture2D(village, paintUV + offset).rgb;
-          float depthChange = abs(centerDepth - texture2D(villageDepth, paintUV + offset).r) * depthRange;
+          float depthChange = abs(centerDepth - depthAt(paintUV + offset)) * depthRange;
           float colorChange = length(center - nearby);
           // Reuse the four neighbouring taps to outline raised objects.
           contour = max(contour,smoothstep(.19,.79,depthChange)
@@ -331,7 +311,7 @@ export function createPaintedView(renderer) {
         vec2 grid=floor(gl_FragCoord.xy/5.);
         if(studies){
           if(edition==2) painted=texture2D(village,(grid+.5)*pixel*5./1.5).rgb;
-        } else if (edition==1) {
+        } else if (edition==1 && perspectiveNear==0.) {
           // Orthographic depth is linear. Focus on the orbit target, with
           // a sharp zone that scales with zoom and fits a resident up close.
           float error = abs(centerDepth - focusDepth) * depthRange;
@@ -345,7 +325,7 @@ export function createPaintedView(renderer) {
               vec2 delta=vec2(cos(angle),sin(angle))*sqrt(float(j)/28.);
               vec2 uv=paintUV+delta*pixel*(blur*2.);
               // Reject samples on the sharp plane and beyond the map edge.
-              float depth=texture2D(villageDepth,uv).r;
+              float depth=depthAt(uv);
               float distanceFromFocus=abs(depth-focusDepth)*depthRange;
               float weight=smoothstep(sharp,sharp+viewHeight*.08,distanceFromFocus)
                           * (1.-step(.99999,depth));
@@ -374,7 +354,7 @@ export function createPaintedView(renderer) {
         } else if (edition==2) gl_FragColor.rgb=countryside(gl_FragColor.rgb,grain-.5);
         else if (!gouache) {
           if (centerDepth < .99999) gl_FragColor.rgb = printVillage(gl_FragColor.rgb,contour,grain-.5);
-          else gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.93,.868,.706),.80);
+          else if(perspectiveNear==0.) gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.93,.868,.706),.80);
         }
         gl_FragColor.rgb += (grain-.5)*.026;
       }`,
@@ -390,7 +370,9 @@ export function createPaintedView(renderer) {
     const clearAir = treatment.artStyle === 'miniature' || treatment.artStyle === 'gouache';
     material.uniforms.glow.value = clearAir ? 0 : treatment.bloom ?? 0;
     material.uniforms.focusDepth.value = (treatment.focusDistance - view.near) / (view.far - view.near);
-    material.uniforms.viewHeight.value = (view.top - view.bottom) / view.zoom;
+    material.uniforms.perspectiveNear.value = view.isPerspectiveCamera ? view.near : 0;
+    const height = view.isPerspectiveCamera ? 2 * Math.tan(THREE.MathUtils.degToRad(view.fov/2)) * 6 : (view.top - view.bottom) / view.zoom;
+    material.uniforms.viewHeight.value = height;
     material.uniforms.brush.value = (treatment?.paint ?? 1) * THREE.MathUtils.clamp(1.55 - view.zoom * .43, .8, 1.5);
     material.uniforms.depthRange.value = view.far - view.near;
     material.uniforms.shadowTint.value.copy(treatment.shadowTint);
@@ -399,7 +381,7 @@ export function createPaintedView(renderer) {
       target.setSize(size.x, size.y);
       material.uniforms.pixel.value.set(1.5 / size.x, 1.5 / size.y);
     }
-    const pixelsPerMetre = size.y * view.zoom / (view.top - view.bottom);
+    const pixelsPerMetre = size.y / height;
     material.uniforms.contactRadius.value = THREE.MathUtils.clamp(pixelsPerMetre * .45, 1.5, 8);
     renderer.setRenderTarget(target);
     renderer.render(village, view);

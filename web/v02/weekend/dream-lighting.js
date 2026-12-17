@@ -2,16 +2,15 @@ import { sunlightAt } from './sunlight.js';
 
 // Art direction follows the village clock. The simulation keeps its own solar rules.
 export const DREAM_LIGHTS = {
-  dawn: {label: 'Peach dawn', hour: 6, sun: '#ffd29e', sky: '#f2c6ca', ground: '#897aa9',
-    fog: '#d5a8b5', direct: 2.2, ambient: 1.45, shadow: .65, angle: [-.75, .48, .46], bloom: .22, lamps: .55, paint: 1.1},
-  opal: {label: 'Opal afternoon', hour: 13, sun: '#fff0bc', sky: '#e2f6ff', ground: '#6d9eae',
-    fog: '#add3df', direct: 2.5, ambient: 1.6, shadow: .74, angle: [-.46, .79, .4], bloom: .12, lamps: 0, paint: 1.65},
+  dawn: {label: 'Peach dawn', hour: 6, sun: '#ffd6a5', sky: '#e1d4d7', ground: '#97878a',
+    fog: '#dbbcb9', direct: 2, ambient: 1.55, shadow: .58, angle: [-.75, .48, .46], bloom: .10, lamps: .55, paint: 1},
+  opal: {label: 'Opal afternoon', hour: 13, sun: '#ffedce', sky: '#dfedfa', ground: '#9e9d86',
+    fog: '#c0d6d7', direct: 2.28, ambient: 1.72, shadow: .68, angle: [-.46, .79, .4], bloom: .04, lamps: 0, paint: 1},
   blue: {label: 'Blue hour', hour: 19.5, sun: '#a5afff', sky: '#aebcfc', ground: '#4a6291',
     fog: '#637eac', direct: .65, ambient: 1.25, shadow: .64, angle: [-.66, .44, .61], bloom: .57, lamps: 1, paint: 1.2},
-  // A hard low sun with violet shade: strong values and no haze, for the lived-in look.
-  // It lights one visible wall of each house and leaves the other in shade.
-  clear: {label: 'Clear morning', hour: 9, sun: '#ffe9c2', sky: '#9aa2ff', ground: '#8f7aa8',
-    fog: '#c3d9ea', direct: 3.1, ambient: 1.2, shadow: .88, angle: [.72, .5, -.28], bloom: 0, lamps: 0, paint: 0},
+  // Raking light to pick out the relief of each roof and veranda in the catalog.
+  clear: {label: 'Clear morning', hour: 9, sun: '#ffe3b9', sky: '#d2e3f5', ground: '#a39582',
+    fog: '#c3d9ea', direct: 2.52, ambient: 1.64, shadow: .70, angle: [.72, .5, -.28], bloom: 0, lamps: 0, paint: 0},
 };
 
 const midnight = {

@@ -15,7 +15,7 @@ export function createVisitors(scene, { world, finish = model => model }) {
       const hex = o.material.color.getHexString(), color = hex === 'd3ad58' ? SHIRTS[look] : hex === 'b87950' ? SKIN[look] : null;
       if (color) { o.material = o.material.clone(); o.material.color.set(color); }
     });
-    finish(mergeRigColours(root));
+    mergeRigColours(finish(root));
     scene.add(root);
     return root;
   };

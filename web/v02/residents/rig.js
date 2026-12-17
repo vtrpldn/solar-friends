@@ -1,5 +1,9 @@
 import * as THREE from "three";
-import { footHeight, poseLeisure } from "./leisure-motion.js";
+import { poseLeisure } from "./leisure-motion.js";
+import { plantFeet, poseStride, soleHeight } from "./stride.js";
+import { poseSocial } from "./social-motion.js";
+import { poseWork } from "./work-motion.js";
+import { showLoad } from "./haul-motion.js";
 import { box, cylinder, ball, beam, mesh } from "../workshop/models.js";
 export const RESIDENT_IDS = [
   "resident",
@@ -41,19 +45,43 @@ const portraits = {
   caua: { cheek:.152, jaw:.118, chin:-.213, brow:-.008, nose:.092, smile:-.006, tilt:-.055 },
   nina: { cheek:.188, jaw:.114, chin:-.15, brow:.002, nose:.044, smile:.017, tilt:-.13 },
 };
-function carve(parent, material, rows) {
+// Thin fabric strips need no hidden box faces. Each row is height, half-width and depth.
+function cloth(parent, material, rows) {
+  const points=[], faces=[];
+  for(const [y,w,z] of rows){
+    const i=points.length/3;
+    points.push(-w,y,z,w,y,z);
+    if(i)faces.push(i-2,i-1,i,i,i-1,i+1);
+  }
+  return surface(parent,material,points,faces);
+}
+
+// Normalized cross-sections. Rows supply height, half-width, front and back
+// depths, and an optional sideways shift. Omit caps only inside other meshes.
+const broad = [[.65,1],[-.65,1],[-1,0],[-.68,-1],[.68,-1],[1,0]];
+const cheeks = [[.6,1],[-.6,1],[-.94,.49],[-1,-.33],[-.58,-1],[.58,-1],[1,-.33],[.94,.49]];
+const limb = [[.59,1],[-.59,1],[-1,-.22],[0,-1],[1,-.22]];
+function carve(parent, material, rows, capped=true, profile=broad) {
+  const n=profile.length;
   const points = [], faces = [];
   for (const [y,w,front,back,shift=0] of rows) {
     const start = points.length / 3;
-    for (const [x,z] of [[.65,front],[-.65,front],[-1,0],[-.68,-back],[.68,-back],[1,0]])
-      points.push(x*w+shift,y,z);
-    if (start) for (let i=0;i<6;i++) {
-      const a=start+i,b=start+(i+1)%6;
-      faces.push(a-6,a,b,b,b-6,a-6);
+    for (const [x,z] of profile)
+      points.push(x*w+shift,y,z*(z>0 ? front : back));
+    if (start) for (let i=0;i<n;i++) {
+      const a=start+i,b=start+(i+1)%n;
+      faces.push(a-n,a,b,b,b-n,a-n);
     }
   }
-  const end=points.length/3-6;
-  for(let i=1;i<5;i++) faces.push(0,i,i+1,end,end+i+1,end+i);
+  const end=points.length/3-n;
+  for(let i=1;i<n-1;i++) {
+    if(capped===true || capped==="bottom")faces.push(0,i,i+1);
+    if(capped===true || capped==="top")faces.push(end,end+i+1,end+i);
+  }
+  return surface(parent,material,points,faces);
+}
+
+function surface(parent,material,points,faces) {
   const shape = new THREE.BufferGeometry();
   shape.setAttribute('position', new THREE.Float32BufferAttribute(points,3));
   shape.setIndex(faces);
@@ -64,10 +92,10 @@ function carve(parent, material, rows) {
 
 function portrait(head,id) {
   const {cheek,jaw,chin,brow,nose,smile}=portraits[id] || portraits.resident;
-  const face=carve(head,'skin',[[chin,jaw,.135,.08],[ -.09,cheek,.167,.15],
-    [.09,cheek,.167,.16],[.18,cheek*.81,.11,.125]]);
+  const face=carve(head,'skin',[[chin,jaw*.71,.11,.072],[-.112,jaw,.153,.122],[ -.076,cheek,.167,.15],
+    [.09,cheek,.167,.16],[.174,cheek*.78,.105,.119]],true,cheeks);
   face.name="face";
-  const ink=[];
+  const ink=[], eyes=[];
   function stroke(x,y,u,v,weight) {
     ink.push(x,y,.17, u,v,.17, x,y+weight,.17,
              u,v,.17, u,v+weight*.7,.17, x,y+weight,.17);
@@ -78,13 +106,16 @@ function portrait(head,id) {
     ear.scale.set(.74,1,.76);
     const arch=id==="iara" && side===1 ? .063 : .046;
     stroke(x-.035,arch-side*brow,x+.035,arch+side*brow, id==='bento' ? .023:.013);
+    const start=ink.length;
     if(id==='luz'){
       stroke(x-.027,.002,x,.015,.011);
       stroke(x,.015,x+.027,.004,.011);
     }else{
       stroke(x-.011,-.012,x+.011,-.012,id==='bento' ? .022:.035);
     }
+    eyes.push([start,ink.length]);
   }
+  const lips=ink.length;
   stroke(-.045,-.077+smile*.55,.005,-.077,.011);
   stroke(.005,-.077,.05,-.077+smile,.011);
   const marks=new THREE.BufferGeometry();
@@ -92,8 +123,44 @@ function portrait(head,id) {
   marks.computeVertexNormals();
   head.add(new THREE.Mesh(marks,detailMaterial('#281d22')));
   // A wedge with a high bridge gives each silhouette a clear profile.
-  const bridge=carve(head,'skin',[[-.049,.032,.006,.01],[-.03,.034,nose,.01],[.047,.011,.002,.01]]);
+  const bridge=carve(head,'skin',[[-.049,.032,.006,.01],[-.03,.034,nose,.01],[.047,.011,.002,.01]],false,limb);
   bridge.position.z=.165;
+
+  // Animate the painted strokes themselves. No extra draw calls, and no
+  // geometry uploads while the eyes and mouth are still.
+  const position=marks.getAttribute('position');
+  const phase=RESIDENT_IDS.indexOf(id)*1.41;
+  let previousBlink=0,previousMouth=0;
+  return (action,time,clock)=>{
+    const t=THREE.MathUtils.euclideanModulo(clock+phase,13.8);
+    const pulse=centre=>1-smoothstep(Math.abs(t-centre),.018,.117);
+    let blink=pulse(2.91)+pulse(7.8)+pulse(8.12)+pulse(11.96);
+    let mouth=0;
+    if(action==='chat') {
+      const beat=THREE.MathUtils.euclideanModulo(time,3.5);
+      mouth=(.5+.5*Math.sin(time*16))*(smoothstep(beat,.2,.48)-smoothstep(beat,2.47,2.86));
+    } else if(action==='yawn') {
+      const breath=THREE.MathUtils.euclideanModulo(time,4.1);
+      mouth=smoothstep(breath,.34,1.15)-smoothstep(breath,1.81,2.55);
+      blink=Math.max(blink,mouth*.88);
+    } else if(action==='laugh') {
+      const laugh=THREE.MathUtils.euclideanModulo(time,2.45);
+      const amount=smoothstep(laugh,0,.36)-smoothstep(laugh,1.36,2.03);
+      mouth=amount*(.7+.3*Math.cos(laugh*16));
+      blink=Math.max(blink,amount*.7);
+    }
+    if(blink===previousBlink && mouth===previousMouth)return;
+    for(const [start,end] of eyes) {
+      for(let j=start+1;j<end;j+=3)position.array[j]=ink[j]*(1-.82*blink);
+    }
+    for(let j=lips;j<ink.length;j+=3) {
+      const middle=1-Math.abs(ink[j]-.005)/.05;
+      position.array[j+1]=ink[j+1]-.026*mouth*middle;
+    }
+    previousBlink=blink;
+    previousMouth=mouth;
+    position.needsUpdate=true;
+  };
 }
 
 export function createResident(id = "resident") {
@@ -101,46 +168,53 @@ export function createResident(id = "resident") {
   const root = new THREE.Group(),
     hips = joint(root, "hips", 0, 0.9),
     head = joint(hips, "head", 0, 0.59);
-  const hem = look.outfit==="apron" ? .29 : look.shorts ? .26 : .218;
-  const torso = carve(hips,"shirt",[[look.shorts?-.066:-.025,hem,.15,.146],
-    [.31,.266,.145,.145],[.424,.139,.094,.1]]);
-  torso.scale.x = look.width;
+  const apron = look.outfit === "apron", bib = look.outfit === "overalls";
+  const width = look.width;
+  const torso = carve(hips,"shirt",[
+    [look.shorts ? -.066 : -.024, apron ? .251 : .226,.152,.138],
+    [.108, apron ? .202 : .208,.141,.126],
+    [.272,.246,.159,.141],
+    [.347,.218,.132,.122],
+    [.411,.096,.086,.088],
+  ]);
+  torso.scale.x = width;
   ball(hips,.22,"trousers",0,-.015,0,[1,.55,.7],0);
   const clothes = joint(hips, "clothing");
-  if (look.outfit === "overalls" || look.outfit === "apron") {
-    const material = look.outfit === "apron" ? "plaster" : "trousers";
-    box(clothes, 0.29*look.width, 0.28, 0.035, material, 0, 0.18, 0.16);
-    for (const x of [-0.12, 0.12])
-      box(clothes, 0.045, 0.19, 0.035, material, x, 0.34, 0.15);
-    if (look.outfit === "overalls")
-      for (const x of [-0.12, 0.12])
-        box(clothes, 0.045, 0.3, 0.035, material, x, 0.29, -0.15);
-    box(clothes, 0.13, 0.08, 0.015, look.glasses ? "teal" : "earth", 0, 0.15, 0.185);
-    if(look.outfit==='apron')box(clothes,.38,.26,.04,material,0,-.06,.155);
+  const hemPivot = joint(clothes,"hem",0,.07,.155);
+  if (bib || apron) {
+    const material = apron ? "plaster" : "trousers";
+    // Follow the waist, then fold the straps over the slope of the shoulder.
+    cloth(clothes,material,[[.012,.163,.157],[.108,.132,.148],[.293,.123,.161]]).scale.x=width;
+    for (const side of [-1,1]) {
+      const strap=cloth(clothes,material,[[.277,.021,.165],[.343,.022,.141],[.391,.022,.089],[.394,.022,-.079],[.343,.022,-.133],[.27,.023,-.15],[.014,.024,-.145]]);
+      strap.position.x=side*.101*width;
+    }
+    cloth(clothes,look.glasses ? "teal" : "earth",[[.103,.029,.154],[.13,.061,.157],[.193,.061,.161]]);
+    if(apron){
+      cloth(hemPivot,material,[[-.26,.208,.051],[-.08,.179,.018],[0,.159,0]]);
+      for(const y of [-.21,-.172])
+        cloth(hemPivot,"tile",[[y,.193,.009-y*.18],[y+.016,.19,.006-y*.18]]);
+    }
   } else if (look.outfit === "vest") {
-    for (const x of [-0.14, 0.14])
-      box(clothes, 0.17, 0.36, 0.055, "earth", x, 0.20, 0.14);
-    const vest=carve(clothes,"earth",[[.012,.273,.12,.158],[.32,.326,.113,.16],[.398,.206,.083,.124]]);
-    vest.position.z=-.008;
-    for(const x of [-.146,.146])
-      box(clothes,.131,.086,.012,"timber",x,.119,.173);
-  }
-  if(look.outfit==="apron"){
-    for(const y of [-.132,-.093])
-      box(clothes,.38,.017,.007,"tile",0,y,.177);
+    carve(clothes,"earth",[[.012,.27,.125,.158],[.291,.305,.115,.16],[.393,.164,.08,.117]],false);
+    for(const side of [-1,1]){
+      const panel=cloth(clothes,"earth",[[.016,.078,.167],[.116,.093,.16],[.28,.096,.17],[.363,.057,.129],[.393,.039,.069]]);
+      panel.position.x=side*.123;
+      cloth(clothes,"timber",[[.073,.048,.174],[.149,.059,.17]]).position.x=side*.123;
+    }
   }
   if(look.scarf){
     cylinder(clothes,.128,.205,.085,"teal",0,.385,0,7);
     const scarf=box(clothes,.092,.205,.035,"teal",.092,.298,.15);
     scarf.rotation.z=-.5;
   }
-  cylinder(hips, 0.075, 0.08, 0.12, "skin", 0, 0.47, 0, 6);
-  portrait(head,id);
+  carve(hips,"skin",[[.386,.083,.08,.08],[.539,.076,.074,.074]],false,limb);
+  const expression=portrait(head,id);
   const shortHair = look.hair === "short" && !look.hat;
   const {cheek}=portraits[id] || portraits.resident;
   if(shortHair || look.hat || look.glasses){
     const hair=carve(head,'hair',[[.078,cheek+.013,.18,.18],
-    [.195,cheek+.026,.19,.19],[shortHair ? .305 : .242,cheek*.71,.12,.115,shortHair?-.064:0]]);
+    [.174,cheek+.018,.18,.188],[shortHair ? .293 : .235,cheek*.6,.09,.09,shortHair?-.067:0]]);
     hair.rotation.z=shortHair ? .19 : -.045;
     if(look.hat)hair.scale.y=.82;
     if(look.glasses)hair.scale.y=.89;
@@ -153,17 +227,8 @@ export function createResident(id = "resident") {
     hairstyle.rotation.x=-.105;
     cylinder(hairstyle, brim, brim, 0.045, "earth", 0, 0.20, 0, 8);
     cylinder(hairstyle, 0.14, 0.19, 0.11, "earth", 0, 0.285, 0, 6);
-    cylinder(
-      hairstyle,
-      0.19,
-      0.195,
-      0.045,
-      id === "iara" ? "teal" : "timber",
-      0,
-      0.23,
-      0,
-      6,
-    );
+    mesh(hairstyle,new THREE.CylinderGeometry(.19,.195,.045,6,1,true),
+      id === "iara" ? "teal" : "timber",0,.23,0);
   }
   if (look.hair === "braid") {
     for (let i = 0; i < 3; i++)
@@ -216,25 +281,42 @@ export function createResident(id = "resident") {
     box(frames,.045,.014,.014,"timber",0,.008,.187);
   }
   if (look.beard)
-    carve(hairstyle,"hair",[[-.235,.119,.128,.09],[-.133,.21,.192,.12],[-.091,.22,.174,.11]]);
+    carve(hairstyle,"hair",[[-.235,.091,.108,.09],[-.143,.198,.193,.139],[-.093,.214,.174,.115]],"bottom");
+  const fit = Math.sqrt(width);
   const legs = [],
     arms = [];
   for (const s of [-1, 1]) {
     const hip = joint(hips, `hip-${s}`, s * 0.125),
       knee = joint(hip, `knee-${s}`, 0, -0.38);
-    cylinder(hip, 0.121*look.width, 0.105*look.width, 0.38, "trousers", 0, -0.19, 0, 5);
-    cylinder(knee, 0.105*look.width, (look.outfit==="overalls" ? .117:.073)*look.width, 0.42, look.shorts ? "skin" : "trousers", 0, -0.21, 0, 5);
-    const shoe=cylinder(knee,.113,.116,look.shorts ? .095:.13,"timber",0,-.455,.055,6);
-    shoe.geometry.translate(0,look.shorts ? -.0175 : 0,-.019);
-    shoe.scale.z=look.shorts?1.72:1.52;
+    // Overlap the rounded ends inside each hinge so bent joints stay filled.
+    const thigh=carve(hip,"trousers",[
+      [-.399,.088,.097,.084],[-.104,.117,.12,.125],[.018,.111,.095,.102],
+    ],"bottom",limb);
+    thigh.scale.x=fit;
+    const cuff=bib ? .091 : look.shorts ? .049 : .066;
+    const calf=carve(knee,look.shorts ? "skin" : "trousers",[
+      [-.452,cuff,.066,.075],[-.15,.09,.079,.099],[.018,.085,.09,.087],
+    ],"top",limb);
+    calf.scale.x=fit;
+    // Both heel and toe reach the same sole plane used by the stride solver.
+    const shoe=carve(knee,"timber",[
+      [-.065,.091,.158,.147],[-.024,.097,.158,.147],[look.shorts ? .035 : .072,.078,.019,.137],
+    ]);
+    shoe.position.set(0,-.455,.055);
     shoe.material=detailMaterial(look.glasses?"#99402a":look.shorts?"#355760":"#56372b");
     legs.push({ hip, knee, shoe });
     const shoulder = joint(hips, `shoulder-${s}`, s * 0.26, 0.29),
       elbow = joint(shoulder, `elbow-${s}`, 0, -0.26);
-    cylinder(shoulder, 0.098, look.outfit==="apron" ? .115:.083, 0.30, "shirt", 0, -0.1, 0, 6);
-    if(look.shorts)cylinder(shoulder,.085,.085,.045,"plaster",0,-.24,0,6);
-    cylinder(elbow, 0.055, 0.05, 0.25, "skin", 0, -0.125, 0, 6);
-    ball(elbow, 0.065, "skin", 0, -0.25, 0, [0.8, 1, 1], 0);
+    const sleeve=carve(shoulder,"shirt",[
+      [-.24,apron ? .094 : .072,.082,.078],[.008,.101,.098,.112,-s*.012],
+      [.079,.052,.05,.052,-s*.061],
+    ],true,limb);
+    sleeve.scale.x=fit;
+    if(look.shorts)cylinder(shoulder,.078,.073,.038,"plaster",0,-.235,0,6);
+    carve(elbow,"skin",[
+      [-.224,.039,.046,.04],[-.064,.062,.061,.067],[.036,.053,.052,.05],
+    ],true,limb);
+    ball(elbow, 0.065, "skin", 0, -.251, .008, [.75,1.14,.94], 0);
     arms.push({ shoulder, elbow });
   }
   const cargo = joint(hips, "carried-crate", 0, 0.14, 0.42);
@@ -267,7 +349,7 @@ export function createResident(id = "resident") {
     );
   const bowl = new THREE.Group();
   cylinder(bowl,.12,.08,.06,'plaster',0,0,0,8);
-  ball(bowl,.07,'shirt',0,.035,0,[1,.3,1],0);
+  const food=ball(bowl,.07,'shirt',0,.035,0,[1,.3,1],0);
   arms[0].elbow.add(bowl);bowl.position.set(0,-.21,.07);bowl.visible=false;
   const book = new THREE.Group();
   box(book,.28,.025,.2,'teal',0,0,0);
@@ -283,8 +365,9 @@ export function createResident(id = "resident") {
     head,
     ...legs.flatMap((l) => [l.hip, l.knee, l.shoe]),
     ...arms.flatMap((a) => [a.shoulder, a.elbow]),
+    hemPivot,
   ];
-  const rig = { root, hips, head, legs, arms, cargo, can, stream, bowl, book, axe, joints };
+  const rig = { root, hips, head, legs, arms, cargo, can, stream, bowl, food, book, axe, joints, hemPivot, expression };
   root.rig = rig;
   root.name = id;
   const i = RESIDENT_IDS.indexOf(id) - 1;
@@ -345,344 +428,142 @@ function reach(arm, y, z, x = arm.shoulder.position.x) {
       ),
     );
 }
-export function poseResident(rig, action, time, blend = 1, propScale = 1) {
-  const { hips, head, legs, arms, cargo, can, stream } = rig,
-    phase = time * 8;
-  const previous = [];
-  if (blend < 1)
-    for (const g of rig.joints)
-      previous.push([g, g.position.clone(), g.quaternion.clone()]);
-  hips.position.set(0, 0.9, 0);
-  hips.rotation.set(0, 0, 0);
-  head.rotation.set(0, 0, 0);
-  for (const l of legs) {
-    l.hip.rotation.set(0, 0, 0);
-    l.knee.rotation.set(0, 0, 0);
+const propKeys=['cargo','barrow','axe','can','book','bowl','drum','palette','brush','domino'];
+const onGround = action => action==='ground-read' || action==='ground-relax' || action==='fire-sit';
+const walking = action => action==='walk' || action==='carry-walk' || action==='duck-walk';
+const seated = action => action==='sit' || action==='toilet' || action==='dominoes';
+const {smoothstep, smootherstep, lerp}=THREE.MathUtils;
+
+function samplePose(rig,action,time,propScale,turn) {
+  const {hips,legs,cargo,head}=rig;
+  hips.position.set(0,.9,0);
+  for (const joint of rig.joints) joint.rotation.set(0,0,0);
+  if(rig.barrow)rig.barrow.visible=false;
+  cargo.visible=action==='carry' || action==='carry-walk';
+  rig.can.visible=action==='water';
+  rig.axe.visible=action==='chop';
+  rig.bowl.visible=action==='eat' || action==='drink';
+  if(rig.bowl.visible)rig.food.visible=action==='eat';
+  rig.book.visible=action==='read' || action==='ground-read';
+  for(const key of propKeys) {
+    const prop=rig[key];
+    if(prop?.visible)prop.scale.setScalar(1);
   }
-  for (const a of arms) {
-    a.shoulder.rotation.set(0, 0, 0);
-    a.elbow.rotation.set(0, 0, 0);
+  poseStride(rig,action,time);
+  poseSocial(rig,action,time,reach,(portraits[rig.root.name] || portraits.resident).tilt);
+  poseWork(rig,action,time,reach);
+  poseLeisure(rig,action,time,reach,propScale);
+  if(action==='read')plantFeet(rig);
+  if(seated(action)) {
+    for(const leg of legs)leg.shoe.quaternion.copy(hips.quaternion)
+      .multiply(leg.hip.quaternion).multiply(leg.knee.quaternion).invert();
   }
-  cargo.visible = action === "carry" || action === "carry-walk";
-  cargo.position.set(0,.14,.42);
-  cargo.rotation.x=0;
-  cargo.scale.setScalar(1);
-  can.visible = action === "water";
-  rig.axe.visible = action === "chop";
-  rig.bowl.visible = action === "eat";
-  const reading=action==="read" || action==="ground-read";
-  const groundSeated=action==="fire-sit" || action==="ground-read" || action==="ground-relax";
-  rig.book.visible = reading;
-  if (action === "walk" || action === "carry-walk") {
-    hips.position.y += 0.015 * (1 - Math.cos(phase * 2));
-    hips.rotation.z = Math.sin(phase) * 0.025;
-    head.rotation.z = -hips.rotation.z * 0.6;
-    legs.forEach((l, i) => {
-      const p = phase + i * Math.PI;
-      l.hip.rotation.x = Math.sin(p) * 0.48;
-      l.knee.rotation.x = Math.max(0, -Math.sin(p)) ** 2 * 0.65;
-    });
-    arms.forEach((a, i) => {
-      a.shoulder.rotation.x = -Math.sin(phase + i * Math.PI) * 0.35;
-      a.elbow.rotation.x = -0.12;
-    });
-  } else hips.position.y += Math.sin(time * 2) * 0.003;
-  if (action === "idle") {
-    const {tilt}=portraits[rig.root.name] || portraits.resident;
-    head.rotation.z=tilt;
-    head.rotation.y=Math.sin(time*.68+tilt*19)*.14;
-    arms.forEach(({shoulder,elbow},i)=>{
-      const side=i?1:-1;
-      shoulder.rotation.z=side*.105+tilt*.42;
-      shoulder.rotation.x=.12+side*tilt;
-      elbow.rotation.x=-.33-side*tilt*2;
-      if ((rig.root.name==="luz" && i===1) || (rig.root.name==="iara" && i===0)) {
-        shoulder.rotation.z=side*.68;
-        shoulder.rotation.x=.12;
-        elbow.rotation.z=-side*1.68;
-        elbow.rotation.x=-.45;
-      }
-      if(rig.root.name==="bento"){
-        shoulder.rotation.z=side*.24;
-        shoulder.rotation.x=-.27;
-        elbow.rotation.x=-.59;
-      }
-    });
+  // Let the bottom of the apron ride over the raised thigh.
+  const front=Math.min(legs[0].hip.rotation.x,legs[1].hip.rotation.x);
+  rig.hemPivot.rotation.x=THREE.MathUtils.clamp((front+.16)*.81,-1.38,0);
+  head.rotation.y+=turn;
+}
+
+function snapshot(rig) {
+  return rig.joints.map(j=>({position:j.position.clone(),rotation:j.quaternion.clone()}));
+}
+function blendPose(rig,from,weight) {
+  for(let i=0;i<rig.joints.length;i++) {
+    const joint=rig.joints[i],start=from[i];
+    joint.position.lerp(start.position,1-weight);
+    joint.quaternion.slerp(start.rotation,1-weight);
   }
-  if (action === "chop") {
-    // Slow wind-up, quick strike, then recover before the next swing.
-    const cycle = ((time % 1.4) + 1.4) % 1.4 / 1.4;
-    const ease = t => t * t * (3 - 2 * t);
-    const lift = cycle < .55 ? ease(cycle / .55)
-      : cycle < .72 ? 1 - ease((cycle - .55) / .17) : 0;
-    hips.rotation.x = .17 * (1 - lift);
-    hips.rotation.y = -.16 + lift * .28;
-    head.rotation.x = -.08 + lift * .12;
-    arms[1].shoulder.rotation.x = -.7 - lift * 1.9;
-    arms[1].elbow.rotation.x = -.2 - lift * .45;
-    arms[0].shoulder.rotation.x = -.45 - lift * .45;
-    arms[0].elbow.rotation.x = -.75;
-    legs[0].hip.rotation.x = -.12;
-    legs[1].hip.rotation.x = .12;
-    rig.axe.rotation.x = Math.PI - .45;
-  }
-  if (action === "duck-walk") {
-    hips.position.y = 0.68 + Math.sin(phase * 2) * 0.01;
-    hips.rotation.x = 0.28;
-    head.rotation.x = -0.18;
-    legs.forEach((l, i) => {
-      l.hip.rotation.x = -0.65 + Math.sin(phase + i * Math.PI) * 0.18;
-      l.knee.rotation.x = 1.05;
-    });
-    arms.forEach((a) => {
-      a.shoulder.rotation.x = -0.25;
-      a.elbow.rotation.x = -0.35;
-    });
-  }
-  if (action === "sit") {
-    hips.position.y = 0.62 + Math.sin(time * 2) * 0.003;
-    legs.forEach((l) => {
-      l.hip.rotation.x = -1.35;
-      l.knee.rotation.x = 1.35;
-    });
-    arms.forEach((a) => reach(a, 0.12, 0.29));
-  }
-  if (groundSeated) {
-    hips.position.y=.15;
-    hips.rotation.x=.06;
-    legs.forEach((l,i)=>{
-      l.hip.rotation.x=-1.61;
-      l.hip.rotation.z=(i?1:-1)*.14;
-      l.knee.rotation.x=.1;
-    });
-    head.rotation.y=Math.sin(time*.35)*.12;
-    // Alternate warming hands and resting them on the lap while watching the fire.
-    const warmth=action==='fire-sit' ? .5+.5*Math.sin(time*.65) : 0;
-    arms.forEach((a,i)=>{
-      a.shoulder.rotation.x=-.35-warmth*.35;
-      a.elbow.rotation.x=-.8-warmth*.25;
-      a.shoulder.rotation.z=(i?1:-1)*.1;
-    });
-  }
-  if (action === "rest") {
-    hips.position.y = 0.86 + Math.sin(time * 2) * 0.003;
-    hips.rotation.z = -1.25;
-    head.rotation.z = 0.15;
-    legs.forEach((l) => {
-      l.hip.rotation.z = -0.5;
-      l.knee.rotation.z = 0.12;
-    });
-    arms.forEach((a) => {
-      a.shoulder.rotation.z = 0.25;
-      a.elbow.rotation.x = -0.25;
-    });
-  }
-  if (["work", "wash", "water", "tend"].includes(action)) {
-    hips.rotation.x = action === "tend" ? 0.55 : 0.12;
-    head.rotation.x = 0.15;
-    legs.forEach((l) => (l.hip.rotation.x = -hips.rotation.x));
-    if (action === "tend") {
-      hips.position.y = 0.68;
-      hips.position.z = 0.25;
-      legs.forEach((l) => {
-        l.hip.rotation.x = -1.35;
-        l.knee.rotation.x = 1.5;
-      });
-    }
-    arms.forEach((a, i) =>
-      reach(
-        a,
-        (action === "tend" ? -0.12 : 0.08) + Math.sin(time * 3 + i) * 0.045,
-        0.34 + Math.cos(time * 3 + i) * 0.035,
-      ),
-    );
-    if (action === "wash")
-      arms.forEach((a, i) => (a.shoulder.rotation.z = i === 0 ? 0.25 : -0.25));
-    if (action === "water") {
-      can.rotation.x = 0.3 + Math.sin(time * 2) * 0.12;
-      stream.scale.y = 0.85 + Math.sin(time * 10) * 0.15;
-    }
-  }
-  if (action === "look" || action === "breathe") {
-    head.rotation.y = Math.sin(time * 0.45) * 0.32;
-    hips.rotation.z = Math.sin(time * 0.55) * 0.025;
-    if (action === "breathe") arms.forEach((a) => (a.elbow.rotation.x = -0.25));
-  }
-  if (action === "chat") {
-    head.rotation.x = Math.sin(time * 2) * 0.06;
-    arms[0].shoulder.rotation.x = -0.3 + Math.sin(time * 1.5) * 0.12;
-    arms[0].elbow.rotation.x = -0.65 + Math.sin(time * 2) * 0.16;
-    head.rotation.y = Math.sin(time * 0.7) * 0.09;
-  }
-  if (action === "wave") {
-    head.rotation.y=-.08;
-    arms[0].shoulder.rotation.z=-2.35+Math.sin(time*4.5)*.15;
-    arms[0].shoulder.rotation.x=-.15;
-    arms[0].elbow.rotation.x=-.4+Math.sin(time*4.5)*.12;
-    arms[1].elbow.rotation.x=-.12;
-  }
-  if (action === "listen") {
-    const nod=Math.max(0,Math.sin(time*1.4));
-    head.rotation.x=.04+nod*nod*.13;
-    head.rotation.z=.06;
-    arms.forEach(a=>{a.shoulder.rotation.x=-.08;a.elbow.rotation.x=-.22;});
-  }
-  if (action === "laugh") {
-    const chuckle=Math.max(0,Math.sin(time*5));
-    hips.rotation.x=-.04+chuckle*.035;
-    head.rotation.x=-.12+chuckle*.05;
-    head.rotation.z=Math.sin(time*1.4)*.05;
-    arms.forEach(a=>{a.shoulder.rotation.x=-.4+chuckle*.07;a.elbow.rotation.x=-.65;});
-  }
-  if (action === "neck-stretch") {
-    head.rotation.z=Math.sin(time*.75)*.28;
-    head.rotation.x=.08;
-    arms.forEach(a=>{a.shoulder.rotation.x=.05;a.elbow.rotation.x=-.12;});
-  }
-  if (action === "shoulder-roll") {
-    head.rotation.x=.04;
-    arms.forEach((a,i)=>{
-      a.shoulder.rotation.x=Math.sin(time*1.4+i*.35)*.2;
-      a.shoulder.rotation.z=(i?1:-1)*(.14+Math.cos(time*1.4+i*.35)*.08);
-      a.elbow.rotation.x=-.3;
-    });
-  }
-  if (action === "yawn") {
-    head.rotation.x=-.12;
-    head.rotation.z=-.06;
-    arms[1].shoulder.rotation.x=-1.05;
-    arms[1].shoulder.rotation.z=-.4;
-    arms[1].elbow.rotation.x=-1.65+Math.sin(time*1.5)*.04;
-    arms[0].shoulder.rotation.x=.1;
-    arms[0].elbow.rotation.x=-.15;
-  }
-  if (action === "stretch") {
-    const amount = 0.5 - 0.5 * Math.cos(time * 0.9);
-    arms.forEach((a, i) => {
-      a.shoulder.rotation.z = (i ? 1 : -1) * amount * 1.7;
-      a.elbow.rotation.x = -0.25;
-    });
-    hips.rotation.z = Math.sin(time * 0.9) * 0.045;
-  }
-  if (action === "eat" || reading) {
-    head.rotation.x=.15+Math.sin(time*1.8)*.025;
-    arms[0].shoulder.rotation.x=-.65;
-    arms[0].elbow.rotation.x=-.9;
-    arms[1].shoulder.rotation.x=action==='eat' ? -.75-Math.sin(time*2.6)*.25 : -.6;
-    arms[1].elbow.rotation.x=action==='eat' ? -1.2-Math.sin(time*2.6)*.3 : -.9;
-    if(reading){
-      // Briefly reach across the open book to turn a page, then read again.
-      const turn=Math.max(0,Math.sin(time*.65))**8;
-      arms[1].shoulder.rotation.z=-turn*.55;
-      arms[1].shoulder.rotation.x-=turn*.15;
-      arms[1].elbow.rotation.x-=turn*.35;
-      head.rotation.y=Math.sin(time*.65)*.045;
-    }
-  }
-  if (action === "bathe") {
-    hips.rotation.z=Math.sin(time*1.5)*.035;
-    head.rotation.x=.12;
-    arms.forEach((a,i)=>{
-      a.shoulder.rotation.x=-1.8+Math.sin(time*2+i*Math.PI)*.2;
-      a.shoulder.rotation.z=(i?1:-1)*.2;
-      a.elbow.rotation.x=-1.2+Math.sin(time*3+i)*.25;
-    });
-  }
-  if (action === "pee") {
-    hips.rotation.x=.07;head.rotation.x=.15+Math.sin(time*.8)*.015;
-    arms.forEach((a,i)=>{a.shoulder.rotation.x=-.15;a.shoulder.rotation.z=(i?1:-1)*.1;a.elbow.rotation.x=-.5;});
-  }
-  if (action === "toilet") {
-    hips.position.y=.58+Math.sin(time*1.7)*.003;hips.rotation.x=.18;head.rotation.x=.1+Math.sin(time)*.02;
-    legs.forEach(l=>{l.hip.rotation.x=-1.25;l.knee.rotation.x=1.5;});
-    arms.forEach(a=>{a.shoulder.rotation.x=-.5;a.elbow.rotation.x=-.3;});
-  }
-  if (action === "play") {
-    hips.rotation.z=Math.sin(time*2)*.08;
-    hips.position.y+=Math.sin(time*4)*.015;
-    arms.forEach((a,i)=>{a.shoulder.rotation.x=-.4+Math.sin(time*2+i)*.3;a.elbow.rotation.x=-.6;});
-    head.rotation.y=Math.sin(time)*.2;
-  }
-  if (cargo.visible) arms.forEach((a) => reach(a, 0.2, 0.36));
-  if(action==='pickup'||action==='put-down'){
-    // The crate changes hands at the low point. Bend knees symmetrically
-    // to plant the feet, and counter-rotate the load as the body straightens.
-    const smooth=x=>{const t=THREE.MathUtils.clamp(x,0,1);return t*t*(3-2*t);};
-    const t=action==='pickup'?time:1-time;
-    const bend=smooth(t/.43)*(1-smooth((t-.47)/.53));
-    const knee=.68*bend;
-    hips.position.y-=.76*(1-Math.cos(knee));
-    hips.rotation.x=.41*bend;
-    head.rotation.x=-.19*bend;
-    for(const l of legs){
-      l.hip.rotation.x=-knee-hips.rotation.x;
-      l.knee.rotation.x=knee*2;
-    }
-    const hold=smooth((t-.18)/.21);
-    cargo.visible=hold>0;
-    cargo.scale.setScalar(hold);
-    cargo.position.set(0,.14-.235*bend,.42-.03*bend);
-    cargo.rotation.x=-hips.rotation.x;
-    for(const arm of arms)reach(arm,.2-.235*bend,.36-.03*bend);
-  }
-  if(action==='eat'||reading){
-    const forearm=hips.rotation.x+arms[0].shoulder.rotation.x+arms[0].elbow.rotation.x;
-    rig.bowl.rotation.x=-forearm;
-    rig.book.rotation.x=-forearm-.5;
-  }
-  poseLeisure(rig, action, time, reach, propScale);
-  if (action !== 'dance') {
-    for (const l of legs) l.shoe.rotation.set(action === 'rest' ? 0 : -(hips.rotation.x+l.hip.rotation.x+l.knee.rotation.x), 0, 0);
-  }
-  if(['duck-walk','tend','wave','listen','laugh','neck-stretch','shoulder-roll','yawn'].includes(action)){
-    rig.root.updateMatrixWorld(true);
-    const rootY=rig.root.getWorldPosition(new THREE.Vector3()).y;
-    const sole=Math.min(...legs.map(l=>new THREE.Box3().setFromObject(l.shoe).min.y));
-    hips.position.y+=(rootY-sole)/rig.root.getWorldScale(new THREE.Vector3()).y;
-  }
-  if(groundSeated){
-    rig.root.updateMatrixWorld(true);
-    const rootY=rig.root.getWorldPosition(new THREE.Vector3()).y;
-    const lowest=Math.min(...legs.map(l=>new THREE.Box3().setFromObject(l.hip).min.y));
-    hips.position.y+=Math.max(0,(rootY+.015-lowest)/rig.root.getWorldScale(new THREE.Vector3()).y);
-  }
-  const alpha = THREE.MathUtils.clamp(blend, 0, 1);
-  for (const [g, p, q] of previous) {
-    g.position.lerpVectors(p, g.position, alpha);
-    g.quaternion.slerpQuaternions(q, g.quaternion.clone(), alpha);
-  }
+}
+
+export function poseResident(rig,action,time,blend=1,propScale=1) {
+  const from=blend<1 ? snapshot(rig) : null;
+  samplePose(rig,action,time,propScale,0);
+  rig.expression(action,time,time);
+  if(from)blendPose(rig,from,Math.max(0,blend));
   rig.root.updateMatrixWorld(true);
 }
 
-// Capture the displayed pose once, then ease toward the live target over a fixed
-// duration. This avoids frame-rate-dependent lag and supports interrupted changes.
-export function animateResident(rig, action, time, dt) {
-  if (rig.motion?.action !== action) {
-    rig.motion = {
-      action,
-      elapsed: 0,
-      floor: ['dominoes', 'dance'].some(pose => pose === action || pose === rig.motion?.action) ? footHeight(rig) : null,
-      from: rig.joints.map((j) => [j.position.clone(), j.quaternion.clone()]),
-    };
+// Walk starts and handoffs cannot wait half a second to engage. Getting up
+// from the grass, on the other hand, takes longer than turning to listen.
+function transitionLength(from,to) {
+  if(onGround(from) && walking(to))return .62;
+  if(onGround(from)!==onGround(to) || from==='rest' || to==='rest')return .78;
+  if(seated(from)!==seated(to))return .52;
+  if(from==='tend'||to==='tend')return .5;
+  if(to==='pickup'||to==='put-down'||from==='pickup'||from==='put-down')return .185;
+  if(to==='duck-walk'||from==='duck-walk')return .38;
+  if(walking(to))return .205;
+  if(walking(from))return .285;
+  return .35;
+}
+
+function transition(rig,action) {
+  const props={};
+  for(const key of propKeys) {
+    const item=rig[key];
+    if(item?.visible)props[key]={scale:item.scale.x,position:item.position.clone(),rotation:item.quaternion.clone()};
   }
-  const motion = rig.motion;
-  motion.elapsed += Math.max(0, dt);
-  const t = Math.min(1, motion.elapsed / 0.45);
-  const weight = t * t * t * (t * (t * 6 - 15) + 10);
-  poseResident(rig, action, time, 1, weight);
-  if (t < 1) {
-    const floor = motion.floor === null ? null : THREE.MathUtils.lerp(motion.floor, footHeight(rig), weight);
-    rig.joints.forEach((j, i) => {
-      j.position.lerpVectors(motion.from[i][0], j.position, weight);
-      j.quaternion.slerpQuaternions(
-        motion.from[i][1],
-        j.quaternion.clone(),
-        weight,
-      );
-    });
-    // With bent knees, linear hip movement alone would drive the feet
-    // below ground. Keep the original and final foot levels.
-    if (floor !== null) rig.hips.position.y += floor - footHeight(rig);
+  return {
+    action,elapsed:0,duration:transitionLength(rig.motion?.action,action),
+    changingSeat:onGround(rig.motion?.action)!==onGround(action) ? .45
+      : seated(rig.motion?.action)!==seated(action) ? .27 : 0,
+    floor:soleHeight(rig),from:snapshot(rig),props,
+  };
+}
+
+function blendProps(rig,motion,t,weight) {
+  for(const key of propKeys) {
+    const item=rig[key], old=motion.props[key];
+    if(!item || (!old && !item.visible))continue;
+    if(key==='cargo' && (motion.action==='pickup'||motion.action==='put-down'))continue;
+    if(old && item.visible) {
+      item.position.lerp(old.position,1-weight);
+      item.quaternion.slerp(old.rotation,1-weight);
+      item.scale.setScalar(lerp(old.scale,item.scale.x,weight));
+    } else if(old) {
+      const scale=old.scale*(1-smoothstep(t,0,.65));
+      item.visible=scale>0;
+      item.scale.setScalar(scale);
+    } else {
+      item.scale.multiplyScalar(smoothstep(t,.22,.95));
+    }
   }
+  if(rig.cargo.visible)rig.cargo.quaternion.copy(rig.hips.quaternion).invert();
+  if(rig.bowl.visible && motion.action==='eat') {
+    const left=rig.arms[0];
+    rig.bowl.quaternion.copy(rig.hips.quaternion).multiply(left.shoulder.quaternion).multiply(left.elbow.quaternion).invert();
+  }
+}
+
+// Capture the displayed pose, including any interrupted transition. The
+// target remains live, and timing depends on elapsed seconds, never frames.
+export function animateResident(rig,action,time,dt,turn=0,clock=time) {
+  if(rig.motion?.action!==action)rig.motion=transition(rig,action);
+  const motion=rig.motion;
+  motion.elapsed+=Math.max(0,dt);
+  samplePose(rig,action,time,1,turn);
+  rig.expression(action,time,clock);
+  if(motion.elapsed<motion.duration) {
+    const t=motion.elapsed/motion.duration, weight=smootherstep(t,0,1);
+    const floor=lerp(motion.floor,soleHeight(rig),weight);
+    blendPose(rig,motion.from,weight);
+    // Move weight over the feet, tuck the knees and lean forward before
+    // standing tall. Keep the shins and toes independent of the torso lean.
+    if(motion.changingSeat) {
+      const lean=motion.changingSeat*4*weight*(1-weight);
+      rig.hips.rotation.x+=lean;
+      rig.head.rotation.x-=lean*.65;
+      rig.hips.position.z-=lean*.23;
+      for(const leg of rig.legs) {
+        leg.hip.rotation.x-=lean*1.65;
+        leg.knee.rotation.x+=lean*1.3;
+        leg.shoe.rotation.x-=lean*.65;
+      }
+    }
+    rig.hips.position.y+=floor-soleHeight(rig);
+    blendProps(rig,motion,t,weight);
+  }
+  // Other activities, including landing a canoe, reuse the plain cargo prop.
+  if(!rig.cargo.visible && rig.loads && !rig.carryTool)showLoad(rig,action);
   rig.root.updateMatrixWorld(true);
 }

@@ -1,5 +1,185 @@
 {
-  "date": "2026-11-17",
+  "economicReferenceDate": "2026-12-17",
+  "standard": "physical-calibration.md",
+  "sources": {
+    "inmet": {
+      "name": "INMET · Climate normals, 1991–2020",
+      "url": "https://portal.inmet.gov.br/normais",
+      "note": "Monthly rain, rainy days and temperature come from three Brazilian stations. Each represents one location in its biome. Hourly rain and cloud cover are simulated.",
+      "kind": "Recorded source"
+    },
+    "fao": {
+      "name": "FAO · Irrigation and Drainage Paper 56",
+      "url": "https://www.fao.org/4/X0490E/x0490e07.htm",
+      "note": "Chapter 3, equation 11 gives saturation vapour pressure from air temperature. The game uses a relative drying index. It lacks local humidity and wind measurements.",
+      "kind": "Equation reference"
+    },
+    "ipcc": {
+      "name": "IPCC · 2006 Guidelines, Energy",
+      "url": "https://www.ipcc-nggip.iges.or.jp/public/2006gl/pdf/2_Volume2/V2_1_Ch1_Introduction.pdf",
+      "note": "Volume 2, chapter 1, table 1.2 gives a default net calorific value for wood and wood waste of 15.6 TJ/Gg, equivalent to 15.6 MJ/kg. Applying it to crop fuel is a proxy.",
+      "kind": "Fuel proxy"
+    },
+    "sinapi": {
+      "name": "SINAPI · Masonry, composition 103329",
+      "url": "https://www.trf2.jus.br/system/files/2026/06/valor-estimado.pdf",
+      "note": "TRF2 public estimate, page 55. One square metre takes 1.610 mason hours plus 0.805 helper hours. Solar Friends uses their sum for conventional masonry. Local earth techniques have separate estimated rates.",
+      "kind": "Recorded source"
+    },
+    "caixa": {
+      "name": "CAIXA · SINAPI methodology",
+      "url": "https://www.caixa.gov.br/Downloads/sinapi-metodologia/Livro_SINAPI_Metodologias_Conceitos.pdf",
+      "note": "Explains how task quantities and labour coefficients are defined. Other assembly rates and local prices remain estimates.",
+      "kind": "Method"
+    },
+    "trees": {
+      "name": "Embrapa · Managed forestry",
+      "url": "https://www.embrapa.br/en/web/florestas/busca-de-noticias/-/noticia/149106379/expedicao-silvicultura-revela-produtividade-florestal-e-concentracao-da-expansao-em-mato-grosso-do-sul",
+      "note": "Eucalyptus increment of 27.6 m³ per hectare per year at a seven-year reference age informs the six-year timber rotation. Native forest regeneration is a separate question.",
+      "kind": "Recorded source"
+    },
+    "lettuce": {
+      "name": "Embrapa · Circular Técnica 56, 2007",
+      "url": "https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/780841/1/alface-organico-CT56-2007.pdf",
+      "note": "São Paulo lettuce production of 129,077 tonnes over 6,570 ha gives 1.96 kg/m². The generic vegetable harvest uses 2 kg/m². Individual bed crops use separate estimates.",
+      "kind": "Recorded source"
+    },
+    "cycle": {
+      "name": "Embrapa · Lettuce production",
+      "url": "https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1009227/1/DOC142.pdf",
+      "note": "A 45–60 day production cycle informs the generic 45-day vegetable crop.",
+      "kind": "Recorded source"
+    },
+    "hens": {
+      "name": "SENAR · Laying hens",
+      "url": "https://ead.senar.org.br/storage/senar-play/temp_zzpgvweijbxllsyjskspgunrvgglwrztcdgm/Cartilha-Completa-147.pdf",
+      "note": "Context for hen care and egg production. The village uses simplified rations and flock output.",
+      "kind": "Background"
+    },
+    "goats": {
+      "name": "Embrapa · Goat husbandry",
+      "url": "https://www.infoteca.cnptia.embrapa.br/bitstream/doc/54342/1/Doc85.pdf",
+      "note": "Context for goat care. Daily village milk and feed amounts depend on assumed herd conditions.",
+      "kind": "Background"
+    },
+    "water": {
+      "name": "ASA Brasil · Uma Terra e Duas Águas",
+      "url": "https://asabrasil.org.br/projeto/p12/",
+      "note": "A 200 m² catchment can fill a 52,000 L farm cistern after 300 mm of rain. An effective collection factor accounts for runoff losses.",
+      "kind": "Recorded source"
+    },
+    "seeds": {
+      "name": "ASA Brasil · Sementes do Semiárido",
+      "url": "https://asabrasil.org.br/projeto/sementes-do-semiarido/",
+      "note": "Community seed houses organize seed sharing. The repayment ratio in the village is an assumption.",
+      "kind": "Practice"
+    },
+    "forest": {
+      "name": "Brazilian Forest Service · Agroforestry",
+      "url": "https://www.gov.br/florestal/pt-br/centrais-de-conteudo/publicacoes/publicacoes-diversas/Restauraoecolgicacomsistemasagroflorestais.pdf#page=146",
+      "note": "Page 146 describes Ecovila Aldeia do Altiplano in Brasília. The mixed backyard plot adapts this example.",
+      "kind": "Practice"
+    },
+    "dryer": {
+      "name": "Embrapa Pantanal · Solar drying",
+      "url": "https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1037117/1/COT98.pdf",
+      "note": "Fruit preservation in Antônio Maria Coelho inspired solar food drying. Construction drying times are independent estimates.",
+      "kind": "Practice"
+    },
+    "power": {
+      "name": "ARSESP · CPFL Paulista tariff",
+      "url": "https://www.arsesp.sp.gov.br/Documentosgerais/Cartilha%20Tarifas%20de%20Fornecimento%20de%20Energia%20El%C3%A9trica%2021-09-26.pdf",
+      "note": "June 2026 tariff guide, page 22. The village adds an estimated tax allowance to the base tariff. Fixed charges and tariff flags are omitted.",
+      "kind": "Recorded source"
+    },
+    "petrol": {
+      "name": "ANP · Campinas fuel prices",
+      "url": "https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/resumo_semanal_lpc_2026_11_08-2026_11_14.xlsx",
+      "note": "8–14 November 2026, municipal workbook row 877, columns D–K. Mean gasoline price from 25 stations. The simulation uses one regional price across biomes.",
+      "kind": "Recorded source"
+    }
+  },
+  "constructionModel": {
+    "shell": {
+      "masonHours": 1.61,
+      "helperHours": 0.805,
+      "height": 2.6,
+      "openingFraction": 0.2,
+      "roofFactor": 1.2,
+      "baseStoneKg": 120,
+      "baseEarthKg": 40,
+      "tileKg": 40,
+      "standardWallKg": 80,
+      "walls": {
+        "adobe_bricks": [
+          0.2,
+          1750
+        ],
+        "blocks": [
+          0.14,
+          1850
+        ],
+        "rammed": [
+          0.3,
+          1900
+        ],
+        "bricks": [
+          0.09,
+          900
+        ]
+      },
+      "wallHours": {
+        "adobe_bricks": 3,
+        "blocks": 2.1,
+        "rammed": 3.8,
+        "lattice": 2.8
+      }
+    },
+    "sources": [
+      "sinapi",
+      "caixa"
+    ],
+    "basis": "Conventional masonry labour proxy. Other rates, thicknesses and densities estimated."
+  },
+  "kilnModel": {
+    "kiln": {
+      "ambientC": 25,
+      "peakC": 950,
+      "clayHeatKJ": 1,
+      "waterMJ": 2.57,
+      "moisture": 0.04,
+      "liningKg": 35,
+      "efficiency": 0.34,
+      "woodMJ": 15.6,
+      "heatHours": 16,
+      "coolHours": 20
+    },
+    "sources": [
+      "ipcc"
+    ],
+    "basis": "Default wood heating value. Equipment and moisture assumptions estimated."
+  },
+  "salvage": {
+    "recovery": {
+      "stone": 0.9,
+      "earth": 0.85,
+      "adobe_bricks": 0.85,
+      "tiles": 0.75,
+      "hardware": 0.7,
+      "wood": 0.65,
+      "planks": 0.65,
+      "bamboo": 0.45,
+      "seasoned": 0.45,
+      "bricks": 0.3,
+      "walls": 0.3,
+      "rammed": 0.65,
+      "blocks": 0.55,
+      "thatch": 0.1,
+      "plaster": 0
+    },
+    "defaultFraction": 0.5,
+    "basis": "Estimated at full condition. See recoveryRate for wear."
+  },
   "reference": {
     "region": "Campinas, São Paulo",
     "electricity": {
@@ -8,10 +188,619 @@
       "capacityKw": 4
     },
     "transport": {
-      "gasolineReaisPerLiter": 6.47,
+      "gasolineReaisPerLiter": 6.42,
       "kmPerLiter": 10,
       "roadKmPerHour": 40,
-      "handlingMinutes": 12
+      "handlingMinutes": 12,
+      "smallDrop": 35,
+      "dropPerKm": 0.8,
+      "truckHandling": 451.84,
+      "truckPerKm": 3.9826
+    }
+  },
+  "shifts": {
+    "fourHours": {
+      "iara": {
+        "name": "Plant nursery assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "bento": {
+        "name": "Carpentry repairs",
+        "hours": 4,
+        "pay": 64
+      },
+      "luz": {
+        "name": "Community café cook",
+        "hours": 4,
+        "pay": 52
+      },
+      "caua": {
+        "name": "Solar installation assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "nina": {
+        "name": "Environmental education tutor",
+        "hours": 4,
+        "pay": 65
+      }
+    },
+    "roundTripBusFare": 12,
+    "source": "economy-work.md"
+  },
+  "grid": {
+    "capacity": 4,
+    "tariff": 0.95,
+    "minimumKwh": 30,
+    "cycleDays": 30,
+    "source": "economy-power.md"
+  },
+  "cargo": {
+    "car": {
+      "version": 1,
+      "cargoKg": 350,
+      "cargoM3": 1.2,
+      "batchesPerBuyerDay": 8,
+      "dispatchAfter": 40
+    },
+    "truck": {
+      "cargoKg": 5000,
+      "cargoM3": 12
+    }
+  },
+  "buyerTerms": {
+    "wood": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 216,
+      "bulkPackReais": 172.8
+    },
+    "hardware": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 16,
+      "regularPackReais": 15,
+      "bulkPackReais": 12
+    },
+    "roofing": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 48,
+      "regularPackReais": 120,
+      "bulkPackReais": 96
+    },
+    "tarp": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 25,
+      "bulkPackReais": 20
+    },
+    "tank": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 128,
+      "bulkPackReais": 96
+    },
+    "plumbing": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 16,
+      "bulkPackReais": 12
+    },
+    "sanitation": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 32,
+      "bulkPackReais": 24
+    },
+    "greens": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 62.5,
+      "bulkPackReais": 50
+    },
+    "greens_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "beans": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 123.1,
+      "bulkPackReais": 98.48
+    },
+    "beans_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "corn": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 20,
+      "bulkPackReais": 16
+    },
+    "corn_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "cassava": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 17.4,
+      "bulkPackReais": 13.92
+    },
+    "cassava_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 4,
+      "bulkPackReais": 3.2
+    },
+    "sweet_potato": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 35,
+      "bulkPackReais": 28
+    },
+    "sweet_potato_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 6,
+      "bulkPackReais": 4.8
+    },
+    "pumpkin": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 25,
+      "bulkPackReais": 20
+    },
+    "pumpkin_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "cowpea": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 60,
+      "bulkPackReais": 48
+    },
+    "cowpea_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "bucket": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 15,
+      "bulkPackReais": 12
+    },
+    "garden-tools": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 47.5,
+      "bulkPackReais": 38
+    },
+    "carpentry-tools": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 60,
+      "bulkPackReais": 48
+    },
+    "harvest-basket": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 12.5,
+      "bulkPackReais": 10
+    },
+    "cleaning-kit": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 27.5,
+      "bulkPackReais": 22
+    },
+    "watering-can": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 22.5,
+      "bulkPackReais": 18
+    },
+    "wheelbarrow": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 90,
+      "bulkPackReais": 72
+    },
+    "bicycle": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 225,
+      "bulkPackReais": 180
+    },
+    "produce-crates": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 12.5,
+      "bulkPackReais": 10
+    },
+    "stalks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 4,
+      "bulkPackReais": 3.2
+    },
+    "fibre": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "adobe_bricks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 32,
+      "bulkPackReais": 25.6
+    },
+    "cement": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 2,
+      "bulkPackReais": 1.6
+    },
+    "blocks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 44,
+      "bulkPackReais": 35.2
+    },
+    "plaster": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 26,
+      "bulkPackReais": 20.8
+    },
+    "formwork": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 180,
+      "bulkPackReais": 144
+    },
+    "strips": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 8,
+      "bulkPackReais": 6.4
+    },
+    "treatment": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 40,
+      "bulkPackReais": 32
+    },
+    "seasoned": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 28,
+      "bulkPackReais": 22.4
+    },
+    "lattice": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 30,
+      "bulkPackReais": 24
+    },
+    "cane_frame": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 152,
+      "bulkPackReais": 121.6
+    },
+    "beams": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 148,
+      "bulkPackReais": 118.4
+    },
+    "joinery": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 300,
+      "bulkPackReais": 240
+    },
+    "furniture": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 360,
+      "bulkPackReais": 288
+    },
+    "fuel": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 16,
+      "bulkPackReais": 12.8
+    },
+    "clay": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "bricks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 48,
+      "bulkPackReais": 38.4
+    },
+    "aggregate": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 14,
+      "bulkPackReais": 11.2
+    },
+    "pipes": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 36,
+      "bulkPackReais": 28.8
+    },
+    "pots": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 28,
+      "bulkPackReais": 22.4
+    },
+    "ollas": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 32,
+      "bulkPackReais": 25.6
+    },
+    "trellis": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 32,
+      "bulkPackReais": 25.6
+    },
+    "rope": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 16,
+      "bulkPackReais": 12.8
+    },
+    "mats": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 28,
+      "bulkPackReais": 22.4
+    },
+    "thatch": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 34,
+      "bulkPackReais": 27.2
+    },
+    "handles": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "reclaimed": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 20,
+      "bulkPackReais": 16
+    },
+    "cooling": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 240,
+      "bulkPackReais": 180
+    },
+    "tool_heads": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 32.5,
+      "bulkPackReais": 26
+    },
+    "repair_supplies": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 7.5,
+      "bulkPackReais": 6
+    },
+    "soap": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 4,
+      "bulkPackReais": 3.2
+    },
+    "wheel_kit": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 32.5,
+      "bulkPackReais": 26
+    },
+    "logs": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 48,
+      "bulkPackReais": 38.4
+    },
+    "planks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 120,
+      "bulkPackReais": 96
+    },
+    "bamboo": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 24,
+      "bulkPackReais": 19.2
+    },
+    "earth": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 9,
+      "bulkPackReais": 7.2
+    },
+    "stone": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 21,
+      "bulkPackReais": 16.8
+    },
+    "frames": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 160,
+      "bulkPackReais": 128
+    },
+    "walls": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 64,
+      "regularPackReais": 40,
+      "bulkPackReais": 32
+    },
+    "tiles": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 54,
+      "bulkPackReais": 43.2
+    },
+    "electrical": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 8,
+      "regularPackReais": 57.6,
+      "bulkPackReais": 43.2
+    },
+    "covering": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 40,
+      "bulkPackReais": 32
+    },
+    "panels": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 4,
+      "regularPackReais": 560,
+      "bulkPackReais": 420
+    },
+    "batteries": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 2400,
+      "bulkPackReais": 1800
+    },
+    "pumps": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 64,
+      "bulkPackReais": 48
+    },
+    "tools": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 8,
+      "regularPackReais": 14.4,
+      "bulkPackReais": 10.8
+    },
+    "food": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 96,
+      "regularPackReais": 60,
+      "bulkPackReais": 48
+    },
+    "meals": {
+      "buyer": "Local café",
+      "dailyUnits": 48,
+      "regularPackReais": 72,
+      "bulkPackReais": 57.6
+    },
+    "eggs": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 96,
+      "regularPackReais": 5.63,
+      "bulkPackReais": 4.5
+    },
+    "compost": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 16,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "seedlings": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 16,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "tree_starts": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 20,
+      "bulkPackReais": 16
+    },
+    "bamboo_starts": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 40,
+      "bulkPackReais": 32
+    },
+    "coffee_starts": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 20,
+      "regularPackReais": 30,
+      "bulkPackReais": 24
+    },
+    "coffee": {
+      "buyer": "Local café",
+      "dailyUnits": 40,
+      "regularPackReais": 275,
+      "bulkPackReais": 220
+    },
+    "fodder": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 24,
+      "regularPackReais": 21,
+      "bulkPackReais": 16.8
+    },
+    "milk": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 48,
+      "regularPackReais": 36,
+      "bulkPackReais": 28.8
+    },
+    "honey": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 32,
+      "regularPackReais": 116,
+      "bulkPackReais": 92.8
+    },
+    "goats": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 4,
+      "regularPackReais": 900,
+      "bulkPackReais": 720
+    },
+    "bees": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 2,
+      "regularPackReais": 200,
+      "bulkPackReais": 160
+    },
+    "hens": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 6,
+      "regularPackReais": 90,
+      "bulkPackReais": 72
     }
   },
   "startingCapital": {
@@ -54,10 +843,10 @@
       "canonicalUnit": "units",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 6,
-      "retailPackPriceReais": 120,
+      "retailPackPriceReais": 240,
       "kg": 8,
       "m3": 0.035,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "São Paulo SINAPI 7213 and retail roofing comparison for 2 m²",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "tarp": {
@@ -109,10 +898,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 30,
+      "retailPackPriceReais": 90,
       "kg": 1,
       "m3": 0.004,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "greens_seed": {
@@ -131,10 +920,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 30,
+      "retailPackPriceReais": 160,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "beans_seed": {
@@ -153,10 +942,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 30,
+      "retailPackPriceReais": 60,
       "kg": 1,
       "m3": 0.003,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "corn_seed": {
@@ -178,7 +967,7 @@
       "retailPackPriceReais": 45,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "cassava_seed": {
@@ -197,10 +986,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 45,
+      "retailPackPriceReais": 55,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "sweet_potato_seed": {
@@ -219,10 +1008,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 35,
+      "retailPackPriceReais": 50,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "pumpkin_seed": {
@@ -241,10 +1030,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 80,
+      "retailPackPriceReais": 100,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "cowpea_seed": {
@@ -354,6 +1143,424 @@
       "retailPackPriceReais": 25,
       "kg": 2,
       "m3": 0.04,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "stalks": {
+      "name": "Collected crop stalks",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 8,
+      "kg": 1,
+      "m3": 0.01,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "digestate": {
+      "name": "Digestate",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 1,
+      "m3": 0.001,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "sifted": {
+      "name": "Prepared earth",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 20,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 20,
+      "m3": 0.015,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "fibre": {
+      "name": "Plant fibre",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 24,
+      "kg": 1,
+      "m3": 0.008,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "wet_adobe": {
+      "name": "Wet adobe",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 22,
+      "m3": 0.018,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "adobe_bricks": {
+      "name": "Adobe bricks",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 64,
+      "kg": 19,
+      "m3": 0.016,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "cement": {
+      "name": "Cement",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 4,
+      "kg": 1,
+      "m3": 0.00085,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "blocks": {
+      "name": "Stabilized earth blocks",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 88,
+      "kg": 19,
+      "m3": 0.015,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "plaster": {
+      "name": "Natural plaster",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 15,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 52,
+      "kg": 15,
+      "m3": 0.012,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "formwork": {
+      "name": "Ramming formwork",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 360,
+      "kg": 5,
+      "m3": 0.025,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "rammed": {
+      "name": "Rammed earth sections",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 18,
+      "m3": 0.015,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "strips": {
+      "name": "Split bamboo",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 16,
+      "kg": 0.8,
+      "m3": 0.005,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "treatment": {
+      "name": "Bamboo preservative",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 80,
+      "kg": 1,
+      "m3": 0.002,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "treated": {
+      "name": "Treated poles",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 3,
+      "m3": 0.018,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "seasoned": {
+      "name": "Structural bamboo",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 56,
+      "kg": 2.7,
+      "m3": 0.018,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "lattice": {
+      "name": "Woven panels",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 60,
+      "kg": 2,
+      "m3": 0.024,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "cane_frame": {
+      "name": "Bamboo frames",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 304,
+      "kg": 10,
+      "m3": 0.065,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "beams": {
+      "name": "Timber beams",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 296,
+      "kg": 7,
+      "m3": 0.024,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "joinery": {
+      "name": "Door and window set",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 600,
+      "kg": 8,
+      "m3": 0.06,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "furniture": {
+      "name": "Bed and table set",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 720,
+      "kg": 9,
+      "m3": 0.08,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "dust": {
+      "name": "Clean sawdust",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 0.5,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 0.5,
+      "m3": 0.005,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "offcuts": {
+      "name": "Untreated offcuts",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 1,
+      "m3": 0.005,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "fuel": {
+      "name": "Dry fuel bundle",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 2,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 32,
+      "kg": 2,
+      "m3": 0.008,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "clay": {
+      "name": "Washed clay",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 16,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 24,
+      "kg": 16,
+      "m3": 0.012,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "greenware": {
+      "name": "Unfired clay blanks",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 16,
+      "m3": 0.014,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "blanks": {
+      "name": "Dry clay blanks",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 14,
+      "m3": 0.014,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "bricks": {
+      "name": "Fired bricks",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 96,
+      "kg": 12,
+      "m3": 0.01,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "shards": {
+      "name": "Ceramic fragments",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": null,
+      "retailPackPriceReais": 0,
+      "kg": 1,
+      "m3": 0.002,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "aggregate": {
+      "name": "Recycled aggregate",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 10,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 28,
+      "kg": 10,
+      "m3": 0.007,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "pipes": {
+      "name": "Clay drainpipes",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 72,
+      "kg": 4,
+      "m3": 0.01,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "pots": {
+      "name": "Storage jars",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 56,
+      "kg": 3,
+      "m3": 0.012,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "ollas": {
+      "name": "Irrigation pots",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 64,
+      "kg": 3,
+      "m3": 0.012,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "trellis": {
+      "name": "Trellis",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 64,
+      "kg": 3,
+      "m3": 0.018,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "rope": {
+      "name": "Fibre rope",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 32,
+      "kg": 1,
+      "m3": 0.004,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "mats": {
+      "name": "Woven mats",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 56,
+      "kg": 2,
+      "m3": 0.015,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "thatch": {
+      "name": "Thatch bundles",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 68,
+      "kg": 4,
+      "m3": 0.04,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "handles": {
+      "name": "Tool handles",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 24,
+      "kg": 0.5,
+      "m3": 0.003,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "reclaimed": {
+      "name": "Salvaged boards",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 40,
+      "kg": 1.5,
+      "m3": 0.006,
       "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
@@ -571,10 +1778,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 12,
-      "retailPackPriceReais": 48,
+      "retailPackPriceReais": 120,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "meals": {
@@ -582,10 +1789,10 @@
       "canonicalUnit": "units",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 12,
-      "retailPackPriceReais": 96,
+      "retailPackPriceReais": 192,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "eggs": {
@@ -593,10 +1800,10 @@
       "canonicalUnit": "units",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 12,
-      "retailPackPriceReais": 36,
+      "retailPackPriceReais": 12,
       "kg": 0.06,
       "m3": 0.0001,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "compost": {
@@ -604,10 +1811,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 8,
-      "retailPackPriceReais": 64,
+      "retailPackPriceReais": 24,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "Small-bag vermicompost retail proxy in economy-calibration.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "scraps": {
@@ -681,10 +1888,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 600,
+      "retailPackPriceReais": 550,
       "kg": 1,
       "m3": 0.0015,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "fodder": {
@@ -692,10 +1899,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 12,
-      "retailPackPriceReais": 24,
+      "retailPackPriceReais": 42,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "milk": {
@@ -703,10 +1910,10 @@
       "canonicalUnit": "L",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 6,
-      "retailPackPriceReais": 42,
+      "retailPackPriceReais": 72,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "honey": {
@@ -714,10 +1921,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 4,
-      "retailPackPriceReais": 48,
+      "retailPackPriceReais": 232,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "goats": {
@@ -756,6 +1963,141 @@
   },
   "biology": {
     "parameters": {
+      "dry_produce": {
+        "days": 0.20833333333333334,
+        "window": null,
+        "seasonal": false
+      },
+      "dry_corn": {
+        "days": 0.25,
+        "window": null,
+        "seasonal": false
+      },
+      "compress": {
+        "days": 28,
+        "stage": "Curing",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "sun_adobe": {
+        "days": 21,
+        "stage": "Drying",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "roof_adobe": {
+        "days": 24,
+        "stage": "Drying",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "preserve_poles": {
+        "days": 7,
+        "stage": "Soaking",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "season": {
+        "days": 56,
+        "stage": "Seasoning",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "fibres": {
+        "days": 1,
+        "stage": "Drying",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "biomass": {
+        "days": 2,
+        "stage": "Drying",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "carbon": {
+        "days": 60,
+        "stage": "Composting",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "air_clay": {
+        "days": 5,
+        "stage": "Drying",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "tile_pair": {
+        "days": 1.5,
+        "stage": "Firing and cooling",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "tile_load": {
+        "days": 1.5,
+        "stage": "Firing and cooling",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "brick_load": {
+        "days": 1.5,
+        "stage": "Firing and cooling",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "drains": {
+        "days": 1.5,
+        "stage": "Firing and cooling",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "pottery": {
+        "days": 1.5,
+        "stage": "Firing and cooling",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "irrigators": {
+        "days": 1.5,
+        "stage": "Firing and cooling",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "digest": {
+        "days": 30,
+        "stage": "Digesting",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "mature": {
+        "days": 45,
+        "stage": "Composting",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "mulch": {
+        "days": 30,
+        "stage": "Composting",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "briquettes": {
+        "days": 3,
+        "stage": "Drying",
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "tiles": {
+        "stage": "Preparing, firing and cooling",
+        "days": 6.5,
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "quintal_harvest": {
+        "days": 70,
+        "window": 7,
+        "seasonal": true
+      },
       "baby_greens": {
         "days": 21,
         "window": 3,
@@ -826,6 +2168,11 @@
       }
     },
     "carePerGrowingArea": {
+      "quintal_harvest": {
+        "kind": "quintal",
+        "area": 100,
+        "liters": 80
+      },
       "wood": {
         "kind": "supply-0",
         "area": 36,
@@ -892,49 +2239,290 @@
     "basis": "Mixed published cycle/yield references and engineering assumptions, documented in economy-biology.md; not species-specific yield forecasts"
   },
   "recipes": {
+    "save_beans": {
+      "name": "Save bush beans · 2 kg → 4 packets",
+      "kind": "seed-house",
+      "input": {
+        "beans": 2
+      },
+      "output": {
+        "beans_seed": 4,
+        "scraps": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2,
+        "outputKg": 1.4,
+        "lossKg": 0.6000000000000001,
+        "sink": "Moisture lost during seed drying"
+      },
+      "sources": [
+        "seeds"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "save_cowpea": {
+      "name": "Save cowpeas · 2 kg → 4 packets",
+      "kind": "seed-house",
+      "input": {
+        "cowpea": 2
+      },
+      "output": {
+        "cowpea_seed": 4,
+        "scraps": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2,
+        "outputKg": 1.4,
+        "lossKg": 0.6000000000000001,
+        "sink": "Moisture lost during seed drying"
+      },
+      "sources": [
+        "seeds"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "save_corn": {
+      "name": "Save sweet corn · 2 kg → 4 packets",
+      "kind": "seed-house",
+      "input": {
+        "corn": 2
+      },
+      "output": {
+        "corn_seed": 4,
+        "scraps": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2,
+        "outputKg": 1.4,
+        "lossKg": 0.6000000000000001,
+        "sink": "Moisture lost during seed drying"
+      },
+      "sources": [
+        "seeds"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "save_pumpkin": {
+      "name": "Save pumpkin · 5 kg → 4 packets",
+      "kind": "seed-house",
+      "input": {
+        "pumpkin": 5
+      },
+      "output": {
+        "pumpkin_seed": 4,
+        "scraps": 1,
+        "food": 3
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.4125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 5,
+        "outputKg": 4.2,
+        "lossKg": 0.7999999999999998,
+        "sink": "Moisture lost during seed drying"
+      },
+      "sources": [
+        "seeds"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "dry_produce": {
+      "name": "Dry ingredients",
+      "kind": "solar-dryer",
+      "input": {
+        "food": 6
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.3375,
+      "referenceDays": 0.20833333333333334,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5,
+        "lossKg": 1,
+        "sink": "Moisture lost in the solar dryer"
+      },
+      "sources": [
+        "dryer"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "dry_corn": {
+      "name": "Dry sweet corn",
+      "kind": "solar-dryer",
+      "input": {
+        "corn": 6
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.3375,
+      "referenceDays": 0.25,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5,
+        "lossKg": 1,
+        "sink": "Moisture lost in the solar dryer"
+      },
+      "sources": [
+        "dryer"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "quintal_harvest": {
+      "name": "Grow fruit and cowpeas",
+      "kind": "quintal",
+      "input": {
+        "cowpea_seed": 1
+      },
+      "output": {
+        "food": 8,
+        "cowpea": 8,
+        "scraps": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5625,
+      "referenceDays": 70,
+      "massBalance": null,
+      "sources": [
+        "forest"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "line_fish": {
+      "name": "Line fishing",
+      "kind": "fishing-pier",
+      "input": {},
+      "output": {
+        "food": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.75,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "tide_net": {
+      "name": "High-tide net",
+      "kind": "fishing-pier",
+      "input": {},
+      "output": {
+        "food": 5
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.0875,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "desalination": {
+      "name": "Fit a seawater filter",
+      "kind": "water-pump",
+      "input": {
+        "pumps": 1,
+        "plumbing": 2,
+        "electrical": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
     "solar_upgrade": {
+      "name": "Install rooftop solar and battery",
+      "kind": "home",
       "input": {
         "panels": 1,
         "batteries": 1,
         "electrical": 1
       },
       "output": {},
-      "residentHours": 0.675,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.675,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "fell_tree": {
+      "name": "Fell selected tree",
+      "kind": "wild-tree",
       "input": {},
       "output": {
         "logs": 12
       },
-      "residentHours": 0.675,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.675,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "saw_timber": {
+      "name": "Saw raw wood into timber",
+      "kind": "supply-5",
       "input": {
         "logs": 6
       },
       "output": {
         "wood": 4
       },
-      "residentHours": 1.8,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 1.8,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 36,
+        "outputKg": 16,
+        "lossKg": 20,
+        "sink": "Uncollected wood offcuts and sawdust"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "saw_planks": {
+      "name": "Saw timber into planks",
+      "kind": "supply-5",
       "input": {
         "wood": 3
       },
       "output": {
         "planks": 6
       },
-      "residentHours": 1.2,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 1.2,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 12,
+        "outputKg": 9,
+        "lossKg": 3,
+        "sink": "Uncollected wood offcuts and sawdust"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "frames": {
+      "name": "Prepare frames",
+      "kind": "workshop",
       "input": {
         "planks": 2,
         "hardware": 1
@@ -942,34 +2530,76 @@
       "output": {
         "frames": 1
       },
-      "residentHours": 0.225,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.225,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 5,
+        "outputKg": 4,
+        "lossKg": 1,
+        "sink": "Joinery offcuts and fastening waste"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "walls": {
+      "name": "Make earth walls",
+      "kind": "workshop",
       "input": {
         "earth": 2
       },
       "output": {
         "walls": 2
       },
-      "residentHours": 0.225,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.225,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 40,
+        "outputKg": 36,
+        "lossKg": 4,
+        "sink": "Unrecovered earth trimmings"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "tiles": {
+      "name": "Fire roof tiles",
+      "kind": "workshop",
       "input": {
         "earth": 2,
-        "wood": 1
+        "wood": 3
       },
       "output": {
         "tiles": 2
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 3,
+      "referenceDays": 6.5,
+      "stage": "Preparing, firing and cooling",
+      "massBalance": {
+        "inputKg": 52,
+        "outputKg": 24,
+        "lossKg": 28,
+        "sink": "Firing moisture and fuel losses"
+      },
+      "firing": {
+        "loadKg": 28,
+        "sensibleMJ": 57.23899999999999,
+        "moistureMJ": 2.8784,
+        "requiredMJ": 176.81588235294114,
+        "packs": 3,
+        "suppliedMJ": 187.2,
+        "days": 1.5
+      },
+      "sources": [
+        "ipcc"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
     "meals": {
+      "name": "Cook a meal batch",
+      "kind": "kitchen",
       "input": {
         "food": 4
       },
@@ -977,11 +2607,43 @@
         "meals": 4,
         "scraps": 1
       },
-      "residentHours": 0.1875,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.1875,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5,
+        "lossKg": 1,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "preserve_greens": {
+      "name": "Dry leafy greens for provisions",
+      "kind": "kitchen",
+      "input": {
+        "greens": 6
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 2
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.5625,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 8,
+        "outputKg": 6,
+        "lossKg": 2,
+        "sink": "Drying moisture losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "preserve_meals": {
+      "name": "Prepare dried provisions",
+      "kind": "kitchen",
       "input": {
         "food": 6
       },
@@ -989,11 +2651,21 @@
         "meals": 4,
         "scraps": 2
       },
-      "residentHours": 0.5625,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.5625,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 8,
+        "outputKg": 6,
+        "lossKg": 2,
+        "sink": "Drying moisture losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "farinha": {
+      "name": "Toast cassava into farinha provisions",
+      "kind": "kitchen",
       "input": {
         "cassava": 8
       },
@@ -1001,80 +2673,132 @@
         "meals": 4,
         "scraps": 2
       },
-      "residentHours": 0.675,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.675,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 8,
+        "outputKg": 6,
+        "lossKg": 2,
+        "sink": "Pressing and toasting moisture losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "cold_storage": {
+      "name": "Install kitchen cold storage",
+      "kind": "kitchen",
       "input": {
         "cooling": 1,
         "electrical": 1,
         "hardware": 1
       },
       "output": {},
-      "residentHours": 0.9,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "compost": {
+      "name": "Turn compost",
+      "kind": "compost",
       "input": {
         "scraps": 4
       },
       "output": {
         "compost": 2
       },
-      "residentHours": 0.3,
-      "growthDays": 60,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 60,
+      "massBalance": {
+        "inputKg": 4,
+        "outputKg": 2,
+        "lossKg": 2,
+        "sink": "Composting gas and moisture"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "saplings": {
+      "name": "Raise tree seedlings into saplings",
+      "kind": "seedling-bench",
       "input": {
         "tree_starts": 4
       },
       "output": {
         "saplings": 4
       },
-      "residentHours": 0.45,
-      "growthDays": 180,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.45,
+      "referenceDays": 180,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "wood": {
+      "name": "Grow and harvest timber",
+      "kind": "supply-0",
       "input": {},
       "output": {
         "logs": 48
       },
-      "residentHours": 5.4,
-      "growthDays": 2190,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 5.4,
+      "referenceDays": 2190,
+      "massBalance": null,
+      "sources": [
+        "trees"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
     "bamboo": {
+      "name": "Cut mature bamboo",
+      "kind": "supply-1",
       "input": {},
       "output": {
         "bamboo": 8
       },
-      "residentHours": 0.3,
-      "growthDays": 365,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 365,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "earth": {
+      "name": "Extract building earth",
+      "kind": "supply-2",
       "input": {},
       "output": {
         "earth": 12
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "stone": {
+      "name": "Extract stone",
+      "kind": "supply-3",
       "input": {},
       "output": {
         "stone": 8
       },
-      "residentHours": 0.375,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.375,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "baby_greens": {
+      "name": "Grow baby salad greens",
+      "kind": "garden",
       "input": {
         "seedlings": 1
       },
@@ -1082,11 +2806,16 @@
         "food": 6,
         "scraps": 1
       },
-      "residentHours": 0.2625,
-      "growthDays": 21,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 3,
+      "nominalResidentHours": 0.2625,
+      "referenceDays": 21,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "vegetables": {
+      "name": "Plant and harvest vegetables",
+      "kind": "garden",
       "input": {
         "seedlings": 2
       },
@@ -1094,11 +2823,19 @@
         "food": 32,
         "scraps": 4
       },
-      "residentHours": 0.45,
-      "growthDays": 45,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 6,
+      "nominalResidentHours": 0.45,
+      "referenceDays": 45,
+      "massBalance": null,
+      "sources": [
+        "lettuce",
+        "cycle"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
     "greenhouse": {
+      "name": "Grow greenhouse vegetables",
+      "kind": "greenhouse",
       "input": {
         "seedlings": 2
       },
@@ -1106,68 +2843,138 @@
         "food": 48,
         "scraps": 6
       },
-      "residentHours": 0.525,
-      "growthDays": 40,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 8,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 40,
+      "massBalance": null,
+      "sources": [
+        "lettuce",
+        "cycle"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
     "fruit": {
+      "name": "Harvest orchard fruit",
+      "kind": "orchard",
       "input": {},
       "output": {
         "food": 12,
         "scraps": 2
       },
-      "residentHours": 0.2625,
-      "growthDays": 120,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 4,
+      "nominalResidentHours": 0.2625,
+      "referenceDays": 120,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "bananas": {
+      "name": "Harvest bananas",
+      "kind": "grove",
       "input": {},
       "output": {
         "food": 12,
         "scraps": 2
       },
-      "residentHours": 0.2625,
-      "growthDays": 270,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 4,
+      "nominalResidentHours": 0.2625,
+      "referenceDays": 270,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "coffee": {
+      "name": "Pick and dry coffee",
+      "kind": "coffee",
       "input": {},
       "output": {
         "coffee": 24,
         "scraps": 12
       },
-      "residentHours": 7.2,
-      "growthDays": 330,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 8,
+      "nominalResidentHours": 7.2,
+      "referenceDays": 330,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "eggs": {
+      "name": "Collect eggs",
+      "kind": "coop",
       "input": {},
       "output": {
         "eggs": 6
       },
-      "residentHours": 0.1875,
-      "growthDays": 3,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.1875,
+      "referenceDays": 3,
+      "massBalance": null,
+      "sources": [
+        "hens"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
     "milk": {
+      "name": "Milk goats",
+      "kind": "goat_pasture",
       "input": {},
       "output": {
         "milk": 4
       },
-      "residentHours": 0.2625,
-      "growthDays": 1,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.2625,
+      "referenceDays": 1,
+      "massBalance": null,
+      "sources": [
+        "goats"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "clean_coop": {
+      "name": "Clean the coop",
+      "kind": "coop",
+      "input": {},
+      "output": {
+        "scraps": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.225,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "clean_pasture": {
+      "name": "Clean the goat pen",
+      "kind": "goat_pasture",
+      "input": {},
+      "output": {
+        "scraps": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "honey": {
+      "name": "Tend hives and collect honey",
+      "kind": "apiary",
       "input": {},
       "output": {
         "honey": 3
       },
-      "residentHours": 0.2625,
-      "growthDays": 90,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.2625,
+      "referenceDays": 90,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "craft_garden-tools": {
+      "name": "Craft garden tools",
+      "kind": "supply-5",
       "input": {
         "wood": 2,
         "tool_heads": 1
@@ -1175,22 +2982,32 @@
       "output": {
         "garden-tools": 1
       },
-      "residentHours": 1.35,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 1.35,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "craft_harvest-basket": {
+      "name": "Craft harvest basket",
+      "kind": "supply-5",
       "input": {
         "bamboo": 2
       },
       "output": {
         "harvest-basket": 1
       },
-      "residentHours": 1.8,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 1.8,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "craft_wheelbarrow": {
+      "name": "Craft wheelbarrow",
+      "kind": "workshop",
       "input": {
         "planks": 4,
         "hardware": 1,
@@ -1199,11 +3016,16 @@
       "output": {
         "wheelbarrow": 1
       },
-      "residentHours": 2.7,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 2.7,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "craft_produce-crates": {
+      "name": "Craft produce crate",
+      "kind": "supply-5",
       "input": {
         "planks": 2,
         "hardware": 1
@@ -1211,283 +3033,444 @@
       "output": {
         "produce-crates": 1
       },
-      "residentHours": 0.9,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "repair_bucket": {
+      "name": "Repair bucket",
+      "kind": "supply-5",
       "input": {
         "repair_supplies": 1
       },
       "output": {},
-      "residentHours": 0.9,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "repair_garden-tools": {
+      "name": "Repair garden tools",
+      "kind": "supply-5",
       "input": {
         "repair_supplies": 1
       },
       "output": {},
-      "residentHours": 0.9,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "repair_carpentry-tools": {
+      "name": "Repair carpentry tools",
+      "kind": "supply-5",
       "input": {
         "repair_supplies": 1
       },
       "output": {},
-      "residentHours": 0.9,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "repair_harvest-basket": {
+      "name": "Repair harvest basket",
+      "kind": "supply-5",
       "input": {
         "repair_supplies": 1
       },
       "output": {},
-      "residentHours": 0.9,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "repair_cleaning-kit": {
+      "name": "Repair cleaning kit",
+      "kind": "supply-5",
       "input": {
         "repair_supplies": 1
       },
       "output": {},
-      "residentHours": 0.9,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "repair_watering-can": {
+      "name": "Repair watering can",
+      "kind": "supply-5",
+      "input": {
+        "repair_supplies": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "repair_wheelbarrow": {
+      "name": "Repair wheelbarrow",
+      "kind": "supply-5",
+      "input": {
+        "repair_supplies": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "repair_bicycle": {
+      "name": "Repair bicycle",
+      "kind": "supply-5",
+      "input": {
+        "repair_supplies": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "repair_produce-crates": {
+      "name": "Repair produce crate",
+      "kind": "supply-5",
+      "input": {
+        "repair_supplies": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "farm_prepare": {
-      "input": {
-        "compost": 100,
-        "greens_seed": 100,
-        "beans_seed": 100,
-        "corn_seed": 100,
-        "cassava_seed": 100,
-        "sweet_potato_seed": 100,
-        "pumpkin_seed": 100,
-        "cowpea_seed": 100
-      },
-      "output": {
-        "greens": 100,
-        "beans": 100,
-        "corn": 100,
-        "cassava": 100,
-        "sweet_potato": 100,
-        "pumpkin": 100,
-        "cowpea": 100,
-        "scraps": 1000000
-      },
-      "residentHours": 0.007500000000000001,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "name": "Preparing a bed",
+      "kind": "cultivation",
+      "action": "prepare",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
     },
     "farm_plant": {
-      "input": {
-        "compost": 100,
-        "greens_seed": 100,
-        "beans_seed": 100,
-        "corn_seed": 100,
-        "cassava_seed": 100,
-        "sweet_potato_seed": 100,
-        "pumpkin_seed": 100,
-        "cowpea_seed": 100
-      },
-      "output": {
-        "greens": 100,
-        "beans": 100,
-        "corn": 100,
-        "cassava": 100,
-        "sweet_potato": 100,
-        "pumpkin": 100,
-        "cowpea": 100,
-        "scraps": 1000000
-      },
-      "residentHours": 0.007500000000000001,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "name": "Planting a bed",
+      "kind": "cultivation",
+      "action": "plant",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
     },
     "farm_harvest": {
-      "input": {
-        "compost": 100,
-        "greens_seed": 100,
-        "beans_seed": 100,
-        "corn_seed": 100,
-        "cassava_seed": 100,
-        "sweet_potato_seed": 100,
-        "pumpkin_seed": 100,
-        "cowpea_seed": 100
-      },
-      "output": {
-        "greens": 100,
-        "beans": 100,
-        "corn": 100,
-        "cassava": 100,
-        "sweet_potato": 100,
-        "pumpkin": 100,
-        "cowpea": 100,
-        "scraps": 1000000
-      },
-      "residentHours": 0.007500000000000001,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "name": "Harvesting a bed",
+      "kind": "cultivation",
+      "action": "harvest",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
     },
     "farm_clear": {
-      "input": {
-        "compost": 100,
-        "greens_seed": 100,
-        "beans_seed": 100,
-        "corn_seed": 100,
-        "cassava_seed": 100,
-        "sweet_potato_seed": 100,
-        "pumpkin_seed": 100,
-        "cowpea_seed": 100
-      },
-      "output": {
-        "greens": 100,
-        "beans": 100,
-        "corn": 100,
-        "cassava": 100,
-        "sweet_potato": 100,
-        "pumpkin": 100,
-        "cowpea": 100,
-        "scraps": 1000000
-      },
-      "residentHours": 0.007500000000000001,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "name": "Clearing a bed",
+      "kind": "cultivation",
+      "action": "clear",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
     },
     "farm_amend": {
-      "input": {
-        "compost": 100,
-        "greens_seed": 100,
-        "beans_seed": 100,
-        "corn_seed": 100,
-        "cassava_seed": 100,
-        "sweet_potato_seed": 100,
-        "pumpkin_seed": 100,
-        "cowpea_seed": 100
-      },
-      "output": {
-        "greens": 100,
-        "beans": 100,
-        "corn": 100,
-        "cassava": 100,
-        "sweet_potato": 100,
-        "pumpkin": 100,
-        "cowpea": 100,
-        "scraps": 1000000
-      },
-      "residentHours": 0.007500000000000001,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "name": "Working compost into a bed",
+      "kind": "cultivation",
+      "action": "amend",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
     },
     "farm_collect": {
-      "input": {
-        "compost": 100,
-        "greens_seed": 100,
-        "beans_seed": 100,
-        "corn_seed": 100,
-        "cassava_seed": 100,
-        "sweet_potato_seed": 100,
-        "pumpkin_seed": 100,
-        "cowpea_seed": 100
-      },
-      "output": {
-        "greens": 100,
-        "beans": 100,
-        "corn": 100,
-        "cassava": 100,
-        "sweet_potato": 100,
-        "pumpkin": 100,
-        "cowpea": 100,
-        "scraps": 1000000
-      },
-      "residentHours": 0.007500000000000001,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "name": "Collecting crop residues",
+      "kind": "cultivation",
+      "action": "collect",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
     },
     "cook_greens": {
+      "name": "Cook leafy greens",
+      "kind": "kitchen",
       "input": {
         "greens": 4
       },
       "output": {
         "meals": 4
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 4,
+        "lossKg": 2,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "cook_beans": {
+      "name": "Cook bush beans",
+      "kind": "kitchen",
       "input": {
         "beans": 4
       },
       "output": {
         "meals": 4
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 4,
+        "lossKg": 2,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "cook_corn": {
+      "name": "Cook sweet corn",
+      "kind": "kitchen",
       "input": {
         "corn": 4
       },
       "output": {
         "meals": 4
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 4,
+        "lossKg": 2,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "cook_cassava": {
+      "name": "Cook cassava",
+      "kind": "kitchen",
       "input": {
         "cassava": 4
       },
       "output": {
         "meals": 4
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 4,
+        "lossKg": 2,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "cook_sweet_potato": {
+      "name": "Cook sweet potato",
+      "kind": "kitchen",
       "input": {
         "sweet_potato": 4
       },
       "output": {
         "meals": 4
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 4,
+        "lossKg": 2,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "cook_pumpkin": {
+      "name": "Cook pumpkin",
+      "kind": "kitchen",
       "input": {
         "pumpkin": 4
       },
       "output": {
         "meals": 4
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 4,
+        "lossKg": 2,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "cook_cowpea": {
+      "name": "Cook cowpeas",
+      "kind": "kitchen",
       "input": {
         "cowpea": 4
       },
       "output": {
         "meals": 4
       },
-      "residentHours": 0.3,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 2,
+      "nominalResidentHours": 0.3,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 4,
+        "lossKg": 2,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_cook_greens": {
+      "name": "Cook leafy greens on the camp stove",
+      "kind": "camp-kitchen",
+      "input": {
+        "greens": 4,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_cook_beans": {
+      "name": "Cook bush beans on the camp stove",
+      "kind": "camp-kitchen",
+      "input": {
+        "beans": 4,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_cook_corn": {
+      "name": "Cook sweet corn on the camp stove",
+      "kind": "camp-kitchen",
+      "input": {
+        "corn": 4,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_cook_cassava": {
+      "name": "Cook cassava on the camp stove",
+      "kind": "camp-kitchen",
+      "input": {
+        "cassava": 4,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_cook_sweet_potato": {
+      "name": "Cook sweet potato on the camp stove",
+      "kind": "camp-kitchen",
+      "input": {
+        "sweet_potato": 4,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_cook_pumpkin": {
+      "name": "Cook pumpkin on the camp stove",
+      "kind": "camp-kitchen",
+      "input": {
+        "pumpkin": 4,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_cook_cowpea": {
+      "name": "Cook cowpeas on the camp stove",
+      "kind": "camp-kitchen",
+      "input": {
+        "cowpea": 4,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "corn_feed": {
+      "name": "Prepare corn feed supplement",
+      "kind": "supply-5",
       "input": {
         "corn": 4
       },
@@ -1495,63 +3478,1229 @@
         "fodder": 1,
         "scraps": 1
       },
-      "residentHours": 0.225,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.225,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4,
+        "outputKg": 2,
+        "lossKg": 2,
+        "sink": "Drying moisture losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
-    "gather-wild-fruit": {
+    "sift": {
+      "name": "Screen building earth",
+      "kind": "earthworks",
+      "input": {
+        "earth": 8
+      },
+      "output": {
+        "sifted": 8
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.8,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 160,
+        "outputKg": 160,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "mould": {
+      "name": "Mould adobe",
+      "kind": "earthworks",
+      "input": {
+        "sifted": 6,
+        "fibre": 2
+      },
+      "output": {
+        "wet_adobe": 6
+      },
+      "waterL": 20,
+      "nominalResidentHours": 0.75,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 142,
+        "outputKg": 132,
+        "lossKg": 10,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "plaster_mix": {
+      "name": "Mix natural plaster",
+      "kind": "earthworks",
+      "input": {
+        "earth": 3,
+        "fibre": 1
+      },
+      "output": {
+        "plaster": 4
+      },
+      "waterL": 8,
+      "nominalResidentHours": 0.6,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 69,
+        "outputKg": 60,
+        "lossKg": 9,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "ram": {
+      "name": "Tamp earth in forms",
+      "kind": "earthworks",
+      "input": {
+        "sifted": 8,
+        "formwork": 1
+      },
+      "output": {
+        "rammed": 8,
+        "formwork": 1
+      },
+      "waterL": 12,
+      "nominalResidentHours": 1.44,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 177,
+        "outputKg": 149,
+        "lossKg": 28,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "compress": {
+      "name": "Press stabilized earth blocks",
+      "kind": "press",
+      "input": {
+        "sifted": 6,
+        "cement": 6
+      },
+      "output": {
+        "blocks": 6
+      },
+      "waterL": 12,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 28,
+      "stage": "Curing",
+      "massBalance": {
+        "inputKg": 138,
+        "outputKg": 114,
+        "lossKg": 24,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "sun_adobe": {
+      "name": "Sun-dry adobe",
+      "kind": "adobe-yard",
+      "input": {
+        "wet_adobe": 6
+      },
+      "output": {
+        "adobe_bricks": 6
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.35,
+      "referenceDays": 21,
+      "stage": "Drying",
+      "massBalance": {
+        "inputKg": 132,
+        "outputKg": 114,
+        "lossKg": 18,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [
+        "inmet",
+        "fao"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "roof_adobe": {
+      "name": "Shelter adobe under cover",
+      "kind": "drying-rack",
+      "input": {
+        "wet_adobe": 6
+      },
+      "output": {
+        "adobe_bricks": 6
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.35,
+      "referenceDays": 24,
+      "stage": "Drying",
+      "massBalance": {
+        "inputKg": 132,
+        "outputKg": 114,
+        "lossKg": 18,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [
+        "inmet",
+        "fao"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "preserve_poles": {
+      "name": "Treat bamboo",
+      "kind": "bamboo-tank",
+      "input": {
+        "bamboo": 6,
+        "treatment": 1
+      },
+      "output": {
+        "treated": 6
+      },
+      "waterL": 24,
+      "nominalResidentHours": 0.75,
+      "referenceDays": 7,
+      "stage": "Soaking",
+      "massBalance": {
+        "inputKg": 43,
+        "outputKg": 18,
+        "lossKg": 25,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "season": {
+      "name": "Season treated poles",
+      "kind": "drying-rack",
+      "input": {
+        "treated": 6
+      },
+      "output": {
+        "seasoned": 6
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 56,
+      "stage": "Seasoning",
+      "massBalance": {
+        "inputKg": 18,
+        "outputKg": 16.200000000000003,
+        "lossKg": 1.7999999999999972,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [
+        "inmet",
+        "fao"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "fibres": {
+      "name": "Dry and comb crop residues",
+      "kind": "drying-rack",
+      "input": {
+        "stalks": 6
+      },
+      "output": {
+        "fibre": 3
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 1,
+      "stage": "Drying",
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 3,
+        "lossKg": 3,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [
+        "inmet",
+        "fao"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "biomass": {
+      "name": "Dry untreated offcuts",
+      "kind": "drying-rack",
+      "input": {
+        "offcuts": 5
+      },
+      "output": {
+        "fuel": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.25000000000000006,
+      "referenceDays": 2,
+      "stage": "Drying",
+      "massBalance": {
+        "inputKg": 5,
+        "outputKg": 4,
+        "lossKg": 1,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [
+        "inmet",
+        "fao"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "split": {
+      "name": "Split bamboo",
+      "kind": "weaving",
+      "input": {
+        "bamboo": 2
+      },
+      "output": {
+        "strips": 6,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5.800000000000001,
+        "lossKg": 0.1999999999999993,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "panels_woven": {
+      "name": "Weave panels",
+      "kind": "weaving",
+      "input": {
+        "strips": 6
+      },
+      "output": {
+        "lattice": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 2.0000000000000004,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4.800000000000001,
+        "outputKg": 4,
+        "lossKg": 0.8000000000000007,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "basketry": {
+      "name": "Weave a harvest basket",
+      "kind": "weaving",
+      "input": {
+        "strips": 3
+      },
+      "output": {
+        "harvest-basket": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2.4000000000000004,
+        "outputKg": 1,
+        "lossKg": 1.4000000000000004,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "supports": {
+      "name": "Lash a trellis",
+      "kind": "weaving",
+      "input": {
+        "strips": 4
+      },
+      "output": {
+        "trellis": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3.2,
+        "outputKg": 3,
+        "lossKg": 0.20000000000000018,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "twist": {
+      "name": "Twist rope",
+      "kind": "weaving",
+      "input": {
+        "fibre": 3
+      },
+      "output": {
+        "rope": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.75,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2,
+        "lossKg": 1,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "matting": {
+      "name": "Weave mats",
+      "kind": "weaving",
+      "input": {
+        "fibre": 5
+      },
+      "output": {
+        "mats": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 2.0000000000000004,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 5,
+        "outputKg": 4,
+        "lossKg": 1,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "bundle": {
+      "name": "Tie thatch",
+      "kind": "weaving",
+      "input": {
+        "fibre": 8,
+        "rope": 1
+      },
+      "output": {
+        "thatch": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.75,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 9,
+        "outputKg": 8,
+        "lossKg": 1,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "pole_frame": {
+      "name": "Lash a bamboo frame",
+      "kind": "carpentry",
+      "input": {
+        "seasoned": 4,
+        "hardware": 1
+      },
+      "output": {
+        "cane_frame": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 2.0000000000000004,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 12.8,
+        "outputKg": 10,
+        "lossKg": 2.8000000000000007,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "beam": {
+      "name": "Shape beams",
+      "kind": "carpentry",
+      "input": {
+        "wood": 4
+      },
+      "output": {
+        "beams": 2,
+        "offcuts": 1,
+        "dust": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 16,
+        "outputKg": 16,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "forms": {
+      "name": "Make reusable formwork",
+      "kind": "carpentry",
+      "input": {
+        "planks": 4
+      },
+      "output": {
+        "formwork": 1,
+        "dust": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.0000000000000002,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 6,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "openings": {
+      "name": "Fit doors and windows",
+      "kind": "carpentry",
+      "input": {
+        "planks": 5,
+        "hardware": 1
+      },
+      "output": {
+        "joinery": 1,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 8.000000000000002,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 9.5,
+        "outputKg": 9,
+        "lossKg": 0.5,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "furnish": {
+      "name": "Build beds and tables",
+      "kind": "carpentry",
+      "input": {
+        "planks": 6,
+        "hardware": 1
+      },
+      "output": {
+        "furniture": 1,
+        "offcuts": 1,
+        "dust": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 8.000000000000002,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 11,
+        "outputKg": 11,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "turn": {
+      "name": "Turn tool handles",
+      "kind": "carpentry",
+      "input": {
+        "offcuts": 2
+      },
+      "output": {
+        "handles": 3,
+        "dust": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2,
+        "outputKg": 2,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "tools_local": {
+      "name": "Fit garden tools",
+      "kind": "carpentry",
+      "input": {
+        "handles": 2,
+        "tool_heads": 1
+      },
+      "output": {
+        "garden-tools": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 3,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "sawmill": {
+      "name": "Mill logs with power",
+      "kind": "workshop",
+      "input": {
+        "logs": 6
+      },
+      "output": {
+        "wood": 7,
+        "offcuts": 6,
+        "dust": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.75,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 36,
+        "outputKg": 36,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "reclaim": {
+      "name": "Dress salvaged boards",
+      "kind": "sorting",
+      "input": {
+        "reclaimed": 4
+      },
+      "output": {
+        "planks": 3,
+        "offcuts": 1,
+        "dust": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.0000000000000002,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 6,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "crush": {
+      "name": "Crush broken ceramics",
+      "kind": "sorting",
+      "input": {
+        "shards": 10
+      },
+      "output": {
+        "aggregate": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 10,
+        "lossKg": 0,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "recover": {
+      "name": "Reprocess adobe",
+      "kind": "sorting",
+      "input": {
+        "adobe_bricks": 6
+      },
+      "output": {
+        "earth": 5
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.75,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 114,
+        "outputKg": 100,
+        "lossKg": 14,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "carbon": {
+      "name": "Compost clean sawdust and residues",
+      "kind": "sorting",
+      "input": {
+        "dust": 4,
+        "scraps": 4
+      },
+      "output": {
+        "compost": 3
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 60,
+      "stage": "Composting",
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 3,
+        "lossKg": 3,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "wash": {
+      "name": "Separate clay from earth",
+      "kind": "earthworks",
+      "input": {
+        "earth": 5
+      },
+      "output": {
+        "clay": 4
+      },
+      "waterL": 16,
+      "nominalResidentHours": 1.0000000000000002,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 116,
+        "outputKg": 64,
+        "lossKg": 52,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "shape": {
+      "name": "Shape clay blanks",
+      "kind": "earthworks",
+      "input": {
+        "clay": 4
+      },
+      "output": {
+        "greenware": 4
+      },
+      "waterL": 8,
+      "nominalResidentHours": 2.0000000000000004,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 72,
+        "outputKg": 64,
+        "lossKg": 8,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "air_clay": {
+      "name": "Air-dry clay blanks",
+      "kind": "drying-rack",
+      "input": {
+        "greenware": 4
+      },
+      "output": {
+        "blanks": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 5,
+      "stage": "Drying",
+      "massBalance": {
+        "inputKg": 64,
+        "outputKg": 56,
+        "lossKg": 8,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [
+        "inmet",
+        "fao"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "tile_pair": {
+      "name": "Fire a small tile load",
+      "kind": "kiln",
+      "input": {
+        "blanks": 2,
+        "fuel": 6
+      },
+      "output": {
+        "tiles": 2,
+        "shards": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 1.5,
+      "stage": "Firing and cooling",
+      "massBalance": {
+        "inputKg": 40,
+        "outputKg": 26,
+        "lossKg": 14,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "firing": {
+        "loadKg": 28,
+        "sensibleMJ": 57.23899999999999,
+        "moistureMJ": 2.8784,
+        "requiredMJ": 176.81588235294114,
+        "packs": 6,
+        "suppliedMJ": 187.2,
+        "days": 1.5
+      },
+      "sources": [
+        "ipcc"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "tile_load": {
+      "name": "Fire a full tile load",
+      "kind": "kiln",
+      "input": {
+        "blanks": 8,
+        "fuel": 14
+      },
+      "output": {
+        "tiles": 8,
+        "shards": 8
+      },
+      "waterL": 0,
+      "nominalResidentHours": 3,
+      "referenceDays": 1.5,
+      "stage": "Firing and cooling",
+      "massBalance": {
+        "inputKg": 140,
+        "outputKg": 104,
+        "lossKg": 36,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "firing": {
+        "loadKg": 112,
+        "sensibleMJ": 131.83099999999996,
+        "moistureMJ": 11.5136,
+        "requiredMJ": 421.6017647058822,
+        "packs": 14,
+        "suppliedMJ": 436.8,
+        "days": 1.5
+      },
+      "sources": [
+        "ipcc"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "brick_load": {
+      "name": "Fire masonry bricks",
+      "kind": "kiln",
+      "input": {
+        "blanks": 6,
+        "fuel": 11
+      },
+      "output": {
+        "bricks": 6,
+        "shards": 6
+      },
+      "waterL": 0,
+      "nominalResidentHours": 2.5,
+      "referenceDays": 1.5,
+      "stage": "Firing and cooling",
+      "massBalance": {
+        "inputKg": 106,
+        "outputKg": 78,
+        "lossKg": 28,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "firing": {
+        "loadKg": 84,
+        "sensibleMJ": 106.967,
+        "moistureMJ": 8.6352,
+        "requiredMJ": 340.00647058823523,
+        "packs": 11,
+        "suppliedMJ": 343.2,
+        "days": 1.5
+      },
+      "sources": [
+        "ipcc"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "drains": {
+      "name": "Fire drainpipes",
+      "kind": "kiln",
+      "input": {
+        "blanks": 2,
+        "fuel": 6
+      },
+      "output": {
+        "pipes": 6,
+        "shards": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 1.5,
+      "stage": "Firing and cooling",
+      "massBalance": {
+        "inputKg": 40,
+        "outputKg": 26,
+        "lossKg": 14,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "firing": {
+        "loadKg": 28,
+        "sensibleMJ": 57.23899999999999,
+        "moistureMJ": 2.8784,
+        "requiredMJ": 176.81588235294114,
+        "packs": 6,
+        "suppliedMJ": 187.2,
+        "days": 1.5
+      },
+      "sources": [
+        "ipcc"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "pottery": {
+      "name": "Fire storage jars",
+      "kind": "kiln",
+      "input": {
+        "blanks": 2,
+        "fuel": 6
+      },
+      "output": {
+        "pots": 8,
+        "shards": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 1.5,
+      "stage": "Firing and cooling",
+      "massBalance": {
+        "inputKg": 40,
+        "outputKg": 26,
+        "lossKg": 14,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "firing": {
+        "loadKg": 28,
+        "sensibleMJ": 57.23899999999999,
+        "moistureMJ": 2.8784,
+        "requiredMJ": 176.81588235294114,
+        "packs": 6,
+        "suppliedMJ": 187.2,
+        "days": 1.5
+      },
+      "sources": [
+        "ipcc"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "irrigators": {
+      "name": "Fire porous irrigation pots",
+      "kind": "kiln",
+      "input": {
+        "blanks": 2,
+        "fuel": 6
+      },
+      "output": {
+        "ollas": 8,
+        "shards": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 1.5,
+      "stage": "Firing and cooling",
+      "massBalance": {
+        "inputKg": 40,
+        "outputKg": 26,
+        "lossKg": 14,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "firing": {
+        "loadKg": 28,
+        "sensibleMJ": 57.23899999999999,
+        "moistureMJ": 2.8784,
+        "requiredMJ": 176.81588235294114,
+        "packs": 6,
+        "suppliedMJ": 187.2,
+        "days": 1.5
+      },
+      "sources": [
+        "ipcc"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "digest": {
+      "name": "Digest organic residues for biogas",
+      "kind": "biodigester",
+      "input": {
+        "scraps": 8
+      },
+      "output": {
+        "digestate": 5
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 30,
+      "stage": "Digesting",
+      "massBalance": {
+        "inputKg": 8,
+        "outputKg": 5,
+        "lossKg": 3,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "biogasUnits": 1.2,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "mature": {
+      "name": "Mature digestate with plant fibre",
+      "kind": "sorting",
+      "input": {
+        "digestate": 5,
+        "stalks": 2
+      },
+      "output": {
+        "compost": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 45,
+      "stage": "Composting",
+      "massBalance": {
+        "inputKg": 7,
+        "outputKg": 4,
+        "lossKg": 3,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "mulch": {
+      "name": "Shred clean bamboo offcuts for mulch",
+      "kind": "sorting",
+      "input": {
+        "offcuts": 4
+      },
+      "output": {
+        "compost": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 30,
+      "stage": "Composting",
+      "massBalance": {
+        "inputKg": 4,
+        "outputKg": 2,
+        "lossKg": 2,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "briquettes": {
+      "name": "Dry and bind stalks for fuel",
+      "kind": "drying-rack",
+      "input": {
+        "stalks": 8
+      },
+      "output": {
+        "fuel": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.0000000000000002,
+      "referenceDays": 3,
+      "stage": "Drying",
+      "massBalance": {
+        "inputKg": 8,
+        "outputKg": 4,
+        "lossKg": 4,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [
+        "inmet",
+        "fao"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
+    },
+    "fuel_meals": {
+      "name": "Cook with dry fuel",
+      "kind": "camp-kitchen",
+      "input": {
+        "food": 4,
+        "fuel": 1
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5000000000000001,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5,
+        "lossKg": 1,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "bamboo_bed": {
+      "name": "Build bamboo furniture",
+      "kind": "carpentry",
+      "input": {
+        "seasoned": 4,
+        "rope": 1
+      },
+      "output": {
+        "furniture": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 8.000000000000002,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 11.8,
+        "outputKg": 9,
+        "lossKg": 2.8000000000000007,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "screen": {
+      "name": "Weave a bamboo fence section",
+      "kind": "weaving",
+      "input": {
+        "strips": 6,
+        "rope": 1
+      },
+      "output": {
+        "lattice": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.25,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 5.800000000000001,
+        "outputKg": 4,
+        "lossKg": 1.8000000000000007,
+        "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "gather-wild-shellfish": {
+      "name": "Gather shellfish",
+      "kind": "wild-shellfish",
       "input": {},
       "output": {
         "food": 4
       },
-      "residentHours": 0.4125,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.6,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "gather-wild-fruit": {
+      "name": "Gather wild fruit thicket",
+      "kind": "wild-fruit",
+      "input": {},
+      "output": {
+        "food": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.4125,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "gather-fallen-wood": {
+      "name": "Gather fallen branches",
+      "kind": "fallen-wood",
       "input": {},
       "output": {
         "logs": 3
       },
-      "residentHours": 0.3375,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.3375,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "gather-wild-bamboo": {
+      "name": "Gather wild bamboo stand",
+      "kind": "wild-bamboo",
       "input": {},
       "output": {
         "bamboo": 3
       },
-      "residentHours": 0.675,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.675,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "gather-wild-forage": {
+      "name": "Gather wild forage grasses",
+      "kind": "wild-forage",
       "input": {},
       "output": {
         "fodder": 6
       },
-      "residentHours": 0.4125,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.4125,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "gather-wild-seedlings": {
+      "name": "Gather grove seedlings",
+      "kind": "wild-seedlings",
       "input": {},
       "output": {
         "tree_starts": 2
       },
-      "residentHours": 0.525,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "gather-loose-stone": {
+      "name": "Gather loose surface stones",
+      "kind": "loose-stone",
       "input": {},
       "output": {
         "stone": 2
       },
-      "residentHours": 0.4875,
-      "growthDays": 0,
-      "basis": "Authored aggregate transformation; named mass losses tracked separately"
+      "waterL": 0,
+      "nominalResidentHours": 0.4875,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
     }
   },
   "buildings": {
@@ -2346,6 +5495,20 @@
       "residentHours": 2.1450000000000005,
       "economicSpec": null
     },
+    "fishing-pier": {
+      "footprint": [
+        3,
+        6
+      ],
+      "materials": {
+        "wood": 12,
+        "bamboo": 6,
+        "hardware": 4,
+        "roofing": 2
+      },
+      "residentHours": 3.96,
+      "economicSpec": null
+    },
     "home-family": {
       "footprint": [
         6,
@@ -2411,7 +5574,7 @@
         6
       ],
       "materials": {
-        "earth": 1287,
+        "earth": 2036,
         "stone": 864,
         "bamboo": 24,
         "hardware": 12,
@@ -2427,7 +5590,7 @@
             "name": "Foundation and level floor",
             "materials": {
               "stone": 864,
-              "earth": 1287
+              "earth": 2036
             },
             "hours": 216
           },
@@ -3255,7 +6418,7 @@
         5
       ],
       "materials": {
-        "earth": 1032,
+        "earth": 1656,
         "stone": 600,
         "bamboo": 20,
         "hardware": 10,
@@ -3271,7 +6434,7 @@
             "name": "Foundation and level floor",
             "materials": {
               "stone": 600,
-              "earth": 1032
+              "earth": 1656
             },
             "hours": 150
           },
@@ -3311,7 +6474,7 @@
         6
       ],
       "materials": {
-        "earth": 1156,
+        "earth": 1842,
         "stone": 720,
         "bamboo": 20,
         "hardware": 10,
@@ -3327,7 +6490,7 @@
             "name": "Foundation and level floor",
             "materials": {
               "stone": 720,
-              "earth": 1156
+              "earth": 1842
             },
             "hours": 180
           },
@@ -3588,6 +6751,46 @@
       "residentHours": 0.675,
       "economicSpec": null
     },
+    "table-canopy": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "wood": 6,
+        "tarp": 1,
+        "hardware": 1
+      },
+      "residentHours": 1.32,
+      "economicSpec": null
+    },
+    "camp-kitchen": {
+      "footprint": [
+        2,
+        1
+      ],
+      "materials": {
+        "wood": 8,
+        "roofing": 2,
+        "earth": 4,
+        "stone": 2,
+        "hardware": 1
+      },
+      "residentHours": 2.805,
+      "economicSpec": null
+    },
+    "food-safe": {
+      "footprint": [
+        1,
+        1
+      ],
+      "materials": {
+        "wood": 6,
+        "hardware": 1
+      },
+      "residentHours": 1.155,
+      "economicSpec": null
+    },
     "reading-room": {
       "footprint": [
         5,
@@ -3632,6 +6835,63 @@
       "residentHours": 14.520000000000001,
       "economicSpec": null
     },
+    "music-gazebo": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 14,
+        "frames": 4,
+        "tiles": 16,
+        "hardware": 3
+      },
+      "residentHours": 6.105,
+      "economicSpec": null
+    },
+    "painting-garden": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 7,
+        "earth": 4,
+        "tarp": 2,
+        "tools": 1
+      },
+      "residentHours": 2.31,
+      "economicSpec": null
+    },
+    "domino-pavilion": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 10,
+        "frames": 4,
+        "tiles": 16,
+        "hardware": 2,
+        "stone": 4
+      },
+      "residentHours": 5.94,
+      "economicSpec": null
+    },
+    "dance-courtyard": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 16,
+        "earth": 8,
+        "stone": 6,
+        "hardware": 2
+      },
+      "residentHours": 5.28,
+      "economicSpec": null
+    },
     "exercise-garden": {
       "footprint": [
         5,
@@ -3657,6 +6917,182 @@
         "hardware": 4
       },
       "residentHours": 5.61,
+      "economicSpec": null
+    },
+    "earthworks": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "wood": 4,
+        "planks": 4,
+        "tools": 1
+      },
+      "residentHours": 1.485,
+      "economicSpec": null
+    },
+    "adobe-yard": {
+      "footprint": [
+        3,
+        2
+      ],
+      "materials": {
+        "earth": 4,
+        "wood": 2
+      },
+      "residentHours": 0.99,
+      "economicSpec": null
+    },
+    "drying-rack": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "bamboo": 6,
+        "roofing": 2,
+        "hardware": 1
+      },
+      "residentHours": 1.485,
+      "economicSpec": null
+    },
+    "press": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "wood": 4,
+        "hardware": 4,
+        "tools": 2
+      },
+      "residentHours": 1.65,
+      "economicSpec": null
+    },
+    "bamboo-tank": {
+      "footprint": [
+        3,
+        2
+      ],
+      "materials": {
+        "tank": 1,
+        "plumbing": 2,
+        "wood": 4
+      },
+      "residentHours": 1.155,
+      "economicSpec": null
+    },
+    "weaving": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "bamboo": 6,
+        "roofing": 2,
+        "tools": 1
+      },
+      "residentHours": 1.485,
+      "economicSpec": null
+    },
+    "carpentry": {
+      "footprint": [
+        3,
+        2
+      ],
+      "materials": {
+        "wood": 8,
+        "tiles": 6,
+        "tools": 2
+      },
+      "residentHours": 2.64,
+      "economicSpec": null
+    },
+    "sorting": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "stone": 4,
+        "planks": 4,
+        "tools": 1
+      },
+      "residentHours": 1.485,
+      "economicSpec": null
+    },
+    "kiln": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "earth": 12,
+        "stone": 6,
+        "hardware": 2
+      },
+      "residentHours": 3.3,
+      "economicSpec": null
+    },
+    "calcadao": {
+      "footprint": [
+        9,
+        6
+      ],
+      "materials": {
+        "stone": 36,
+        "earth": 16,
+        "walls": 12,
+        "plumbing": 6,
+        "hardware": 4,
+        "covering": 2
+      },
+      "residentHours": 12.54,
+      "economicSpec": null
+    },
+    "seed-house": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "earth": 18,
+        "stone": 4,
+        "bamboo": 8,
+        "tiles": 12,
+        "planks": 4,
+        "hardware": 2
+      },
+      "residentHours": 7.92,
+      "economicSpec": null
+    },
+    "solar-dryer": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "wood": 4,
+        "planks": 3,
+        "covering": 1,
+        "hardware": 2
+      },
+      "residentHours": 1.65,
+      "economicSpec": null
+    },
+    "quintal": {
+      "footprint": [
+        5,
+        5
+      ],
+      "materials": {
+        "earth": 6,
+        "compost": 3,
+        "tree_starts": 4,
+        "bamboo": 2
+      },
+      "residentHours": 2.475,
       "economicSpec": null
     },
     "field": {

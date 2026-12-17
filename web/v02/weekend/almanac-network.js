@@ -1,3 +1,4 @@
+import {setSearchHint} from './keyboard-shortcuts.js';
 import {drinkingTank, formatPower, waterReserve} from './basic-needs.js';
 import {canSwitchBuilding, hasPowerService} from './infrastructure.js';
 import {formatTrend, watershedLevels} from './resource-trends.js';
@@ -92,90 +93,251 @@ function renderWatershed(root, s, trends) {
   );
 }
 
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function action(text, onClick, className) {
+  const button = element('button', text, className);
+  button.type = 'button';
+  button.onclick = onClick;
+  return button;
+}
+
+// Keep numbered sites distinct. "House 1" should never include houses 10–19.
+function matches(query, name, description, enabled) {
+  if (!query) return true;
+  const text = fold(name + ' ' + description);
+  return query.split(/\s+/).every(term => {
+    if (enabled !== undefined && (term === 'on' || term === 'off')) return enabled === (term === 'on');
+    if (/^\d+$/.test(term)) return name.split(/\s+/).includes(term);
+    return text.includes(term);
+  });
+}
+
+const kinds = {power: 'Power', fresh: 'Clean water', greywater: 'Greywater', sewage: 'Sewage'};
+
+// game.js provides the switch and removal actions. Keep those exact controls
+// (including persistence) and give each end of a route its own inspection link.
+function routeRows(links, sys, view, rows, label, visit) {
+  const sites = new Map(rows.map(row => [row.node.id, row]));
+  const routes = new Map();
+  for (const link of sys.links) {
+    if ((view === 'power') !== (link.kind === 'power')) continue;
+    const from = sites.get(link.from)?.name || label(sys.nodes[link.from]);
+    const to = sites.get(link.to)?.name || label(sys.nodes[link.to]);
+    routes.set(String(link.id), {link, from, to});
+  }
+  for (const button of links.querySelectorAll('button[data-link-id]')) {
+    const route = routes.get(button.dataset.linkId);
+    if (route) route[button.hasAttribute('aria-pressed') ? 'toggle' : 'remove'] = button;
+  }
+
+  function endpoint(id, name) {
+    if (!sites.has(id)) return element('span', name);
+    const button = action(name, () => visit(id), 'network-end');
+    button.title = 'View ' + name;
+    return button;
+  }
+
+  function build({link, from, to, toggle, remove}) {
+    const row = element('div', '', 'network-route');
+    const power = link.kind === 'power';
+    const kind = element('strong', kinds[link.kind]);
+    if (link.work < link.required)
+      kind.append(element('small', Math.floor(100 * link.work / link.required) + '% installed'));
+    const description = kinds[link.kind] + (power ? ' between ' : ' from ') + from + (power ? ' and ' : ' to ') + to;
+    const arrow = element('span', power ? '↔' : '→', 'network-direction');
+    arrow.setAttribute('aria-hidden', 'true');
+    toggle.textContent = link.enabled ? 'On' : 'Off';
+    toggle.setAttribute('aria-label', description);
+    row.append(kind, endpoint(link.from, from), arrow, endpoint(link.to, to), toggle);
+    if (remove) {
+      remove.className = 'network-remove';
+      remove.setAttribute('aria-label', 'Remove ' + description);
+      row.append(remove);
+    }
+    return row;
+  }
+  return {routes: [...routes.values()].filter(route => route.toggle), build};
+}
+
 export function networkBrowser(card, label) {
   const screen = $('network-screen'), links = $('utility-links'), list = $('network-nodes');
-  const toolbar = document.createElement('div'), body = document.createElement('div');
-  const detail = document.createElement('div'), connections = document.createElement('section');
-  const search = document.createElement('input'), empty = document.createElement('p');
-  const watershed = document.createElement('section');
+  const toolbar = element('div', '', 'network-toolbar'), body = element('div', '', 'network-layout');
+  const detail = element('div'), connections = element('section');
+  const search = element('input'), empty = element('div', '', 'network-empty');
+  const watershed = element('section'), status = element('span', '', 'network-result-status');
+  status.setAttribute('role', 'status');
   watershed.id = 'watershed-summary';
   watershed.setAttribute('aria-label', 'Watershed reserves');
   screen.prepend(watershed);
-  toolbar.className = 'network-toolbar';
-  body.className = 'network-layout';
   detail.id = 'network-detail';
+  detail.setAttribute('role', 'region');
   screen.querySelector('#network-nodes + h3')?.remove(); // Replaced by the Connections filter.
   connections.id = 'network-connections';
-  connections.append($('connection-hint'), links, empty);
+  connections.setAttribute('aria-label', 'Network connections');
+  connections.append($('connection-hint'), links);
   body.append(list, detail);
-  screen.append(toolbar, body, connections);
+  toolbar.setAttribute('role', 'group');
+  toolbar.setAttribute('aria-label', 'Network filters');
+  screen.append(toolbar, status, body, connections);
   list.setAttribute('aria-labelledby', 'network-title');
   list.setAttribute('role', 'group');
   search.id = 'network-search';
   search.type = 'search';
   search.autocomplete = 'off';
   search.setAttribute('aria-label', 'Find a site or connection');
+  setSearchHint(search,'Site or status…');
 
-  let rows = [], filter, id, previous, pending, focusedLink;
+  let rows = [], filter, id, previous, pending, focusedLink, network;
   const filters = {};
   for (const key of Object.keys(controls)) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.networkFilter = key;
-    button.onclick = () => {
+    const button = action(controls[key], () => {
       if ((filter === 'connections') !== (key === 'connections')) search.value = '';
       filter = key;
       draw(true);
-    };
+    });
+    button.dataset.networkFilter = key;
+    button.append(element('span', '', 'network-count'));
     toolbar.append(button);
     filters[key] = button;
   }
-  toolbar.append(search);
+  const nextIssue = action('Next issue →', null, 'next-issue');
+  toolbar.append(nextIssue, search);
   search.oninput = () => draw(true);
   search.onkeydown = e => {
     if (e.isComposing || !['ArrowDown', 'Enter'].includes(e.key)) return;
     e.preventDefault();
-    (filter === 'connections' ? links : list).querySelector('button:not([hidden])')?.focus();
+    const target = filter === 'connections'
+      ? links.querySelector('.network-route:not([hidden]) button')
+      : list.querySelector('.network-entry');
+    (target || empty.querySelector('button'))?.focus();
   };
-  // Game redraws connection buttons before management.render() runs.
+  // Keep one Tab stop for the list. Arrow keys change the selected site,
+  // so Tab always proceeds to its actions, even in a large village.
+  list.onkeydown = e => {
+    const current = e.target.closest('.network-entry');
+    if (!current || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const target = {
+      ArrowDown: current.nextElementSibling, ArrowUp: current.previousElementSibling,
+      Home: list.firstElementChild, End: list.lastElementChild,
+    }[e.key];
+    if (target) {
+      e.preventDefault();
+      target.click();
+    }
+  };
+  // Game redraws the original connection controls before management.render().
   $('management').addEventListener('focusin', event => {
-    focusedLink = links.contains(event.target) ? event.target : null;
+    focusedLink = links.contains(event.target) && event.target.dataset.linkId ? event.target : null;
   });
+
+  function visit(siteId) {
+    filter = 'all';
+    id = siteId;
+    search.value = '';
+    draw(true);
+    list.querySelector('[aria-pressed="true"]')?.focus({preventScroll: true});
+  }
+
+  function noResults(container, message, showAll = false) {
+    empty.replaceChildren(element('p', message));
+    if (search.value) empty.append(action('Clear search', () => {
+      search.value = '';
+      draw(true);
+      search.focus();
+    }));
+    if (showAll) empty.append(action('Show all sites', () => {
+      filters.all.click();
+      filters.all.focus();
+    }));
+    container.append(empty);
+    status.textContent = message;
+  }
+
+  function drawConnections(query, reset) {
+    const {routes, build} = network;
+    // Following a site's Connections button fills the same editable search.
+    const exact = rows.find(row => fold(row.name) === query);
+    if (!routes.length) links.replaceChildren();
+    let count = 0, restore;
+    for (const route of routes) {
+      const {link, from, to, toggle, remove} = route;
+      if (!route.element) {
+        route.element = build(route);
+        links.append(route.element);
+      }
+      const visible = exact ? link.from === exact.node.id || link.to === exact.node.id :
+        matches(query, from + ' ' + to, kinds[link.kind], link.enabled);
+      route.element.hidden = !visible;
+      if (!visible) continue;
+      count++;
+      if (focusedLink?.dataset.linkId === toggle.dataset.linkId)
+        restore = focusedLink.hasAttribute('aria-pressed') ? toggle : remove;
+    }
+    status.textContent = count + (count === 1 ? ' connection shown' : ' connections shown');
+    if (!count) noResults(connections, routes.length
+      ? 'No matching connections. Try a site name or a pipe type.'
+      : 'No connections yet. Compatible buildings connect when construction finishes.');
+    if (reset) connections.scrollTop = 0;
+    if (focusedLink && !focusedLink.isConnected) (restore || search).focus({preventScroll: true});
+  }
+
+  function siteCard(selected) {
+    const site = card(selected.node);
+    const heading = site.querySelector('.node-heading');
+    for (const meter of site.querySelectorAll('progress')) {
+      const reading = meter.closest('.water-level') || meter.previousElementSibling;
+      if (reading) meter.setAttribute('aria-label', reading.textContent);
+    }
+    const routes = network.routes.filter(({link}) => link.from === id || link.to === id);
+    if (routes.length) {
+      const off = routes.filter(({link}) => !link.enabled).length;
+      const badge = off ? off + ' off' : routes.length;
+      const show = action('Connections · ' + badge, () => {
+        filter = 'connections';
+        search.value = selected.name;
+        draw(true);
+        search.focus();
+        search.select();
+      });
+      show.dataset.action = 'connections';
+      if (off) show.className = 'has-disconnection';
+      show.setAttribute('aria-label', 'Connections for ' + selected.name + ', ' + off + ' of ' + routes.length + ' switched off');
+      heading.querySelector('[data-action="find"]').before(show);
+    }
+    return site;
+  }
 
   function draw(reset = false) {
     const connecting = filter === 'connections', query = fold(search.value);
-    search.placeholder = connecting ? 'Find a connection…  /' : 'Find a building…  /';
+    setSearchHint(search,connecting ? 'Site or connection…' : 'Site or status…');
+    search.setAttribute('aria-controls', connecting ? 'utility-links' : 'network-nodes');
     body.hidden = connecting;
     connections.hidden = !connecting;
+    empty.remove();
     const counts = {
       all: rows.length,
       attention: rows.filter(row => row.alert).length,
-      connections: links.querySelectorAll('[aria-pressed]').length,
+      connections: network.routes.length,
     };
     for (const [key, button] of Object.entries(filters)) {
-      button.textContent = controls[key] + ' · ' + counts[key];
+      button.lastElementChild.textContent = counts[key];
       button.setAttribute('aria-pressed', String(key === filter));
     }
+    filters.attention.classList.toggle('has-alerts', counts.attention > 0);
     if (connecting) {
-      let match, matches = 0;
-      for (const b of links.children) {
-        // A removable connection's second button belongs to the same row.
-        if (b.hasAttribute('aria-pressed')) {
-          match = fold(b.textContent).includes(query);
-          if (match) matches++;
-        }
-        b.hidden = !match;
-        if (focusedLink && !focusedLink.isConnected && b.dataset.linkId === focusedLink.dataset.linkId &&
-            b.hasAttribute('aria-pressed') === focusedLink.hasAttribute('aria-pressed') && match)
-          b.focus({preventScroll:true});
-      }
-      empty.textContent = counts.connections && !matches ? 'No matching connections. Try a building name or pipe type.' : '';
-      if (reset) connections.scrollTop = 0;
-      if (focusedLink && !focusedLink.isConnected) search.focus({preventScroll:true});
-      return;
+      nextIssue.hidden = true;
+      return drawConnections(query, reset);
     }
 
-    const visible = rows.filter(row => (filter === 'all' || row.alert) && fold(row.name + ' ' + row.text).includes(query));
+    const matchesSearch = rows.filter(row => matches(query, row.name, row.text));
+    const issues = matchesSearch.filter(row => row.alert);
+    const visible = filter === 'all' ? matchesSearch : issues;
     const active = document.activeElement;
     const focusRow = list.contains(active);
     const focusAction = detail.contains(active) ? active.dataset.action : null;
@@ -185,34 +347,36 @@ export function networkBrowser(card, label) {
     detail.replaceChildren();
     detail.hidden = !selected;
     if (!selected) {
-      list.textContent = query ? 'No matching sites. Try another building name.' : 'No sites need attention.';
-      if (filter === 'attention') {
-        const show = document.createElement('button');
-        show.textContent = 'Show all sites';
-        show.onclick = () => { filters.all.focus(); filters.all.click(); };
-        list.append(show);
-      }
+      nextIssue.hidden = true;
+      const outside = filter === 'attention' && matchesSearch.length;
+      noResults(list, outside && !query ? 'No sites need attention.' :
+        outside ? 'Matching sites have no alerts.' : 'No matching sites. Try a site name or status.', outside);
       return;
     }
     id = selected.node.id;
+    const currentIssue = issues.indexOf(selected);
+    nextIssue.hidden = !issues.some(row => row !== selected);
+    nextIssue.onclick = () => {
+      id = issues[(currentIssue + 1) % issues.length].node.id;
+      draw();
+      if (nextIssue.hidden) list.querySelector('[aria-pressed="true"]').focus();
+    };
+    status.textContent = visible.length + (visible.length === 1 ? ' site' : ' sites') +
+      ' shown. Selected ' + selected.name + '. ' + selected.text;
     for (const row of visible) {
-      const button = document.createElement('button');
-      button.className = 'network-entry';
+      const button = action('', () => {
+        id = row.node.id;
+        draw();
+      }, 'network-entry');
       button.dataset.siteId = row.node.id;
       button.setAttribute('aria-pressed', String(row === selected));
       button.setAttribute('aria-controls', 'network-detail');
-      const name = document.createElement('strong'), status = document.createElement('small');
-      name.textContent = row.name;
-      status.textContent = row.text;
-      if (row.alert) status.className = 'network-warning';
-      button.append(name, status);
-      button.onclick = () => {
-        id = row.node.id;
-        draw();
-      };
+      button.tabIndex = row === selected ? 0 : -1;
+      button.append(element('strong', row.name), element('small', row.text, row.alert ? 'network-warning' : ''));
       list.append(button);
     }
-    detail.append(card(selected.node));
+    detail.setAttribute('aria-label', selected.name);
+    detail.append(siteCard(selected));
     list.scrollTop = reset ? 0 : scroll;
     detail.scrollTop = previous === id ? top : 0;
     const selectedButton = list.querySelector('[aria-pressed="true"]');
@@ -234,10 +398,14 @@ export function networkBrowser(card, label) {
       watershed.hidden = view !== 'water';
       if (!watershed.hidden) renderWatershed(watershed, s, trends);
       rows = utilitySites(s, view, label);
+      network = routeRows(links, s.infrastructure, view, rows, label, visit);
       if (pending) ({filter, id} = utilityStart(rows, pending));
       // Keep a just-resolved site visible, with the same action focused.
-      const resolved = !pending && filter === 'attention' && rows.some(row => row.node.id === id && !row.alert);
+      const current = rows.find(row => row.node.id === id);
+      const resolved = !pending && filter === 'attention' && current && !current.alert;
       if (resolved) filter = 'all';
+      if (current && detail.contains(document.activeElement) && !matches(fold(search.value), current.name, current.text))
+        search.value = '';
       draw(!!pending || resolved);
       pending = null;
     },
