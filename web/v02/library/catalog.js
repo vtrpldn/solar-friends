@@ -314,7 +314,7 @@ function tree(kind, variant = 0) {
   if (['acai','caranda','butia'].includes(kind)) {
     const count=kind==='acai'?3:1;
     for(let i=0;i<count;i++){
-      const palm=tree('jucara',(variant+i)%3);
+      const palm=tree(kind==='acai'?'acai-stem':'jucara',(variant+i)%3);
       const [width,height]=kind==='butia'?[1.12,.58]:kind==='caranda'?[.87,1.2]:[.71,.78+i*.16];
       palm.scale.set(width,height,width);
       palm.rotation.y=i*2.1;
@@ -323,9 +323,10 @@ function tree(kind, variant = 0) {
     }
     return g;
   }
-  if (kind === "jucara") {
+  if (kind === "jucara" || kind==='acai-stem') {
+    const cluster=kind==='acai-stem',fronds=cluster?6:9,segments=cluster?3:6;
     limb(g, [0, 0, 0], [0.12, 4.5, 0], 0.15, 0.095, "#9d9974");
-    for (let y = 0.3; y < 4; y += 0.35)
+    for (let y = 0.3; y < 4; y += cluster?1.4:0.35)
       color(
         cylinder(
           g,
@@ -341,13 +342,13 @@ function tree(kind, variant = 0) {
         "#bbb391",
       );
     limb(g, [0.1, 3.8, 0], [0.12, 4.65, 0], 0.13, 0.09, "#54834b");
-    for (let i = 0; i < 9; i++) {
-      const a = (i * Math.PI * 2) / 9 + variant * .37,
+    for (let i = 0; i < fronds; i++) {
+      const a = (i * Math.PI * 2) / fronds + variant * .37,
         len = 1.9 + (i % 2) * 0.2 - variant * .12;
       const direction = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
       let previous = [0.12, 4.6, 0];
-      for (let j = 1; j <= 6; j++) {
-        const t = j / 6,
+      for (let j = 1; j <= segments; j++) {
+        const t = j / segments,
           y = 4.6 + Math.sin(t * Math.PI) * 0.4 - t * 0.55;
         const point = [0.12 + direction.x * t * len, y, direction.z * t * len];
         limb(g, previous, point, 0.025, 0.015, "#526f38");
@@ -364,7 +365,7 @@ function tree(kind, variant = 0) {
         }
       }
     }
-    for (let i = 0; i < 9; i++)
+    for (let i = 0; i < (cluster?3:9); i++)
       foliage(
         g,
         0.12 + Math.sin(i) * 0.19,
@@ -429,7 +430,7 @@ function tree(kind, variant = 0) {
     return g;
   }
   const specs = {
-    castanheira: [8.5,2.55,"#356347"],
+    castanheira: [8.5,2.0,"#356347"],
     cambara: [4.5,1.85,"#577a3c"],
     espinilho: [3.1,2.25,"#839253"],
     jequitiba: [6.8, 2.0, "#55773b"],
@@ -1332,7 +1333,7 @@ for (const id of nativeTrees) {
       cylinder(g,stage?.06:.025,stage?.11:.04,h,'timber',0,h/2,0,6);
       for(let n=0;n<(stage?5:3);n++){
         const a=n*2.4,y=h*(.65+(n%2)*.13),r=stage?.55:.22;
-        if(id==='jucara') {
+        if(['jucara','acai','caranda','butia'].includes(id)) {
           for(let j=1;j<=3;j++)for(const side of [-1,1])
             leaf(g,Math.sin(a)*r*j/3,h+Math.sin(j)*r*.2,Math.cos(a)*r*j/3,a+side*.9,r*.65,'#4c7d42');
         } else if(id==='embauba') {
