@@ -38,4 +38,8 @@ export function coolStoredFood(s,dt,nodes){
  // Cooling changes deadlines; consumption must still choose earliest expiry.
  for(const id of ids)if(f.lots[id].length>1)f.lots[id].sort((a,b)=>a.expires-b.expires);
 }
-export function coolingText(s){const c=coolingStatus(s);return `${c.powered}/${c.installed} cold stores powered · ${c.occupied.toFixed(1)} / ${c.capacity} L occupied / powered capacity (${c.installed*COLD_STORAGE.litres} L installed). Residents carry fresh food to powered kitchens. Chilled food ages at one-quarter speed after delivery. Dried provisions do not use cooling space. Unpowered or excess stock ages normally.`;}
+export function coolingText(s){
+ const c=coolingStatus(s);
+ const awaiting=c.powered&&!c.occupied&&s.mode!=='sandbox'?' Powered and waiting for food.':'';
+ return `${c.powered}/${c.installed} cold stores powered · ${c.occupied.toFixed(1)} / ${c.capacity} L occupied / powered capacity (${c.installed*COLD_STORAGE.litres} L installed).${awaiting} Residents carry fresh food to powered kitchens. Chilled food ages at one-quarter speed after delivery. Dried provisions do not use cooling space.`;
+}

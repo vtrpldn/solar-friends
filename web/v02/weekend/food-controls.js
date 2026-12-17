@@ -41,6 +41,12 @@ export function runProductionAction(s, siteId, recipeId) {
     : 'Job queued. Residents will collect supplies and get to work.');
 }
 
+function reserveTip(horizon){
+ return horizon>FOOD_DAYS.food
+  ? 'Ingredients keep for three days. Dry provisions for longer reserves.'
+  : 'Cook, preserve or buy food to cover the gap.';
+}
+
 // Count each picked-up load once. A few eggs on a shelf and the remainder
 // in transit can form a whole serving only when considered together.
 export function foodPlanText(s, forecast = pantryForecast(s)) {
@@ -54,7 +60,7 @@ export function foodPlanText(s, forecast = pantryForecast(s)) {
   const horizon = s.foodReserveDays ?? 1.5;
   return `${forecast.target} portions needed for ${horizon} ${horizon === 1 ? 'day' : 'days'} · ${amount(stored)} in stores · ${amount(moving)} on local deliveries. ` +
     `${forecast.served} of ${forecast.target} planned portions usable before expiry. ` +
-    (forecast.shortfall ? `${forecast.shortfall} portions short. Cook, preserve or buy food to cover your reserve.` : 'Your chosen reserve is covered.');
+    (forecast.shortfall ? `${forecast.shortfall} portions short. ${reserveTip(horizon)}` : 'Your chosen reserve is covered.');
 }
 
 export function foodControls(root,s,projects,recipes,materials,refresh,forecast=pantryForecast(s)){
@@ -67,7 +73,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   if (forecast.target) {
    make(status,'strong',forecast.shortfall?`${forecast.shortfall} portions short. `:'Reserve covered. ');
    status.append(`${forecast.served} of ${forecast.target} planned portions can be eaten before expiry over the next ${horizon} ${horizon===1?'day':'days'}.`);
-   if(forecast.shortfall)status.append(' Cook, preserve or buy food to cover the gap.');
+   if(forecast.shortfall)status.append(' '+reserveTip(horizon));
   } else status.textContent='No food reserve planned. Open Reserves to set a target.';
  }
  const controls=make(panel,'fieldset');controls.className='food-policy-controls';make(controls,'legend','Kitchen policy');
