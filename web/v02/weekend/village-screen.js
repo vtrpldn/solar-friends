@@ -1,3 +1,6 @@
+import {directoryActions,targetSummary} from './building-controls.js';
+import {roomFor} from './stores.js';
+import {canSwitchBuilding} from './infrastructure.js';
 import {setSearchHint} from './keyboard-shortcuts.js';
 import {buildingRows,normalizeSearch,villageReport} from './village-report.js';
 import {formatTrend} from './resource-trends.js';
@@ -166,8 +169,10 @@ function comparisonTable(chosen,label,visit,differencesOnly) {
   return table;
 }
 
-export function createVillageScreens({panel,open,inspect,illustrate}) {
+export function createVillageScreens({panel,open,inspect,illustrate,batchOptions,changed}) {
   const selected=new Set();
+  let managing=null;
+
   let query='',category='',filter='',sort='name',compare=false,differencesOnly=false,returnSite;
   const positions={list:0,table:0};
   function navigate(screen,options) {
@@ -178,6 +183,7 @@ export function createVillageScreens({panel,open,inspect,illustrate}) {
   }
   function renderDirectory(s) {
     const rows=buildingRows(s);
+    const sites=new Map(s.projects.map(p=>[p.id,p]));
     const byId=new Map(rows.map(r=>[r.id,r]));
     for(const id of selected)if(!byId.has(id))selected.delete(id);
     if(selected.size<2) compare=false;
@@ -289,7 +295,36 @@ export function createVillageScreens({panel,open,inspect,illustrate}) {
       state.append(el('strong',row.status),el('span',row.detail||row.indicators.join(' · ')));
       const distance=el('div',undefined,'directory-distance');
       distance.append(el('strong',row.distance+' cells'),el('span','from receiving'));
-      item.append(select,target,state,distance,visit(row));
+      const p=sites.get(row.id),actions=el('div',undefined,'directory-buttons');
+      actions.append(visit(row));
+      item.append(select,target,state,distance,actions);
+      if(p.replenish)state.append(el('span',targetSummary(s,p),'directory-target'));
+      const recipes=batchOptions(s,p);
+      if(!p.removal && (row.building || roomFor(p,PROJECTS) || recipes.length || canSwitchBuilding(s.infrastructure,s.infrastructure.nodes[p.id]))){
+        const expanded=managing===p.id;
+        const manage=button(expanded?'Done':'Manage',()=>{
+          managing=expanded?null:p.id;
+          draw(body.scrollTop);
+          const current=body.querySelector('[data-manage-site="'+p.id+'"]');
+          current?.focus({preventScroll:true});
+          current?.closest('article').scrollIntoView({block:'nearest'});
+        },'manage-site');
+        manage.dataset.manageSite=p.id;
+        manage.setAttribute('aria-expanded',String(expanded));
+        manage.setAttribute('aria-label',(expanded?'Done managing ':'Manage ')+row.name);
+        actions.prepend(manage);
+        if(expanded){
+          const editor=el('div',undefined,'directory-editor');
+          directoryActions(editor,s,p,recipes,text=>{
+            positions.list=body.scrollTop;
+            changed(text);
+            const current=panel.querySelector('[data-manage-site="'+p.id+'"]');
+            (current||panel.querySelector('#directory-search'))?.focus({preventScroll:true});
+            current?.closest('article').scrollIntoView({block:'nearest'});
+          });
+          item.append(editor);
+        }
+      }
       return item;
     }
     function draw(scroll=0) {
@@ -333,7 +368,7 @@ export function createVillageScreens({panel,open,inspect,illustrate}) {
     }
   }
   return {render(view,s,trends,options) {
-    if(view==='overview')renderOverview(panel,s,trends,navigate,illustrate);
+    if(view==='overview'){managing=null;renderOverview(panel,s,trends,navigate,illustrate);}
     else if(view==='directory') {
       const searching=typeof options?.query==='string';
       if(searching) {

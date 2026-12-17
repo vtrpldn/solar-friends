@@ -141,6 +141,14 @@ Open **Resources → Sources & methods** with **I** to explore six topics, compa
 
 Open **Resources → Local production** to order materials, prepare a regional house design or plan an irrigated garden. The [local production guide](../../../docs/local-production.md) walks through an adobe batch, supply options and workshop dependencies.
 
+### Managing buildings
+
+Press **Z** to open Buildings. Choose **Manage** to prioritize construction, switch power, pause stocking, queue a batch or change a target without leaving the list. **Find on map** opens the inspector. Overview shows the current state. Operations contains production and specialist controls. Storage shows shelf contents and stocking controls. Maintenance shows service needs, building notes, relocation and removal. Only relevant sections appear.
+
+In Story, choose a batch at a compatible workshop, kitchen or processing site and set **Keep in stock** in whole inventory units. The selected building makes that recipe when village stock falls below the target. Residents count pending deliveries and batches, distinguish fresh meals from preserved meals, and finish whole batches even if the final one overshoots. Active targets protect stock from automatic sales. Clearing a target restores normal planning and keeps any current batch. Sandbox has unlimited supplies and supports manual batches.
+
+Bulk stores can prefer deliveries from within 20 m. Specialist shelves still come first, and residents can use another store if the preferred one is full, paused or unreachable.
+
 Resources → **Village work & trade** provides:
 
 - Work priorities for food/water, maintenance, production and construction, plus worker reservations. Available residents fill these roles; their own needs take precedence. Assigned batches normally finish before category reassignment.

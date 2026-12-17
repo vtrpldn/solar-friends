@@ -84,6 +84,7 @@ try{
  assert(await meters.evaluateAll(([first,second])=>first.getBoundingClientRect().right<second.getBoundingClientRect().left),'progress bars do not overlap');
  await page.locator('#completed-title').click();
  await page.locator('#completed-tasks .task button').first().click();
+ await page.locator('#building-tabs [data-page=Maintenance]').click();
  const remove=page.locator('#remove-building'),undo=page.locator('#undo-removal');
  for(const key of ['Escape','Enter']) {
   await remove.click();

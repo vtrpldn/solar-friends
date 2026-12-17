@@ -231,12 +231,15 @@
       <button id="back-to-list" hidden></button>
       <small id="selected-state"></small>
       <h2 id="selected-name"></h2>
+      <div id="building-tabs" role="group" aria-label="Building sections" hidden></div>
+      <div id="maintenance-info" hidden></div>
       <div id="local-shelves" hidden>
         <strong></strong>
         <meter min="0" aria-label="Occupied supply spaces"></meter>
         <p></p>
         <button></button>
       </div>
+      <div id="intake-control" hidden></div>
       <div id="road-edit" hidden>
         <div id="path-surface">
         <label>Resurface <select id="road-scope">
@@ -306,6 +309,7 @@
         ><select id="production"></select
         ><button id="queue-production">Start batch</button
         >
+        <div id="stock-target" class="stock-target" hidden></div>
         <button id="follow-canoe" hidden>Follow canoe</button>
         <p id="production-activity" hidden></p><progress id="production-progress" aria-label="Production work completed" max="1" value="0" hidden></progress>
       </div>

@@ -59,7 +59,7 @@ const $ = (id) => document.getElementById(id);
 // a keyboard binding in keyboard-shortcuts.js and a branch in render(); verify-v02-screens.mjs checks they agree.
 export const SCREENS = {
   overview: {title: "Village overview", intro: "Check today’s reserves and choose what to tackle next."},
-  directory: {title: "Building directory", intro: "Compare buildings or find them on the map."},
+  directory: {title: "Building directory", intro: "Manage work, compare buildings or find them on the map."},
   finances: {title: "Finances", intro: "Track the village’s money, plan paid work and set spending limits."},
   journal: {title:"Naturalist’s Journal",intro:"Discover local wildlife, track visits and see how the village affects habitats."},
   neighbours: {title: "Neighbours", intro: "Welcome residents, plan a work party, teach a course or host a festa."},

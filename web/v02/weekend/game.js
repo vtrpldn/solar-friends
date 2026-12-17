@@ -1,3 +1,4 @@
+import {createInspector} from './building-controls.js';
 import {pathRoutes,pathId} from './path-work.js';
 import {applyLocalFinishes} from "../library/local-finishes.js";
 import {voyageLabel} from './canoe.js';
@@ -2454,20 +2455,24 @@ function renderUtilityNetwork(sys) {
     $("utility-links").textContent =
       "Compatible buildings connect automatically when construction finishes.";
 }
+function batchOptions(state,p){
+  return Object.entries(PROCESSES)
+    .filter(([id,d])=>d.kind===PROJECTS[p.key].kind && !d.muck && !d.bedAction &&
+      (id!=='desalination'||seaIntake(p.x,p.z,state.landSeed)) &&
+      !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
+    .map(([id,d])=>[id,d.name]);
+}
 function renderUtilityUI() {
   const sys = syncInfrastructure(s, PROJECTS);
   if (management?.isOpen && ["power","water"].includes(management.view)) renderUtilityNetwork(sys);
   const p = s.projects.find((p) => p.id === selected),
     node = p && sys.nodes[p.id];
-  refillSelect(
-    "production",
-    p
-      ? Object.entries(PROCESSES)
-          .filter(([id, d]) => d.kind === PROJECTS[p.key].kind && !d.muck &&
-            (id!=='desalination'||seaIntake(p.x,p.z,s.landSeed)) && !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
-          .map(([id, d]) => [id, d.name])
-      : [],
-  );
+  refillSelect("production",p ? batchOptions(s,p) : []);
+  if(!p)delete $("production").dataset.site;
+  else if($("production").dataset.site!==String(p.id)){
+    $("production").dataset.site=p.id;
+    if(p.replenish)$("production").value=p.replenish.recipe;
+  }
   const op = p && (s.operations || []).find((o) => o.site === p.id && !o.done && !o.water);
   const fishingNow=p?.key==='fishing-pier' && !!op;
   const crew=fishingNow && s.people.find(r=>r.canoe?.site===p.id);
@@ -3306,9 +3311,11 @@ function renderPath(p){
     persist();refreshUI();
   };
 }
+const inspectBuilding=createInspector();
 function renderSelection() {
   const p = s.projects.find((p) => p.id === selected);
   $("selection").hidden = !p || s.stage === "evening";
+  if(!p || p.key==='road')inspectBuilding(s,p);
   if (p) {
     $("back-to-list").hidden = inspectionOrigin?.site!==p.id;
     $("back-to-list").textContent = inspectionOrigin?.view==="directory" ? "← Buildings" : "← Projects";
@@ -3368,6 +3375,7 @@ function renderSelection() {
     $("cancel-project").title = cancelError || 'Remove this unstarted plan and return reserved supplies.';
     $("cancel-project-note").textContent = p.work === 0 && !PROJECTS[p.key].natural ? cancelError : '';
     $("cancel-project-note").hidden = !$("cancel-project-note").textContent;
+    inspectBuilding(s,p,changed);
   }
 }
 for (const group of RESOURCE_GROUPS) {
@@ -3384,7 +3392,8 @@ for (const group of RESOURCE_GROUPS) {
   if (options.children.length) $("purchase").append(options);
 }
 const villageScreens=createVillageScreens({
-  panel:$("village-screen"),illustrate,
+  panel:$("village-screen"),illustrate,batchOptions,
+  changed:text=>{persist();refreshUI();message(text);},
   open:(screen,options)=>management.open(screen,options),
   inspect:id=>{
     const dialog=$("management");

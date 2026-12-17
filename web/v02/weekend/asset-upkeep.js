@@ -6,7 +6,7 @@ import {tendedProjects} from './wild-land.js';
 import {activeTrips} from "./trip-state.js";
 import {CROP_CARE,GAME_DAY} from './biological-production.js';
 // Inspection/service intervals are engineering assumptions, not warranties.
-const INTERVALS={home:365,shed:365,warehouse:365,kitchen:180,workshop:180,
+export const INTERVALS={home:365,shed:365,warehouse:365,kitchen:180,workshop:180,
  'water-pump':90,well:180,'groundwater-well':365,solar_farm:180,hydro:90,greenhouse:180};
 const cropByKind = new Map();
 for (const crop of Object.values(CROP_CARE)) {
