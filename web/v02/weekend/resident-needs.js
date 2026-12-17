@@ -24,7 +24,7 @@ export function ensureNeeds(r,i=0) {
 }
 export function needMeters(r) {
  const n=ensureNeeds(r);
- return [['Energy',r.energy],['Hydration',n.hydration],['Hunger',n.hunger],['Toilet',Math.min(n.bladder,n.bowels)],['Hygiene',n.hygiene],['Social',n.social],['Fun',n.fun]];
+ return [['Energy',r.energy],['Hydration',n.hydration],['Fullness',n.hunger],['Toilet comfort',Math.min(n.bladder,n.bowels)],['Hygiene',n.hygiene],['Social',n.social],['Fun',n.fun]];
 }
 const DECAYING_NEEDS=NEED_KEYS.filter(k=>k!=='hydration');
 export function decayNeeds(s,r,i,dt) {

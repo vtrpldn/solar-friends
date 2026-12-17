@@ -8,7 +8,7 @@ export const CAMP_LOADS = [
   { id: "bedrolls", name: "the bedrolls", car: 0 },
   { id: "cooler", name: "the cooler", car: 1 },
   { id: "water", name: "the water jugs", car: 0 },
-  { id: "kitchen", name: "the camp kitchen box", car: 1 },
+  { id: "kitchen", name: "the cookware box", car: 1 },
   { id: "chairs", name: "the folding chairs", car: 0 },
   { id: "line", name: "the lantern and washing line", car: 1 },
 ];

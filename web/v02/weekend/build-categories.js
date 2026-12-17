@@ -2,9 +2,9 @@ import {LEISURE_KINDS} from '../library/community-defs.js';
 
 // Functional categories are stable; Camp essentials is a curated starter shortcut.
 export const BUILD_CATEGORIES = ['Camp essentials', 'Homes & shelter', 'Food & farming', 'Animals', 'Water & sanitation', 'Power', 'Storage & production', 'Paths & boundaries', 'Community & leisure', 'All'];
-const essentials = new Set(['gathering', 'table-canopy', 'well', 'shelter', 'toilet', 'wash-station', 'camp-kitchen', 'food-safe', 'fire-circle']);
+const essentials = new Set(['gathering', 'table-canopy', 'well', 'shelter', 'toilet', 'wash-station', 'camp-kitchen', 'food-safe', 'tarp-stores', 'fire-circle']);
 // Retain definitions for existing villages while retiring these build choices.
-const retired = new Set(['rain-tent', 'covered-stores', 'tarp-stores', 'goat-pasture-empty', 'water']);
+const retired = new Set(['rain-tent', 'covered-stores', 'goat-pasture-empty', 'water']);
 export function isBuildOption(key, definition) {
   return !definition.natural && !retired.has(key);
 }

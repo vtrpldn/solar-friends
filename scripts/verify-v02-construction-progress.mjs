@@ -25,7 +25,10 @@ assert.equal(progress().phase, 'Building');
 assert.equal(progress().value, .35);
 assert.match(progress().detail, /35% built/);
 state.people = [];
-assert.equal(progress().workers, 'No crew assigned yet');
+assert.equal(progress().workers, 'Builders join automatically when available.');
+state.unpack = {delivered:[]};
+assert.equal(progress().workers, 'Crew unpacking. Builders join automatically.');
+delete state.unpack;
 
 project.work = 100;
 assert.equal(progress().phase, 'Ready to use');

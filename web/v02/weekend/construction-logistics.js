@@ -15,7 +15,7 @@ export function constructionProgress(state, project, definition, loads) {
   return {
     phase, value: Math.max(0, Math.min(1, value)),
     detail: done ? 'Construction complete' : `${!project.pendingMaterials && !delivering ? `${Math.floor(value * 100)}% built · ` : ''}${constructionStatus(state, project, definition, loads)}`,
-    workers: done ? '' : crew.length ? `Assigned: ${crew.map(r => r.name).join(', ')}` : 'No crew assigned yet',
+    workers: done ? '' : crew.length ? `Assigned: ${crew.map(r => r.name).join(', ')}` : state.unpack ? 'Crew unpacking. Builders join automatically.' : 'Builders join automatically when available.',
   };
 }
 export function constructionStatus(state, project, definition, loads) {

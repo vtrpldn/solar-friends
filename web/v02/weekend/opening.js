@@ -32,7 +32,7 @@ export const OPENING_PROJECTS = {
     kind: "camp-storage",
     category: "First camp",
     description:
-      "Raise the crates and tie down our spare tarp. Fast and inexpensive, but the tarp cannot also cover a shared rain tent. No extra storage capacity.",
+      "Raise the crates and tie down our spare tarp. Keeps the camp supplies dry without adding storage capacity.",
   },
 };
 export function openingProgress(s, projects) {
