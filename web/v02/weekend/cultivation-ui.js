@@ -2,7 +2,8 @@ import { brl } from "./money.js";
 import {cropCondition} from './crop-stress.js';
 import {renderCultivationOverview,autoBuyToggle,cropPlanControl,stages,bedStage} from './cultivation-overview.js';
 import {fieldPlanner} from './field-planner.js';
-import {harvestExpired,harvestYield,daysToHarvest,CROPS,ensureCultivation,farmAutoBuy,farmJobError,farmJobSpec} from './cultivation.js';
+import {HOUR,DAY} from './weather.js';
+import {sandboxPickAt,harvestWindowStart,harvestExpired,harvestYield,daysToHarvest,CROPS,ensureCultivation,farmAutoBuy,farmJobError,farmJobSpec} from './cultivation.js';
 import {cropLabel,cropFacts} from './crops.js';
 import {pausePlanting,queueBedJob,configureBed,resizeField,plantingPurchase,PROJECTS} from './simulation.js';
 function harvestTime(s,p,b){
@@ -19,7 +20,11 @@ function workHint(s,p,b,stage,job){
  case 'growing':return '';
  case 'prepared':return farmAutoBuy(s,p)?'Residents will sow this bed and buy any missing seeds.':'Residents will sow this bed once seeds are in stores.';
  case 'harvestable':
-  if(s.mode==='sandbox')return 'Residents pick sandbox crops after six hours. You can harvest sooner.';
+  if(s.mode==='sandbox'){
+   const hours=Math.ceil((sandboxPickAt(b)-s.time)/HOUR);
+   if(hours<=0)return 'Ready for automatic harvest.';
+   return `Automatic harvest in about ${hours>24?Math.ceil(hours/24)+' days':hours+'h'}. You can harvest now.`;
+  }
   return CROPS[b.crop].window>=30?'Ripe. It keeps in the ground for weeks, so residents lift it as the stores run low. You can harvest it now.':'Residents will harvest this bed before starting lower-priority work.';
  case 'failed':return 'Residents will clear this failed crop and replant the bed.';
  case 'harvested':return 'Residents will prepare the next planting. Residues can cover the soil.';
@@ -85,7 +90,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   <div id="farm-plan-slot"></div>
   <label class="farm-check"><input type="checkbox" id="farm-irrigation" ${b.irrigation?'checked':''} ${job?'disabled':''}><span>Irrigate from village supplies</span></label>
   <label class="farm-residues-label" for="farm-residues">Crop residues<select id="farm-residues" ${job?'disabled':''}><option value="leave">Leave residues as cover</option><option value="collect">Collect for compost</option></select></label><div id="farm-auto-buy-slot"></div></section>
-  ${standing?`<p class="farm-estimate">${b.stage==='harvestable'?'Recoverable harvest now':'Potential harvest'} <strong>${b.stage==='harvestable'?'':'0–'}${max.toFixed(1)} kg</strong><br><span>${b.stage==='harvestable'?(expired?'Clear this crop before replanting.':`${Math.max(0,CROPS[b.crop].window*2-(s.time-b.ripeAt)/3200).toFixed(1)} days until the harvest expires. Yield declines after ${CROPS[b.crop].window} ripe days.`):'Future conditions and harvest timing still matter.'}</span></p>`:''}
+  ${standing?`<p class="farm-estimate">${b.stage==='harvestable'?'Recoverable harvest now':'Potential harvest'} <strong>${b.stage==='harvestable'?'':'0–'}${max.toFixed(1)} kg</strong><br><span>${b.stage==='harvestable'?(expired?'Clear this crop before replanting.':`${Math.max(0,CROPS[b.crop].window*2-(s.time-harvestWindowStart(b))/DAY).toFixed(1)} days until the harvest expires. Yield declines during the final ${CROPS[b.crop].window} days.`):'Future conditions and harvest timing still matter.'}</span></p>`:''}
   ${details('soil-care','Soil care & clearing','<div id="farm-secondary-actions"></div>')}
   ${details('balances','Water & material balances',`<dl class="farm-ledger">${row('Irrigation supplied',b.irrigated,'L')}${row('Rain received',b.rainLiters,'L')}${row('Residues on soil',b.residueKg)}${row('Compost decomposing',b.amendmentKg)}${row('Harvest carried away',b.exportedKg)}${row('Residues collected',b.residueExportedKg)}${row('Organic matter retained',b.soilOrganicKg)}${row('Decomposition losses',b.decomposedGasKg)}</dl>`)}
   ${p.key==='field'?details('resize','Field dimensions','<div class="farm-control-pair"><label>Width · grid cells<input id="farm-width" type="number" min="2" max="32" step="1"></label><label>Length · grid cells<input id="farm-depth" type="number" min="2" max="32" step="1"></label></div><button id="farm-resize">Update field</button>'):''}`;

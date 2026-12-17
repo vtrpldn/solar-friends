@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {applyMatteFinish,paintVillageModel} from './painted-village.js';
 import {greenhouseShell} from '../library/greenhouse-model.js';
-import {CROPS} from './cultivation.js';
+import {CROPS,harvestFactor} from './cultivation.js';
 import {elevationAt} from './elevation.js';
 
 // Farm look: worked plots sit on trodden red earth, beds are mounded, and
@@ -281,7 +281,7 @@ export function createCultivationModel(p,state){
 
   const planting=job?.farm.action==='plant'&&fraction>0;
   if(!standing&&!planting)continue;
-  const crop=CROPS[b.crop],spacing=1/Math.sqrt(crop.plants*b.density),health=Math.min(b.elapsed?1-b.stress/b.elapsed:1,1-(b.droughtDamage||0))*(b.stage==='harvestable'?Math.max(.15,1-Math.max(0,(state.time-b.ripeAt)/3200-crop.window)/crop.window):1);
+  const crop=CROPS[b.crop],spacing=1/Math.sqrt(crop.plants*b.density),health=Math.min(b.elapsed?1-b.stress/b.elapsed:1,1-(b.droughtDamage||0))*Math.max(.15,harvestFactor(b,state.time));
   // Rows are centred on the bed so both shoulders stay clear.
   const across=Math.max(1,Math.floor(b.w/spacing+1e-6)),along=Math.max(1,Math.floor(b.d/spacing+1e-6));
   for(let ix=0;ix<across;ix++)for(let iz=0;iz<along;iz++){

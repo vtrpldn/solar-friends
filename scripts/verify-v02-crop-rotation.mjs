@@ -35,6 +35,12 @@ assert(load.done);
 assert.deepEqual(work().find(o=>o.farm.action==='plant'&&o.farm.crop==='corn').input,{corn_seed:1});
 assert(a.fertility>=fertility+LEGUME_CREDIT);
 assert.equal(a.legumeCredit,undefined);
+// Replanted corn stays available but no longer starts a second harvest
+// the same day. Jump to the due date and let residents do the actual work.
+assert.equal(a.sandboxHarvestAt,a.ripeAt+CROPS.corn.days*DAY);
+advanceUntil(s,()=>restingBed(b));
+assert.equal(a.crop,'corn');
+s.time=a.sandboxHarvestAt;
 advanceUntil(s,()=>a.crop==='beans');
 assert.equal(cropPlan(a),'corn');
 assert(restingBed(b));

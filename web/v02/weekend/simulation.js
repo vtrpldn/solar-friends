@@ -15,7 +15,7 @@ import {survey,validNature} from './ecology.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
-import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
+import {restingBed,sandboxPickAt,harvestWindowStart,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
@@ -790,10 +790,9 @@ export function nearestRiverAccess(s,origin) {
 // is used: residents leave ripe beds alone while the stores hold a kitchen batch.
 export const IN_GROUND_WINDOW = 30, IN_GROUND_STOCK = 8, IN_GROUND_MARGIN = 7;
 export function holdInGround(s,b) {
-  // Sandbox beds ripen as soon as a resident plants them. Let players see
-  // the standing crop before harvest, including roots in unlimited stores.
-  // This only affects automatic picking. A manual order can start at once.
-  if (s.mode === 'sandbox') return s.time-b.ripeAt < 6*HOUR;
+  // Show the first harvest on day one. Repeat plantings follow the
+  // new crop's calendar even though Sandbox gives instant growth.
+  if (s.mode === 'sandbox') return s.time < sandboxPickAt(b);
   const crop = CROPS[b.crop];
   // Stagger a glut of greens while the kitchen still has a drying batch.
   // Leave at least three days to lift the crop before yield starts to fall.
@@ -816,7 +815,9 @@ function scheduleFarmWork(s) {
   const sites = tendedProjects(s,PROJECTS);
   const bedJobs = [];
   const busyBeds = new Map(), pendingInputs = new Set();
-  let bedSlots = s.people.length;
+  // Unlimited supplies make even ripe beds non-urgent. Leave hands free
+  // for other work during the initial planting of a large Sandbox field.
+  let bedSlots = s.mode==='sandbox'?Math.max(1,Math.floor(s.people.length/2)):s.people.length;
   for (const op of pending) {
     // A switched-off field keeps its jobs, without tying up the other fields.
     if (!op.farm || s.infrastructure.nodes[op.site]?.enabled===false) continue;
@@ -833,7 +834,9 @@ function scheduleFarmWork(s) {
     if (p.removal || p.work < def.work || s.infrastructure.nodes[p.id]?.enabled === false) continue;
     if (needsForage && p.key === 'wild-forage' && !queueProduction(s,p.id,'gather-wild-forage')) needsForage = false;
     const product = farmProducts[def.kind];
-    if (product && !pending.some(op => op.site === p.id && !op.water) &&
+    const due=!product||s.mode!=='sandbox'||p.lastSandboxHarvest==null||
+      s.time>=p.lastSandboxHarvest+BIOLOGY[product].days*GAME_DAY;
+    if (product && due && !pending.some(op => op.site === p.id && !op.water) &&
         (p.key !== 'goat-pasture-empty' || p.stocked) &&
         (!ANIMAL_CARE[def.kind] || s.mode === 'sandbox' || animalAvailable(p))) {
       queueProduction(s, p.id, product);
@@ -861,7 +864,7 @@ function scheduleFarmWork(s) {
   const priority = {harvest:0, plant:1, clear:2, prepare:3, amend:5};
   // On large plots reach every new row before reworking harvested ground.
   const rank = job => job.action==='prepare' && job.bed.stage==='harvested' ? 4 : priority[job.action];
-  const expires = b => b.ripeAt + 2 * CROPS[b.crop].window * GAME_DAY;
+  const expires = b => harvestWindowStart(b) + 2 * CROPS[b.crop].window * GAME_DAY;
   bedJobs.sort((a,b) => rank(a)-rank(b) ||
     (a.action==='harvest' ? expires(a.bed)-expires(b.bed) : 0));
   for (const {site,bed,action} of bedJobs) {
@@ -1355,6 +1358,7 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
   if (op.work >= recipe.work) {
     if(isFishing(op.recipe))landCatch(s,op.recipe);
     if(op.farm)finishFarmJob(s,p,op);
+    if(s.mode==='sandbox'&&farmProducts[PROJECTS[p.key].kind]===op.recipe)p.lastSandboxHarvest=s.time;
     let animalCollection;
     if(s.mode!=='sandbox'&&['eggs','milk'].includes(op.recipe))animalCollection=collectAnimal(s,p,op.recipe,recipe.output[op.recipe]);
     if(recipe.muck){

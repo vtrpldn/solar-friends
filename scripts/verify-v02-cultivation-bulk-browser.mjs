@@ -79,7 +79,7 @@ try{
   for(const b of fixture.p.cultivation.beds)Object.assign(b,{stage:'harvestable',ripeAt:0,growth:1,moisture:.75});
   fixture.ui.refresh();
  });
- assert.match(await care.innerText(),/sandbox crops/);
+ assert.match(await care.innerText(),/first harvest is after six hours.*Later harvests follow each crop/);
  assert.deepEqual(errors,[]);
  console.log('PASS desktop 72-bed overview, bulk settings, farm auto-buy switch, prepare, partial planting, retry, individual inspection and cancelled clearing');
 }finally{await browser.close();server.close();}

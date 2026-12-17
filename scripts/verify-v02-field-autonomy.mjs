@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {village,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
-import {planField,save,restoreWithReason,tick,MATERIALS} from '../web/v02/weekend/simulation.js';
+import {harvestYield,harvestExpired,CROPS} from '../web/v02/weekend/cultivation.js';
+import {queueBedJob,holdInGround,planField,save,restoreWithReason,tick,MATERIALS} from '../web/v02/weekend/simulation.js';
 import {setOutsideWork} from '../web/v02/weekend/outside-work.js';
 
 const mixed={crops:['greens','beans'],rotation:'alternate'};
@@ -79,6 +80,31 @@ function place(s,plan=mixed,size=[2,2],rotation=0) {
   reload(s);
 }
 console.log('PASS field plan validation, row orientation, automatic planting, supplies, irrigation, soil care, recovery and sandbox harvest');
+
+// Instant ripening must not tie up the village with repeated harvests.
+{
+  const {s,sites:[orchard]}=village({seed:0,sandbox:true,buildings:[{key:'orchard',x:50,z:50}]});
+  const field=place(s);
+  advanceUntil(s,()=>field.cultivation.beds.every(b=>b.sandboxHarvestAt)&&orchard.harvestCount,
+    {seconds:4*DAY,dt:1,message:'first harvest delivered and mixed beds replanted'});
+  const initial=field.cultivation.beds.map(b=>b.exportedKg);
+  assert(initial.every(kg=>kg>0));
+  advance(s,{seconds:2*DAY,dt:1});
+  assert.equal(orchard.harvestCount,1,'orchards wait for the next crop too');
+  assert.deepEqual(field.cultivation.beds.map(b=>b.exportedKg),initial);
+  assert(!s.operations.some(op=>!op.done&&(op.farm||op.recipe==='fruit')));
+  const loaded=reload(s);
+  const beds=loaded.projects.find(p=>p.id===field.id).cultivation.beds;
+  for(const b of beds){
+    const due=b.ripeAt+CROPS[b.crop].days*DAY;
+    assert(holdInGround({...loaded,time:due-1},b));
+    assert(!holdInGround({...loaded,time:due},b));
+    assert.equal(harvestYield(b,due),harvestYield(b,loaded.time));
+    assert(!harvestExpired(b,due));
+  }
+  assert.equal(queueBedJob(loaded,field.id,0,'harvest'),'','manual picking is still instant');
+}
+console.log('PASS sandbox repeat harvests respect crop timing, manual orders and save reload');
 
 if(process.argv.includes('--season')){
   const {s}=village({seed:0,camp:'clearing'});

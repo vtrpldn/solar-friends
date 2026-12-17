@@ -40,11 +40,11 @@ function plannerMarkup(s) {
       <label>Row direction · R<select id="field-direction"><option value="0">North–south</option><option value="1">East–west</option></select></label>
     </div>
     <div class="field-estimates">
-      <div><span>Growing days</span><strong id="field-days"></strong></div>
+      <div><span>${s.mode==='sandbox'?'Days between harvests':'Growing days'}</span><strong id="field-days"></strong></div>
       <div><span>Potential crop</span><strong id="field-yield"></strong></div>
       <div><span>Water / day</span><strong id="field-water"></strong></div>
     </div>
-    <p class="field-aftercare">Residents prepare the soil, sow, water and harvest. ${s.mode==='sandbox'?'Sandbox crops ripen immediately and stand for six hours.':'Weather and soil affect the harvest.'}</p>
+    <p class="field-aftercare">Residents prepare the soil, sow, water and harvest. ${s.mode==='sandbox'?'Sandbox crops grow instantly. Residents pick the first crop after six hours, then follow the schedule above. You can harvest sooner.':'Weather and soil affect the harvest.'}</p>
     ${s.mode==='sandbox'?'':`<label class="field-buy">Planting stock &amp; compost<select id="field-purchases">
       <option value="inherit">Follow village · ${s.autoBuy===false?'off':'on'}</option><option value="always">Buy missing</option><option value="never">Use stores only</option></select></label>`}
   </div>
@@ -109,7 +109,7 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     confirm.disabled=!fixed||!!error||!valid;
     confirm.dataset.disabledReason=error||'Finish the outline on the map first.';
     const crops=plan.crops.map(id=>CROPS[id]);
-    byId('field-days').textContent=s.mode==='sandbox'?'Instant':crops.map(c=>c.days).join(' / ');
+    byId('field-days').textContent=crops.map(c=>c.days).join(' / ');
     const potential=id=>Math.floor(beds.reduce((kg,bed,i)=>kg+(ids[i]===id?bed.w*bed.d*CROPS[id].yieldKg:0),0)+1e-8);
     const water=beds.reduce((litres,bed,i)=>litres+bed.w*bed.d*CROPS[ids[i]].water,0);
     byId('field-yield').textContent=valid?plan.crops.reduce((n,id)=>n+potential(id),0)+' kg':'—';
