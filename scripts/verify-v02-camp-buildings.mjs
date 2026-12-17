@@ -18,10 +18,11 @@ const roundTrip = s => { const r = restoreWithReason(save(s)); assert(r.state, `
 
 // Camp kitchen: crops nobody could eat become meals, on firewood, without a kitchen.
 {
-  const {s, sites: [kitchen]} = village({zero: true, food: {corn: 8, food: 30}, wood: 10, time: 600, emergencyFood: false, buildings: ['camp-kitchen']});
+  const {s, sites: [kitchen]} = village({zero: true, food: {corn: 8, food: 30}, wood: 10, materials: {logs: 2}, time: 600, emergencyFood: false, buildings: ['camp-kitchen']});
   advanceUntil(s, () => s.materials.meals >= 4, {seconds: DAY, message: 'residents cook corn on the camp stove'});
   assert(s.materials.corn <= 4, 'the corn went into the pot');
-  assert(s.wood < 10, 'cooking burned firewood');
+  assert(s.materials.logs < 2, 'cooking burned raw firewood');
+  assert.equal(s.wood, 10, 'camp stoves leave construction timber alone');
   advanceUntil(s, () => s.people.some(r => r.needTask?.kind === 'hunger'), {seconds: DAY, message: 'someone gets hungry'});
   const eater = s.people.find(r => r.needTask?.kind === 'hunger');
   assert.equal(eater.needTask.label, 'Eating by the camp kitchen');

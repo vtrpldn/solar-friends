@@ -467,5 +467,5 @@ for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Pre
 for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()}`,kind:'kitchen',input:{[id]:4},output:{meals:4},work:40,water:2};
 // A camp stove cooks what the beds give, one pot at a time and on firewood.
 // It dries nothing and keeps nothing cold: that is what the kitchen is for.
-for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,wood:1},output:{meals:4},work:70};
+for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,logs:1},output:{meals:4},work:70};
 PROCESSES.corn_feed={name:'Prepare corn feed supplement',kind:'supply-5',input:{corn:4},output:{fodder:1,scraps:1},work:30};

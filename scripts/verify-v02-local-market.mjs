@@ -2,7 +2,7 @@ import {foodChange as changeMaterial} from '../web/v02/weekend/food-storage.js';
 import assert from 'node:assert/strict';
 import {createWeekend,MATERIALS,materialCount,save,restore} from '../web/v02/weekend/simulation.js';
 import {tradeQuote,reserveExport,cancelExport} from '../web/v02/weekend/physical-trade.js';
-import {buyerQuote,buyerFor} from '../web/v02/weekend/local-market.js';
+import {buyerQuote,buyerFor,marketTerms} from '../web/v02/weekend/local-market.js';
 const s=createWeekend(42);s.wood=200;
 const first=tradeQuote(s,'wood',MATERIALS,materialCount);assert.equal(first.buyer,'materials');
 for(let i=0;i<4;i++)assert(reserveExport(s,'wood',MATERIALS,materialCount,changeMaterial));
@@ -13,4 +13,10 @@ const loaded=restore(save(s));assert(loaded);assert.equal(loaded.trade.orders[0]
 assert(cancelExport(s,s.trade.orders.at(-1).id,changeMaterial));assert.equal(tradeQuote(s,'wood',MATERIALS,materialCount).error,'');
 s.time+=3200;assert.equal(tradeQuote(s,'wood',MATERIALS,materialCount).cents,first.cents);
 for(const [id,item]of Object.entries(MATERIALS))if(item.quantity&&item.price){assert(buyerFor(id));assert(buyerQuote(id,item).cents<item.price*100,'no buy/sell arbitrage');}
+assert.equal(buyerQuote('beans',MATERIALS.beans).cents,12310);
+assert.equal(buyerQuote('coffee',MATERIALS.coffee).cents,27500);
+assert.equal(buyerQuote('meals',MATERIALS.meals,0,4).cents,2400);
+assert.equal(buyerQuote('eggs',MATERIALS.eggs).cents,563);
+assert.equal(buyerQuote('cassava',MATERIALS.cassava,38,4).cents,626,'2 kg at full offer and 2 at bulk');
+assert.match(marketTerms('cassava',MATERIALS.cassava),/17,40.*13,92/);
 console.log('PASS named buyers, disclosed price bands, finite daily demand, cancellation, locked quotes, reload and no arbitrage');

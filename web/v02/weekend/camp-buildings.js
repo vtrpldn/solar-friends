@@ -10,7 +10,7 @@ export const CAMP_BUILDINGS = {
   },
   'camp-kitchen': {
     materials: {wood: 8, roofing: 2, earth: 4, stone: 2, hardware: 1},
-    description: 'A clay wood stove and a prep bench under a lean-to. Residents cook harvested crops into fresh meals here, four at a time, burning one timber piece a pot, and eat beside it. No power or plumbing. It cannot dry provisions or keep food cold.',
+    description: 'A clay wood stove and a prep bench under a lean-to. Residents cook harvested crops into fresh meals here, four at a time, burning one unit of raw wood per pot. Gather fallen branches for fuel. Residents eat beside the stove. No power or plumbing. It cannot dry provisions or keep food cold.',
   },
   'food-safe': {
     materials: {wood: 6, hardware: 1},
