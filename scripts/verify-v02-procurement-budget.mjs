@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {collectionBudget,spendableMoney} from '../web/v02/weekend/procurement-budget.js';
 import {blueprintManifest,receiveBlueprintShipment,transportCost,projectFreight,TRUCK_LIMITS} from '../web/v02/weekend/physical-trade.js';
 import {transact,financeSummary} from '../web/v02/weekend/finances.js';
-import {blueprintPurchase,PROJECTS,save,restore,supplyRun} from '../web/v02/weekend/simulation.js';
+import {DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
+import {blueprintQuote,plan,planRoadLine,blueprintPurchase,PROJECTS,save,restore,supplyRun} from '../web/v02/weekend/simulation.js';
 import * as fixtures from './fixtures.mjs';
 const s={time:0,money:100,projects:[{id:1,pendingMaterials:{stone:40}}]};
 // 800 kg of stone would need three car trips, so it is quoted as one supplier truck.
@@ -74,3 +75,59 @@ assert.deepEqual(collectionBudget(boarding,{stone:100}),{trips:1,cost:44.6,truck
 boarding.trip.phase='outbound';
 assert.equal(collectionBudget(boarding,{wood:4}).cost,7.76,'departed manifest cannot accept new cargo');
 console.log('PASS boarding consolidation releases only the already-paid fare and locks on departure');
+
+// Compare the preview with placing the actual order. A paid fare reduces the
+// wallet, while a held fare reduces only spendable savings.
+const cents=value=>Math.round(value*100);
+function placeQuoted(state,key,count,materials,additionalFare,place) {
+ const before=spendableMoney(state);
+ const quote=blueprintQuote(state,key,count);
+ assert.equal(quote.error,'');
+ assert.equal(quote.cost,materials);
+ assert.equal(cents(quote.freight),cents(additionalFare));
+ assert.equal(cents(quote.total),cents(materials)+cents(additionalFare));
+ assert.equal(place(),'');
+ const after=spendableMoney(state);
+ assert.equal(cents(before)-cents(after),cents(quote.total),key+' preview matches the loss of spendable savings');
+ assert.equal(quote.remaining,after,key+' remaining balance includes every outstanding fare exactly once');
+}
+for(const town of ['nearby','remote']){
+ for(const deliveryOnly of [false,true]){
+  const {s:state}=fixtures.village();
+  state.worldSettings={...DEFAULT_SETTINGS,town};
+  state.deliveryOnly=deliveryOnly;
+  const fare=transportCost(state);
+  placeQuoted(state,'camp-kitchen',1,13,fare,()=>plan(state,'camp-kitchen',50,50));
+  assert.equal(collectionBudget(state).cost,0,'first dispatch already paid for transport');
+  if(deliveryOnly)assert.equal(state.delivery.shipments.length,1);
+  else assert.equal(state.trip.phase,'boarding');
+  // A boarding car can absorb the garden. An en-route truck cannot.
+  placeQuoted(state,'garden',1,12,deliveryOnly?fare:0,()=>plan(state,'garden',60,50));
+  if(deliveryOnly)assert.equal(collectionBudget(state).cost,fare,'the next truck fare is held until dispatch');
+  else assert.equal(state.trip.shipments.length,2,'both projects use the same paid pickup');
+ }
+}
+// Each tile needs 40 kg. Eight new tiles fit one car, nine require a truck.
+// The anchor was placed from stock and must not be charged again.
+for(const tiles of [8,9]){
+ const {s:state}=fixtures.village({materials:{stone:1,earth:1}});
+ assert.equal(plan(state,'road',50,50),'');
+ const truck=tiles===9;
+ const fare=transportCost({...state,deliveryOnly:truck});
+ placeQuoted(state,'road',tiles,tiles*5,fare,
+  ()=>planRoadLine(state,{x:50,z:50},{x:50+tiles,z:50}));
+ assert.equal((truck?state.delivery:state.trip).shipments.length,tiles,'a road stroke is dispatched once');
+ assert.equal(collectionBudget(state).cost,0);
+}
+{
+ const {s:state}=fixtures.village();
+ state.logisticsPolicy={minimumLoad:1,maxWaitHours:2,urgent:false};
+ const car=transportCost(state),truck=transportCost({...state,deliveryOnly:true});
+ placeQuoted(state,'camp-kitchen',1,13,car,()=>plan(state,'camp-kitchen',50,50));
+ assert.equal(collectionBudget(state).cost,car);
+ placeQuoted(state,'garden',1,12,0,()=>plan(state,'garden',60,50));
+ assert.equal(collectionBudget(state).cost,car,'combined orders share one reserved fare');
+ placeQuoted(state,'road',8,40,truck-car,()=>planRoadLine(state,{x:50,z:60},{x:57,z:60}));
+ assert.equal(collectionBudget(state).cost,truck,'upgrading to a truck releases the reserved car fare');
+}
+console.log('PASS construction quotes match actual spendable savings for local and remote trips, boarding, held fares and road batches');
