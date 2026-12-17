@@ -333,7 +333,6 @@ controls.maxPolarAngle = Math.PI * 0.46;
 controls.minPolarAngle = 0.25;
 const navigation = installCameraNavigation(camera, controls, {
   home: () => focus(campLocation(s)),
-  allowDisabledControls: () => farmingUI.placingField(),
 });
 const daylight = new THREE.HemisphereLight("#e0f3f6", "#607c70", 1.4);
 scene.add(daylight);
@@ -1153,6 +1152,7 @@ function viewPauseState() {
   if ($('controls-dialog').open) return controlsWasPaused;
   if (management?.isOpen) return management.resumePaused;
   if (openPanel) return openPanel === 'people' ? residentsWasPaused : trayWasPaused;
+  if (pauseHolds && farmingUI.placingField()) return pauseResume;
   return roadWasPaused ?? paused;
 }
 function saveWithView(pauseState = viewPauseState()) {
@@ -1198,6 +1198,7 @@ entranceMarker.visible = false;
 scene.add(entranceMarker);
 const rotateButton = $("rotate-placement");
 function rotatePlacement(direction = 1) {
+  if (farmingUI.placingField()) return farmingUI.rotate();
   if (!placing || placing==='fishing-pier') return;
   placementRotation = (placementRotation + direction + 4) % 4;
   rotateButton.textContent = `Rotate · ${placementRotation * 90}°`;
@@ -1260,6 +1261,8 @@ function placementModel(key,id,tidal=false) {
   wireframe.visible = false;
 }
 function startPlacement(key, id = null) {
+  if(key==='field' && id===null) return farmingUI.start();
+  if(farmingUI.placingField()) $("close-farm").click();
   if (placing) cancel();
   if (openPanel === "terrain-panel") setPanel(null);
   lastRoad = null;
@@ -1380,11 +1383,18 @@ function hit(e) {
   return ray.intersectObject(ground)[0]?.point;
 }
 let fieldGridPrevious=null;
-let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,controls,
+let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,
   placementGrid:active=>{if(active){fieldGridPrevious??={visible:grid.visible,opacity:grid.material.opacity,transparent:grid.material.transparent};grid.visible=true;grid.material.transparent=true;grid.material.opacity=.35;}else if(fieldGridPrevious!==null){grid.visible=fieldGridPrevious.visible;grid.material.opacity=fieldGridPrevious.opacity;grid.material.transparent=fieldGridPrevious.transparent;fieldGridPrevious=null;}},
   select:id=>{selected=id;syncBuildings();persist();renderUI();},
   changed:()=>{syncBuildings();persist();renderUI();},message,
-  begin:()=>{setPanel(null);ghost.visible=false;},
+  begin:()=>{
+    setPanel(null);
+    selected=null;
+    ghost.visible=false;
+    message('');
+    const resume=holdPause();
+    return ()=>releasePause(resume);
+  },
 });
 campUI = installCampUI({state:()=>s,scene,campGroup,actors,world,hit,camera,message,persist,
   finish:model=>{paintVillageModel(model);return compactModel(model);},
@@ -1785,7 +1795,8 @@ function stepBack(e) {
     return;
   }
   if (lenses.menuOpen) { lenses.closeMenu(); return; }
-  if (placing) { cancel(); focusWorld(); }
+  if (farmingUI.placingField()) { $("close-farm").click(); focusWorld(); }
+  else if (placing) { cancel(); focusWorld(); }
   else if (openPanel && !selected) setPanel(null);
   else if (selected) closeInspection();
   else if (lenses.active) lenses.clear();
@@ -1889,7 +1900,7 @@ addEventListener("keydown", (e) => {
   if (dialog && bound.modal !== dialog.id) return;
   // Enter and Space keep their native meaning on a focused control.
   if (['activate', 'activate-repeat', 'pause'].includes(bound.id) && e.target.closest?.('button,summary,a,[role="button"]')) return;
-  if (['rotate', 'rotate-back'].includes(bound.id) && !placing) return;
+  if (['rotate', 'rotate-back'].includes(bound.id) && !placing && !farmingUI.placingField()) return;
   e.preventDefault();
   shortcutActions[bound.id](e);
 });
@@ -1934,6 +1945,10 @@ function updatePauseButton() {
 }
 updatePauseButton();
 $("pause").onclick = () => {
+  if (farmingUI.placingField()) {
+    message('Place the field or press Esc to leave the planner.');
+    return;
+  }
   if (roadWasPaused !== null) { cancel(); return; }
   paused = !paused;
   if (paused) { catchUpSeconds = 0; resetPace(pace); }
@@ -2441,6 +2456,7 @@ function focusPanel(panel) {
   target?.focus({preventScroll: true});
 }
 function setPanel(panel) {
+  if(panel && farmingUI.placingField()) $("close-farm").click();
   const previousPanel = openPanel;
   if (panel && !previousPanel) panelOpener = document.activeElement;
   if(openPanel && openPanel!=='people')releasePause(trayWasPaused);
@@ -2984,6 +3000,12 @@ function renderBuildCatalog() {
       s.mode !== "sandbox" &&
       !PROJECTS[key].repeatable &&
       s.projects.some((p) => p.key === key);
+    if (key==='field') {
+      b.querySelector('.build-cost').textContent='Draw size · Choose crops';
+      b.title='Mark two corners and choose the crops. Residents prepare the ground and tend the field.';
+      b.setAttribute('aria-label',PROJECTS.field.name+'. '+b.title);
+      continue;
+    }
     const missing = missingMaterials(s, key);
     const purchase = blueprintQuote(s, key);
     b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key])} Materials: ${recipeText(key)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
@@ -3110,7 +3132,7 @@ const villageScreens=createVillageScreens({
 management = createManagement({
   persist,
   build: (key) => { setPanel(null); document.querySelector(".view-menu").open = false; startPlacement(key); },
-  beforeOpen: () => { if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
+  beforeOpen: () => { if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
   trends: () => lastResourceTrends,
   renderVillageScreen: (view,options) => villageScreens.render(view,s,lastResourceTrends,options),
   state: () => s,

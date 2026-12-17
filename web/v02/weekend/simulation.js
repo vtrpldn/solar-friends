@@ -381,13 +381,17 @@ function incomingSeeds(s,id) {
   .reduce((n,t)=>n+purchaseQuantity(t,MATERIALS),0);
 }
 const inputText=id=>id==='compost'?'compost':MATERIALS[id].name.toLowerCase();
-// Quotes the missing seeds or compost for one bed job. `waitingSeeds` marks either input.
+// Quote a whole field or a single job against the same available supplies.
+// Orders already on the way can fill a request. Earlier jobs have first claim.
+export function plantingPacks(s,id,n) {
+ const waiting=(s.operations||[]).reduce((sum,o)=>sum+(!o.done&&o.waitingSeeds?o.input[id]||0:0),0);
+ const shortage=Math.max(0,n+waiting-(materialCount(s,id)||0)-incomingSeeds(s,id));
+ return Math.ceil(shortage/MATERIALS[id].quantity);
+}
 export function plantingPurchase(s,b,p=null,action='plant') {
  const [id,n]=Object.entries(farmJobSpec(b,action).input)[0];
- const waiting=(s.operations||[]).filter(o=>!o.done&&o.waitingSeeds).reduce((sum,o)=>sum+(o.input[id]||0),0);
- const shortage=Math.max(0,n+waiting-(materialCount(s,id)||0)-incomingSeeds(s,id));
- const item=MATERIALS[id],batches=Math.ceil(shortage/item.quantity),cost=batches*item.price;
- if(!shortage)return {cost:0,error:''};
+ const item=MATERIALS[id],batches=plantingPacks(s,id,n),cost=batches*item.price;
+ if(!batches)return {cost:0,error:''};
  if(!farmAutoBuy(s,p))return {cost,error:`Auto-buy is off. Buy ${inputText(id)} in Resources first.`};
  const error=supplierError(s,{[id]:batches*item.quantity},MATERIALS);
  const total=cost+batches*transportCost(s)+(s.expansionReserve??0);
