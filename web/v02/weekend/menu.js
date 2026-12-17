@@ -81,6 +81,7 @@ document.querySelectorAll("[data-start]").forEach(
       $("setup-title").textContent = b.querySelector("strong").textContent;
       $("setup-description").textContent = b.querySelector("span").textContent;
       $("setup-details").open = false;
+      $("starting-group").open = false;
       $("setup-error").textContent = "";
       $("setup-seed").value=freshLandSeed();
       resetLand();

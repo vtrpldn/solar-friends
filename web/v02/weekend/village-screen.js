@@ -1,7 +1,7 @@
 import {setSearchHint} from './keyboard-shortcuts.js';
 import {buildingRows,normalizeSearch,villageReport} from './village-report.js';
 import {formatTrend} from './resource-trends.js';
-import {CAMP_LOADS} from './camp.js';
+import {campLoads} from './portable-camp.js';
 import {PROJECTS,requiredLoads} from './simulation.js';
 import {constructionProgress} from './construction-logistics.js';
 import {projectLabel} from './project-names.js';
@@ -66,7 +66,7 @@ function renderVillageUpdate(panel,s,report,open,artwork) {
     line.append(faces,text);
     update.append(line);
   }
-  if(s.unpack)update.append(el('p','Setting up camp · '+s.unpack.delivered.length+' of '+CAMP_LOADS.length+' loads delivered.'));
+  if(s.unpack)update.append(el('p','Setting up camp · '+s.unpack.delivered.length+' of '+campLoads(s).length+' loads delivered.'));
   else if(groups.has(null))update.append(el('p','Residents use available shelter until you assign a finished home in Residents → Work & home.'));
 }
 

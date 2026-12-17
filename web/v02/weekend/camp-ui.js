@@ -263,7 +263,7 @@ export function installCampUI({
     pack.disabled=!pitched(s,g)||!!g.dismantle;
     tray.querySelector('small').textContent=editing?'Click dry ground to place · R to turn':'Pack unused gear to store it for another site.';
   }
-  controlsForGear();
+  tray.hidden=true;
   function pitching() {
     const s = state();
     if (s.arrivalAnimating || placing()) return false;
