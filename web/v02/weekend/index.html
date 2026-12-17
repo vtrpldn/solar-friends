@@ -249,6 +249,7 @@
         </div>
         <button id="path-priority">Prioritize route</button>
         <button id="path-cancel">Cancel unstarted sections</button>
+        <button id="path-erase">Erase with brush</button>
         <button id="path-lift">Lift this section</button>
       </div>
       <div id="construction-summary" hidden>
@@ -347,8 +348,14 @@
       </section>
       <button id="rotate-placement" hidden>Rotate · 0°</button>
       <div id="road-planning" hidden>
-        <strong>Road surface</strong>
+        <strong>Path brush</strong>
         <div class="road-finishes" id="road-options" role="group" aria-label="New road surface"></div>
+        <button id="erase-road" aria-pressed="false" title="Drag to cancel plans or mark paving for residents to lift">
+          <svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="M3 14 14 3q1-1 2 0l7 7q1 1 0 2l-9 9H9l-6-5q-1-1 0-2Z M8 9l10 10M14 21h10"/>
+          </svg>
+          Erase
+        </button>
       </div>
       <button id="undo-road" hidden disabled>Undo last road stroke</button>
       <button id="cancel" hidden>Cancel placement</button>

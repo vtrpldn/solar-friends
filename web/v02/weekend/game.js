@@ -189,7 +189,7 @@ import {
   campLocation,
   campPlacementError,
   plan,
-  planRoadLine, planRoadStroke, cancelPath, removeProject,
+  planRoadLine, planRoadStroke, pathErasePreview, erasePathStroke, cancelPath, removeProject,
   moveProject,
   prioritize,
   cancelProject, cancelProjectError,
@@ -1230,11 +1230,32 @@ function persist() {
 }
 let lastRoad = null,
   shiftPlacement = false;
-let newRoadFinish = "earth";
+let newRoadFinish = "earth", erasingPath = false;
 const showRoadOptions = roadPicker($("road-options"), id => {
   newRoadFinish = id;
-  showRoadOptions(id);
+  setPathBrush(false);
 });
+function setPathBrush(erase) {
+  if (painting) return;
+  if (erase!==erasingPath) lastRoad=null;
+  erasingPath=erase;
+  $("erase-road").setAttribute("aria-pressed",String(erase));
+  showRoadOptions(erase ? null : newRoadFinish);
+  roadPreview.visible=false;
+  $("placement-quote").hidden=true;
+  placementInfo=null;
+  cell=null;
+}
+$("erase-road").onclick=()=>{
+  setPathBrush(!erasingPath);
+  message(erasingPath ? "Drag over paths to erase · Plans are cancelled and residents lift paving." : "Drag to paint · Shift-click to extend");
+};
+$("path-erase").onclick=()=>{
+  selected=null;
+  setPanel(null);
+  startPlacement("road");
+  $("erase-road").click();
+};
 const showRoadEdit = roadPicker($("road-edit-options"), id => {
   const tile = s.projects.find(p => p.id === selected && p.key === "road");
   if (!tile || tile.removal || placing || roadFinish(tile) === id) return;
@@ -1345,7 +1366,7 @@ function startPlacement(key, id = null) {
   $("cancel").hidden = false;
   $("cancel").textContent = key === 'road' ? 'Finish planning' : 'Cancel placement';
   $("road-planning").hidden = key !== 'road' || !!id;
-  if (!$("road-planning").hidden) showRoadOptions(newRoadFinish);
+  if (!$("road-planning").hidden) setPathBrush(false);
   $("undo-road").hidden = key !== 'road' || !!id;
   $("undo-road").disabled = true;
   grid.visible = true;
@@ -1587,6 +1608,14 @@ function positionQuote() {
   card.style.left=Math.max(12,Math.min(left,innerWidth-card.offsetWidth-12))+"px";
   card.style.top=Math.max(115,Math.min(y-card.offsetHeight/2,innerHeight-card.offsetHeight-160))+"px";
 }
+function showPathPreview(cells,color){
+  roadPreview.count=cells.length;
+  const matrix=new THREE.Matrix4();
+  cells.forEach((c,i)=>roadPreview.setMatrixAt(i,matrix.makeTranslation(world(c.x,c.z))));
+  roadPreview.instanceMatrix.needsUpdate=true;
+  roadPreview.material.color.set(color);
+  roadPreview.visible=true;
+}
 function updatePlacementPreview() {
   if (!cell) return;
   const pitching = false;
@@ -1631,7 +1660,11 @@ function updatePlacementPreview() {
       const line = painting ? (painting.tooLong ? null : painting.cells)
         : shiftPlacement && lastRoad ? roadLine(lastRoad, cell) : [cell];
       if (!line) siteIssue = hint = "Choose a shorter path (up to 128 cells).";
-      else {
+      else if(erasingPath){
+        const {targets,label,issue}=pathErasePreview(s,line);
+        showPathPreview(targets.length ? targets : [cell],targets.length ? "#ff5036" : "#c1c0af");
+        hint=issue || (label ? label+(painting?" · Release to erase · Trace back to shorten":" · Drag to erase") : "Drag over a visible village path.");
+      } else {
         const existing=new Set(s.projects.filter(p=>p.key==="road").map(p=>p.x+","+p.z));
         const fresh=line.filter(c=>!existing.has(c.x+","+c.z));
         siteIssue=fresh.length ? "" : "This path is already here.";
@@ -1639,18 +1672,14 @@ function updatePlacementPreview() {
           siteIssue=placementError(s,"road",c.x,c.z);
           if(siteIssue)break;
         }
-        roadPreview.count=line.length;
-        const matrix=new THREE.Matrix4();
-        line.forEach((c,i)=>roadPreview.setMatrixAt(i,matrix.makeTranslation(world(c.x,c.z))));
-        roadPreview.instanceMatrix.needsUpdate=true;
-        roadPreview.material.color.set(siteIssue?"#ff7557":"#ffe8a4");
-        roadPreview.visible=true;
+        showPathPreview(line,siteIssue?"#ff7557":"#ffe8a4");
         quoteCount=fresh.length;
         quoteName=quoteCount*2+" m of path";
         hint=siteIssue || quoteName+(painting?" · Release to plan · Trace back to shorten":" · Drag to paint · Shift-click to extend");
       }
     }
-    if (!moving && !PROJECTS[placing].fixedSite) {
+    if (placing==="road" && erasingPath) $("placement-quote").hidden=true;
+    else if (!moving && !PROJECTS[placing].fixedSite) {
       placementInfo={name:quoteName,key:placing,issue:siteIssue,count:quoteCount};
       refreshQuote();
     }
@@ -1717,8 +1746,11 @@ function activateMap(e) {
     return;
   }
   if (placing) {
-    const roadBefore = placing === 'road' && !moving ? {before: structuredClone(s), lastRoad} : null;
-    const error = moving
+    const roadBefore = placing === 'road' && !moving ? {before: structuredClone(s), lastRoad, erasingPath} : null;
+    const erase=roadBefore && erasingPath;
+    const error = erase
+      ? erasePathStroke(s,painting?.cells ?? (e.shiftKey && lastRoad ? roadLine(lastRoad,{x,z}) : [{x,z}]))
+      : moving
       ? moveProject(s, moving, x, z, placementRotation)
       : painting ? planRoadStroke(s,painting.cells,painting.extend)
       : placing === "road" && e.shiftKey && lastRoad
@@ -1729,7 +1761,7 @@ function activateMap(e) {
       return;
     }
     if (roadBefore) {
-      finishStroke(s.projects,roadBefore.before.nextId,newRoadFinish);
+      if(!erase)finishStroke(s.projects,roadBefore.before.nextId,newRoadFinish);
       lastRoad = { x, z };
     }
     const repeat =
@@ -1890,7 +1922,7 @@ $("undo-road").onclick = () => {
     return;
   }
   roadHistory.pop();
-  lastRoad = entry.lastRoad;
+  lastRoad = entry.erasingPath===erasingPath ? entry.lastRoad : null;
   syncBuildings();
   refreshUI();
   persist();
@@ -3258,6 +3290,7 @@ function renderPath(p){
   $("path-surface").hidden=!!p.removal;
   $("path-priority").hidden=!!p.removal || !path?.head || !!path.head.prioritized;
   $("path-cancel").hidden=!!p.removal || !path?.head || path.count-path.laid===1 && path.head.work>0;
+  $("path-erase").hidden=!!p.removal;
   $("path-lift").hidden=p.removal ? p.removal.work>0 : p.work<PROJECTS.road.work;
   $("path-lift").textContent=p.removal?"Keep this section":"Lift this section";
   $("path-priority").onclick=()=>{prioritize(s,p.id);message(s.log[0]);persist();refreshUI();};

@@ -1865,6 +1865,11 @@ footer:has(.view-menu[open]) { z-index: 6; }
 .road-finishes button[aria-pressed=true] {
   color: #fff7df; background: #39573d; border-color: #2c432f;
 }
+#erase-road {
+  display:grid; justify-items:center; gap:4px; margin:0; padding:5px 12px;
+  font-size:12px; line-height:1.2; border-radius:9px; color:#893d2a; box-shadow:none;
+}
+#erase-road[aria-pressed=true] { background:#943e2d; border-color:#73301f; color:#fff7df; }
 #road-edit { clear: both; padding: 8px 0; }
 #road-edit label { display: flex; gap: 8px; align-items: center; margin-bottom: 7px; font-size: 13px; }
 #road-edit select { flex: 1; min-width: 0; }

@@ -112,7 +112,9 @@ export function createPlannedSites({ world, footprint, definitions, loads, hasSt
       const def = definitions[p.key];
       const site = plannedSiteState(p, def, def && !def.natural ? loads(p) : 0);
       const move = p.removal?.mode === "move" ? p.removal.target : null;
-      if (!site && !move) continue;
+      const lifting = p.key==="road" && !!p.removal;
+      if (!site && !move && !lifting) continue;
+      if (lifting) text += "!";
       found.push({ p, def, site, move });
       text += `;${p.id},${p.x},${p.z},${p.rotation || 0}`;
       if (site) text += `,${site.state[0]}${site.tiers}${site.ghost}`;
@@ -132,11 +134,11 @@ export function createPlannedSites({ world, footprint, definitions, loads, hasSt
     };
     // Cell centres sit on whole numbers, so a footprint's edges fall on halves.
     const ground = (cx, cz) => world(cx, cz);
-    const chalkEdge = (ax, az, bx, bz) => {
+    const chalkEdge = (ax, az, bx, bz, height = 0.07) => {
       const a = ground(ax, az), b = ground(bx, bz), half = 0.13;
       const along = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize();
       const nx = -along.z * half, nz = along.x * half, ex = along.x * half, ez = along.z * half;
-      const ay = a.y + 0.07, by = b.y + 0.07;
+      const ay = a.y + height, by = b.y + height;
       chalkPositions.push(
         a.x - ex + nx, ay, a.z - ez + nz, b.x + ex + nx, by, b.z + ez + nz, b.x + ex - nx, by, b.z + ez - nz,
         a.x - ex + nx, ay, a.z - ez + nz, b.x + ex - nx, by, b.z + ez - nz, a.x - ex - nx, ay, a.z - ez - nz,
@@ -184,6 +186,12 @@ export function createPlannedSites({ world, footprint, definitions, loads, hasSt
 
     for (const { p, def, site, move } of found) {
       const road = p.key === "road", bridge = def.kind === "bridge";
+      if (road && p.removal) {
+        // A chalk cross stays visible until residents lift the surface.
+        for (const dir of [-1,1])
+          chalkEdge(p.x-.23,p.z-dir*.23,p.x+.23,p.z+dir*.23,.16);
+        continue;
+      }
       if (site) {
         if (road) {
           // A run of road tiles gets one outline around the whole run. Each

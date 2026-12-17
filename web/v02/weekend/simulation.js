@@ -1,4 +1,4 @@
-import {pathRoutes, pathId} from './path-work.js';
+import {pathRoutes, pathId, coveredRoadCells} from './path-work.js';
 import {onFoot,setOnFoot} from './resident-control.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {designBill,runOrders,validIndustry,restFactor} from './production-plan.js';
@@ -33,7 +33,7 @@ import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from '
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
 import {dispatchReady,validLogisticsPolicy} from './logistics-policy.js';
-import {requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
+import {removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
 import {orderDelivery,deliveryStep,validDelivery} from "./deliveries.js";
 import {activeTrips,uncollectedProjects,purchaseQuantity,returnedFoodQuantity} from "./trip-state.js";
 import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceParts,ANIMAL_CARE} from "./asset-upkeep.js";
@@ -2186,11 +2186,13 @@ export function planRoadLine(s, from, to) {
   const cells = roadLine(from, to);
   return planRoadStroke(s, cells, true);
 }
+function validPathStroke(cells) {
+  return Array.isArray(cells) && cells.length>0 && cells.length<=128 &&
+    cells.every((c,i)=>Number.isInteger(c?.x) && Number.isInteger(c?.z) &&
+      (!i || Math.abs(c.x-cells[i-1].x)+Math.abs(c.z-cells[i-1].z)===1));
+}
 export function planRoadStroke(s, cells, extend = false) {
-  if (!Array.isArray(cells) || !cells.length || cells.length > 128 ||
-      cells.some((c,i)=>!Number.isInteger(c?.x)||!Number.isInteger(c?.z)||
-        (i && Math.abs(c.x-cells[i-1].x)+Math.abs(c.z-cells[i-1].z)!==1)))
-    return "Paint a connected path of up to 128 cells.";
+  if (!validPathStroke(cells)) return "Paint a connected path of up to 128 cells.";
   const anchor = extend && s.projects.find(p=>p.key==='road' && p.x===cells[0].x && p.z===cells[0].z);
   const previous = anchor && pathRoutes(s.projects, PROJECTS.road.work).get(pathId(anchor));
   const stroke = previous?.head && previous.tail===anchor ? pathId(anchor) : s.nextId;
@@ -2257,6 +2259,46 @@ export function cancelProjectError(s, id) {
   if(booking)return booking;
   const contains = trip => trip.shipments?.some(part => part.project === id) || (trip.projects || [trip.project]).includes(id);
   if (activeTrips(s).some(trip => contains(trip) && trip.phase !== 'boarding') || (s.delivery && contains(s.delivery))) return 'Materials are on their way. Cancel after delivery.';
+  return '';
+}
+
+// Preview and commit share the same targets. Open ground between paths
+// is harmless, and paving hidden beneath foundations stays in place.
+export function pathErasePreview(s, cells) {
+  const tiles = new Map();
+  for (const p of s.projects) if (p.key==='road') tiles.set(p.x+','+p.z,p);
+  const covered = coveredRoadCells(s.projects,footprint);
+  const targets=[];
+  let cancel=0, lift=0, issue='';
+  for (const c of cells) {
+    const key=c.x+','+c.z;
+    const tile=tiles.get(key);
+    if (!tile || covered.has(key) || tile.removal) continue;
+    tiles.delete(key);
+    targets.push(tile);
+    if (tile.work>0) {
+      lift++;
+      issue ||= removalError(s,tile.id,'salvage',PROJECTS);
+    } else {
+      cancel++;
+      issue ||= cancelProjectError(s,tile.id);
+    }
+  }
+  const label=[cancel && cancel*2+' m to cancel',lift && lift*2+' m to lift'].filter(Boolean).join(' · ');
+  return {targets,label,issue,cancel,lift};
+}
+
+export function erasePathStroke(s,cells) {
+  if (!validPathStroke(cells)) return 'Erase a connected route of up to 128 cells.';
+  const {targets,cancel,lift,issue}=pathErasePreview(s,cells);
+  if (issue) return issue;
+  if (!targets.length) return 'Drag over a visible village path.';
+  // Preflight the entire stroke before releasing any reserved supplies.
+  for (const tile of targets) {
+    if (tile.work>0) requestRemoval(s,tile.id,'salvage',PROJECTS);
+    else cancelProject(s,tile.id,true);
+  }
+  say(s,[cancel && cancel*2+' m cancelled',lift && lift*2+' m marked for lifting'].filter(Boolean).join(' · '));
   return '';
 }
 

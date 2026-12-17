@@ -3,7 +3,7 @@ import {launchBrowser} from './browser.mjs';
 import {serve} from './serve.mjs';
 import {village,seedSave} from './fixtures.mjs';
 
-const {s}=village({sandbox:true,fast:false});
+const {s}=village({sandbox:true,fast:false,buildings:[50,51,52].map(x=>({key:'road',x,z:52}))});
 s.view={speed:1,paused:true,position:[56,35,56],target:[36,2,36],zoom:2};
 const server=await serve();let browser;
 try{
@@ -24,19 +24,20 @@ try{
         fitTerrainCamera(camera,controls.target,scene.fog);
         camera.updateMatrixWorld(true);
         startPlacement("road");
-        return [[50,50],[53,50],[53,52],[53,51]].map(([x,z])=>{
+        return [[50,50],[53,50],[53,52],[53,51],[50,52]].map(([x,z])=>{
           const point=world(x,z).project(camera);
           return [(point.x+1)*innerWidth/2,(1-point.y)*innerHeight/2];
         });
       };
-      window.paving=()=>s.projects.filter(p=>p.key==="road").map(p=>[p.x,p.z]);
+      window.lifting=()=>s.projects.filter(p=>p.key==="road" && p.removal).map(p=>p.x);
+      window.paving=()=>s.projects.filter(p=>p.key==="road" && !p.work).map(p=>[p.x,p.z]);
     `});
   });
   await seedSave(page,s,{mode:'sandbox'});
   await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=sandbox`);
   await page.waitForFunction(()=>typeof window.pathTest==='function');
   await page.waitForTimeout(900);
-  const [a,b,c,d]=await page.evaluate(()=>window.pathTest());
+  const [a,b,c,d,e]=await page.evaluate(()=>window.pathTest());
   await page.mouse.move(...a);
   await page.mouse.down();
   for(const point of [b,c,d])await page.mouse.move(...point,{steps:5});
@@ -45,6 +46,20 @@ try{
   const painted=await page.evaluate(()=>window.paving());
   assert.deepEqual(painted,[[50,50],[51,50],[52,50],[53,50],[53,51]]);
   assert.equal(await page.locator('#tasks .task').count(),1);
+  await page.locator('#erase-road').click();
+  await page.mouse.move(...e);
+  await page.mouse.down();
+  for(const point of [c,b,d])await page.mouse.move(...point,{steps:6});
+  if(process.env.SOLAR_EVIDENCE_DIR)await page.screenshot({path:process.env.SOLAR_EVIDENCE_DIR+'/erase-preview.png'});
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(()=>window.paving()),painted.slice(0,-1));
+  assert.deepEqual(await page.evaluate(()=>window.lifting()),[50,51,52]);
+  if(process.env.SOLAR_EVIDENCE_DIR)await page.screenshot({path:process.env.SOLAR_EVIDENCE_DIR+'/erase-result.png'});
+  await page.locator('#undo-road').click();
+  assert.deepEqual(await page.evaluate(()=>window.paving()),painted);
+  assert.deepEqual(await page.evaluate(()=>window.lifting()),[]);
+  await page.locator('#road-options button').first().click();
+  assert.equal(await page.locator('#erase-road').getAttribute('aria-pressed'),'false');
   await page.locator('#undo-road').click();
   assert.deepEqual(await page.evaluate(()=>window.paving()),[]);
   await page.mouse.move(...a);
@@ -58,6 +73,9 @@ try{
   for(const id of ['move','copy-building','selected-art','remove-building'])assert(!await page.locator('#'+id).isVisible());
   await page.locator('#path-cancel').click();
   assert.deepEqual(await page.evaluate(()=>window.paving()),[]);
+  await page.mouse.click(...e);
+  await page.locator('#path-erase').click({timeout:4000});
+  assert.equal(await page.locator('#erase-road').getAttribute('aria-pressed'),'true');
   assert.deepEqual(errors,[]);
-  console.log('PASS path painting, bends, retracing, undo, one task, path inspection and cancellation');
+  console.log('PASS path painting, mixed erase strokes, bends, retracing, undo, one task, path inspection and cancellation');
 }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
