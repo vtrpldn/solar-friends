@@ -1,3 +1,4 @@
+import {addMonobloc} from './monobloc.js';
 import {festaProps,poseFesta} from './festa-motion.js';
 import * as THREE from 'three';
 import {beam,box,cylinder,ball} from '../workshop/models.js';
@@ -10,17 +11,7 @@ const windowed=(t,a,b,c,d)=>smooth(t,a,b)-smooth(t,c,d);
 const feet=[new THREE.Vector3(),new THREE.Vector3()];
 const tools={
   ...festaProps,
-  cadeira(g){
-    box(g,.54,.06,.50,'plaster',0,.467,-.025);
-    for(const side of [-1,1]){
-      for(const z of [-1,1])beam(g,[side*.247,.015,z*.238-.025],[side*.207,.461,z*.184-.025],.056,'plaster');
-      beam(g,[side*.23,.47,-.24],[side*.235,1,-.338],.052,'plaster');
-      box(g,.05,.044,.41,'plaster',side*.26,.665,-.062);
-      beam(g,[side*.22,.47,.12],[side*.26,.67,.12],.035,'plaster');
-    }
-    for(let i=-2;i<=2;i++)beam(g,[i*.077,.61,-.26],[i*.077,1,-.33],.044,'plaster');
-    box(g,.53,.108,.065,'plaster',0,.995,-.334);
-  },
+  cadeira:addMonobloc,
   pages(g){
     for(const side of [-1,1]){
       box(g,.16,.025,.204,'tile',side*.079,0,0).rotation.z=side*.2;
