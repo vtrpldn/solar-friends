@@ -1,3 +1,7 @@
+import { assemblyHours } from '../library/physical-calibration.js';
+import { recipeBalance } from './production-accounting.js';
+import { materialMass } from './material-measures.js';
+import { recipeEvidence, references } from './evidence.js';
 import { localProcesses } from '../library/local-industry.js';
 import { choices, designBill, forecastBill, modes, regionalDesign, routes, seasons } from './production-plan.js';
 import {
@@ -135,6 +139,43 @@ export function industryPanel() {
           (r.gasYield ? ' + ' + r.gasYield + ' biogas' : '') +
           biologyText(recipe, s),
       );
+      const balance = recipeBalance(recipe, r);
+      const audit = el(wrap, 'details');
+      el(
+        audit,
+        'summary',
+        'Batch estimate · ' +
+          ((r.work * 0.45) / 60).toFixed(2) +
+          ' person-hours · ' +
+          balance.inputKg.toFixed(1) +
+          ' kg in',
+      );
+      el(
+        audit,
+        'p',
+        balance.outputKg.toFixed(1) +
+          ' kg returned to stores · ' +
+          balance.lossKg.toFixed(1) +
+          ' kg remaining as moisture, fuel products or process residue. Water counts as 1 kg/L.',
+      );
+      if (r.heat)
+        el(
+          audit,
+          'p',
+          r.heat.suppliedMJ.toFixed(1) +
+            ' MJ supplied by ' +
+            materialMass({ fuel: r.input.fuel }) +
+            ' kg of fuel.',
+        );
+      const evidence = recipeEvidence(recipe, r);
+      el(audit, 'p', evidence.basis);
+      for (const source of evidence.sources) {
+        const ref = references[source],
+          a = el(audit, 'a', ref.name + ' ↗');
+        a.href = ref.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
       const blocker = sites.map((p) =>
         s.infrastructure.nodes[p.id]?.enabled === false ? 'Switched off' : productionBlocker(s, p.id, recipe),
       );
@@ -217,6 +258,14 @@ export function industryPanel() {
       );
     const bill = designBill(PROJECTS[key], design),
       forecast = forecastBill(s, bill, PROJECTS, PROCESSES);
+    el(
+      wrap,
+      'p',
+      Math.round(materialMass(bill)).toLocaleString('en-US') +
+        ' kg of supplies · ' +
+        assemblyHours(PROJECTS[key], bill).toFixed(1) +
+        ' person-hours of assembly before hauling and breaks.',
+    );
     const units = Object.values(bill).reduce((a, b) => a + b, 0);
     const detail = el(wrap, 'details');
     el(detail, 'summary', 'Bill of materials · ' + units + ' stock units');

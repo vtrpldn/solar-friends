@@ -46,6 +46,7 @@ import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
 import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
+import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
 import {spendableMoney} from './procurement-budget.js';
 import {tradeQuote,transportCost,pendingExports} from './physical-trade.js';
@@ -161,7 +162,7 @@ import {
   restingDoor,
   MATERIALS,
   materialText,
-  recipeText,
+  recipeText, planMaterials,
   materialCount,
   missingMaterials,
   blueprintQuote, quoteText,
@@ -2970,7 +2971,7 @@ function renderBuildCatalog() {
       s.projects.some((p) => p.key === key);
     const missing = missingMaterials(s, key);
     const purchase = blueprintQuote(s, key);
-    b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key])} Materials: ${recipeText(key,s)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
+    b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key],s.industry?.key===key?planMaterials(s,key):null)} Materials: ${recipeText(key,s)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
     // The badge marks only plans that cannot start yet; an affordable purchase is just a price.
     const blocked = s.mode !== "sandbox" && missing.length > 0 && !!purchase.error;
     const footprint = PROJECTS[key].size.join("×");
@@ -3047,8 +3048,9 @@ function renderSelection() {
           : p.key === "goat-pasture-empty"
             ? " Housing: 0 goats / 2 places."
             : "";
+    const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
-      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key])}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work * 0.45)}/${Math.round(PROJECTS[p.key].work * 0.45)} person-minutes.`;
+      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
     disabledReason($("priority"), "Construction is complete; this building no longer needs construction priority.");
     $("priority").disabled = p.work >= PROJECTS[p.key].work;
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;

@@ -122,3 +122,16 @@ footer:has(#almanac-menu[open]) { z-index:6; }
 #local-production details { margin:6px 0; padding:0 8px; background:#f0e7c9; border-radius:8px }
 #local-production details summary { padding:7px 0 }
 #local-production details[open] { padding-bottom:5px }
+
+#source-guide { margin:0 0 8px; border:1px solid #c7bb91; border-radius:13px; background:#fbf5df; color:#304838; font-size:13px }
+#source-guide summary { cursor:pointer; font-weight:700; padding:10px 12px }
+#source-guide[open] summary { color:#fff8dc; background:#37573f; border-radius:12px 12px 0 0 }
+.field-notes { padding:10px 16px 16px; line-height:1.45 }
+.field-notes p { margin:5px 0 10px }
+.field-fact { display:block; font-size:17px }
+.field-notes table { width:100%; background:#efe5c6; border-radius:8px; text-align:left; font-variant-numeric:tabular-nums }
+.field-notes :is(td,th) { padding:4px 6px; font-size:12px }
+.source-entry { border-top:1px solid #c7bb91; padding-top:9px }
+.source-entry small { display:block; font-weight:bold; color:#844527 }
+.source-entry a { color:#26513b; font-weight:bold; text-decoration:underline; text-underline-offset:2px }
+#local-production details a { display:block; color:#26513b; text-decoration:underline; padding-bottom:6px }

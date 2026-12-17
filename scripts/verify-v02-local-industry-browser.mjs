@@ -21,6 +21,24 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port + '/v2/?mode=story');
   await page.locator('#supplies [data-need]').first().waitFor();
   await page.keyboard.press('i');
+  const guide = page.locator('#source-guide');
+  await guide.locator('summary').click();
+  const topic = guide.getByLabel('Reference topic');
+  assert.match(await guide.innerText(), /28 kg/);
+  await guide.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+  if (process.env.SOLAR_EVIDENCE_DIR)
+    await page.screenshot({ path: process.env.SOLAR_EVIDENCE_DIR + '/sources.png' });
+  const links = new Set();
+  for (const value of ['kiln', 'earth', 'air', 'land', 'village', 'trade']) {
+    await topic.selectOption(value);
+    assert(await guide.evaluate((e) => e.scrollWidth <= e.clientWidth));
+    for (const url of await guide.locator('a').evaluateAll((nodes) => nodes.map((n) => n.href))) {
+      assert(url.startsWith('https://'));
+      links.add(url);
+    }
+  }
+  assert.equal(links.size, 16);
+  await guide.locator('summary').click();
   const panel = page.locator('#local-production');
   await panel.locator(':scope > summary').click();
   await panel.getByRole('button', { name: 'Add order' }).click();

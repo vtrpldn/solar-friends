@@ -70,7 +70,7 @@ export function resourceModel(id, asset) {
         b(.44,.18,.54,id==='bricks'?'tile':i%2?'earth':'timberLight',j*.47,.1+.19*i,0);
       return g;
     }
-    id=({sifted:'earth',clay:'earth',plaster:'walls',fibre:'fodder',thatch:'fodder',
+    id=({cement:'earth',sifted:'earth',clay:'earth',plaster:'walls',fibre:'fodder',thatch:'fodder',
       dust:'earth',treatment:'plumbing',strips:'bamboo',treated:'bamboo',seasoned:'bamboo',
       cane_frame:'frames',lattice:'frames',trellis:'frames',aggregate:'stone',shards:'tiles',
       fuel:'logs',pipes:'plumbing',rope:'hardware',mats:'tarp',handles:'tools'})[id]||'planks';

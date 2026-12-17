@@ -1,4 +1,4 @@
-import {shell,masonryHours,wallArea as netWallArea} from '../library/physical-calibration.js';
+import {assemblyHours,shell,masonryHours,wallArea as netWallArea} from '../library/physical-calibration.js';
 // Authored calibration scaffold. Units are the existing catalog packs/pieces;
 // these coefficients are gameplay estimates, not SINAPI measurements.
 export const CONSTRUCTION_LABOR_VERSION=2;
@@ -84,7 +84,8 @@ export function migrateConstructionLabor(s,projects){
  s.constructionLaborVersion=CONSTRUCTION_LABOR_VERSION;
  return true;
 }
-export function constructionSpecText(d){
+export function constructionSpecText(d,bill){
  if(!d.construction)return '';
- return `Assembly estimate: ${d.construction.hours.toFixed(1)} person-hours before hauling, breaks, skills and crew coordination. ${d.construction.phases.map(p=>`${p.name}: ${p.hours.toFixed(1)} h`).join('; ')}. ${d.construction.area?`${d.construction.area} m² basic shell; excludes decorative finishes. Wall labor uses SINAPI reference coefficients; other quantities are engineering assumptions.`:"Game estimates."}`;
+ if(bill&&d.kind==='home')return 'Assembly estimate · '+assemblyHours(d,bill).toFixed(1)+' person-hours for this design before hauling, breaks and skill adjustments. See Resources → Sources & methods.';
+ return `Assembly estimate: ${d.construction.hours.toFixed(1)} person-hours before hauling, breaks, skills and crew coordination. ${d.construction.phases.map(p=>`${p.name}: ${p.hours.toFixed(1)} h`).join('; ')}. ${d.construction.area?`${d.construction.area} m² basic shell; excludes decorative finishes. Conventional masonry uses a SINAPI labour reference. Other quantities and assembly rates are estimates.`:"Game estimates."}`;
 }

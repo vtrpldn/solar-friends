@@ -1,3 +1,4 @@
+import {renderSources} from "./sources-ui.js";
 import {industryPanel} from "./industry-ui.js";
 import {fishSummary,fishingAction} from './marine.js';
 import {seaIntake,tideAt} from './coast-layout.js';
@@ -503,6 +504,8 @@ export function createManagement({
       $("resource-grid").replaceChildren();
       $("local-production").hidden=view!=="resources"||!!search;
       if(!$("local-production").hidden)localPanel(s,$("local-production"),refresh);
+      $("source-guide").hidden=view!=="resources"||!!search;
+      if(!$("source-guide").hidden)renderSources($("source-guide"),s,PROCESSES);
       if (view === 'resources' && !search) {
         if (s.mode !== 'sandbox') $('resource-grid').append(purchaseDefaults(s, refresh));
         $("resource-grid").append(storagePanel(s,PROJECTS,MATERIALS,id=>{dialog.close();inspect(id);},storesOpen,value=>storesOpen=value,storageCapacity(s)));
