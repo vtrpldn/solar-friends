@@ -44,6 +44,7 @@ try{
  assert((await page.locator('#cultivation-panel').innerText()).includes('Unworked soil'));
  await page.locator('#farm-density').selectOption('1.5');await page.locator('#farm-irrigation').uncheck();
  await page.reload();await page.waitForSelector('#build-field',{state:'attached'});await page.waitForTimeout(500);assert.deepEqual(errors,[]);
+ await page.close(); // Release this WebGL context before loading the independent night scene.
  const night=await browser.newPage({viewport:{width:1440,height:900}});night.on('pageerror',e=>errors.push(e.message));s.time=13*60/.45;
  await seedSave(night,s,{mode:'sandbox',mute:false});await night.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=sandbox`);await night.waitForTimeout(2000);await night.screenshot({path:`${out}/night.png`});await night.close();assert.deepEqual(errors,[]);
  const expired=await browser.newPage({viewport:{width:1440,height:900}});expired.on('pageerror',e=>errors.push(e.message));
