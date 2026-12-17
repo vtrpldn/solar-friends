@@ -1,3 +1,4 @@
+import { showStudy } from "./menu-studies.js";
 import { query } from "./url-flags.js";
 import { brl, brlWhole } from "./money.js";
 import "./keyboard-focus.js";
@@ -220,8 +221,4 @@ for (const village of ECOVILLAGES) {
   $("village-list").append(button);
 }
 
-if (query.has("menu")) {
-  import("./menu-studies.js").then(({ showStudy }) =>
-    showStudy(query.get("menu"), ECOVILLAGES, chooseStart)
-  );
-}
+showStudy(query.get("menu"), ECOVILLAGES, chooseStart);

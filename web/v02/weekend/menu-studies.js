@@ -1,16 +1,17 @@
 // Reuse the real menu controls so all studies share save and setup behavior.
 export function showStudy(name, villages, chooseStart) {
   const studies = ["sunset", "river", "villages", "live"];
-  if (!studies.includes(name)) return;
-
-  const sheet = document.createElement("link");
-  sheet.rel = "stylesheet";
-  sheet.href = "./menu-studies.css";
-  document.head.append(sheet);
+  // Only explicit design previews show the comparison controls.
+  if (!studies.includes(name)) {
+    installPanorama();
+    return;
+  }
   document.body.dataset.study = name;
 
   const actions = document.querySelector(".menu-actions");
-  actions.append(document.querySelector("#saved-villages"));
+  if (name === "sunset" || name === "villages") {
+    document.querySelector(".brand h1").replaceChildren("Solar", document.createElement("br"), "Friends");
+  }
   const story = actions.querySelector('[data-start="story"]');
   const sandbox = actions.querySelector('[data-start="sandbox"]');
   story.querySelector("span").textContent = "Start fresh or join an ecovillage";
@@ -30,12 +31,10 @@ export function showStudy(name, villages, chooseStart) {
   document.body.append(nav);
 
   if (name === "live") {
-    document.querySelector(".brand br").replaceWith(" ");
     installPanorama();
     return;
   }
   if (name === "river") {
-    document.querySelector(".brand br").replaceWith(" ");
     actions.before(document.querySelector(".art"));
   }
   if (name !== "villages") return;
@@ -71,6 +70,7 @@ export function showStudy(name, villages, chooseStart) {
 function installPanorama() {
   const scene = document.createElement("iframe");
   scene.className = "panorama";
+  scene.loading = "lazy";
   scene.tabIndex = -1;
   scene.inert = true;
   scene.setAttribute("aria-hidden", "true");

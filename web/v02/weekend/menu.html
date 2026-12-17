@@ -6,14 +6,15 @@
     <link rel="stylesheet" href="weekend.css" />
     <link rel="stylesheet" href="menu.css" />
     <link rel="stylesheet" href="./responsive.css" />
+    <link rel="stylesheet" href="./menu-studies.css" />
   </head>
-  <body>
+  <body data-study="live">
     <div class="frame" aria-hidden="true"></div>
     <img class="art" src="valley.svg" alt="" />
     <main class="welcome">
       <header class="brand">
         <small>A LITTLE LAND. A LIFE TOGETHER.</small>
-        <h1>Solar<br />Friends</h1>
+        <h1>Solar Friends</h1>
       </header>
       <div class="menu-actions">
         <button id="continue-game" class="primary" hidden>
@@ -33,10 +34,11 @@
           <strong>Continue sandbox</strong
           ><span>Return to your saved playground.</span>
         </button>
+        <button id="saved-villages">Load village</button>
       </div>
 
       <a href="../library/">Browse the art collection ↗</a>
-      <button id="saved-villages">Load village</button><p id="menu-status" role="status"></p>
+      <p id="menu-status" role="status"></p>
     </main>
     <details class="dev-tools menu-dev-tools" id="dev-tools"></details>
     <div class="corner">SOLAR FRIENDS<small>v2</small></div>
