@@ -10,6 +10,7 @@
  #supplies .resource { padding-inline:7px; column-gap:4px; }
 }
 @media (max-width: 1100px) {
- #supplies .resource { grid-template-columns:0 auto; column-gap:0; }
- #supplies .resource-icon { visibility:hidden; }
+ /* The savings shortcut shares the first column with the icon. */
+ #supplies .resource:not([data-shortcut]) { grid-template-columns:0 auto; column-gap:0; }
+ #supplies .resource:not([data-shortcut]) .resource-icon { visibility:hidden; }
 }
