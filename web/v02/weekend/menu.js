@@ -8,9 +8,9 @@ import {saveSlots} from "./save-slots.js";
 import {installSaveDialog} from "./save-dialog.js";
 import {DEFAULT_SETTINGS,OCEAN_REACH,OPTIONS,PRESETS,BIOMES,applySettings,registerWorld,townDuration} from './world-settings.js';
 import {STARTING_CAPITAL} from "./economy-reference.js";
-import {elevationVertex} from './elevation.js';
-import {riverCenter,riverWidth} from './river-layout.js';
-import {shoreZ,reachMetres} from './coast-layout.js';
+import {riverEditor} from './river-editor.js';
+import {drawMap} from './map-preview.js';
+import {reachMetres} from './coast-layout.js';
 import {MAP_HALF} from './map-size.js';
 import { freshLandSeed } from "./land-layout.js";
 import { createWeekend, createSandbox, save, restore, beginArrival } from "./simulation.js";
@@ -80,6 +80,7 @@ document.querySelectorAll("[data-start]").forEach(
       $("setup-details").open = false;
       $("setup-error").textContent = "";
       $("setup-seed").value=freshLandSeed();
+      resetLand();
       chooseStart(null);
       for(const key of ["savings","supplies"]) { $("setup-"+key).disabled=pending==="sandbox";disabledReason($("setup-"+key),"Sandbox provides unlimited savings and supplies, so this starting amount does not apply."); }
       $("world-setup").showModal();
@@ -92,6 +93,7 @@ $("copy-new").onclick = () => start(pending, "copy");
 
 const labels={coast:'Map type',biome:'Brazilian biome',landscape:'Landscape',water:'Water availability',resources:'Land resources',savings:'Starting savings',supplies:'Starting supplies',town:'Town access'};
 const names={ocean:'Ocean coast',inland:'Inland', 'mata-atlantica':'Mata Atlântica',cerrado:'Cerrado',caatinga:'Caatinga',gentle:'Gentle',rolling:'Rolling',rugged:'Rugged',dry:'Dry',seasonal:'Seasonal',abundant:'Abundant',sparse:'Sparse',balanced:'Balanced',rich:'Rich',tight:'Tight',modest:'Modest',comfortable:'Comfortable',essentials:'Bare essentials · 60%',camp:'Weekend camp · 100%',prepared:'Well prepared · 170%',nearby:'Nearby · 4 km',drive:'A drive away · 6 km',remote:'Remote · 18 km'};
+for(const [id,b] of Object.entries(BIOMES))names[id]=b.name;
 for (const [tier, amount] of Object.entries(STARTING_CAPITAL)) {
   names[tier] += ' · ' + brlWhole(amount);
 }
@@ -108,55 +110,173 @@ for(const [key,values] of Object.entries(OPTIONS)){
  }else{
    select.value=DEFAULT_SETTINGS[key];
    select.onchange=()=>{$('setup-preset').value='custom';updatePreview();};
-   $('setup-fields').insertBefore(field, $('setup-seed').parentElement);
+   if(key==='biome'||key==='landscape')$('map-fields').append(field);
+   else $('setup-fields').insertBefore(field, $('setup-seed').parentElement);
  }
 }
+const sliders=['forest','slope','channel'];
+const strokes=[];
+let brush=1,drawing=false;
+const plot=$('land-preview');
+let heightmap,importId=0;
+const source=$('height-source');
+function clearHeight(){
+  importId++;
+  heightmap=undefined;
+  source.value='';
+  $('height-status').textContent='';
+  $('clear-height').hidden=true;
+  $('setup-start').disabled=false;
+}
+$('clear-height').onclick=()=>{clearHeight();updatePreview();};
+source.onchange=async()=>{
+  const file=source.files[0];
+  clearHeight();
+  updatePreview();
+  if(!file)return;
+  const id=importId;
+  $('setup-start').disabled=true;
+  $('height-status').textContent='Reading terrain…';
+  let image;
+  try{
+    if(file.type!=='image/png')throw Error('PNG required');
+    image=await createImageBitmap(file,{resizeWidth:MAP_HALF+1,resizeHeight:MAP_HALF+1,resizeQuality:'high'});
+    if(id!==importId)return;
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=MAP_HALF+1;
+    const ctx=tile.getContext('2d');
+    ctx.drawImage(image,0,0);
+    const {data}=ctx.getImageData(0,0,tile.width,tile.height);
+    let samples='';
+    for(let i=0;i<data.length;i+=4){
+      const value=Math.round((data[i]*.299+data[i+1]*.587+data[i+2]*.114)*data[i+3]/255);
+      samples+=value.toString(16).padStart(2,'0');
+    }
+    heightmap=samples;
+    $('height-status').textContent=file.name+' · 82% imported relief, 18% seeded detail';
+    $('clear-height').hidden=false;
+  }catch{
+    if(id===importId)$('height-status').textContent='Could not read the heightmap. Choose a grayscale PNG.';
+  }finally{
+    image?.close();
+    if(id===importId){$('setup-start').disabled=false;updatePreview();}
+  }
+};
+function resetLand(){
+  clearHeight();
+  strokes.length=redo.length=0;
+  $('reach-radius').value=44;
+  $('radius-label').value='44 m';
+  selectBrush(1);
+  $('land-form').value='native';
+  for(const key of sliders)$('land-'+key).value=50;
+}
+for(const key of sliders)$('land-'+key).oninput=updatePreview;
+$('land-form').onchange=updatePreview;
+$('reset-land').onclick=()=>{resetLand();updatePreview();};
+const river=riverEditor($('river-guide'),$('river-meter'));
+const radius=()=>$('reach-radius').valueAsNumber;
+const plotSeed=()=>Number($('setup-seed').value);
+const redo=[];
+function guide(){
+  river.draw(plotSeed(),brush,radius());
+}
+$('reach-radius').oninput=()=>{
+  $('radius-label').value=radius()+' m';
+  guide();
+};
+$('undo-land').onclick=()=>{if(strokes.length)redo.push(strokes.pop());updatePreview();};
+$('redo-land').onclick=()=>{if(redo.length)strokes.push(redo.pop());updatePreview();};
+function selectBrush(tool){
+  brush=tool;
+  plot.style.cursor=brush===2?'ew-resize':'crosshair';
+  for(const button of document.querySelectorAll('[data-brush]'))button.setAttribute('aria-pressed',String(Number(button.dataset.brush)===brush));
+  showBrushHint();
+  guide();
+}
+for(const button of document.querySelectorAll('[data-brush]'))button.onclick=()=>selectBrush(Number(button.dataset.brush));
+function position(e){
+  const r=plot.getBoundingClientRect();
+  return {
+    x:Math.round(((e.clientX-r.left)/r.width*2-1)*MAP_HALF),
+    z:Math.round(((e.clientY-r.top)/r.height*2-1)*MAP_HALF)
+  };
+}
+function paint(e){
+  const point=position(e),{x,z}=point;
+  river.hover(point);
+  if(!drawing){if(brush>=2){showBrushHint();guide();}return;}
+  const line=strokes.at(-1),last=line.at(-1);
+  if(brush>=2){
+    const change=river.stroke(point,brush,radius());
+    if(change&&last&&last[0]===change[0])return;
+    line.length=0;
+    if(change)line.push(change);
+    // While dragging, redraw only the guide and channel geometry.
+    // Recompute elevation, trees and shoreline once on release.
+    registerWorld(plotSeed(),readSettings());
+    guide();
+    return;
+  }else{
+    if(Math.abs(x)>MAP_HALF||Math.abs(z)>MAP_HALF)return;
+    if(last&&Math.hypot(x-last[0],z-last[1])<9)return;
+    if(strokes.flat().length>=128)return;
+    line.push([x,z,brush]);
+  }
+  updatePreview();
+}
+plot.onpointerdown=e=>{
+  if(e.button||drawing||strokes.flat().length>=128)return;
+  if(brush>=2&&!river.begin(position(e),plotSeed())){
+    $('land-caption').textContent='Start on the river or one of its handles.';
+    return;
+  }
+  plot.setPointerCapture(e.pointerId);
+  drawing=true;strokes.push([]);paint(e);
+};
+plot.onpointermove=paint;
+plot.onpointerup=e=>{if(drawing&&brush>=2)paint(e);};
+plot.onpointercancel=()=>{if(drawing)strokes.at(-1).length=0;};
+plot.onpointerleave=()=>{river.hover(null);if(brush>=2)guide();};
+plot.onlostpointercapture=e=>{
+  if(!drawing)return;
+  drawing=false;
+  river.end();
+  if(!strokes.at(-1)?.length)strokes.pop();
+  else redo.length=0;
+  $('undo-land').disabled=!strokes.length;
+  $('redo-land').disabled=!redo.length;
+  if(brush>=2)updatePreview();
+};
 function readSettings(){
  const coast=$('setup-coast').value;
  if(selectedVillage)return ecovillageSettings(selectedVillage,coast,preferredReach);
  const settings=Object.fromEntries(Object.keys(OPTIONS).map(key=>[key,$('setup-'+key).value]));
- return {...settings,oceanReach:preferredReach};
+ for(const key of sliders){
+   settings[key]=$('land-'+key).valueAsNumber;
+   $(key+'-value').value=Math.round(key==='channel'?40+1.2*settings[key]:settings[key]*2)+'%';
+ }
+ $('undo-land').disabled=!strokes.length;
+ $('redo-land').disabled=!redo.length;
+ return {...settings,...(heightmap?{heightmap}:{}),oceanReach:preferredReach,form:$('land-form').value,sculpt:strokes.flat()};
 }
 const coastHint='Fish from a pier, collect shellfish at low tide or harness the current for power.';
+function showBrushHint(){
+ $('land-caption').textContent=strokes.flat().length>=128?'Brush limit reached. Undo to keep shaping.':
+   brush===2?'Drag the river sideways. Gold lines show the affected banks.':
+   brush===3?'Click to widen by 8 m or drag sideways to size the pool.':
+   brush===4?'Click to narrow by 8 m or drag sideways for finer control.':
+   brush===5?'Click the river to restore its original course and width here.':
+   'Drag to shape hills. Banks and beaches stay level.';
+}
 function drawLandPreview(seed,settings){
- const canvas=$(selectedVillage?'village-preview':'land-preview'),ctx=canvas.getContext('2d'),size=canvas.width;
- const coastal=settings.coast==='ocean', scale=size/(2*MAP_HALF);
+ const canvas=$(selectedVillage?'village-preview':'land-preview');
+ const coastal=settings.coast==='ocean';
  canvas.setAttribute('aria-label',coastal?
    (selectedVillage?.name || 'Terrain')+' and river with '+settings.oceanReach+'% ocean reach':'Inland terrain and river');
- $('land-caption').textContent=coastal?coastHint:'Top-down land preview · darker ground is higher';
- // Work in world metres, like the terrain and the river geometry.
- ctx.save();
- ctx.translate(size/2,size/2);
- ctx.scale(scale,scale);
- ctx.fillStyle=BIOMES[settings.biome].colors[0];
- ctx.fillRect(-MAP_HALF,-MAP_HALF,2*MAP_HALF,2*MAP_HALF);
- const step=4/scale, pads=[];
- for(let x=-MAP_HALF;x<MAP_HALF;x+=step)for(let z=-MAP_HALF;z<MAP_HALF;z+=step){
-   ctx.fillStyle=`rgba(40,60,20,${Math.min(.55,elevationVertex(x,z,seed,pads)/20)})`;
-   ctx.fillRect(x,z,step,step);
- }
- // Draw beach before river and water after it so the mouth opens onto the sea.
- const band=(offset,color)=>{
-   ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-MAP_HALF,MAP_HALF);
-   for(let x=-MAP_HALF;x<=MAP_HALF;x+=2)ctx.lineTo(x,shoreZ(x,seed)+offset);
-   ctx.lineTo(MAP_HALF,MAP_HALF);ctx.fill();
- };
- if(coastal)band(-8,'#eed298');
- ctx.fillStyle='#45999d';ctx.beginPath();
- for(let z=-MAP_HALF;z<=MAP_HALF;z++)ctx.lineTo(riverCenter(z,seed)-riverWidth(z,seed),z);
- for(let z=MAP_HALF;z>=-MAP_HALF;z--)ctx.lineTo(riverCenter(z,seed)+riverWidth(z,seed),z);
- ctx.fill();
- if(coastal){
-   band(0,'#e0f5da');
-   band(1.5,'#79cec1');
-   band(7,'#46abae');
-   band(18,'#297e97');
- }
- ctx.restore();
- const center=selectedVillage?VILLAGE_ORIGIN:{x:32,z:32};
- ctx.fillStyle='#fff4d7';ctx.strokeStyle='#3e5734';ctx.lineWidth=1.5;
- ctx.beginPath();ctx.arc(size/2+(center.x-32)*2*scale,size/2+(center.z-32)*2*scale,5,0,Math.PI*2);
- ctx.fill();ctx.stroke();
+ showBrushHint();
+ drawMap(canvas,seed,settings,selectedVillage,selectedVillage?VILLAGE_ORIGIN:{x:32,z:32});
+ if(!selectedVillage)guide();
 }
 function updatePreview(){
  const seed=selectedVillage?.seed ?? Number($('setup-seed').value), settings=readSettings();
@@ -185,6 +305,7 @@ $('setup-preset').onchange = () => {
     $('setup-details').open = true;
     return;
   }
+  resetLand();
   const preset = key === 'balanced' ? DEFAULT_SETTINGS : PRESETS[key];
   for (const [field,value] of Object.entries(preset)) {
     // Map type and ocean reach belong to both kinds of start.
@@ -193,7 +314,7 @@ $('setup-preset').onchange = () => {
   updatePreview();
 };
 $('setup-seed').oninput=updatePreview;
-$('reroll-land').onclick=()=>{$('setup-seed').value=freshLandSeed();updatePreview();};
+$('reroll-land').onclick=()=>{strokes.length=redo.length=0;$('setup-seed').value=freshLandSeed();updatePreview();};
 $('setup-back').onclick=()=>$('world-setup').close();
 $('setup-start').onclick = () => {
   if (!selectedVillage && !$('setup-seed').checkValidity()) {

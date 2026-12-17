@@ -45,19 +45,43 @@ const portraits = {
   caua: { cheek:.152, jaw:.118, chin:-.213, brow:-.008, nose:.092, smile:-.006, tilt:-.055 },
   nina: { cheek:.188, jaw:.114, chin:-.15, brow:.002, nose:.044, smile:.017, tilt:-.13 },
 };
-function carve(parent, material, rows) {
+// Thin fabric strips need no hidden box faces. Each row is height, half-width and depth.
+function cloth(parent, material, rows) {
+  const points=[], faces=[];
+  for(const [y,w,z] of rows){
+    const i=points.length/3;
+    points.push(-w,y,z,w,y,z);
+    if(i)faces.push(i-2,i-1,i,i,i-1,i+1);
+  }
+  return surface(parent,material,points,faces);
+}
+
+// Normalized cross-sections. Rows supply height, half-width, front and back
+// depths, and an optional sideways shift. Omit caps only inside other meshes.
+const broad = [[.65,1],[-.65,1],[-1,0],[-.68,-1],[.68,-1],[1,0]];
+const cheeks = [[.6,1],[-.6,1],[-.94,.49],[-1,-.33],[-.58,-1],[.58,-1],[1,-.33],[.94,.49]];
+const limb = [[.59,1],[-.59,1],[-1,-.22],[0,-1],[1,-.22]];
+function carve(parent, material, rows, capped=true, profile=broad) {
+  const n=profile.length;
   const points = [], faces = [];
   for (const [y,w,front,back,shift=0] of rows) {
     const start = points.length / 3;
-    for (const [x,z] of [[.65,front],[-.65,front],[-1,0],[-.68,-back],[.68,-back],[1,0]])
-      points.push(x*w+shift,y,z);
-    if (start) for (let i=0;i<6;i++) {
-      const a=start+i,b=start+(i+1)%6;
-      faces.push(a-6,a,b,b,b-6,a-6);
+    for (const [x,z] of profile)
+      points.push(x*w+shift,y,z*(z>0 ? front : back));
+    if (start) for (let i=0;i<n;i++) {
+      const a=start+i,b=start+(i+1)%n;
+      faces.push(a-n,a,b,b,b-n,a-n);
     }
   }
-  const end=points.length/3-6;
-  for(let i=1;i<5;i++) faces.push(0,i,i+1,end,end+i+1,end+i);
+  const end=points.length/3-n;
+  for(let i=1;i<n-1;i++) {
+    if(capped===true || capped==="bottom")faces.push(0,i,i+1);
+    if(capped===true || capped==="top")faces.push(end,end+i+1,end+i);
+  }
+  return surface(parent,material,points,faces);
+}
+
+function surface(parent,material,points,faces) {
   const shape = new THREE.BufferGeometry();
   shape.setAttribute('position', new THREE.Float32BufferAttribute(points,3));
   shape.setIndex(faces);
@@ -68,8 +92,8 @@ function carve(parent, material, rows) {
 
 function portrait(head,id) {
   const {cheek,jaw,chin,brow,nose,smile}=portraits[id] || portraits.resident;
-  const face=carve(head,'skin',[[chin,jaw,.135,.08],[ -.09,cheek,.167,.15],
-    [.09,cheek,.167,.16],[.18,cheek*.81,.11,.125]]);
+  const face=carve(head,'skin',[[chin,jaw*.71,.11,.072],[-.112,jaw,.153,.122],[ -.076,cheek,.167,.15],
+    [.09,cheek,.167,.16],[.174,cheek*.78,.105,.119]],true,cheeks);
   face.name="face";
   const ink=[], eyes=[];
   function stroke(x,y,u,v,weight) {
@@ -99,7 +123,7 @@ function portrait(head,id) {
   marks.computeVertexNormals();
   head.add(new THREE.Mesh(marks,detailMaterial('#281d22')));
   // A wedge with a high bridge gives each silhouette a clear profile.
-  const bridge=carve(head,'skin',[[-.049,.032,.006,.01],[-.03,.034,nose,.01],[.047,.011,.002,.01]]);
+  const bridge=carve(head,'skin',[[-.049,.032,.006,.01],[-.03,.034,nose,.01],[.047,.011,.002,.01]],false,limb);
   bridge.position.z=.165;
 
   // Animate the painted strokes themselves. No extra draw calls, and no
@@ -144,47 +168,53 @@ export function createResident(id = "resident") {
   const root = new THREE.Group(),
     hips = joint(root, "hips", 0, 0.9),
     head = joint(hips, "head", 0, 0.59);
-  const hem = look.outfit==="apron" ? .29 : look.shorts ? .26 : .218;
-  const torso = carve(hips,"shirt",[[look.shorts?-.066:-.025,hem,.15,.146],
-    [.31,.266,.145,.145],[.424,.139,.094,.1]]);
-  torso.scale.x = look.width;
+  const apron = look.outfit === "apron", bib = look.outfit === "overalls";
+  const width = look.width;
+  const torso = carve(hips,"shirt",[
+    [look.shorts ? -.066 : -.024, apron ? .251 : .226,.152,.138],
+    [.108, apron ? .202 : .208,.141,.126],
+    [.272,.246,.159,.141],
+    [.347,.218,.132,.122],
+    [.411,.096,.086,.088],
+  ]);
+  torso.scale.x = width;
   ball(hips,.22,"trousers",0,-.015,0,[1,.55,.7],0);
   const clothes = joint(hips, "clothing");
   const hemPivot = joint(clothes,"hem",0,.07,.155);
-  if (look.outfit === "overalls" || look.outfit === "apron") {
-    const material = look.outfit === "apron" ? "plaster" : "trousers";
-    box(clothes, 0.29*look.width, 0.28, 0.035, material, 0, 0.18, 0.16);
-    for (const x of [-0.12, 0.12])
-      box(clothes, 0.045, 0.19, 0.035, material, x, 0.34, 0.15);
-    if (look.outfit === "overalls")
-      for (const x of [-0.12, 0.12])
-        box(clothes, 0.045, 0.3, 0.035, material, x, 0.29, -0.15);
-    box(clothes, 0.13, 0.08, 0.015, look.glasses ? "teal" : "earth", 0, 0.15, 0.185);
-    if(look.outfit==='apron')box(hemPivot,.38,.26,.04,material,0,-.13,0);
+  if (bib || apron) {
+    const material = apron ? "plaster" : "trousers";
+    // Follow the waist, then fold the straps over the slope of the shoulder.
+    cloth(clothes,material,[[.012,.163,.157],[.108,.132,.148],[.293,.123,.161]]).scale.x=width;
+    for (const side of [-1,1]) {
+      const strap=cloth(clothes,material,[[.277,.021,.165],[.343,.022,.141],[.391,.022,.089],[.394,.022,-.079],[.343,.022,-.133],[.27,.023,-.15],[.014,.024,-.145]]);
+      strap.position.x=side*.101*width;
+    }
+    cloth(clothes,look.glasses ? "teal" : "earth",[[.103,.029,.154],[.13,.061,.157],[.193,.061,.161]]);
+    if(apron){
+      cloth(hemPivot,material,[[-.26,.208,.051],[-.08,.179,.018],[0,.159,0]]);
+      for(const y of [-.21,-.172])
+        cloth(hemPivot,"tile",[[y,.193,.009-y*.18],[y+.016,.19,.006-y*.18]]);
+    }
   } else if (look.outfit === "vest") {
-    for (const x of [-0.14, 0.14])
-      box(clothes, 0.17, 0.36, 0.055, "earth", x, 0.20, 0.14);
-    const vest=carve(clothes,"earth",[[.012,.273,.12,.158],[.32,.326,.113,.16],[.398,.206,.083,.124]]);
-    vest.position.z=-.008;
-    for(const x of [-.146,.146])
-      box(clothes,.131,.086,.012,"timber",x,.119,.173);
-  }
-  if(look.outfit==="apron"){
-    for(const y of [-.132,-.093])
-      box(hemPivot,.38,.017,.007,"tile",0,y-.07,.022);
+    carve(clothes,"earth",[[.012,.27,.125,.158],[.291,.305,.115,.16],[.393,.164,.08,.117]],false);
+    for(const side of [-1,1]){
+      const panel=cloth(clothes,"earth",[[.016,.078,.167],[.116,.093,.16],[.28,.096,.17],[.363,.057,.129],[.393,.039,.069]]);
+      panel.position.x=side*.123;
+      cloth(clothes,"timber",[[.073,.048,.174],[.149,.059,.17]]).position.x=side*.123;
+    }
   }
   if(look.scarf){
     cylinder(clothes,.128,.205,.085,"teal",0,.385,0,7);
     const scarf=box(clothes,.092,.205,.035,"teal",.092,.298,.15);
     scarf.rotation.z=-.5;
   }
-  cylinder(hips, 0.075, 0.08, 0.12, "skin", 0, 0.47, 0, 6);
+  carve(hips,"skin",[[.386,.083,.08,.08],[.539,.076,.074,.074]],false,limb);
   const expression=portrait(head,id);
   const shortHair = look.hair === "short" && !look.hat;
   const {cheek}=portraits[id] || portraits.resident;
   if(shortHair || look.hat || look.glasses){
     const hair=carve(head,'hair',[[.078,cheek+.013,.18,.18],
-    [.195,cheek+.026,.19,.19],[shortHair ? .305 : .242,cheek*.71,.12,.115,shortHair?-.064:0]]);
+    [.174,cheek+.018,.18,.188],[shortHair ? .293 : .235,cheek*.6,.09,.09,shortHair?-.067:0]]);
     hair.rotation.z=shortHair ? .19 : -.045;
     if(look.hat)hair.scale.y=.82;
     if(look.glasses)hair.scale.y=.89;
@@ -197,17 +227,8 @@ export function createResident(id = "resident") {
     hairstyle.rotation.x=-.105;
     cylinder(hairstyle, brim, brim, 0.045, "earth", 0, 0.20, 0, 8);
     cylinder(hairstyle, 0.14, 0.19, 0.11, "earth", 0, 0.285, 0, 6);
-    cylinder(
-      hairstyle,
-      0.19,
-      0.195,
-      0.045,
-      id === "iara" ? "teal" : "timber",
-      0,
-      0.23,
-      0,
-      6,
-    );
+    mesh(hairstyle,new THREE.CylinderGeometry(.19,.195,.045,6,1,true),
+      id === "iara" ? "teal" : "timber",0,.23,0);
   }
   if (look.hair === "braid") {
     for (let i = 0; i < 3; i++)
@@ -260,25 +281,42 @@ export function createResident(id = "resident") {
     box(frames,.045,.014,.014,"timber",0,.008,.187);
   }
   if (look.beard)
-    carve(hairstyle,"hair",[[-.235,.119,.128,.09],[-.133,.21,.192,.12],[-.091,.22,.174,.11]]);
+    carve(hairstyle,"hair",[[-.235,.091,.108,.09],[-.143,.198,.193,.139],[-.093,.214,.174,.115]],"bottom");
+  const fit = Math.sqrt(width);
   const legs = [],
     arms = [];
   for (const s of [-1, 1]) {
     const hip = joint(hips, `hip-${s}`, s * 0.125),
       knee = joint(hip, `knee-${s}`, 0, -0.38);
-    cylinder(hip, 0.121*look.width, 0.105*look.width, 0.38, "trousers", 0, -0.19, 0, 5);
-    cylinder(knee, 0.105*look.width, (look.outfit==="overalls" ? .117:.073)*look.width, 0.42, look.shorts ? "skin" : "trousers", 0, -0.21, 0, 5);
-    const shoe=cylinder(knee,.113,.116,look.shorts ? .095:.13,"timber",0,-.455,.055,6);
-    shoe.geometry.translate(0,look.shorts ? -.0175 : 0,-.019);
-    shoe.scale.z=look.shorts?1.72:1.52;
+    // Overlap the rounded ends inside each hinge so bent joints stay filled.
+    const thigh=carve(hip,"trousers",[
+      [-.399,.088,.097,.084],[-.104,.117,.12,.125],[.018,.111,.095,.102],
+    ],"bottom",limb);
+    thigh.scale.x=fit;
+    const cuff=bib ? .091 : look.shorts ? .049 : .066;
+    const calf=carve(knee,look.shorts ? "skin" : "trousers",[
+      [-.452,cuff,.066,.075],[-.15,.09,.079,.099],[.018,.085,.09,.087],
+    ],"top",limb);
+    calf.scale.x=fit;
+    // Both heel and toe reach the same sole plane used by the stride solver.
+    const shoe=carve(knee,"timber",[
+      [-.065,.091,.158,.147],[-.024,.097,.158,.147],[look.shorts ? .035 : .072,.078,.019,.137],
+    ]);
+    shoe.position.set(0,-.455,.055);
     shoe.material=detailMaterial(look.glasses?"#99402a":look.shorts?"#355760":"#56372b");
     legs.push({ hip, knee, shoe });
     const shoulder = joint(hips, `shoulder-${s}`, s * 0.26, 0.29),
       elbow = joint(shoulder, `elbow-${s}`, 0, -0.26);
-    cylinder(shoulder, 0.098, look.outfit==="apron" ? .115:.083, 0.30, "shirt", 0, -0.1, 0, 6);
-    if(look.shorts)cylinder(shoulder,.085,.085,.045,"plaster",0,-.24,0,6);
-    cylinder(elbow, 0.055, 0.05, 0.25, "skin", 0, -0.125, 0, 6);
-    ball(elbow, 0.065, "skin", 0, -0.25, 0, [0.8, 1, 1], 0);
+    const sleeve=carve(shoulder,"shirt",[
+      [-.24,apron ? .094 : .072,.082,.078],[.008,.101,.098,.112,-s*.012],
+      [.079,.052,.05,.052,-s*.061],
+    ],true,limb);
+    sleeve.scale.x=fit;
+    if(look.shorts)cylinder(shoulder,.078,.073,.038,"plaster",0,-.235,0,6);
+    carve(elbow,"skin",[
+      [-.224,.039,.046,.04],[-.064,.062,.061,.067],[.036,.053,.052,.05],
+    ],true,limb);
+    ball(elbow, 0.065, "skin", 0, -.251, .008, [.75,1.14,.94], 0);
     arms.push({ shoulder, elbow });
   }
   const cargo = joint(hips, "carried-crate", 0, 0.14, 0.42);

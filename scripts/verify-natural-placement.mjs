@@ -6,6 +6,7 @@ import {riverBankAt} from '../web/v02/weekend/river-layout.js';
 import {accessRoadAt} from '../web/v02/weekend/road-layout.js';
 import {CELL_MIN,CELL_MAX} from '../web/v02/weekend/map-size.js';
 let maps=0;
+const floweringHabitats=new Set();
 for(const biome of Object.keys(BIOMES))for(const resources of ['sparse','balanced','rich'])for(const seed of [1,17,972341,4294967295]){
  registerWorld(seed,{...DEFAULT_SETTINGS,biome,resources});
  const s=createWeekend(seed);ensureNaturalLand(s,PROJECTS);
@@ -14,7 +15,9 @@ for(const biome of Object.keys(BIOMES))for(const resources of ['sparse','balance
  assert(trees.length>=40,'enough harvestable trees');
  const habitat=BIOMES[biome], species=new Set([...habitat.trees,...habitat.flowering]);
  const blooming=trees.filter(p=>habitat.flowering.includes(p.key.slice(5)));
- assert(blooming.length,biome+' has flowering trees');
+ // A sparse grassland plot can have no flowering trees at all.
+ if(blooming.length)floweringHabitats.add(biome);
+ if(biome!=='pampa')assert(blooming.length,biome+' has flowering trees');
  assert(blooming.length/trees.length<.1,biome+' keeps flowers a small part of the canopy');
  for(const [i,p] of blooming.entries())for(const q of blooming.slice(i+1)){
   const gap=Math.hypot(p.x-q.x,p.z-q.z);
@@ -43,4 +46,5 @@ for(const biome of Object.keys(BIOMES))for(const resources of ['sparse','balance
  ensureNaturalLand(loaded,PROJECTS);assert.equal(JSON.stringify(loaded.projects),before,'saved placement remains unchanged');
  maps++;
 }
+assert.deepEqual(floweringHabitats,new Set(Object.keys(BIOMES)));
 console.log(`PASS ${maps} maps: groves, biome species, nearby deposits, clearances, determinism and saved placement`);

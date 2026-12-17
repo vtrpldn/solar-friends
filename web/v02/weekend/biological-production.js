@@ -40,7 +40,7 @@ export function growthRate(s,recipe){
  if(cycles[recipe]&&['Drying','Seasoning'].includes(cycles[recipe].stage))return airRate(s.weather,recipe==='sun_adobe',rainfallRate(s));
  if(!BIOLOGY[recipe]?.seasonal)return 1;
  const season=seasonAt(s.time),biome=s.worldSettings?.biome||'mata-atlantica';
- const factors=biome==='caatinga'?{Summer:1,Autumn:.8,Winter:.3,Spring:.45}:biome==='cerrado'?{Summer:1,Autumn:.8,Winter:.45,Spring:.8}:{Summer:1,Autumn:.9,Winter:.7,Spring:1};
+ const factors=biome==='amazonia'?{Summer:1,Autumn:1,Winter:.87,Spring:.9}:biome==='pantanal'?{Summer:.9,Autumn:1,Winter:.58,Spring:.82}:biome==='pampa'?{Summer:1,Autumn:.78,Winter:.42,Spring:.93}:biome==='caatinga'?{Summer:1,Autumn:.8,Winter:.3,Spring:.45}:biome==='cerrado'?{Summer:1,Autumn:.8,Winter:.45,Spring:.8}:{Summer:1,Autumn:.9,Winter:.7,Spring:1};
  return factors[season];
 }
 // An orchard is planted with the fruit tree that belongs to its land. Pequi and
@@ -107,7 +107,10 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
    if(cropStress(op,site.soilMoisture,dt,op.recipe==='wood'?{graceDays:14,lossDays:60}:native?.dry)==='failed'){op.growthRemaining=0;op.phase='process';op.ripeAt??=s.time;op.status='Crop failed · resident clearing work remains';continue;}
   }
   if(op.phase!=='growing')continue;
-  const growth=dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility;
+  // Pollinator visits improve fruit set, represented by more frequent
+  // harvests after establishment. Each load still respects hauling capacity.
+  const fruitSet=op.recipe==='fruit'&&op.growthRemaining<=BIOLOGY.fruit.days*GAME_DAY?1+.1*(s.nature?.pollen||0):1;
+  const growth=dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility*fruitSet;
   op.growthRemaining=Math.max(0,op.growthRemaining-growth);
   if(site&&op.establishmentDays&&!site.orchardEstablished){
    site.establishmentGrowth=(site.establishmentGrowth||0)+growth;

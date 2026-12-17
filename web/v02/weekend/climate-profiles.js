@@ -1,5 +1,9 @@
-// INMET 1991–2020 station normals. January–December. Provenance: docs/simulation-climate-sources.json.
+// January–December. Profiles with station IDs use INMET 1991–2020 normals (docs/simulation-climate-sources.json).
 export const CLIMATE_PROFILES={
+ // Illustrative seasonal curves for gameplay, separate from the station series below.
+ amazonia:{name:'Amazon lowlands',rainMm:[260,270,310,290,250,120,85,55,80,125,165,225],rainDays:[20,19,22,21,19,12,9,7,8,11,13,18],temperatureC:[26,26,26,26,27,27,27,28,29,29,28,27]},
+ pantanal:{name:'Pantanal floodplain',rainMm:[210,170,145,85,55,28,18,24,58,105,145,185],rainDays:[15,13,11,7,5,3,2,2,5,8,11,14],temperatureC:[28,28,27,26,23,21,21,23,26,28,28,28]},
+ pampa:{name:'Southern grasslands',rainMm:[125,120,112,125,110,125,132,108,136,145,105,115],rainDays:[9,9,8,8,8,9,9,8,9,10,8,9],temperatureC:[24,24,22,18,15,12,12,14,15,18,21,23]},
   "mata-atlantica": {
     "station": "83781",
     "period": "1991–2020",

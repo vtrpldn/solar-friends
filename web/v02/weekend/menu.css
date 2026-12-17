@@ -269,3 +269,45 @@ body {
 #villages h3 { margin: 12px 0 4px; font-size: 21px; }
 #villages p { margin: 0; font-size: 14px; }
 #village-terms { grid-column: 1 / -1; padding: 10px 16px; background: #ede6c9; border-radius: 10px; }
+
+#map-fields {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#shape-tools {padding:2px 16px 12px;background:#ede8cd;border-radius:14px;margin-top:12px}
+#world-setup #shape-tools label {display:flex;justify-content:space-between;margin-bottom:1px}
+#shape-tools output {color:#3b674a;font-variant-numeric:tabular-nums}
+#world-setup #shape-tools input {height:16px;accent-color:#447358;border:0;background:transparent;padding:0;cursor:pointer;margin:0}
+#world-setup #land-preview {cursor:crosshair;max-width: min(418px,46vh);max-height:none;box-shadow:0 0 0 2px #bbab7a}
+#land-stats {font-size:14px;font-weight:600;color:#42624a;margin:8px auto 12px}
+#world-setup #setup-summary {font-size:13px;line-height:1.45;margin:10px 0}
+#world-setup .land-picture {position:sticky;top:0}
+#map-tools {display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#world-setup #map-tools button {padding:7px 8px;font-size:12px;min-width:0}
+#world-setup #land-caption {margin:10px auto 6px}
+#world-setup #height-source {width:100%;box-sizing:border-box}
+#height-status {font-size:13px;overflow-wrap:anywhere}
+@media(max-height:850px){
+ #world-setup {padding:16px 24px;max-height:calc(100vh - 24px)}
+ #world-setup .setup-actions {bottom:-16px;margin:0 -24px -16px;padding:9px 24px}
+ #world-setup #setup-description {margin:0}
+ #world-setup #setup-title {font-size:24px;margin:0}
+ #world-setup .start-options {margin:4px 0}
+ #world-setup .setup-layout {margin:0}
+ #world-setup label {margin-top:5px}
+ #world-setup select {padding:6px}
+ #world-setup #setup-summary {margin:6px 0}
+}
+
+#plot-frame {position:relative;width:min(100%,418px,46vh);margin:auto}
+#world-setup #river-guide {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:16px}
+#river-meter {position:absolute;right:9px;top:9px;padding:5px 9px;border-radius:8px;background:#103f43eb;color:#fff9da;font-size:13px;pointer-events:none}
+#river-tools {margin:8px 0;padding:3px 16px 11px;border-radius:14px;background:#dfede4;color:#1b5655}
+#world-setup #river-tools label {display:flex;justify-content:space-between;margin:4px 0 1px;color:inherit}
+#world-setup #river-tools input {accent-color:#287773;height:16px;border:none;background:transparent;padding:0;margin:0;cursor:pointer}
+#river-buttons {display:flex;gap:7px;margin:6px 0 2px}
+#world-setup #river-buttons button {flex:1;padding:6px 3px;min-width:0;color:#205555;border-color:#93b6a8;background:#ffffef;font-size:13px;box-shadow:0 2px #93b6a8}
+#world-setup #river-buttons button[aria-pressed=true] {background:#176461;color:#fffbe0;border-color:#154e4a;box-shadow:0 2px #154e4a}
+#world-setup #river-buttons button:hover {border-color:#176461}
+#river-sliders {display:grid;grid-template-columns:1fr 1fr;gap:22px}
+#world-setup #river-sliders input {width:100%;min-width:0}
+#world-setup #land-caption {min-height:34px}
+#world-setup #shape-tools {margin-top:8px;padding-bottom:7px}
+#world-setup #land-caption {font-size:13px;line-height:1.3}

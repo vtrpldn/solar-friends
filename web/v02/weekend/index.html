@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="./almanac-stores.css" />
     <link rel="stylesheet" href="./almanac-utilities.css" />
     <link rel="stylesheet" href="./almanac-pages.css" />
+    <link rel="stylesheet" href="./naturalist.css" />
     <link rel="stylesheet" href="./accessibility.css" />
     <link rel="stylesheet" href="./alerts.css" />
   </head>
@@ -48,6 +49,7 @@
       tabindex="0"
     ></canvas>
     <div class="paper" id="dream-light-panel" hidden><label>Lighting <select id="dream-light"></select></label><label>Art style <select id="dream-art-style"></select></label><label><input type="checkbox" id="dream-lived"> Lived-in look</label><button id="dream-frame">Frame all</button></div>
+    <button id="wild-watch" hidden></button>
     <span id="map-reticle" aria-hidden="true" hidden></span>
     <header>
       <div id="alert-slot" hidden>
@@ -348,6 +350,7 @@
         <button data-manage="directory">Buildings</button>
         <button data-manage="finances">Finances</button>
         <button data-manage="neighbours">Neighbours</button>
+        <button data-manage="journal">Naturalist’s Journal</button>
         <button data-manage="items">Items &amp; equipment</button>
         <button data-manage="crafting">Crafting</button>
         <button data-manage="food">Food</button>
@@ -419,6 +422,7 @@
         <button data-manage="directory">Buildings</button>
         <button data-manage="finances">Finances</button>
         <button data-manage="neighbours">Neighbours</button>
+        <button data-manage="journal">Naturalist’s Journal</button>
         <div class="almanac-group">Supplies</div>
         <button data-manage="items">Items &amp; equipment</button>
         <button data-manage="crafting">Crafting &amp; repairs</button>
@@ -436,6 +440,7 @@
         <div class="management-main">
           <section id="village-screen" hidden></section>
           <section id="finance-screen" hidden></section>
+          <section id="journal-screen" hidden></section>
           <section id="neighbours-screen" hidden></section>
           <section id="crafting-screen" hidden></section>
           <section id="resource-screen">

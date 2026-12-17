@@ -9,7 +9,9 @@ A single weather sample drives the forecast, scene lighting, rainfall, and solar
 
 ## Climate references
 
-The bundled January–December profiles use INMET 1991–2020 normals for São Paulo Mirante de Santana (83781), Brasília (83377), and Petrolina (82983). These represent particular climates within Mata Atlântica, Cerrado, and Caatinga; they do not describe every location in each biome. The [source extract](simulation-climate-sources.json) records table URLs, source-file SHA-256 hashes, station rows, and values. The tables are precipitation in mm/month, days/month with at least 1 mm precipitation, and mean compensated temperature in °C.
+Amazônia, Pantanal and Pampa use illustrative monthly gameplay curves for rainfall, rainy days and temperature. They represent humid lowlands, a seasonal floodplain and southern grasslands respectively.
+
+The other three January–December profiles use INMET 1991–2020 normals for São Paulo Mirante de Santana (83781), Brasília (83377), and Petrolina (82983). These represent particular climates within Mata Atlântica, Cerrado, and Caatinga; they do not describe every location in each biome. The [source extract](simulation-climate-sources.json) records table URLs, source-file SHA-256 hashes, station rows, and values. The tables are precipitation in mm/month, days/month with at least 1 mm precipitation, and mean compensated temperature in °C.
 
 The source is [INMET's climate normals](https://portal.inmet.gov.br/normais). Values are bundled locally and gameplay never fetches weather. Months with rounded zero rainy days but positive precipitation use trace drizzle; this is an explicit interpolation assumption.
 

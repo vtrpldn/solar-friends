@@ -75,7 +75,7 @@ export function decode(text) {
 }
 export function decodeBiome(text) {
   const biome = JSON.parse(text).biome || "flat";
-  if (!["flat", "mata-atlantica", "cerrado", "caatinga"].includes(biome)) throw Error("Unknown terrain biome.");
+  if (!["flat", "mata-atlantica", "cerrado", "caatinga", "amazonia", "pantanal", "pampa"].includes(biome)) throw Error("Unknown terrain biome.");
   return biome;
 }
 export function encode(records, biome = "flat") {
