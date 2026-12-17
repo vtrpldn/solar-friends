@@ -36,7 +36,10 @@ export function deliveryFare(s,manifest){
 export function transportCost(s){return s.deliveryOnly?deliveryFare(s):tripEstimate(s.worldSettings?.town).cost;}
 export function ensureTrade(s){return s.trade??={version:1,nextId:1,orders:[],market:{},dispatchAt:0};}
 export function pendingExports(s){return (s.trade?.orders||[]).filter(o=>o.status==='queued');}
-const aboardIds=s=>new Set(activeTrips(s).flatMap(trip=>trip.exports||[]));
+// Keep the order in the ledger until the carrier is home, including after
+// payment and when only part of a perishable batch is coming back.
+const baskets=s=>(s.people||[]).map(r=>r.outsideWork).filter(work=>work?.exports!==undefined);
+const aboardIds=s=>new Set([...activeTrips(s),...baskets(s)].flatMap(trip=>trip.exports||[]));
 const activeOrder=(o,aboard)=>o.status==='queued'||o.status==='loaded'||o.returnFood||aboard.has(o.id);
 export function exportSlots(s){
  const free=Math.max(0,32-pendingExports(s).length),orders=s.trade?.orders;
@@ -71,15 +74,28 @@ export function reserveExport(s,id,materials,count,change,protect=0){
 export function cancelExport(s,id,change){
  const t=ensureTrade(s),o=t.orders.find(o=>o.id===id&&o.status==='queued');if(!o)return false;
  change(s,o.material,o.quantity,o.foodLots);o.status='cancelled';
+ if(o.surplus)o.cancelledDay=tradeDay(s);
  if(!pendingExports(s).length)t.dispatchAt=0;
  const m=t.market[o.material];if(m?.day===o.marketDay)m.units=Math.max(0,m.units-o.quantity);
  return true;
 }
+// A commuter can take one light shopping basket on the bus or bicycle.
+const BASKET={cargoKg:5,cargoM3:.015};
+const shareable=o=>o.surplus&&o.holdForPickup&&!o.manualDispatch&&Array.isArray(o.foodLots);
+const firstExpiry=o=>o.foodLots?.reduce((first,l)=>Math.min(first,l.expires),Infinity)??Infinity;
+export function loadMarketBasket(s,work){
+ if(work.favour||!s.trade||work.exports)return;
+ packExports(s,work,{},BASKET);
+}
 export function loadExports(s,trip,base={}){
- const t=ensureTrade(s),cargo={...base};trip.exports??=[];
+ trip.exports??=[];
+ return packExports(s,trip,base,TRADE_RULES);
+}
+function packExports(s,trip,base,limits){
+ const t=ensureTrade(s),cargo={...base};
  // Boarding can last long enough for food to spoil. Keep its cargo
  // slot reserved until unloading, just as on the saved outbound manifest.
- if(trip.exports.length){
+ if(trip.exports?.length){
   const loaded=new Set(trip.exports);
   for(const o of t.orders)if(loaded.has(o.id)&&(o.status==='loaded'||o.returnFood)){
    cargo[o.material]=(cargo[o.material]||0)+o.quantity;
@@ -87,26 +103,38 @@ export function loadExports(s,trip,base={}){
  }
  let waiting=false;
  const used=cargoSize(cargo);
- for(const o of t.orders){
-  if(o.status!=='queued')continue;
+ // Stable ordering preserves the queue for identical deadlines and dry goods.
+ for(const o of pendingExports(s).sort((a,b)=>firstExpiry(a)-firstExpiry(b))){
+  if(limits===BASKET&&!shareable(o)){waiting=true;continue;}
   const unit=cargoUnit(o.material),kg=unit.kg*o.quantity,m3=unit.m3*o.quantity;
-  if(used.kg+kg>TRADE_RULES.cargoKg+1e-8||used.m3+m3>TRADE_RULES.cargoM3+1e-8){waiting=true;continue;}
+  if(used.kg+kg>limits.cargoKg+1e-8||used.m3+m3>limits.cargoM3+1e-8){waiting=true;continue;}
   used.kg+=kg;used.m3+=m3;
   cargo[o.material]=(cargo[o.material]||0)+o.quantity;
-  o.status='loaded';trip.exports.push(o.id);
+  o.status='loaded';(trip.exports??=[]).push(o.id);
  }
  if(!waiting)t.dispatchAt=0;
  return cargo;
 }
-export function settleExports(s,trip,transact){
+export function settleExports(s,trip,transact,format=quantityText){
  if(trip.tradeSettled)return;
- for(const id of trip.exports||[]){const o=s.trade?.orders.find(o=>o.id===id);if(o?.status!=='loaded')continue;transact(s,o.cents/100,'sales',`Sold ${quantityText(o.material,o.quantity)} in town`);o.status='sold';o.settled=s.time;}
+ const orders=(trip.exports||[]).map(id=>s.trade?.orders.find(o=>o.id===id)).filter(o=>o?.status==='loaded');
+ // Advance days can reach town between storage ticks. Let storage account
+ // for expired lots and mark any surviving food to bring home before paying.
+ if(orders.some(o=>firstExpiry(o)<=s.time))return;
+ for(const o of orders){
+  transact(s,o.cents/100,'sales',`Sold ${format(o.material,o.quantity)} in town`);
+  o.status='sold';o.settled=s.time;
+ }
  trip.tradeSettled=true;
 }
 export function validTrade(s,materials){
- const t=s.trade;if(t===undefined)return true;
+ const workTrips=baskets(s),t=s.trade;if(t===undefined)return !workTrips.length;
  if(!t||t.version!==1||!Number.isInteger(t.nextId)||t.nextId<1||!Array.isArray(t.orders)||t.orders.length>100||!t.market||!Number.isFinite(t.dispatchAt)||t.dispatchAt<0)return false;
  const ids=new Set();for(const o of t.orders){if(!o||(o.buyer!==undefined&&!BUYERS[o.buyer])||!Number.isInteger(o.id)||o.id<1||o.id>=t.nextId||ids.has(o.id)||!materials[o.material]?.quantity||(!Number.isInteger(o.quantity)||o.quantity<=0||o.quantity>materials[o.material].quantity)||!Number.isSafeInteger(o.cents)||o.cents<0||!['queued','loaded','sold','cancelled','spoiled'].includes(o.status)||!Number.isFinite(o.created)||o.created<0||!Number.isInteger(o.marketDay)||o.marketDay<0)return false;ids.add(o.id);}
+ for(const o of t.orders){
+  if([o.surplus,o.holdForPickup,o.manualDispatch].some(v=>v!==undefined&&typeof v!=='boolean'))return false;
+  if(o.cancelledDay!==undefined&&(o.status!=='cancelled'||!Number.isInteger(o.cancelledDay)||o.cancelledDay<0))return false;
+ }
  for(const [id,m]of Object.entries(t.market))if(!materials[id]?.quantity||!m||!Number.isInteger(m.day)||m.day<0||!Number.isInteger(m.units)||m.units<0)return false;
  const assigned={};for(const part of s.delivery?.shipments||[])for(const [id,n]of Object.entries(part.items))assigned[part.project+':'+id]=n;
  for(const trip of activeTrips(s))if(trip.shipments!==undefined){
@@ -115,15 +143,23 @@ export function validTrade(s,materials){
  for(const [id,n]of Object.entries(part.items)){if(!materials[id]||!Number.isFinite(n)||n<=0||n>(p.pendingMaterials[id]||0))return false;cargo[id]=(cargo[id]||0)+n;const key=part.project+':'+id;assigned[key]=(assigned[key]||0)+n;if(assigned[key]>(p.pendingMaterials[id]||0))return false;}}
  if(!fitsCargo(cargo))return false;
  }
- const allExports=activeTrips(s).flatMap(t=>t.exports||[]);
+ const carriers=[...activeTrips(s),...workTrips];
+ const allExports=carriers.flatMap(t=>t.exports||[]);
  if(new Set(allExports).size!==allExports.length)return false;
  if(t.orders.some(o=>(o.status==='loaded'||o.returnFood)&&!allExports.includes(o.id)))return false;
  if(t.orders.some(o=>o.returnFood!==undefined&&(typeof o.returnFood!=='boolean'||(o.returnFood&&(o.status!=='spoiled'||!Array.isArray(o.foodLots))))))return false;
- for(const trip of activeTrips(s)){
-  const exports=trip.exports||[];if(!Array.isArray(exports))return false;
+ for(const trip of carriers){
+  const basket=workTrips.includes(trip);
+  const exports=trip.exports??[];if(!Array.isArray(exports))return false;
+  if(basket&&(!exports.length||trip.favour))return false;
   if(exports.some(id=>!t.orders.some(o=>o.id===id&&['loaded','sold','spoiled'].includes(o.status))))return false;
-  const outbound={};for(const id of exports){const o=t.orders.find(o=>o.id===id);outbound[o.material]=(outbound[o.material]||0)+o.quantity;}
-  if(!fitsCargo(outbound))return false;
+  const outbound={};
+  for(const id of exports){
+   const o=t.orders.find(o=>o.id===id);
+   if(basket&&(!shareable(o)||(o.status==='sold'&&!trip.tradeSettled)))return false;
+   outbound[o.material]=(outbound[o.material]||0)+o.quantity;
+  }
+  if(!fitsCargo(outbound,basket?BASKET:TRADE_RULES))return false;
   if(trip.tradeSettled&&exports.some(id=>!['sold','spoiled'].includes(t.orders.find(o=>o.id===id).status)))return false;
   if(trip.saleOnly!==undefined&&typeof trip.saleOnly!=='boolean')return false;
   if(trip.tradeSettled!==undefined&&typeof trip.tradeSettled!=='boolean')return false;

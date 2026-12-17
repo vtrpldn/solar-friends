@@ -1,6 +1,8 @@
 import { brl } from "./money.js";
 import {equipmentSummary, finishBikeRide} from './equipment.js';
 import {activeTrips} from './trip-state.js';
+import {loadMarketBasket, settleExports} from './physical-trade.js';
+import {returnUnsoldFood} from './food-storage.js';
 import {recordMoney, transact} from './finances.js';
 import {spendableMoney} from './procurement-budget.js';
 import {ECONOMY_REFERENCE, tripEstimate} from './economy-reference.js';
@@ -51,6 +53,11 @@ function commuteMinutes(s, bicycle, lift = false) {
 }
 function shiftDuration(s, job, work) {
   return (shiftHours(job, work.fullDay) + commuteMinutes(s, work.bicycle, work.favour) / 60) * HOUR;
+}
+
+// The away interval includes both halves of the commute and the shift.
+function marketArrival(s, job, work) {
+  return work.until - (shiftHours(job, work.fullDay) + commuteMinutes(s, work.bicycle) / 120) * HOUR;
 }
 
 export function setOutsideWork(s, r, enabled) {
@@ -177,6 +184,7 @@ export function startOutsideWork(s, r, route) {
     r.outsideWork.fullDay = true;
     delete r.dayShiftBooked;
   }
+  if (!favour) loadMarketBasket(s, r.outsideWork);
   r.lastOutsideDay = clock.absoluteDay;
   r.outsideWorkBlocked = null;
   clearDowntime(r);
@@ -198,7 +206,7 @@ export function startOutsideWork(s, r, route) {
   return true;
 }
 
-export function outsideWorkStep(s, r, dt, go, say) {
+export function outsideWorkStep(s, r, dt, go, say, format) {
   const work = r.outsideWork;
   const job = OUTSIDE_JOBS[r.id];
   if (work.phase === 'outbound') {
@@ -212,6 +220,13 @@ export function outsideWorkStep(s, r, dt, go, say) {
     r.action = 'outside';
     r.energy = Math.max(25, r.energy - dt * .06);
     for (const key of ['hunger', 'bladder', 'bowels', 'hydration']) r.needs[key] = Math.max(55, r.needs[key]);
+    if (work.exports && !work.tradeSettled && s.time >= marketArrival(s, job, work)) {
+      settleExports(s, work, transact, format);
+      if (work.tradeSettled) {
+        const paid = s.trade.orders.reduce((sum, o) => sum + (work.exports.includes(o.id) && o.status === 'sold' ? o.cents : 0), 0);
+        if (paid) say(s, `${r.name} sold spare produce for ${brl(paid / 100)} on the way to work.`);
+      }
+    }
     if (s.time >= work.until) {
       work.phase = 'inbound';
       r.action = 'walk';
@@ -225,6 +240,7 @@ export function outsideWorkStep(s, r, dt, go, say) {
       settleFavour(s, r, say);
       return;
     }
+    if (work.exports) returnUnsoldFood(s, work);
     if (work.bicycle) finishBikeRide(s, commuteMinutes(s, true) / 60 * HOUR);
     const gross = shiftPay(job, work.fullDay);
     const paid = gross - (work.fareDue ? COMMUTE_FARE : 0);
@@ -266,6 +282,12 @@ export function validOutsideWork(s) {
     if (work.fareDue !== undefined && typeof work.fareDue !== 'boolean') return false;
     if (work.favour !== undefined && (typeof work.favour !== 'boolean' || (work.favour && work.fareDue))) return false;
     if (!Number.isInteger(work.day) || work.day !== r.lastOutsideDay || work.exit?.x !== BUS_STOP.x || work.exit?.z !== BUS_STOP.z) return false;
+    if (work.tradeSettled !== undefined && (!work.exports || typeof work.tradeSettled !== 'boolean')) return false;
+    if (work.exports !== undefined) {
+      if (work.favour || !Array.isArray(work.exports) || !work.exports.length) return false;
+      if (work.tradeSettled && (work.phase === 'outbound' || s.time < marketArrival(s, OUTSIDE_JOBS[r.id], work))) return false;
+      if (work.phase === 'inbound' && !work.tradeSettled) return false;
+    }
     if (work.phase === 'outbound') return true;
     return ['away', 'inbound'].includes(work.phase) && Number.isFinite(work.until) && work.until >= 0
       && work.until <= s.time + shiftDuration(s, OUTSIDE_JOBS[r.id], work) + 1e-8;
