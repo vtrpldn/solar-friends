@@ -1,9 +1,13 @@
+import {installAccessibility, reducedMotion} from './accessibility.js';
+
 // Reuse the real menu controls so all studies share save and setup behavior.
 export function showStudy(name, villages, chooseStart) {
+  let applyMotion;
+  installAccessibility({onChange: () => applyMotion?.()});
   const studies = ["sunset", "river", "villages", "live"];
   // Only explicit design previews show the comparison controls.
   if (!studies.includes(name)) {
-    installPanorama();
+    applyMotion = installPanorama();
     return;
   }
   document.body.dataset.study = name;
@@ -27,7 +31,7 @@ export function showStudy(name, villages, chooseStart) {
   document.body.append(nav);
 
   if (name === "live") {
-    installPanorama();
+    applyMotion = installPanorama();
     return;
   }
   if (name === "river") {
@@ -72,7 +76,7 @@ function installPanorama() {
   scene.setAttribute("aria-hidden", "true");
   const toggle = document.createElement("button");
   toggle.className = "motion";
-  let still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let preference = reducedMotion(), still = preference;
   function update() {
     toggle.textContent = still ? "▶  Play scene" : "Ⅱ  Pause scene";
     scene.toggleAttribute("data-still", still || !!document.querySelector("dialog[open]"));
@@ -88,4 +92,9 @@ function installPanorama() {
     attributes: true, subtree: true, attributeFilter: ["open"],
   });
   update();
+  return () => {
+    if (preference === reducedMotion()) return;
+    preference = still = reducedMotion();
+    update();
+  };
 }

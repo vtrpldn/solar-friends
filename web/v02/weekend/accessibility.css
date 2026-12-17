@@ -1,0 +1,167 @@
+/* A shared reading and motion panel in the village and on the title screen. */
+body[data-study] > #accessibility {
+  position: fixed; left: 20px; bottom: 18px;
+  background: #052f2dec; color: #fff2cc; padding: 8px 16px;
+  border: 1px solid #fff5; border-radius: 20px; box-shadow: none;
+}
+body[data-study="live"] > #accessibility { left: 166px; }
+body[data-study] > #accessibility:hover { background:#175850; }
+#village-actions .controls > #accessibility { text-align:left; padding:6px 12px; box-shadow:none; }
+#accessibility-dialog { width: 555px; padding:24px 28px; }
+#accessibility-dialog h2 { margin:0; font-size:26px; }
+#accessibility-dialog > p, #accessibility-dialog [role="status"] { font-size:14px; color:#526346; }
+#accessibility-dialog label {
+  display:grid; grid-template-columns:minmax(0,1fr) 172px; align-items:center;
+  gap:18px; padding:12px 0; border-top:1px solid #c9b892; font-size:16px; font-weight:650;
+}
+#accessibility-dialog small {
+  display:block; font-weight:400; font-size:14px; line-height:1.35;
+  letter-spacing:normal; margin-top:3px; color:#585c40;
+}
+#accessibility-dialog select {
+  width:100%; background:#fffdf5; padding:9px;
+  border:1px solid #847a59; border-radius:9px; font-weight:500; font-size:15px;
+}
+#accessibility-dialog [role="status"] {
+  background:#e2ecd3; margin:4px 0 0; padding:8px 12px; border-radius:8px; font-weight:600;
+}
+#accessibility-dialog button { font-size:15px; }
+#accessibility-dialog .primary-action { min-width:114px; }
+#accessibility-dialog :focus-visible, body[data-study] > #accessibility:focus-visible {
+  outline:3px solid #b45321; outline-offset:2px;
+}
+
+/* Scale the interface surfaces rather than the WebGL canvas. Keeping the
+   canvas at native size also preserves world picking and map overlays. */
+:root[data-scaled] {
+  --panel-width:calc(100vw / var(--ui-scale));
+  --panel-height:calc(100dvh / var(--ui-scale));
+}
+[data-scaled] body > :is(header,footer,.paper,dialog,#coast-info,#map-lenses,.motion,#accessibility),
+[data-scaled] body[data-study="live"] .menu-actions { zoom:var(--ui-scale); }
+[data-scaled] body > :is(dialog,#world-setup) {
+  max-width:calc(var(--panel-width) - 32px); max-height:calc(var(--panel-height) - 32px);
+}
+[data-scaled] body > #management, [data-scaled] body > #people {
+  height:min(880px, var(--panel-height) - 32px);
+}
+[data-scaled] #village-actions .view-menu .controls { max-height:calc(var(--panel-height) - 204px); }
+[data-scaled] body > footer, [data-scaled] #build { max-width:calc(var(--panel-width) - 2 * var(--ui-gap)); }
+[data-scaled] #build { max-height:calc(var(--panel-height) - 180px); }
+[data-scaled] #coast-info { max-height:calc(var(--panel-height) - 145px); }
+:is([data-large-text],[data-scaled]) :is(#projects-panel,#terrain-panel) {
+  top:122px; max-height:calc(var(--panel-height,100dvh) - 246px);
+}
+[data-scaled] :is(#rain,#ending) { max-height:calc(var(--panel-height) * .62); overflow:auto; }
+html[data-scaled] body #selection, html[data-scaled] body[data-lens=""] #selection {
+  max-height:calc(var(--panel-height) - 184px - var(--footer-height,120px) - 2 * var(--ui-gap));
+}
+[data-scaled] #map-lenses :is(#lens-legend,#lens-panel) {
+  max-height:calc(var(--panel-height) - var(--footer-height,120px) - 150px);
+}
+[data-scaled] #village-actions .almanac-choices { max-height:calc(var(--panel-height) - 142px); overflow-y:auto; }
+:is([data-large-text],[data-scaled]) #management .management-tabs {
+  overflow-y:auto; min-height:0; overscroll-behavior:contain;
+}
+:is([data-large-text],[data-scaled]) #management .management-tabs button { flex:none; }
+:is([data-large-text],[data-scaled]) .management-tabs button:focus-visible { outline-offset:-3px !important; }
+
+/* The text preference is independent of control size. Retain the existing title hierarchy. */
+[data-large-text] body { font-size:16px; }
+[data-large-text] :is(dialog, .paper, #village-actions, #map-lenses, #coast-info, #build)
+  :is(button, select, input, summary, label, p, td, th, li, .hint) { font-size:16px !important; }
+[data-large-text] :is(dialog, .paper, #village-actions, #map-lenses, #coast-info, #build)
+  :is(small, .hint, .resident-status, .build-cost, .management-stats span, .resource-count) {
+  font-size:14px !important; line-height:1.35; letter-spacing:normal;
+}
+[data-large-text] #management :is(.management-layout, .management-main, .node-detail, .finance-ledger, #village-screen),
+[data-large-text] #resident-detail .resident-needs span,
+[data-large-text] #build-list button strong, [data-large-text] #message { font-size:16px; }
+[data-large-text] #management .network-node button { font-size:15px !important; }
+[data-large-text] .menu-actions button > span, [data-large-text] .menu-actions #continue-label { font-size:16px; }
+[data-large-text] #supplies .resource b { font-size:18px; }
+[data-large-text] #supplies :is(.resource-trend,small), [data-large-text] .time :is(.environment-info,button,summary) { font-size:14px; }
+[data-large-text] #village-actions .view-control-row button { height:auto; padding-block:5px; }
+[data-large-text] #village-actions .view-menu .controls { width:405px; }
+[data-large-text] #village-actions .almanac-choices { width:510px; }
+[data-large-text] #build .build-browser { grid-template-columns:184px minmax(0,1fr); }
+[data-large-text] #build-list { grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); }
+[data-large-text] #camp-progress { width:280px; }
+[data-large-text] #people .resident-tabs { flex-wrap:wrap; }
+[data-large-text] #management .management-tabs { padding-right:8px; }
+[data-large-text] #management .management-tabs button { padding:8px; }
+[data-large-text] #management .network-toolbar { flex-wrap:wrap; }
+[data-large-text] #village-screen .directory-tools select { flex:1 1 140px; width:auto; }
+[data-large-text] #village-screen #directory-search { flex-basis:312px; }
+
+/* Keep the five supply readings and clock side by side on desktop. */
+@media (max-width:1599px) {
+  :is([data-large-text],[data-scaled]) #supplies { gap:5px; }
+  :is([data-large-text],[data-scaled]) #supplies .resource { padding:6px; column-gap:3px; }
+  :is([data-large-text],[data-scaled]) #supplies .resource:not([data-shortcut]) {
+    grid-template-columns:0 auto; column-gap:0;
+  }
+  :is([data-large-text],[data-scaled]) .resource:not([data-shortcut]) .resource-icon { visibility:hidden; }
+  :is([data-large-text],[data-scaled]) #village-actions { gap:5px; }
+  :is([data-large-text],[data-scaled]) #village-actions > button,
+  :is([data-large-text],[data-scaled]) #village-actions details > summary { padding:9px 8px; }
+}
+@media (max-width:1390px) {
+  [data-large-text][data-scaled] #supplies .resource-trend {
+    max-width:8em; white-space:normal; line-height:1.15;
+  }
+  :is([data-large-text],[data-scaled]) body > header { left:10px; right:10px; gap:6px; }
+  :is([data-large-text],[data-scaled]) body > header .time { gap:5px; padding:7px; }
+  :is([data-large-text],[data-scaled]) body > header .time button { padding:4px; }
+  :is([data-large-text],[data-scaled]) #village-actions { padding:8px; }
+}
+@media (max-height:870px) {
+  :is([data-large-text],[data-scaled]) #management[open] { row-gap:8px; column-gap:12px; padding:14px; }
+  :is([data-large-text],[data-scaled]) #management .management-heading { padding-bottom:8px; }
+  :is([data-large-text],[data-scaled]) #management .management-tabs { gap:3px; }
+  :is([data-large-text],[data-scaled]) #management .management-tabs button { min-height:36px; }
+  :is([data-large-text],[data-scaled]) #management .management-stats { padding:6px 0; }
+  :is([data-large-text],[data-scaled]) #management .management-stats > div { padding:0 8px; }
+  :is([data-large-text],[data-scaled]) [data-study="live"] .welcome { max-height:calc(100dvh - 85px); }
+  :is([data-large-text],[data-scaled]) [data-study="live"] .welcome .menu-actions { gap:10px; margin-top:16px; }
+  :is([data-large-text],[data-scaled]) [data-study="live"] .menu-actions button { padding-block:8px; }
+  :is([data-large-text],[data-scaled]) [data-study="live"] .brand h1 { font-size:10vh; }
+}
+
+/* Change only paper and controls. Leave signal icons, artwork and the scene in colour. */
+:root[data-high-contrast] { --ink:#0b251a; --paper:#fffef5; --edge:#374838; --leaf:#215533; }
+[data-high-contrast] :is(dialog,.paper,#village-actions,#build,#coast-info,.time,#map-lenses section,.controls) {
+  background-color:var(--paper) !important; color:var(--ink) !important; border-color:var(--edge) !important;
+}
+[data-high-contrast] :where(dialog,.paper,#village-actions,.time,#build,#map-lenses,#coast-info) :is(small,p,summary,label,legend,td,th) {
+  color:var(--ink) !important;
+}
+[data-high-contrast] body :is(button,select,input,#village-actions details > summary) {
+  color:#0d2219 !important; background-color:#fffdeb !important;
+  border-color:#364936 !important; box-shadow:none !important;
+}
+[data-high-contrast] body :is(button.active,button[aria-pressed=true],button[aria-expanded=true],button.primary-action,
+   button.primary,button.setup-primary, #camp-essentials,#queue-production:not(:disabled),#village-actions details[open] > summary) {
+  color:#fff !important; background-color:#053821 !important;
+}
+[data-high-contrast] body :is(button,#village-actions button):disabled {
+  background-color:#efeee7 !important; color:#4d554d !important; border-style:dashed !important; opacity:1;
+}
+[data-high-contrast] body :is(button.destructive,#remove-building,#restart) { color:#741d09 !important; border-color:#741d09 !important; }
+[data-high-contrast] body button :is(small,span,strong,b,em,[data-shortcut]), [data-high-contrast] [data-shortcut]::after {
+  color:inherit !important; opacity:1;
+}
+[data-high-contrast] :is(#management,.time) :is(.environment-info,.node-detail,.directory-row,.management-stats) { color:var(--ink) !important; }
+[data-high-contrast] body #supplies .resource-trend { color:#123415 !important; }
+[data-high-contrast] body #supplies [data-status="alert"] .need-status, [data-high-contrast] .decision-warning {
+  color:#7b1400 !important;
+}
+[data-high-contrast] body #supplies [data-status="alert"] { border-color:#7b1400 !important; }
+[data-high-contrast] progress { accent-color:#1a592e; }
+[data-high-contrast] progress::-webkit-progress-value { background:#1a592e; box-shadow:none; }
+[data-high-contrast] body button:not(:disabled):hover { text-decoration:underline; }
+[data-high-contrast] body :focus-visible { outline:3px solid #963700 !important; outline-offset:2px; }
+[data-reduced-motion] *, [data-reduced-motion] *::before, [data-reduced-motion] *::after {
+  transition:none !important; animation:none !important; scroll-behavior:auto !important;
+}
+[data-reduced-motion] body button:hover:not(:disabled) { transform:none; }
