@@ -155,7 +155,7 @@ export function foodReserve(s){
  return countPortions(quantities);
 }
 const servings=Object.entries(FOOD_SERVINGS);
-function countPortions(items){
+export function countPortions(items){
  let portions=0;
  for(const [id,size] of servings)portions+=Math.floor((items[id]||0)/size);
  return portions;

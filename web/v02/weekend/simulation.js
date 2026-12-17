@@ -14,7 +14,7 @@ import {pantryForecast,foodSurplus} from './food-planning.js';
 import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGone} from './gathering.js';
 import {validSeedLoans} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
-import {foodPortions,FOOD_SERVINGS} from './food-storage.js';
+import {foodPortions,countPortions,FOOD_SERVINGS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
 import {supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
@@ -2805,10 +2805,19 @@ function serviceShelf(s,r,parts){
 }
 
 function mealShelf(s,r){
-  const candidates=tendedProjects(s,PROJECTS).filter(p=>p.stores&&!p.removal&&
-    Object.entries(FOOD_SERVINGS).some(([id,n])=>p.stores[id]>=n));
-  const score=p=>p.id===r.home?-1:Math.hypot(p.x-r.x,p.z-r.z)+(PROJECTS[p.key].kind==='home'?1000:0);
-  for(const site of candidates.sort((a,b)=>score(a)-score(b)||a.id-b.id)){
+  // Count diners already walking or eating here. Keep busy shelves as a
+  // fallback if no other pantry is reachable. Stock changes only on eating.
+  const candidates=[];
+  for(const site of tendedProjects(s,PROJECTS)){
+    if(!site.stores||site.removal)continue;
+    const servings=countPortions(site.stores);
+    if(!servings)continue;
+    const diners=s.people.filter(other=>other!==r && other.needTask?.kind==='hunger' && other.needTask.shelf===site.id).length;
+    const score=site.id===r.home?-1:Math.hypot(site.x-r.x,site.z-r.z)+(PROJECTS[site.key].kind==='home'?1000:0);
+    candidates.push({site,busy:diners>=servings,score});
+  }
+  candidates.sort((a,b)=>a.busy-b.busy||a.score-b.score||a.site.id-b.site.id);
+  for(const {site} of candidates){
     const spot=shelfDoor(s,r,site);
     if(!spot)continue;
     const [w,d]=footprint(site);
