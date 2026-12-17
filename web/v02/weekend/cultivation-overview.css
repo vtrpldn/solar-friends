@@ -1,0 +1,67 @@
+/* Keep current work and the next harvest visible above the planting controls. */
+#farm-content .farm-overview-heading .farm-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 12px;
+  background: #e4ebc9;
+  color: #41593d;
+  font-size: 11px;
+  padding-inline: 9px;
+}
+.farm-overview-heading .farm-stage::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #658248;
+}
+.farm-care-status {
+  margin: 12px 0 0;
+  padding: 11px 13px;
+  background: #e8edcf;
+  border-left: 3px solid #75924e;
+  border-radius: 2px 8px 8px 2px;
+}
+#farm-content .farm-crop-list {
+  margin-top: 10px;
+  font-weight: 550;
+}
+.farm-care-status strong {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: 650;
+}
+.farm-care-status.needs-attention {
+  color: #774625;
+  background: #f9e7c6;
+  border-color: #be7b36;
+}
+#farm-content .farm-care-status button {
+  margin-top: 8px;
+  padding: 4px 8px;
+  border: 1px solid #c8a48e;
+  background: var(--paper);
+}
+#farm-content .farm-stage-list {
+  margin: 8px 0 0;
+  padding: 0;
+  gap: 0;
+  background: transparent;
+}
+#farm-content .farm-stage-list > div {
+  padding: 5px 0;
+  border-bottom: 1px dotted #d9ccaa;
+}
+#farm-content #farm-inspect-bed {
+  margin-bottom: 0;
+}
+.farm-manual #farm-bulk-actions {
+  margin: 10px 0;
+}
+.farm-manual #farm-bulk-actions:empty {
+  display: none;
+}
+.farm-manual #farm-secondary-actions {
+  margin-top: 10px;
+}

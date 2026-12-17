@@ -1,3 +1,4 @@
+@import './cultivation-overview.css';
 /* Compact cultivation notebook beside the desktop world. */
 body[data-cultivation-open] #selection { visibility: hidden; }
 #cultivation-panel {
