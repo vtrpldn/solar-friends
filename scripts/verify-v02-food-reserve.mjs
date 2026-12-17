@@ -15,3 +15,13 @@ advance(stocked,{seconds:1800});
 assert(stocked.suppliers.food.units>=24,'high demand permits a second delivery within the configured daily budget');
 assert(stocked.foodPurchases.spent<=200,'deliveries include freight in the daily cap');
 assert.deepEqual(restore(save(stocked)).foodPurchases,stocked.foodPurchases);
+
+for(const days of [3,7]){
+ const {s}=village({zero:true,food:{food:105},money:1000,emergencyFood:true});
+ s.foodReserveDays=days;s.deliveryOnly=true;
+ advance(s,{seconds:1});
+ assert.equal(s.materials.food,45,'only three days of ingredients can be eaten before expiry');
+ assert(!s.delivery,'no useful servings in another delivery');
+ assert(!s.foodPurchases);
+}
+console.log('PASS long reserve targets do not rebuy perishable surplus');

@@ -60,7 +60,7 @@ Perishable shelf lives are authored game values: ingredients 3 days, meals 2, eg
 
 Kitchen [dried provisions](food-preservation.md) add a 10-day meal batch with six ingredients, two water, four meals, two residues, 75 work units and 0.6 biogas when unpowered. These remain provisional game values. Ordinary meals remain the default; food storage reports preserved meal counts separately.
 
-Kitchen [cold storage](cold-storage.md) uses a provisional R$600 refrigeration kit (35 kg / 0.35 m³ cargo), one electrical supply and one hardware pack, plus 120 work units. Each powered installation covers 40 stored food units at one-quarter aging speed and draws 0.08 kW while enabled. These are game assumptions awaiting regional calibration.
+Kitchen [cold storage](cold-storage.md) uses a provisional R$600 refrigeration kit (35 kg / 0.35 m³ cargo), one electrical supply and one hardware pack, plus 120 work units. Each powered installation cools up to 80 litres on its own kitchen shelves at one-quarter aging speed and draws 0.08 kW while enabled. These are game assumptions awaiting regional calibration.
 
 Electricity and transport now share [a reference model](economy-calibration.md), with published observations separated from tax, distance and vehicle assumptions. The historical replay figures above describe their original parameter versions.
 

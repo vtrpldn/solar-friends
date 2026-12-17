@@ -43,7 +43,7 @@ const full=fixture();assert.equal(kitchenPlan(full.s,full.kitchens[0],PROCESSES,
 for(const value of [null,{version:2},{...foodPolicy(s),freshDays:Infinity},{...foodPolicy(s),coolingPriority:'magic'}]){s.foodPolicy=value;assert(!validFoodPolicy(s));assert.equal(restore(save(s)),null);}
 delete s.foodPolicy;foodPolicy(s).freshDays=2.5;foodPolicy(s).provisionDays=3;foodPolicy(s).coolingPriority='meals';assert.deepEqual(restore(save(s)).foodPolicy,s.foodPolicy);assert.equal(foodPolicy(s).automatic,true);
 // 80 L fits 20 kg leafy greens, or 40 meals, or 800 eggs; allocation never creates stock.
-const cold={time:0,materials:{greens:30,meals:40,eggs:12},infrastructure:{nodes:{1:{coldStorage:true,enabled:true,power:1}}}};
+const cold={time:0,projects:[{id:1,stores:{greens:28,meals:40,eggs:12}}],materials:{greens:28,meals:40,eggs:12},infrastructure:{nodes:{1:{id:1,coldStorage:true,enabled:true,power:1}}}};
 ensureFoodStorage(cold);foodPolicy(cold).coolingPriority='ingredients';cold.time=1;coolStoredFood(cold,1);
 assert(coolingStatus(cold).occupied<=80+1e-8);assert.equal(cold.foodStorage.lots.meals.filter(l=>l.chilled).length,0);
 foodPolicy(cold).coolingPriority='meals';cold.time++;coolStoredFood(cold,1);
