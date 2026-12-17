@@ -31,7 +31,6 @@ import {
   box,
   cylinder,
   ball,
-  shapeCrown,
   windowPane,
   beam,
   clayRoof,
@@ -39,15 +38,15 @@ import {
 export { disposeModel, PALETTE, CELL } from "../workshop/models.js";
 const group = () => new THREE.Group();
 const colors = new Map();
-function color(object, hex, opacity = 1) {
-  const key = hex + ":" + opacity;
+function color(object, hex, opacity = 1, side = opacity < 1 ? THREE.DoubleSide : THREE.FrontSide) {
+  const key = hex + ":" + opacity + ":" + side;
   if (!colors.has(key))
     colors.set(
       key,
       new THREE.MeshStandardMaterial({
         color: hex,
         roughness: opacity < 1 ? 0.16 : 0.95,
-        side: opacity < 1 ? THREE.DoubleSide : THREE.FrontSide,
+        side,
         flatShading: true,
         transparent: opacity < 1,
         opacity,
@@ -66,61 +65,28 @@ function foliage(g, x, y, z, r = 1, hex = "#68883c", scale = [1, 1, 1]) {
   crown.userData.foliage = true;
   return crown;
 }
+function blade(g, at, angle, hex, points, indices) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const mesh = color(new THREE.Mesh(geometry), hex, 1, THREE.DoubleSide);
+  mesh.position.set(...at);
+  mesh.rotation.y = angle;
+  mesh.castShadow = mesh.receiveShadow = true;
+  g.add(mesh);
+  return mesh;
+}
+
 function leaf(g, x, y, z, angle, length = 1, hex = "#68883c") {
-  const geo = new THREE.BufferGeometry();
-  const w = length * 0.24;
-  geo.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(
-      [
-        0,
-        0,
-        0,
-        -w,
-        0,
-        length * 0.45,
-        0,
-        length * 0.16,
-        length * 0.5,
-        0,
-        0,
-        0,
-        0,
-        length * 0.16,
-        length * 0.5,
-        w,
-        0,
-        length * 0.45,
-        -w,
-        0,
-        length * 0.45,
-        0,
-        -length * 0.12,
-        length,
-        0,
-        length * 0.16,
-        length * 0.5,
-        0,
-        length * 0.16,
-        length * 0.5,
-        0,
-        -length * 0.12,
-        length,
-        w,
-        0,
-        length * 0.45,
-      ],
-      3,
-    ),
-  );
-  geo.computeVertexNormals();
-  const m = color(new THREE.Mesh(geo), hex);
-  m.material.side = THREE.DoubleSide;
-  m.position.set(x, y, z);
-  m.rotation.y = angle;
-  m.castShadow = true;
-  g.add(m);
-  return m;
+  const w = length * .24;
+  return blade(g, [x, y, z], angle, hex, [
+    0, 0, 0,
+    -w, 0, length * .45,
+    0, length * .16, length * .5,
+    w, 0, length * .45,
+    0, -length * .12, length,
+  ], [0,1,2, 0,2,3, 1,4,2, 2,4,3]);
 }
 
 // Broad banana blades have a curved midrib and tapered sides, not four flat facets.
@@ -148,24 +114,48 @@ function bananaLeaf(g, y, angle, length, hex) {
         indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
       }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(points, 3),
-  );
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const blade = color(new THREE.Mesh(geometry), hex);
-  blade.material.side = THREE.DoubleSide;
-  blade.position.y = y;
-  blade.rotation.y = angle;
-  blade.castShadow = true;
-  g.add(blade);
+  blade(g, [0,y,0], angle, hex, points, indices);
 }
+
+// A folded spine and shallow cuts in the edge suggest rows of leaflets.
+function frond(g, at, angle, length, drop, hex) {
+  const points = [], indices = [];
+  for (const [t, width] of [[0,.018], [.32,.17], [.54,.205], [.58,.135], [.73,.16], [.9,.09]]) {
+    const y = length * (Math.sin(t * Math.PI) * .25 - drop * t * t);
+    const w = length * width, z = length * t, i = points.length / 3;
+    points.push(-w, y - w * .42, z, 0, y, z, w, y - w * .42, z);
+    if (i) for (const j of [i, i + 1]) indices.push(j-3,j,j-2, j-2,j,j+1);
+  }
+  const tip = points.length / 3;
+  points.push(0, -length * drop, length);
+  indices.push(tip-3,tip,tip-2, tip-2,tip,tip-1);
+  return blade(g, at, angle, hex, points, indices);
+}
+
+// The silvery embaúba has a shallow, seven-lobed fan at each branch tip.
+function fan(g, at, angle, radius, hex) {
+  const points = [0, 0, 0], indices = [];
+  for (let i = 0; i < 14; i++) {
+    const a = i * Math.PI / 7, lobe = i % 2 === 0;
+    const r = radius * (lobe ? 1 : .72) * (.88 + .12 * Math.cos(a));
+    points.push(Math.sin(a) * r, (lobe ? .19 : .06) * radius, Math.cos(a) * r);
+    indices.push(0, i + 1, (i + 1) % 14 + 1);
+  }
+  const leaf = blade(g, at, angle, hex, points, indices);
+  leaf.rotation.order = 'YXZ';
+  leaf.rotation.x = .26;
+}
+
 function plant(kind, stage = 2) {
   const g = group(),
     s = [0.28, 0.62, 1][stage];
-  if (["fern", "bromeliad", "macambira"].includes(kind)) {
+  if (kind === "fern") {
+    for (let i = 0; i < 7; i++)
+      frond(g, [0, .09, 0], i * 2.4, (.7 - i * .045) * s, .07 - i * .08,
+        i < 4 ? "#4d774b" : "#76934f");
+    return g;
+  }
+  if (["bromeliad", "macambira"].includes(kind)) {
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4;
       const f = leaf(
@@ -308,91 +298,91 @@ function limb(g, a, b, base, tip, hex = "#936039") {
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
   return m;
 }
+// A crown is cut from a few broad planes. The three rings share their
+// outline, with a sloping top and a narrower, tucked-in underside.
+function canopy(g, at, radii, angle, hex) {
+  const points = [0, -.85, 0], indices = [];
+  const outline = [[0,1], [.68,.76], [1,.1], [.78,-.6], [.12,-.92],
+    [-.54,-.83], [-.96,-.18], [-.82,.56]];
+  const n = outline.length;
+  for (const [scale, height, shift] of [[.72,-.53,0], [1,.04,0], [.74,.68,.09]]) {
+    const base = points.length / 3;
+    for (let i = 0; i < n; i++) {
+      const [x,z] = outline[i], a = base + i, b = base + (i + 1) % n;
+      points.push(scale * x + shift, height + .13 * z - .08 * x, scale * z);
+      if (base === 1) indices.push(0, b, a);
+      else indices.push(a-n, b-n, a, a, b-n, b);
+    }
+  }
+  const top = points.length / 3;
+  points.push(.19, 1, .16);
+  for (let i = 0; i < n; i++) indices.push(top, top-n+i, top-n+(i+1)%n);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const crown = color(new THREE.Mesh(geometry), hex);
+  crown.position.set(...at);
+  crown.scale.set(...radii);
+  crown.rotation.y = angle;
+  crown.castShadow = crown.receiveShadow = true;
+  g.add(crown);
+}
+
+// Split at leaf scars so the rings follow the trunk when a tree bends.
+function ringedTrunk(g, height, lean, radius, bark, scar) {
+  const rings = 6;
+  const point = t => [lean * t, height * t, 0];
+  const width = t => radius * (1 - .4 * t);
+  for (let i = 0; i < rings; i++) {
+    const t = i / rings, end = (i + 1) / rings;
+    limb(g, point(t), point(end), width(t), width(end), bark);
+    if (i) limb(g, point(t - .007), point(t + .007), width(t) + .012, width(t) + .012, scar);
+  }
+}
+
+// Height, spread, lower foliage, sunlit growth and optional fruit or flowers.
+const crowns = {
+  jequitiba: [6.8, 2.0, "#397254", "#57864e"],
+  pau_brasil: [4.8, 1.6, "#537a42", "#78934a", "#dbb65a"],
+  pequi: [3.6, 1.7, "#747f3e", "#94a24f", "#b3ae43"],
+  barbatimao: [3.3, 1.4, "#536e47", "#738849"],
+  umbuzeiro: [3.5, 2.2, "#557d49", "#789448"],
+  jurema: [3.5, 1.8, "#768560", "#97a16a"],
+  orchard: [2.7, 1.0, "#587a41", "#859748", "#df9840"],
+  timber: [5.6, 1.4, "#456e48", "#698852"],
+};
 function tree(kind, variant = 0) {
   if (FLOWERING_TREES[kind]) return floweringTree(kind,variant);
   if (REGIONAL_TREES[kind]) return regionalTree(kind,variant);
   const g = group();
   const speciesSeed = [...kind].reduce((n,c) => n+c.charCodeAt(0),0)*.17;
   if (kind === "jucara") {
-    const fronds=9,segments=6;
-    limb(g, [0, 0, 0], [0.12, 4.5, 0], 0.15, 0.095, "#9d9974");
-    for (let y = 0.3; y < 4; y += 0.35)
-      color(
-        cylinder(
-          g,
-          0.15 - y * 0.01,
-          0.15 - y * 0.01,
-          0.025,
-          "stone",
-          y * 0.025,
-          y,
-          0,
-          10,
-        ),
-        "#bbb391",
-      );
-    limb(g, [0.1, 3.8, 0], [0.12, 4.65, 0], 0.13, 0.09, "#54834b");
-    for (let i = 0; i < fronds; i++) {
-      const a = (i * Math.PI * 2) / fronds + variant * .37,
-        len = 1.9 + (i % 2) * 0.2 - variant * .12;
-      const direction = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
-      let previous = [0.12, 4.6, 0];
-      for (let j = 1; j <= segments; j++) {
-        const t = j / segments,
-          y = 4.6 + Math.sin(t * Math.PI) * 0.4 - t * 0.55;
-        const point = [0.12 + direction.x * t * len, y, direction.z * t * len];
-        limb(g, previous, point, 0.025, 0.015, "#526f38");
-        previous = point;
-        for (const side of [-1, 1]) {
-          const f = leaf(
-            g,
-            ...point,
-            a + side * 1.15,
-            0.65 * Math.sin(t * Math.PI) + 0.12,
-            "#4c7d42",
-          );
-          f.rotation.x = 0.25;
-        }
-      }
+    ringedTrunk(g, 4.5, .12, .16, "#928160", "#ae9c75");
+    limb(g, [.1, 3.8, 0], [.12, 4.65, 0], .14, .09, "#678449");
+    for (let i = 0; i < 9; i++) {
+      const raised = i >= 6, a = (raised ? (i - 6) * 2 + .5 : i) * Math.PI / 3;
+      const len = (raised ? 1.46 : 2.05) + Math.sin(i * 4 + variant) * .16;
+      frond(g, [.12, 4.6, 0], a + variant * .37, len,
+        raised ? -.12 : .26 + (i % 3) * .09, raised ? "#72954d" : "#397554");
     }
-    for (let i = 0; i < 9; i++)
-      foliage(
-        g,
-        0.12 + Math.sin(i) * 0.19,
-        4.05 - (i % 3) * 0.1,
-        Math.cos(i) * 0.18,
-        0.065,
-        "#424d35",
-      );
+    for (const side of [-1, 1])
+      foliage(g, .12 + side * .16, 4.08, .09, .14, "#423b47", [.85,1.6,.85]);
     return g;
   }
   if (kind === "embauba") {
-    limb(g, [0, 0, 0], [0, 3.8, 0], 0.2, 0.11, "#ae9569");
-    for (let y = 0.3; y < 3.5; y += 0.4)
-      cylinder(g, 0.19 - y * 0.02, 0.19 - y * 0.02, 0.025, "stone", 0, y, 0, 8);
+    ringedTrunk(g, 3.8, 0, .2, "#b1b19a", "#958f75");
     for (let i = 0; i < 5; i++) {
       const a = i * 2.4 + variant * .65 + speciesSeed,
         x = Math.sin(a) * 1.2,
         z = Math.cos(a) * 1.2,
         y = 3.3 + (i % 3) * 0.38;
-      limb(g, [0, 2.3 + i * 0.12, 0], [x, y, z], 0.1, 0.04, "#ae9569");
-      for (let n = 0; n < 3; n++) {
-        const c = a + n * 2.1,
-          cx = x + Math.sin(c) * 0.3,
-          cz = z + Math.cos(c) * 0.3;
-        limb(g, [x, y, z], [cx, y + 0.25, cz], 0.025, 0.015, "#95b36c");
-        for (let l = 0; l < 7; l++)
-          leaf(
-            g,
-            cx,
-            y + 0.25,
-            cz,
-            (l * Math.PI * 2) / 7,
-            0.48,
-            n % 2 ? "#9bcf96" : "#7f9d6c",
-          );
-      }
+      limb(g, [0, 2.3 + i * .12, 0], [x, y + .18, z], .11, .05, "#b1b19a");
+      fan(g, [x, y + .18, z], a, .86, "#639365");
+      fan(g, [x * .7, y + .3, z * .7], a + 2.6, .62, "#96ad74");
+      limb(g, [x * .7, y + .3, z * .7], [x, y + .18, z], .035, .055, "#91a16e");
     }
+    fan(g, [0, 3.8, 0], variant, .8, "#96ad74");
     return g;
   }
   if (kind === "mandacaru") {
@@ -419,17 +409,7 @@ function tree(kind, variant = 0) {
     }
     return g;
   }
-  const specs = {
-    jequitiba: [6.8, 2.0, "#55773b"],
-    pau_brasil: [4.8, 1.6, "#608443"],
-    pequi: [3.6, 1.7, "#7f9142"],
-    barbatimao: [3.3, 1.4, "#718747"],
-    umbuzeiro: [3.5, 2.2, "#77974a"],
-    jurema: [3.5, 1.8, "#809955"],
-    orchard: [2.7, 1.0, "#73913f"],
-    timber: [5.6, 1.4, "#658543"],
-  };
-  const [h, r, c] = specs[kind] || specs.orchard;
+  const [h, r, lower, upper, accent] = crowns[kind] || crowns.orchard;
   const crooked = ["pequi", "barbatimao", "umbuzeiro"].includes(kind),
     fine = kind === "jurema",
     tall = kind === "jequitiba" || kind === "timber";
@@ -463,59 +443,41 @@ function tree(kind, variant = 0) {
         bark,
       );
     }
-  const count = (fine ? 9 : kind === "umbuzeiro" ? 8 : kind === "pau_brasil" ? 7 : 6) - variant;
+  // Unequal limbs support a high shoulder and a wider skirt. Jurema
+  // keeps gaps between flat sprays, while the umbu closes over its trunk.
   const broad = kind === "umbuzeiro" || kind === "pequi";
-  const shades = [c, new THREE.Color(c).offsetHSL(.008,-.025,.045).getStyle(), new THREE.Color(c).offsetHSL(-.01,.015,-.045).getStyle()];
+  const count = fine ? 6 : variant === 1 && !broad ? 3 : 4;
+  const origin = [crooked ? -.1 : 0, fork, 0];
+  const thickness = kind === "timber" ? .055 : .13;
   for (let i = 0; i < count; i++) {
-    const a = i * 2.4 + variant * .65,
-      x = Math.sin(a) * r * (0.58 + (Math.sin(i*2.3+variant)+1)*.14),
-      z = Math.cos(a) * r * (0.58 + (Math.cos(i*1.7+variant)+1)*.14),
-      y =
-        kind === "umbuzeiro"
-          ? h * 0.7 + (i % 2) * 0.12
-          : h * (0.69 + variant*.025) + (Math.sin(i*1.8 + speciesSeed)+1) * (tall ? .4 : .25);
-    const elbow = [x * 0.5, fork + (y - fork) * 0.5, z * 0.45];
-    limb(g, [0, fork, 0], elbow, kind === "timber" ? 0.045 : 0.13, kind === "timber" ? 0.025 : 0.08, bark);
-    limb(g, elbow, [x, y, z], kind === "timber" ? 0.025 : 0.08, kind === "timber" ? 0.012 : 0.035, bark);
-    if (fine) {
-      for (let j = 0; j < 3; j++) {
-        const xx = x + Math.sin(j * 2.1) * 0.35,
-          zz = z + Math.cos(j * 2.1) * 0.35;
-        limb(g, [x, y - 0.3, z], [xx, y, zz], 0.035, 0.015, bark);
-        color(ball(g, 0.44, "leaf", xx, y, zz, [1.15, 0.38, 0.8], 0), c);
+    const a = i * Math.PI * 2 / count + .22 * Math.sin(i * 3.7 + variant) + speciesSeed;
+    const reach = r * ((fine ? .73 : .59) + .1 * Math.sin(i * 2.3 + variant));
+    const x = Math.sin(a) * reach, z = Math.cos(a) * reach;
+    const lift = Math.sin(i * 1.8 + variant + speciesSeed);
+    const y = h * ((tall ? .76 : .69) + lift * (broad ? .045 : .075));
+    const elbow = [x * .5, fork + (y - fork) * .52, z * .45];
+    limb(g, origin, elbow, thickness, thickness * .6, bark);
+    limb(g, elbow, [x, y, z], thickness * .6, thickness * .27, bark);
+    const size = r * (fine ? .42 : .65 + .07 * Math.cos(i * 2.6 + variant));
+    const depth = size * (fine ? .72 : .94);
+    const height = size * (fine ? .3 : broad ? .48 : .78);
+    canopy(g, [x,y,z], [size, height, depth], a, lift > .55 ? upper : lower);
+    if (accent && i !== 1) {
+      // Small clusters on the outer shoulder, attached to the branch they follow.
+      for (const side of [-1, 1]) {
+        const out = depth * .84, across = side * .12;
+        foliage(g, x + Math.sin(a) * out + Math.cos(a) * across, y + height * .42,
+          z + Math.cos(a) * out - Math.sin(a) * across, .13, accent);
       }
-    } else {
-      const crown = color(ball(g,
-        r * (kind === "umbuzeiro" ? 0.57 : 0.49) * (.85 + (Math.sin(i*3.1+variant)+1)*.14),
-        "leaf", x, y, z,
-        [broad ? 1.2 : .85 + (i%3)*.15, broad ? .45 + (i%2)*.13 : .65 + (i%3)*.12, .8 + (i%3)*.14], 1), shades[i%3]);
-      shapeCrown(crown, speciesSeed + i*1.7 + variant*2.3);
-      crown.rotation.y = a*.4;
     }
   }
+  if (!fine) {
+    const height = r * (broad ? .35 : .62);
+    const peak = h * (broad ? .91 : 1) - height;
+    limb(g, origin, [.12 * r, peak, 0], thickness, thickness * .4, bark);
+    canopy(g, [.12 * r, peak, 0], [r * .81, height, r * .73], variant * 1.3, upper);
+  }
   if (kind === "umbuzeiro") g.scale.set(.95,1,.95);
-  if (kind === "jequitiba")
-    color(ball(g, 1.15, "leaf", 0, h - 0.6, 0, [1, 0.65, 1], 1), c);
-  if (kind === "orchard" || kind === "pequi")
-    for (let i = 0; i < 9; i++)
-      foliage(
-        g,
-        Math.sin(i * 2.4) * r * 0.8,
-        h * 0.69 + (i % 3) * 0.12,
-        Math.cos(i * 2.4) * r * 0.8,
-        0.09,
-        kind === "orchard" ? "#d9a343" : "#9ca93e",
-      );
-  if (kind === "pau_brasil")
-    for (let i = 0; i < 10; i++)
-      foliage(
-        g,
-        Math.sin(i) * 1.35,
-        h * 0.78 + (i % 2) * 0.2,
-        Math.cos(i) * 1.35,
-        0.1,
-        "#d2b65b",
-      );
   return g;
 }
 function waterSource(pump=false){
@@ -1317,20 +1279,22 @@ for (const id of nativeTrees) {
       cylinder(g,.08,.12,h,'leaf',0,h/2,0,8);
       if(stage) {beam(g,[0,.65,0],[.35,.8,0],.1,'leaf');cylinder(g,.07,.09,.65,'leaf',.35,1.1,0,8);}
     }else{
-      cylinder(g,stage?.06:.025,stage?.11:.04,h,'timber',0,h/2,0,6);
+      const stem = id==='jucara' ? h : h*.8;
+      cylinder(g,stage?.06:.025,stage?.11:.04,stem,'timber',0,stem/2,0,6);
       for(let n=0;n<(stage?5:3);n++){
         const a=n*2.4,y=h*(.65+(n%2)*.13),r=stage?.55:.22;
         if(['jucara','acai','caranda','butia','licuri','buriti','acuri'].includes(id)) {
-          for(let j=1;j<=3;j++)for(const side of [-1,1])
-            leaf(g,Math.sin(a)*r*j/3,h+Math.sin(j)*r*.2,Math.cos(a)*r*j/3,a+side*.9,r*.65,'#4c7d42');
+          frond(g,[0,h,0],a,r*1.38,n%2?.31:.07,n%2?'#397554':'#72954d');
         } else if(id==='embauba') {
           const x=Math.sin(a)*r*.6,z=Math.cos(a)*r*.6;
           beam(g,[0,h*.8,0],[x,h,z],.02,'stone');
-          for(let l=0;l<5;l++)leaf(g,x,h,z,l*Math.PI*.4,r*.65,'#a8b98b');
+          fan(g,[x,h,z],a,r*.8,'#84a46f');
         }
         else {
-          beam(g,[0,y-.2,0],[Math.sin(a)*r,y,Math.cos(a)*r],stage?.04:.02,'timber');
-          foliage(g,Math.sin(a)*r,y,Math.cos(a)*r,r*.7,id==='jurema'?'#809955':'#68883c',[1,id==='jurema'?.4:.8,1]);
+          const at=[Math.sin(a)*r*.72,y,Math.cos(a)*r*.72];
+          beam(g,[0,y-.2,0],at,stage?.04:.02,'timber');
+          const [, , lower, upper] = crowns[id] || crowns.timber;
+          canopy(g, at, [r*.83, r*(id === 'jurema' ? .32 : .74), r*.76], a, n % 2 ? upper : lower);
         }
       }
     }

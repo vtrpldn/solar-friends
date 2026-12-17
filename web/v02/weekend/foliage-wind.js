@@ -40,11 +40,15 @@ export function createFoliageWind(){
    root.traverse(mesh=>{
     if(!mesh.isMesh)return;
     const original=mesh.material,material=original.clone();
-    // Keep the displacement identical in the visible and sun-shadow passes.
+    // Cloning does not copy shader hooks. Keep the village finish on the
+    // visible pass, then bend both it and its shadow by the same amount.
     const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
     for(const target of [material,depth]){
-     target.customProgramCacheKey=()=> 'solar-tree-wind-v1';
-     target.onBeforeCompile=shader=>{
+     const source=target===material?original:depth;
+     const compile=source.onBeforeCompile,key=source.customProgramCacheKey();
+     target.customProgramCacheKey=()=> key+'|solar-tree-wind';
+     target.onBeforeCompile=(shader,renderer)=>{
+      compile.call(target,shader,renderer);
       shader.uniforms.windTime=time;
       shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float windTime;')
        .replace('#include <begin_vertex>','#include <begin_vertex>\n'+displacement);

@@ -16,15 +16,19 @@ export const CLOUD_GLSL = `
   }
   float cloudLight(vec2 p) {
     p += cloudOffset;
-    float cover = cloudNoise(p * .011) * .62 + cloudNoise(p * .029 + 11.0) * .28 + cloudNoise(p * .08) * .10;
-    return 1.0 - cloudStrength * smoothstep(.50, .61, cover);
+    float cover = cloudNoise(p * .011) * .72 + cloudNoise(p * .029 + 11.0) * .28;
+    return 1.0 - cloudStrength * smoothstep(.44, .70, cover);
   }`;
 export function useVillageClouds(shader) {
   shader.uniforms.cloudOffset = villageClouds.offset;
   shader.uniforms.cloudStrength = villageClouds.strength;
 }
 
+// Field meshes can already carry this hook before their parent is painted.
+const matteMaterials = new WeakSet();
 export function applyMatteFinish(material) {
+  if (matteMaterials.has(material)) return;
+  matteMaterials.add(material);
   material.roughness = Math.max(.92, material.roughness);
   const compile = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();
@@ -43,39 +47,13 @@ export function applyMatteFinish(material) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 paintWorld;
-        ${CLOUD_GLSL}
-        float paintHash(vec3 p) {
-          p = fract(p * 0.3183099 + vec3(.11, .29, .41));
-          p *= 17.0;
-          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-        }
-        float paintNoise(vec3 p) {
-          vec3 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(mix(paintHash(i), paintHash(i + vec3(1,0,0)), f.x),
-                mix(paintHash(i + vec3(0,1,0)), paintHash(i + vec3(1,1,0)), f.x), f.y),
-            mix(mix(paintHash(i + vec3(0,0,1)), paintHash(i + vec3(1,0,1)), f.x),
-                mix(paintHash(i + vec3(0,1,1)), paintHash(i + vec3(1,1,1)), f.x), f.y), f.z);
-        }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float wash = smoothstep(.22, .78, paintNoise(paintWorld * .65));
-        float tooth = paintNoise(paintWorld * 3.0) - .5;
-        tooth *= 1.0 - smoothstep(.10, .40, length(fwidth(paintWorld)));
-        diffuseColor.rgb *= mix(vec3(.84,.77,.77), vec3(1.13,1.13,1.18), wash) + tooth * .07;`)
+        ${CLOUD_GLSL}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        // Let the planes of the model carry the light. Direct sunlight
+        // fades under cloud, while the skylight continues to fill the shade.
         reflectedLight.directDiffuse *= cloudLight(paintWorld.xz);
-        // Use broad, soft bands in diffuse light while retaining light colour.
-        float lit = dot(reflectedLight.directDiffuse, vec3(.2126,.7152,.0722));
-        float base = max(dot(diffuseColor.rgb, vec3(.2126,.7152,.0722)), .015);
-        float level = lit / base;
-        float bands = .20 * smoothstep(.07,.19,level)
-                    + .28 * smoothstep(.27,.42,level)
-                    + .40 * smoothstep(.54,.76,level)
-                    + max(0.0, level - .88);
-        reflectedLight.directDiffuse *= mix(1.0, bands / max(level, .001), .53);
         reflectedLight.directSpecular *= .22;
-        reflectedLight.indirectSpecular *= .45;`);
+        reflectedLight.indirectSpecular *= .35;`);
   };
 }
 
@@ -85,25 +63,19 @@ export function paintVillageModel(model) {
     if (!source?.isMeshStandardMaterial || source.transparent || source.userData.windowPane ||
         source.emissive.getHex() !== 0) return;
     if (!paintedColors.has(source)) {
-      const color = source.color.clone().convertLinearToSRGB();
-      const {h, s, l} = color.getHSL({});
-      if (!source.userData.preserveColor && l >= .1) {
-        if (s < .28 && l > .62) color.lerp(new THREE.Color().setRGB(.91, .62, .60), .8);
-        else if (s < .18) color.setHSL(.59, .19, l);
-        else if (h >= .17 && h < .46) {
-          const light = THREE.MathUtils.smoothstep(l, .17, .65);
-          color.setHSL(THREE.MathUtils.lerp(.40, .22, light), Math.max(s, .52), l);
-        } else if (h < .045 || h > .93) color.setHSL(.035, .6, l);
-        else if (h < .13) color.setHSL(.07, Math.min(.8, s * 1.2), l);
-      }
       const material = mesh.userData.ownedMaterial ? source : source.clone();
-      material.color.copy(color.convertSRGBToLinear());
+      // Preserve the authored hue, especially pale bark, silvery leaves and
+      // teal joinery. Compress only the most saturated pigments. White is
+      // also the multiplier for vertex-painted fields and instanced crops.
+      const {h, s, l} = source.color.getHSL({}, THREE.SRGBColorSpace);
+      if (!source.userData.preserveColor && s > .42) material.color.setHSL(h, .42 + (s - .42) * .45, l, THREE.SRGBColorSpace);
       applyMatteFinish(material);
       paintedColors.set(source, material);
       paintedColors.set(material, material);
     }
     mesh.material = paintedColors.get(source);
   });
+  return model;
 }
 
 // Stable storage keys are independent of the order in the settings menu.

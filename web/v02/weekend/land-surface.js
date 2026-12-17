@@ -12,31 +12,32 @@ export function createLandSurface(){
  texture.minFilter=texture.magFilter=THREE.LinearFilter;
  texture.needsUpdate=true;
  let previous='';
- return {texture,update(projects,defs,footprint,stumps=false){
+ return {texture,update(projects,defs,footprint,stumps=false,treeOffset=null){
   const signature=projects.map(p=>`${p.id}:${p.key}:${p.x}:${p.z}:${p.rotation||0}:${!!p.felled}`).join('|');
   if(signature===previous)return false;
   previous=signature;data.fill(0);
   for(const p of projects){
-   // Organic look: a felled tree leaves a small patch of bare, trodden earth.
-   if(p.felled&&stumps&&defs[p.key].kind==='wild-tree'){
-    const cx=(p.x-32)*2,cz=(p.z-32)*2;
-    for(let z=Math.max(0,Math.floor(cz-2+MAP_HALF));z<Math.min(SIZE,cz+2+MAP_HALF);z++)
-     for(let x=Math.max(0,Math.floor(cx-2+MAP_HALF));x<Math.min(SIZE,cx+2+MAP_HALF);x++){
-      const dx=(x+.5-MAP_HALF-cx)/2,dz=(z+.5-MAP_HALF-cz)/2,i=(z*SIZE+x)*4;
-      data[i+2]=Math.max(data[i+2],Math.round(Math.max(0,1-dx*dx-dz*dz)*150));
-     }
-    continue;
-   }
-   if(p.felled)continue;
-   const def=defs[p.key],[w,d]=footprint(p),tree=def.kind==='wild-tree';
-   const cx=(p.x+(w-1)/2-32)*2,cz=(p.z+(d-1)/2-32)*2;
-   const rx=tree?3.2:w+1.4,rz=tree?3.2:d+1.4;
+   const tree=defs[p.key].kind==='wild-tree',stump=p.felled&&stumps&&tree;
+   if(p.felled&&!stump)continue;
+   // The woodland floor and the stump scar follow the actual trunk, which
+   // can be almost a metre off the cell centre. Only sample on rebuild.
+   const [w,d]=footprint(p),offset=tree&&stumps?treeOffset?.(p):null;
+   const cx=(p.x+(w-1)/2-32)*2+(offset?.dx??0),cz=(p.z+(d-1)/2-32)*2+(offset?.dz??0);
+   const radius=stump?2:3.2;
+   const rx=tree?radius:w+1.4,rz=tree?radius:d+1.4;
    for(let z=Math.max(0,Math.floor(cz-rz+MAP_HALF));z<Math.min(SIZE,cz+rz+MAP_HALF);z++)
     for(let x=Math.max(0,Math.floor(cx-rx+MAP_HALF));x<Math.min(SIZE,cx+rx+MAP_HALF);x++){
      const dx=(x+.5-MAP_HALF-cx)/rx,dz=(z+.5-MAP_HALF-cz)/rz;
      const falloff=Math.max(0,1-dx*dx-dz*dz);
      const i=(z*SIZE+x)*4;
-     data[i]=Math.max(data[i],Math.round(falloff*falloff*(tree?130:190)));
+     if(stump){
+      data[i+2]=Math.max(data[i+2],Math.round(falloff*150));
+      continue;
+     }
+     // Concentrate tree shade at the roots. Let a wider, softer footprint
+     // show under eaves and around the base of rocks.
+     const contact=tree?falloff**4*255:falloff*155;
+     data[i]=Math.max(data[i],Math.round(contact));
      const channel=tree?1:p.natural&&p.key==='supply-2'?2:p.natural&&p.key==='supply-3'?3:0;
      if(channel)data[i+channel]=Math.max(data[i+channel],Math.round(falloff*255));
     }
@@ -86,7 +87,7 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    vec2 p=landPosition.xz;
    float broad=landNoise(p*.032);
    float mottle=landNoise(p*.084+vec2(broad*2.0));
-   float fine=landNoise(p*1.7);
+   float fine=landNoise(p*.95);
    vec4 habitat=texture2D(landSurface,(p+${MAP_HALF.toFixed(1)})/${(MAP_HALF*2).toFixed(1)});
    float damp=1.0-smoothstep(2.0,13.0,landBank);
    vec3 turf=mix(landGrass,landLush,smoothstep(.22,.75,broad)*.8);
@@ -105,13 +106,13 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    ${wear?`
    // Hollows stay deep green and rises dry out, so colour describes the relief.
    float rise=smoothstep(-1.0,10.0,landPosition.y)+(broad-.5)*.22;
-   vec3 lived=mix(landLush*.9,landGrass,smoothstep(.05,.5,rise));
-   lived=mix(lived,landDry,smoothstep(.5,1.0,rise+(mottle-.5)*.3)*(.7-damp*.45));
-   // Long directional dabs, like a loaded brush dragged across the slope.
-   vec2 stroke=vec2(p.x*.82+p.y*.57,p.y*.82-p.x*.57);
-   float dab=landNoise(stroke*vec2(2.3,.55)+broad*4.0);
-   lived*=1.0+(smoothstep(.35,.65,dab)-.5)*.11*grain;
-   lived=mix(lived,landSoil,max(shore,max(habitat.b,habitat.g*.32))*(.75+mottle*.25)*.8);
+   // Leave open grass lighter than the crowns. A broad change of colour
+   // describes a clearing even at a distance, without a coat of fine strokes.
+   vec3 meadow=mix(landGrass,landDry,.22);
+   vec3 lived=mix(mix(landLush,meadow,.36),meadow,smoothstep(.02,.55,rise));
+   lived=mix(lived,landDry,smoothstep(.48,1.0,rise+(mottle-.5)*.26)*(.55-damp*.35));
+   lived=mix(lived,landLush,habitat.g*.45);
+   lived=mix(lived,landSoil,max(shore,max(habitat.b,habitat.g*.22))*(.75+mottle*.25)*.8);
    lived=mix(lived,landRock,rock);
    vec2 wobble=(vec2(landNoise(p*.45),landNoise(p*.45+31.7))-.5)*2.4;
    vec4 worn=texture2D(landWear,(p+wobble*.18+${MAP_HALF.toFixed(1)})/${(MAP_HALF*2).toFixed(1)});
@@ -176,7 +177,7 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    lived=mix(lived,swept*(.95+fine*.1),yard);
    lived=mix(lived,vec3(.2,.25,.28),puddle*.85);
    lived*=mix(.9,1.1,crest);
-   diffuseColor.rgb*=lived*(1.0-habitat.r*.1*(1.0-yard)-damp*.06);
+   diffuseColor.rgb*=lived*(1.0-habitat.r*vec3(.31,.26,.20)-damp*.06);
    `:'diffuseColor.rgb*=turf*(1.0-habitat.r*.25-damp*.06);'}
   `);
   // Perturb the lighting normal from real foot traffic. The walking surface

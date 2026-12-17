@@ -359,7 +359,6 @@ Object.assign(sun.shadow.camera, {
   near: 1,
   far: 190,
 });
-sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 let cloudCover = dreamPreview ? 0 : Math.max(s.weather?.cloudCover ?? 0, s.rain ? .7 : 0);
 const overcastColor = new THREE.Color("#d6e3ef");
@@ -405,7 +404,7 @@ function updateSunlight(time, dt) {
   atmosphere.bloom = mix("bloom") * (1 - .4 * cloudCover);
   atmosphere.paint = mix("paint");
   atmosphere.lamps = fixedLighting?.lamps ?? solar.lamps;
-  atmosphere.shadowTint.setRGB(.49, .49, .49).lerp(daylight.groundColor, .45);
+  atmosphere.shadowTint.setRGB(.33, .40, .44).lerp(daylight.groundColor, .25);
 }
 const mat = (color) =>
   new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
@@ -417,11 +416,12 @@ const horizon=walkingHills(ground,s.landSeed);
 scene.add(horizon.mesh);
 const rain = createRain(ground);
 scene.add(rain.mesh);
-let accessRoad = compactModel(createAccessRoad(s.elevationSeed, s.terrainPads));
+const finishStatic = model => compactModel(paintVillageModel(model));
+let accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
 scene.add(accessRoad);
 const river = createRiver(s.landSeed);
 let riverTime=0;
-scene.add(compactModel(river.root), river.current);
+scene.add(finishStatic(river.root), paintVillageModel(river.current));
 // Generate the marked beds before shaping small tidal pools around them.
 ensureNaturalLand(s,PROJECTS);
 const ocean = isCoastal(s.landSeed) ? createOcean(s.landSeed,s.projects.filter(p=>p.key==='wild-shellfish')) : null;
@@ -504,8 +504,7 @@ function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, p
   if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
-  paintVillageModel(model);
-  const g = compactModel(model);
+  const g = finishStatic(model);
   if(TREE_SPECIES[id])foliageWind.apply(g);
   g.position.copy(world(x, z));
   g.rotation.y = rotation;
@@ -551,8 +550,7 @@ if (natureLook) {
     if (item.asset) model = prop(item.asset, item.x, item.z, item.rotation);
     else {
       const raw = item.build();
-      paintVillageModel(raw);
-      model = compactModel(raw);
+      model = finishStatic(raw);
       model.rotation.y = item.rotation;
     }
     model.scale.multiplyScalar(item.scale);
@@ -594,7 +592,7 @@ function box(g, w, h, d, color, x, y, z) {
   return m;
 }
 const vehicles = [0, 1].map((index) => {
-  const model = createJimny(index),
+  const model = paintVillageModel(createJimny(index)),
     wheels = model.children.filter((part) => part.userData.wheel);
   for (const wheel of wheels) model.remove(wheel);
   const root = compactModel(model);
@@ -606,7 +604,7 @@ const vehicles = [0, 1].map((index) => {
 });
 // The supplier truck, its crane, the lifts on its bed and the receiving pile.
 const truck = (() => {
-  const model = createDeliveryTruck(),
+  const model = paintVillageModel(createDeliveryTruck()),
     wheels = model.children.filter((part) => part.userData.wheel),
     crane = model.getObjectByName("crane");
   for (const part of [...wheels, crane]) model.remove(part);
@@ -616,7 +614,7 @@ const truck = (() => {
   scene.add(root);
   const bundle = (parent) => {
     const g = new THREE.Group();
-    g.add(...[0, 1, 2].map((kind) => compactModel(createCargoBundle(kind))));
+    g.add(...[0, 1, 2].map((kind) => finishStatic(createCargoBundle(kind))));
     g.visible = false;
     parent.add(g);
     return g;
@@ -729,14 +727,14 @@ const diagnostics=createDiagnostics();
 addEventListener('error',event=>diagnostics.error('error',event.error??event.message));
 addEventListener('unhandledrejection',event=>diagnostics.error('unhandledrejection',event.reason));
 const actors = s.people.map((r,index) => {
-  const root = createResident(r.id);
+  const root = paintVillageModel(createResident(r.id));
   root.userData.residentId = r.id;
   // Offset the leading foot without changing the distance travelled per step.
   root.rig.stride=(.23+index*.43)%1;
   scene.add(root);
   return root;
 });
-const visitors = createVisitors(scene, { world });
+const visitors = createVisitors(scene, { world, finish: paintVillageModel });
 const utilityLights = [], emitters = new Map();
 scene.add(lampGlints);
 // Connection diagrams belong to the Water and Power lenses, not the world.
@@ -794,7 +792,7 @@ function syncTerrain() {
   updateTerrain(ground, s.elevationSeed, s.terrainPads);
   scene.remove(accessRoad);
   disposeModel(accessRoad);
-  accessRoad = compactModel(createAccessRoad(s.elevationSeed, s.terrainPads));
+  accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
   scene.add(accessRoad);
   for (const p of s.projects.filter((p) => p.key === "road")) {
     const entry = buildings.get(p.id);
@@ -840,8 +838,7 @@ function natureModel(p, def, depositKind) {
   const [w, d] = footprint(p), centre = world(p.x + (w - 1) / 2, p.z + (d - 1) / 2);
   const ground = (x, z) => elevationAt(centre.x + x, centre.z + z, s.elevationSeed, s.terrainPads) - centre.y;
   const raw = depositKind ? depositModel(depositKind, s.landSeed, p, depositStep(s.landSeed, p, PROCESSES[depositKind]), ground) : stumpModel(s, p, def.asset);
-  paintVillageModel(raw);
-  const root = compactModel(raw);
+  const root = finishStatic(raw);
   scene.add(root);
   return root;
 }
@@ -863,7 +860,8 @@ function syncBuildings() {
     buildings.delete(id);
   }
   syncTerrain();
-  ground.userData.surface.update(s.projects,PROJECTS,footprint,natureLook);
+  ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
+    p => treeLook(s, PROJECTS, p));
   syncNatureScatter();
   groundWear?.settle(s.projects,PROJECTS,footprint);
   autoConnectUtilities(s, PROJECTS);
@@ -929,7 +927,7 @@ function syncBuildings() {
           previous.dispose();
         });
       }
-      if(cultivation || finishedRoad)scene.add(root);
+      if(cultivation || finishedRoad)scene.add(cultivation ? paintVillageModel(root) : root);
       root.userData.projectId = p.id;
       entry = {
         root,
@@ -1162,7 +1160,6 @@ function resize() {
   // on large/retina displays; ordinary desktop windows avoid four times the texels.
   const shadowSize = menuPreview ? 1024 : THREE.MathUtils.clamp(THREE.MathUtils.ceilPowerOfTwo(
     Math.max(renderer.domElement.width, renderer.domElement.height)), 1024, 4096);
-  sun.shadow.normalBias = .04 * 4096 / shadowSize;
   if (sun.shadow.mapSize.x !== shadowSize) {
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.map?.dispose();
@@ -1448,7 +1445,7 @@ let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,
   },
 });
 campUI = installCampUI({state:()=>s,scene,campGroup,actors,world,hit,camera,message,persist,
-  finish:model=>{paintVillageModel(model);return compactModel(model);},
+  finish: finishStatic,
   placing:()=>!!placing||!!openPanel||farmingUI.placingField(),
   refresh:()=>{refreshUI();},
 });
@@ -3854,7 +3851,7 @@ function updateSkyAndShadows(now, dt, visual) {
     villageClouds.offset.value.x += dt * 2.4;
     villageClouds.offset.value.y += dt * 1.1;
     // Cloud shadows need a sun to cast them: none at night or under overcast.
-    villageClouds.strength.value = .46 * lightingAt(visual.time).sun.daylight * (1 - cloudCover);
+    villageClouds.strength.value = .32 * lightingAt(visual.time).sun.daylight * (1 - cloudCover);
     // Paths change slowly; redrawing them once a second is plenty.
     if (now - wearPainted > 1000) { wearPainted = now; groundWear.paint(s.footfall, s.landSeed); }
   }
@@ -3870,6 +3867,11 @@ function updateSkyAndShadows(now, dt, visual) {
   // Keep the shadow volume over the viewed land, not the world origin.
   // Moving light and target together preserves the time-of-day sun direction.
   const shadowExtent = walk.resident ? 34 : menuPreview ? 42 : Math.max(16, Math.hypot(camera.right - camera.left, camera.top - camera.bottom) / (2 * camera.zoom) + 12);
+  // Keep the sun's soft edge close to 11 cm over the usual desktop zooms.
+  // Cap the filter at close range so its individual samples stay invisible.
+  const shadowTexel = 2 * shadowExtent / sun.shadow.mapSize.x;
+  sun.shadow.radius = THREE.MathUtils.clamp(.11 / shadowTexel, 1.2, 2.6);
+  sun.shadow.normalBias = THREE.MathUtils.clamp(shadowTexel * 1.1, .018, .12);
   sun.position.sub(sun.target.position).normalize().multiplyScalar(400);
   sun.target.position.copy(walk.resident ? walk.camera.position : controls.target);
   sun.position.add(sun.target.position);

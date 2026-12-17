@@ -49,13 +49,16 @@ function face(g,a0,b0,c0,d0){
     const width=left.distanceTo(right),cols=Math.floor(width/.4);
     const center=a.clone().lerp(d,tm).add(b.clone().lerp(c,tm)).multiplyScalar(.5);
     for(let col=0;col<cols;col++){
-      const origin=center.clone().addScaledVector(u,(col-(cols-1)/2)*.4).addScaledVector(normal,.035);
+      // Shallow rolls keep the whole slope legible at a distance. Lift the
+      // exposed lip a little so the overlap still reads from close up.
+      const origin=center.clone().addScaledVector(u,(col-(cols-1)/2)*.4).addScaledVector(normal,.025);
       const points=[];
       for(let arc=0;arc<5;arc++){
         const verts=[];
         for(const [k,end] of [[arc,-1],[arc+1,-1],[arc,1],[arc+1,1]]){
           const angle=k*Math.PI/5;
-          verts.push(origin.clone().addScaledVector(u,Math.cos(angle)*.19).addScaledVector(normal,Math.sin(angle)*.11).addScaledVector(v,end*(length/rows+.04)/2));
+          const relief=Math.sin(angle)*.06-end*.012;
+          verts.push(origin.clone().addScaledVector(u,Math.cos(angle)*.19).addScaledVector(normal,relief).addScaledVector(v,end*(length/rows+.04)/2));
         }
         for(const n of [0,2,1,1,2,3])points.push(...verts[n].toArray());
       }

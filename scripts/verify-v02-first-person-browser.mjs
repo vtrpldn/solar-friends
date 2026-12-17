@@ -85,7 +85,10 @@ try {
     await tab.waitForTimeout(550);
     return tab;
   }
-  const town=await scenario(createEcovillage(ECOVILLAGES[0],"sandbox","ocean"),"sandbox");
+  const paraty=createEcovillage(ECOVILLAGES[0],"sandbox","ocean");
+  // Paraty starts the residents in separate neighbourhoods. Meet at the painting garden.
+  Object.assign(paraty.people[0],{x:17,z:37});
+  const town=await scenario(paraty,"sandbox");
   if(process.env.MAP_SHOTS)await town.screenshot({path:"artifacts/walk-commons.png"});
   assert(await town.locator(".walk-home select option").allTextContents().then(list=>list.includes("Home")));
   await town.locator(".walk-actions button").filter({hasText:"View Bento"}).click();
