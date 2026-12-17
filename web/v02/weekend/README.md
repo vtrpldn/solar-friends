@@ -80,6 +80,9 @@ Completed applicable buildings connect automatically. Grid power costs money; so
 
 ## Production and surplus policies
 
+
+Open **Resources → Sources & methods** with **I** to explore six topics, compare kiln loads and find the publications behind the model. The [physical calibration standard](../../../docs/physical-calibration.md) explains how assumptions are recorded and tested.
+
 Open **Resources → Local production** to order materials, prepare a regional house design or plan an irrigated garden. The [local production guide](../../../docs/local-production.md) walks through an adobe batch, supply options and workshop dependencies.
 
 Resources → **Village work & trade** provides:

@@ -1,5 +1,8 @@
 # Economy parameter register
 
+Open **Resources → Sources & methods** with **I** to explore six topics, compare kiln loads and find the publications behind the model. The [physical calibration standard](physical-calibration.md) explains how assumptions are recorded and tested.
+
+
 ## Why
 
 Keep measured references separate from authored game values. The current model combines dated Campinas references with explicitly estimated construction, agriculture and logistics parameters. It is a playable physical economy, not a supplier quotation or complete real-world farm budget. The exhaustive current values and classifications are in [the generated register](economy-parameter-register.json).
