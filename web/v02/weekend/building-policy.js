@@ -21,6 +21,21 @@ export function validTarget(site,defs,recipes,policy=site.replenish){
     policy.target>=1 && policy.target<=10000;
 }
 
+// Two sites sharing a target protect one village reserve. Fresh and
+// preserved meals are separate pools even though they share a trade ID.
+export function targetReserves(s,sites,recipes){
+  const levels={};
+  let preserved=0;
+  for(const p of sites){
+    if(!p.replenish||p.removal||s.infrastructure?.nodes[p.id]?.enabled===false)continue;
+    const {recipe,target}=p.replenish,batch=recipes[recipe],id=mainProduct(batch);
+    if(id==='meals' && batch.preservedDays?.meals)preserved=Math.max(preserved,target);
+    else levels[id]=Math.max(levels[id]||0,target);
+  }
+  if(preserved)levels.meals=(levels.meals||0)+preserved;
+  return levels;
+}
+
 export function targetPlan(s,site,recipes,api){
   const {recipe,target}=site.replenish;
   const batch=recipes[recipe];
@@ -35,7 +50,7 @@ export function targetPlan(s,site,recipes,api){
   if(Object.keys(batch.input).some(id=>FOOD_SERVINGS[id])){
     const left=Object.entries(FOOD_SERVINGS).reduce((n,[id,size])=>
       n+Math.floor(Math.max(0,(s.materials[id]||0)-(batch.input[id]||0))/size),0);
-    if(s.mode!=='sandbox' && left<s.people.length*3)return wait('Keeping a day of food in reserve.');
+    if(left<s.people.length*3)return wait('Keeping a day of food in reserve.');
   }
   for(const [id,n] of Object.entries(batch.input)){
     if(!FOOD_DAYS[id])continue;

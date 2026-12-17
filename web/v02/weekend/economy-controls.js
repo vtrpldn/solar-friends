@@ -30,7 +30,7 @@ export function economyControls(root,s,materials,recipes,count,refresh){
  }
  const offer=salePreview(s,selected,materials,recipes,count);
  make(trade,'p',s.mode==='sandbox'?'Automatic sales are disabled in sandbox. These settings apply to normal villages.':`${quantityText(selected,offer.quantity)} could be queued for ${brl(offer.revenue)} now. Protected reserve: ${quantityText(selected,offer.reserve)}. ${offer.quantity?'':offer.reason+'.'} Sales use whole trade batches. Set production targets at least one trade batch above the protected reserve.`);
- make(trade,'p','Already committed materials cannot be sold. Food and the next two batches at repeating sites stay protected. Automatic sales reserve goods for town trips. Payment arrives in town, subject to buyer demand. Transport costs are shared across batches.');
+ make(trade,'p','Already committed materials cannot be sold. Food reserves and active building stock targets stay protected. Automatic sales reserve goods for town trips. Payment arrives in town, subject to buyer demand. Transport costs are shared across batches.');
  const toggle=make(trade,'button',p.enabled?'Automatic sales: on':'Enable automatic sales');toggle.setAttribute('aria-pressed',String(p.enabled));toggle.onclick=()=>{p.enabled=!p.enabled;refresh();};
  const logistics=make(panel,'fieldset');make(logistics,'legend','Consolidate automatic town trips');
  const dispatch=logisticsPolicy(s);

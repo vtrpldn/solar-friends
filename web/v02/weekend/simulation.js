@@ -16,7 +16,7 @@ import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
 import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
-import {validTarget,targetPlan,runTargets} from './building-policy.js';
+import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
 import {pantryForecast} from './food-planning.js';
@@ -298,9 +298,11 @@ export function sellMaterial(s, id, holdForPickup=false) {
 export function automaticSales(s) {
   if(s.stage!=='playing'||s.mode==='sandbox')return;
   const policies=economyPolicies(s);
+  let reserves;
   for(const [id,p]of Object.entries(policies.sales)) {
     if(!p.enabled||saleCancelledToday(s,id))continue;
-    const offer=salePreview(s,id,MATERIALS,PROCESSES,materialCount);
+    reserves??=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES);
+    const offer=salePreview(s,id,MATERIALS,PROCESSES,materialCount,reserves);
     if(p.day!==offer.day){p.day=offer.day;p.sold=0;}
     for(let n=0;n<offer.quantity;n+=MATERIALS[id].quantity){if(!sellMaterial(s,id))break;p.sold+=MATERIALS[id].quantity;}
   }
@@ -310,6 +312,11 @@ export function automaticSales(s) {
 export function sellFoodSurplus(s) {
   if(s.stage!=='playing'||s.mode==='sandbox'||!foodPolicy(s).automatic)return;
   const excess=farmSurplus(s,PROJECTS,PROCESSES);
+  if(excess.meals){
+    const levels=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES);
+    excess.meals=Math.max(0,Math.min(excess.meals,s.materials.meals-(levels.meals||0)));
+    if(!excess.meals)delete excess.meals;
+  }
   packSurplus(s,excess,MATERIALS,materialCount,changeMaterial,(id,n)=>{
     say(s,`Set aside ${materialText(id,n)} for market, more than the village can eat before it spoils.`);
   });

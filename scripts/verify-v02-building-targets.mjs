@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {village} from './fixtures.mjs';
-import {PROJECTS,save,restore,tick,residentWorkPlan,setBuildingTarget} from '../web/v02/weekend/simulation.js';
+import {advanceUntil,village} from './fixtures.mjs';
+import {salePreview,economyPolicies} from '../web/v02/weekend/economy-policies.js';
+import {PROJECTS,PROCESSES,MATERIALS,materialCount,save,restore,tick,residentWorkPlan,setBuildingTarget} from '../web/v02/weekend/simulation.js';
 import {storeDestinations} from '../web/v02/weekend/stores.js';
 
 {
-  const sandbox=false;
-  const {s,sites:[a,b],sys}=village({sandbox,buildings:['workshop','workshop'],materials:{frames:0,planks:12,hardware:12}});
+  const {s,sites:[a,b],sys}=village({buildings:['workshop','workshop'],materials:{frames:0,planks:12,hardware:12}});
   const target={recipe:'frames',target:1};
   for(const p of [a,b]){
     assert(setBuildingTarget(s,p.id,{recipe:'meals',target:1}));
@@ -24,9 +24,17 @@ import {storeDestinations} from '../web/v02/weekend/stores.js';
   assert.deepEqual(loaded?.projects.find(p=>p.id===a.id)?.replenish,target);
   assert.equal(setBuildingTarget(s,a.id,null),'');
   assert(s.operations.some(o=>o.site===a.id&&!o.done),'clearing the target keeps the reserved batch');
+  economyPolicies(s).sales.frames={enabled:true,above:0,keep:0,daily:0};
+  assert.equal(salePreview(s,'frames',MATERIALS,PROCESSES,materialCount).reserve,1);
   b.replenish.target=0;
   assert.equal(restore(save(s)),null);
 }
+const run=village({buildings:[{key:'workshop',x:40,z:35}],materials:{planks:20,hardware:12,frames:0}});
+const workshop=run.sites[0];
+assert.equal(setBuildingTarget(run.s,workshop.id,{recipe:'frames',target:2}),'');
+advanceUntil(run.s,()=>run.s.materials.frames===2,{message:'residents deliver both batches'});
+assert.equal(residentWorkPlan(run.s,workshop).reason,'Target met.');
+assert(restore(save(run.s)));
 const free=village({sandbox:true,buildings:['workshop']});
 assert.match(setBuildingTarget(free.s,free.sites[0].id,{recipe:'frames',target:2}),/unlimited/);
 const kitchen=village({buildings:['kitchen'],materials:{food:4,meals:0}});
