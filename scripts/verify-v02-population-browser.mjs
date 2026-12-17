@@ -33,7 +33,9 @@ try {
     const s=JSON.parse(localStorage.getItem(key));
     return s.stage==='playing'&&s.gear?.every(item=>item.site);
   },saveKey('sandbox'));
+  await page.waitForSelector('#gear-tray',{state:'hidden'});
   await page.reload();
+  await page.waitForSelector('#gear-tray',{state:'hidden'});
   await page.click('[data-panel-toggle=people]');
   await page.fill('#community-view input','Beatriz');
   await page.click('[data-resident=beatriz] button');

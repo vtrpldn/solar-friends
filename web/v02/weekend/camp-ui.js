@@ -249,7 +249,8 @@ export function installCampUI({
   };
   function controlsForGear(){
     const s=state();
-    tray.hidden=!s.gear||arriving()||placing();
+    // Once the last site is marked, leave the map clear even during hauling.
+    tray.hidden=!s.gear||arriving()||placing()||(!tray.open&&!s.gear.some(g=>!g.site&&!g.packed));
     if(tray.hidden)return;
     if(!tray.open&&!editing&&gearSignature)return;
     const labels=s.gear.map(g=>g.name+' · '+(g.packed?'stored':g.destination?'moving':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?'ready':'marked'));
@@ -473,6 +474,15 @@ export function installCampUI({
     hover,
     click,
     pitching,
+    inspectGear(index){
+      if(!state().gear||arriving())return;
+      tray.open=true;
+      editing=false;
+      controlsForGear();
+      selector.selectedIndex=index;
+      edit();
+      selector.focus({preventScroll:true});
+    },
     cancelMove:()=>{if(moving)stopMoving();},
     // Once per rendered frame. Returns true while something is still animating.
     update(now) {

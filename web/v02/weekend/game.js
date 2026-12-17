@@ -1680,13 +1680,20 @@ function activateMap(e) {
     // Pick the nearest visible character or building; hidden props and residents
     // inside homes must not intercept clicks on the village behind them.
     const roots=[...actors,...[...buildings.values()].map(b=>b.root)];
+    if(s.gear)roots.push(campGroup);
     const modelHit=ray.intersectObjects(roots,true).find(hit=>{
       if(!hit.object.isMesh)return false;
       for(let object=hit.object;object;object=object.parent)if(!object.visible)return false;
       return true;
     });
     let picked=modelHit?.object;
-    while(picked && picked.userData.residentId===undefined && !picked.userData.projectId)picked=picked.parent;
+    while(picked && picked.parent!==campGroup && picked.userData.residentId===undefined && !picked.userData.projectId)picked=picked.parent;
+    if(picked?.parent===campGroup&&Number.isInteger(picked.userData.load)){
+      selected=null;
+      setPanel(null);
+      campUI.inspectGear(picked.userData.load);
+      return;
+    }
     if(picked?.userData.residentId!==undefined){
       expandedResident=picked.userData.residentId;
       residentTab='Overview';
@@ -2985,6 +2992,12 @@ function renderResidents() {
           schedule.append(repeat, `Repeat a ${job.hours}-hour shift on weekdays (${brl(job.pay)} gross)`);
           work.append(schedule);
           detail.append(work);
+        }
+        if(s.gear?.some(g=>g.packed)){
+          const stored=document.createElement('button');
+          stored.textContent='Reuse stored camp equipment';
+          stored.onclick=()=>{setPanel(null);campUI.inspectGear(s.gear.findIndex(g=>g.packed));};
+          detail.append(stored);
         }
         paragraph('Home','h3');
         const homePicker=document.createElement('select');
