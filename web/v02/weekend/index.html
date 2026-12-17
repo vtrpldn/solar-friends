@@ -42,6 +42,7 @@
     <link rel="stylesheet" href="./accessibility.css" />
     <link rel="stylesheet" href="./alerts.css" />
     <link rel="stylesheet" href="./first-person.css" />
+    <link rel="stylesheet" href="./resident-bubbles.css" />
   </head>
   <body data-tray="closed">
     <canvas
@@ -50,6 +51,7 @@
       tabindex="0"
     ></canvas>
     <div class="paper" id="dream-light-panel" hidden><label>Lighting <select id="dream-light"></select></label><label>Art style <select id="dream-art-style"></select></label><label><input type="checkbox" id="dream-lived"> Lived-in look</label><button id="dream-frame">Frame all</button></div>
+    <div id="resident-bubbles" hidden></div>
     <section id="walk-hud" hidden aria-label="First-person exploration">
       <div class="walk-top">
         <div><strong></strong><span class="walk-heading"></span></div>
@@ -388,6 +390,9 @@
         <div class="controls">
           <div class="view-control-row session-row"><button id="saved-villages" class="primary-action">Save &amp; load</button><button id="main-menu">Main menu</button></div>
           <strong>Camera &amp; controls</strong>
+          <label>Resident bubbles <select id="bubble-mode">
+            <option value="all">Speech &amp; thoughts</option><option value="speech">Speech only</option><option value="off">Off</option>
+          </select></label>
           <button id="walk-picker" aria-haspopup="dialog">First person · Choose a resident</button>
           <div class="view-control-row camera-row">
           <button id="show-controls" aria-label="Keyboard and camera controls" aria-haspopup="dialog">Controls</button>

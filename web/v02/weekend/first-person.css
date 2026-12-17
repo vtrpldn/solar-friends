@@ -1,4 +1,4 @@
-body[data-walking] > :not(#world, #walk-hud) {display:none !important}
+body[data-walking] > :not(#world, #walk-hud, #resident-bubbles) {display:none !important}
 body[data-walking] #world {cursor:grab}
 body[data-walking] #world:active {cursor:grabbing}
 #walk-hud {position:fixed; inset:0; z-index:10; pointer-events:none; color:var(--paper); font-size:15px}

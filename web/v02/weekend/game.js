@@ -149,6 +149,7 @@ import {
 import { createResident, animateResident } from "../residents/rig.js";
 import { walkingHills } from "./terrain.js";
 import { walkingSky } from "./walking-sky.js";
+import {installBubbles} from "./resident-bubbles.js";
 import { firstPerson } from "./first-person.js";
 import { createVisitors } from "./visitors.js";
 import {
@@ -3290,6 +3291,7 @@ const alerts = installAlerts({
     ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
   },
 });
+const drawBubbles=installBubbles(actors,PROJECTS,()=>requestSceneRender());
 const updateWalkingSky=walkingSky(scene);
 let gridBeforeWalk=false;
 const walk=firstPerson({
@@ -3590,7 +3592,10 @@ function frame(now) {
     const view=walk.resident ? walk.camera : camera;
     plants?.frame(view);
     if (menuPreview) renderer.render(scene, camera);
-    else renderPaintedView(scene, view, atmosphere);
+    else {
+      renderPaintedView(scene, view, atmosphere);
+      drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1);
+    }
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");
     renderOwed = false;
