@@ -783,7 +783,6 @@ function updateUtilityLighting() {
   }
 }
 const buildings = new Map();
-let selectedFieldEdge=null;
 const selectionOutline = new THREE.BoxHelper(new THREE.Object3D(), '#3b6545');
 selectionOutline.material.depthTest = false;
 selectionOutline.renderOrder = 20;
@@ -3772,9 +3771,7 @@ function frame(now) {
   if(renderOwed || lastBuildingState!==s || lastBuildingTime!==s.time)syncBuildings();
   if (!placing) entranceMarker.visible = false;
   const selectedModel = buildings.get(selected)?.root;
-  const fieldEdge=selectedModel?.userData.cultivatedField?selectedModel.getObjectByName('field-boundary'):null;
-  if(fieldEdge!==selectedFieldEdge){if(selectedFieldEdge){selectedFieldEdge.material.color.set('#b5a16c');selectedFieldEdge.material.opacity=.65;}if(fieldEdge){fieldEdge.material.color.set('#3b6545');fieldEdge.material.opacity=1;}selectedFieldEdge=fieldEdge;}
-  selectionOutline.visible = !!selectedModel && !placing && !fieldEdge;
+  selectionOutline.visible = !!selectedModel && !placing && !selectedModel.userData.cultivatedField;
   if (selectionOutline.visible) { selectedModel.updateWorldMatrix(true, true); selectionOutline.setFromObject(buildings.get(selected).deck||selectedModel); }
   animateBuildings(dt,visual);
   placeVehicles(dt, visual, arrivalTime);

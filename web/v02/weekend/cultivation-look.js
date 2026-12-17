@@ -7,7 +7,7 @@ import {elevationAt} from './elevation.js';
 // Farm look: worked plots sit on trodden red earth, beds are mounded, and
 // each crop is one small leafy model that stays the same at every position
 // on screen.
-const SOIL={dry:'#9f6c49',moist:'#70493a',mulch:'#ad8a4c',turf:'#8a9a55',path:'#c29a74',ridgeDry:'#c18e62',ridgeMoist:'#7f5642'};
+const SOIL={dry:'#9f6c49',moist:'#70493a',mulch:'#ad8a4c',turf:'#8a9a55',path:'#996b46',ridgeDry:'#c18e62',ridgeMoist:'#7f5642'};
 const WILT=new THREE.Color(1.55,.98,.5);
 
 // --- Crop geometry ---------------------------------------------------------
@@ -181,29 +181,21 @@ export function createCultivationModel(p,state){
   return elevationAt(cx+Math.cos(angle)*x+Math.sin(angle)*z,cz-Math.sin(angle)*x+Math.cos(angle)*z,state.elevationSeed,state.terrainPads)-elevationAt(cx,cz,state.elevationSeed,state.terrainPads);
  };
  const [width,depth]=size.map(n=>n*2);
- if(p.key==='field'){
-  root.userData.cultivatedField=true;
-  const points=[];
-  for(let x=-width/2;x<=width/2;x+=2)points.push([x,-depth/2]);
-  for(let z=-depth/2+2;z<=depth/2;z+=2)points.push([width/2,z]);
-  for(let x=width/2-2;x>=-width/2;x-=2)points.push([x,depth/2]);
-  for(let z=-depth/2+2;z>=-depth/2;z-=2)points.push([-width/2,z]);
-  const edge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points.map(([x,z])=>new THREE.Vector3(x,ground(x,z)+.08,z))),new THREE.LineBasicMaterial({color:'#b5a16c',transparent:true,opacity:.65}));edge.name='field-boundary';edge.userData.ownedMaterial=true;root.add(edge);
- }
-
+ const field=p.key==='field';
+ root.userData.cultivatedField=field;
  // Trodden earth spreads around every worked bed and fades into the grass.
  const nx=width+1,nz=depth+1,worked=new Float32Array(nx*nz);
  for(const b of beds){
   if(b.stage==='unprepared')continue;
   for(let x=Math.ceil(b.x-b.w/2-.95);x<=b.x+b.w/2+.95;x++)for(let z=Math.ceil(b.z-b.d/2-.95);z<=b.z+b.d/2+.95;z++){
    const ix=x+width/2,iz=z+depth/2;
-   if(ix>0&&iz>0&&ix<nx-1&&iz<nz-1)worked[iz*nx+ix]=1;
+   if(ix>0&&iz>0&&ix<nx-1&&iz<nz-1)worked[iz*nx+ix]=field ? .56+.32*noise(x*13+z*31+p.id) : 1;
   }
  }
  if(worked.some(Boolean)){
   const apron=new THREE.PlaneGeometry(width,depth,width,depth).rotateX(-Math.PI/2),at=apron.attributes.position,colors=new Float32Array(at.count*4),path=new THREE.Color(SOIL.path);
   for(let i=0;i<at.count;i++){
-   const x=at.getX(i),z=at.getZ(i),shade=.95+noise(x*7.3+z*3.1+p.id)*.1;
+   const x=at.getX(i),z=at.getZ(i),shade=.83+noise(x*7.3+z*3.1+p.id)*.27;
    at.setY(i,ground(x,z)+.03);
    colors.set([path.r*shade,path.g*shade,path.b*shade,worked[Math.round(z+depth/2)*nx+Math.round(x+width/2)]],i*4);
   }
@@ -221,6 +213,53 @@ export function createCultivationModel(p,state){
   for(let i=0;i<3;i++){earth.tri(a[i],b[i],a[i+1],hex,tone);earth.tri(a[i+1],b[i],b[i+1],hex,tone);}
   for(const end of [capA&&a,capB&&b])if(end){earth.tri(end[0],end[1],end[2],hex,tone);earth.tri(end[0],end[2],end[3],hex,tone);}
  };
+ // Each strip follows the contour. Sample shoulders by position so
+ // neighbouring beds meet even when their crops are at different stages.
+ const shoulder=(x,z,side)=>x+side*(.78+.12*noise(p.id+x*23+z*17+side));
+ function fieldStrip(b,zA,zB,turf,tone,previous){
+  const soil=turf?SOIL.turf:b.cover>.2?SOIL.mulch:b.moisture>.4?SOIL.moist:SOIL.dry;
+  const section=z=>{
+   const x=b.x, y=ground(x,z), h=.125;
+   const end=Math.max(0,Math.abs(z)-depth/2+1.5);
+   const profile=[[-.85,-.04],[-.5,h*.76],[-.28,h+.02],[0,h-.015],[.28,h+.02],[.5,h*.76],[.85,-.04]];
+   return profile.map(([dx,dy],i)=>{
+    const n=noise(p.id*13+x*19+z*37+i);
+    const edge=i===0||i===6;
+    const u=edge?shoulder(x,z,Math.sign(dx)):x+dx+(n-.5)*.054;
+    const v=z+Math.sign(z)*end*(n-.5)*.55;
+    const level=edge?ground(u,v):y;
+    return new THREE.Vector3(u,level+dy+(n-.5)*.036-end*.08,v);
+   });
+  };
+  const a=previous||section(zA),bRow=section(zB);
+  // Fragments of dry stalks on mulch and clods at the edges of the furrow.
+  const seed=p.id*17+b.x*13+zA*29;
+  for(const i of [0,5]){
+   const n=noise(seed+i);
+   const base=a[i].clone().lerp(bRow[i],.25+.5*n).lerp(a[i+1],i===0?.74:.26);
+   const tip=base.clone().add(new THREE.Vector3(.036,.045+n*.038,.044));
+   const left=base.clone().add(new THREE.Vector3(-.035,.01,.1));
+   const right=base.clone().add(new THREE.Vector3(.064,.01,-.045));
+   const color=turf?'#839446':b.cover>.2?'#dfb764':n>.48?'#a77448':'#633d28';
+   earth.tri(base,tip,left,color,.84);
+   earth.tri(left,tip,right,color,1.16);
+   earth.tri(right,tip,base,color);
+  }
+  for(let i=0;i<a.length-1;i++){
+   const shade=tone*(.81+.28*noise(p.id+b.x*17+zA*43+i));
+   earth.tri(a[i],bRow[i],a[i+1],soil,shade);
+   earth.tri(a[i+1],bRow[i],bRow[i+1],soil,shade*1.04);
+  }
+  // Fold the ends into the headland. No vertical faces between beds.
+  for(const row of [zA===1-depth/2&&a,zB===depth/2-1&&bRow])if(row){
+   const tip=row.map(v=>new THREE.Vector3(v.x,v.y-.22,v.z+Math.sign(v.z)*.24));
+   for(let i=0;i<row.length-1;i++){
+    earth.tri(row[i],tip[i],row[i+1],soil,tone);
+    earth.tri(row[i+1],tip[i],tip[i+1],soil,tone);
+   }
+  }
+  return bRow;
+ }
  const stubble=[],plants=Object.fromEntries(Object.keys(CROPS).map(id=>[id,[]])),boxes={userData:{}};
  for(const b of beds){
   const job=(state.operations||[]).find(o=>!o.done&&o.site===p.id&&o.farm?.bed===b.id);
@@ -229,12 +268,14 @@ export function createCultivationModel(p,state){
   // Beds are level across each ridge. Anchor stalks to that same surface,
   // including on a hillside where the underlying ground slopes sideways.
   const bedHeight=z=>ground(b.x,z)+.12;
+  let previous;
   for(let z=-b.d/2;z<b.d/2-1e-6;z+=.5){
    const length=Math.min(.5,b.d/2-z),zA=b.z+z,zB=zA+length,yA=ground(b.x,zA),yB=ground(b.x,zB),first=z===-b.d/2,last=z+length>=b.d/2-1e-6;
    const turf=b.stage==='unprepared'&&!(job?.farm.action==='prepare'&&(z+b.d/2)/b.d<fraction);
-   prism(b.x,b.w,turf?.92:.8,zA,zB,yA,yB,turf?.035:.13,.1,turf?SOIL.turf:b.cover>.2?SOIL.mulch:b.moisture>.4?SOIL.moist:SOIL.dry,tone,true,true);
-   // Hoed ridges show on bare tilled soil; a crop canopy hides them.
-   if(!turf&&!standing&&b.cover<=.2)for(const dx of [-.3,0,.3])prism(b.x+dx,.17,.45,zA,zB,yA+.13,yB+.13,.045,0,b.moisture>.4?SOIL.ridgeMoist:SOIL.ridgeDry,tone,first,last);
+   if(field)previous=fieldStrip(b,zA,zB,turf,tone,previous);
+   else prism(b.x,b.w,turf?.92:.8,zA,zB,yA,yB,turf?.035:.13,.1,turf?SOIL.turf:b.cover>.2?SOIL.mulch:b.moisture>.4?SOIL.moist:SOIL.dry,tone,true,true);
+   // Narrow trays under glass have smaller ridges.
+   if(!field&&!turf&&!standing&&b.cover<=.2)for(const dx of [-.3,0,.3])prism(b.x+dx,.17,.45,zA,zB,yA+.13,yB+.13,.045,0,b.moisture>.4?SOIL.ridgeMoist:SOIL.ridgeDry,tone,first,last);
   }
   if(b.stage==='harvested')for(let z=-b.d/2+.2;z<b.d/2;z+=.33)for(const dx of [-.3,.3])stubble.push({x:b.x+dx+(noise(b.id*5+z)-.5)*.12,y:bedHeight(b.z+z),z:b.z+z,w:.05,h:.07+noise(z+b.id)*.08,d:.05,color:'#c2ac68',tone:1});
 
@@ -244,14 +285,14 @@ export function createCultivationModel(p,state){
   // Rows are centred on the bed so both shoulders stay clear.
   const across=Math.max(1,Math.floor(b.w/spacing+1e-6)),along=Math.max(1,Math.floor(b.d/spacing+1e-6));
   for(let ix=0;ix<across;ix++)for(let iz=0;iz<along;iz++){
-   const x=(ix-(across-1)/2)*spacing,z=(iz-(along-1)/2)*(b.d/along);
+   const x=(ix-(across-1)/2)*spacing*(field&&across>2?1.12:1),z=(iz-(along-1)/2)*(b.d/along);
    if(planting&&(z+b.d/2)/b.d>fraction)continue;
    if((job?.farm.action==='harvest'||job?.farm.action==='clear')&&(z+b.d/2)/b.d<fraction)continue;
    // A plant keeps its own transform when another row is harvested, sown
    // or cleared. A running instance count made every later plant jump.
    const n=ix*along+iz,seed=p.id*97+b.id*13+n*31;
-   const row=b.z+z+(noise(seed+1)-.5)*.05;
-   plants[b.crop].push({x:b.x+x+(noise(seed)-.5)*.05,z:row,y:bedHeight(row),growth:Math.max(.1,b.growth),health:b.stage==='failed'?0:Math.max(0,Math.min(1,health)),failed:b.stage==='failed',rotation:(b.id+n)*GOLDEN,vary:noise(seed+2)});
+   const row=b.z+z+(noise(seed+1)-.5)*(field ? .105 : .05);
+   plants[b.crop].push({x:b.x+x+(noise(seed)-.5)*(field&&across>2 ? .09 : .05),z:row,y:bedHeight(row),growth:Math.max(.1,b.growth),health:b.stage==='failed'?0:Math.max(0,Math.min(1,health)),failed:b.stage==='failed',rotation:(b.id+n)*GOLDEN,vary:noise(seed+2)});
   }
  }
 
@@ -265,7 +306,7 @@ export function createCultivationModel(p,state){
  for(const [id,items]of Object.entries(plants)){
   if(!items.length)continue;
   const near=new THREE.Group();
-  const colour=plant=>{tint.setRGB(1,1,1).lerp(WILT,1-plant.health).multiplyScalar(.92+plant.vary*.16);};
+  const colour=plant=>{tint.setRGB(1,1,1).lerp(WILT,1-plant.health).multiplyScalar(.85+plant.vary*.31);};
   for(const mature of [false,true]){
    const group=items.filter(plant=>(plant.growth>.65&&!plant.failed)===mature);
    if(!group.length)continue;
