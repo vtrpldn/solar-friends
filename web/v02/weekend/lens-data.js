@@ -44,7 +44,7 @@ const stockText=items=>Object.entries(items||{})
 // resident has put down a load and moved on to other work.
 const obstruction=/^(?:Building switched off|Waiting for (?:power|usable water|animal drinking water|an accessible|shared carpentry|a qualified|savings)|Greywater tank is full|Storage full|Destination full|River reserve is low|Output exceeds|No reachable|No accessible|Needs |Required hand tools|Make storage space)/;
 const toneFor={blocked:'bad',active:'good',queued:'info',idle:'muted'};
-function siteJobs(s,ops){
+export function siteJobs(s,ops=(s.operations||[]).filter(o=>!o.done)){
   const sites=new Map();
   function add(site,name,job,assigned,blocked=false){
     const crew=assigned.filter(r=>!r.needTask&&!r.tentPhase&&!r.sleepUntil&&!r.outsideWork&&r.action!=='town');

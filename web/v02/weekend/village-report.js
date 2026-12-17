@@ -1,0 +1,96 @@
+import {PROJECTS, MATERIALS, materialText, storageCapacity, storedMaterials} from './simulation.js';
+import {siteJobs} from './lens-data.js';
+import {basicNeeds, batteryReserve, waterReserve, formatPower} from './basic-needs.js';
+import {projectLabel} from './project-names.js';
+import {buildingCategory} from './build-categories.js';
+import {roomFor, used} from './stores.js';
+import {wasteWarnings} from './session-ui.js';
+import {pantryForecast} from './food-planning.js';
+import {spendableMoney} from './procurement-budget.js';
+import {brl} from './money.js';
+
+const number = n => Number(n.toFixed(1)).toLocaleString('en-US');
+const pair = (amount,max,unit) => max ? number(amount)+' / '+number(max)+' '+unit : '';
+export const normalizeSearch = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+
+// The directory and the work lens use the same definition of a blocked job.
+// A switched-off idle site is still available through the Off filter.
+export function buildingRows(s) {
+  const jobs=siteJobs(s), rows=[];
+  for (const site of s.projects) {
+    const def=PROJECTS[site.key];
+    if (site.natural || def.natural || site.felled) continue;
+    const name=projectLabel(site,PROJECTS,s);
+    const node=s.infrastructure?.nodes[site.id], room=roomFor(site,PROJECTS);
+    const tasks=jobs.get(site.id)||[], blocked=tasks.find(t=>t.state==='blocked');
+    const building=site.work<def.work, off=node?.enabled===false;
+    const waste=node ? wasteWarnings(node) : [];
+    const shortage=!off && node?.demand>0 && node.power<.99;
+    const attention=!!blocked || !!waste.length || shortage;
+    const active=tasks.find(t=>t.state==='active');
+    const category=buildingCategory(def) || def.category || 'Other';
+    const distance=Math.round(Math.hypot(site.x-s.stock.x,site.z-s.stock.z));
+    const residents=s.people.filter(r=>r.home===site.id).map(r=>r.name);
+    const stock=Object.entries(site.stores||{}).filter(([id,n])=>n>0&&MATERIALS[id]).map(([id,n])=>materialText(id,n));
+    const crops=[...new Set((site.cultivation?.beds||[]).map(b=>b.crop).filter(Boolean))];
+    const status=blocked ? 'Blocked' : waste.length ? 'Waste tank' : shortage ? 'Low power'
+      : site.removal ? (site.removal.mode==='move'?'Relocating':'Dismantling')
+      : building ? 'Building · '+Math.floor(site.work/def.work*100)+'%' : off ? 'Switched off'
+      : active ? 'Active' : tasks.length ? 'Queued' : 'Built';
+    const detail=blocked?.detail || waste.join(' · ') || (shortage?'Receiving '+Math.round(node.power*100)+'% of demand':'')
+      || site.removal?.status || active?.detail || tasks[0]?.detail || crops.join(', ') || residents.join(', ');
+    const shelves=room ? pair(used(site),room.capacity,'spaces') : '';
+    const water=node ? pair(node.water[0],node.capacity[0],'L') : '';
+    const charge=node ? pair(node.charge,node.battery,'kWh') : '';
+    const supply=node?.generation ? formatPower(node.generation) : '';
+    const load=node?.demand ? formatPower(node.demand) : '';
+    const allWater=node ? ['Clean','Irrigation','Greywater','Sewage'].flatMap((title,i)=>
+      node.capacity[i]?[title+' '+pair(node.water[i],node.capacity[i],'L')]:[]) : [];
+    const indicators=[shelves,water,charge,supply && supply+' generated',load && load+' requested'].filter(Boolean);
+    const search = normalizeSearch([name,category,status,detail, ...stock,...crops,...residents,def.kind, ...allWater,
+      shelves && 'storage',water && 'water',charge && 'battery',supply && 'power'].filter(Boolean).join(' '));
+    rows.push({id:site.id,asset:def.asset,name,category,distance,search,status,detail,attention,off,building,
+      indicators,stock,residents,allWater,charge,shelves,supply,load,working:tasks.length>0});
+  }
+  return rows;
+}
+
+export function villageReport(s) {
+  const sandbox=s.mode==='sandbox', rows=buildingRows(s);
+  const battery=batteryReserve(s),water=waterReserve(s);
+  const forecast=sandbox?null:pantryForecast(s);
+  const needs=basicNeeds(s);
+  const power=needs.find(n=>n.id==='power'),sanitation=needs.find(n=>n.id==='sanitation');
+  const stock=storedMaterials(s),capacity=storageCapacity(s);
+  const issues=[];
+  const add=(urgent,title,detail,action,screen,options)=>issues.push({urgent,title,detail,action,screen,options});
+  if(water.empty || water.thirsty.length || water.low) {
+    const title=water.empty?'No drinking water':water.thirsty.length?'Residents need water':'Low drinking reserve';
+    const thirsty=water.thirsty.map(r=>r.name).join(', ');
+    const detail=(thirsty?'Thirsty · '+thirsty+'. ':'')+(water.low?'Refill a tank or arrange a river pickup.':'Check that residents can reach a stocked tank.');
+    add(water.empty||!!water.thirsty.length,title,detail,'Review water','water',{filter:water.low?'attention':'all'});
+  }
+  if(forecast?.shortfall) {
+    add(!forecast.portions,'Food reserve short by '+forecast.shortfall+' portions',
+      forecast.served+' of '+forecast.target+' portions covered after spoilage. Cook a batch or order food.','Open Food','food');
+  }
+  if(power.status==='alert') add(true,'Power shortage',power.detail+'. Check supply and connections.','Check power','power',{filter:'attention'});
+  const tank=Object.values(s.infrastructure.nodes).find(n=>wasteWarnings(n).length);
+  if(tank || sanitation.status==='alert') add(true, tank?'Waste tank needs service':'Sanitation blocked',
+    tank?wasteWarnings(tank).join(' · '):sanitation.detail,'Review sanitation','water',{siteId:tank?.id,filter:'attention'});
+  if(!sandbox && stock>=capacity) add(true,'Stores are full','Free up space for deliveries and harvests.','Review stock','resources');
+  const stalled=rows.filter(r=>r.attention);
+  if(stalled.length) add(false,stalled.length+' building'+(stalled.length===1?' needs':'s need')+' attention',
+    stalled[0].name+' · '+(stalled[0].detail || stalled[0].status),'Show buildings','directory',{filter:'attention'});
+  if(!sandbox && spendableMoney(s)<=(s.expansionReserve??0)) add(false,'Little cash for new plans',
+    'Review reserved funds and town shifts before ordering materials.','See finances','finances');
+  issues.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
+  const readings=[
+    {name:'Drinking water',value:number(water.litres)+' L',text:sandbox?'Hydration maintained':water.hours==null?'No local demand':(water.hours>=48?number(water.hours/24)+' days':number(water.hours)+' h')+' at current use',key:'water',unit:'L',screen:'water'},
+    {name:'Ready food',value:sandbox?'Unlimited':number(forecast.portions)+' portions',text:sandbox?'Sandbox':forecast.served+' / '+forecast.target+' over '+number(s.foodReserveDays??1.5)+' days',key:'meals',unit:'portions',screen:'food'},
+    {name:'Usable charge',value:number(battery.available)+' kWh',text:battery.disconnected?number(battery.disconnected)+' kWh disconnected':power.summary,key:'power',unit:'kWh',screen:'power'},
+    {name:'Savings',value:sandbox?'Unlimited':brl(s.money),text:sandbox?'Sandbox':brl(spendableMoney(s))+' available',key:'money',unit:'',screen:'finances'}
+  ];
+  return {issues,readings,sandbox,stock,capacity,built:rows.filter(r=>!r.building).length,
+    building:rows.filter(r=>r.building).length,sanitation,stalled:stalled.length};
+}

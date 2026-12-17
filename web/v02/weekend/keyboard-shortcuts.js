@@ -58,6 +58,8 @@ export const BINDINGS = [
   {id: 'search', group: 'Village', label: '/', text: 'Search buildings or focus the current Almanac search', key: ['/'], shift: 'any', modal: 'management',
     hint: '#build-search, #resource-search'},
 
+  {id: 'overview', group: 'Almanac', label: 'H', text: 'Village overview', key: ['h'], screen: 'overview', modal: 'management', hint: '[data-manage="overview"]'},
+  {id: 'directory', group: 'Almanac', label: 'Z', text: 'Building directory', key: ['z'], screen: 'directory', modal: 'management', hint: '[data-manage="directory"], #open-directory'},
   {id: 'finances', group: 'Almanac', label: 'M', text: 'Finances', key: ['m'], screen: 'finances', modal: 'management', hint: '[data-manage="finances"], [data-panel="finances"]'},
   {id: 'neighbours', group: 'Almanac', label: 'O', text: 'Neighbours: mutirões, courses and festas', key: ['o'], screen: 'neighbours', modal: 'management', hint: '[data-manage="neighbours"]'},
   {id: 'items', group: 'Almanac', label: 'K', text: 'Items & equipment', key: ['k'], screen: 'items', modal: 'management', hint: '[data-manage="items"]'},
