@@ -38,6 +38,12 @@ export function trodden(s, x, z) {
   return Math.max(squares[at] || 0, squares[at + 1] || 0, squares[at + FOOTFALL_GRID] || 0, squares[at + FOOTFALL_GRID + 1] || 0) >= TRODDEN;
 }
 
+// The squares that count as tracks at the moment, in the shape of s.footfall.
+export function tracksNow(s) {
+  const worn = Object.entries(s.footfall?.squares || {}).filter(([, strides]) => strides >= TRODDEN);
+  return {squares: Object.fromEntries(worn)};
+}
+
 export const footfallBefore = s => s.people.map(r => r.canoe ? null : [r.x, r.z]);
 // Adds the ground each resident covered since `before`, and lets a day's
 // regrowth happen when the date changes.
