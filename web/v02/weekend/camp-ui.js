@@ -10,11 +10,13 @@ import {
   skipArrival,
 } from "./simulation.js";
 import {arrangeGear,pitchGear,packGear,gearError} from './simulation.js';
-import {campLoads,pitched,gearRect} from './portable-camp.js';
+import {campLoads,pitched,gearRect,gearBusy,servicing} from './portable-camp.js';
 import { CAMP_LOADS, campFacing, campPoint, campRect } from "./camp.js";
 import { carDoor } from "./town-trip.js";
 import {
   createTent,
+  latrineCurtain,
+  tentScreen,
   createCampGear,
   createCampBundle,
   createCampMarker,
@@ -28,6 +30,11 @@ function individualModel(item){
   const model=item.beds?createTent(item.id==='tent-a'?0:1):createCampGear(item.id);
   const center=new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
   model.position.set(-center.x,0,-center.z-(item.beds?3:2));
+  if(item.beds)group.userData.screenAnchor=[0,model.userData.screenHeight,model.position.z+1.224];
+  if(item.id==='latrine'){
+    // The front step projects beyond the roof. Keep the stall centred on its cell.
+    model.position.set(0,0,-2);
+  }
   group.add(model);
   return group;
 }
@@ -58,7 +65,7 @@ export function installCampUI({
   let drawn = "",
     drawnSite = "";
   const rising = [];
-  function syncCamp(now) {
+  function syncCamp(now,lag) {
     const s = state(),
       c = s.camp ? campLocation(s) : null;
     const present = s.gear?s.gear.flatMap((g,i)=>pitched(s,g)&&!s.people.some(p=>g.dismantle&&p.unpack?.load===i&&p.unpack.phase==="carry")?[i]:[]):c
@@ -78,6 +85,18 @@ export function installCampUI({
         if (kept.has(id)) continue;
         const item = finish(s.gear?individualModel(s.gear[id]):campItem(id));
         if(s.gear){
+          if(s.gear[id].beds){
+            const screen=finish(tentScreen(s.gear[id].id==='tent-b'));
+            screen.position.fromArray(item.userData.screenAnchor);
+            item.add(screen);
+            item.screen=screen;
+          }
+          if(s.gear[id].id==='latrine'){
+            const curtain=finish(latrineCurtain());
+            curtain.position.set(-.63,0,-1.34);
+            item.add(curtain);
+            item.curtain=curtain;
+          }
           const point=s.gear[id].site;
           item.position.copy(world(point.x,point.z)).sub(world(c.x,c.z)).applyAxisAngle(new THREE.Vector3(0,1,0),-campFacing(c));
           item.rotation.y=campFacing(point)-campFacing(c);
@@ -101,6 +120,25 @@ export function installCampUI({
       const t = Math.min(1, (now - rising[i].from) / 1400);
       rising[i].item.scale.y = 0.05 + 0.95 * t * t * (3 - 2 * t);
       if (t >= 1) rising.splice(i, 1);
+    }
+    for(const item of campGroup.children)if(item.screen){
+      // Anyone crossing the threshold takes precedence over sleeping tentmates.
+      let occupied=false, closed=1;
+      for(const r of s.people)if(r.restTent===item.userData.load&&r.tentPhase){
+        occupied=true;
+        if(r.tentPhase==='inside')continue;
+        const elapsed=s.time-lag-r.tentAt;
+        const inward=r.tentPhase==='enter'?elapsed:1.5-elapsed;
+        closed=Math.min(closed,THREE.MathUtils.smoothstep(inward,.88,1.46));
+      }
+      item.screen.visible=occupied&&closed>0;
+      item.screen.scale.y=closed;
+    }
+    for(const item of campGroup.children)if(item.curtain){
+      const visit=s.people.find(p=>p.needTask?.latrine===item.userData.load)?.needTask;
+      const elapsed=(visit?.elapsed||0)-lag;
+      const closed=visit?THREE.MathUtils.smoothstep(Math.min(elapsed,visit.duration-elapsed),.65,1):0;
+      item.curtain.scale.x=.23+.77*closed;
     }
     if(s.gear&&s.unpack)for(const r of s.people){
       const job=r.unpack;
@@ -253,7 +291,15 @@ export function installCampUI({
     tray.hidden=!s.gear||arriving()||placing()||(!tray.open&&!s.gear.some(g=>!g.site&&!g.packed));
     if(tray.hidden)return;
     if(!tray.open&&!editing&&gearSignature)return;
-    const labels=s.gear.map(g=>g.name+' · '+(g.packed?'stored':g.destination?'moving':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?'ready':'marked'));
+    function readyLabel(g,i){
+      if(g.beds)return s.people.filter(p=>p.tentPhase&&p.restTent===i).length+'/'+g.beds+' beds in use';
+      if(g.id!=='latrine')return 'ready';
+      if(servicing(s,i))return 'being serviced';
+      if(gearBusy(s,i))return 'in use';
+      const tank=s.infrastructure.nodes[0];
+      return tank.capacity[3]-tank.water[3]<.5?'tank full':'available';
+    }
+    const labels=s.gear.map((g,i)=>g.name+(g.beds&&!pitched(s,g)?' · '+g.beds+' beds':'')+' · '+(g.packed?'stored':g.destination?'moving':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?readyLabel(g,i):'marked'));
     const signature=labels.join('|');
     if(signature!==gearSignature){
       const old=selector.selectedIndex;
@@ -267,7 +313,8 @@ export function installCampUI({
     pitch.disabled=!!g.site&&(!pitched(s,g)||!!g.dismantle);
     pitch.textContent=editing?'Cancel':g.site?'Move':'Place';
     auto.disabled=!s.gear.some(g=>!g.site&&!g.packed);
-    pack.disabled=!pitched(s,g)||!!g.dismantle;
+    pack.disabled=!pitched(s,g)||!!g.dismantle||gearBusy(s,selector.selectedIndex);
+    if(!editing&&gearBusy(s,selector.selectedIndex))pitch.disabled=true;
     tray.querySelector('small').textContent=editing?'Click dry ground to place · R to turn':'Pack unused gear to store it for another site.';
   }
   tray.hidden=true;
@@ -485,10 +532,10 @@ export function installCampUI({
     },
     cancelMove:()=>{if(moving)stopMoving();},
     // Once per rendered frame. Returns true while something is still animating.
-    update(now) {
+    update(now,lag=0) {
       const s = state();
       controlsForGear();
-      const busy = syncCamp(now);
+      const busy = syncCamp(now,lag);
       syncLoads();
       skip.hidden = !s.arrivalAnimating;
       const canMove = !s.arrivalAnimating && !placing() && canRepitchCamp(s);

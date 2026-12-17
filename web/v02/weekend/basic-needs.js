@@ -1,3 +1,4 @@
+import {openLatrine} from './portable-camp.js';
 import {hydrationDemand} from './hydration.js';
 import {foodReserve} from './food-storage.js';
 import {wasteWarnings} from './session-ui.js';
@@ -88,11 +89,14 @@ export function basicNeeds(s) {
  const washing=enabled.some(n=>['home','wash-station','eco_toilet','camp'].includes(n.kind)&&n.water[0]>=1&&n.capacity[2]-n.water[2]>=.8);
  const waiting=residents.filter(waitingForSanitation);
  const camp=sys.nodes?.[0];
+ const stalls=s.gear?.filter(g=>openLatrine(s,g)).length;
+ const missing=!usable.length&&stalls===0;
  const needsService=camp?.capacity[3]>0 && camp.capacity[3]-camp.water[3]<1.5;
- const sanitaryStatus=waiting.length||(!usable.length&&needsService)?'alert':!usable.length||warnings.length||!washing||needsService?'watch':'good';
- const sanitarySummary=waiting.length?'Residents waiting':needsService?'Service latrine':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
+ const sanitaryStatus=missing||waiting.length||(!usable.length&&needsService)?'alert':!usable.length||warnings.length||!washing||needsService?'watch':'good';
+ const sanitarySummary=missing?'No toilet available':waiting.length?'Residents waiting':needsService?'Service latrine':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
  const details=[
   usable.length?`${usable.length} of ${toilets.length} toilet sites with space`:'',
+  missing?'Pitch a screened latrine or provide a working toilet':stalls?stalls+' screened '+(stalls===1?'latrine':'latrines')+' ready':'',
   camp?.capacity[3]?`Temporary camp latrine · ${camp.water[3].toFixed(1)} / ${camp.capacity[3]} L used`:'',
   needsService?'Service the waste tanks at camp':'',
   washing?'Washing stocked':'No stocked washing facility',

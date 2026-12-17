@@ -166,7 +166,8 @@ export function chooseNeed(s,r,i,api) {
    if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:true,label:kind==='bowels'?'Using the toilet':'Taking a pee break',animation:kind==='bowels'?'toilet':'pee',waste});return;}
    // The fallback has its own private spot, but shares the camp's sealed waste tank.
    const camp=s.infrastructure.nodes[0];
-   if(!camp?.enabled || camp.capacity[3]-camp.water[3]<waste)continue;
+   const reserved=s.people.reduce((sum,p)=>sum+(p.needTask?.latrine!=null?p.needTask.waste:0),0);
+   if(!camp?.enabled || camp.capacity[3]-camp.water[3]-reserved<waste)continue;
    if(s.gear){
     const latrine=api.latrine(r);
     if(!latrine)continue;

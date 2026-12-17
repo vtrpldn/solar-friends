@@ -718,8 +718,8 @@ const campGroup = new THREE.Group();
 scene.add(campGroup);
 // Tents, gear, the site preview and the arrival skip live in camp-ui.js.
 let campUI;
-function drawCamp() {
-  if (campUI.update(performance.now())) requestSceneRender();
+function drawCamp(lag) {
+  if (campUI.update(performance.now(),lag)) requestSceneRender();
 }
 const border = new THREE.LineLoop(
   new THREE.BufferGeometry().setFromPoints(
@@ -2974,6 +2974,8 @@ function renderResidents() {
               : downtimeLabel(r) ||
                 actionText[r.action] ||
                 "Settling in";
+    if(s.gear&&r.action==='rest'&&!r.restSite&&!r.tentPhase&&!r.walk.length)status.textContent='Resting outside · no free tent bed';
+    if(r.tentPhase==='inside'&&r.restTent!=null)status.textContent='Resting in '+s.gear[r.restTent].name.toLowerCase();
     if(r.job && r.cargo && r.haulLoads) status.textContent = `Carrying ${r.haulLoads} load${r.haulLoads===1?'':'s'} to ${r.haulStage==='storage'?'nearby storage':PROJECTS[s.projects.find(p=>p.id===r.job)?.key]?.name || 'the building site'}`;
     if(r.stockRun&&!r.needTask){
       const job=r.stockRun,site=s.projects.find(p=>p.id===(job.picked?job.to:job.from));
@@ -3764,7 +3766,7 @@ function frame(now) {
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
   if(followingFauna)trackAnimal();
   const arrivalTime=visual.arrivalElapsed;
-  drawCamp();
+  drawCamp(Math.max(0,s.time-visual.time));
   // Most frames interpolate between two simulation ticks. Pointer and
   // keyboard edits also request a sync, including when the game is paused.
   if(renderOwed || lastBuildingState!==s || lastBuildingTime!==s.time)syncBuildings();
@@ -3902,6 +3904,14 @@ function animateResidents(seconds, visual, arrivalTime) {
       r.tentPhase !== "inside" &&
       !(visit?.private && visitTime>1 && visitTime<visit.duration-1);
     if(!g.visible)continue;
+    if(visit?.latrine!=null&&!r.walk.length){
+      const facing=campFacing(visit.target);
+      const leaving=visitTime>visit.duration/2;
+      const inward=THREE.MathUtils.smoothstep(Math.min(visitTime,visit.duration-visitTime),0,1);
+      g.position.copy(world(visit.target.x-Math.sin(facing)*inward,visit.target.z-Math.cos(facing)*inward));
+      moveResident(g,'walk',facing+(leaving?0:Math.PI),seconds,clock,clock,fromX,fromZ,initial);
+      continue;
+    }
     if (r.tentPhase) {
       const door=restingDoor(s,i);
       const t=THREE.MathUtils.smoothstep(visual.time-r.tentAt,0,1.5);
@@ -3983,6 +3993,8 @@ function animateResidents(seconds, visual, arrivalTime) {
         desiredYaw=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
       }
     }
+    const stall=batch?.water?.service&&s.gear?.[batch.latrine];
+    if(stall?.site&&!r.walk.length)desiredYaw=campFacing(stall.site)+Math.PI;
     const serviceId =
       r.action === "wash"
         ? r.washSite
@@ -4025,6 +4037,7 @@ function animateResidents(seconds, visual, arrivalTime) {
     const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];
     const motion=trip?.barrow ? (r.walk.length?'carry-walk':'carry')
+      : s.gear&&r.action==='rest'&&!r.restSite&&!r.walk.length?'ground-relax'
       : residentAction(r,upkeep,batch,production,downtime,seated);
     const time=motion==='water' && batch ? Math.max(0,batch.work-lag)
       : gestureTime(r,motion,visual.time,lag,i);

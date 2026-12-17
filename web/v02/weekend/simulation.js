@@ -99,7 +99,7 @@ import {
 import { expandMaterials, expandProjects, PROCESSES } from "./catalog-rules.js";
 import { accessRoadAt, PARKING_SITE } from "./road-layout.js";
 import { ARRIVAL_DURATION, ARRIVAL_SPOTS } from "./arrival.js";
-import {campKit,campLoads,gearCells,gearRect,pitched,tentAt,serviceAt,validKit} from './portable-camp.js';
+import {campKit,campLoads,gearCells,gearRect,pitched,tentAt,openLatrine,gearBusy,serviceAt,validKit} from './portable-camp.js';
 import { campPoint, campRect, campCells, campSiteCells, campDoor, campApproach, campDropSpot, campEdges } from "./camp.js";
 import { riverBankAt, riverAccess, riverCenter, riverWidth } from "./river-layout.js";
 // A self-contained v2 prototype. Time is measured in active simulation seconds.
@@ -1399,7 +1399,18 @@ function waterOperation(s, r, dt, op, node, sys) {
     const w = op.water,
       index = liquidIndex(w.kind);
     if(w.service) {
-      const dest=utilitySpot(s,node,r);r.action='produce';op.status='Servicing sealed waste tanks';
+      let dest;
+      r.action='produce';
+      op.status='Servicing sealed waste tanks';
+      if(node.id===0&&s.gear?.some(g=>openLatrine(s,g))){
+        // The screened stalls share a tank. Keep one free for the collector.
+        const current=s.gear[op.latrine];
+        const stall=current&&openLatrine(s,current)&&!s.people.some(p=>p.needTask?.latrine===op.latrine)
+          ? current : freeLatrine(s,r);
+        if(!stall){op.status='Waiting for a free camp latrine';return true;}
+        op.latrine=s.gear.indexOf(stall);
+        dest=stall.site;
+      }else dest=utilitySpot(s,node,r);
       if(!dest || !go(s,r,dest))return true;
       op.work+=dt*useEquipment(s,r,'cleaning-kit',`op:${op.id}`,dt);r.energy=Math.max(0,r.energy-dt*.06);
       if(op.work>=45){const amount=node.water[2]+node.water[3];node.water[2]=0;node.water[3]=0;sys.account.wasteRemoved=(sys.account.wasteRemoved||0)+amount;op.done=true;r.operation=null;say(s,`${r.name} serviced the sealed waste tanks for off-site treatment.`);}
@@ -1773,7 +1784,7 @@ export function pitchGear(s,index,site){
   if(s.arrivalAnimating||!['playing','arrival'].includes(s.stage)||gearError(s,index,site))return false;
   const item=s.gear[index],{x,z,w,d}=gearRect(item,site);
   if(item.site){
-    if(s.people.some(r=>r.needTask?.latrine===index||item.beds&&r.tentPhase&&!r.restSite)){
+    if(gearBusy(s,index)){
       say(s,'Wait until the camp facility is empty.');return false;
     }
     s.unpack??={delivered:s.gear.map((_,i)=>i),pad:null};
@@ -1818,11 +1829,10 @@ export function arrangeGear(s,anchor=campLocation(s)||s.stock){
 export function packGear(s,index){
   const item=s.gear?.[index];
   if(!pitched(s,item)||item.dismantle)return 'Wait until this item is set up.';
-  if(s.people.some(p=>p.needTask?.latrine===index))return 'Wait until the latrine is free.';
+  if(gearBusy(s,index))return item.beds?'Wait until this tent is empty.':'Wait until the latrine is free.';
   if(item.beds){
     const beds=s.gear.reduce((n,g)=>n+(g!==item&&!g.dismantle&&pitched(s,g)?g.beds||0:0),0);
     if(beds<s.people.filter(r=>r.home==null).length)return 'Assign more residents to homes before packing this tent.';
-    if(s.people.some(p=>p.tentPhase&&!p.restSite))return 'Wait until everyone is out of the tents.';
   }
   if(['water','latrine'].includes(item.id)&&!s.gear.some(g=>g!==item&&g.id===item.id&&!g.dismantle&&pitched(s,g))&&
     !nodeIndex(s.infrastructure).live.some(n=>n.id>0&&n.enabled&&(item.id==='water'?n.water[0]>=.5:['home','eco_toilet'].includes(n.kind))))
@@ -3252,6 +3262,11 @@ function unpackStep(s, r, dt) {
   }
   return true;
 }
+function freeLatrine(s,r){
+  return s.gear.filter((g,i)=>openLatrine(s,g)&&!gearBusy(s,i))
+    .sort((a,b)=>Math.hypot(a.site.x-r.x,a.site.z-r.z)-Math.hypot(b.site.x-r.x,b.site.z-r.z))
+    .find(g=>route(s,r,g.site,true));
+}
 const restingPlaces = new WeakMap(),campRestEntrances=new WeakMap();
 export function tentDoor(s, i) {
   if(s.gear)return tentAt(s,i)||campLocation(s);
@@ -3260,6 +3275,7 @@ export function tentDoor(s, i) {
 export function restingDoor(s, i) {
   const r = s.people[i];
   const p = projectById(s,PROJECTS,r.restSite);
+  if (!p&&s.gear) return tentDoor(s,i);
   if (!p) return campRestEntrances.get(r)||tentDoor(s,i);
   return buildingFront(p);
 }
@@ -3422,7 +3438,8 @@ function chooseRestingPlace(s, r, i) {
     if (route(s, r, restingDoor(s, i))) return;
   }
   r.restSite = null;
-    const front=tentDoor(s,i);if(route(s,r,front)){campRestEntrances.set(r,front);return;}
+  if(s.gear)return;
+  const front=tentDoor(s,i);if(route(s,r,front)){campRestEntrances.set(r,front);return;}
     // Older layouts could block the camp doors. Try another edge of the same
     // tents, rather than leaving exhausted residents stuck in a walking loop.
     const c=campLocation(s),edges=campEdges(c);
@@ -4086,10 +4103,7 @@ function residentsStep(s, ctx) {
     go: (r,point)=>go(s,r,point),
     serviceSpot: (node,r)=>utilitySpot(s,node,r),
     camp: ()=>campLocation(s)||s.stock,
-    latrine:r=>s.gear.filter(g=>g.id==='latrine'&&pitched(s,g)&&!g.dismantle&&
-      !s.people.some(p=>p.needTask?.latrine===s.gear.indexOf(g)))
-      .sort((a,b)=>Math.hypot(a.site.x-r.x,a.site.z-r.z)-Math.hypot(b.site.x-r.x,b.site.z-r.z))
-      .find(g=>route(s,r,g.site,true)),
+    latrine:r=>freeLatrine(s,r),
     pantry: r=>mealShelf(s,r),
     mealDoor:buildingFront,
     mealOpen:p=>!p.removal&&p.work>=PROJECTS[p.key].work&&s.infrastructure.nodes[p.id]?.enabled!==false,
@@ -4181,7 +4195,8 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       // to service it instead of waking them on every tick.
       const toiletUrgent=Math.min(r.needs.bladder,r.needs.bowels)<10 &&
         nodeIndex(s.infrastructure).live.some(n=>n.enabled&&['camp','home','eco_toilet'].includes(n.kind)&&
-          n.capacity[3]-n.water[3]>=(r.needs.bladder<10?.5:1.5));
+          n.capacity[3]-n.water[3]>=(r.needs.bladder<10?.5:1.5)&&
+          (n.kind!=='camp'||!s.gear||!(r.sleepUntil||r.tentPhase==='inside')||freeLatrine(s,r)));
       const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && foodPortions(s)>=1);
       if((r.sleepUntil || r.tentPhase==='inside') && urgent) {
         if(r.sleepUntil)r.resumeSleepUntil=r.sleepUntil;
@@ -4209,6 +4224,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         }
         if (r.tentPhase === "exit" && s.time - r.tentAt >= 1.5) {
           r.tentPhase = null;
+          delete r.restTent;
           r.restSite = null;
           r.action = "idle";
         }
@@ -4326,7 +4342,17 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         r.workSpot = null;
         r.cargo = false;
         chooseRestingPlace(s, r, i);
-        if (go(s, r, restingDoor(s, i))) {
+        const portable=s.gear&&!r.restSite;
+        const door=portable?tentAt(s,i):restingDoor(s,i);
+        if(!door){
+          // An incomplete camp has no invisible extra beds. Rest in place.
+          r.walk=[];r.target=null;
+          r.energy=Math.min(100,r.energy+dt*.1);
+          if(s.time>=r.sleepUntil)r.sleepUntil=null;
+          continue;
+        }
+        if (go(s,r,door)) {
+          if(portable)r.restTent=s.gear.findIndex(g=>g.site===door);
           r.tentPhase = "enter";
           r.tentAt = s.time;
           r.walk = [];
@@ -4908,6 +4934,12 @@ function restoreState(text, fail) {
           !s.camp)
       )
         return fail('resident tent phase');
+      if(r.restTent!=null){
+        const tent=s.gear?.[r.restTent];
+        if(!Number.isInteger(r.restTent)||!r.tentPhase||r.restSite!=null||!tent?.beds||tent.dismantle||
+          !pitched(s,tent)||s.people.filter(p=>p.restTent===r.restTent).length>tent.beds)
+          return fail('resident sleeping tent');
+      }
       if (
         r.restSite != null &&
         !s.projects.some(
