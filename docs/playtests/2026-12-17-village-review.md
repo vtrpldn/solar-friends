@@ -1,6 +1,6 @@
 # Solar Friends systems review · 17 December 2026
 
-Reviewed revision `460c8ffd` in a separate worktree. These are headless Story simulation probes using `scripts/fixtures.mjs` and source inspection. No browser playthrough or balance study was performed. The three passes cover 26 findings. Items 6–8 are design opportunities.
+Reviewed revision `460c8ffd` in a separate worktree. These are headless Story simulation probes using `scripts/fixtures.mjs` and source inspection. No browser playthrough or balance study was performed. The four passes cover 33 findings. Items 6–8 are design opportunities.
 
 ## 1. Automatic sales can resell a part bought for an open order
 
@@ -155,3 +155,51 @@ Both limits were respected individually. Before a purchase, distinguish a daily 
 **Medium · trade.** Queue surplus from one unit of corn with emergency shopping off. Send the first resident to a day shift and advance 200 seconds. The sale completed for R$2. Repeat after applying both routing button changes, first Allow dedicated trip and then Wait for shared trip. The resident left, the sale stayed queued and no income arrived. Both runs displayed the same routing state. The probe applied the button handler's state changes directly.
 
 [Routing controls](../../web/v02/weekend/economy-controls.js) set manualDispatch in both directions. [Commuter packing](../../web/v02/weekend/physical-trade.js) rejects every manually flagged order. Keep the player's routing preference separate from eligibility for a commuter's basket. Verify that a shared-only order never starts a dedicated trip.
+
+## Fourth pass · seven additional findings
+
+The first three cases use seed 0 with a completed bridge at (9,19) and a narrow lane house at (4,39). Both placements pass the placement checks in that order. The house becomes unreachable from the village stock point when the bridge disappears.
+
+### 27. Residents can demolish their only route home
+
+**High · navigation.** Welcome Joana into the house and advance in 0.1-second steps until she and Iara start their welcome break at 87.5 seconds. Request bridge demolition. After 500 more seconds the bridge was gone. Cauã was at (5.5,44) with no route back to stock. He was still cut off 1,500 seconds later. No resident positions were set manually.
+
+[Removal checks](../../web/v02/weekend/building-lifecycle.js) allow the work without checking connectivity. Preview the lost routes before accepting removal. Recheck before the last section comes out, since workers and residents may have crossed during dismantling. Give anyone on the isolated side a chance to return.
+
+### 28. Camp diners can eat from a pantry across a disconnected river
+
+**High · food logistics.** In a fresh copy of the setup, zero stock including wood, disable emergency shopping and put four meals on the house shelf using deliverToStore. Demolish the bridge and advance 250 seconds. Confirm that the route to the house is gone and all four meals remain there. Set Iara's hunger to 1. At 273.4 seconds she finished eating at (33,−13), hunger reached 90 and the distant pantry held three meals.
+
+When [meal selection](../../web/v02/weekend/resident-needs.js) finds no reachable shelf, it can send someone to camp. [Meal consumption](../../web/v02/weekend/food-storage.js) with no shelf specified draws from the whole village. Restrict the fallback to accessible supplies and tell players where unreachable reserves are stored.
+
+### 29. The same isolated bed is valid for a resident and invalid for an applicant
+
+**Medium · housing.** Repeat case 27. After demolition, Joana still had her address and one bed remained. The next applicant had no eligible homes. In another run at the same point, assignHome accepted Iara for the remaining bed.
+
+The [community overview](../../web/v02/weekend/community-overview.js) counts vacancies in enabled homes. [Invitation and assignment](../../web/v02/weekend/simulation.js) apply different route checks. Show accessible vacancies separately and flag existing assignments when access disappears. Check the resident's route before confirming a move.
+
+### 30. Five people can carry plates for one serving
+
+**Medium · shared meals.** Seed 42, no stock except one meal, emergency shopping off. Prepare camp and auto-arrange gear. Once setup finishes, set the clock to noon and all five hunger meters to 12. Within 17.1 seconds all five lunch tasks were marked plated while the meal was still in stock. Nina ate. The other four received “No serving left here” and after 90 seconds all four had hunger below 8.
+
+[Meal tasks](../../web/v02/weekend/resident-needs.js) set the plate flag at pickup and debit food after eating. [The renderer](../../web/v02/weekend/game.js) uses that flag to show a plate. Reserve a real portion when collecting it. Keep that portion with the diner through seating, interruptions and saves. Check that unserved residents can immediately seek alternatives.
+
+### 31. Rehousing goats resets their health
+
+**Medium · husbandry.** Seed 0, 45 meals, no other stock, no emergency shopping. Add a goat pasture at (40,39) and an empty one at (35,39). Set the first herd to 10% health, demolish its pasture and advance 400 seconds. Two goats entered stock. Queue milk at the empty pen. One second later the same pair had 99.995% health with zero feed and water.
+
+[Demolition](../../web/v02/weekend/building-lifecycle.js) preserves a count of animals. [Health and care](../../web/v02/weekend/animal-care.js) belong to the pen. Carry the herd's condition through relocation and give animals waiting for a pen a temporary care arrangement.
+
+### 32. Serving four course lunches pays exactly as much as serving none
+
+**Medium · event accounting.** Isolate the community scheduler on seed 0 with Iara teaching at an outdoor classroom on day 5. Advance hourly from 09:00 through 16:00, crediting her attendance for all six teaching hours. Six participants came. With zero meals the course earned R$570. With four, it consumed all four, earned R$570 and reported “no lunch to offer”. With twenty, it consumed six and earned R$720.
+
+[Course settlement](../../web/v02/weekend/village-life.js) applies one price to everyone despite tracking individual portions. At the [advertised rates](../../web/v02/weekend/village-life-ui.js), four lunches and two base fees would earn R$670. Alternatively, let players choose to skip lunch if they cannot cover everyone. Report the actual number served.
+
+### 33. A fishing crew can head out too late to set the net
+
+**Medium · scheduling.** Seed 17, ocean reach 32, pier at x=16 on the generated pier row. Queue a high-tide net at simulation time 1,002 seconds with 43 game minutes left in the window. Iara boarded about 88 seconds later. The tide closed during rowing. She cast after closing, immediately hauled the net back and stepped ashore about 133 seconds after the order. The operation still had zero work.
+
+[Dispatch](../../web/v02/weekend/simulation.js) checks the current tide. [The voyage](../../web/v02/weekend/canoe.js) checks again once fishing starts. Compare remaining time with boarding, rowing and casting before launch. Wait ashore if no work is possible. Keep the existing ability to carry partial progress into the next tide.
+
+As a control, saves sampled at every stage transition of a separate line-fishing trip on the same coastal setup loaded successfully. These checks exercise simulation state and source code. They do not assess the rendered animations.
