@@ -49,7 +49,7 @@ import {returnPickup,pickupFare,foodPurchaseLimit,reserveExport,pendingExports,l
 import {recordEvent} from './event-history.js';
 import {footfallBefore,recordFootfall,repairFootfall,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
-import { accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
+import { standsOnRoad, accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
 import { craftingBlocker, craftStage, practiceCraft, validCraftSkills } from './crafting.js';
 import { equipmentState, equipmentSummary, protectedEquipment, releaseEquipment, useEquipment, productionEquipment, repairEquipment, validEquipment } from './equipment.js';
 import { migrateItemProjects } from "./items.js";
@@ -1785,6 +1785,10 @@ export function chooseCamp(s, id, { unpack = false, moved = false } = {}) {
 export function finished(s, key) {
   return s.projects.some((p) => p.key === key && p.work >= PROJECTS[key].work);
 }
+export function usesPaving(s,key,x,z,[w,d]) {
+  return standsOnRoad(key) && s.projects.some(p=>p.key==='road' && p.work>=PROJECTS.road.work &&
+    p.x>=x && p.x<x+w && p.z>=z && p.z<z+d);
+}
 export function placementError(s, key, x, z, ignore = null, rotation = 0, details = null) {
   if(ignore===null && s.projects.length>=128*128)return 'This village has reached the project limit.';
   const def = PROJECTS[key];
@@ -1819,7 +1823,7 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
     return "The car shelter is built over the parking clearing, where the cars stand.";
   if (
     !["road", "bridge", "field", "fishing-pier"].includes(key) &&
-    !foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads)
+    !usesPaving(s,key,x,z,[w,d]) && !foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads)
   )
     return "Leave a little space between foundations at different heights.";
   for (let dx = 0; dx < w; dx++)
@@ -1870,6 +1874,9 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
     s.projects.some(
       (p) =>
         !p.felled && p.id !== ignore &&
+        // Finished paths are ground. Keep active worksites and duplicate
+        // paving blocked, and still check every object on top of the road.
+        !(p.key === "road" && key !== "road" && !p.removal && p.work >= PROJECTS.road.work) &&
         x < p.x + footprint(p)[0] &&
         x + w > p.x &&
         z < p.z + footprint(p)[1] &&
@@ -1968,6 +1975,7 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
 function gradeFoundation(s, key, x, z, rotation = 0) {
   if (["road", "bridge", "field", "fishing-pier"].includes(key)) return;
   const [w, d] = footprint({ key, rotation });
+  if (usesPaving(s,key,x,z,[w,d])) return;
   const pad = foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads);
   s.terrainPads ??= [];
   if (

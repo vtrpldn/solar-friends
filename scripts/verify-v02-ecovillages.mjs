@@ -10,7 +10,7 @@ import {FLOWERING_TREES} from '../web/v02/library/tree-species.js';
 import {foodPortions} from '../web/v02/weekend/food-storage.js';
 
 const days=Number(process.argv.find(a=>a.startsWith('--days='))?.split('=')[1]||0);
-assert.equal(new Set(ECOVILLAGES.map(v=>v.id)).size,5);
+assert.deepEqual(ECOVILLAGES.map(v=>v.id),['paraty']);
 for(const v of ECOVILLAGES){
   if(process.env.ECOVILLAGE && v.id!==process.env.ECOVILLAGE)continue;
   for(const mode of ['sandbox','story']){
@@ -21,10 +21,11 @@ for(const v of ECOVILLAGES){
     assert.ok(s.people.every(r=>r.home));
     assert.equal(s.infrastructure.grid.enabled,false);
     const flowering=s.projects.filter(p=>FLOWERING_TREES[PROJECTS[p.key].asset]);
-    assert.equal(flowering.length,2,v.name+' has two flowering landmarks');
-    const [a,b]=flowering;
-    assert(Math.hypot(a.x-b.x,a.z-b.z)>=12,v.name+' spreads them over separate walks');
-    assert(flowering.every(p=>PROJECTS[p.key].asset===v.flowering.species));
+    assert.deepEqual(new Set(flowering.map(p=>PROJECTS[p.key].asset)),new Set(['ipe_rosa','ipe_amarelo','quaresmeira']));
+    assert.equal(s.projects.filter(p=>p.key==='fishing-pier').length,2);
+    assert.equal(s.projects.filter(p=>PROJECTS[p.key].kind==='home').length,25);
+    assert.ok(s.view.paused);
+    assert.equal(s.worldSettings.oceanReach,32);
     if(mode==='sandbox')continue;
     assert.equal(s.emergencyFood,false);
     ensureNaturalLand(s,PROJECTS);
@@ -38,6 +39,11 @@ for(const v of ECOVILLAGES){
         occupied.add(key);
       }
       if(p.natural||p.key==='road')continue;
+      if(p.key==='bridge'){
+        // The bridge is reached along the deck, not from the water beside it.
+        assert.ok(route(s,s.stock,{x:p.x-1,z:p.z}));
+        continue;
+      }
       if(p.key==='water-pump')assert.ok(riverBankAt(p.x+.5,p.z+.5,3,s.landSeed));
       const {work}=accessGeometry(p,PROJECTS[p.key],[w,d]);
       assert.ok(work.some(t=>route(s,s.stock,t,true)),v.name+' inaccessible '+p.key);

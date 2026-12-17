@@ -59,7 +59,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import { availableHomes, homeResidents, assignHome } from './simulation.js';
-import { dressMenuVillage, menuHills } from "./menu-landscape.js";
+import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
@@ -98,7 +98,7 @@ import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
-import { roadConnections, villageRoad } from "./village-road.js";
+import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
 import { terraform } from "./terraform.js";
 import { roadLine } from "./placement-helpers.js";
@@ -192,6 +192,7 @@ import {
   save,
   restore,
   placementError,
+  usesPaving,
 } from "./simulation.js";
 const $ = (id) => document.getElementById(id),
   SAVE = saveKey(query.get("mode"));
@@ -226,7 +227,7 @@ const arrivalPreview =
   utilitiesPreview ||
   restPreview ||
   query.has("arrival-preview");
-let s = menuPreview ? createEcovillage(ECOVILLAGES.find(v => v.id === "livros")) : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
+let s = menuPreview ? createEcovillage(ECOVILLAGES[0], "sandbox") : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
   ? createUtilitiesPreview(
       query.has("interactions"),
       Number(query.get("land-seed")) >>> 0,
@@ -523,8 +524,7 @@ for(let i=0;i<100&&!natureLook;i++){
   scenery.add(prop(groundPlants[Math.floor(undergrowthRandom()*groundPlants.length)],x,z,undergrowthRandom()*Math.PI*2));
 }
 if (menuPreview) {
-  dressMenuVillage(scenery, prop, s.stock, undergrowthRandom);
-  scene.add(menuHills(world(s.stock.x, s.stock.z - 4), new THREE.Color("#9daea1")));
+  scene.add(menuHills(world(s.stock.x, s.stock.z + 1), new THREE.Color("#9daea1")));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
 scenery.add(prop("garden-bench", s.stock.x - 2, s.stock.z + 1));
@@ -848,6 +848,7 @@ function syncBuildings() {
   lastBuildingState=s;
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
   const connections = roadConnections(s.projects, PROJECTS.road.work);
+  const coveredRoads = coveredRoadCells(s.projects, footprint);
   const ids = new Set(s.projects.map(p => p.id));
   for (const [id, entry] of buildings) if (!ids.has(id)) {
     scene.remove(entry.root);
@@ -944,7 +945,8 @@ function syncBuildings() {
     );
     entry.root.scale.z = bridgeWidthScale(p);
     entry.root.rotation.y = finishedRoad ? 0 : ((p.rotation || 0) * Math.PI) / 2;
-    entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def);
+    entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def) &&
+      !(finishedRoad && coveredRoads.has(p.x+","+p.z));
     if(def.kind==='wild-tree'){
       entry.standingTree=p.felled?null:p;
       entry.terrainRevision=terrainRevision;
@@ -1589,7 +1591,7 @@ function updatePlacementPreview() {
     ghost.visible = true;
     wireframe.visible = true;
     wireframe.position.copy(ghost.position);
-    const pad = foundationPad(
+    const pad = !usesPaving(s,placing,cell.x,cell.z,size) && foundationPad(
       cell.x,
       cell.z,
       size[0],
@@ -1681,14 +1683,18 @@ function activateMap(e) {
       return;
     }
     inspectionOrigin=null;
-    selected = picked?.userData.projectId ||
+    // The ground under a blueprint can be the first mesh hit. Prefer the
+    // object on that tile, while still letting a direct model hit win.
+    const hitId = picked?.userData.projectId;
+    const hitRoad = hitId && s.projects.find(p=>p.id===hitId)?.key==="road";
+    selected = (!hitRoad && hitId) ||
       s.projects.find(
         (p) =>
-          !p.felled && x >= p.x &&
+          !p.felled && p.key !== "road" && x >= p.x &&
           x < p.x + footprint(p)[0] &&
           z >= p.z &&
           z < p.z + footprint(p)[1],
-      )?.id || null;
+      )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id || null;
     if (!selected && coastAt(x,z,0,s.landSeed))message(tideText(s.time)+' · Click the tide beside the clock to visit the shore.');
     if (selected && lenses.active && openPanel) setPanel(null);
     renderUI();
@@ -3436,9 +3442,9 @@ function frame(now) {
       return;
     }
     orbitAngle += Math.min(100, now - previous) * .000036;
-    controls.target.copy(world(s.stock.x, s.stock.z - 4));
+    controls.target.copy(world(s.stock.x, s.stock.z + 1));
     controls.target.y += 2;
-    camera.position.set(31 * Math.sin(orbitAngle), 11, 31 * Math.cos(orbitAngle)).add(controls.target);
+    camera.position.set(43 * Math.sin(orbitAngle), 23, 43 * Math.cos(orbitAngle)).add(controls.target);
   }
   if (skippingTime) { previous = now; requestAnimationFrame(frame); return; }
   // Camera and effects use a clamped step. The simulation is owed the whole interval.

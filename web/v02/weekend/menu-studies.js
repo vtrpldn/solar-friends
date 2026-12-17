@@ -50,6 +50,7 @@ export function showStudy(name, villages, chooseStart) {
       <button aria-label="Next village">→</button>
     </div>`;
   const [prev, visit, next] = gallery.querySelectorAll("button");
+  prev.hidden = next.hidden = villages.length < 2;
   let index = 0;
   function show(offset) {
     index = (index + offset + villages.length) % villages.length;
