@@ -2979,6 +2979,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   if (activeNavigation?.state === s && activeNavigation.pockets) {
     const possibleStarts = activeNavigation.pockets.get(`${step}:${key(...end)}`);
     if (possibleStarts && !possibleStarts.has(key(...start))) return null;
+    // A way out of a pocket would also be a way in.
+    const around = activeNavigation.pockets.get(`${step}:${key(...start)}`);
+    if (around && !around.has(key(...end))) return null;
   }
   const queue = new PathQueue(),
     parent = new Map([[key(...start), null]]),
@@ -3057,6 +3060,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       });
     }
   }
+  // If the way is shut right round the start, remember that pocket too: someone shut in asks for
+  // hundreds of places in one tick, and the rest of them need no search.
+  if (activeNavigation?.state === s) isolatedDestination(s, end, start, step);
   return null;
 }
 function go(s, r, target) {
