@@ -1,3 +1,4 @@
+import {setSearchHint} from './keyboard-shortcuts.js';
 import {drinkingTank, formatPower, waterReserve} from './basic-needs.js';
 import {canSwitchBuilding, hasPowerService} from './infrastructure.js';
 import {formatTrend, watershedLevels} from './resource-trends.js';
@@ -190,7 +191,7 @@ export function networkBrowser(card, label) {
   search.type = 'search';
   search.autocomplete = 'off';
   search.setAttribute('aria-label', 'Find a site or connection');
-  search.setAttribute('aria-keyshortcuts', '/');
+  setSearchHint(search,'Site or status…');
 
   let rows = [], filter, id, previous, pending, focusedLink, network;
   const filters = {};
@@ -314,7 +315,7 @@ export function networkBrowser(card, label) {
 
   function draw(reset = false) {
     const connecting = filter === 'connections', query = fold(search.value);
-    search.placeholder = connecting ? 'Site or connection…  /' : 'Site or status…  /';
+    setSearchHint(search,connecting ? 'Site or connection…' : 'Site or status…');
     search.setAttribute('aria-controls', connecting ? 'utility-links' : 'network-nodes');
     body.hidden = connecting;
     connections.hidden = !connecting;

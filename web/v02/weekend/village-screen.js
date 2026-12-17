@@ -1,3 +1,4 @@
+import {setSearchHint} from './keyboard-shortcuts.js';
 import {buildingRows,normalizeSearch,villageReport} from './village-report.js';
 import {formatTrend} from './resource-trends.js';
 import {CAMP_LOADS} from './camp.js';
@@ -184,7 +185,7 @@ export function createVillageScreens({panel,open,inspect,illustrate}) {
     const queryBox=el('input');
     queryBox.id='directory-search';
     queryBox.type='search';
-    queryBox.placeholder='Find a building, resident or supply…';
+    setSearchHint(queryBox,'Building, resident or supply…');
     queryBox.setAttribute('aria-label','Search village buildings');
     queryBox.value=query;
     const categories=Array.from(new Set(rows.map(r=>r.category))).sort();
@@ -321,11 +322,13 @@ export function createVillageScreens({panel,open,inspect,illustrate}) {
       e.preventDefault();
       (body.querySelector('.visit-site') || clear).focus();
     };
-    body.onscroll=()=>{if(body.isConnected)positions[compare?'table':'list']=body.scrollTop;};
+    // Closing the modal can emit a final scroll event after the list loses its layout.
+    body.onscroll=()=>{if(body.isConnected && body.clientHeight)positions[compare?'table':'list']=body.scrollTop;};
     draw(positions[compare?'table':'list']);
     if(returnSite!=null) {
       const target=body.querySelector('[data-site="'+returnSite+'"]');
       (target || queryBox).focus({preventScroll:true});
+      target?.scrollIntoView({block:'nearest',container:'nearest'});
       returnSite=null;
     }
   }
