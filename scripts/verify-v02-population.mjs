@@ -106,3 +106,21 @@ for(const mode of ['story','sandbox']){
   assert(result.state,result.reason);
 }
 console.log('PASS staged pitching, auto-layout, occupied tents, site recovery and reusing packed equipment');
+{
+ const s=prepareCamp(createWeekend(42,CAST));
+ enableFastNavigation(s);
+ assert(arrangeGear(s));
+ advance(s,{seconds:130});
+ s.time=405;
+ for(const p of s.people){p.needs.hunger=50;p.lastMealAt=null;}
+ let max=0,plates=0;
+ for(let i=0;i<1100;i++){
+  tick(s,.1);
+  max=Math.max(max,s.people.filter(p=>p.needTask?.lunch&&p.needTask.elapsed>0).length);
+  plates=Math.max(plates,s.people.filter(p=>p.needTask?.plated&&p.walk.length).length);
+ }
+ assert(max>=5&&plates>=1);
+ assert(s.people.every(p=>p.lastMealAt>405));
+ assert(restoreWithReason(save(s)).state);
+}
+console.log('PASS all twenty residents eat, carry plates and share lunch');

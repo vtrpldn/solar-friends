@@ -1906,3 +1906,7 @@ body[data-panorama] > :not(#world) { display: none !important; }
   margin-block: 16px;
 }
 .resident-practice progress { display: block; margin-top: 5px; }
+#community-view { font-size:14px; color:#385943; }
+#community-view p { margin:0 0 10px; font-weight:600; white-space:pre-wrap; }
+#community-view input, #people #community-view select { border:1px solid #b9aa84; background:#fffbec; padding:7px 10px; border-radius:10px; font:inherit; width:auto; margin-right:6px; }
+#people #roster .person[hidden] { display:none; }

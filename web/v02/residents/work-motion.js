@@ -159,7 +159,7 @@ function eat(rig,time,reach) {
   const t=cycle(time,4.61);
   const scoop=pulse(t,.103,.53,.84,1.42), bite=pulse(t,.85,1.705,1.98,2.8);
   const chew=pulse(t,2.01,2.28,3.6,4.21);
-  stance(rig,.049+.058*scoop+.033*bite);
+  if(!rig.dining)stance(rig,.049+.058*scoop+.033*bite);
   head.rotation.x=.098+.233*scoop+.05*bite-.09*chew+.021*chew*Math.sin(time*9);
   head.rotation.y=-.07+.193*chew;
   const y=.176+.042*bite;

@@ -1,3 +1,4 @@
+import {lunchPlace,shareLunch} from './shared-lunch.js';
 import {onFoot} from './resident-control.js';
 import {rememberAssignment} from './resident-decisions.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
@@ -117,7 +118,12 @@ export function chooseNeed(s,r,i,api) {
    const venue=node=>leisure&&COMMUNITY[node.kind]?.leisure;
    const site=node=>(api.sites||s.projects).find(p=>p.id===node.id);
    const favorites=profileFor(r).favorites;
-   const rank=node=>venue(node)&&invited(s,site(node))?-1:favorites.includes(node.kind)?favorites.indexOf(node.kind):favorites.length;
+   const rank=node=>{
+     if(venue(node)&&invited(s,site(node)))return -2;
+     if(venue(node)&&s.people.some(p=>(r.friendships?.[p.id]||0)>=24&&
+         (p.needTask?.site===node.id||p.downtime?.site===node.id)))return -1;
+     return favorites.includes(node.kind)?favorites.indexOf(node.kind):favorites.length;
+   };
    const candidates=nodes.filter(a=>a.enabled && predicate(a) && (venue(a)||free(a))).sort((a,b)=>
      rank(a)-rank(b)||Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z));
    for(const node of candidates){
@@ -139,6 +145,14 @@ export function chooseNeed(s,r,i,api) {
   if(kind==='hunger') {
    if(!(foodPortions(s)>0))continue;
    const pantry=api.pantry?.(r);
+   const lunch=lunchPlace(s,r,i,api);
+   if(lunch){
+     const pickup=pantry?.spot||api.groundSpot(r,s.stock,i);
+     if(pickup){
+       assign(s,r,kind,pickup,{lunch,shelf:pantry?.site.id,label:'Getting lunch',animation:'eat',duration:15+lunch.comfort*3});
+       return;
+     }
+   }
    if(pantry){
     assign(s,r,kind,pantry.spot,{shelf:pantry.site.id,label:pantry.label,animation:'eat',facing:pantry.siteCenter});
     return;
@@ -216,6 +230,17 @@ export function advanceNeed(s,r,dt,api) {
  if(task.site!=null && !node?.enabled){cancelNeed(s,r);r.needRetryAt=s.time+5;return false;}
  r.action=ACTION[task.kind];
  if(!api.go(r,task.target))return true;
+ if(task.lunch){
+  if(!task.plated){
+    task.plated=true;
+    task.target=task.lunch.target;
+    task.facing=task.lunch.facing;
+    task.label=task.lunch.label;
+    api.go(r,task.target);
+    return true;
+  }
+  shareLunch(s,r,task,dt);
+ }
  if(task.partner) {
   const partner=s.people.find(p=>p.id===task.partner);
   if(!partner?.needTask || partner.needTask.partner!==r.id){release(r);return false;}

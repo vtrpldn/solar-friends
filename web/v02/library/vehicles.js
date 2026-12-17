@@ -337,3 +337,31 @@ export function createCargoBundle(kind = 0) {
       block(g, 0.84 - tier * 0.04, 0.16, 0.66, tier % 2 ? "#d9cfae" : "#cfc39c", tier % 2 ? 0.03 : -0.03, 0.15 + tier * 0.155, 0, 0.05);
   return g;
 }
+// The hired minibus drops off the additional residents and leaves before
+// setup. It never becomes a third vehicle available for town orders.
+export function createShuttle(){
+  const g=new THREE.Group();
+  const teal='#377968',cream='#f3dfad',glass='#284658',trim='#363a37';
+  block(g,2.32,1.06,6.25,teal,0,.88,0,.09);
+  block(g,2.23,1.06,6.12,cream,0,1.85,0,.08);
+  block(g,2.34,.18,6.22,cream,0,2.41,0,.07);
+  block(g,2.12,.9,.06,glass,0,1.84,3.07);
+  block(g,1.94,.75,.06,glass,0,1.89,-3.07);
+  for(const side of [-1,1]){
+    for(let j=0;j<5;j++)block(g,.04,.78,1.03,glass,side*1.12,1.86,2.4-j*1.2);
+    block(g,.05,.08,5.93,'#df9c49',side*1.17,1.25,0);
+    block(g,.12,.29,.16,trim,side*1.29,1.72,2.8);
+    block(g,.35,.22,.1,'#fff2ba',side*.87,.95,3.15);
+    block(g,.21,.34,.09,'#b74732',side*.98,1,-3.14);
+    for(const z of [-2,2])for(const [radius,width,color] of [[.45,.29,trim],[.24,.31,cream]]){
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,width,12),material(color));
+      wheel.position.set(side*1.07,.46,z);
+      wheel.rotation.z=Math.PI/2;
+      wheel.userData.wheel=true;
+      g.add(wheel);
+    }
+  }
+  block(g,1.14,.32,.12,trim,0,.84,3.11);
+  block(g,2.33,.2,.2,cream,0,.51,3.12);
+  return g;
+}

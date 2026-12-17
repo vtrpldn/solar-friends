@@ -231,7 +231,7 @@ function onGround({hips,head,legs,arms},action,t,tilt,reach) {
 }
 
 // Leave room for the two hat brims and Luz’s bun against the cloth.
-const recline={resident:-.94,iara:-.83,luz:-.92};
+const recline={resident:-.94,davi:-.94,iara:-.83,luz:-.92};
 function hammock({root,hips,head,legs,arms},t,reach) {
   const breath=Math.sin(1.18*t);
   // Recline along the fabric's long axis. Roll the whole body onto its

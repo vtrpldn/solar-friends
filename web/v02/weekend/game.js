@@ -58,6 +58,7 @@ import {simulationSpeed, simulationFrame, catchUpFrame, createPace, resetPace, l
 import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
+import {renderCommunity,suggestBed} from './community-overview.js';
 import { availableHomes, homeResidents, assignHome } from './simulation.js';
 import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
@@ -126,12 +127,13 @@ import { infrastructureStep, PORCH_KW, syncInfrastructure, LIQUIDS, liquidIndex 
 import { createAccessRoad } from "./access-road.js";
 import { captureMotion, interpolateMotion } from "./presentation.js";
 import { installCameraNavigation } from "./camera-navigation.js";
-import { createJimny, createDeliveryTruck, createCargoBundle } from "../library/vehicles.js";
+import { createShuttle, createJimny, createDeliveryTruck, createCargoBundle } from "../library/vehicles.js";
 import { truckPose, bundleCount, bedSlot, pileSlot, unloadProgress, craneCycle, CRANE_REST, MAX_BUNDLES, TRUCK_DRIVE } from "./delivery-truck.js";
 import { cargoSize } from "./physical-trade.js";
 import {
   ARRIVAL_DURATION,
   vehiclePose,
+  shuttlePose,
   arrivalPose,
   arrivalLaneAt,
 } from "./arrival.js";
@@ -603,6 +605,9 @@ const vehicles = [0, 1].map((index) => {
   scene.add(root);
   return { root, wheels };
 });
+const shuttle=s.foundingCount>5&&s.arrivalAnimating?paintVillageModel(createShuttle()):null;
+const transport=shuttle&&{root:shuttle,wheels:shuttle.children.filter(part=>part.userData.wheel)};
+if(shuttle)scene.add(shuttle);
 // The supplier truck, its crane, the lifts on its bed and the receiving pile.
 const truck = (() => {
   const model = paintVillageModel(createDeliveryTruck()),
@@ -2526,7 +2531,10 @@ function setPanel(panel) {
   if(panel && panel!=='people')trayWasPaused=holdPause();
   if(panel==='people') {
     expandedResident??=s.people[0].id;
-    if(!$("people").open){residentsWasPaused=holdPause();$("people").showModal();}
+    if(!$("people").open){
+      $("community-view").querySelector('input').value='';
+      $("community-view").querySelector('select').value='all';
+      residentsWasPaused=holdPause();$("people").showModal();}
   } else if($("people").open) $("people").close();
   openPanel = panel;
   terrainBrush.visible = false;
@@ -2870,6 +2878,7 @@ function renderResidents() {
     const jobProject = residentProject(s, r);
     if (jobProject) status.textContent += ` · ${projectLabel(jobProject, PROJECTS,s)}`;
     if(r.needBlocked && !r.needTask) status.textContent += ` · ${r.needBlocked}`;
+    if(r.welcome)status.textContent=r.id===r.welcome.guest?'Settling in':'Showing a neighbour home';
     status.className = "resident-status";
     const needs=document.createElement('div');
     needs.className='resident-needs';
@@ -2990,6 +2999,7 @@ function renderResidents() {
         homePicker.value=r.home==null?'':String(r.home);homePicker.disabled=s.stage!=='playing';
         homePicker.onchange=()=>{const error=assignHome(s,r.id,homePicker.value===''?null:Number(homePicker.value));message(error||'Home assignment updated. Applies at the next rest.');uiSignature='';persist();renderUI();};
         detail.append(homePicker);
+        suggestBed(s,r,detail,homePicker);
         const housemates=homeResidents(s,r.home).filter(other=>other!==r);
         if(r.home!=null)paragraph(housemates.length?`Lives with ${housemates.map(other=>other.name).join(', ')}.`:'Lives here alone.');
         else if(!availableHomes(s).length)paragraph('Complete a house to assign a permanent home.');
@@ -3040,6 +3050,7 @@ function renderResidents() {
     }
     $("roster").append(div);
   }
+  renderCommunity(s,$("community-view"));
 }
 
 // Town trips, purchases, sales and journeys under way.
@@ -3659,6 +3670,10 @@ function animateBuildings(dt,visual) {
 
 // Cars at the camp or on the road, and the supplier truck.
 function placeVehicles(dt, visual, arrivalTime) {
+  if(transport){
+    if(s.arrivalAnimating)placeVehicle(transport,shuttlePose(arrivalTime),2,1.07,.45);
+    else shuttle.visible=false;
+  }
   for (const [index, vehicle] of vehicles.entries()) {
       const current=activeTrips(s).find(t=>t.vehicle===index);
       const trip=current&&{...current,left:current.left+(s.time-visual.time)};
@@ -3711,6 +3726,8 @@ function animateResidents(seconds, visual, arrivalTime) {
       continue;
     }
     const visit=r.needTask;
+    g.rig.plate=!!visit?.plated;
+    g.rig.dining=visit?.plated&&!r.walk.length&&visit.elapsed>0?(visit.lunch.seat?'sit':'ground-relax'):null;
     const visitTime=Math.max(0,(visit?.elapsed||0)-lag);
     g.visible = r.outsideWork?.phase!=='away' &&
       (r.action !== "town" ||
@@ -3727,7 +3744,7 @@ function animateResidents(seconds, visual, arrivalTime) {
       const travel=isHome ? (/veranda|courtyard/.test(home.key)?1.15:.75) : 1.35;
       g.visible=inward<(isHome ? .82 : .64);
       if(!g.visible)continue;
-      const facing=home ? (home.rotation||0)*Math.PI/2 : campFacing(campLocation(s));
+      const facing=home ? (home.rotation||0)*Math.PI/2 : campFacing(door.rotation==null?campLocation(s):door);
       g.position.copy(world(door.x-Math.sin(facing)*inward*travel,door.z-Math.cos(facing)*inward*travel));
       const heading=facing+(r.tentPhase==='exit'?0:Math.PI);
       moveResident(g,isHome?'walk':'duck-walk',heading,seconds,clock,clock,fromX,fromZ,initial);
@@ -3765,8 +3782,13 @@ function animateResidents(seconds, visual, arrivalTime) {
     const downtime=downtimeMotion(r);
     const facing=r.handling?.facing || (downtime ? r.downtime.facing : visitTime>0 && !r.walk.length ? visit?.facing : null);
     if(facing)desiredYaw=Math.atan2(facing.x-r.x,facing.z-r.z);
-    const gathering=r.action==='meal' && !r.walk.length && firstMealTable();
+    const gathering=i<6 && r.action==='meal' && !r.walk.length && firstMealTable();
     const offset=new THREE.Vector3();
+    if(g.rig.dining&&visit.lunch.seat){
+      const {seat,facing}=visit.lunch;
+      offset.copy(world(seat.x,seat.z)).sub(target);
+      desiredYaw=Math.atan2(facing.x-seat.x,facing.z-seat.z);
+    }
     if(gathering) {
       const table=buildings.get(gathering.id).root;
       offset.set(((i%3)-1)*.65,0,i<3 ? .85 : -.85);

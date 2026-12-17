@@ -241,7 +241,7 @@ export function createResident(id = "resident") {
     [.174,cheek+.018,.18,.188],[shortHair ? .293 : .235,cheek*.6,.09,.09,shortHair?-.067:0]]);
     hair.rotation.z=shortHair ? .19 : -.045;
     if(look.hat)hair.scale.y=.82;
-    if(look.glasses)hair.scale.y=look.hair==="braid" ? .96 : .89;
+    if(look.glasses)hair.scale.y=look.hair==="braid" ? 1 : .89;
   }
   ball(head,.19,'hair',0,.023,-.09,[1.03,.95,.76],0);
   const hairstyle = joint(head, "hairstyle");
@@ -466,8 +466,9 @@ function samplePose(rig,action,time,propScale,turn) {
   cargo.visible=action==='carry' || action==='carry-walk';
   rig.can.visible=action==='water';
   rig.axe.visible=action==='chop';
-  rig.bowl.visible=action==='eat' || action==='drink';
-  if(rig.bowl.visible)rig.food.visible=action==='eat';
+  const plated=!!rig.plate&&action==='walk';
+  rig.bowl.visible=action==='eat' || action==='drink'||plated;
+  if(rig.bowl.visible)rig.food.visible=action==='eat'||plated;
   rig.book.visible=action==='read' || action==='ground-read';
   for(const key of propKeys) {
     const prop=rig[key];
@@ -475,7 +476,12 @@ function samplePose(rig,action,time,propScale,turn) {
   }
   poseStride(rig,action,time);
   poseSocial(rig,action,time,reach,(portraits[rig.root.name] || portraits.resident).tilt);
+  if(action==='eat'&&rig.dining)poseSocial(rig,rig.dining,time,reach,0);
   poseWork(rig,action,time,reach);
+  if(plated){
+    reach(rig.arms[0],.11,.35,-.15);
+    rig.bowl.position.set(0,-.21,.07);
+  }
   poseLeisure(rig,action,time,reach,propScale);
   if(action==='read')plantFeet(rig);
   if(seated(action)) {
@@ -553,7 +559,7 @@ function blendProps(rig,motion,t,weight) {
     }
   }
   if(rig.cargo.visible)rig.cargo.quaternion.copy(rig.hips.quaternion).invert();
-  if(rig.bowl.visible && motion.action==='eat') {
+  if(rig.bowl.visible && (motion.action==='eat'||rig.plate)) {
     const left=rig.arms[0];
     rig.bowl.quaternion.copy(rig.hips.quaternion).multiply(left.shoulder.quaternion).multiply(left.elbow.quaternion).invert();
   }

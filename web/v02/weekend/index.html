@@ -204,7 +204,16 @@
     <dialog id="people" aria-labelledby="residents-title">
       <button class="panel-close" data-close-panel aria-label="Close residents">
         ×</button
-      ><small>♡ OUR LITTLE CREW</small><h2 id="residents-title">Our residents</h2><p class="hint">Choose a friend to see how they’re doing. · Village paused</p>
+      ><small>COMMUNITY · VILLAGE PAUSED</small><h2 id="residents-title">Our residents</h2>
+      <section id="community-view" aria-label="Community overview">
+        <p></p>
+        <input type="search" placeholder="Find a name or skill" aria-label="Find a name or skill">
+        <select aria-label="Filter residents">
+          <option value="all">Everyone</option><option value="help">Needs help</option>
+          <option value="work">Village work</option><option value="town">Town trips</option><option value="camp">No assigned home</option>
+        </select>
+        <output aria-live="polite"></output>
+      </section>
       <div class="residents-layout"><div id="roster"></div><div id="resident-detail"></div></div>
     </dialog>
     <section id="rain" class="paper" hidden>

@@ -2963,7 +2963,7 @@ export function welcomeHomes(s,id){
     const door=buildingFront(home);
     if(!door||!route(s,s.stock,door,true))return [];
     const score=mates.reduce((sum,m)=>{
-      const familiar=connections.some(([a,b])=>a===id&&b===m.id||b===id&&a===m.id);
+      const familiar=(m.friendships?.[id]||0)>=24||connections.some(([a,b])=>a===id&&b===m.id||b===id&&a===m.id);
       return sum+(familiar?4:0)+1-Math.abs(bedtime-profileFor(m).temperament.bedtime);
     },0)/Math.max(1,mates.length);
     return [{home,mates,free,score}];
@@ -3747,6 +3747,11 @@ function residentsStep(s, ctx) {
       .sort((a,b)=>Math.hypot(a.site.x-r.x,a.site.z-r.z)-Math.hypot(b.site.x-r.x,b.site.z-r.z))
       .find(g=>route(s,r,g.site,true)),
     pantry: r=>mealShelf(s,r),
+    mealDoor:buildingFront,
+    mealOpen:p=>!p.removal&&p.work>=PROJECTS[p.key].work&&s.infrastructure.nodes[p.id]?.enabled!==false,
+    mealSize:footprint,
+    shade:center=>s.projects.filter(p=>p.natural&&!p.felled&&PROJECTS[p.key].kind==='wild-tree'&&
+      Math.hypot(p.x-center.x,p.z-center.z)<6).slice(0,2),
     // Meals are eaten at the table canopy or the camp kitchen once there is one.
     mealPlace: (r)=>tendedProjects(s,PROJECTS).filter(p=>['table-canopy','camp-kitchen'].includes(p.key)&&p.work>=PROJECTS[p.key].work&&!p.removal)
       .sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z)||a.id-b.id)[0]||null,
