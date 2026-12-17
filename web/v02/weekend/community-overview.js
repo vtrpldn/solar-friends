@@ -28,8 +28,7 @@ export function renderCommunity(s,view){
     view.querySelector('output').textContent=found+' of '+s.people.length;
   }
   query.oninput=filter.onchange=update;
-  const beds=availableHomes(s).filter(p=>s.infrastructure?.nodes[p.id]?.enabled!==false)
-    .reduce((n,p)=>n+(PROJECTS[p.key].beds||2)-homeResidents(s,p.id).length,0);
+  const beds=welcomeHomes(s,s.people[0].id).reduce((n,p)=>n+p.free,0);
   const letters=applicants(s).length;
   const welcome=s.people.filter(p=>p.welcome?.guest===p.id).map(p=>p.name);
   const intake=s.people.length===MAX_RESIDENTS?'Village full':

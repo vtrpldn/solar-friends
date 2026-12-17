@@ -21,6 +21,12 @@ export function pantryForecast(s,days=s.foodReserveDays??1.5,incoming=[]){
   lots[job.id].push(...job.lots.map(l=>({...l})));
   lots[job.id].sort((a,b)=>a.expires-b.expires);
  }
+ for(const op of s.operations||[])if(!op.done&&op.phase==='return'){
+  for(const [id,batches] of Object.entries(op.foodOutput||{}))if(lots[id]){
+   lots[id].push(...batches.map(l=>({...l})));
+   lots[id].sort((a,b)=>a.expires-b.expires);
+  }
+ }
  const target=Math.ceil(demand*horizon);let served=0,atRisk=0;
  const expire=time=>{for(const [id,batches] of Object.entries(lots))for(const lot of batches)if(lot.expires<=time){atRisk+=lot.n/FOOD_SERVINGS[id];lot.n=0;}};
  for(let slot=0;slot<target;slot++){

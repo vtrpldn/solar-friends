@@ -162,7 +162,7 @@ function preservationJob(s,defs,sites,protectedCount,runs){
     if(lot.chilled||lot.preserved||lot.expires<=s.time)continue;
     if(runs.some(job=>!job.picked&&job.from===(lot.site||0)&&job.id===id))continue;
     const source=lot.site&&sites.find(p=>p.id===lot.site);
-    if(lot.site&&(!source||cold(source)||safe(source)))continue;
+    if(lot.site&&!source)continue;
     if(source&&defs[source.key].kind==='home'&&['meals','food'].includes(id)&&s.people.some(r=>r.home===source.id))continue;
     batches.push({id,lot});
   }
@@ -176,6 +176,7 @@ function preservationJob(s,defs,sites,protectedCount,runs){
       if(lot.site===p.id&&!lot.preserved)litres-=lot.n*materialMeasure(id).m3*1000;
     for(const {id,lot} of batches){
       if(!accepts(room,id))continue;
+      if(lot.site===p.id)continue;
       const fits=Math.floor((litres+1e-9)/(materialMeasure(id).m3*1000));
       const n=Math.min(lot.n,free,fits,16,transferable(s,id,protectedCount));
       if(n<1)continue;

@@ -34,7 +34,7 @@ import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from '
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
 import {dispatchReady,validLogisticsPolicy} from './logistics-policy.js';
-import {removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
+import {removalYield,removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
 import {orderDelivery,deliveryStep,validDelivery} from "./deliveries.js";
 import {activeTrips,uncollectedProjects,purchaseQuantity,returnedFoodQuantity} from "./trip-state.js";
 import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceParts,ANIMAL_CARE} from "./asset-upkeep.js";
@@ -44,7 +44,7 @@ import {atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideW
 import {communityStep, validCommunity, eventSiteError} from "./village-life.js";
 import {coolStoredFood} from './cold-storage.js';
 import {shadeStoredFood} from './camp-buildings.js';
-import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,foodStorageStep,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
+import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,foodStorageStep,mealAllowance,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
 import {recordProduction,validProductionAccounting} from './production-accounting.js';
 import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSION} from './construction-specs.js';
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
@@ -284,7 +284,7 @@ export function storedMaterials(s) {
   return s.people.reduce((n,r)=>n+(r.stockRun?.picked?r.stockRun.n:0),0) + s.wood + Object.values(s.materials).reduce((a, b) => a + b, 0) - (s.materials.scraps || 0) + pendingExports(s).reduce((n,o)=>n+o.quantity,0);
 }
 function changeMaterial(s,id,n,lots,reason='transfer',request){return foodChange(s,id,n,lots,reason,request);}
-export function sellMaterial(s, id, holdForPickup=false) {
+export function sellMaterial(s, id, holdForPickup=false, allowance) {
   const item = MATERIALS[id];
   if (
     !item ||
@@ -293,7 +293,8 @@ export function sellMaterial(s, id, holdForPickup=false) {
     materialCount(s, id) - protectedEquipment(s,id) < 1
   )
     return false;
-  const reserved=reserveExport(s,id,MATERIALS,materialCount,changeMaterial,protectedEquipment(s,id));
+  const take=allowance?(state,key,n)=>changeMaterial(state,key,n,undefined,'transfer',{mealAllowance:allowance}):changeMaterial;
+  const reserved=reserveExport(s,id,MATERIALS,materialCount,take,protectedEquipment(s,id));
   if(reserved && holdForPickup) s.trade.orders.at(-1).holdForPickup=true;
   return reserved;
 }
@@ -301,12 +302,14 @@ export function automaticSales(s) {
   if(s.stage!=='playing'||s.mode==='sandbox')return;
   const policies=economyPolicies(s);
   let reserves;
+  const pools={};
   for(const [id,p]of Object.entries(policies.sales)) {
     if(!p.enabled||saleCancelledToday(s,id))continue;
-    reserves??=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES);
+    reserves??=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES,pools);
+    const allowance=id==="meals"?mealAllowance(s,pools):null;
     const offer=salePreview(s,id,MATERIALS,PROCESSES,materialCount,reserves);
     if(p.day!==offer.day){p.day=offer.day;p.sold=0;}
-    for(let n=0;n<offer.quantity;n+=MATERIALS[id].quantity){if(!sellMaterial(s,id))break;p.sold+=MATERIALS[id].quantity;}
+    for(let n=0;n<offer.quantity;n+=MATERIALS[id].quantity){if(!sellMaterial(s,id,false,allowance))break;p.sold+=MATERIALS[id].quantity;}
   }
 }
 // Reserve excess food only after accounting for village meals, cooking and
@@ -314,14 +317,15 @@ export function automaticSales(s) {
 export function sellFoodSurplus(s) {
   if(s.stage!=='playing'||s.mode==='sandbox'||!foodPolicy(s).automatic)return;
   const excess=farmSurplus(s,PROJECTS,PROCESSES);
+  const pools={};
   if(excess.meals){
-    const levels=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES);
+    const levels=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES,pools);
     excess.meals=Math.max(0,Math.min(excess.meals,s.materials.meals-(levels.meals||0)));
     if(!excess.meals)delete excess.meals;
   }
   packSurplus(s,excess,MATERIALS,materialCount,changeMaterial,(id,n)=>{
     say(s,`Set aside ${materialText(id,n)} for market, more than the village can eat before it spoils.`);
-  });
+  },pools);
   planSurplusTrip(s);
 }
 function wakeHelpers(s) {
@@ -1787,6 +1791,19 @@ export function packGear(s,index){
   if(['water','latrine'].includes(item.id)&&!s.gear.some(g=>g!==item&&g.id===item.id&&!g.dismantle&&pitched(s,g))&&
     !nodeIndex(s.infrastructure).live.some(n=>n.id>0&&n.enabled&&(item.id==='water'?n.water[0]>=.5:['home','eco_toilet'].includes(n.kind))))
     return 'Provide a replacement for this service first.';
+  if(item.id==='water'){
+    const camp=s.infrastructure.nodes[0];
+    const tanks=nodeIndex(s.infrastructure).live.filter(n=>n.enabled&&['water-storage','well'].includes(n.kind));
+    if(!tanks.length||tanks.reduce((sum,n)=>sum+n.capacity[0]-n.water[0],0)<camp.water[0])
+      return 'Provide enough free tank space for the camp drinking water first.';
+    if(s.operations?.some(o=>!o.done&&o.water?.kind==='fresh'&&(o.water.from===0||o.water.to===0)))
+      return 'Wait for the camp water delivery to finish.';
+    for(const tank of tanks){
+      const n=Math.min(camp.water[0],tank.capacity[0]-tank.water[0]);
+      tank.water[0]+=n;camp.water[0]-=n;
+    }
+    camp.capacity[0]=0;
+  }
   s.unpack??={delivered:s.gear.map((_,k)=>k),pad:null};
   s.unpack.delivered=s.unpack.delivered.filter(k=>k!==index);
   item.dismantle=true;
@@ -2291,7 +2308,29 @@ export function planRoadStroke(s, cells, extend = false) {
   );
   return "";
 }
-export function removeProject(s,id,mode){return requestRemoval(s,id,mode,PROJECTS);}
+function bridgeAccessError(s,p){
+  if(p.key!=='bridge'||p.work<PROJECTS.bridge.work)return '';
+  const after={...s,projects:s.projects.filter(q=>q!==p)};
+  enableFastNavigation(after);
+  const lost=point=>point&&!route(after,s.stock,point,true)&&route(s,s.stock,point,true);
+  for(const home of availableHomes(s))if(lost(buildingFront(home)))
+    return 'Build another crossing first. This bridge is the only route to a home.';
+  for(const r of s.people)if(!r.canoe&&!atTownJob(r)&&r.action!=='town'&&lost(r))
+    return 'Wait for '+r.name+' to return or build another crossing first.';
+  return '';
+}
+export function removalPreview(s,p,mode){
+  const reason=removalError(s,p.id,mode,PROJECTS)||bridgeAccessError(s,p);
+  if(reason)return reason;
+  const {recovered}=removalYield(p,PROJECTS,PROCESSES,mode);
+  const capacity=storageCapacity({...s,projects:s.projects.filter(q=>q!==p)});
+  const short=storedMaterials(s)+Object.values(recovered).reduce((a,b)=>a+b,0)-capacity;
+  return short>0?'Free '+Math.ceil(short)+' more storage spaces before removal.':'';
+}
+export function removeProject(s,id,mode){
+  const p=s.projects.find(p=>p.id===id);
+  return (p&&removalPreview(s,p,mode))||requestRemoval(s,id,mode,PROJECTS);
+}
 export function moveProject(s, id, x, z, rotation = undefined) {
   if(s.projects.find(p=>p.id===id)?.key==='road')return 'Lift the surface and paint a new path.';
   if(s.projects.find(p=>p.id===id)?.natural)return 'Natural resources cannot be moved.';
@@ -2331,6 +2370,11 @@ export function cancelProjectError(s, id) {
   if(booking)return booking;
   const contains = trip => trip.shipments?.some(part => part.project === id) || (trip.projects || [trip.project]).includes(id);
   if (activeTrips(s).some(trip => contains(trip) && trip.phase !== 'boarding') || (s.delivery && contains(s.delivery))) return 'Materials are on their way. Cancel after delivery.';
+  if(s.mode!=='sandbox'){
+    const returned=Object.entries(projectMaterials(p,PROJECTS)).reduce((sum,[key,n])=>sum+n-(p.pendingMaterials?.[key]||0),0);
+    const short=storedMaterials(s)+returned-storageCapacity(s);
+    if(short>0)return 'Free '+Math.ceil(short)+' storage spaces for returned materials or finish construction.';
+  }
   return '';
 }
 
@@ -2495,7 +2539,7 @@ function startSupplyRun(s,material,project,saleOnly,item) {
     return false;
   const vehicles=[s.nextTripVehicle||0,1-(s.nextTripVehicle||0)].filter(i=>s.secondTrip?.vehicle!==i&&(s.upkeep?.vehicles[i]?.condition??100)>10);
   const drivers = s.people
-    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !r.cargo && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
+    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !carryingLoad(r) && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
     .sort((a,b)=>b.energy-a.energy+3*(level(b,'trading')-level(a,'trading')));
   let vehicle,r;
   for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate)));if(driver){vehicle=candidate;r=driver;break;}}
@@ -3081,6 +3125,7 @@ function unpackStep(s, r, dt) {
     if(wasCenter)Object.assign(s.campSite,item.site||s.gear.find(g=>g.site)?.site||s.stock);
   }
   delete item.stored;
+  if(item.id==='water'&&!item.packed)s.infrastructure.nodes[0].capacity[0]=100*Math.ceil((s.foundingCount??5)/5);
   u.delivered.push(job.load);
   delete r.unpack;
   r.action = "idle";
@@ -3124,7 +3169,7 @@ export function welcomeHomes(s,id){
   return availableHomes(s).flatMap(home=>{
     const mates=homeResidents(s,home.id);
     const free=(PROJECTS[home.key].beds||2)-mates.length;
-    if(free<=0||s.infrastructure?.nodes[home.id]?.enabled===false)return [];
+    if(free<=0)return [];
     const door=buildingFront(home);
     if(!door||!route(s,s.stock,door,true))return [];
     const score=mates.reduce((sum,m)=>{
@@ -3217,7 +3262,8 @@ export function assignHome(s, residentId, homeId) {
   if (homeId != null) {
     const home = availableHomes(s).find(p => p.id === homeId);
     if (!home) return 'Choose a completed home.';
-    if (s.infrastructure?.nodes[homeId]?.enabled === false) return 'Reopen this home before assigning residents.';
+    const door=buildingFront(home);
+    if(!door||!route(s,s.stock,door,true)||!route(s,r,door,true))return 'Choose a reachable home.';
     if (homeResidents(s, homeId).filter(other => other !== r).length >= (PROJECTS[home.key].beds || 2)) return 'This home has no free beds.';
   }
   r.home = homeId ?? null;
@@ -3244,7 +3290,6 @@ function chooseRestingPlace(s, r, i) {
     (p) =>
       !p.removal && p.work >= PROJECTS[p.key].work &&
       (PROJECTS[p.key].kind === "home" || p.key.startsWith("canvas-tent")) &&
-      s.infrastructure.nodes[p.id]?.enabled !== false &&
       s.people.filter((other) => other !== r && (other.restSite === p.id || other.home === p.id))
         .length < (PROJECTS[p.key].beds || 2),
   );
@@ -4202,7 +4247,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       }
       // Finish an assigned batch before reconsidering work categories. Otherwise
       // changing availability can shuffle the reserved slots on every tick.
-      if (removalsPending && r.energy >= 25 && removalStep(s,r,dt,{defs:PROJECTS,recipes:PROCESSES,workSpot,go,stored:storedMaterials,capacity:storageCapacity,change:changeMaterial,invalidate:invalidateNavigation,say,placement:placementError,grade:gradeFoundation})) continue;
+      if (removalsPending && r.energy >= 25 && removalStep(s,r,dt,{bridgeAccessError,defs:PROJECTS,recipes:PROCESSES,workSpot,go,stored:storedMaterials,capacity:storageCapacity,change:changeMaterial,invalidate:invalidateNavigation,say,placement:placementError,grade:gradeFoundation})) continue;
       if (r.outsideJobEnabled && !r.dayShiftBooked && startOutsideWork(s,r,route)) {
         outsideWorkStep(s,r,dt,go,say,materialText);
         continue;

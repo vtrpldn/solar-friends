@@ -23,7 +23,7 @@ export function validTarget(site,defs,recipes,policy=site.replenish){
 
 // Two sites sharing a target protect one village reserve. Fresh and
 // preserved meals are separate pools even though they share a trade ID.
-export function targetReserves(s,sites,recipes){
+export function targetReserves(s,sites,recipes,pools){
   const levels={};
   let preserved=0;
   for(const p of sites){
@@ -32,6 +32,7 @@ export function targetReserves(s,sites,recipes){
     if(id==='meals' && batch.preservedDays?.meals)preserved=Math.max(preserved,target);
     else levels[id]=Math.max(levels[id]||0,target);
   }
+  if(pools)Object.assign(pools,{fresh:levels.meals||0,preserved});
   if(preserved)levels.meals=(levels.meals||0)+preserved;
   return levels;
 }

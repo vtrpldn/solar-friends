@@ -81,7 +81,7 @@ function departureBlocker(s, r) {
   // takes the first load. Keep that physical handoff with the worker.
   if(r.canoe)return 'Fishing offshore. Wait for the canoe to return.';
   const operation = r.operation && s.operations?.find(op => op.id === r.operation && !op.done);
-  if (r.cargo || (operation?.phase === 'return' && !operation.returningToSite) ||
+  if (r.unpack?.phase==='carry' || r.cargo || (operation?.phase === 'return' && !operation.returningToSite) ||
       (operation?.phase === 'deliver' && !operation.water?.stagedAt) ||
       (r.action === 'service' && r.walk.length)) return 'Finishing a delivery.';
   if (r.tentPhase || r.sleepUntil || r.energy < 65) return 'Needs to rest before leaving.';

@@ -1,3 +1,4 @@
+import {mealAllowance} from './food-storage.js';
 import {buyerQuote} from './local-market.js';
 import {protectedStock} from './economy-policies.js';
 import {pendingExports,reserveExport,tradeDay,TRADE_RULES,transportCost} from './physical-trade.js';
@@ -28,7 +29,7 @@ function marketWindow(s){
   return {earliest,closing,nextMorning};
 }
 
-export function packSurplus(s,excess,materials,count,change,report){
+export function packSurplus(s,excess,materials,count,change,report,pools){
   const entries=Object.entries(excess);
   if(!entries.length)return;
   const day=tradeDay(s),{earliest}=marketWindow(s);
@@ -50,7 +51,9 @@ export function packSurplus(s,excess,materials,count,change,report){
     // on the shelf for immediate use and keep its original expiry.
     const tooLate=s.foodStorage.lots[id].reduce((n,l)=>n+(l.expires<=earliest?l.n:0),0);
     let left=Math.floor(Math.min(demand,available,units-tooLate)),reserved=0;
-    const take=(state,key,n)=>change(state,key,n,undefined,'transfer',{expiresAfter:earliest});
+    const allowance=id==='meals'&&pools?mealAllowance(s,pools,earliest):null;
+    if(allowance)left=Math.min(left,allowance.fresh+allowance.preserved);
+    const take=(state,key,n)=>change(state,key,n,undefined,'transfer',{expiresAfter:earliest,mealAllowance:allowance});
     while(left>0 && reserveExport(s,id,materials,count,take,count(s,id)-left)){
       const order=s.trade.orders.at(-1);
       order.surplus=true;

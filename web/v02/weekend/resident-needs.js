@@ -232,7 +232,14 @@ export function advanceNeed(s,r,dt,api) {
  if(!api.go(r,task.target))return true;
  if(task.lunch){
   if(!task.plated){
+    const pantry=task.shelf&&s.projects.find(p=>p.id===task.shelf&&!p.removal);
+    if((task.shelf&&!pantry)||!eatMeal(s,pantry,true)){
+     release(r);r.needBlocked='No serving left here. Looking for food elsewhere.';r.needRetryAt=s.time+3;return true;
+    }
+    // Settle the portion at pickup. Interrupting the walk cannot erase it.
     task.plated=true;
+    r.lastMealAt=s.time;r.needs.hunger=90;
+    r.needs.bladder=clamp(r.needs.bladder-5);r.needs.bowels=clamp(r.needs.bowels-4);
     task.target=task.lunch.target;
     task.facing=task.lunch.facing;
     task.label=task.lunch.label;
@@ -265,9 +272,11 @@ export function advanceNeed(s,r,dt,api) {
   if(drinkWater(s,task.site,.5))n.hydration=Math.min(100,n.hydration+20);
   else return retry('Drinking source emptied. Carry water to a tank.');
  } else if(task.kind==='hunger') {
+  if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
-  if((task.shelf&&!shelf)||!eatMeal(s,shelf))return retry('No serving left here. Looking for food elsewhere.');
+  if((task.shelf&&!shelf)||!eatMeal(s,shelf,true))return retry('No serving left here. Looking for food elsewhere.');
   r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
+  }
  } else if(task.kind==='hygiene') {
   if(task.river){
    if(ensureHydrology(s).river<1)return retry('Not enough river water to wash.');
