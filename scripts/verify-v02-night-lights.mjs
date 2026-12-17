@@ -15,7 +15,11 @@ for(const [key,def] of Object.entries(PROJECTS)){
   if(!POWER_LOAD[def.kind] || def.kind==='water-pump')continue;
   const root=compactModel(createAsset(def.asset));
   const lights=prepareHouseLighting(root);
-  assert(lights.spill && lights.panes.length,key+' has a physical source');
+  assert(lights.sources.length && lights.panes.length,key+' has a physical source');
+  for(const {spill} of lights.sources){
+    assert(lights.panes.some(p=>(p.fixture||p.porch||p.lamp) && p.center.distanceTo(spill)<.6),
+      key+' casts light from a mounted bulb');
+  }
   kinds.add(def.kind);
   disposeModel(root);
 }

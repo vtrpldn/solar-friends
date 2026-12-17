@@ -761,8 +761,8 @@ function updateUtilityLighting() {
   updateGroundLights(emitters,night);
   // Fade the point contribution near the ninth emitter so crossing the
   // boundary never pops an entire wall from dark to bright.
-  const lit=night ? selectBuildingLights(sys.nodes,emitters,walk.resident ? walk.camera.position : controls.target,world,9,dreamPreview) : [];
-  const boundary=lit[8] && emitters.get(lit[8].id).houseLighting.distance;
+  const lit=night ? selectBuildingLights(sys.nodes,emitters,walk.resident ? walk.camera.position : controls.target,9,dreamPreview) : [];
+  const boundary=lit[8]?.distance;
   for (let index = 0; index < 8; index++) {
     let light = utilityLights[index];
     if (!light) {
@@ -770,16 +770,15 @@ function updateUtilityLighting() {
       scene.add(light);
       utilityLights.push(light);
     }
-    const n = lit[index];
-    if (!n) {
+    const source = lit[index];
+    if (!source) {
       light.intensity = 0;
       continue;
     }
-    const {houseLighting:source}=emitters.get(n.id);
     light.position.copy(source.worldPosition);
-    light.distance=source.lamp || source.lanterns ? 8 : 5;
+    light.distance=source.range;
     const fade=boundary==null ? 1 : THREE.MathUtils.smoothstep(boundary-source.distance,0,4);
-    light.intensity=night*fade*(source.lanterns ? 13 : source.lamp ? 7.5 : source.fixture ? 5 : source.porch ? 2.8 : 1.4);
+    light.intensity=night*fade*source.intensity;
   }
 }
 const buildings = new Map();
