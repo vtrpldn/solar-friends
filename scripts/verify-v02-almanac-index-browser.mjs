@@ -101,6 +101,16 @@ try {
   await loc('[data-page-section=budgets]').click();
   assert.equal(await reserve.inputValue(),'150');
   assert.equal(await allowance.inputValue(),'215');
+  await loc('[data-page-section=cash]').click();
+  assert.match(await loc('#finance-screen-cash').innerText(),/Seven days of groceries.*9 separate orders/);
+  await page.getByRole('button',{name:'Food budget',exact:true}).click();
+  await selected('food');
+  const budget=page.getByLabel('Daily food purchase budget including transport (R$)');
+  assert(await budget.isVisible());
+  assert.equal(await budget.inputValue(),'260');
+  await budget.fill('50');
+  await budget.press('Tab');
+  await page.getByText(/Your daily limit is too low/).waitFor();
   assert.deepEqual(errors,[]);
   console.log('PASS Almanac topic lookup, section history, pinning, budgets, filters, supply links and utility inspection');
 } finally {

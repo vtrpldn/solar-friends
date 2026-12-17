@@ -490,8 +490,8 @@ export function createManagement({
         const waste=document.createElement('p');waste.textContent=s.mode==='sandbox'?'Food does not spoil in sandbox.':forecast.atRisk>0?`About ${forecast.atRisk.toFixed(1)} portions may spoil during this reserve period. Cook short-lived ingredients, dry provisions for later, or lower production targets.`:'No stored portions are forecast to spoil during this reserve period.';settingsBody.append(waste);
         const packCost=MATERIALS.food.price+transportCost(s);
         const reserveNote=document.createElement('p');
-        reserveNote.textContent=`One order covers ${MATERIALS.food.quantity} portions for ${brl(packCost)} including a dedicated ${s.deliveryOnly?'delivery':'trip'}. The village needs ${s.people.length*3} portions per day. The budget limits spending without setting cash aside.`;
-        if(s.emergencyFood!==false && foodPurchaseLimit(s,MATERIALS.food)<packCost)reserveNote.textContent+=' Your daily limit is too low for a dedicated order.';
+        reserveNote.textContent=`One order covers ${MATERIALS.food.quantity} portions for ${brl(packCost)} including a dedicated ${s.deliveryOnly?'delivery':'trip'}. Below two meals per person, the grocer can split the order for ${brl(MATERIALS.food.price/2+transportCost(s))} if cash or the budget runs short.`;
+        if(s.emergencyFood!==false && foodPurchaseLimit(s,MATERIALS.food)<MATERIALS.food.price/2+transportCost(s))reserveNote.textContent+=' Your daily limit is too low for a dedicated order.';
         settingsBody.append(reserveNote);
       }
       for (const group of groups) {

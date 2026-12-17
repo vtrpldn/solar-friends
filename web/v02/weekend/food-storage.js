@@ -145,7 +145,7 @@ export function validFoodStorage(s,recipes={},materials={}){
    if(op[field])for(const [id,lots]of Object.entries(op[field]))if(lots.reduce((n,l)=>n+l.n,0)>(expected[id]||0)+1e-6)return false;
   }
  }
- return [...activeTrips(s),s.delivery].filter(Boolean).every(t=>!t.foodLots||(valid(t.foodLots)&&(!materials[t.material]||t.foodLots.reduce((n,l)=>n+l.n,0)<=materials[t.material].quantity+1e-6)));
+ return [...activeTrips(s),s.delivery].filter(Boolean).every(t=>!t.foodLots||(valid(t.foodLots)&&(!materials[t.material]||t.foodLots.reduce((n,l)=>n+l.n,0)<=(t.quantity??materials[t.material].quantity)+1e-6)));
 }
 export function foodStorageText(s){
  if(s.mode==='sandbox')return 'Food spoilage is disabled in sandbox.';

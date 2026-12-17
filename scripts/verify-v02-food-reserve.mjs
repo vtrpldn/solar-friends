@@ -23,6 +23,26 @@ for(const town of ['nearby','drive','remote'])for(const deliveryOnly of [false,t
  assert(limit>=order*2&&limit<order*2+10,'default covers two orders including travel');
  v.foodPurchaseBudget=0;assert.equal(foodPurchaseLimit(v,MATERIALS.food),0);
 }
+// Emergency half packs use the normal logistics and the same unit price.
+for(const deliveryOnly of [false,true]){
+ const half=()=>village({materials:{food:4,meals:0}}).s;
+ const v=half();v.deliveryOnly=deliveryOnly;
+ const cost=MATERIALS.food.price/2+transportCost(v);
+ v.money=cost;tick(v,.1);
+ assert.equal(v.money,0);
+ assert.equal(v.foodPurchases.spent,cost);
+ assert.equal(v.suppliers.food.units,6);
+ const restored=restore(save(v));assert(restored);
+ const order=restored.delivery??restored.trip;
+ assert.equal(order.quantity,6);
+ assert.equal(order.foodLots[0].n,6);
+ order.foodLots[0].n=12;
+ assert(!restore(save(restored)),'a split order cannot turn into a full pack on reload');
+ const capped=half();capped.deliveryOnly=deliveryOnly;capped.foodPurchaseBudget=cost-.01;
+ tick(capped,.1);assert(!capped.foodPurchases,'honor the last cent of the daily limit');
+ capped.foodPurchaseBudget=cost;advance(capped,{seconds:12});
+ assert.equal(capped.foodPurchases.spent,cost);
+}
 for(const days of [3,7]){
  const {s}=village({zero:true,food:{food:105},money:1000,emergencyFood:true});
  s.foodReserveDays=days;s.deliveryOnly=true;

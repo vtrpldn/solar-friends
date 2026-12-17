@@ -828,21 +828,28 @@ function maintainFood(s) {
   if (s.emergencyFood === false || s.time < (s.nextFoodTrip || 0)) return;
   // A long reserve target cannot extend an ingredient's shelf life. Wait for
   // enough room in the meal plan to use the order instead of reselling it.
-  const quantity=MATERIALS.food.quantity;
+  const day = Math.floor((540 + s.time * .45) / 1440);
+  const spent = s.foodPurchases?.day === day ? s.foodPurchases.spent : 0;
+  const fare=pickupFare(s),full=MATERIALS.food;
+  const remaining=Math.round((foodPurchaseLimit(s,full)-spent)*100);
+  const cash=Math.round(spendableMoney(s)*100);
+  // Below two meals per person the grocer can split a sack. Prefer a full
+  // order when possible, and let an inbound order arrive before splitting.
+  const split=served<s.people.length*2 && !incoming.length && Math.min(cash,remaining)<Math.round((full.price+fare)*100);
+  const pack=split?{...full,quantity:full.quantity/2,price:full.price/2}:full;
+  const {quantity}=pack;
   const order={material:'food',foodLots:freshLots(s,'food',quantity)};
   const gain=pantryForecast(s,s.foodReserveDays,[...incoming,order]).served-served;
   if(gain<=0 || (served>=s.people.length*3 && gain<Math.min(quantity,shortfall)))return;
-  const day = Math.floor((540 + s.time * .45) / 1440);
-  const spent = s.foodPurchases?.day === day ? s.foodPurchases.spent : 0;
-  const cost = MATERIALS.food.price + pickupFare(s);
-  if (spendableMoney(s) < cost) {
+  const cost=Math.round((pack.price+fare)*100);
+  if (cash < cost) {
     // Going hungry for want of money should not pass in silence.
     const broke='Food reserve is low, but savings cannot cover an emergency food run.';
     if(!s.log.includes(broke))say(s,broke);
     return;
   }
-  if (Math.round((spent + cost) * 100) <= Math.round(foodPurchaseLimit(s,MATERIALS.food) * 100) && supplyRun(s,'food')) {
-    s.foodPurchases = {day, spent: Math.round((spent + cost) * 100) / 100};
+  if (cost <= remaining && orderSupplies(s,'food',null,false,pack)) {
+    s.foodPurchases = {day, spent: (Math.round(spent*100)+cost)/100};
     // The trip itself is logged on departure and return. Every run is still
     // recorded for the day recap, but the policy hint is only repeated in the
     // log once it has scrolled out of the recent lines.
@@ -2133,29 +2140,32 @@ export function inboundStock(s){
   return activeTrips(s).reduce((n,t)=>n+purchaseQuantity(t,MATERIALS)+returnedFoodQuantity(s,t),purchaseQuantity(s.delivery,MATERIALS));
 }
 export function supplyRun(s,material="wood",project=null,saleOnly=false){
+ return orderSupplies(s,material,project,saleOnly,MATERIALS[material]);
+}
+function orderSupplies(s,material,project,saleOnly,item){
  const hour=((540+s.time*.45)/60)%24;
  if(hour<7||hour>=18)return false;
- if(s.deliveryOnly&&!saleOnly)return orderDelivery(s,material,project,MATERIALS,storedMaterials(s)+inboundStock(s),storageCapacity(s));
+ if(s.deliveryOnly&&!saleOnly)return orderDelivery(s,material,project,MATERIALS,storedMaterials(s)+inboundStock(s),storageCapacity(s),item);
  // A car already taking sales to town can bring supplies home for the same fare.
  if(!project&&!saleOnly){
   const trip=returnPickup(s);
-  const item=MATERIALS[material];
   if(trip&&item?.quantity&&fitsCargo({[material]:item.quantity})&&storedMaterials(s)+inboundStock(s)+item.quantity<=storageCapacity(s)&&spendableMoney(s)>=item.price&&reserveSupplier(s,{[material]:item.quantity},MATERIALS)){
    transact(s,-item.price,purchaseCategory(material),`Bought ${item.quantity} ${item.name} on the existing town trip`);
    trip.material=material;trip.saleOnly=false;
+   if(item.quantity!==MATERIALS[material].quantity)trip.quantity=item.quantity;
    if(FOOD_DAYS[material])trip.foodLots=freshLots(s,material,item.quantity);
    say(s,`Added ${item.name} to the existing town trip. No extra fuel charge.`);return true;
   }
  }
  if(s.trip&&s.secondTrip)return false;
- if(!s.trip)return startSupplyRun(s,material,project,saleOnly);
+ if(!s.trip)return startSupplyRun(s,material,project,saleOnly,item);
  const first=s.trip;s.trip=null;s.secondTrip=first;let second=null,result=false;
- try{result=startSupplyRun(s,material,project,saleOnly);second=s.trip;}
+ try{result=startSupplyRun(s,material,project,saleOnly,item);second=s.trip;}
  finally{s.trip=first;s.secondTrip=second;}
  return result;
 }
-function startSupplyRun(s, material = "wood", project = null, saleOnly = false) {
-  const item = MATERIALS[material],fare=transportCost({...s,deliveryOnly:false});
+function startSupplyRun(s,material,project,saleOnly,item) {
+  const fare=transportCost({...s,deliveryOnly:false});
   if (
     !item ||
     !item.quantity ||
@@ -2195,6 +2205,7 @@ function startSupplyRun(s, material = "wood", project = null, saleOnly = false) 
     phase: "boarding",
     boardingFare:fare,
   };
+  if(item.quantity!==MATERIALS[material].quantity)s.trip.quantity=item.quantity;
   if(!project&&!saleOnly&&FOOD_DAYS[material])s.trip.foodLots=freshLots(s,material,item.quantity);
   loadExports(s,s.trip);
   r.job = null;
@@ -3236,7 +3247,7 @@ function finishUnload(s,trip,r,store) {
   if(trip.foodSpoiled)say(s,`${r.name} returned from town. Some of the purchased food spoiled during the trip.`);
   else if(trip.saleOnly)say(s,`${r.name} returned from selling the village surplus.`);
   else if(trip.project)say(s,`${r.name} unloaded the reserved building materials. Any remaining materials will follow on another trip.`);
-  else say(s,`${r.name} unloaded ${item.quantity} ${item.name} from the car.`);
+  else say(s,`${r.name} unloaded ${trip.quantity??item.quantity} ${item.name} from the car.`);
 }
 
 // Blueprint pickups, exports and town trips: boarding, driving, unloading.
@@ -3801,6 +3812,7 @@ function restoreState(text, fail) {
         return false;
       });
     }
+    if(activeTrips(s).some(t=>t.quantity!==undefined && (t.material!=='food'||t.quantity!==MATERIALS.food.quantity/2||t.saleOnly||t.project||!t.foodLots)))return fail('split food order');
     if(activeTrips(s).some(t=>t.boardingFare!==undefined && (t.phase!=='boarding'||t.boardingFare!==transportCost({...s,deliveryOnly:false}))))return fail('trip boarding fare');
     if(!validWeather(s))return fail('weather');if(!validHydrology(s))return fail('hydrology');if(!validAnimalCare(s,PROJECTS))return fail('animal care');
     ensureHydrology(s);
