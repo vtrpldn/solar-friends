@@ -185,8 +185,147 @@ function dance(rig, time) {
   plantFeet(rig,feet);
 }
 
+function makeFootball(root){
+  const football=prop(root,'football');
+  ball(football,.11,'plaster',0,0,0,[1,1,1],1);
+  const vertices=new THREE.IcosahedronGeometry(.107);
+  const coords=vertices.getAttribute('position');
+  const used=new Set();
+  for(let i=0;i<coords.count;i++){
+    const v=new THREE.Vector3().fromBufferAttribute(coords,i);
+    const key=v.toArray().join(',');
+    if(used.has(key))continue;
+    used.add(key);
+    const patch=cylinder(football,.036,.036,.006,'teal',v.x,v.y,v.z,5);
+    patch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
+  }
+  vertices.dispose();
+  return football;
+}
+
+// Each flight lasts 0.78 s. The next instep comes up just before impact,
+// follows through, then returns to support the other leg.
+function embaixadinhas(rig,time){
+  const flight=.78, count=time/flight, t=cycle(count,1);
+  const side=Math.floor(count)%2?1:-1;
+  const sway=Math.cos(Math.PI*count);
+  rig.football.position.set(.13*side*(1-2*t),.414+4.905*flight*flight*t*(1-t),.46);
+  rig.football.rotation.set(-time*4,time*1.3,0);
+  rig.hips.position.set(.091*sway,.844-.019*Math.cos(t*tau),0);
+  rig.head.rotation.x=.38-.32*Math.sin(t*Math.PI);
+  for(let i=0;i<2;i++){
+    const sign=i?1:-1;
+    const phase=cycle(count-i+.42,2);
+    const lift=windowed(phase,0,.50,.53,.96);
+    feet[i].set(.13*sign,.065+.185*lift,.055+.33*lift);
+    rig.arms[i].shoulder.rotation.z=sign*(.52+.23*sign*sway);
+    rig.arms[i].elbow.rotation.x=-.38+.16*sign*sway;
+  }
+  plantFeet(rig,feet);
+}
+
+function ginga(rig,time,reach){
+  const step=time/.82;
+  const sway=Math.cos(step*Math.PI);
+  rig.hips.position.set(.145*sway,.735-.046*sway*sway,-.09);
+  rig.hips.rotation.y=.32*sway;
+  rig.hips.rotation.x=.22;
+  rig.head.rotation.y=-.29*sway;
+  rig.head.rotation.x=-.18;
+  for(let i=0;i<2;i++){
+    const side=i?1:-1;
+    const phase=cycle(step-i+.5,2);
+    const back=windowed(phase,0,.46,.54,1);
+    feet[i].set(side*(.265-.14*back),.065+.074*Math.sin(Math.PI*back),.13-.65*back);
+    const guard=(1-side*sway)*.5;
+    reach(rig.arms[i],.01+.36*guard,.18+.13*guard,side*(.53-.59*guard));
+  }
+  plantFeet(rig,feet);
+}
+
+function makeViolao(hips) {
+  const guitar=prop(hips,'violao');
+  guitar.position.set(-.12,.11,.275);
+  guitar.rotation.z=.32;
+  for(const [x,r] of [[-.09,.18],[.125,.14]]){
+    ball(guitar,r,'timber',x,0,0,[1,1,.36]);
+    ball(guitar,r*.98,'timberLight',x,0,.049,[1,1,.09]);
+  }
+  box(guitar,.46,.074,.052,'hair',.45,0,.028);
+  box(guitar,.13,.092,.045,'timber',.74,0,.03);
+  for(const x of [.70,.74,.78])
+    box(guitar,.019,.123,.019,'plaster',x,0,.03);
+  for(const [r,z,c] of [[.078,.066,'tile'],[.061,.074,'hair']])
+    cylinder(guitar,r,r,.009,c,.064,0,z,16).rotation.x=Math.PI/2;
+  box(guitar,.037,.132,.02,'hair',-.136,0,.07);
+  for(let i=0;i<6;i++)box(guitar,.86,.003,.004,'plaster',.29,(i-2.5)*.011,.083);
+  return guitar;
+}
+
+function playViolao(rig,t,reach){
+  const pulse=t*tau/beat;
+  const sway=.025*Math.sin(pulse/2);
+  rig.hips.position.x=sway;
+  rig.head.rotation.x=.13+.055*Math.sin(pulse);
+  rig.head.rotation.y=.16+.19*Math.cos(pulse/4);
+  const fret=.275+.055*Math.sin(pulse/4);
+  reach(rig.arms[1],.11+fret*.315,.31,-.12+fret*.95);
+  const stroke=.095*Math.sin(pulse)+.023*Math.sin(2*pulse);
+  reach(rig.arms[0],.118+stroke,.402,-.10-stroke*.32);
+  plantFeet(rig);
+}
+
+function makeCup(hips,kind){
+  const cup=prop(hips,kind);
+  if(kind==='cafe'){
+    cylinder(cup,.067,.049,.107,'plaster');
+    cylinder(cup,.069,.069,.012,'teal',0,.053,0);
+    cylinder(cup,.061,.061,.005,'hair',0,.059,0);
+    const handle=new THREE.Mesh(new THREE.TorusGeometry(.037,.01,5,10),cup.children[0].material);
+    handle.position.x=.068;
+    cup.add(handle);
+  }else{
+    const cold=kind==='terere';
+    const body=cold?'teal':'timber';
+    ball(cup,.086,body,0,-.012,0,[.91,1,.91]);
+    cylinder(cup,.082,.049,.066,body,0,.067,0);
+    cylinder(cup,.086,.086,.015,'plaster',0,.097,0);
+    cylinder(cup,.08,.08,.009,'leaf',0,.105,0);
+    beam(cup,[.03,.104,0],[-.036,.255,-.071],.014,'stone');
+    beam(cup,[-.036,.255,-.071],[-.042,.262,-.095],.018,'plaster');
+  }
+  return cup;
+}
+
+function sip(rig,kind,time,reach){
+  const cup=rig[kind],coffee=kind==='cafe';
+  const t=cycle(time,8);
+  const lift=windowed(t,1,2.35,3.6,5);
+  const tilt=coffee?-.54*windowed(t,2.3,2.95,3.23,3.73):0;
+  const x=lerp(.145,coffee?.012:.04,lift);
+  const y=lerp(.105+.009*Math.sin(time*2),coffee?.462:.245,lift);
+  const z=lerp(.337,coffee?.251:.285,lift);
+  cup.position.set(x,y,z);
+  cup.rotation.x=tilt;
+  reach(rig.arms[1],y,z,x+(coffee?.092:.097));
+  reach(rig.arms[0],.076+.04*lift,.26,-.227);
+  rig.head.rotation.x=.045+.09*lift+tilt*.25;
+  rig.head.rotation.y=.13*Math.sin(time*.87)*(1-lift);
+  plantFeet(rig);
+}
+
 export function poseLeisure(rig, action, time, reach, scale) {
-  if (action === 'drum') {
+  if(action==='embaixadinhas'){
+    rig.football ??= makeFootball(rig.root);
+    embaixadinhas(rig,time);
+  }else if(action==='ginga')ginga(rig,time,reach);
+  else if(action==='violao'){
+    rig.violao ??= makeViolao(rig.hips);
+    playViolao(rig,time,reach);
+  }else if(action==='cafe' || action==='terere' || action==='chimarrao'){
+    rig[action] ??= makeCup(rig.hips,action);
+    sip(rig,action,time,reach);
+  }else if (action === 'drum') {
     rig.drum ??= makeDrum(rig.hips);
     playDrum(rig, time, reach);
   } else if (action === 'paint') {
@@ -198,6 +337,15 @@ export function poseLeisure(rig, action, time, reach, scale) {
     dominoes(rig, time, reach);
   } else if (action === 'dance') dance(rig, time);
 
+  for(const key of ['violao','cafe','terere','chimarrao']){
+    if(!rig[key])continue;
+    rig[key].visible=action===key;
+    if(rig[key].visible)rig[key].scale.setScalar(scale);
+  }
+  if(rig.football){
+    rig.football.visible=action==='embaixadinhas';
+    if(rig.football.visible)rig.football.scale.setScalar(scale);
+  }
   if (rig.drum) rig.drum.visible = action === 'drum';
   if (rig.brush) rig.brush.visible = rig.palette.visible = action === 'paint';
   if (rig.domino) rig.domino.visible = action === 'dominoes';

@@ -453,7 +453,7 @@ function reach(arm, y, z, x = arm.shoulder.position.x) {
       ),
     );
 }
-const propKeys=[...siteKits,'cargo','barrow','axe','can','book','bowl','drum','palette','brush','domino'];
+const propKeys=[...siteKits,'cargo','barrow','axe','can','book','bowl','cafe','terere','chimarrao','violao','football','drum','palette','brush','domino'];
 const onGround = action => action==='ground-read' || action==='ground-relax' || action==='fire-sit';
 const walking = action => action==='walk' || action==='carry-walk' || action==='duck-walk';
 const seated = action => action==='sit' || action==='toilet' || action==='dominoes';
