@@ -54,6 +54,7 @@ export const BINDINGS = [
   {id: 'build', group: 'Village', label: 'B', text: 'Build catalog', key: ['b'], panel: 'build', hint: '[data-panel-toggle="build"]'},
   {id: 'projects', group: 'Village', label: 'J', text: 'Projects', key: ['j'], panel: 'projects-panel', hint: '[data-panel-toggle="projects-panel"]'},
   {id: 'residents', group: 'Village', label: 'N', text: 'Residents', key: ['n'], panel: 'people', modal: 'people', hint: '[data-panel-toggle="people"]'},
+  {id: 'alerts', group: 'Village', label: 'Shift+N', text: 'Village alerts and recent activity', key: ['n'], shift: true, modal: 'village-alerts', quiet: '#show-alerts'},
   {id: 'terrain', group: 'Village', label: 'T', text: 'Terrain tools', key: ['t'], panel: 'terrain-panel', hint: '[data-panel-toggle="terrain-panel"]'},
   {id: 'search', group: 'Village', label: '/', text: 'Search buildings or focus the current Almanac search', key: ['/'], shift: 'any', modal: 'management',
     hint: '#build-search, #resource-search, #network-search, #directory-search'},

@@ -20,6 +20,10 @@ Use **Find in Almanac** to jump to a chapter, activity, supply or building. Try 
 
 **Finances (M)** separates cash and paid work, budgets and upkeep, transactions and assets. **Neighbours (O)** groups work parties, courses, festas and weekly meetings. In **Crafting (C)**, select a missing ingredient to inspect its stock or choose a site for a missing workbench. In Water and Power, follow either end of a connection to inspect a site. Only the switch changes the connection.
 
+**Alerts (Shift+N)** opens the bell at the top left. The count tracks active problems, including those whose banners you dismissed. The village pauses while you read. Follow an alert to the relevant Almanac controls or the affected site. Urgent problems appear first. **Resolved** shows the last 12 recoveries observed during this play session. **Village log** shows the village’s saved events.
+
+Banners appear for new problems and escalations. Choose **All alerts**, **Urgent only** or **Off** at the bottom of the panel. The setting applies to all villages in this browser. Alerts refresh from the current state after loading or advancing days. Brief problems that start and end entirely within a time skip may only appear in the skip summary or log.
+
 **Overview (H)** lists urgent needs and links to the relevant controls. The hourly trends use up to one game hour of observations and appear after five game minutes. Water shows groundwater and river trends. Usable charge excludes switched-off batteries, including in Sandbox.
 
 **Buildings (Z)** opens the directory. Search by building, resident or stored supply, filter by status or category, then select two or three buildings to compare. Use **Find on map** to inspect a site. Esc returns to the same list or comparison. The Projects list also remembers your place.

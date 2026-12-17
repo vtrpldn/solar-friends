@@ -28,6 +28,7 @@ import {skipDays} from './time-skip.js';
 import {snapshotVillage, summarizeSkip} from './time-skip-summary.js';
 import {renderSkipSummary} from './time-skip-summary-ui.js';
 import {basicNeeds,renderBasicNeeds} from './basic-needs.js';
+import {installAlerts} from './alert-center.js';
 import {installAccessibility,reducedMotion} from './accessibility.js';
 import {createVillageScreens} from './village-screen.js';
 import {forecast,weatherText,HOUR} from './weather.js';
@@ -1148,7 +1149,7 @@ function releasePause(resume) {
 let pauseResume = false;
 function viewPauseState() {
   if (document.querySelector('.village-saves[open]')) return savesWasPaused;
-  if (document.querySelector('.building-decision[open], #accessibility-dialog[open]')) return pauseResume;
+  if (document.querySelector('.building-decision[open], #accessibility-dialog[open], #village-alerts[open]')) return pauseResume;
   if ($('controls-dialog').open) return controlsWasPaused;
   if (management?.isOpen) return management.resumePaused;
   if (openPanel) return openPanel === 'people' ? residentsWasPaused : trayWasPaused;
@@ -1833,6 +1834,7 @@ const shortcutActions = {
   build: () => togglePanel('build'),
   projects: () => togglePanel('projects-panel'),
   residents: () => togglePanel('people'),
+  alerts: () => alerts.toggle(),
   terrain: () => togglePanel('terrain-panel'),
   search: () => {
     if (!management.isOpen) {
@@ -2484,8 +2486,9 @@ filterBuildings();
 let arrivalMessageShown = false;
 function renderUI() {
   farmingUI?.refresh();
+  const needs = basicNeeds(s);
   const signature = JSON.stringify([
-    basicNeeds(s),
+    needs,
     openPanel,
     s.stage,
     s.opening,
@@ -2530,7 +2533,8 @@ function renderUI() {
   renderArrivalMessages();
   renderVillageControls();
   renderCampProgress();
-  renderSupplyCounters();
+  renderSupplyCounters(needs);
+  alerts.render(needs, uiActive() && !arrivalPreview && s.stage === "playing");
   renderClockAndWeather();
   renderProjectLists();
   if (openPanel === 'people') renderResidents();
@@ -2595,7 +2599,7 @@ function renderVillageControls() {
 }
 
 // The resource counters in the header, with trends and basic needs.
-function renderSupplyCounters() {
+function renderSupplyCounters(needs) {
   const active = uiActive();
   const snapshot=resourceSnapshot(s);
   const trends=resourceTrends(s.time,snapshot);
@@ -2635,7 +2639,7 @@ function renderSupplyCounters() {
     disabledReason(button, "Wait for the residents to arrive and choose a campsite to manage village supplies.");
     button.disabled = !active;
   });
-  renderBasicNeeds($("supplies"),s);
+  renderBasicNeeds($("supplies"),s,needs);
   illustrateResources($("supplies"));
 }
 
@@ -3152,6 +3156,28 @@ $("purchase").onchange = () => {
 // A paused lighting study may only draw the HUD once, so all shortcut
 // targets must exist before the first render.
 const lenses = installLenses({state:()=>s,camera,world,focus,inspect:id=>{setPanel(null);selected=id;renderUI();}});
+const alerts = installAlerts({
+  state: () => s, holdPause, releasePause,
+  beforeOpen: () => {
+    $("almanac-menu").open = viewMenu.open = false;
+    if (lenses.menuOpen) lenses.closeMenu();
+    refreshUI();
+  },
+  visit: ({screen,options}) => {
+    if (screen !== 'inspect') return management.open(screen,options);
+    const site = s.projects.find(p => p.id === options.siteId);
+    if (!site) return;
+    if (farmingUI.placingField()) $("close-farm").click();
+    setPanel(null);
+    inspectionOrigin = null;
+    selected = site.id;
+    $("focus-selection").click();
+    if (site.cultivation) farmingUI.open(options.bedId);
+    refreshUI();
+    $("selection").scrollTop = 0;
+    ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
+  },
+});
 installDock({viewMenu, lenses, open: key=>management.open(key)});
 renderUI();
 // The land takes the keys from the first press; panels take focus when opened.
