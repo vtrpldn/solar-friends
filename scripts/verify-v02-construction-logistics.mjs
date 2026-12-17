@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import {plan,tick,PROJECTS,requiredLoads,save,restore,prioritize} from '../web/v02/weekend/simulation.js';
 import {crewLimit,carriedLoads} from '../web/v02/weekend/construction-logistics.js';
-import {village} from './fixtures.mjs';
+import {village,DAY} from './fixtures.mjs';
 const {s}=village({seed:0,camp:'clearing',fast:false});
 s.wood=200;for(const k of Object.keys(s.materials))s.materials[k]=50;
 assert.equal(plan(s,'covered-stores',40,39),'');
 const depot=s.projects[0];depot.delivered=requiredLoads(depot.key);depot.work=PROJECTS[depot.key].work;
 assert.equal(plan(s,'shelter',43,40),'');
 const project=s.projects[1];let staged=false,batched=false,reloaded=false;
-for(let step=0;step<25000 && project.work<PROJECTS[project.key].work;step++) {
- tick(s,.1);
+// Allow a full day from arrival so a crew can resume after sleeping.
+const dt=.1;
+for(let step=0;step<DAY/dt && project.work<PROJECTS[project.key].work;step++) {
+ tick(s,dt);
  const cargo=s.people.filter(r=>r.job===project.id).reduce((n,r)=>n+carriedLoads(r),0);
  assert(project.delivered+(project.staged||0)+cargo<=requiredLoads(project.key),'reserved loads must never duplicate');
  staged ||= project.staged>0;batched ||= s.people.some(r=>r.haulLoads>1);
