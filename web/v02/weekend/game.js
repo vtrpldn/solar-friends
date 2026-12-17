@@ -43,6 +43,7 @@ import {returnPickup,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
+import {riverPowerPreview} from './river-power.js';
 import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
 import {constructionSpecText} from './construction-specs.js';
@@ -158,6 +159,7 @@ import {
   sellMaterial,
   storageCapacity,
   storedMaterials,
+  inboundStock,
   restingDoor,
   MATERIALS,
   materialText,
@@ -1496,6 +1498,7 @@ function updatePlacementPreview() {
     if(!error && placing==='fishing-pier')hint='Fishing pier · Snapped to the waterline. '+hint;
     if(!error && placing==='hydro' && isTidalGenerator(s,{...cell,key:placing}))
       hint='Tidal generator · Up to 1.2 kW between high and low tide. '+hint;
+    else if(!error && placing==='hydro')hint=riverPowerPreview(s,cell,moving);
     if(!error && placing==='water-pump' && seaIntake(cell.x,cell.z,s.landSeed))
       hint='Sea intake · Fit the seawater filter after construction. '+hint;
     if (placing === "road" && shiftPlacement && lastRoad) {
@@ -2506,7 +2509,7 @@ function renderUI() {
     s.operations?.map((o) => [o.id, o.done, Math.floor(o.work), o.status]),
     $("purchase").value,
     Math.floor(s.time * 0.45),
-    s.trip && Math.ceil(s.trip.left),
+    ...activeTrips(s).map(t=>[t.vehicle,t.person,Math.ceil(t.left),t.phase,t.toCar,t.barrow,t.remaining,t.spaceNeeded]),
     s.rain,
     s.rainSeen,
     s.rainResolved,
@@ -2923,9 +2926,11 @@ function renderTownAndTrade() {
     `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl((purchase.price + pickupFare(s)))} ${returnPickup(s)?"· existing trip, no extra fuel":"incl. transport"}`;
   const townHour=((540+s.time*.45)/60)%24;
   const supplierIssue=(townHour<7||townHour>=18) ? "Town opens at 07:00; pickups stop departing at 18:00. Planned construction and food pickups retry automatically." : supplierError(s,{[$("purchase").value]:purchase.quantity},MATERIALS);
-  disabledReason($("town"), supplierIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
+  const missingSpace = Math.ceil(storedMaterials(s) + inboundStock(s) + purchase.quantity - storageCapacity(s));
+  const storageIssue = missingSpace > 0 ? `Free ${missingSpace} storage ${missingSpace===1?'space':'spaces'} for this order. Incoming supplies already have space reserved.` : '';
+  disabledReason($("town"), supplierIssue || storageIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
   $("town").disabled =
-    !!supplierIssue ||     (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
+    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
   $("inventory").textContent = Object.keys(MATERIALS)
     .map((id) => materialText(id, materialCount(s, id)))
     .join(" · ");
@@ -2939,7 +2944,12 @@ function renderTownAndTrade() {
   sell.textContent=reason ? "Sale unavailable · "+reason
     : `Queue sale · ${materialText(id,sale.quantity)} · ${brl(sale.cents/100)} gross · ${brl(sale.cents/100-transportCost({...s,deliveryOnly:false}))} after dedicated fuel`;
   disabledReason(sell,sell.title);
-  const journeys=activeTrips(s).map(trip=>`${s.people.find(r=>r.id===trip.person).name}: ${{boarding:"walking to the car",outbound:"driving to town",away:"trading in town",inbound:"driving home",unloading:"unloading supplies"}[trip.phase]}`);
+  const journeys=activeTrips(s).map(trip=>{
+    const person=s.people.find(r=>r.id===trip.person);
+    if(!person)return `Car ${trip.vehicle+1} parked · ${trip.spaceNeeded ? 'Free '+trip.spaceNeeded+' storage '+(trip.spaceNeeded===1?'space':'spaces')+' to unload' : 'Waiting for a carrier'}`;
+    const unloading=trip.toCar?'returning for the next load':trip.barrow?'unloading by wheelbarrow':'unloading supplies';
+    return `${person.name} · ${{boarding:"walking to the car",outbound:"driving to town",away:"trading in town",inbound:"driving home",unloading}[trip.phase]}`;
+  });
   if(s.delivery)journeys.push(s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
   $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${Math.round(storedMaterials(s))}/${storageCapacity(s)} units. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
   $("rain").hidden = !s.rainSeen || s.rainResolved;
@@ -3412,11 +3422,17 @@ function placeVehicles(dt, visual, arrivalTime) {
 // bridge or work surface. The actor may have just reappeared from town.
 function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
   const look=turnResident(g,yaw,seconds,initial);
+  g.rig.rollDistance=0;
+  if(g.rig.carryTool==='wheelbarrow'){
+    const x=g.position.x+1.52*Math.sin(g.rotation.y), z=g.position.z+1.52*Math.cos(g.rotation.y);
+    g.rig.axleRise=THREE.MathUtils.clamp(elevationAt(x,z,s.elevationSeed,s.terrainPads)-g.position.y,-.34,.34);
+  }
   if(action==='walk'||action==='carry-walk'||action==='duck-walk') {
     const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ);
     const rise=g.position.y-(g.rig.pathHeight ?? g.position.y);
     const jump=initial || distance>Math.max(.6,seconds*4);
     if(jump)g.rig.grade=0;
+    if(g.rig.carryTool==='wheelbarrow' && !jump)g.rig.rollDistance=Math.hypot(distance,rise);
     time=strideTime(g.rig,action,jump?0:distance,rise);
   } else g.rig.grade=0;
   g.rig.pathHeight=g.position.y;
@@ -3430,6 +3446,9 @@ function animateResidents(seconds, visual, arrivalTime) {
     const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
     const initial=!g.rig.motion || !g.visible;
     const clock=visual.time+i*.7;
+    const trip=r.action==='town' && activeTrips(s).find(t=>t.person===r.id);
+    g.rig.carryTool=trip?.barrow ? 'wheelbarrow' : r.cargo ? s.equipment?.loans[r.id]?.item : null;
+    g.rig.emptyBarrow=!!trip?.toCar;
     if(s.arrivalAnimating) {
       const pose=arrivalPose(arrivalTime,i);
       g.visible=pose.visible;
@@ -3442,7 +3461,7 @@ function animateResidents(seconds, visual, arrivalTime) {
     const visitTime=Math.max(0,(visit?.elapsed||0)-lag);
     g.visible = r.outsideWork?.phase!=='away' &&
       (r.action !== "town" ||
-        ["boarding", "unloading"].includes(activeTrips(s).find(t=>t.person===r.id)?.phase)) &&
+        ["boarding", "unloading"].includes(trip?.phase)) &&
       r.tentPhase !== "inside" &&
       !(visit?.private && visitTime>1 && visitTime<visit.duration-1);
     if(!g.visible)continue;
@@ -3574,7 +3593,8 @@ function animateResidents(seconds, visual, arrivalTime) {
     g.position.copy(target).add(g.userData.serviceOffset);
     const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];
-    const motion=residentAction(r,upkeep,batch,production,downtime,seated);
+    const motion=trip?.barrow ? (r.walk.length?'carry-walk':'carry')
+      : residentAction(r,upkeep,batch,production,downtime,seated);
     const time=motion==='water' && batch ? Math.max(0,batch.work-lag)
       : gestureTime(r,motion,visual.time,lag,i);
     moveResident(g,motion,desiredYaw,seconds,clock,time,fromX,fromZ,initial);

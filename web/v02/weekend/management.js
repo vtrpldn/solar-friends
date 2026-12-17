@@ -280,6 +280,7 @@ export function createManagement({
       const warnings = wasteWarnings(n);
       const status = document.createElement('p');
       status.textContent = warnings.join(' · ') || 'Residents can empty sealed tanks. Treatment buildings automate disposal.';
+      if(n.id===0)status.textContent += ' The temporary camp latrine drains into this tank. Automatic service starts at half capacity when enabled.';
       if (warnings.length) status.className = 'network-warning';
       el.append(status);
       const sanitation=document.createElement('div');sanitation.className='node-actions';el.append(sanitation);
@@ -486,7 +487,7 @@ export function createManagement({
           b.className = "stock-card";
           b.dataset.action = 'stock-' + id;
           if (item.quantity) b.setAttribute('aria-pressed',String($('purchase').value === id));
-          b.title=materialUnitText(id)+" "+marketTerms(id,item)+(item.quantity?` Available from the supplier today: ${quantityText(id,supplierAvailable(s,id,MATERIALS))}.`:"");
+          b.title=(item.description ? item.description+' ' : '')+materialUnitText(id)+" "+marketTerms(id,item)+(item.quantity?` Available from the supplier today: ${quantityText(id,supplierAvailable(s,id,MATERIALS))}.`:"");
           const status = shelfStock(s, id, materialCount);
           const price = !item.quantity ? 'Find local producers →' : item.quantity === 1
             ? brl(item.price) + ' each' : `${brl(item.price)} for ${quantityText(id,item.quantity)}`;
