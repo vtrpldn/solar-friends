@@ -5,7 +5,7 @@ import {isTidalGenerator, tidalPower} from './marine.js';
 import {withdraw} from './stores.js';
 import {CALCADAO,hydrologyStep,extractWater,rainCatchments,captureRain} from './hydrology.js';
 import {CROP_CARE} from './biological-production.js';
-import {solarFactor,rainfallRate} from './weather.js';
+import {DAY,solarFactor,rainfallRate} from './weather.js';
 import {projectMaterials} from './project-materials.js';
 import {landIndex, nodeIndex, wildShortcuts, WILD_KIND} from './wild-land.js';
 export {CALCADAO,nodeIndex};
@@ -17,7 +17,65 @@ import {transact} from './finances.js';
 import {waterFactor} from './world-settings.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
 // v2 port of v1 electricity and water ownership rules. No renderer dependency.
-export const GRID_POWER = { capacity: ECONOMY_REFERENCE.electricity.capacityKw, tariff: GRID_TARIFF };
+// A residential single-phase meter bills the greater of imports and a minimum.
+// Our 30-day cycle prorates that floor by time on grid.
+export const GRID_POWER = { capacity: ECONOMY_REFERENCE.electricity.capacityKw, tariff: GRID_TARIFF, minimumKwh: 30, cycleDays: 30 };
+const CYCLE = GRID_POWER.cycleDays * DAY;
+const CLOCK_EPSILON = 1e-5;
+const newBill = () => ({elapsed: 0, connected: 0, imported: 0, carry: 0, unpaid: 0});
+
+export function gridBill(grid) {
+  const {elapsed, connected, imported, unpaid} = grid?.bill || newBill();
+  const minimum = GRID_POWER.minimumKwh * GRID_TARIFF * (connected / CYCLE);
+  return {imported, minimum, topUp: Math.max(0, minimum - imported * GRID_TARIFF),
+    unpaid, daysLeft: Math.max(1, Math.ceil((CYCLE - elapsed - CLOCK_EPSILON) / DAY))};
+}
+
+function validGridBill(grid) {
+  if (grid.bill === undefined) return true; // No readings yet.
+  if (!grid.bill) return false;
+  const {elapsed, connected, imported, unpaid, carry} = grid.bill;
+  return [elapsed, connected, imported, unpaid].every(n => Number.isFinite(n) && n >= 0) &&
+    elapsed < CYCLE && connected <= elapsed + CLOCK_EPSILON && imported <= grid.imported + 1e-5 &&
+    Number.isFinite(carry) && Math.abs(carry) < 1e-9 && unpaid <= Number.MAX_SAFE_INTEGER / 100 &&
+    imported <= GRID_POWER.capacity * connected * 24 / DAY + 1e-5;
+}
+
+function meterGrid(s, grid, dt) {
+  if (s.mode === 'sandbox') return;
+  const bill = grid.bill ??= newBill();
+  // Assign imports across a billing boundary at this step's mean draw. Snap
+  // floating-point drift from the 960,000 tenths of a normal 30-day cycle.
+  while (dt > 0) {
+    const span = bill.elapsed + dt > CYCLE + CLOCK_EPSILON ? CYCLE - bill.elapsed : dt;
+    bill.elapsed += span;
+    if (grid.enabled) bill.connected += span;
+    // Compensate the sum of tiny draws so a near-empty month still settles
+    // to the exact minimum when combined with the ledger's sub-cent carry.
+    if (grid.importing > 0) {
+      const draw = grid.importing * span * 24 / DAY - bill.carry;
+      const total = bill.imported + draw;
+      bill.carry = (total - bill.imported) - draw;
+      bill.imported = total;
+    }
+    dt -= span;
+    if (bill.elapsed >= CYCLE - CLOCK_EPSILON) {
+      bill.connected = Math.round(bill.connected * 1e5) / 1e5;
+      bill.unpaid += gridBill(grid).topUp;
+      bill.elapsed = bill.connected = bill.imported = bill.carry = 0;
+    }
+  }
+  // Keep an unpaid balance across disconnects. Only take uncommitted cash.
+  // The same category as metered imports carries their fractions of a cent.
+  if (bill.unpaid > 0 && s.money > 0) {
+    const payment = Math.min(bill.unpaid, spendableMoney(s));
+    if (payment > 0) {
+      transact(s, -payment, 'electricity', 'Grid availability minimum');
+      bill.unpaid -= payment;
+      grid.spent += payment;
+    }
+  }
+}
 // Only these three classes can be piped or carried. Slot 1 is reserved for
 // calçadão irrigation, outside the fresh water and sanitation networks.
 export const LIQUIDS = ["fresh", "greywater", "sewage"];
@@ -523,7 +581,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     let remainder = stored + generated,
       used = 0;
     const canImport = deficit => gridConnected && deficit > 0 && deficit <= gridAvailable + 1e-9 &&
-      deficit * GRID_POWER.tariff <= spendableMoney(s);
+      (s.mode === 'sandbox' || deficit * GRID_POWER.tariff <= spendableMoney(s));
     // Keep water services running before workshop equipment when supply is tight.
     for (const n of demandOrder) {
       const cycle = n.enabled && n.kind==='water-pump' && pumpCycle(s,n,wells,hours);
@@ -542,7 +600,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         const cost = shortfall * GRID_POWER.tariff;
         transact(s,-cost,"electricity","Grid electricity");
         sys.grid.imported += shortfall;
-        sys.grid.spent += cost;
+        if (s.mode !== 'sandbox') sys.grid.spent += cost;
         sys.grid.importing += hours ? shortfall / hours : 0;
         gridAvailable = Math.max(0, gridAvailable - shortfall);
         remainder += shortfall;
@@ -587,6 +645,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       n.connected = component.length > 1;
     }
   }
+  meterGrid(s, sys.grid, dt);
   if (settling) { network.active = network.active.filter(part => !part.quiet); network.settled = true; }
   const catchments = rainfallRate(s)>0 ? rainCatchments(s, defs, waterProcessors) : null;
   for (const n of waterProcessors) {
@@ -675,7 +734,7 @@ export function validInfrastructure(s) {
     sys.biogas < 0
   )
     return false;
-  if (sys.grid && (typeof sys.grid.enabled !== "boolean" ||
+  if (sys.grid && (typeof sys.grid.enabled !== "boolean" || !validGridBill(sys.grid) ||
       [sys.grid.imported, sys.grid.spent, sys.grid.importing].some(v => !Number.isFinite(v) || v < 0))) return false;
   if (Object.values(sys.account).some((v) => !Number.isFinite(v) || v < 0))
     return false;
