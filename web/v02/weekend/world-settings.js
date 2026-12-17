@@ -8,12 +8,20 @@ const worlds=new Map();
 export const settingsFor=seed=>worlds.get(seed)||DEFAULT_SETTINGS;
 // Pre-coast plots stay inland. Earlier ocean saves retain the original 38 m
 // shore without having to rewrite either kind of save.
+function validStroke(p){
+ if(!Array.isArray(p)||!p.every(Number.isInteger))return false;
+ const [x,z,tool,radius]=p;
+ if(Math.abs(z)>128||Math.abs(x)>128)return false;
+ if(p.length===3)return [-1,1,2,3].includes(tool);
+ if(p.length!==4||radius<16||radius>80)return false;
+ return tool===2||tool===5&&x===0||[3,4].includes(tool)&&x>=1&&x<=12;
+}
 export function validSettings(value){
  if(!value)return false;
  if(value.heightmap!==undefined && (typeof value.heightmap!=='string'||value.heightmap.length!==129*129*2||/[^a-f0-9]/.test(value.heightmap)))return false;
  if(value.form!==undefined && !['native','plains','valley','ridges','plateau','wetlands'].includes(value.form))return false;
  for(const key of ['forest','slope','channel'])if(value[key]!==undefined&&(!Number.isInteger(value[key])||value[key]<0||value[key]>100))return false;
- if(value.sculpt!==undefined&&(!Array.isArray(value.sculpt)||value.sculpt.length>128||!value.sculpt.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&Math.abs(p[0])<=128&&Math.abs(p[1])<=128&&[-1,1,2,3].includes(p[2]))))return false;
+ if(value.sculpt!==undefined&&(!Array.isArray(value.sculpt)||value.sculpt.length>128||!value.sculpt.every(validStroke)))return false;
  if(Object.hasOwn(value,'oceanReach') && (!Number.isInteger(value.oceanReach) ||
     value.oceanReach<OCEAN_REACH.min || value.oceanReach>OCEAN_REACH.max))return false;
  return Object.entries(OPTIONS).every(([key,choices])=>

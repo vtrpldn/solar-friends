@@ -16,6 +16,21 @@ for(const biome of OPTIONS.biome){
   assert(Math.abs(riverWidth(0,seed)-width-12)<1e-8);
   assert(riverBankAt(-14,32,0,seed));
   assert(elevationVertex(62,50,seed)>h);
+  const reset={...settings,sculpt:[]};
+  registerWorld(seed,reset);
+  const original=riverCenter(0,seed);
+  const edit=(...sculpt)=>registerWorld(seed,{...reset,sculpt});
+  const bend=[-85,0,2,44],shift=[-60,0,2,44],widen=[4,0,3,44];
+  edit(bend,shift,widen);
+  assert.equal(riverCenter(0,seed),-60);
+  assert(Math.abs(riverWidth(0,seed)-width-4)<1e-8);
+  const narrow=[12,0,4,44];
+  edit(narrow,narrow,widen);
+  assert(Math.abs(riverWidth(0,seed)-Math.min(width,1.5)-4)<1e-8);
+  edit(bend,shift,widen,[0,0,5,44]);
+  assert.equal(riverCenter(0,seed),original);
+  assert.equal(riverWidth(0,seed),width);
+  registerWorld(seed,settings);
   const {s}=village({seed,camp:'clearing'});
   applySettings(s,settings);
   ensureNaturalLand(s,PROJECTS);
@@ -34,6 +49,6 @@ registerWorld(seed,raster('00'));
 const low=elevationVertex(60,40,seed);
 registerWorld(seed,raster('ff'));
 assert(elevationVertex(60,40,seed)>low+2);
-for(const bad of [raster('xy'),{heightmap:'ff'},{forest:-1},{slope:101},{channel:1.1},{sculpt:[[14,2,0]]},{form:'bogus'}])
+for(const bad of [{sculpt:[[13,0,3,44]]},{sculpt:[[0,0,5,0]]},raster('xy'),{heightmap:'ff'},{forest:-1},{slope:101},{channel:1.1},{sculpt:[[14,2,0]]},{form:'bogus'}])
   assert(!validSettings({...DEFAULT_SETTINGS,...bad}));
 console.log('PASS authored rivers, pools, slopes, canopy, climate choices and restored terrain');
