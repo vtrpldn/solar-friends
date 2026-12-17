@@ -1,6 +1,6 @@
 # Solar Friends systems review · 17 December 2026
 
-Reviewed revision `460c8ffd` in a separate worktree. These are headless Story simulation probes using `scripts/fixtures.mjs` and source inspection. No browser playthrough or balance study was performed. The first five cases have observable consequences. The final three are design opportunities.
+Reviewed revision `460c8ffd` in a separate worktree. These are headless Story simulation probes using `scripts/fixtures.mjs` and source inspection. No browser playthrough or balance study was performed. The three passes cover 26 findings. Items 6–8 are design opportunities.
 
 ## 1. Automatic sales can resell a part bought for an open order
 
@@ -105,3 +105,53 @@ Both limits were respected individually. Before a purchase, distinguish a daily 
 **Medium · neighbour agreements.** Set a house to 98% complete. The estimated contribution is zero, but the game accepts two helpers for day 5. Advance the community scheduler from 08:00 through 16:00 with materials ready and the project held at 98%. The neighbours ate two meals, logged 0.0 hours of work and added one day of debt.
 
 [The event rules](../../web/v02/weekend/village-life.js) stop helpers at 97% but accept bookings until completion. Prevent zero-work bookings and recheck before departure. If the intent is to charge for attendance, explain that distinction and allow reassignment when work runs out.
+
+## Third pass · eight additional findings
+
+### 19. Cancelling a house plan can block food deliveries
+
+**High · construction and food security.** Start seed 0 with five residents, R$500,000, 45 meals, no other materials, delivery only and emergency shopping off. Plan home-lane at (40,39). Advance in half-second steps until all materials arrive. At 3,628 seconds, work was still zero and stores held 15 units. Cancelling returned 1,145 units, pushing storage to 1,160 of 600. A food supply run failed. With emergency shopping re-enabled, the village ran out of meals within the next 2,400 seconds with over R$486,000 left.
+
+[Construction deliveries](../../web/v02/weekend/deliveries.js) bypass general storage. [Cancellation](../../web/v02/weekend/simulation.js) moves the entire delivery into it. Keep excess materials staged on site for collection or offer a supplier return. Verify that grocery deliveries still work after cancellation.
+
+### 20. A resident can leave for work carrying a sleeping tent
+
+**High · arrival and jobs.** On seed 42 with camp unset, run prepareCamp and arrangeGear. At 10.8 seconds Bento was carrying the second sleeping tent. Request an eight-hour shift. After another 150 seconds he was away, still holding the load. The other eight pieces had arrived and setup was waiting on him.
+
+[Shift eligibility](../../web/v02/weekend/outside-work.js) checks ordinary cargo. [Camp setup](../../web/v02/weekend/simulation.js) tracks this load separately under unpack. Defer departure until delivery or hand the load to a local before departure. Check that an upcoming shift still starts after handoff.
+
+### 21. Adding an empty tank can cut off a supplied kitchen
+
+**High · automatic plumbing.** On seed 0 put a kitchen at (40,39) and a tank with 300 L at (30,39). Run automatic connections and 100 one-second infrastructure steps without resident hauling. The kitchen received 6 L. Repeat with an empty tank at (44,39). The new link replaced the original one. The kitchen received nothing while the original tank retained 282 L.
+
+[Automatic connections](../../web/v02/weekend/auto-utilities.js) choose the nearest source. Let automatic supply fall back to another enabled source with usable water above reserve. Preserve manual links. Resident hauling can mask this failure in normal play.
+
+### 22. Reclaimed water immediately counts as drinking water
+
+**Design gap · water quality.** On seed 0 disable camp water replenishment, empty the fresh supply and give a wetland at (36,2) 20 L of greywater. Set the first resident to 1 hydration with an empty bottle. After 34.6 seconds in 0.1-second steps the resident had consumed half a litre and reached 20 hydration.
+
+[Wetland processing](../../web/v02/weekend/infrastructure.js) converts 85% of the input to the same supply used by [residents](../../web/v02/weekend/resident-needs.js). Decide whether reclaimed water should serve irrigation separately or whether the wetland represents a complete treatment chain. Make that choice visible in the water inspector.
+
+### 23. Advance Days counts livestock water as clean village supply
+
+**Medium · reporting.** Take a seed 0 village snapshot with an empty camp tank and a goat pasture. Add 40 L to the trough and move the clock forward one day for the summary. Clean water rose from 0 to 40 L. The HUD still reported zero drinking litres and the urgent drinking water alert remained active. This isolates the summary calculation without simulating a full day.
+
+[Skip summaries](../../web/v02/weekend/time-skip-summary.js) sum fresh water across nodes, including troughs and disabled sites. Use the [HUD availability calculation](../../web/v02/weekend/basic-needs.js) for drinking water and report livestock reserves separately.
+
+### 24. A kitchen waiting for electricity can show no power demand
+
+**Medium · alerts.** On seed 0 with the grid off, 23 food ingredients, no other stock or wood and emergency shopping off, supply a kitchen at (40,39) with 6 L and queue meals. After 60 seconds the kitchen was waiting for power. The network inspector identified the issue, but the HUD showed No demand at 0 W and there were no village alerts.
+
+[Power metering](../../web/v02/weekend/infrastructure.js) depends on worker activity. [Scheduling](../../web/v02/weekend/simulation.js) can withhold the worker until power is available. Keep measured draw accurate and surface sustained unmet requests in [alerts](../../web/v02/weekend/village-alerts.js), excluding deliberate shutdowns.
+
+### 25. An unfunded planting order can prevent changing crops
+
+**Medium · field management.** On seed 0 with R$1,000, 20 meals and no seeds, plan a 2×2 corn field at (35,24) with input buying enabled. Mark bed zero prepared, queue planting and turn off input buying before the next tick. After 45 seconds the job was waiting for seeds with no pickup and zero work. Switching to beans, expanding to 2×3 and demolishing the field were all refused.
+
+[Field operations](../../web/v02/weekend/simulation.js) guard active work, and [field controls](../../web/v02/weekend/cultivation-ui.js) offer no cancellation for this wait. Sourcing corn seed can unblock it. Allow switching crops or abandoning an unstarted job without the planner instantly restoring it.
+
+### 26. Restoring Shared trip only can silently exclude commuters
+
+**Medium · trade.** Queue surplus from one unit of corn with emergency shopping off. Send the first resident to a day shift and advance 200 seconds. The sale completed for R$2. Repeat after applying both routing button changes, first Allow dedicated trip and then Wait for shared trip. The resident left, the sale stayed queued and no income arrived. Both runs displayed the same routing state. The probe applied the button handler's state changes directly.
+
+[Routing controls](../../web/v02/weekend/economy-controls.js) set manualDispatch in both directions. [Commuter packing](../../web/v02/weekend/physical-trade.js) rejects every manually flagged order. Keep the player's routing preference separate from eligibility for a commuter's basket. Verify that a shared-only order never starts a dedicated trip.
