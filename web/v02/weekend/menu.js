@@ -20,10 +20,11 @@ const $ = (id) => document.getElementById(id);
 let pending = null, selectedVillage = null, pendingSave = null;
 const reachSlider = $("setup-ocean-reach");
 // Visiting a fixed village must not erase a deeper choice for fresh land.
-let preferredReach = OCEAN_REACH.default;
+let preferredReach = OCEAN_REACH.default, villageReach = VILLAGE_MAX_REACH;
 reachSlider.min = OCEAN_REACH.min;
 reachSlider.oninput = () => {
-  preferredReach = reachSlider.valueAsNumber;
+  if (selectedVillage) villageReach = reachSlider.valueAsNumber;
+  else preferredReach = reachSlider.valueAsNumber;
   updatePreview();
 };
 const menuSaves = saveSlots();
@@ -250,7 +251,7 @@ plot.onlostpointercapture=e=>{
 };
 function readSettings(){
  const coast=$('setup-coast').value;
- if(selectedVillage)return ecovillageSettings(selectedVillage,coast,preferredReach);
+ if(selectedVillage)return ecovillageSettings(selectedVillage,coast,villageReach);
  const settings=Object.fromEntries(Object.keys(OPTIONS).map(key=>[key,$('setup-'+key).value]));
  for(const key of sliders){
    settings[key]=$('land-'+key).valueAsNumber;
@@ -354,32 +355,18 @@ function chooseStart(village) {
   $("villages").hidden = !village;
   $("setup-start").textContent = village ? "Start in " + village.name : "Start village";
   if (!village) return updatePreview();
-  for (const button of $("village-list").children) {
-    button.setAttribute("aria-pressed", button.dataset.village === village.id);
-  }
   $("village-photo").src = "./ecovillages/" + village.id + ".jpg";
   $("village-name").textContent = village.name;
   $("village-description").textContent = village.description;
   updatePreview();
 }
 function updateVillageTerms(){
-  $("village-terms").textContent = "Five residents • Solar power • River irrigation • Wastewater treatment • Community kitchens. " +
+  $("village-terms").textContent = "Five friends share a solar grid and a community kitchen. " +
     (pending === "sandbox" ? "Sandbox keeps unlimited supplies and money." :
-     "Two friends work in town on weekdays to cover village costs.") +
+     "Two work in town on weekdays, and three market gardens supply the kitchen.") +
     ($("setup-coast").value === "ocean" ?
-      " Ocean reach is limited to "+VILLAGE_MAX_REACH+"% to keep the fields dry. "+coastHint : "");
+      " Ocean reach is limited to "+VILLAGE_MAX_REACH+"% to keep the waterfront dry. "+coastHint : "");
 }
 $("fresh-land").onclick = () => chooseStart(null);
 $("established").onclick = () => chooseStart(selectedVillage || ECOVILLAGES[0]);
-for (const village of ECOVILLAGES) {
-  const button = document.createElement("button");
-  button.dataset.village = village.id;
-  button.textContent = village.name;
-  const biome = document.createElement("small");
-  biome.textContent = BIOMES[village.biome].name;
-  button.append(biome);
-  button.onclick = () => chooseStart(village);
-  $("village-list").append(button);
-}
-
 showStudy(query.get("menu"), ECOVILLAGES, chooseStart);

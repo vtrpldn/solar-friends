@@ -57,7 +57,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import { availableHomes, homeResidents, assignHome } from './simulation.js';
-import { dressMenuVillage, menuHills } from "./menu-landscape.js";
+import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
@@ -224,7 +224,7 @@ const arrivalPreview =
   utilitiesPreview ||
   restPreview ||
   query.has("arrival-preview");
-let s = menuPreview ? createEcovillage(ECOVILLAGES.find(v => v.id === "livros")) : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
+let s = menuPreview ? createEcovillage(ECOVILLAGES[0], "sandbox") : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
   ? createUtilitiesPreview(
       query.has("interactions"),
       Number(query.get("land-seed")) >>> 0,
@@ -520,8 +520,7 @@ for(let i=0;i<100&&!natureLook;i++){
   scenery.add(prop(groundPlants[Math.floor(undergrowthRandom()*groundPlants.length)],x,z,undergrowthRandom()*Math.PI*2));
 }
 if (menuPreview) {
-  dressMenuVillage(scenery, prop, s.stock, undergrowthRandom);
-  scene.add(menuHills(world(s.stock.x, s.stock.z - 4), new THREE.Color("#9daea1")));
+  scene.add(menuHills(world(s.stock.x, s.stock.z + 1), new THREE.Color("#9daea1")));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
 scenery.add(prop("garden-bench", s.stock.x - 2, s.stock.z + 1));
@@ -3410,9 +3409,9 @@ function frame(now) {
       return;
     }
     orbitAngle += Math.min(100, now - previous) * .000036;
-    controls.target.copy(world(s.stock.x, s.stock.z - 4));
+    controls.target.copy(world(s.stock.x, s.stock.z + 1));
     controls.target.y += 2;
-    camera.position.set(31 * Math.sin(orbitAngle), 11, 31 * Math.cos(orbitAngle)).add(controls.target);
+    camera.position.set(43 * Math.sin(orbitAngle), 23, 43 * Math.cos(orbitAngle)).add(controls.target);
   }
   if (skippingTime) { previous = now; requestAnimationFrame(frame); return; }
   // Camera and effects use a clamped step. The simulation is owed the whole interval.
