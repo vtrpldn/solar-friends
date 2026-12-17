@@ -12,7 +12,9 @@ import {fieldPlanting,validFieldPlan} from './field-plan.js';
 import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
-import {pantryForecast,foodSurplus} from './food-planning.js';
+import {pantryForecast} from './food-planning.js';
+import {farmSurplus} from './farm-surplus.js';
+import {marketOpen,packSurplus,planSurplusTrip,saleCancelledToday} from './surplus-trade.js';
 import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGone} from './gathering.js';
 import {validSeedLoans} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
@@ -286,51 +288,21 @@ export function automaticSales(s) {
   if(s.stage!=='playing'||s.mode==='sandbox')return;
   const policies=economyPolicies(s);
   for(const [id,p]of Object.entries(policies.sales)) {
-    if(!p.enabled)continue;
+    if(!p.enabled||saleCancelledToday(s,id))continue;
     const offer=salePreview(s,id,MATERIALS,PROCESSES,materialCount);
     if(p.day!==offer.day){p.day=offer.day;p.sold=0;}
     for(let n=0;n<offer.quantity;n+=MATERIALS[id].quantity){if(!sellMaterial(s,id))break;p.sold+=MATERIALS[id].quantity;}
   }
 }
-// Left to themselves, residents keep the food they can eat before it spoils
-// and set the rest aside for town while it is still worth something.
+// Reserve excess food only after accounting for village meals, cooking and
+// seed saving. The same physical orders can ride with supplies or a commuter.
 export function sellFoodSurplus(s) {
   if(s.stage!=='playing'||s.mode==='sandbox'||!foodPolicy(s).automatic)return;
-  const kitchens=new Set(tendedProjects(s,PROJECTS).filter(p=>KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&p.work>=PROJECTS[p.key].work&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false).map(p=>PROJECTS[p.key].kind));
-  const cooking={};
-  if(kitchens.size)for(const r of Object.values(PROCESSES)){
-    if(!kitchens.has(r.kind)||!r.output.meals)continue;
-    for(const [id,n] of Object.entries(r.input))if(FOOD_DAYS[id]&&!FOOD_SERVINGS[id])
-      cooking[id]={size:n/r.output.meals,keepDays:Math.min(FOOD_DAYS.meals,foodPolicy(s).freshDays||1)};
-  }
-  // For food the village does eat, less than one round of meals is within the
-  // error of the estimate. A crop nobody can cook is surplus down to the last kilo.
-  const worthSelling=Math.ceil(s.people.length*3/3);
-  for(const [id,surplus] of Object.entries(foodSurplus(s,cooking))){
-    const size=FOOD_SERVINGS[id]||cooking[id]?.size;
-    if(size&&surplus/size<worthSelling)continue;
-    let left=surplus,reserved=0;
-    while(left>0){
-      const stock=materialCount(s,id);
-      if(!reserveExport(s,id,MATERIALS,materialCount,changeMaterial,Math.max(protectedEquipment(s,id),stock-left)))break;
-      const order=s.trade.orders.at(-1);order.surplus=true;
-      left-=order.quantity;reserved+=order.quantity;
-    }
-    if(reserved)say(s,`${materialText(id,reserved)} is more than the village can eat before it spoils. Set aside to sell in town.`);
-  }
-  // A trip that costs more fuel than it earns is waste too: small lots wait
-  // for a car that is going to town anyway.
-  const waiting=pendingExports(s).filter(o=>o.surplus);
-  if(!waiting.length)return;
-  // While beds are still being harvested the car waits for the rest of the
-  // crop, unless what is already set aside has less than a day left.
-  const soonest=Math.min(...waiting.flatMap(o=>(o.foodLots||[]).map(l=>l.expires)));
-  const moreComing=s.operations?.some(o=>!o.done&&o.farm?.action==='harvest')&&soonest>s.time+3200;
-  // A dedicated trip should clearly pay for its fuel; with under a day left,
-  // covering the fuel is enough.
-  const value=waiting.reduce((n,o)=>n+o.cents,0),fuel=transportCost({worldSettings:s.worldSettings,deliveryOnly:false})*100;
-  const worthTrip=!moreComing&&value>=fuel*(soonest>s.time+3200?3:1);
-  for(const o of waiting){if(worthTrip)delete o.holdForPickup;else o.holdForPickup=true;}
+  const excess=farmSurplus(s,PROJECTS,PROCESSES);
+  packSurplus(s,excess,MATERIALS,materialCount,changeMaterial,(id,n)=>{
+    say(s,`Set aside ${materialText(id,n)} for market, more than the village can eat before it spoils.`);
+  });
+  planSurplusTrip(s);
 }
 function wakeHelpers(s) {
   for (const r of s.people)
@@ -875,13 +847,19 @@ function maintainFood(s) {
     if(ANIMAL_CARE[PROJECTS[p.key].kind] && s.mode!=='sandbox' && !animalAvailable(p))continue;
     if(recipe&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
   }
-  // Old saves retain the cooldown for their last purchase.
+  buyNeededFood(s,incoming,served,shortfall);
+}
+
+// The same pantry, shelf-life and daily spending checks apply when a sale
+// in town has just made a previously unaffordable order possible.
+function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
+  if(!shortfall)return;
   if (s.emergencyFood === false || s.time < (s.nextFoodTrip || 0)) return;
   // A long reserve target cannot extend an ingredient's shelf life. Wait for
   // enough room in the meal plan to use the order instead of reselling it.
   const day = Math.floor((540 + s.time * .45) / 1440);
   const spent = s.foodPurchases?.day === day ? s.foodPurchases.spent : 0;
-  const fare=pickupFare(s),full=MATERIALS.food;
+  const fare=marketTrip?0:pickupFare(s),full=MATERIALS.food;
   const remaining=Math.round((foodPurchaseLimit(s,full)-spent)*100);
   const cash=Math.round(spendableMoney(s)*100);
   // Below two meals per person the grocer can split a sack. Prefer a full
@@ -894,13 +872,15 @@ function maintainFood(s) {
   if(gain<=0 || (served>=s.people.length*3 && gain<Math.min(quantity,shortfall)))return;
   const cost=Math.round((pack.price+fare)*100);
   if (cash < cost) {
+    if(marketTrip)return;
     // Going hungry for want of money should not pass in silence.
     const broke='Food reserve is low, but savings cannot cover an emergency food run.';
     if(!s.log.includes(broke))say(s,broke);
     return;
   }
-  if (cost <= remaining && orderSupplies(s,'food',null,false,pack)) {
+  if (cost <= remaining && (marketTrip ? addReturnPickup(s,marketTrip,'food',pack) : orderSupplies(s,'food',null,false,pack))) {
     s.foodPurchases = {day, spent: (Math.round(spent*100)+cost)/100};
+    if(marketTrip)return;
     // The trip itself is logged on departure and return. Every run is still
     // recorded for the day recap, but the policy hint is only repeated in the
     // log once it has scrolled out of the recent lines.
@@ -2055,10 +2035,12 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
   );
   return "";
 }
-function dispatchPlannedMaterials(s) {
-  dispatchBlueprintPickup(s);
+function dispatchPlannedMaterials(s,sites) {
+  dispatchBlueprintPickup(s,sites);
   for(const trip of activeTrips(s))if(trip.phase==='boarding')loadExports(s,trip);
-  if(activeTrips(s).length<2 && pendingExports(s).some(o=>!o.holdForPickup) && dispatchReady(s,true) && s.time>=(s.trade?.dispatchAt||0)) supplyRun(s,pendingExports(s)[0].material,null,true);
+  if(!s.trade || (s.trip && s.secondTrip) || s.time<s.trade.dispatchAt)return;
+  const order=s.trade.orders.find(o=>o.status==='queued'&&!o.holdForPickup);
+  if(order && marketOpen(s) && dispatchReady(s,true))supplyRun(s,order.material,null,true);
 }
 export function planRoadLine(s, from, to) {
   const cells = roadLine(from, to);
@@ -2188,26 +2170,30 @@ export function prioritize(s, id) {
   );
 }
 export function inboundStock(s){
-  return activeTrips(s).reduce((n,t)=>n+purchaseQuantity(t,MATERIALS)+returnedFoodQuantity(s,t),purchaseQuantity(s.delivery,MATERIALS));
+  const baskets=s.people.reduce((n,r)=>n+(r.outsideWork?.exports?returnedFoodQuantity(s,r.outsideWork):0),0);
+  return activeTrips(s).reduce((n,t)=>n+purchaseQuantity(t,MATERIALS)+returnedFoodQuantity(s,t),baskets+purchaseQuantity(s.delivery,MATERIALS));
 }
 export function supplyRun(s,material="wood",project=null,saleOnly=false){
  return orderSupplies(s,material,project,saleOnly,MATERIALS[material]);
 }
+function addReturnPickup(s,trip,material,item){
+ if(!trip?.saleOnly||!item?.quantity||!fitsCargo({[material]:item.quantity})||
+    storedMaterials(s)+inboundStock(s)+item.quantity>storageCapacity(s)||
+    spendableMoney(s)<item.price||!reserveSupplier(s,{[material]:item.quantity},MATERIALS))return false;
+ transact(s,-item.price,purchaseCategory(material),`Bought ${item.quantity} ${item.name} on the existing town trip`);
+ trip.material=material;trip.saleOnly=false;
+ if(item.quantity!==MATERIALS[material].quantity)trip.quantity=item.quantity;
+ if(FOOD_DAYS[material])trip.foodLots=freshLots(s,material,item.quantity);
+ say(s,trip.tradeSettled
+   ? `Market earnings helped buy ${materialText(material,item.quantity)} for ${brl(item.price)} on the way home.`
+   : `Added ${item.name} to the existing town trip. No extra fuel charge.`);
+ return true;
+}
 function orderSupplies(s,material,project,saleOnly,item){
- const hour=((540+s.time*.45)/60)%24;
- if(hour<7||hour>=18)return false;
+ if(!marketOpen(s))return false;
  if(s.deliveryOnly&&!saleOnly)return orderDelivery(s,material,project,MATERIALS,storedMaterials(s)+inboundStock(s),storageCapacity(s),item);
  // A car already taking sales to town can bring supplies home for the same fare.
- if(!project&&!saleOnly){
-  const trip=returnPickup(s);
-  if(trip&&item?.quantity&&fitsCargo({[material]:item.quantity})&&storedMaterials(s)+inboundStock(s)+item.quantity<=storageCapacity(s)&&spendableMoney(s)>=item.price&&reserveSupplier(s,{[material]:item.quantity},MATERIALS)){
-   transact(s,-item.price,purchaseCategory(material),`Bought ${item.quantity} ${item.name} on the existing town trip`);
-   trip.material=material;trip.saleOnly=false;
-   if(item.quantity!==MATERIALS[material].quantity)trip.quantity=item.quantity;
-   if(FOOD_DAYS[material])trip.foodLots=freshLots(s,material,item.quantity);
-   say(s,`Added ${item.name} to the existing town trip. No extra fuel charge.`);return true;
-  }
- }
+ if(!project&&!saleOnly&&addReturnPickup(s,returnPickup(s),material,item))return true;
  if(s.trip&&s.secondTrip)return false;
  if(!s.trip)return startSupplyRun(s,material,project,saleOnly,item);
  const first=s.trip;s.trip=null;s.secondTrip=first;let second=null,result=false;
@@ -3301,12 +3287,26 @@ function finishUnload(s,trip,r,store) {
   else say(s,`${r.name} unloaded ${trip.quantity??item.quantity} ${item.name} from the car.`);
 }
 
+function finishMarketVisit(s,trip,r){
+  if(trip.tradeSettled)return;
+  const sold=trip.exports?.length ? s.trade.orders.filter(o=>o.status==='loaded' && trip.exports.includes(o.id)) : [];
+  settleExports(s,trip,transact,materialText);
+  if(!trip.tradeSettled || !sold.some(o=>o.surplus))return;
+  const cents=sold.reduce((n,o)=>n+o.cents,0);
+  const goods={};
+  for(const o of sold)goods[o.material]=(goods[o.material]||0)+o.quantity;
+  const summary=Object.entries(goods).map(([id,n])=>materialText(id,n)).join(', ');
+  say(s,`${r.name} sold ${summary} at the town market for ${brl(cents/100)}.`);
+  if(!trip.saleOnly || s.deliveryOnly || !foodPolicy(s).automatic || !marketOpen(s))return;
+  const incoming=[...activeTrips(s),s.delivery].filter(t=>t&&FOOD_SERVINGS[t.material]&&purchaseQuantity(t,MATERIALS)>0);
+  const {served,shortfall}=pantryForecast(s,s.foodReserveDays,incoming);
+  buyNeededFood(s,incoming,served,shortfall,trip);
+}
+
 // Blueprint pickups, exports and town trips: boarding, driving, unloading.
 function tripStep(s, ctx) {
   const {dt} = ctx;
-  dispatchBlueprintPickup(s,ctx.sites);
-  for(const trip of activeTrips(s))if(trip.phase==='boarding')loadExports(s,trip);
-  if(activeTrips(s).length<2 && pendingExports(s).some(o=>!o.holdForPickup) && dispatchReady(s,true) && s.time>=(s.trade?.dispatchAt||0)) supplyRun(s,pendingExports(s)[0].material,null,true);
+  dispatchPlannedMaterials(s,ctx.sites);
   for (const trip of activeTrips(s)) {
     const store=trip.phase==='unloading' ? unloadingTarget(s,trip) : null;
     if(trip.phase==='unloading' && !store)continue;
@@ -3361,7 +3361,7 @@ function tripStep(s, ctx) {
             : trip.left > 0
               ? "inbound"
               : "unloading";
-      if (["inbound","unloading"].includes(trip.phase)) settleExports(s,trip,transact);
+      if (["inbound","unloading"].includes(trip.phase)) finishMarketVisit(s,trip,r);
       if (trip.phase === "unloading") {
         Object.assign(r, carDoor(trip.vehicle));
         r.walk = [];
@@ -3455,7 +3455,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       if(r.downtime && (r.job!=null || r.operation!=null || r.linkJob!=null || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.outsideWork || r.action==='town'))clearDowntime(r);
       if(r.stockRun&&!r.stockRun.picked&&(r.action==='town'||r.outsideWork||r.sleepUntil||r.energy<25||pending.offDuty))delete r.stockRun;
       if (r.action === "town") continue;
-      if(atTownJob(r)){outsideWorkStep(s,r,dt,go,say);continue;}
+      if(atTownJob(r)){outsideWorkStep(s,r,dt,go,say,materialText);continue;}
       const canDrink=r.needs.hydration<10&&nodeIndex(s.infrastructure).live.some(n=>{
         if(!n.enabled||n.water[0]<.5||['coop','goat_pasture'].includes(n.kind))return false;
         const spot=utilitySpot(s,n,r);return spot&&route(s,r,spot);
@@ -3582,7 +3582,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       }
       r.moveSpeed = 0;
       if (r.outsideWork) {
-        if (!advanceNeed(s,r,dt,needApi)) outsideWorkStep(s,r,dt,go,say);
+        if (!advanceNeed(s,r,dt,needApi)) outsideWorkStep(s,r,dt,go,say,materialText);
         continue;
       }
       if (s.stage === "evening") {
@@ -3653,7 +3653,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       // changing availability can shuffle the reserved slots on every tick.
       if (removalsPending && r.energy >= 25 && removalStep(s,r,dt,{defs:PROJECTS,recipes:PROCESSES,workSpot,go,stored:storedMaterials,capacity:storageCapacity,change:changeMaterial,invalidate:invalidateNavigation,say,placement:placementError,grade:gradeFoundation})) continue;
       if (r.outsideJobEnabled && !r.dayShiftBooked && startOutsideWork(s,r,route)) {
-        outsideWorkStep(s,r,dt,go,say);
+        outsideWorkStep(s,r,dt,go,say,materialText);
         continue;
       }
       if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf))continue;

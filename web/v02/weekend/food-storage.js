@@ -42,6 +42,8 @@ export function foodChange(s,id,n,lots,reason='transfer',request){
   let left=-n;
   for(const lot of order){
    if(left<=0)break;
+   // Market packing has already discounted lots too old for the journey.
+   if(request?.expiresAfter!==undefined && lot.expires<=request.expiresAfter)continue;
    const q=Math.min(left,lot.n);
    withdraw(s,id,q,{preferred:lot.site||0,stops:request?.stops});
    const moved={...lot,n:q};delete moved.site;delete moved.chilled;
