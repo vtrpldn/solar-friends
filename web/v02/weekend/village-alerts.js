@@ -1,7 +1,7 @@
 // A condition can last hours. Read the current problem, independently of the
 // action log and without running a planner or modifying the save.
 import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
-import {waterReserve, basicNeeds} from './basic-needs.js';
+import {waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
 import {foodReserve} from './food-storage.js';
 import {farmAlerts} from './farm-alerts.js';
 import {nodeIndex, tendedProjects} from './wild-land.js';
@@ -51,8 +51,8 @@ export function villageAlerts(s, needs) {
   const {low, empty, thirsty, litres} = waterReserve(s, nodes);
   if (low || thirsty.length) {
     const problem = empty ? 'No drinking water' : thirsty.length ? 'Residents are thirsty' : 'Low drinking water';
-    const amount = empty ? 'No tank has a usable drink.' : low ? litres.toFixed(1) + ' L left, under six hours at current use.' : '';
-    const who = thirsty.length ? 'Thirsty · ' + names(thirsty) + '.' : '';
+    const amount = empty ? 'Each drink needs 0.5 L in one tank.' : low ? litres.toFixed(1) + ' L left, under six hours at current use.' : '';
+    const who = thirsty.length ? names(thirsty) + (thirsty.length === 1 ? ' needs' : ' need') + ' a drink.' : '';
     add('water', empty || thirsty.length, problem, [who, amount,
       low ? 'Carry water to a tank or check the pumps.' : 'Check the path to a stocked tank.'].filter(Boolean).join(' '),
       'Review water', 'water', {filter: low ? 'attention' : 'all'});
@@ -66,7 +66,7 @@ export function villageAlerts(s, needs) {
       const problem = !portions ? 'No ready food' : hungry.length ? 'Residents are hungry' : 'Less than a day of food';
       const amount = portions + ' ready portion' + (portions === 1 ? '' : 's') + '.';
       const hint = hungry.length && portions ? 'Check access to food stores.' : 'Cook a batch or order food from town.';
-      add('food', !portions || hungry.length, problem, (hungry.length ? 'Hungry · ' + names(hungry) + '. ' : '') + amount + ' ' + hint,
+      add('food', !portions || hungry.length, problem, (hungry.length ? names(hungry) + (hungry.length === 1 ? ' needs' : ' need') + ' a meal. ' : '') + amount + ' ' + hint,
         'Review food', 'food');
     }
   }
@@ -76,12 +76,17 @@ export function villageAlerts(s, needs) {
   const tank = tanks.find(n => !service.has(n.id));
   const blocked = status('sanitation') === 'alert';
   if (tank || blocked) {
+    const waiting = s.people.filter(r => r.outsideWork?.phase !== 'away' && waitingForSanitation(r));
     const site = tank || tanks[0];
     const text = site && (wasteWarnings(site).join(' · ') || 'Latrine needs service');
     const hint = tank ? 'Queue waste collection.' : site ? 'Check the queued collection.' : 'Check toilet access and wash water.';
+    // Routine tank service takes 45 simulation seconds plus the walk there.
+    // Escalate sooner when somebody actually needs the facility.
+    const delay = tank ? 0 : waiting.length ? 30 : 90;
+    const who = waiting.length ? names(waiting) + (waiting.length === 1 ? ' is waiting. ' : ' are waiting. ') : '';
     add('sanitation', blocked, blocked ? 'Sanitation blocked' : 'Waste tank filling',
-      (site ? label(site.id) + ' · ' + text + '. ' : 'Residents are waiting for care. ') + hint,
-      'Review sanitation', 'water', {siteId: site?.id, filter: site ? 'attention' : 'all'}, tank ? 0 : 30);
+      who + (site ? label(site.id) + ' · ' + text + '. ' : '') + hint,
+      'Review sanitation', 'water', {siteId: site?.id, filter: site ? 'attention' : 'all'}, delay);
   }
   if (status('power') === 'alert') {
     const short = nodes.filter(n => n.enabled !== false && n.demand > 0 && !(n.power >= .99));
@@ -95,7 +100,7 @@ export function villageAlerts(s, needs) {
     if (storage) add('storage', storage.urgent, storage.title, storage.detail, 'Review stores', 'resources');
     alerts.push(...farmAlerts(s));
     if (spendableMoney(s) === 0)
-      add('funds', false, 'No spending money', 'No uncommitted savings remain. Book a town shift or sell surplus stock.',
+      add('funds', false, 'No spending money', 'Book a town shift or sell surplus stock to pay for new purchases.',
         'See finances', 'finances', {section: 'cash'});
     const cars = s.upkeep?.vehicles.filter(v => v.condition <= 10).length;
     if (cars && !s.deliveryOnly)

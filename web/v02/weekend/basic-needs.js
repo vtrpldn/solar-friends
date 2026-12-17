@@ -46,6 +46,15 @@ export function formatPower(kW){
  return `${Math.round(kW*1000)} W`;
 }
 
+// A blocked social break can remain on a resident while another meter drops.
+// Match the task that failed, as reported by chooseNeed / the retry paths.
+export function waitingForSanitation(r) {
+ const why = r.needBlocked;
+ if (!why) return false;
+ if (/toilet|latrine/i.test(why)) return r.needs?.bladder < 30 || r.needs?.bowels < 30;
+ return r.needs?.hygiene < 30 && (/wash/i.test(why) || why === 'Looking for somewhere to meet this need');
+}
+
 // Current service and reserve observations, not forecasts of future production.
 export function basicNeeds(s) {
  const nodes=liveNodes(s),enabled=nodes.filter(n=>n.enabled!==false);
@@ -73,7 +82,7 @@ export function basicNeeds(s) {
  const usable=toilets.filter(n=>n.capacity[3]-n.water[3]>=1.5);
  const warnings=nodes.flatMap(n=>wasteWarnings(n).map(text=>`${n.id===0?'Camp':`${n.kind.replaceAll('_',' ').replaceAll('-',' ')} #${n.id}`} · ${text}`));
  const washing=enabled.some(n=>['home','wash-station','eco_toilet','camp'].includes(n.kind)&&n.water[0]>=1&&n.capacity[2]-n.water[2]>=.8);
- const waiting=residents.filter(r=>r.needBlocked&&['bladder','bowels','hygiene'].some(k=>r.needs?.[k]<30));
+ const waiting=residents.filter(waitingForSanitation);
  const camp=sys.nodes?.[0];
  const needsService=camp?.capacity[3]>0 && camp.capacity[3]-camp.water[3]<1.5;
  const sanitaryStatus=waiting.length||(!usable.length&&needsService)?'alert':!usable.length||warnings.length||!washing||needsService?'watch':'good';
@@ -100,8 +109,8 @@ const explanations={
  sanitation:'Toilets need space for 1.5 L. Tanks at 90% or more need attention. Access and occupancy may limit service.',
  power:'Current requested loads. Future work and nighttime lighting may need more power.',
 };
-export function renderBasicNeeds(root,s) {
- const statuses=basicNeeds(s),marks={good:'✓',watch:'!',alert:'!',neutral:'·'};
+export function renderBasicNeeds(root,s,statuses=basicNeeds(s)) {
+ const marks={good:'✓',watch:'!',alert:'!',neutral:'·'};
  // Keep a stable fourth need alongside drinking water so simultaneous warnings
  // have independent text, colours and accessible controls.
  const tank=document.getElementById('tank-attention');
