@@ -2887,8 +2887,15 @@ function routeLater(s,from,to){
   }
   return true;
 }
+// Half steps can land between two blocked squares of ground, as they do inside the camp. Shoulders
+// do not fit there, and a walker who starts clear of those squares never gets in.
+function wedged(s, x, z) {
+  const cache = activeNavigation?.state === s ? activeNavigation : undefined;
+  return [Math.floor(x), Math.ceil(x)].some((cx) =>
+    [Math.floor(z), Math.ceil(z)].some((cz) => terrainBlocked(s, cx, cz, cache)));
+}
 // Search from the destination only after a long forward search. This check
-// ignores swept-body collisions, so exhausting its open cells proves that
+// ignores most swept-body collisions, so exhausting its open cells proves that
 // even a point-sized walker cannot reach the start from this pocket.
 function isolatedDestination(s, start, end, step) {
   const queue = [end];
@@ -2902,6 +2909,7 @@ function isolatedDestination(s, start, end, step) {
       if (nx < CELL_MIN + 1 || nx > CELL_MAX - 2 || nz < CELL_MIN + 1 || nz > CELL_MAX - 2) continue;
       const key = `${nx},${nz}`;
       if (seen.has(key) || occupied(s, nx, nz)) continue;
+      if (step < 1 && wedged(s, nx, nz)) continue;
       seen.add(key);
       queue.push([nx, nz]);
       if (queue.length >= 64) return false;
