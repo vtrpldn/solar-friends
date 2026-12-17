@@ -22,3 +22,25 @@ for(const [id,origin,role,traits,sites,topics,favorite,course,job,pay,craft,lett
   newcomers[id]={origin,role,traits:traits.split(','),strengths:sites.split(' '),interests:topics.split(' '),
     favorite,course,job,pay:Number(pay),craft,letter,history,wish,flaw,question,reply};
 }
+// Short lines for actual moments in the simulation, distinct from the
+// application each person wrote before coming here.
+const innerLife={
+ joana:['A tree I plant today might feed a child I’ll never meet.','Losing a local variety because I didn’t save enough seed.','Will you walk the rows with me?','Even the seedlings get to sleep.','That smell means the mulch is wet all the way through.','Save me a spoonful of açaí?'],
+ davi:['I like earning the trust of an animal that used to run away.','Missing the first sign that an animal is ill.','The goats know all my stories by now.','I was out of bed before the birds.','I hope there’s a dry corner for the herd.','I’ve counted everyone’s breakfast except mine.'],
+ marina:['Everyone deserves to know where their drinking water comes from.','A leak underground that we only notice when the tank is empty.','Can you help me read these marks?','I’ve read the same number three times.','I should put a mark beside today’s waterline.','I can hear my stomach over the pump.'],
+ rafael:['I want to see someone move into a house they helped build.','A wall cracking after everyone has moved in.','Want to leave a handprint next to mine?','My arms feel like wet clay.','Quick, where did we put the brick covers?','I could eat a whole tray of pão de queijo.'],
+ teresa:['A mango in the lean season can taste like a whole summer.','Opening a jar and finding a week’s work gone bad.','I need someone with an honest palate.','This batch can wait till tomorrow.','The fruit will have to dry another day.','Just a slice of cheese and some goiabada…'],
+ miguel:['I like returning a boat in better shape than I found it.','Being caught offshore with a friend counting on me.','Sit for a bit? We don’t have to talk.','Time to put the needle down.','Sounds like rain on a wooden deck.','A little fish broth would be good.'],
+ camila:['When a pupil corrects me, I know they’ve been paying attention.','Teaching the names of plants that nobody can find here anymore.','Can I show you what I found under a leaf?','I’m too sleepy to finish a sentence.','Who wants to look for tracks when it stops?','I skipped a snack to follow a beetle.'],
+ antonio:['If a chair outlives its maker, that’s a good chair.','My tools going blunt in a drawer after I’m gone.','Could use another opinion on this joint.','My fingers are losing their grip.','I can almost hear the boards swelling.','I’d like a thick slice of bread.'],
+ yara:['I want to keep my mother’s names for the herbs alive.','Forgetting the smell of the market where I grew up.','Would you hold the sketchbook for me?','I need a quiet corner for a minute.','The mint smells strongest after rain.','A little coentro on warm beans…'],
+ gabriel:['I love seeing the lights stay on when a storm rolls in.','A repair depending on a part we can’t afford.','I’ve got a theory. Hear me out?','I’ve run my own battery flat.','Clouds again. How much did we store?','My stomach has a low-power alarm.'],
+ helena:['I want the newest person here to feel heard.','Discovering that someone felt too shy to ask for help.','I’m ready to talk without an agenda.','Could someone else close the meeting?','We could pull the chairs in closer under cover.','A meeting can wait. Lunch can’t.'],
+ pedro:['My favourite fix costs nothing and buys another year of use.','Having to scrap something for lack of one tiny screw.','I need someone to laugh at this one.','My knees sound like old hinges.','There goes my plan to paint outdoors.','That rattle is coming from me. Time for lunch.'],
+ rosa:['A person who has just arrived should always find a warm plate.','Someone going to bed hungry because I miscounted.','Who wants to keep me company while I stir?','Someone else can have the big spoon.','Perfect weather for caldo.','I’d better serve myself this time.'],
+ mateus:['Watching a bird return to a restored patch keeps me going.','A dry season wiping out years of patient planting.','Would you listen for birds with me?','I could nap on a bag of leaves.','A good soaking for the new roots.','Did anyone bring bananas?'],
+ beatriz:['I like the moment the shyest person starts singing.','Drowning out somebody else’s song.','I’ve got a tune that needs another voice.','I’m half a beat behind everything.','Hear that rhythm on the roof?','I can’t sing over a growling stomach.'],
+};
+for(const [id,[motivation,fear,company,tired,rain,hunger]] of Object.entries(innerLife)){
+  Object.assign(newcomers[id],{motivation,fear,voice:{company,tired,rain,hunger}});
+}

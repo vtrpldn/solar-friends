@@ -127,8 +127,8 @@ for(const [id,n] of Object.entries(newcomers)){
   const social=socialAt/50,fun=breakAt/50;
   const hobby=n.favorite.replaceAll('-',' ');
   PROFILES[id]={
-    ...n,bio:n.letter,backstory:n.history,desire:n.wish,motivation:n.letter,
-    fear:n.flaw,boundary:socialAt<45?'Needs quiet after a long day in company.':'Enjoys a shared break with room to set the pace.',
+    ...n,bio:n.letter,backstory:n.history,desire:n.wish,motivation:n.motivation,
+    fear:n.fear,boundary:socialAt<45?'Needs quiet after a long day in company.':'Enjoys a shared break with room to set the pace.',
     growth:reflection,reflection,hobby:'Time at the '+hobby,
     favorites:[...new Set([n.favorite,'square','garden-bench'])],
     rates:{social,fun},effect:social>1?'Seeks out company more frequently.':'Comfortable with longer stretches of quiet work.',

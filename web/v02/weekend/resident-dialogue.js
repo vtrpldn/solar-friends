@@ -91,7 +91,7 @@ export function voice(r,key){
   if(n){
     const special={wish:n.wish,built:'We did it! '+n.wish,free:n.question,
       course:n.question,roda:n.wish,fun:'I could use some time at the '+n.favorite.replaceAll('-',' ')+'.'};
-    return special[key]??voices[key][rhythm(r.id)];
+    return n.voice[key]??special[key]??voices[key][rhythm(r.id)];
   }
   return voices[key][cast.indexOf(r.id)];
 }
@@ -126,6 +126,9 @@ const hopes={
   caua:['solar power','Could you read a solar meter with me?','What am I looking for?','How the numbers change under one cloud.','Let me guess before you tell me.'],
   nina:['the treatment bed','Everyone asks about the banana plants.','What should I ask about?','Where the water goes underneath.','Pencil and paper? Draw it for me.'],
 };
+for(const [id,n] of Object.entries(newcomers)){
+  hopes[id]=[n.course.toLowerCase(),n.question,'What would you look for?',n.reply,'Can I try it with you?'];
+}
 const weatherTalk=[
   ['rain on the roof','What would you do with a rainy afternoon?','Give myself permission to do nothing.','Are you any good at that?','Terrible. I need the practice.'],
   ['rainwater','How much rain could we catch off one roof?','Depends. How big is your roof?','Big enough for all of us.','I like how you measure things.'],
@@ -141,7 +144,7 @@ function localScene(s,a,b,count){
   if(event && eventTalk[event.kind] && count%4<2)return [a,eventTalk[event.kind]];
   for(const r of [a,b]){
     const key=profileFor(r).aspiration.key;
-    if(hopes[r.id] && s.projects.some(p=>p.key===key && !p.removal) && (count+cast.indexOf(r.id))%5===0)
+    if(hopes[r.id] && s.projects.some(p=>p.key===key && !p.removal) && (count+rhythm(r.id))%5===0)
       return [r,hopes[r.id]];
   }
   if(s.rain && count%5===2)return [a,weatherTalk[count%2]];
