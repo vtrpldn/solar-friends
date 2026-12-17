@@ -10,6 +10,18 @@ Purchases follow the village Auto-buy setting unless you override it for the fie
 
 Fields reserve 2–32 cells per side. A cell is 2 m. Beds are 1.2 m wide with 0.8 m lateral aisles and 1 m headlands. Field beds are divided into 2 m sections so expansion preserves previously cultivated sections. Existing garden beds remain 1.2 × 4 m; greenhouse beds remain 1.2 × 8 m. The field follows terrain without a foundation pad. Greenhouse access respects the visible walls and end door openings.
 
+## Selling surplus at the town market
+
+In Story, leave **Food → Kitchen policy → Automatic food management** on. Residents keep food for the village, check what the kitchens can cook in whole batches and allow for seed saving. For example, a kitchen can turn 12 kg of a 15 kg bean harvest into meals. If the last 3 kg are still short of a recipe as expiry approaches, residents can take them to market.
+
+The produce stall has a daily buying limit. A reservation locks the quote and takes the food off the shelves. Each lot keeps its expiry date. Sales pay when the carrier reaches town. Food that expires in transit earns nothing, and the carrier brings usable leftovers home if a batch is rejected.
+
+- Residents pack earlier deadlines first. A car collecting supplies can take food out for the same fuel cost. A paid worker can also take small orders on the bus or bicycle, up to 5 kg and 15 L per basket.
+- A dedicated car leaves during town hours when the sale covers the fuel. Residents allow time for more beds to be harvested unless waiting risks missing the market. Small loads can still spoil if nobody makes the journey in time.
+- Drivers can use sale proceeds to buy ingredients on the way home. The food reserve, purchase settings, daily budget, supplier stock and available storage still apply. The village records the sale and the purchase separately.
+
+The **Food** screen shows pending market loads and today's gross food sales. In **Resources → Work & trade**, you can hold a batch for a shared trip, allow a dedicated trip or cancel it. Cancelling an automatic batch returns it to stores and pauses new automatic sales of that food until the next market day. Enabled resource rules also protect your chosen minimum stock, trigger and daily limit.
+
 ## Planning the next crop
 
 In the cultivation panel, choose **Crop rotation** for a whole site or inspect one bed. Beds without a rotation repeat their crop. Choose **Alternate with** to switch crops after every successful harvest. A failed or cleared crop leaves the pair in place for another try. **Rest after harvest** stops automatic preparation on cleared or harvested soil. Choose a new plan to resume. You can set the next plan while a crop is growing or a worker is on the way. The current job keeps its original seeds and harvest.
@@ -79,8 +91,10 @@ Active bed jobs lock the current planting and care settings. Future rotation pla
 
 ## Checks
 
+- `node scripts/verify-v02-farm-surplus.mjs` and `node scripts/verify-v02-surplus-trade.mjs` check the pantry forecast, perishable batches, buyer limits, return shopping and receipts.
+- `node scripts/verify-v02-market-basket.mjs` and `node scripts/verify-v02-market-browser.mjs` cover commuting, cancellation, reload and the desktop market display.
 - `node scripts/verify-v02-field-planner-browser.mjs` covers outlining, resizing, moving, row direction, presets, costs, pause handling, reload and automatic soil preparation.
-- `node scripts/verify-v02-field-autonomy.mjs` covers mixed rows, water, purchases, soil recovery, failed beds and sandbox harvesting. Add `--season` to run through the first harvest and replanting of both crops without manual orders.
+- `node scripts/verify-v02-field-autonomy.mjs` covers mixed rows, water, purchases, soil recovery, failed beds and sandbox harvesting. Add `--season` to run through the first harvest, sale and replanting of both crops without manual orders.
 
 - `node scripts/verify-v02-cultivation.mjs`: actual resident cycles for all crops in fields and greenhouses, operation-boundary saves, regular growth time, stress, cover, rainfall, field edits, legacy migration and resource balances.
 - `node scripts/verify-v02-crop-rotation.mjs` covers rotations, rest, legume credit and harvest estimates.

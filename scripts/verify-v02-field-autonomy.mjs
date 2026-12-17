@@ -90,6 +90,14 @@ if(process.argv.includes('--season')){
   });
   assert.deepEqual(beds.map(b=>b.crop),['beans','greens']);
   assert(beds.every(b=>b.irrigated>0));
+  // This campsite has no kitchen. Every kilogram harvested should reach
+  // the market without a player order, even after the rows swap crops.
+  const sold=id=>(s.trade?.orders||[]).filter(o=>o.surplus && o.status==='sold' && o.material===id)
+    .reduce((sum,o)=>sum+o.quantity,0);
+  advanceUntil(s,()=>sold('greens')===beds[0].exportedKg && sold('beans')===beds[1].exportedKg,{
+    seconds:DAY,dt:1,message:'sell both harvests in town',
+  });
+  assert(!s.foodStorage.spoiled.greens && !s.foodStorage.spoiled.beans);
   reload(s);
-  console.log('PASS unattended mixed field harvested and replanted after',Math.ceil(s.time/DAY),'days');
+  console.log('PASS unattended mixed field harvested, sold and replanted after',Math.ceil(s.time/DAY),'days');
 }
