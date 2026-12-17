@@ -52,6 +52,11 @@ export function clock(time) {
 export function ensureCommunity(s) {
   return s.community ??= {version: 1, goodwill: 40, owed: 0, roda: true, nextId: 1, events: [], history: []};
 }
+const HISTORY_LIMIT = 12;
+function recordEvent(c, e, text) {
+  c.history.unshift({kind: e.kind, day: e.day, text});
+  if (c.history.length > HISTORY_LIMIT) c.history.length = HISTORY_LIMIT;
+}
 export const maxHelpers = s => clamp(2 + Math.floor(ensureCommunity(s).goodwill / 12), 2, 10);
 export const maxGuests = s => clamp(4 + Math.floor(ensureCommunity(s).goodwill / 10), 4, 14);
 // Share of a building that this many neighbours would add in a dry day's mutirão.
@@ -92,6 +97,14 @@ export function eventDays(s, kind, count = 4) {
     if (!rule.weekend || weekend(day)) days.push(day);
   return days;
 }
+// One-off shifts and favours use the first available departure morning.
+export function departureDay(s, r) {
+  const {absoluteDay, hour} = clock(s.time);
+  return absoluteDay + Number(hour >= 11 || r.lastOutsideDay === absoluteDay);
+}
+export function teachingOn(s, r, day) {
+  return s.community?.events.some(e => e.kind === 'course' && e.teacher === r.id && e.day === day && e.phase !== 'done');
+}
 export function planError(s, kind, {site, day, guests = 0, teacher} = {}, defs) {
   const c = ensureCommunity(s), rule = EVENT_KINDS[kind];
   if (!rule || kind === 'roda') return 'Choose a kind of event.';
@@ -107,7 +120,10 @@ export function planError(s, kind, {site, day, guests = 0, teacher} = {}, defs) 
     if (!Number.isInteger(guests) || guests < 2 || guests > maxHelpers(s)) return `Ask between 2 and ${maxHelpers(s)} neighbours.`;
   }
   if (kind === 'course') {
-    if (!s.people.some(r => r.id === teacher)) return 'Choose who teaches.';
+    const resident = s.people.find(r => r.id === teacher);
+    if (!resident) return 'Choose who teaches.';
+    if (resident.outsideWork?.day === day || ((resident.dayShiftBooked || resident.favourBooked) && departureDay(s, resident) === day))
+      return `${resident.name} is booked to work away that morning. Choose another teacher or day.`;
     if (c.lastCourseDay !== undefined && day - c.lastCourseDay < COURSE_GAP_DAYS) return `The region fills one course a fortnight. The next can be on or after day ${c.lastCourseDay + COURSE_GAP_DAYS + 1}.`;
     if (c.events.some(e => e.kind === 'course' && e.phase !== 'done' && Math.abs(e.day - day) < COURSE_GAP_DAYS)) return 'Another course is already announced within a fortnight.';
   }
@@ -138,6 +154,7 @@ export function favourError(s, r) {
   if (c.owed < 1) return 'You owe the neighbours no work.';
   if (s.people.filter(p => p.favourBooked || p.outsideWork?.favour).length >= c.owed) return 'Enough friends are already going.';
   if (r.favourBooked || r.outsideWork || r.dayShiftBooked) return `${r.name} is already booked.`;
+  if (teachingOn(s, r, departureDay(s, r))) return `${r.name} will be teaching that morning. Choose another resident.`;
   return '';
 }
 export function bookFavour(s, r) {
@@ -170,7 +187,21 @@ export function attend(s, r, id, dt) {
   const e = running(s).find(e => e.id === id);
   if (!e) return false;
   if (e.kind === 'course') e.taught = (e.taught || 0) + dt;
-  else (e.present ??= {})[r.id] = (e.present[r.id] || 0) + dt;
+  else {
+    // A renewed visit or a save during the party must never serve the same friend twice.
+    e.present ??= {};
+    if (e.kind === 'festa' && !Object.hasOwn(e.present, r.id)) {
+      if (!e.here && !Object.keys(e.present).length) prepareFire(s, e);
+      if (feed(s, 1)) {
+        e.friendsFed = (e.friendsFed || 0) + 1;
+        r.lastMealAt = s.time;
+        r.needs.hunger = Math.max(r.needs.hunger, 90);
+        r.needs.bladder = Math.max(0, r.needs.bladder - 5);
+        r.needs.bowels = Math.max(0, r.needs.bowels - 4);
+      }
+    }
+    e.present[r.id] = (e.present[r.id] || 0) + dt;
+  }
   return true;
 }
 // Neighbours and course participants standing at a running event, for drawing.
@@ -195,11 +226,18 @@ function feed(s, people) {
   while (served < people && eatMeal(s)) served++;
   return served;
 }
+// A friends-only festa uses its supplies when the first person arrives.
+function prepareFire(s, e) {
+  const june = clock(s.time).month === 5;
+  if (s.mode === 'sandbox') { e.fire = true; e.corn = june; return; }
+  if ((s.wood || 0) >= FESTA_WOOD) { foodChange(s, 'wood', -FESTA_WOOD, undefined, 'festa bonfire'); e.fire = true; }
+  if (june && (s.materials.corn || 0) >= FESTA_CORN) { foodChange(s, 'corn', -FESTA_CORN, undefined, 'festa junina'); e.corn = true; }
+}
 function start(s, e, defs, say) {
   const c = ensureCommunity(s), place = s.projects.find(p => p.id === e.site), rule = EVENT_KINDS[e.kind];
   const fail = (text, cost) => {
     c.goodwill = clamp(c.goodwill - cost, 0, 100); e.phase = 'done';
-    c.history.unshift({kind: e.kind, day: e.day, text}); say(s, text);
+    recordEvent(c, e, text); say(s, text);
   };
   if (!place || (e.kind === 'mutirao' ? place.work >= defs[place.key].work : !built(place, defs)))
     return fail(`${rule.name} called off: ${e.kind === 'mutirao' ? 'the building is already finished' : 'the place is not ready'}.${e.guests ? ' The neighbours had set out for nothing.' : ''}`, e.guests ? 5 : 0);
@@ -217,13 +255,7 @@ function start(s, e, defs, say) {
     e.title = june ? 'festa junina' : 'festa'; e.here = e.guests;
     // Rain keeps half the neighbours at home unless the festa is under a roof.
     if (s.rain && e.guests && !SHELTERED.includes(place.key)) { e.rained = true; e.here = e.guests = Math.floor(e.guests / 2); }
-    if (s.mode !== 'sandbox') {
-      if ((s.wood || 0) >= FESTA_WOOD) { foodChange(s, 'wood', -FESTA_WOOD, undefined, 'festa bonfire'); e.fire = true; }
-      if (june && (s.materials.corn || 0) >= FESTA_CORN) { foodChange(s, 'corn', -FESTA_CORN, undefined, 'festa junina'); e.corn = true; }
-    } else { e.fire = true; e.corn = june; }
-    e.fed = feed(s, s.people.length + e.guests);
-    // The friends are served first and have eaten: they need not leave for dinner.
-    s.people.slice(0, e.fed).forEach(r => { if (r.needs) r.needs.hunger = Math.max(r.needs.hunger, 90); });
+    if (e.here) prepareFire(s, e);
     say(s, `The ${e.title} has begun${e.guests ? ` with ${e.guests} neighbours` : ''}${e.fire ? ', around a fire' : ''}.${e.rained ? ' It is raining, and half the neighbours stayed home.' : ''}`);
   }
   if (e.kind === 'roda') say(s, 'The friends are sitting down for the weekly roda.');
@@ -252,11 +284,18 @@ function finish(s, e, defs, say) {
     }
   }
   if (e.kind === 'festa') {
-    const hungry = s.people.length + e.guests - (e.fed || 0);
+    const served = (e.friendsFed || 0) + (e.fed || 0);
+    const attendance = Object.keys(e.present || {}).length + e.here;
+    const hungry = attendance - served;
     const fresh = c.lastFestaDay === undefined || e.day - c.lastFestaDay >= FESTA_GAP_DAYS;
     const gain = e.guests ? clamp((fresh ? 4 : 1) + (e.fire ? 1 : 0) + (e.corn ? 1 : 0) - hungry, -6, 6) : 0;
-    c.goodwill = clamp(c.goodwill + gain, 0, 100); c.lastFestaDay = e.day;
-    text = `The ${e.title} is over${e.guests ? `: ${e.guests} neighbours came` : ''}${hungry > 0 ? `, and there was food for only ${e.fed}` : ''}.${gain > 0 ? ' People will talk about it warmly.' : gain < 0 ? ' People went home hungry.' : ''}`;
+    c.goodwill = clamp(c.goodwill + gain, 0, 100);
+    if (attendance) c.lastFestaDay = e.day;
+    text = `The ${e.title} is over${e.guests ? `: ${e.guests} neighbours came` : ''}.`;
+    if (!attendance) text += ' Nobody came.';
+    else if (hungry > 0) text += ` Only ${served} of ${attendance} people ate.`;
+    if (gain > 0) text += ' People will talk about it warmly.';
+    if (gain < 0) text += ' People went home hungry.';
     for (const r of s.people) if (e.present?.[r.id] > HOUR / 2) rememberShared(s, r, `The ${e.title}${e.fire ? ' by the fire' : ''}. ${profileFor(r).temperament.socialAt >= 45 ? 'I did not want it to end.' : 'I stayed longer than I meant to.'}`);
   }
   if (e.kind === 'roda') {
@@ -267,7 +306,7 @@ function finish(s, e, defs, say) {
       : `Roda: ${present.length} friends sat together. ${said.length ? said.map(v => `${s.people.find(r => r.id === v.id).name}: “${v.text}”`).join(' ') : 'Nobody had a worry to raise.'}`;
   }
   e.phase = 'done'; delete e.centre; delete e.here; delete e.present;
-  c.history.unshift({kind: e.kind, day: e.day, text}); c.history.length = Math.min(c.history.length, 12);
+  recordEvent(c, e, text);
   say(s, text);
 }
 
@@ -288,7 +327,7 @@ export function communityStep(s, dt, defs, api) {
   for (const e of c.events) {
     const rule = EVENT_KINDS[e.kind];
     if (e.phase === 'planned') {
-      if (now.absoluteDay > e.day || (now.absoluteDay === e.day && now.hour >= rule.to)) { e.phase = 'done'; c.history.unshift({kind: e.kind, day: e.day, text: `${rule.name} missed.`}); }
+      if (now.absoluteDay > e.day || (now.absoluteDay === e.day && now.hour >= rule.to)) { e.phase = 'done'; recordEvent(c, e, `${rule.name} missed.`); }
       else if (now.absoluteDay === e.day && now.hour >= rule.from) start(s, e, defs, api.say);
     }
     if (e.phase !== 'running') continue;
@@ -301,7 +340,7 @@ export function communityStep(s, dt, defs, api) {
         if (s.rain) e.wet = (e.wet || 0) + dt;
       }
     }
-    if (rule.lunch !== undefined && e.kind !== 'festa' && e.fed === undefined && now.hour >= rule.lunch) {
+    if (rule.lunch !== undefined && e.fed === undefined && now.hour >= rule.lunch) {
       e.fed = feed(s, e.here);
       if (e.kind === 'mutirao' && e.fed < e.here) { e.unfed = e.here - e.fed; e.here = e.fed; api.say(s, `There was lunch for only ${e.fed} of the neighbours. ${e.unfed} went home.`); }
     }
@@ -313,7 +352,7 @@ export function validCommunity(s, defs) {
   const c = s.community;
   if (c === undefined) return true;
   if (!c || c.version !== 1 || !Number.isFinite(c.goodwill) || c.goodwill < 0 || c.goodwill > 100 || !Number.isInteger(c.owed) || c.owed < 0 || c.owed > 50 ||
-      typeof c.roda !== 'boolean' || !Number.isInteger(c.nextId) || c.nextId < 1 || !Array.isArray(c.events) || c.events.length > 40 || !Array.isArray(c.history) || c.history.length > 12) return false;
+      typeof c.roda !== 'boolean' || !Number.isInteger(c.nextId) || c.nextId < 1 || !Array.isArray(c.events) || c.events.length > 40 || !Array.isArray(c.history) || c.history.length > HISTORY_LIMIT) return false;
   if (['lastCourseDay', 'lastFestaDay', 'lastRodaDay', 'week'].some(k => c[k] !== undefined && !Number.isInteger(c[k]))) return false;
   if (!c.history.every(h => h && EVENT_KINDS[h.kind] && Number.isInteger(h.day) && typeof h.text === 'string' && h.text.length <= 900)) return false;
   if (c.minutes !== undefined && !(c.minutes && Number.isInteger(c.minutes.day) && Array.isArray(c.minutes.present) && Array.isArray(c.minutes.said) &&
@@ -323,5 +362,8 @@ export function validCommunity(s, defs) {
     Number.isInteger(e.guests) && e.guests >= 0 && e.guests <= 14 && ['planned', 'running'].includes(e.phase) && s.projects.some(p => p.id === e.site && defs[p.key]) &&
     (e.kind !== 'course' || s.people.some(r => r.id === e.teacher)) &&
     (e.phase !== 'running' || (Number.isFinite(e.until) && e.until <= s.time + DAY && e.centre && ['x', 'z', 'radius'].every(k => Number.isFinite(e.centre[k])))) &&
+    (e.present === undefined || (e.present && typeof e.present === 'object' && !Array.isArray(e.present) &&
+      Object.entries(e.present).every(([id,time]) => s.people.some(r => r.id === id) && Number.isFinite(time) && time >= 0))) &&
+    (e.friendsFed === undefined || (Number.isInteger(e.friendsFed) && e.friendsFed >= 0 && e.friendsFed <= Object.keys(e.present || {}).length)) &&
     ['here', 'fed', 'unfed', 'worked', 'taught', 'wet'].every(k => e[k] === undefined || (Number.isFinite(e[k]) && e[k] >= 0)));
 }

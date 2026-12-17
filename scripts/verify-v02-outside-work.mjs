@@ -3,6 +3,7 @@ import {createWeekend,chooseCamp,tick,save,restore,enableFastNavigation,required
 import {village,advance} from './fixtures.mjs';
 import {setOutsideWork,requestDayShift,cancelDayShift,dayShiftOffer,OUTSIDE_JOBS,COMMUTE_FARE} from '../web/v02/weekend/outside-work.js';
 import {applySettings,DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
+import {EQUIPMENT_LIFE,equipmentSummary} from '../web/v02/weekend/equipment.js';
 import {tripEstimate} from '../web/v02/weekend/economy-reference.js';
 const {s}=village();
 const r=s.people[0];setOutsideWork(s,r,true);
@@ -116,3 +117,41 @@ advance(saturday, {seconds: 30, dt: 1});
 assert(!saturday.people[1].outsideWork, 'one-off booking does not repeat the following morning');
 assert.equal(saturday.finances.categories.outsideWork, weekendIncome);
 console.log('PASS late booking, saved queue, weekend work, prepaid fare and no repeat on the following day');
+
+for (const town of ['drive','nearby']) {
+  const {s} = village({materials:{bicycle:1},emergencyFood:false});
+  applySettings(s,{...DEFAULT_SETTINGS,town});
+  const [first,second] = s.people;
+  const offer = dayShiftOffer(s,first);
+  assert.equal(offer.fare,0);
+  assert.equal(offer.travelMinutes,tripEstimate(town).km / 15 * 60);
+  assert(requestDayShift(s,first));
+  assert(requestDayShift(s,second));
+  advanceUntil(s,()=>[first,second].every(r=>r.outsideWork?.phase==='away'),120,'two residents departed');
+  assert(first.outsideWork.bicycle && !second.outsideWork.bicycle,'one bicycle per commuter');
+  assert.equal(equipmentSummary(s,'bicycle').available,0);
+  assert.equal(dayShiftOffer(s,first).fare,0);
+  assert.equal(dayShiftOffer(s,second).fare,COMMUTE_FARE);
+  assert.equal(s.finances.categories.commuting,-COMMUTE_FARE);
+  assert(Math.abs((first.outsideWork.until-s.time)*.45-480-offer.travelMinutes)<5,'round trip uses cycling speed');
+  const forged=JSON.parse(save(s));forged.people[1].outsideWork.bicycle=true;
+  assert.equal(restore(JSON.stringify(forged)),null,'cannot share a single bicycle');
+  const both=reload(s);
+  advanceUntil(both,()=>!both.people.some(r=>r.outsideWork),1700,'both returned');
+  assert.equal(both.finances.categories.outsideWork,2*(OUTSIDE_JOBS.iara.pay+OUTSIDE_JOBS.bento.pay));
+  const returned=equipmentSummary(both,'bicycle');
+  assert.equal(returned.available,1);
+  assert(Math.abs(returned.wear-offer.travelMinutes/.45)<1e-6,'one round trip worth of wear');
+  reload(both);
+  both.equipment.wear.bicycle=EQUIPMENT_LIFE;
+  assert.equal(dayShiftOffer(both,both.people[0]).fare,COMMUTE_FARE,'broken bike must stay home');
+}
+{
+  const {s}=village({materials:{bicycle:1}});
+  applySettings(s,{...DEFAULT_SETTINGS,town:'remote'});
+  assert.equal(dayShiftOffer(s,s.people[0]).fare,COMMUTE_FARE);
+  setOutsideWork(s,s.people[0],true);
+  tick(s,.1);
+  assert(!s.people[0].outsideWork?.bicycle,'remote shift uses the bus');
+}
+console.log('PASS exclusive bicycle checkout, ride duration, fare, wear and save validation');

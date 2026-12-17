@@ -116,7 +116,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready =
   }
 
   const festa = card('Hold a festa');
-  el('p', `Evening · ${hours('festa')} · Allow one portion per guest and ${FESTA_WOOD} pieces of timber for the bonfire. Feeding everyone builds goodwill.`, festa);
+  el('p', `Evening · ${hours('festa')} · Residents eat on arrival. Neighbours eat at 18:00. Allow one portion each and ${FESTA_WOOD} pieces of timber for the bonfire.`, festa);
   const hosting=el('details',undefined,festa);
   el('summary','Dancing, rainy days and festa junina',hosting);
   el('p','The gazebo and courtyard host dancing. Only the gazebo and community hall keep full attendance in rain. Elsewhere half the guests stay home. In June, add 4 kg of sweet corn for festa junina.',hosting);
@@ -124,7 +124,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready =
   else {
     const site = picker(festa, 'Place', 'festa-site', siteOptions('festa')), day = picker(festa, 'Day', 'festa-day', dayOptions('festa'));
     const count = picker(festa, 'Neighbours invited', 'festa-guests', Array.from({length: maxGuests(s) + 1}, (_, i) => [i, i ? String(i) : 'Friends only']));
-    el('p', unlimited ? 'Sandbox stores always have food for everyone.' : `Food for ${s.people.length + Number(count.value)}: ${meals} portions in stores now.`, festa);
+    el('p', unlimited ? 'Sandbox stores always have food for everyone.' : `Allow up to ${s.people.length + Number(count.value)} portions. You have ${meals} in stores.`, festa);
     call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), guests: Number(count.value)});
   }
 

@@ -23,7 +23,7 @@ Goodwill is kept up, not banked. Each week it loses 8% of whatever it holds abov
 
 A day of work owed is returned by sending a resident from the Neighbours screen. They leave between 08:00 and 11:00 when rested and free, are away for a working day like a town shift, and are not paid. Help already asked for counts towards the limit of two days owed. Guests eat as residents do: a portion of whatever the stores hold, oldest first, so a village without a kitchen can still feed a mutirão from ingredients.
 
-A course that the teacher attends for less than 40% of its length collapses: fees are returned and goodwill falls.
+A teacher cannot book a paid shift or a day of help with neighbours on the same morning. If an earlier shift slips into the course day, the teacher keeps the class and takes the next available shift. Other residents handle supply runs that morning. When a teacher attends less than 40% of a class, the village returns the fees and loses goodwill.
 
 ## Assumptions and limits
 
@@ -31,8 +31,8 @@ A course that the teacher attends for less than 40% of its length collapses: fee
 - Neighbours appear at the event and vanish after it. They do not walk in, use toilets or water, or have names.
 - A mutirão does not change what the residents themselves choose to work on.
 - The roda records worries the residents already have. It does not create decisions, votes or disagreements.
-- Residents break off from a festa or roda only for a pressing bodily need, and return while it lasts. At a festa the friends are served first and count as having eaten.
-- Rain halves the neighbours who come to a festa unless it is held in the community hall, and halves the pace of neighbours at a mutirão. The Neighbours screen estimates the share of a building a mutirão would add on a dry day.
+- Residents break off from a festa or roda only for a pressing bodily need, and return while it lasts. At a festa, each resident gets one chance to eat on arrival. Neighbours eat at 18:00. Only attendees count toward the food shortage penalty. A friends-only festa uses firewood and June corn once the first friend arrives.
+- Rain halves the neighbours who come to a festa unless it is held in the community hall or music gazebo, and halves the pace of neighbours at a mutirão. The Neighbours screen estimates the share of a building a mutirão would add on a dry day.
 - Guest stays, craft sales and a roadside stall are not modeled.
 - In sandbox, events run with unlimited food and no money changes hands.
 
@@ -40,4 +40,4 @@ A course that the teacher attends for less than 40% of its length collapses: fee
 
 A story playthrough on 2026-11-25 (Cerrado, with savings raised to R$250,000 so every building could be tried) ran these events weekly for over 180 days without an error. It led to the goodwill fade, guests eating from any food in stores, the longer roda, and course participants standing under the classroom roof.
 
-`node scripts/verify-v02-village-life.mjs` plays thirteen days in a village: planning rules, a mutirão, a returned day of work, the Sunday roda, a festa and a taught course, with saves in the middle of each. A second part settles fees, lunches and goodwill exactly in a story village.
+`node scripts/verify-v02-village-life.mjs` plays thirteen days in a village: planning rules, a mutirão, a returned day of work, the Sunday roda, a festa and a taught course, with saves in the middle of each. Story checks cover fees, lunches, attendance after reloading, schedule conflicts and the 12-entry history limit for completed, missed and called-off events.

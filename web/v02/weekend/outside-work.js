@@ -1,4 +1,5 @@
 import { brl } from "./money.js";
+import {equipmentSummary, finishBikeRide} from './equipment.js';
 import {activeTrips} from './trip-state.js';
 import {transact} from './finances.js';
 import {spendableMoney} from './procurement-budget.js';
@@ -6,7 +7,7 @@ import {tripEstimate} from './economy-reference.js';
 import {clearDowntime} from './resident-downtime.js';
 import {calendar, HOUR} from './weather.js';
 import {CELL_MIN} from './map-size.js';
-import {settleFavour} from './village-life.js';
+import {settleFavour, departureDay, teachingOn} from './village-life.js';
 
 // Scenario contracts for the residents' trades. Day shifts use the same hourly rates.
 export const OUTSIDE_JOBS = {
@@ -28,9 +29,16 @@ function shiftPay(job, fullDay) {
   return job.pay * shiftHours(job, fullDay) / job.hours;
 }
 
-function shiftDuration(s, job, fullDay) {
-  const commuteMinutes = tripEstimate(s.worldSettings?.town).minutes;
-  return (shiftHours(job, fullDay) + commuteMinutes / 60) * HOUR;
+const CYCLING_KMH = 15;
+function canCycle(s) {
+  return s.worldSettings?.town !== 'remote' && s.materials?.bicycle > 0 && equipmentSummary(s, 'bicycle').available > 0;
+}
+function commuteMinutes(s, bicycle) {
+  const trip = tripEstimate(s.worldSettings?.town);
+  return bicycle ? trip.km / CYCLING_KMH * 60 : trip.minutes;
+}
+function shiftDuration(s, job, work) {
+  return (shiftHours(job, work.fullDay) + commuteMinutes(s, work.bicycle) / 60) * HOUR;
 }
 
 export function setOutsideWork(s, r, enabled) {
@@ -42,7 +50,7 @@ export function outsideWorkText(r) {
   const job = OUTSIDE_JOBS[r.id];
   const schedule = r.outsideJobEnabled ? 'Scheduled on weekday mornings when rested and free.' : 'Weekday shifts are off.';
   const current = r.outsideWork ? ' The current shift finishes on return.' : '';
-  return `${job.name} · ${job.hours} hours · ${brl(job.pay)} gross per weekday shift. The ${brl(COMMUTE_FARE)} return fare can come out of wages. Meals, drinking water and toilet breaks are provided at work. ${schedule}${current}`;
+  return `${job.name} · ${job.hours} hours · ${brl(job.pay)} gross per weekday shift. A village bicycle saves the bus fare on shorter trips. The ${brl(COMMUTE_FARE)} return fare can come out of wages. Meals, drinking water and toilet breaks are provided at work. ${schedule}${current}`;
 }
 
 function departureBlocker(s, r) {
@@ -69,17 +77,23 @@ export function atTownJob(r) {
   return r.outsideWork?.phase === 'away';
 }
 
+// Keep teachers out of town pickups too. A remote trip can outlast the class.
 export function dayShiftDue(s, r) {
-  return !!(r.dayShiftBooked || r.favourBooked) && departureMorning(r, calendar(s.time));
+  const today = calendar(s.time);
+  return (!!(r.dayShiftBooked || r.favourBooked) && departureMorning(r, today)) ||
+    !!teachingOn(s, r, today.absoluteDay);
 }
 
 export function dayShiftOffer(s, r) {
-  const {absoluteDay, hour} = calendar(s.time);
+  const {absoluteDay} = calendar(s.time);
   const work = r.outsideWork;
   const job = OUTSIDE_JOBS[r.id];
   const fullDay = !work || work.fullDay;
-  const day = work?.day ?? (hour >= 11 || r.lastOutsideDay === absoluteDay ? absoluteDay + 1 : absoluteDay);
-  const offer = {job: job.name, hours: shiftHours(job, fullDay), pay: shiftPay(job, fullDay), fare: COMMUTE_FARE, day};
+  const day = work?.day ?? departureDay(s, r);
+  // Offers quote current availability. The first resident to leave gets the bicycle.
+  const bicycle = work ? !!work.bicycle : !r.favourBooked && canCycle(s);
+  const offer = {job: job.name, hours: shiftHours(job, fullDay), pay: shiftPay(job, fullDay),
+    fare: bicycle ? 0 : COMMUTE_FARE, day, bicycle, travelMinutes: commuteMinutes(s, bicycle)};
 
   if (r.favourBooked || work?.favour) {
     return {...offer, status: 'favour', available: false, job: 'Helping a neighbour', pay: 0, fare: 0,
@@ -87,7 +101,7 @@ export function dayShiftOffer(s, r) {
   }
   if (work) {
     const reason = {
-      outbound: 'Walking to the bus for work.',
+      outbound: bicycle ? 'Walking to the entrance to cycle to work.' : 'Walking to the bus for work.',
       away: 'Working in town. Wages are paid on return.',
       inbound: 'Returning to camp to collect wages.',
     }[work.phase];
@@ -97,6 +111,10 @@ export function dayShiftOffer(s, r) {
     return {...offer, status: 'unavailable', available: false, reason: 'Day shifts are available after setting up camp in Story.'};
   }
   const when = day === absoluteDay ? 'today' : 'tomorrow';
+  if (teachingOn(s, r, day)) {
+    return {...offer, status: r.dayShiftBooked ? 'queued' : 'unavailable', available: false,
+      reason: `${r.name} is teaching ${when}. ${r.dayShiftBooked ? 'The shift will wait for the next free morning.' : 'Choose another resident or change the course in Neighbours.'}`};
+  }
   if (r.dayShiftBooked) {
     const blocker = dayShiftDue(s, r) && (departureBlocker(s, r) || r.outsideWorkBlocked);
     return {...offer, status: 'queued', available: false,
@@ -123,6 +141,8 @@ export function startOutsideWork(s, r, route) {
   if ((!r.dayShiftBooked && !r.outsideJobEnabled && !r.favourBooked) || r.outsideWork || (s.mode === 'sandbox' && !r.favourBooked) || s.stage !== 'playing') return;
   const clock = calendar(s.time);
   if (!departureMorning(r, clock) || (!r.dayShiftBooked && !r.favourBooked && clock.absoluteDay % 7 >= 5) || departureBlocker(s, r)) return;
+  // Work can roll over after a missed bus. Protect a scheduled course on that day too.
+  if (teachingOn(s, r, clock.absoluteDay)) return;
   const path = route(s, r, BUS_STOP);
   if (!path) {
     r.outsideWorkBlocked = 'No walking route to the entrance.';
@@ -130,9 +150,12 @@ export function startOutsideWork(s, r, route) {
   }
   // A day returned to a neighbour: they come by with a lift, and nobody is paid.
   const favour = !!r.favourBooked;
-  const fareDue = !favour && spendableMoney(s) < COMMUTE_FARE;
-  if (!favour && !fareDue) transact(s, -COMMUTE_FARE, 'commuting', `${r.name}: return bus fare`);
+  const bicycle = !favour && canCycle(s);
+  const bus = !favour && !bicycle;
+  const fareDue = bus && spendableMoney(s) < COMMUTE_FARE;
+  if (bus && !fareDue) transact(s, -COMMUTE_FARE, 'commuting', `${r.name}: return bus fare`);
   r.outsideWork = {phase: 'outbound', day: clock.absoluteDay, exit: BUS_STOP, fareDue};
+  if (bicycle) r.outsideWork.bicycle = true;
   if (favour) {
     r.outsideWork.fullDay = true;
     r.outsideWork.favour = true;
@@ -169,7 +192,7 @@ export function outsideWorkStep(s, r, dt, go, say) {
     r.action = 'walk';
     if (go(s, r, work.exit)) {
       work.phase = 'away';
-      work.until = s.time + shiftDuration(s, job, work.fullDay);
+      work.until = s.time + shiftDuration(s, job, work);
       r.action = 'outside';
     }
   } else if (work.phase === 'away') {
@@ -189,6 +212,7 @@ export function outsideWorkStep(s, r, dt, go, say) {
       settleFavour(s, r, say);
       return;
     }
+    if (work.bicycle) finishBikeRide(s, commuteMinutes(s, true) / 60 * HOUR);
     const paid = shiftPay(job, work.fullDay) - (work.fareDue ? COMMUTE_FARE : 0);
     transact(s, paid, 'outsideWork', `${r.name}: ${job.name}${work.fareDue ? ' (bus fare deducted by employer)' : ''}`);
     r.outsideWork = null;
@@ -199,6 +223,11 @@ export function outsideWorkStep(s, r, dt, go, say) {
 
 export function validOutsideWork(s) {
   const {absoluteDay} = calendar(s.time);
+  const cyclists = s.people.filter(r => r.outsideWork?.bicycle).length;
+  if (cyclists) {
+    const bikes = equipmentSummary(s, 'bicycle');
+    if (s.worldSettings?.town === 'remote' || cyclists > bikes.owned - Math.max(bikes.broken, bikes.repairing)) return false;
+  }
   return s.people.every(r => {
     if (r.outsideJobEnabled !== undefined && typeof r.outsideJobEnabled !== 'boolean') return false;
     if (r.dayShiftBooked !== undefined && typeof r.dayShiftBooked !== 'boolean') return false;
@@ -209,11 +238,12 @@ export function validOutsideWork(s) {
     if (!work) return true;
     if (activeTrips(s).some(t => t.person === r.id)) return false;
     if (work.fullDay !== undefined && typeof work.fullDay !== 'boolean') return false;
+    if (work.bicycle !== undefined && (typeof work.bicycle !== 'boolean' || (work.bicycle && (work.favour || work.fareDue)))) return false;
     if (work.fareDue !== undefined && typeof work.fareDue !== 'boolean') return false;
     if (work.favour !== undefined && typeof work.favour !== 'boolean') return false;
     if (!Number.isInteger(work.day) || work.day !== r.lastOutsideDay || work.exit?.x !== BUS_STOP.x || work.exit?.z !== BUS_STOP.z) return false;
     if (work.phase === 'outbound') return true;
     return ['away', 'inbound'].includes(work.phase) && Number.isFinite(work.until) && work.until >= 0
-      && work.until <= s.time + shiftDuration(s, OUTSIDE_JOBS[r.id], work.fullDay) + 1e-8;
+      && work.until <= s.time + shiftDuration(s, OUTSIDE_JOBS[r.id], work) + 1e-8;
   });
 }
