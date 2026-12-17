@@ -59,9 +59,9 @@ import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
-import { PathQueue } from "./path-queue.js";
 import { carDoor, TRIP_DURATION, DRIVE_DURATION } from "./town-trip.js";
 import { CELL_MIN, CELL_MAX } from "./map-size.js";
+const HALF_CELLS=(CELL_MAX-CELL_MIN)*2+1;
 import { foundationPad, elevationAt } from "./elevation.js";
 import { OPENING_PROJECTS, openingProgress } from "./opening.js";
 import { COMMUNITY } from "../library/community-defs.js";
@@ -226,8 +226,19 @@ function roadAt(s,x,z){
   if(!cache.other.has(key))cache.other.set(key,roadAtUncached(s,x,z));
   return cache.other.get(key);
 }
+// trodden() for a point of the half-cell grid, remembered for the rest of the tick: feet only
+// wear the ground at the end of one.
+let troddenState=null,troddenTick=0,troddenStamp=0;
+const troddenSeen=new Uint32Array(HALF_CELLS*HALF_CELLS),troddenAnswer=new Uint8Array(HALF_CELLS*HALF_CELLS);
+function troddenAt(s,x,z){
+  const tick=tickSerial(),at=tick?halfCell(x,z):-1;
+  if(at<0)return trodden(s,x,z);
+  if(troddenState!==s||troddenTick!==tick){troddenState=s;troddenTick=tick;troddenStamp++;}
+  if(troddenSeen[at]!==troddenStamp){troddenSeen[at]=troddenStamp;troddenAnswer[at]=trodden(s,x,z)?1:0;}
+  return troddenAnswer[at]===1;
+}
 // Made roads and the tracks residents have worn: ground a walker keeps to.
-const pathAt=(s,x,z)=>roadAt(s,x,z)||trodden(s,x,z);
+const pathAt=(s,x,z)=>roadAt(s,x,z)||troddenAt(s,x,z);
 function roadAtUncached(s, x, z) {
   return (
     accessRoadAt(x, z) ||
@@ -2273,7 +2284,7 @@ function prepareNavigation(s){
       for(const rect of accessGeometry(p,PROJECTS[p.key],footprint(p)).solids){
         for(let x=Math.floor(rect.x-rect.w/2-BODY_RADIUS);x<=Math.floor(rect.x+rect.w/2+BODY_RADIUS);x++)
           for(let z=Math.floor(rect.z-rect.d/2-BODY_RADIUS);z<=Math.floor(rect.z+rect.d/2+BODY_RADIUS);z++){
-            const key=`${x},${z}`;if(!obstacles.has(key))obstacles.set(key,[]);obstacles.get(key).push(rect);
+            const key=obstacleBin(x,z);if(!obstacles.has(key))obstacles.set(key,[]);obstacles.get(key).push(rect);
           }
       }
     }
@@ -2292,7 +2303,6 @@ function tendedEntries(s,entries){
 function invalidateNavigation(s){navigationCaches.delete(s);if(activeNavigation?.state===s)activeNavigation=null;}
 // The navigation cache remembers a yes or no per half-cell point of the map in a flat array
 // (0 not asked yet, 1 no, 2 yes); any other point falls back to a map keyed by its coordinates.
-const HALF_CELLS=(CELL_MAX-CELL_MIN)*2+1;
 function halfCell(x,z){
   const gx=(x-CELL_MIN)*2,gz=(z-CELL_MIN)*2;
   return gx>=0&&gz>=0&&gx<HALF_CELLS&&gz<HALF_CELLS&&Number.isInteger(gx)&&Number.isInteger(gz)?gx+gz*HALF_CELLS:-1;
@@ -2324,7 +2334,7 @@ function terrainBlocked(s,x,z,cache){
 }
 function occupiedUncached(s, x, z) {
   if(activeNavigation?.state===s)return terrainBlocked(s,x,z,activeNavigation) ||
-    (activeNavigation.obstacles.get(`${Math.floor(x)},${Math.floor(z)}`)||[]).some(rect=>insideSolid({x,z},rect,BODY_RADIUS));
+    (activeNavigation.obstacles.get(obstacleBin(Math.floor(x),Math.floor(z)))||[]).some(rect=>insideSolid({x,z},rect,BODY_RADIUS));
   return (
     (coastAt(x,z,1,s.landSeed)&&!onPier(s,x,z,PROJECTS)) ||
     (riverBankAt(x, z, 0.5, s.landSeed) && !crossingAt(s, x, z)) ||
@@ -2340,6 +2350,10 @@ function occupiedUncached(s, x, z) {
 }
 // Test the whole swept body, not just waypoint cells. Expanded cell rectangles
 // leave shoulders clear of tents, construction sites and the riverbank.
+const cellSolid={x:0,z:0,w:1,d:1};
+let stretchLow=0,stretchHigh=0;
+// One number per map cell, for the bins of building solids.
+const obstacleBin=(x,z)=>(x+32768)*65536+(z+32768);
 export function walkSegmentClear(s, from, to) {
   // Terrain and camp obstacles retain their cell geometry; buildings use physical solids.
   const minX=Math.floor(Math.min(from.x,to.x)-1),maxX=Math.ceil(Math.max(from.x,to.x)+1);
@@ -2350,13 +2364,30 @@ export function walkSegmentClear(s, from, to) {
   const reach=.5+BODY_RADIUS+1e-9;
   const left=Math.min(from.x,to.x),right=Math.max(from.x,to.x);
   const top=Math.min(from.z,to.z),bottom=Math.max(from.z,to.z);
-  for(let x=Math.ceil(left-reach);x<=right+reach;x++)for(let z=Math.ceil(top-reach);z<=bottom+reach;z++){
-    if(terrainBlocked(s,x,z,cached)&&segmentHitsSolid(from,to,{x,z,w:1,d:1}))return false;
+  // A long diagonal's bounding box is mostly cells it never comes near: in each column, look
+  // only along the stretch of the segment that crosses it (a little more never hurts).
+  const dx=to.x-from.x,dz=to.z-from.z,upright=Math.abs(dx)<1e-6;
+  const stretch=(a,b)=>{
+    if(upright){stretchLow=top;stretchHigh=bottom;return;}
+    const t1=Math.max(0,Math.min(1,(a-from.x)/dx)),t2=Math.max(0,Math.min(1,(b-from.x)/dx));
+    const z1=from.z+dz*t1,z2=from.z+dz*t2;
+    stretchLow=Math.min(z1,z2)-1e-6;stretchHigh=Math.max(z1,z2)+1e-6;
+  };
+  for(let x=Math.ceil(left-reach);x<=right+reach;x++){
+    stretch(x-reach,x+reach);
+    for(let z=Math.ceil(stretchLow-reach);z<=stretchHigh+reach;z++){
+      if(!terrainBlocked(s,x,z,cached))continue;
+      cellSolid.x=x;cellSolid.z=z;
+      if(segmentHitsSolid(from,to,cellSolid))return false;
+    }
   }
   if(cached){
-    for(let x=Math.floor(left);x<=right;x++)for(let z=Math.floor(top);z<=bottom;z++){
-      const bin=cached.obstacles.get(`${x},${z}`);
-      if(bin)for(const rect of bin)if(segmentHitsSolid(from,to,rect))return false;
+    for(let x=Math.floor(left);x<=right;x++){
+      stretch(x,x+1);
+      for(let z=Math.floor(stretchLow);z<=stretchHigh;z++){
+        const bin=cached.obstacles.get(obstacleBin(x,z));
+        if(bin)for(const rect of bin)if(segmentHitsSolid(from,to,rect))return false;
+      }
     }
     return true;
   }
@@ -2546,17 +2577,43 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   // from a slot of its own (nothing can step back onto a cell out there).
   const search=++searchStamp, OFF_MAP=HALF_CELLS*HALF_CELLS;
   const startAt=halfCell(start[0],start[1]), origin=startAt<0?OFF_MAP:startAt;
-  const queue = new PathQueue();
   searchSeen[origin]=search;searchCost[origin]=0;searchParent[origin]=-1;
   let reached=1;
-  queue.push({ x: start[0], z: start[1], cost: 0, priority: 0, at: origin });
+  // The open cells wait in a binary heap of entry numbers, lowest priority first.
+  let entries=0,waiting=0;
+  const enqueue=(at,cost,priority)=>{
+    const entry=entries++;
+    entryAt[entry]=at;entryCost[entry]=cost;entryPriority[entry]=priority;
+    let i=waiting++;
+    while(i>0){
+      const up=(i-1)>>1;
+      if(entryPriority[heap[up]]<=priority)break;
+      heap[i]=heap[up];i=up;
+    }
+    heap[i]=entry;
+  };
+  enqueue(origin,0,0);
   let checkedDestination = false;
-  while (queue.length) {
+  while (waiting) {
     if (!checkedDestination && reached >= 1024) {
       checkedDestination = true;
       if (isolatedDestination(s, start, end, step)) return null;
     }
-    const { x, z, cost, at } = queue.pop();
+    searchSteps++;
+    const first=heap[0],last=heap[--waiting];
+    if(waiting){
+      const priority=entryPriority[last];
+      let i=0;
+      while(i*2+1<waiting){
+        let c=i*2+1;
+        if(c+1<waiting&&entryPriority[heap[c+1]]<entryPriority[heap[c]])c++;
+        if(entryPriority[heap[c]]>=priority)break;
+        heap[i]=heap[c];i=c;
+      }
+      heap[i]=last;
+    }
+    const at=entryAt[first],cost=entryCost[first];
+    const x=at===OFF_MAP?start[0]:CELL_MIN+(at%HALF_CELLS)/2,z=at===OFF_MAP?start[1]:CELL_MIN+Math.floor(at/HALF_CELLS)/2;
     if (cost > searchCost[at]) continue;
     if (x === end[0] && z === end[1]) {
       if(reachOnly)return walkSegmentClear(s,{x,z},to)?[]:null;
@@ -2598,24 +2655,21 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       )
         continue;
       // Walkers favour made roads, then tracks others have already worn.
-      const nextCost = cost + step*(roadAt(s, nx, nz) ? 0.65 : trodden(s, nx, nz) ? 0.8 : 1);
+      const nextCost = cost + step*(roadAt(s, nx, nz) ? 0.65 : troddenAt(s, nx, nz) ? 0.8 : 1);
       const k = (nx-CELL_MIN)*2 + (nz-CELL_MIN)*2*HALF_CELLS;
       if (searchSeen[k] === search) { if (nextCost >= searchCost[k]) continue; }
       else { searchSeen[k] = search; reached++; }
       searchCost[k] = nextCost;
       searchParent[k] = at;
-      queue.push({
-        x: nx,
-        z: nz,
-        cost: nextCost,
-        priority:
-          nextCost + 0.65 * (Math.abs(nx - end[0]) + Math.abs(nz - end[1])),
-        at: k,
-      });
+      enqueue(k,nextCost,nextCost + 0.65 * (Math.abs(nx - end[0]) + Math.abs(nz - end[1])));
     }
   }
   return null;
 }
+const entryAt=[],entryCost=[],entryPriority=[],heap=[];
+// How many cells route searches have taken up so far: verify-v02-blocked-route.mjs bounds a search with it.
+let searchSteps=0;
+export const routeSearchSteps=()=>searchSteps;
 const STEP_X=[1,-1,0,0], STEP_Z=[0,0,1,-1];
 let searchStamp=0;
 const searchSeen=new Uint32Array(HALF_CELLS*HALF_CELLS+1), searchCost=new Float64Array(HALF_CELLS*HALF_CELLS+1), searchParent=new Int32Array(HALF_CELLS*HALF_CELLS+1);

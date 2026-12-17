@@ -77,13 +77,15 @@ export function insideSolid(point,solid,radius=0) {
  return Math.abs(point.x-solid.x)<solid.w/2+radius&&Math.abs(point.z-solid.z)<solid.d/2+radius;
 }
 export function segmentHitsSolid(from,to,solid,radius=BODY_RADIUS) {
- const penetration=p=>Math.min(solid.w/2+radius-Math.abs(p.x-solid.x),solid.d/2+radius-Math.abs(p.z-solid.z));
- if(penetration(from)>=0&&Math.hypot(to.x-from.x,to.z-from.z)>1e-9)return false;
+ // Starting inside a solid, a walker may step out of it.
+ if(Math.min(solid.w/2+radius-Math.abs(from.x-solid.x),solid.d/2+radius-Math.abs(from.z-solid.z))>=0&&Math.hypot(to.x-from.x,to.z-from.z)>1e-9)return false;
  let enter=0,leave=1;
- for(const [a,b,c,width] of [[from.x,to.x,solid.x,solid.w],[from.z,to.z,solid.z,solid.d]]){
-  const delta=b-a,lo=c-width/2-radius,hi=c+width/2+radius;
-  if(Math.abs(delta)<1e-9){if(a<lo||a>hi)return false;}
-  else {const t1=(lo-a)/delta,t2=(hi-a)/delta;enter=Math.max(enter,Math.min(t1,t2));leave=Math.min(leave,Math.max(t1,t2));}
- }
+ // The same slab test along x, then along z.
+ let delta=to.x-from.x,lo=solid.x-solid.w/2-radius,hi=solid.x+solid.w/2+radius;
+ if(Math.abs(delta)<1e-9){if(from.x<lo||from.x>hi)return false;}
+ else {const t1=(lo-from.x)/delta,t2=(hi-from.x)/delta;enter=Math.max(enter,Math.min(t1,t2));leave=Math.min(leave,Math.max(t1,t2));}
+ delta=to.z-from.z;lo=solid.z-solid.d/2-radius;hi=solid.z+solid.d/2+radius;
+ if(Math.abs(delta)<1e-9){if(from.z<lo||from.z>hi)return false;}
+ else {const t1=(lo-from.z)/delta,t2=(hi-from.z)/delta;enter=Math.max(enter,Math.min(t1,t2));leave=Math.min(leave,Math.max(t1,t2));}
  return enter<=leave;
 }
