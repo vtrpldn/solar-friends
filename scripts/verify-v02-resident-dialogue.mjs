@@ -42,7 +42,8 @@ for(const [pair,stories] of Object.entries(scenes)){
       assert.equal(speech(s,speaker),lines[i]);
       assert.equal(speech(s,listener),undefined);
       assert.equal(conversationMotion(listener),'listen');
-      assert.equal(speech(s,a,true),'Talking about '+subject);
+      assert.equal(speech(s,speaker,true),lines[i]);
+      assert.equal(speech(s,listener,true),undefined);
     }
     a.needTask=b.needTask=null;
   }

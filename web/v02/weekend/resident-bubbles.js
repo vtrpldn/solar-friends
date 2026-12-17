@@ -20,8 +20,6 @@ export function speech(s,r,fast=false){
     if(onFoot(friend) || onFoot(r))return;
     const beat=dialogueBeat(Math.min(task.elapsed,friend.needTask.elapsed));
     const script=task.conversation;
-    if(fast && script && task.elapsed>0)
-      return script.lead===r.id?'Talking about '+(script.subject || script.topic):undefined;
     if(beat>=0 && (script?.lead===r.id)===(beat%2===0))return script?.lines?.[beat];
     return;
   }
