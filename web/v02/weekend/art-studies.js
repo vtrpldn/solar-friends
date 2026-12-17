@@ -6,6 +6,11 @@ const proposals=[
   ['Barro e terracota','Warm fired clay, burnished edges and cool glazed water.'],
   ['Botanical expedition','Sepia outlines and translucent leaf colours on ivory.'],
   ['Tropical modernism','Flat emerald, coral, gold and cobalt shapes with deep graphic shadows.'],
+  ['Vitral tropical','Jewel-toned glass with dark lead seams around the village silhouettes.'],
+  ['Serra pastel','Peach sunlight, lavender shadows and mint foliage in soft pastel.'],
+  ['Cianotipia','A photographic negative in Prussian blue with luminous ivory outlines.'],
+  ['Marchetaria','Fitted pieces of honey, walnut and rosewood with bevelled edges.'],
+  ['Noite de São João','Indigo twilight and amber light spilling from the brightest surfaces.'],
 ];
 const styles=[
   ...Object.entries(ART_STYLES).map(([key,name])=>({key,name})),
@@ -78,7 +83,7 @@ function render(){
       status.textContent='Rendering '+index+' / '+styles.length;
       if(index<styles.length)return false;
       clearTimeout(timeout);
-      status.textContent='6 in game · 4 proposed';
+      status.textContent=Object.keys(ART_STYLES).length+' in game · '+proposals.length+' proposed';
       styles.forEach(({button})=>button.disabled=false);
       source.remove();
       frame=null;

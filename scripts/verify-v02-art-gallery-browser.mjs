@@ -12,12 +12,12 @@ try {
   await page.goto('http://127.0.0.1:'+server.address().port+'/v2/art-studies.html');
   const ready=()=>page.waitForSelector('.card:enabled',{timeout:65000});
   await ready();
-  assert.equal(await page.locator('.card').count(),10);
-  assert.equal(await page.locator('.card.new').count(),4);
-  assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('.card canvas')].map(c=>c.toDataURL())).size),10);
+  assert.equal(await page.locator('.card').count(),15);
+  assert.equal(await page.locator('.card.new').count(),9);
+  assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('.card canvas')].map(c=>c.toDataURL())).size),15);
   await page.locator('.card').first().click();
   await page.keyboard.press('ArrowLeft');
-  assert.equal(await page.innerText('#title'),'Tropical modernism');
+  assert.equal(await page.innerText('#title'),'Noite de São João');
   await page.keyboard.press('Escape');
   await page.selectOption('#scene','farm');
   await page.selectOption('#zoom','2.6');
@@ -40,7 +40,7 @@ try {
     const gl=renderer.getContext(),pixels=new Uint8Array(144*144*4);
     for(const color of [0x454545,0x689453,0xe1d6b1]){
       plane.material.color.set(color);
-      for(const style of [...Object.keys(ART_STYLES),3,4,5,6]){
+      for(const style of [...Object.keys(ART_STYLES),3,4,5,6,7,8,9,10,11]){
         paint(scene,camera,{artStyle:style,focusDistance:10,shadowTint:new T.Color()},typeof style==='number'?style:undefined);
         gl.readPixels(8,8,144,144,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
         if(pixels.some((v,i)=>Math.abs(v-pixels[i%4])>1))throw Error('Overlay on flat surface in style '+style);
@@ -49,7 +49,7 @@ try {
     renderer.dispose();
   });
   assert.deepEqual(errors,[]);
-  console.log('PASS ten distinct previews, enlargement, scene controls, preferences and uniform surfaces');
+  console.log('PASS fifteen distinct previews, enlargement, scene controls, preferences and uniform surfaces');
 }finally{
   await browser.close();
   server.close();
