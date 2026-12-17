@@ -17,7 +17,7 @@ import { createWeekend, createSandbox, save, restore, beginArrival } from "./sim
 import { saveKey } from "./modes.js";
 import { ECOVILLAGES, createEcovillage, ecovillageSettings, VILLAGE_MAX_REACH, VILLAGE_ORIGIN } from "./ecovillages.js";
 const $ = (id) => document.getElementById(id);
-let pending = null, selectedVillage = null;
+let pending = null, selectedVillage = null, pendingSave = null;
 const reachSlider = $("setup-ocean-reach");
 // Visiting a fixed village must not erase a deeper choice for fresh land.
 let preferredReach = OCEAN_REACH.default;
@@ -51,7 +51,7 @@ if (story)
       : `${storyProjectCount} ${storyProjectCount === 1 ? "project" : "projects"} · ${brl(story.money)} shared savings`;
 $("continue-game").onclick = () => enter("story");
 $("continue-sandbox").onclick = () => enter("sandbox");
-function start(mode) {
+function start(mode, decision) {
   try {
     const seed = Number($("setup-seed").value);
     const settings = readSettings();
@@ -61,28 +61,33 @@ function start(mode) {
       : beginArrival(applySettings(mode === "sandbox"
           ? createSandbox(seed) : createWeekend(seed), settings));
     const data = save(state);
-    saveSlots(localStorage).detach(mode);
-    localStorage.setItem(saveKey(mode), data);
+    saveSlots(localStorage).start(mode, data, {decision, expected: pendingSave});
     enter(mode);
-  } catch {
+  } catch (error) {
     $("replace-save").close();
-    $("setup-error").textContent =
-      "This browser could not save your village. Allow local storage and try again.";
+    $("setup-error").textContent = error.name === "QuotaExceededError"
+      ? "Browser storage is full. Your autosave is intact. Export it from Load village before freeing space."
+      : error.message || "This browser could not save your village. Allow local storage and try again.";
   }
 }
 document.querySelectorAll("[data-start]").forEach(
   (b) =>
     (b.onclick = () => {
       pending = b.dataset.start;
+      $("setup-title").textContent = b.querySelector("strong").textContent;
+      $("setup-description").textContent = b.querySelector("span").textContent;
+      $("setup-details").open = false;
       $("setup-error").textContent = "";
       $("setup-seed").value=freshLandSeed();
       chooseStart(null);
       for(const key of ["savings","supplies"]) { $("setup-"+key).disabled=pending==="sandbox";disabledReason($("setup-"+key),"Sandbox provides unlimited savings and supplies, so this starting amount does not apply."); }
       $("world-setup").showModal();
+      $("world-setup").scrollTop = 0;
     }),
 );
 $("cancel-new").onclick = () => $("replace-save").close();
-$("confirm-new").onclick = () => start(pending);
+$("confirm-new").onclick = () => start(pending, "replace");
+$("copy-new").onclick = () => start(pending, "copy");
 
 const labels={coast:'Map type',biome:'Brazilian biome',landscape:'Landscape',water:'Water availability',resources:'Land resources',savings:'Starting savings',supplies:'Starting supplies',town:'Town access'};
 const names={ocean:'Ocean coast',inland:'Inland', 'mata-atlantica':'Mata Atlântica',cerrado:'Cerrado',caatinga:'Caatinga',gentle:'Gentle',rolling:'Rolling',rugged:'Rugged',dry:'Dry',seasonal:'Seasonal',abundant:'Abundant',sparse:'Sparse',balanced:'Balanced',rich:'Rich',tight:'Tight',modest:'Modest',comfortable:'Comfortable',essentials:'Bare essentials · 60%',camp:'Weekend camp · 100%',prepared:'Well prepared · 170%',nearby:'Nearby · 4 km',drive:'A drive away · 6 km',remote:'Remote · 18 km'};
@@ -102,7 +107,7 @@ for(const [key,values] of Object.entries(OPTIONS)){
  }else{
    select.value=DEFAULT_SETTINGS[key];
    select.onchange=()=>{$('setup-preset').value='custom';updatePreview();};
-   $('setup-fields').append(field);
+   $('setup-fields').insertBefore(field, $('setup-seed').parentElement);
  }
 }
 function readSettings(){
@@ -166,19 +171,48 @@ function updatePreview(){
  registerWorld(seed,settings);
  if(!selectedVillage || coastal)drawLandPreview(seed,settings);
  if(selectedVillage)return updateVillageTerms();
- $('setup-summary').textContent=pending==='sandbox'?'Sandbox keeps unlimited supplies and money. Landscape, biome, water and resources still shape the plot.':`${names[settings.savings]} · ${names[settings.supplies]} · ${Math.round(townDuration(settings.town)*.45)} game-minute town trip, plus loading and walking.`;
+ const land = `${names[settings.biome]} · ${names[settings.landscape]} terrain · ${names[settings.water]} water · ${names[settings.resources]} resources`;
+ const travel = `Town trips take about ${Math.round(townDuration(settings.town)*.45)} game minutes, plus walking and parking.`;
+ const supplies = {essentials:'basic supplies', camp:'weekend camp supplies', prepared:'extra supplies'};
+ const budget = pending==='sandbox' ? 'Money and supplies are unlimited.' :
+   `Start with ${brlWhole(STARTING_CAPITAL[settings.savings])} and ${supplies[settings.supplies]}.`;
+ $('setup-summary').textContent = land + '\n' + budget + ' ' + travel;
 }
-$('setup-preset').onchange=()=>{const preset=PRESETS[$('setup-preset').value];if(preset)for(const [key,value] of Object.entries(preset))$('setup-'+key).value=value;updatePreview();};
+$('setup-preset').onchange = () => {
+  const key = $('setup-preset').value;
+  if (key === 'custom') {
+    $('setup-details').open = true;
+    return;
+  }
+  const preset = key === 'balanced' ? DEFAULT_SETTINGS : PRESETS[key];
+  for (const [field,value] of Object.entries(preset)) {
+    // Map type and ocean reach belong to both kinds of start.
+    if (field !== 'coast' && field !== 'oceanReach') $('setup-' + field).value = value;
+  }
+  updatePreview();
+};
 $('setup-seed').oninput=updatePreview;
 $('reroll-land').onclick=()=>{$('setup-seed').value=freshLandSeed();updatePreview();};
 $('setup-back').onclick=()=>$('world-setup').close();
-$('setup-start').onclick=()=>{
- if(!selectedVillage&&!$('setup-seed').checkValidity()){ $('setup-seed').reportValidity();return; }
- if(existing(pending)){$('replace-copy').textContent=`This replaces your current ${pending} autosave. Named villages and the other mode are kept.`;$('replace-save').showModal();}
- else start(pending);
+$('setup-start').onclick = () => {
+  if (!selectedVillage && !$('setup-seed').checkValidity()) {
+    $('setup-details').open = true;
+    $('setup-seed').reportValidity();
+    return;
+  }
+  const old = saveSlots(localStorage).current(pending);
+  pendingSave = old?.data ?? null;
+  if (!old) return start(pending);
+  const label = pending === 'sandbox' ? 'Sandbox' : 'Story';
+  $('replace-copy').textContent = old.protectedSave
+    ? `This replaces your ${label} autosave. “${old.name}” stays in Named villages. The other mode is unchanged.`
+    : `This replaces your unnamed ${label} autosave. Save a copy first to keep it. Named villages and the other mode are unchanged.`;
+  $('copy-new').hidden = !!old.protectedSave;
+  $('replace-save').showModal();
 };
 
-if(query.has('load-error')) $('menu-status').textContent='Your village could not be loaded. Its save has been preserved. Open Load village to export it or try the previous save; no fresh village has overwritten it.';
+if (query.has('load-error')) $('menu-status').textContent =
+  'Your save could not load. Open Load village to export it or check for a recovery copy.';
 
 installDisabledInfo();
 renderDevTools(document.getElementById('dev-tools'));

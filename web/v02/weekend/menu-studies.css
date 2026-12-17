@@ -141,8 +141,8 @@ body > nav a[aria-current] { background: var(--cream); color: var(--forest); }
   box-shadow: none;
 }
 [data-study="river"] .menu-actions button:focus-visible { outline-color: #bd6228; }
-[data-study="river"] .menu-actions .primary::after,
-[data-study="river"] .menu-actions span:not(#continue-label) { display: none; }
+[data-study="river"] .menu-actions .primary::after { display: none; }
+[data-study="river"] .menu-actions button { max-width: 23vw; }
 [data-study="river"] #menu-status { margin-inline: auto; }
 
 [data-study="villages"] { background: #fff3d7; }
@@ -245,8 +245,7 @@ body > nav a[aria-current] { background: var(--cream); color: var(--forest); }
   background: #175850;
   transform: translateY(-2px);
 }
-[data-study="live"] .primary::after,
-[data-study="live"] .menu-actions span:not(#continue-label) { display: none; }
+[data-study="live"] .primary::after { display: none; }
 [data-study="live"] .menu-actions .primary {
   margin: 0;
   box-shadow: 0 3px #ad5420;
@@ -268,3 +267,14 @@ body > nav a[aria-current] { background: var(--cream); color: var(--forest); }
   cursor: pointer;
 }
 .motion:hover { background: var(--forest); }
+
+@media (max-height: 800px) {
+  [data-study="live"] .welcome:has(.menu-actions button[id^="continue-"]:not([hidden])) .menu-actions {
+    margin-top: 3vh;
+    gap: 10px;
+  }
+  [data-study="live"] .welcome:has(.menu-actions button[id^="continue-"]:not([hidden])) .menu-actions button {
+    padding-block: 9px;
+    font-size: 18px;
+  }
+}

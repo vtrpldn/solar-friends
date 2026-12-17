@@ -18,21 +18,19 @@
       </header>
       <div class="menu-actions">
         <button id="continue-game" class="primary" hidden>
-          <strong>Continue</strong
-          ><span id="continue-label" class="save-detail"></span></button
-        ><button data-start="story" aria-label="New game">
-          <strong>New game</strong
-          ><span
-            >Settle a fresh plot or take over an established ecovillage.</span
-          ></button
-        ><button data-start="sandbox" aria-label="New sandbox">
-          <strong>New sandbox</strong
-          ><span
-            >Room to experiment. Everything available, without the costs.</span
-          ></button
-        ><button id="continue-sandbox" hidden>
-          <strong>Continue sandbox</strong
-          ><span>Return to your saved playground.</span>
+          <strong>Continue story</strong>
+          <span id="continue-label" class="save-detail"></span>
+        </button>
+        <button id="continue-sandbox" hidden>
+          <strong>Continue sandbox</strong>
+        </button>
+        <button data-start="story" aria-label="New story" aria-describedby="story-description">
+          <strong>New story</strong>
+          <span id="story-description">Manage shared savings and supplies.</span>
+        </button>
+        <button data-start="sandbox" aria-label="New sandbox" aria-describedby="sandbox-description">
+          <strong>New sandbox</strong>
+          <span id="sandbox-description">Unlimited supplies and optional instant building.</span>
         </button>
         <button id="saved-villages">Load village</button>
       </div>
@@ -43,7 +41,8 @@
     <details class="dev-tools menu-dev-tools" id="dev-tools"></details>
     <div class="corner">SOLAR FRIENDS<small>v2</small></div>
     <dialog id="world-setup" aria-labelledby="setup-title">
-      <h2 id="setup-title">Your village</h2>
+      <h2 id="setup-title">New story</h2>
+      <p id="setup-description"></p>
       <div class="start-options">
         <div class="start-kind" role="group" aria-label="Starting point">
           <button id="fresh-land" aria-pressed="true">Fresh land</button>
@@ -71,18 +70,43 @@
         </div>
         <p id="village-terms"></p>
       </section>
-      <div class="setup-layout"><div>
-      <label for="setup-preset">Starting point</label><select id="setup-preset"><option value="custom">Custom</option><option value="gentle">Gentle beginning</option><option value="scratch">Starting from scratch</option><option value="remote">Remote homestead</option></select>
-      <div id="setup-fields"></div>
-      </div><div><canvas id="land-preview" width="400" height="400" role="img" aria-label="Terrain and river preview"></canvas><p id="land-caption">Top-down land preview · darker ground is higher</p>
-      <label for="setup-seed">Map seed</label><input id="setup-seed" type="number" min="1" max="4294967295" step="1" required><button id="reroll-land">New plot ↻</button><p id="setup-summary"></p></div></div>
+      <div class="setup-layout">
+        <div>
+          <label for="setup-preset">Starting conditions</label>
+          <select id="setup-preset">
+            <option value="balanced">Balanced · recommended</option>
+            <option value="gentle">Gentle beginning</option>
+            <option value="scratch">Starting from scratch</option>
+            <option value="remote">Remote homestead</option>
+            <option value="custom">Custom</option>
+          </select>
+          <p id="setup-summary" aria-live="polite"></p>
+          <details id="setup-details">
+            <summary>Customize land &amp; supplies</summary>
+            <div id="setup-fields">
+              <div>
+                <label for="setup-seed">Map seed</label>
+                <input id="setup-seed" type="number" min="1" max="4294967295" step="1" required>
+              </div>
+            </div>
+          </details>
+        </div>
+        <div class="land-picture">
+          <canvas id="land-preview" width="400" height="400" role="img" aria-label="Terrain and river preview"></canvas>
+          <p id="land-caption">Top-down land preview · darker ground is higher</p>
+          <button id="reroll-land">New plot ↻</button>
+        </div>
+      </div>
       <p id="setup-error" role="status"></p><div class="setup-actions"><button id="setup-back">Back</button><button id="setup-start" class="setup-primary">Start village</button></div>
     </dialog>
-    <dialog id="replace-save">
-      <h2>Start a fresh village?</h2>
+    <dialog id="replace-save" aria-labelledby="replace-title" aria-describedby="replace-copy">
+      <h2 id="replace-title">Start a fresh village?</h2>
       <p id="replace-copy"></p>
-      <button id="cancel-new">Keep my village</button
-      ><button id="confirm-new">Start fresh</button>
+      <div class="dialog-actions">
+        <button id="cancel-new" autofocus>Keep my village</button>
+        <button id="confirm-new">Start fresh</button>
+        <button id="copy-new" class="primary-action">Save a copy and start</button>
+      </div>
     </dialog>
     <script type="module" src="menu.js"></script>
   </body>

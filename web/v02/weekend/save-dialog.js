@@ -201,7 +201,7 @@ export function installSaveDialog(button, {
     if (!all.length) {
       const hint = document.createElement('p');
       hint.textContent = current ? 'Give your village a name above to save it here.' :
-        'While playing, open Saved villages to name and keep a village.';
+        'While playing, choose Save & load under View & options to name and keep a village.';
       list.append(hint);
     }
     for (const slot of all) named(slot);

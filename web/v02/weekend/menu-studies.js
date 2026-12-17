@@ -13,10 +13,6 @@ export function showStudy(name, villages, chooseStart) {
     document.querySelector(".brand h1").replaceChildren("Solar", document.createElement("br"), "Friends");
   }
   const story = actions.querySelector('[data-start="story"]');
-  const sandbox = actions.querySelector('[data-start="sandbox"]');
-  story.querySelector("span").textContent = "Start fresh or join an ecovillage";
-  sandbox.querySelector("span").textContent = "Build with unlimited supplies";
-
   const nav = document.createElement("nav");
   nav.setAttribute("aria-label", "Menu designs");
   for (const study of studies) {
