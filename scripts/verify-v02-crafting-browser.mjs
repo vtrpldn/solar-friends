@@ -25,7 +25,8 @@ try {
  page.on('pageerror',e=>errors.push(e.message));
  await seedSave(page,s,{mute:false});
  await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`);
- await page.locator('[data-manage="crafting"]').first().click();
+ await page.locator('#almanac-menu > summary').click();
+ await page.locator('#almanac-menu [data-manage="crafting"]').click();
  const root=page.locator('#crafting-screen');
  await root.locator('.craft-entry').first().waitFor();
  assert.equal(await root.locator('.craft-entry').count(),4);
@@ -46,7 +47,8 @@ try {
  await root.locator('.craft-detail-body').evaluate(el=>el.scrollTop=el.scrollHeight);
  const scroll=await root.locator('.craft-detail-body').evaluate(el=>el.scrollTop);
  await page.getByRole('button',{name:'Close management screen',exact:true}).click();
- await page.locator('[data-manage="crafting"]').first().click();
+ await page.locator('#almanac-menu > summary').click();
+ await page.locator('#almanac-menu [data-manage="crafting"]').click();
  assert.equal(await root.locator('.craft-entry[aria-pressed="true"] strong').innerText(),'Wheelbarrow');
  assert.equal(await root.locator('details').getAttribute('open'),'');
  assert(Math.abs(await root.locator('.craft-detail-body').evaluate(el=>el.scrollTop)-scroll)<2,'detail scroll survives reopening');
@@ -87,7 +89,8 @@ try {
  await page.keyboard.press('Escape');
  assert(!await page.locator('#management').isVisible());
  await page.reload();
- await page.locator('[data-manage="crafting"]').first().click();
+ await page.locator('#almanac-menu > summary').click();
+ await page.locator('#almanac-menu [data-manage="crafting"]').click();
  assert.equal(await root.getByRole('button',{name:'Make',exact:true}).getAttribute('aria-pressed'),'true','newly loaded village starts with fresh UI choices');
  assert.deepEqual(errors,[]);
  console.log('PASS crafting desktop: item browsing, illustrated details, repair states, queue-to-jobs, workspace choice and transfer, persistent selection/scroll/focus, keyboard and viewport checks.');

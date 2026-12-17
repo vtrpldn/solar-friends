@@ -17,17 +17,44 @@ try{
  await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=sandbox`);
  const dialog=page.locator('#management');
  for(const view of ['resources','items','crafting','water','power','finances']){
-  if(view==='finances')await page.locator('[data-manage="resources"]').first().click();
+  await page.locator('#almanac-menu > summary').click();
+  if(view==='finances')await page.locator('#almanac-menu [data-manage="resources"]').click();
   // Finances is reached through the open Almanac's own tab; the dock button of the same name sits under the modal.
   await (view==='finances'?dialog:page).locator(`[data-manage="${view}"]:visible`).first().click();assert(await dialog.isVisible());
   if(view==='resources'){assert(await page.locator('#production-sites').isVisible());assert((await dialog.innerText()).includes('Cold storage')||(await dialog.innerText()).includes('Processing record'));}
-  if(view==='items'){assert((await dialog.innerText()).includes('Garden tools'));assert(!(await page.locator('#production-sites').isVisible()));}
+  if(view==='resources'){
+   const search=page.locator('#resource-search');
+   await search.fill('timber');
+   assert.equal(await page.locator('#purchase').inputValue(),'wood');
+   await search.press('Enter');
+   assert(await page.locator('.stock-card:focus').count(),'Enter focuses a match without buying');
+   await search.fill('unknown supply');
+   assert(!await page.locator('#town').isVisible(),'no stale quote');
+   await search.fill('');
+   await page.locator('#purchase-method').selectOption('delivery');
+  }
+  if(view==='power'){
+   await page.locator('#network-search').fill('kitchen');
+   assert.equal(await page.locator('.network-entry').count(),1);
+   assert.match(await page.locator('#network-detail').innerText(),/kitchen/i);
+   const toggle=page.locator('#network-detail [data-action="power"]');
+   await toggle.click();
+   assert(await toggle.evaluate(button=>button===document.activeElement),'same action keeps focus');
+   await toggle.click();
+   await page.locator('[data-network-filter="connections"]').click();
+   assert(await page.locator('#network-connections').isVisible());
+  }
+  if(view==='items'){
+   assert.equal(await page.locator('#purchase-method').inputValue(),'delivery');
+   await page.locator('#purchase-method').selectOption('pickup');
+   assert((await dialog.innerText()).includes('Garden tools'));assert(!(await page.locator('#production-sites').isVisible()));}
   if(view==='crafting'){assert(await dialog.getByRole('button',{name:'Make',exact:true}).isVisible());assert(await dialog.getByRole('button',{name:'Repair',exact:true}).isVisible());assert(await page.locator('.craft-entry').count()>3);}
   await mkdir('artifacts/integration-management',{recursive:true});
   if(['items','crafting'].includes(view))await page.screenshot({path:`artifacts/integration-management/${view}.png`});
   await page.keyboard.press('Escape');assert(!await dialog.isVisible());
  }
  await page.locator('[data-panel-toggle="people"]').click();await page.getByRole('button',{name:'View Iara',exact:true}).click();
+ await page.locator('#people button:has-text("Work & home")').click();
  const home=page.getByLabel('Assign home for Iara');await home.selectOption(String(s.projects.find(p=>p.key==='house').id));assert.equal(await home.inputValue(),String(s.projects.find(p=>p.key==='house').id));
  await page.getByRole('button',{name:'Close residents',exact:true}).click();
  await page.locator('.view-menu > summary').click();await page.locator('#restart').click();

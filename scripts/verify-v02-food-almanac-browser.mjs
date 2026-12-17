@@ -27,6 +27,8 @@ try{for(const [width,height]of [[1440,1000],[1280,800]]){
  assert(await page.getByRole('rowheader',{name:'Dried provisions',exact:true}).isVisible());
  await page.screenshot({path:`artifacts/food-almanac/pantry-${width}.png`});
  await page.getByText('Food reserves & delivery',{exact:true}).click();
+ assert.match(await page.locator('.food-forecast').textContent(),/23 portions needed for 1.5 days/);
+ assert(await page.locator('#purchase-method').isVisible());
  await page.getByRole('spinbutton',{name:'Food reserve in days',exact:true}).fill('7');await page.getByRole('spinbutton',{name:'Food reserve in days',exact:true}).press('Tab');
  assert.match(await page.locator('.food-forecast').textContent(),/of 105 planned portions/);
  await page.locator('.management-tabs [data-manage="resources"]').click();assert.equal(await page.getByText('Food reserves & delivery',{exact:true}).count(),0);
