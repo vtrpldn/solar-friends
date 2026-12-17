@@ -13,9 +13,11 @@ export function setWildShortcuts(on) { shortcuts = !!on; }
 
 export const WILD_KIND = 'wild-tree';
 
-// Inside a tick only the simulation changes the land, and it says so (nodesChanged), so an index
-// checked once in a tick is good for the rest of it. Outside a tick anything may have happened
-// (the player, a check poking at the state), so every call compares the whole list.
+// Inside a tick only the simulation changes the land, so an index checked once in a tick is good
+// for the rest of it. What that relies on: a tick adds a project with push or swaps s.projects
+// for a new array (the length or the array changes), and calls nodesChanged when it adds or
+// deletes a utility node. Outside a tick anything may have happened (the player, a check poking
+// at the state), so every call compares the whole list.
 let ticking = false, trustedLand = null, trustedLength = 0, trustedNodes = null;
 let serial = 0, carried = null;
 // `follows`: the caller ran the last tick on this same state and has touched nothing since, so
