@@ -677,6 +677,12 @@ export function nearestRiverAccess(s,origin) {
 export const IN_GROUND_WINDOW = 30, IN_GROUND_STOCK = 8, IN_GROUND_MARGIN = 7;
 export function holdInGround(s,b) {
   const crop = CROPS[b.crop];
+  // Stagger a glut of greens while the kitchen still has a drying batch.
+  // Leave at least three days to lift the crop before yield starts to fall.
+  if(b.crop==='greens' && s.mode!=='sandbox' && s.foodPolicy?.automatic &&
+     s.foodPolicy.provisionDays>0 && s.foodPolicy.freshDays>0 &&
+     s.time-b.ripeAt<GAME_DAY && materialCount(s,'greens')>=PROCESSES.preserve_greens.input.greens &&
+     foodPortions(s)>=s.people.length*3*s.foodPolicy.freshDays)return true;
   return crop.window >= IN_GROUND_WINDOW && crop.shelf < crop.window && materialCount(s,b.crop) >= IN_GROUND_STOCK &&
     (s.time - b.ripeAt) / GAME_DAY < crop.window - IN_GROUND_MARGIN;
 }

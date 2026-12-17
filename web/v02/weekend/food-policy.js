@@ -59,7 +59,10 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
   const stocked=productionStock(s,group[0][1],recipes);
   if(stocked>=target)continue;
   const expiry=r=>Math.min(...Object.keys(r.input).map(id=>storage.lots[id]?.[0]?.expires??Infinity));
-  const candidates=group.slice().sort((a,b)=>expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
+  // Keep greens for the more efficient fresh recipe while other provisions
+  // are available. Dry only a surplus, after checking fresh meals first.
+  const candidates=group.slice().sort((a,b)=>Number(a[0]==='preserve_greens')-Number(b[0]==='preserve_greens')||
+    expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
   for(const [id,r]of candidates){
    if(stocked+r.output.meals>target){reason='Waiting for room within the meal target for a whole batch.';continue;}
    const blocked=api.blocker(s,p.id,id);if(blocked){reason=blocked;continue;}
