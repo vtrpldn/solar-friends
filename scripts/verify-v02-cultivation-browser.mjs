@@ -16,6 +16,7 @@ const server=await serve(0),browser=await launchBrowser();const page=await brows
 try{
  await seedSave(page,s,{mode:'sandbox',mute:false,once:true});
  await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=sandbox`);await page.waitForSelector('#build-field',{state:'attached'});await page.waitForTimeout(1500);
+ assert.equal(await page.locator('#build-garden').count(),0);
  await page.locator('#completed-tasks button').filter({hasText:'Cultivated field'}).first().evaluate(e=>e.click());
  await page.waitForSelector('#farm-inspect-bed');
  await page.screenshot({path:`${out}/whole-field.png`});

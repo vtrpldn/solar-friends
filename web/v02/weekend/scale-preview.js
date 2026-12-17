@@ -4,7 +4,7 @@ import {foodChange} from './food-storage.js';
 import {COMMUNITY} from '../library/community-defs.js';
 import {reserveLeisure} from './leisure.js';
 import {HOME_DESIGNS} from '../library/home-designs.js';
-import { createWeekend, chooseCamp, createSandbox, plan, placementError, PROJECTS, requiredLoads, route, queueProduction, PROCESSES } from './simulation.js';
+import { createWeekend, chooseCamp, createSandbox, plan, planField, placementError, PROJECTS, requiredLoads, route, queueProduction, PROCESSES } from './simulation.js';
 import { isBuildOption } from './build-categories.js';
 import { foundationPad } from './elevation.js';
 import { CROPS, ensureCultivation, finishFarmJob, farmJobSpec } from './cultivation.js';
@@ -45,18 +45,19 @@ export function createScalePreview(validate = false, collection = 'village', bio
       // The preview starts built. Supply its construction materials here so
       // planning cannot leave a delivery outstanding against a finished site.
       if(workingFarm)for(const [id,n] of Object.entries(PROJECTS[key].materials))foodChange(s,id,n);
-      const error=plan(s,key,x,z);
+      const error=key==='field'?planField(s,x,z,[2,3]):plan(s,key,x,z);
       if(error)throw new Error(`Scale preview ${key}: ${error}`);
     } else {
       const def=PROJECTS[key];
-      if(!['road','bridge'].includes(key)) {
+      if(!['road','bridge','field'].includes(key)) {
         const pad=foundationPad(x,z,...def.size,s.elevationSeed,s.terrainPads);
         if(!pad)throw new Error(`Scale preview ${key}: incompatible foundation`);
         s.terrainPads.push(pad);
       }
       s.projects.push({id:s.nextId++,key,x,z,rotation:0,
-        work:def.work,delivered:requiredLoads(key),...(key==='bridge'?{siteVersion:1}:key==='field'?{fieldSize:[...def.size]}:{})});
+        work:def.work,delivered:requiredLoads(key),...(key==='bridge'?{siteVersion:1}:key==='field'?{fieldSize:[2,3]}:{})});
     }
+    if(key==='field')ensureCultivation(s,s.projects.at(-1));
     // Demonstration paths are already built, like the surrounding buildings.
     s.projects.at(-1).work=PROJECTS[key].work;
     if(validate&&workingFarm)s.projects.at(-1).delivered=requiredLoads(key);
@@ -141,7 +142,7 @@ export function createScalePreview(validate = false, collection = 'village', bio
     s.rainSeen=true;
     weatherStep(s);
     for (const [key,x,z] of [
-      ['goat_pasture',39,6],['coop',46,7],['garden',40,19],['garden',46,19],
+      ['goat_pasture',39,6],['coop',46,7],['field',40,19],['field',46,19],
       ['well',35,8],['compost',46,13],['warehouse',33,19],['house',33,12],
       ['rain-barrel',39,13],['eco_toilet',32,8],['supply-5',50,14],
     ]) place(key,x,z);
@@ -159,7 +160,7 @@ export function createScalePreview(validate = false, collection = 'village', bio
         p.animalHealth=goat?94:100;
         p.careUntil=s.time+DAY*ration.days*.6;
       }
-      if(p.key!=='garden')continue;
+      if(p.key!=='field')continue;
       for(const b of ensureCultivation(s,p).beds){
         b.crop=['beans','greens','corn','pumpkin'][row%4];
         if(b.crop==='beans')b.rotation='corn';
@@ -182,7 +183,7 @@ export function createScalePreview(validate = false, collection = 'village', bio
       sys.account.waterReceived+=n.capacity[0]-n.water[0];
       n.water[0]=n.capacity[0];
     }
-    s.log=['Working farm · Select a pen or garden to manage it. This preview never autosaves.'];
+    s.log=['Working farm · Select a pen or field to manage it. This preview never autosaves.'];
     return s;
   }
   if (collection === 'dream') {
@@ -205,7 +206,7 @@ export function createScalePreview(validate = false, collection = 'village', bio
     return s;
   }
   if (collection === 'farm') {
-    // Every bed state side by side: one field column per stage, a garden and
+    // Every bed state side by side: one field column per stage, a small plot and
     // a greenhouse, with a house for scale.
     const add = (key, x, z, extra = {}) => {
       const def = PROJECTS[key];
@@ -231,7 +232,7 @@ export function createScalePreview(validate = false, collection = 'village', bio
     ];
     add('field', 44, 50, {fieldSize: [columns.length, 6]}).forEach((b, i) => columns[Math.floor(i / 5)](b));
     add('field', 74, 50, {fieldSize: [10, 6]}).forEach((b, i) => grow(b, ['corn', 'beans', 'greens'][Math.floor(i / 15) % 3] || 'greens', 1));
-    add('garden', 46, 60).forEach((b, i) => grow(b, ['greens', 'beans', 'corn', 'greens'][i], [1, .6, 1, .2][i]));
+    add('field', 46, 60, {fieldSize:[2,3]}).forEach((b, i) => grow(b, ['greens', 'beans', 'corn', 'greens'][i], [1, .6, 1, .2][i]));
     add('greenhouse', 52, 60).forEach((b, i) => grow(b, ['greens', 'beans'][i], 1));
     add('house', 60, 60);
     // Perennials: with &biome=cerrado or caatinga the orchard is the native fruit tree.
@@ -250,12 +251,13 @@ export function createScalePreview(validate = false, collection = 'village', bio
       ['home-garden',46,48,1], ['adobe-gable',43,54,1],
       ['home-studio',66,48,3], ['home-courtyard',68,53,3],
       ['home-lane',52,58,2], ['home-cottage',58,59,2], ['adobe-veranda',64,61,2],
-      ['garden',37,43], ['garden',31,45], ['greenhouse',36,52], ['orchard',38,62], ['compost',33,60],
+      ['field',37,43], ['field',31,45], ['greenhouse',36,52], ['orchard',38,62], ['compost',33,60],
       ['coop',74,43], ['goat_pasture',79,50], ['eco_toilet',76,59], ['workshop',72,35], ['warehouse',46,32],
       ['solar_farm',71,67], ['clothesline',50,46], ['hammock',70,60], ['woodpile',53,44],
       ['rain-barrel',52,41], ['garden-bench',59,54], ['wash-station',74,57], ['tool-rack',71,40],
     ];
     for (const [key, x, z, rotation = 0] of village) {
+      if(key==='field'){place(key,x,z);continue;}
       const def = PROJECTS[key], [w, d] = rotation % 2 ? [def.size[1], def.size[0]] : def.size;
       const pad = foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads);
       if (pad) s.terrainPads.push(pad);
@@ -284,7 +286,7 @@ export function createScalePreview(validate = false, collection = 'village', bio
   ] : [
     ['house',44,44], ['home-family',54,44], ['home-shared',66,44],
     ['kitchen',44,55], ['workshop',56,55], ['warehouse',66,55],
-    ['garden',44,65], ['greenhouse',52,65], ['goat_pasture',60,65], ['solar_farm',72,65],
+    ['field',44,65], ['greenhouse',52,65], ['goat_pasture',60,65], ['solar_farm',72,65],
     ['rain-barrel',40,44], ['wayfinding-sign',40,47], ['supply-5',40,50],
     ['orchard',44,77], ['grove',54,77],
   ];

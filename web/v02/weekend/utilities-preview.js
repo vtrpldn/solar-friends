@@ -1,3 +1,4 @@
+import {ensureCultivation} from './cultivation.js';
 import {
   createWeekend,
   chooseCamp,
@@ -28,7 +29,7 @@ export function createUtilitiesPreview(interactions = false, landSeed = 0) {
     ["well", 33, 39],
     ["workshop", 38, 39],
     ["warehouse", 45, 39],
-    ["garden", 45, 31],
+    ["field", 45, 31],
     ["eco_toilet", 39, 30],
     ["banana_treatment", 43, 25],
     ["wetland", 34, 30],
@@ -63,10 +64,12 @@ export function createUtilitiesPreview(interactions = false, landSeed = 0) {
       key,
       x,
       z,
+      ...(key==='field'?{fieldSize:[2,2]}:{}),
       work: PROJECTS[key].work,
       delivered: requiredLoads(key),
     });
   }
+  ensureCultivation(s,s.projects.find(p=>p.key==='field'));
   const sys = syncInfrastructure(s, PROJECTS);
   for (const key of ["well", "workshop", "streetlight", "eco_toilet"]) {
     const error = connectUtility(s, "power", ids.solar_farm, ids[key]);
@@ -74,7 +77,7 @@ export function createUtilitiesPreview(interactions = false, landSeed = 0) {
   }
   for (const [kind, from, to] of [
     ["fresh", ids.well, 0],
-    ["fresh", ids.well, ids.garden],
+    ["fresh", ids.well, ids.field],
     ["sewage", ids.eco_toilet, ids.banana_treatment],
   ]) {
     const error = connectUtility(s, kind, from, to);

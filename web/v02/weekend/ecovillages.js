@@ -49,8 +49,8 @@ const sites=[
  // Upper lane
  ['home-ochre',25,13,1],['home-garden',24,9],['home-blue-gallery',32,12,3],
  ['home-lane',33,6,3],['home-studio',28,1],['quintal',39,11],['orchard',38,17],
- ['garden',18,12],['grove',13,9],['well',22,6],['greenhouse',45,17,1],
- ['garden',48,24],['compost',52,22],['well',54,26],['eco_toilet',41,22],
+ ['field',18,12,0,[4,6]],['grove',13,9],['well',22,6],['greenhouse',45,17,1],
+ ['field',48,24,0,[4,6]],['compost',52,22],['well',54,26],['eco_toilet',41,22],
  ['solar_farm',14,4],['solar_farm',18,3],['biodigester',13,14],['wetland',9,9],
  ['supply-6',17,2],['supply-6',19,2,2],['supply-6',21,2,2],
  ['wash-station',39,24],['clothesline',25,8,2],['clothesline',3,30],
@@ -68,9 +68,9 @@ export function createEcovillage(v,mode='story',coast,oceanReach){
   delete s.opening;
   s.rainSeen=s.rainResolved=true;
   s.stock={...VILLAGE_ORIGIN};
-  const add=(key,x,z,rotation=0)=>{
+  const add=(key,x,z,rotation=0,fieldSize=[8,8])=>{
     const p={id:s.nextId++,key,x,z,rotation,work:PROJECTS[key].work,delivered:requiredLoads(key)};
-    if(key==='field')p.fieldSize=[8,8];
+    if(key==='field')p.fieldSize=fieldSize;
     const [w,d]=footprint(p);
     if(key==='bridge')p.siteVersion=1;
     if(PROJECTS[key].natural)p.natural=true;
@@ -163,7 +163,7 @@ export function createEcovillage(v,mode='story',coast,oceanReach){
   for(const [x,z] of [[-3,49],[33,48],[42,46],[20,48],[17,37],[4,37],[35,30],[30,9]])dot('streetlight',x,z);
 
   const beds=[];
-  for(const farm of s.projects.filter(p=>['garden','greenhouse','field'].includes(p.key))){
+  for(const farm of s.projects.filter(p=>['greenhouse','field'].includes(p.key))){
     for(const b of ensureCultivation(s,farm).beds)beds.push({farm,b});
   }
   beds.forEach(({farm,b},i)=>{

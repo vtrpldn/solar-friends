@@ -367,7 +367,7 @@ function chooseStart(village) {
 function updateVillageTerms(){
   $("village-terms").textContent = "Five friends share a solar grid and a community kitchen. " +
     (pending === "sandbox" ? "Sandbox keeps unlimited supplies and money." :
-     "Two work in town on weekdays, and three market gardens supply the kitchen.") +
+     "Two work in town on weekdays, and cultivated fields supply the kitchen.") +
     ($("setup-coast").value === "ocean" ?
       " Ocean reach is limited to "+VILLAGE_MAX_REACH+"% to keep the waterfront dry. "+coastHint : "");
 }

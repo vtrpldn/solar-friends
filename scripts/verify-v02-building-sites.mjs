@@ -44,11 +44,14 @@ for (const [key, def] of Object.entries(PROJECTS)) {
   assert.deepEqual(ASSETS.find(a=>a.id===def.asset)?.footprint, def.size, key);
   choices.set(def.asset,key);
 }
+assert(!isBuildOption('garden',PROJECTS.garden),'fields replace fixed vegetable plots');
+assert(isBuildOption('field',PROJECTS.field)&&isBuildOption('greenhouse',PROJECTS.greenhouse));
 // Fields use saved dimensions and dynamic terrain-following models in play.
 for(const size of [[2,2],[4,6],[6,4]])for(let rotation=0;rotation<4;rotation++)for(const crop of ['greens','beans','corn']){
  const p={id:1,key:'field',fieldSize:size,x:50,z:50,rotation};
  p.cultivation={beds:bedLayout(p).map((b,id)=>({...b,id,crop,stage:'harvestable',density:1,growth:1,moisture:.7,cover:0,elapsed:1,stress:0,ripeAt:0}))};
  const model=createCultivationModel(p,{time:0,operations:[],elevationSeed:42});model.rotation.y=rotation*Math.PI/2;
+ assert.equal(model.getObjectByName('field-boundary'),undefined,'finished fields have no border');
  const bounds=new THREE.Box3().setFromObject(model,true),[w,d]=footprint(p);
  assert.deepEqual([w,d],rotation%2?[...size].reverse():size);
  assert(bounds.min.x>=-w-1e-6&&bounds.max.x<=w+1e-6&&bounds.min.z>=-d-1e-6&&bounds.max.z<=d+1e-6,`${crop} field ${size} rotation ${rotation}: crop geometry exceeds the reserved ground`);

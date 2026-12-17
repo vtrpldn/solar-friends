@@ -26,7 +26,7 @@ const titles = {
 };
 const buildings = Object.fromEntries(
   Object.entries(PROJECTS)
-    .filter(([id, d]) => id !== 'field' && ['home', 'garden', 'warehouse'].includes(d.kind))
+    .filter(([id, d]) => id !== 'field' && ['home', 'warehouse'].includes(d.kind))
     .map(([k, d]) => [k, d.name]),
 );
 const processes = Object.fromEntries(Object.entries(localProcesses).map(([id, r]) => [id, r.name]));
