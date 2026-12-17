@@ -3678,11 +3678,15 @@ function leisureSpot(s,r,p) {
   const kind=PROJECTS[p.key].kind;
   if(!['shed','rain-shelter'].includes(kind) && !COMMUNITY[kind]?.sheltered)return workSpot(s,r,p);
   const [w,d]=footprint(p);
+  // Keep both sides of a two-cell canopy usable. The old inset placed
+  // them only .6 cells apart, inside the .8-cell reservation radius.
+  const inset=p.key==='table-canopy'?.075:.2;
+  const dx=Math.min(inset,(w-1)/2),dz=Math.min(inset,(d-1)/2);
   return Array.from({length:w*d},(_,i)=>({x:p.x+i%w,z:p.z+Math.floor(i/w)}))
     .filter(spot=>shelteredFrontCell(p,spot.x,spot.z))
     // Leave a body-width margin beneath the roof rather than stopping at its drip edge.
-    .map(spot=>({x:Math.max(p.x+Math.min(.2,(w-1)/2),Math.min(p.x+w-1-Math.min(.2,(w-1)/2),spot.x)),
-      z:Math.max(p.z+Math.min(.2,(d-1)/2),Math.min(p.z+d-1-Math.min(.2,(d-1)/2),spot.z))}))
+    .map(spot=>({x:Math.max(p.x+dx,Math.min(p.x+w-1-dx,spot.x)),
+      z:Math.max(p.z+dz,Math.min(p.z+d-1-dz,spot.z))}))
     .sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z))
     .find(spot=>!s.people.some(other=>other!==r && !atTownJob(other) && (
       (!other.tentPhase && Math.hypot(other.x-spot.x,other.z-spot.z)<.7) ||

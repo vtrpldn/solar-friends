@@ -68,7 +68,8 @@ export function shareLeisure(s,r,visit,dt){
     return v?.site===visit.site && v.slot===(visit.slot^1) && v.elapsed>0 && !other.walk.length;
   });
   const def=COMMUNITY[s.infrastructure.nodes[visit.site].kind];
-  visit.label=def.activity;
+  if(def.leisure.animation==='drum' && visit.slot===1)visit.animation='violao';
+  visit.label=visit.animation==='violao'?'Strumming a violão':def.activity;
   if(!partner){delete visit.companion;return;}
   if(visit.companion!==partner.id){visit.companion=partner.id;visit.together=0;}
   visit.label=def.leisure.together+' with '+partner.name;

@@ -46,7 +46,8 @@ export function gestureTime(r,motion,clock,lag,index) {
   const slot=task?.slot ?? rest?.slot ?? 0;
   switch(motion) {
     // The partners' steps, drum responses and tabletop turns share a clock.
-    case 'dance': return clock;
+    case 'ginga': case 'embaixadinhas': case 'cafe': case 'terere': case 'chimarrao': return elapsed;
+    case 'violao': case 'dance': return clock;
     case 'dominoes': return clock+slot*3;
     case 'drum': return clock+slot*.15;
     case 'pickup': case 'put-down': {

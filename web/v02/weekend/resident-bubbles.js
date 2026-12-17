@@ -1,3 +1,4 @@
+import {everydayLine} from './everyday-life.js';
 import {rhythm} from '../residents/roster.js';
 import {onFoot} from './resident-control.js';
 import {dialogueBeat} from './resident-motion.js';
@@ -32,11 +33,14 @@ export function speech(s,r,fast=false){
       return voice(r,event.kind);
   }
   const visit=task||r.downtime;
-  if(visit?.companion && visit.together>0 && visit.together<8 &&
-    (visit.together<4)===(r.id<visit.companion))return voice(r,'play');
+  if(visit?.companion && visit.together>0 && visit.together<14)return everydayLine(s,r,visit);
 }
 
 export function thought(s,r,catalog,cycle){
+  if(r.downtime?.arrived){
+    if(r.downtime.animation==='embaixadinhas')return 'Left, right… can I get to twenty?';
+    if(r.downtime.animation==='ginga')return 'Soft knees. Keep the rhythm.';
+  }
   const need=needVoice(r);
   if(need)return voice(r,need);
   if(r.cargo)return voice(r,'carry');
@@ -88,7 +92,7 @@ const greetings={
 };
 export function smallTalk(s,previous){
   const available=r=>!r.needTask && !r.sleepUntil && !r.tentPhase && !r.outsideWork &&
-    !r.canoe && !r.downtime?.companion && !onFoot(r) && r.action!=='town' &&
+    !r.canoe && !r.downtime?.companion && r.downtime?.kind!=='footwork' && !onFoot(r) && r.action!=='town' &&
     r.action!=='rest' && r.energy>=35 && !(r.mind?.quietUntil>s.time);
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   if(previous && s.time<previous.until){

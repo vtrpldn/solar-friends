@@ -37,10 +37,10 @@ export const COMMUNITY = {
   "music-gazebo": {
     name: "Music gazebo", category: "Recreation",
     materials: { wood: 14, frames: 4, tiles: 16, hardware: 3 },
-    benefit: "Friends play hand drums alone or answer each other in a duet.",
+    benefit: "Friends practise hand drum and violão, or play a duet.",
     activity: "Playing hand drums", sheltered: true,
-    leisure: { animation: "drum", duration: 44, together: "Playing a duet", memory: "found a rhythm together." },
-    description: "Two friends can trade hand drum rhythms under this roof, even in the rain. Host a festa here from Neighbours.",
+    leisure: { animation: "drum", duration: 44, together: "Playing a duet", memory: "played a baião together." },
+    description: "Two friends can play baião on hand drum and violão under this roof, even in the rain. Host a festa here from Neighbours.",
   },
   "painting-garden": {
     name: "Painting garden", category: "Recreation",
