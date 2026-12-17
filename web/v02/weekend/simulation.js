@@ -254,11 +254,13 @@ function troddenAt(s,x,z){
   if(troddenSeen[at]!==troddenStamp){troddenSeen[at]=troddenStamp;troddenAnswer[at]=trodden(s,x,z)?1:0;}
   return troddenAnswer[at]===1;
 }
-// Made roads and the tracks residents have worn: ground a walker keeps to.
-function surfaceCost(s,x,z){
-  return roadAt(s,x,z)?.65:troddenAt(s,x,z)?.8:1;
+// Discount a short detour onto village paving when planning, without
+// changing the speed of anyone walking or carrying supplies.
+const ROAD_SPEED_COST=.65, PAVING_COST=.54;
+function surfaceCost(s,x,z,planning=false){
+  if(roadAt(s,x,z))return planning&&!accessRoadAt(x,z)?PAVING_COST:ROAD_SPEED_COST;
+  return troddenAt(s,x,z) ? .8 : 1;
 }
-const pathAt=(s,x,z)=>roadAt(s,x,z)||troddenAt(s,x,z);
 function roadAtUncached(s, x, z) {
   return (
     accessRoadAt(x, z) ||
@@ -2891,15 +2893,13 @@ export function walkBy(s,r,dx,dz,running=true,jog=false) {
   } finally {activeNavigation=previous;}
 }
 
-function naturalPath(s, from, path) {
-  const keepRoad =
-    pathAt(s, from.x, from.z) && path.every((p) => pathAt(s, p.x, p.z));
+function simplifySurface(s, from, path, surface) {
   const roadClear = (a, b) => {
-    if (!keepRoad) return true;
+    if (surface===1) return true;
     const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) * 3);
     for (let i = 0; i <= steps; i++) {
       const t = steps ? i / steps : 0;
-      if (!pathAt(s, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t))
+      if (surfaceCost(s, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)>surface)
         return false;
     }
     return true;
@@ -2916,7 +2916,11 @@ function naturalPath(s, from, path) {
     direct.push(path[far]);
     i = far + 1;
   }
-  const curved = [from];
+  return direct.slice(1);
+}
+// Round turns after joining the runs, including turns on and off a road.
+function roundTurns(s, direct) {
+  const curved = [direct[0]];
   for (let i = 1; i < direct.length - 1; i++) {
     const a = direct[i - 1],
       b = direct[i],
@@ -3100,6 +3104,11 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
     }
     heap[i]=entry;
   };
+  // Keep the A* lower bound tight on maps without player-built roads.
+  const roads=activeNavigation?.state===s?activeNavigation.roads:null;
+  const hasPaving=roads?.hasPaving??s.projects.some(p=>p.key==='road'&&p.work>=PROJECTS.road.work);
+  if(roads)roads.hasPaving=hasPaving;
+  const pavingCost=hasPaving?PAVING_COST:ROAD_SPEED_COST;
   enqueue(origin,0,0);
   let checkedDestination = false;
   while (waiting) {
@@ -3131,21 +3140,22 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       if (path.length && (to.x !== end[0] || to.z !== end[1]))
         path.push({ x: to.x, z: to.z });
       if(path.length&&!walkSegmentClear(s,path.at(-2)||from,path.at(-1)))return null;
-      const result = [];
-      let anchor = from,
-        chunk = [],
-        onRoad = pathAt(s, from.x, from.z);
-      for (const point of path) {
-        const nextRoad = pathAt(s, point.x, point.z);
-        if (nextRoad !== onRoad && chunk.length) {
-          result.push(...naturalPath(s, anchor, chunk));
-          anchor = chunk.at(-1);
-          chunk = [];
-        }
-        chunk.push(point);
-        onRoad = nextRoad;
+      const direct = [from];
+      // Smooth within a surface. Keep both ends of a paved run, otherwise
+      // a straight line between two dirt shoulders can skip the whole road.
+      let anchor=from, surface=surfaceCost(s,from.x,from.z), chunk=[];
+      for(const point of path){
+        const next=surfaceCost(s,point.x,point.z);
+        if(next!==surface){
+          if(chunk.length)direct.push(...simplifySurface(s,anchor,chunk,surface));
+          direct.push(point);
+          anchor=point;
+          chunk=[];
+          surface=next;
+        }else chunk.push(point);
       }
-      result.push(...naturalPath(s, anchor, chunk));
+      if(chunk.length)direct.push(...simplifySurface(s,anchor,chunk,surface));
+      const result=roundTurns(s,direct);
       if(!result.every((point,index)=>walkSegmentClear(s,index?result[index-1]:from,point)))return null;
       return result;
     }
@@ -3163,13 +3173,13 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       )
         continue;
       // Walkers favour made roads, then tracks others have already worn.
-      const nextCost = cost + step*surfaceCost(s,nx,nz);
+      const nextCost = cost + step*surfaceCost(s,nx,nz,hasPaving);
       const k = (nx-CELL_MIN)*2 + (nz-CELL_MIN)*2*HALF_CELLS;
       if (searchSeen[k] === search) { if (nextCost >= searchCost[k]) continue; }
       else { searchSeen[k] = search; reached++; }
       searchCost[k] = nextCost;
       searchParent[k] = at;
-      enqueue(k,nextCost,nextCost + 0.65 * (Math.abs(nx - end[0]) + Math.abs(nz - end[1])));
+      enqueue(k,nextCost,nextCost + pavingCost * (Math.abs(nx - end[0]) + Math.abs(nz - end[1])));
     }
   }
   return null;
