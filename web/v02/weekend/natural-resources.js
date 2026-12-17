@@ -17,8 +17,18 @@ export function registerNaturalProjects(defs){
 export function ensureNaturalLand(s,defs){
  if((s.naturalLandVersion&&s.gatheringLandVersion&&s.seedlingLandVersion) || !s.landSeed)return;
  const random=landRandom(s.landSeed^0x8e4b192),settings=settingsFor(s.landSeed);
- const {trees,flowering}=BIOMES[settings.biome];
+ const {trees,flowering,riparian,upland}=BIOMES[settings.biome];
  const species=trees.filter(id=>TREE_SPECIES[id]);
+ // A patchy moisture gradient tracks the edited banks. On high ground
+ // drainage favours upland trees. Keep restricted palms in wet pockets.
+ function habitat(x,z){
+   const wx=(x-32)*2,wz=(z-32)*2;
+   const gap=Math.abs(wx-riverCenter(wz,s.landSeed))-riverWidth(wz,s.landSeed);
+   const moisture=Math.exp(-Math.max(0,gap)/25)-elevationAt(wx,wz,s.landSeed)*.046
+     +.28*(terrainNoise(x/9,z/9,s.landSeed^0x7921)-.5);
+   return moisture>.39?riparian:moisture<.16?upland:transition;
+ }
+ const transition=species.filter(id=>!['acai','buriti','corticeira','araucaria'].includes(id));
  // A few trees flower in favourable pockets. Keep occasional pairs of the
  // same species, but avoid a row of differently coloured crowns. The list
  // starts with trees planted by the village, before the wild groves grow.
@@ -95,18 +105,23 @@ export function ensureNaturalLand(s,defs){
    const turn=random()*Math.PI,long=1.25+random()*.7;
    groves.push({...best,spread});
    // A grove shares one species, with occasional mixed growth.
-   const main=species[Math.min(species.length-1,Math.floor(terrainNoise(best.x/11,best.z/11,s.landSeed^0x913e)*species.length))];
+   const pool=habitat(best.x,best.z);
+   const main=pool[Math.min(pool.length-1,Math.floor(terrainNoise(best.x,best.z,s.landSeed^0xb126)*pool.length))];
    let grown=0;
    for(let tries=0;grown<size&&tries<size*14;tries++){
     const a=gauss()*spread*long,b=gauss()*spread/long;
     const x=Math.round(best.x+a*Math.cos(turn)-b*Math.sin(turn)),z=Math.round(best.z+a*Math.sin(turn)+b*Math.cos(turn));
-    if(add(`wild-${random()<.18?species[Math.floor(random()*species.length)]:main}`,x,z))grown++;
+    const local=habitat(x,z),mixed=random()<.18;
+    const roll=mixed?random():terrainNoise(x,z,s.landSeed^0x62f1);
+    const asset=mixed||!local.includes(main)?local[Math.min(local.length-1,Math.floor(roll*local.length))]:main;
+    if(add('wild-'+asset,x,z))grown++;
    }
    left-=size;
   }
   for(let tries=0;loners>0&&tries<6000&&groves.length;tries++){
    const g=groves[Math.floor(random()*groves.length)],a=random()*Math.PI*2,r=g.spread*2.4+2+random()*6;
-   if(add(`wild-${species[Math.floor(random()*species.length)]}`,Math.round(g.x+Math.cos(a)*r),Math.round(g.z+Math.sin(a)*r)))loners--;
+   const x=Math.round(g.x+Math.cos(a)*r),z=Math.round(g.z+Math.sin(a)*r),local=habitat(x,z);
+   if(add('wild-'+local[Math.floor(random()*local.length)],x,z))loners--;
   }
  }
  if(!s.gatheringLandVersion){

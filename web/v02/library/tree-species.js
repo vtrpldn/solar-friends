@@ -6,6 +6,9 @@ export const FLOWERING_TREES = {
   catingueira: 'Catingueira',
 };
 export const REGIONAL_TREES = {
+  samauma:'Samaúma', seringueira:'Seringueira', guapuruvu:'Guapuruvu', araucaria:'Araucária',
+  acuri:'Acuri', paratudo:'Paratudo', aroeira:'Aroeira-cinzenta', corticeira:'Corticeira-do-banhado',
+  buriti:'Buriti', pau_terra:'Pau-terra', licuri:'Licuri', juazeiro:'Juazeiro',
   castanheira:'Castanheira', acai:'Açaí palm', caranda:'Carandá palm', cambara:'Cambará', espinilho:'Espinilho', butia:'Butiá palm',
 };
 export const TREE_SPECIES = {

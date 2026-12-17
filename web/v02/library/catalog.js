@@ -1,4 +1,5 @@
 import {FLOWERING_TREES,REGIONAL_TREES} from './tree-species.js';
+import {regionalTree} from './regional-trees.js';
 import {floweringTree} from './flowering-trees.js';
 import {FORAGING_ASSETS} from './foraging.js';
 import {beachPalms, shellfishBed, createFishingPier} from './seashore.js';
@@ -309,24 +310,13 @@ function limb(g, a, b, base, tip, hex = "#936039") {
 }
 function tree(kind, variant = 0) {
   if (FLOWERING_TREES[kind]) return floweringTree(kind,variant);
+  if (REGIONAL_TREES[kind]) return regionalTree(kind,variant);
   const g = group();
   const speciesSeed = [...kind].reduce((n,c) => n+c.charCodeAt(0),0)*.17;
-  if (['acai','caranda','butia'].includes(kind)) {
-    const count=kind==='acai'?3:1;
-    for(let i=0;i<count;i++){
-      const palm=tree(kind==='acai'?'acai-stem':'jucara',(variant+i)%3);
-      const [width,height]=kind==='butia'?[1.12,.58]:kind==='caranda'?[.87,1.2]:[.71,.78+i*.16];
-      palm.scale.set(width,height,width);
-      palm.rotation.y=i*2.1;
-      palm.rotation.z=(i-(count-1)/2)*.19;
-      g.add(palm);
-    }
-    return g;
-  }
-  if (kind === "jucara" || kind==='acai-stem') {
-    const cluster=kind==='acai-stem',fronds=cluster?6:9,segments=cluster?3:6;
+  if (kind === "jucara") {
+    const fronds=9,segments=6;
     limb(g, [0, 0, 0], [0.12, 4.5, 0], 0.15, 0.095, "#9d9974");
-    for (let y = 0.3; y < 4; y += cluster?1.4:0.35)
+    for (let y = 0.3; y < 4; y += 0.35)
       color(
         cylinder(
           g,
@@ -365,7 +355,7 @@ function tree(kind, variant = 0) {
         }
       }
     }
-    for (let i = 0; i < (cluster?3:9); i++)
+    for (let i = 0; i < 9; i++)
       foliage(
         g,
         0.12 + Math.sin(i) * 0.19,
@@ -430,9 +420,6 @@ function tree(kind, variant = 0) {
     return g;
   }
   const specs = {
-    castanheira: [8.5,2.0,"#356347"],
-    cambara: [4.5,1.85,"#577a3c"],
-    espinilho: [3.1,2.25,"#839253"],
     jequitiba: [6.8, 2.0, "#55773b"],
     pau_brasil: [4.8, 1.6, "#608443"],
     pequi: [3.6, 1.7, "#7f9142"],
@@ -443,9 +430,9 @@ function tree(kind, variant = 0) {
     timber: [5.6, 1.4, "#658543"],
   };
   const [h, r, c] = specs[kind] || specs.orchard;
-  const crooked = ["espinilho","pequi", "barbatimao", "umbuzeiro"].includes(kind),
+  const crooked = ["pequi", "barbatimao", "umbuzeiro"].includes(kind),
     fine = kind === "jurema",
-    tall = kind === "castanheira" || kind === "jequitiba" || kind === "timber";
+    tall = kind === "jequitiba" || kind === "timber";
   const fork = tall ? h * 0.65 : crooked ? h * 0.3 : h * 0.42,
     bark = kind === "pau_brasil" ? "#9a614a" : fine ? "#67513d" : "#8d6846";
   limb(
@@ -1333,7 +1320,7 @@ for (const id of nativeTrees) {
       cylinder(g,stage?.06:.025,stage?.11:.04,h,'timber',0,h/2,0,6);
       for(let n=0;n<(stage?5:3);n++){
         const a=n*2.4,y=h*(.65+(n%2)*.13),r=stage?.55:.22;
-        if(['jucara','acai','caranda','butia'].includes(id)) {
+        if(['jucara','acai','caranda','butia','licuri','buriti','acuri'].includes(id)) {
           for(let j=1;j<=3;j++)for(const side of [-1,1])
             leaf(g,Math.sin(a)*r*j/3,h+Math.sin(j)*r*.2,Math.cos(a)*r*j/3,a+side*.9,r*.65,'#4c7d42');
         } else if(id==='embauba') {
@@ -1482,7 +1469,7 @@ export function compactModel(root) {
   if (transparent.length) result.add(...transparent);
   for (const [material, groups] of batches) for (const {parts,castShadow,receiveShadow} of groups.values()) {
     const geo = new THREE.BufferGeometry();
-    for (const name of ["position", "normal", "uv"]) {
+    for (const name of ["position", "normal", "uv", "color"]) {
       if (!parts.every((p) => p.getAttribute(name))) continue;
       const size = parts[0].getAttribute(name).itemSize;
       const array = new Float32Array(

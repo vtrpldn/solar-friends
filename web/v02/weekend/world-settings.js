@@ -35,12 +35,12 @@ export const townDuration=setting=>tripEstimate(setting).minutes/.45;
 export const richnessFactor=setting=>({sparse:.6,balanced:1,rich:1.6}[setting]||1);
 export const waterFactor=setting=>({dry:.55,seasonal:1,abundant:1.5}[setting]||1);
 export const BIOMES={
- amazonia:{name:'Amazônia',colors:['#528351','#9bbb58','#215e46'],trees:['embauba','acai','castanheira','fern'],flowering:['ipe_rosa'],form:'valley'},
- pantanal:{name:'Pantanal',colors:['#94ae6b','#e0c076','#427d64'],trees:['caranda','cambara','campo','bunchgrass'],flowering:['ipe_rosa','ipe_amarelo'],form:'wetlands'},
- pampa:{name:'Pampa',colors:['#adc371','#ddce88','#789258'],trees:['espinilho','butia','campo','bunchgrass'],flowering:['ipe_amarelo'],form:'plains'},
- 'mata-atlantica':{name:'Mata Atlântica',colors:['#72a65c','#b5c464','#42865d'],trees:['jequitiba','pau_brasil','jucara','embauba'],flowering:['quaresmeira','ipe_rosa','ipe_amarelo']},
- cerrado:{name:'Cerrado',colors:['#98aa58','#d1c266','#678d50'],trees:['pequi','barbatimao','bunchgrass','campo'],flowering:['ipe_amarelo','ipe_rosa']},
- caatinga:{name:'Caatinga',colors:['#afa76a','#d7bc7c','#858a55'],trees:['umbuzeiro','jurema','mandacaru','macambira'],flowering:['catingueira','ipe_amarelo']},
+ amazonia:{name:'Amazônia',colors:['#528351','#9bbb58','#215e46'],trees:['embauba','acai','castanheira','samauma','seringueira','fern'],riparian:['acai','samauma','seringueira'],upland:['castanheira','embauba','seringueira'],flowering:['ipe_rosa'],form:'valley'},
+ pantanal:{name:'Pantanal',colors:['#94ae6b','#e0c076','#427d64'],trees:['caranda','cambara','acuri','paratudo','campo','bunchgrass'],riparian:['cambara','caranda'],upland:['acuri','paratudo','caranda'],flowering:['ipe_rosa','ipe_amarelo'],form:'wetlands'},
+ pampa:{name:'Pampa',colors:['#adc371','#ddce88','#789258'],trees:['espinilho','butia','corticeira','aroeira','campo','bunchgrass'],riparian:['corticeira','aroeira'],upland:['espinilho','butia','aroeira'],flowering:['ipe_amarelo'],form:'plains'},
+ 'mata-atlantica':{name:'Mata Atlântica',colors:['#72a65c','#b5c464','#42865d'],trees:['jequitiba','pau_brasil','jucara','embauba','araucaria','guapuruvu'],riparian:['jucara','embauba','guapuruvu'],upland:['araucaria','jequitiba','pau_brasil'],flowering:['quaresmeira','ipe_rosa','ipe_amarelo']},
+ cerrado:{name:'Cerrado',colors:['#98aa58','#d1c266','#678d50'],trees:['pequi','barbatimao','buriti','pau_terra','bunchgrass','campo'],riparian:['buriti','barbatimao'],upland:['pau_terra','pequi','barbatimao'],flowering:['ipe_amarelo','ipe_rosa']},
+ caatinga:{name:'Caatinga',colors:['#afa76a','#d7bc7c','#858a55'],trees:['umbuzeiro','jurema','mandacaru','juazeiro','licuri','macambira'],riparian:['juazeiro','jurema','licuri'],upland:['umbuzeiro','jurema','licuri'],flowering:['catingueira','ipe_amarelo']},
 };
 export function applySettings(s,settings){
  s.worldSettings={...DEFAULT_SETTINGS,...settings};registerWorld(s.landSeed,s.worldSettings);
