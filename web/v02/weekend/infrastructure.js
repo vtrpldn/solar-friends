@@ -94,16 +94,46 @@ export const troughSurplus = (s, source) =>
   Math.max(0, source.water[0] - (source.maintainFresh ? drinkingReserve(s, source) : 0));
 
 export const PORCH_KW = .005;
-function lightingDemand(s, node) {
-  if (node.kind !== 'home') return POWER_LOAD[node.kind] || 0;
-  // Keep the porch on after the last member of the household goes to bed.
-  let sleeping = false;
-  for (const r of s.people) {
-    if (r.home !== node.id && r.restSite !== node.id) continue;
-    if (r.restSite !== node.id || r.tentPhase !== 'inside' || !r.sleepUntil) return POWER_LOAD.home;
-    sleeping = true;
+// Full loads include any exterior fittings. Door lights stay on when the
+// room is vacant. Open shelters, gardens and street lamps are all exterior.
+const exteriorKW={home:PORCH_KW,workshop:.01,warehouse:.01,kitchen:0,'reading-room':0,'community-hall':0};
+export function exteriorOnly(node){
+  return node.lightKW>0 && node.lightKW===exteriorKW[node.kind];
+}
+
+// Build this once per night utility step. A booking, bed assignment or
+// walking destination is not a visit. Use the same arrivals as the animations.
+function occupiedRooms(s){
+  const rooms=new Set();
+  for(const r of s.people){
+    if(r.action==='town')continue;
+    if(r.handling?.site)rooms.add(r.handling.site);
+    if(r.walk?.length)continue;
+    if(r.tentPhase){
+      if(r.restSite && !(r.tentPhase==='inside' && r.sleepUntil))rooms.add(r.restSite);
+      continue;
+    }
+    const task=r.needTask;
+    if(task){
+      if(task.elapsed>0){
+        const venue=task.gathering && s.community?.events.find(e=>e.id===task.gathering && e.phase==='running');
+        rooms.add(venue?.site ?? task.site ?? (task.plated ? task.lunch?.key : task.shelf));
+      }
+      continue;
+    }
+    if(r.action==='relax' && r.downtime?.arrived)rooms.add(r.downtime.site);
+    if(r.action==='service'){
+      const job=s.upkeep?.jobs.find(j=>j.person===r.id && !j.done && j.work>0);
+      if(job)rooms.add(job.target);
+    }
+    if(r.operation && (r.action==='produce'||r.action==='blocked')){
+      const op=s.operations.find(o=>o.id===r.operation && !o.done && o.phase==='process');
+      // A blocked route can leave a worker standing at the supply shelf.
+      if(op && (r.action==='produce' || op.status==='Waiting for power' ||
+          op.status==='Waiting for usable water' || op.status==='Greywater tank is full; waiting for it to be emptied'))rooms.add(op.site);
+    }
   }
-  return sleeping ? PORCH_KW : POWER_LOAD.home;
+  return rooms;
 }
 // A daytime building with no electrical load reads as powered even on a
 // disconnected circuit. Report whether the equipment can actually start,
@@ -534,6 +564,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   hydrologyStep(s,dt);
   sys.grid.importing = 0;
   const network = utilityNetwork(sys, nodeIndex(sys)), {waterProcessors, wells, toilets} = network;
+  const occupied=sun<LAMP_HEIGHT ? occupiedRooms(s) : null;
   // Recharge once before dispatch so build order cannot starve a pump.
   for (const n of wells) {
     if (!n.enabled) continue;
@@ -567,8 +598,12 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         n.generation = .6 * sun;
       }
       const machinery=['kitchen','workshop'].includes(n.kind);
-      n.demand = !n.enabled || n.kind==='water-pump' ? 0 :
-        (sun<LAMP_HEIGHT ? lightingDemand(s,n) : 0) +
+      // Keep the lighting circuit separate from refrigeration and machines.
+      if(POWER_LOAD[n.kind] && n.kind!=='water-pump'){
+        n.lightKW=!n.enabled || !occupied ? 0 : occupied.has(n.id) ? POWER_LOAD[n.kind] :
+          (exteriorKW[n.kind] ?? POWER_LOAD[n.kind]);
+      }
+      n.demand = !n.enabled || n.kind==='water-pump' ? 0 : (n.lightKW || 0) +
         (machinery && workingMachine(s,n) ? MACHINE_KW : 0) + (n.coldStorage&&n.coolingEnabled!==false?COLD_STORAGE.kw:0);
       if(["solar_farm","home"].includes(n.kind))n.generation*=solarFactor(s);
       n.generation*=n.serviceFactor??1;

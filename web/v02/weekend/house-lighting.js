@@ -25,7 +25,7 @@ export function prepareHouseLighting(root) {
     panes.push({
       material: mesh.material,
       lamp: !!streetLamp, fixture: !!fixtureLamp, porch: !!porchLamp,
-      warm,brightness,paperLantern,indoor,width:Math.max(size.x,size.z),
+      warm,brightness,paperLantern,indoor:!!indoor || !(streetLamp || fixtureLamp || porchLamp),width:Math.max(size.x,size.z),
       color: mesh.material.color.clone(),
       center,
       outward,
@@ -42,19 +42,19 @@ export function prepareHouseLighting(root) {
     const intensity=pane.paperLantern ? 4 : pane.lamp ? 7.5 : pane.porch ? 2.2 :
       pane.indoor ? 5.5 : 5;
     const range=pane.lamp ? 8 : pane.paperLantern ? 6 : pane.indoor ? 3.9 : 5;
-    sources.push({spill,intensity,range,worldPosition:new THREE.Vector3()});
+    sources.push({spill,intensity,range,indoor:pane.indoor,worldPosition:new THREE.Vector3()});
   }
   return {panes,sources,fixture:panes.some(p=>p.fixture)};
 }
-export function updateHouseLighting(lighting, amount, porchOnly=false) {
+export function updateHouseLighting(lighting, amount, exteriorOnly=false) {
   amount = Math.max(0, Math.min(1, amount));
-  if(lighting.amount===amount && lighting.porchOnly===porchOnly)return;
+  if(lighting.amount===amount && lighting.exteriorOnly===exteriorOnly)return;
   lighting.amount=amount;
-  lighting.porchOnly=porchOnly;
+  lighting.exteriorOnly=exteriorOnly;
   for (const pane of lighting.panes) {
     // Diffuse glazing transmits a fraction of the brightness of a bare bulb.
     const transmission=pane.lamp || pane.fixture || pane.porch ? 1 : lighting.fixture ? .32 : .58;
-    const level=porchOnly && !pane.porch ? 0 : amount*transmission;
+    const level=exteriorOnly && pane.indoor ? 0 : amount*transmission;
     pane.material.color.copy(pane.color).lerp(pane.warm, level * 0.65);
     pane.material.emissive.copy(pane.warm);
     pane.material.emissiveIntensity = level * (pane.lamp ? 1.5 : pane.fixture ? 1.25 : .85);
@@ -66,10 +66,11 @@ export function selectBuildingLights(nodes, buildings, target, limit=8, preview=
   const active=[];
   for(const [id,{root,houseLighting:lights}] of buildings){
     const node=nodes[id];
-    if(!node || !lights?.sources.length || !root.visible ||
+    if(!node || !lights?.sources.length || !root.visible || !lights.amount ||
        (!preview && (!node.enabled || !node.power)))continue;
     root.updateWorldMatrix(true,false);
     for(const source of lights.sources){
+      if(lights.exteriorOnly && source.indoor)continue;
       source.worldPosition.copy(source.spill).applyMatrix4(root.matrixWorld);
       source.distance=source.worldPosition.distanceTo(target);
       active.push(source);

@@ -54,7 +54,7 @@ console.log(
 for (const id of ["kitchen", "reading-room", "community-hall"]) {
   const model = paintedAsset(id);
   const lighting = prepareHouseLighting(model);
-  const bulbs=lighting.panes.filter(p=>p.indoor);
+  const bulbs=lighting.panes.filter(p=>p.fixture);
   assert.equal(bulbs.length,id==='kitchen'?3:2);
   assert.equal(lighting.panes.length-bulbs.length,id==='kitchen'?0:4);
   assert.equal(lighting.sources.length,bulbs.length);
@@ -64,13 +64,14 @@ for (const id of ["kitchen", "reading-room", "community-hall"]) {
   model.position.set(12, 3, -7);
   model.rotation.y = Math.PI / 2;
   const moved = prepareHouseLighting(model);
+  updateHouseLighting(moved,1);
   const active=selectBuildingLights([{enabled:true,power:1}],new Map([[0,{root:model,houseLighting:moved}]]),model.position);
   for(const {spill} of lighting.sources){
     const expected=model.localToWorld(spill.clone());
     assert(active.some(p=>p.worldPosition.distanceTo(expected)<1e-6),'fixture follows building rotation');
   }
   updateHouseLighting(lighting, .5);
-  assert(lighting.panes.every(p => p.indoor ? p.material.emissiveIntensity===.625 :
+  assert(lighting.panes.every(p => p.fixture ? p.material.emissiveIntensity===.625 :
     p.material.emissiveIntensity>0 && p.material.emissiveIntensity<.2));
   updateHouseLighting(lighting, 0);
   assert(lighting.panes.every(p => p.material.color.equals(p.color)));
@@ -81,7 +82,7 @@ for(let i=0;i<12;i++) {
   nodes[i] = {id:i,kind:"home",enabled:true,power:i<9?0:1,x:i,z:0};
   const root=new THREE.Group();
   root.position.x=i;
-  buildings.set(i,{root,houseLighting:{sources:[{spill:new THREE.Vector3(),worldPosition:new THREE.Vector3()}]}});
+  buildings.set(i,{root,houseLighting:{amount:1,sources:[{spill:new THREE.Vector3(),worldPosition:new THREE.Vector3()}]}});
 }
 const chosen = () => selectBuildingLights(nodes,buildings,new THREE.Vector3()).map(n=>n.worldPosition.x);
 assert.deepEqual(chosen(),[9,10,11],"unpowered homes never exhaust the pool");

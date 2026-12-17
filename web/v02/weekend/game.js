@@ -126,7 +126,7 @@ import { resourceIcon, illustrateResources } from "./resource-icons.js";
 import { createManagement } from "./management.js";
 import { illustrate } from "./ui-art.js";
 import { createUtilitiesPreview } from "./utilities-preview.js";
-import { infrastructureStep, PORCH_KW, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
+import { infrastructureStep, exteriorOnly, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
 import { createAccessRoad } from "./access-road.js";
 import { captureMotion, interpolateMotion } from "./presentation.js";
 import { installCameraNavigation } from "./camera-navigation.js";
@@ -754,9 +754,9 @@ function updateUtilityLighting() {
   const night = atmosphere.lamps;
   for (const [id, {houseLighting,root}] of emitters) {
     const node=sys.nodes[id];
-    const powered=root.visible && (dreamPreview || (node?.enabled && node.power));
+    const powered=root.visible && (dreamPreview || (node?.enabled && node.power && node.lightKW>0));
     updateHouseLighting(houseLighting,powered ? night : 0,
-      !dreamPreview && node?.kind==='home' && node.demand===PORCH_KW);
+      !dreamPreview && !!node && exteriorOnly(node));
   }
   updateGroundLights(emitters,night);
   // Fade the point contribution near the ninth emitter so crossing the
@@ -2503,8 +2503,11 @@ function renderUtilityUI() {
   $("toggle-building").disabled = !canSwitchBuilding(sys,node);
   $("toggle-building").textContent = node?.enabled ? "Switch power off" : "Switch power on";
   const showPower=node && hasPowerService(sys,node) && !(node.kind==='water-pump' && !node.demand);
+  const lightingStatus=showPower && node.enabled && node.power && atmosphere.lamps && node.lightKW!=null
+    ? !node.lightKW ? ' · Lights off' : exteriorOnly(node) ? ' · Outdoor lights only' : ' · Lights on'
+    : '';
   $("building-service").textContent = node
-    ? `${showPower ? node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs` : ""}${node.battery ? ` · Battery ${node.charge.toFixed(1)}/${node.battery} kWh` : ""}${showPower ? ". " : ""}${LIQUIDS.map(k => [k, liquidSlot(k)]).map(
+    ? `${showPower ? node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs` : ""}${lightingStatus}${node.battery ? ` · Battery ${node.charge.toFixed(1)}/${node.battery} kWh` : ""}${showPower ? ". " : ""}${LIQUIDS.map(k => [k, liquidSlot(k)]).map(
         ([k, i]) =>
           node.capacity[i]
             ? `${{ fresh: "Clean water", greywater: "Greywater", sewage: "Sewage" }[k]}: ${node.water[i].toFixed(1)}/${node.capacity[i]} L`

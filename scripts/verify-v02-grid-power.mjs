@@ -4,9 +4,10 @@ import { village, DAY } from './fixtures.mjs';
 import { skipDays } from '../web/v02/weekend/time-skip.js';
 import { collectionBudget } from '../web/v02/weekend/procurement-budget.js';
 import { autoConnectUtilities } from '../web/v02/weekend/auto-utilities.js';
-const defs = { shop: {kind:'workshop',work:1}, solar: {kind:'solar_farm',work:1} };
+// The billing scenarios need a steady 25 W night load even without residents.
+const defs = { square: {kind:'square',work:1}, solar: {kind:'solar_farm',work:1} };
 function fixture() {
-  const s = {stock:{x:32,z:20},money:100,time:1600,people:[],projects:[{id:1,key:'shop',work:1,x:33,z:21}]};
+  const s = {stock:{x:32,z:20},money:100,time:1600,people:[],projects:[{id:1,key:'square',work:1,x:33,z:21}]};
   autoConnectUtilities(s,defs);
   return s;
 }
@@ -56,7 +57,7 @@ site.battery = site.charge = 1;
 stepStore();
 assert(site.power === 1 && site.charge < 1, 'a newly charged battery serves the load on the same network');
 
-const limited=fixture();limited.projects=Array.from({length:180},(_,i)=>({id:i+1,key:'shop',work:1,x:i+30,z:21}));
+const limited=fixture();limited.projects=Array.from({length:180},(_,i)=>({id:i+1,key:'square',work:1,x:i+30,z:21}));
 limited.infrastructure=undefined;autoConnectUtilities(limited,defs);infrastructureStep(limited,defs,60);
 assert(limited.infrastructure.grid.importing<=4);
 assert(Object.values(limited.infrastructure.nodes).some(n=>n.demand>0&&!n.power));

@@ -75,7 +75,7 @@ function project(data,root,pane,bulbs){
     bulbs.push(position.x,position.y,position.z,pane.lamp ? 2.25 : pane.paperLantern ? 1.85 : 1.25);
   }
   // The slab catches indoor light. Do not paint a circle through the walls.
-  if(pane.indoor)return;
+  if(pane.fixture && pane.indoor)return;
   normal.copy(pane.outward).transformDirection(root.matrixWorld);
   const cx=(position.x+MAP_HALF)*SCALE, cz=(position.z+MAP_HALF)*SCALE;
   const radius=pane.lamp ? 6.3 : pane.fixture ? 4.1 : 3.5;
@@ -119,8 +119,8 @@ export function updateGroundLights(emitters,level){
     count++;
     const {x,z}=root.position,yaw=root.rotation.y;
     const old=lights.projection;
-    if(!old || old.x!==x || old.z!==z || old.yaw!==yaw || old.porchOnly!==lights.porchOnly){
-      lights.projection={x,z,yaw,porchOnly:lights.porchOnly};
+    if(!old || old.x!==x || old.z!==z || old.yaw!==yaw || old.exteriorOnly!==lights.exteriorOnly){
+      lights.projection={x,z,yaw,exteriorOnly:lights.exteriorOnly};
       dirty=true;
     }
   }
@@ -139,7 +139,7 @@ export function updateGroundLights(emitters,level){
   for(const {root,houseLighting:lights} of emitters.values()){
     if(!lights.amount)continue;
     root.updateWorldMatrix(true,false);
-    for(const pane of lights.panes)if(!lights.porchOnly || pane.porch)project(data,root,pane,bulbs);
+    for(const pane of lights.panes)if(!lights.exteriorOnly || !pane.indoor)project(data,root,pane,bulbs);
   }
   placeGlints(bulbs);
   spillMap.value.needsUpdate=true;

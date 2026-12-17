@@ -1159,6 +1159,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
       const source=storageStop(s,r,i,op.pickups[0]);
       op.status='Collecting supplies · '+source.name;
       if(!go(s,r,source.point))return true;
+      if(!r.cargo && source.site)r.handlingSite=source.site.id;
       op.pickups.shift();
       r.cargo=true;
       if(op.pickups.length)return true;
@@ -1197,6 +1198,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   if(op.accessRetryAt)delete op.accessRetryAt[r.id];
   if (!go(s, r, dest)) return true;
   if(r.cargo){
+    r.handlingSite=p.id;
     op.inputsDelivered=true;
     r.cargo=false;r.action="idle";
     return true;
@@ -1432,6 +1434,7 @@ function returnOperation(s, r, i, op, node, p, recipe) {
       r.cargo=false;r.operation=null;r.target=null;r.walk=[];r.action='idle';
       return true;
     }
+    if(destination.site)r.handlingSite=destination.site.id;
     for (const [id, n] of Object.entries(returned)){
       deliverToStore(s,destination.site,PROJECTS,id,n,op.foodOutput?.[id]?takeFoodLots(op.foodOutput[id],n):undefined,'production delivery');
     }
@@ -3922,13 +3925,15 @@ function residentsStep(s, ctx) {
     residentTurn(s,r,i,dt,needApi,pending);
     if(!!carrying!==!!r.cargo && r.action!=='town' && !r.tentPhase && !r.needTask && !r.outsideWork){
       const trip=run||r.stockRun;
-      const site=trip&&s.projects.find(p=>p.id===(r.cargo?trip.from:trip.to));
+      const siteId=trip ? (r.cargo?trip.from:trip.to) : r.handlingSite;
+      const site=siteId&&s.projects.find(p=>p.id===siteId);
       const [w,d]=site?footprint(site):[0,0];
       const facing=site&&!site.removal&&(!site.storagePaused||r.cargo)
         ? {x:site.x+(w-1)/2,z:site.z+(d-1)/2} : trip?s.stock:null;
       r.moveSpeed=0;
-      r.handling={start:s.time,lifting:!!r.cargo,facing};
+      r.handling={start:s.time,lifting:!!r.cargo,facing,site:facing && facing!==s.stock ? site?.id : undefined};
     }
+    if(r.handlingSite!==undefined)delete r.handlingSite;
   }
 }
 

@@ -163,6 +163,8 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     if(['workshop','warehouse'].includes(id)){
       // Reach out past the sliding door rail to light the receiving apron.
       fixtureLamp(g,0,2.67,d/2-.12,.55,id==='warehouse'?'tile':'teal');
+      // Separate work lights above the benches and storage racks.
+      for(const x of [-2.3,2.3])fixtureLamp(g,x,2.65,0,.28).material.userData.indoor=true;
       for(const side of [-1,1])for(let z=-d/2+.3;z<d/2;z+=.4)box(g,.045,2.5,.32,'timberLight',side*(w/2+.025),1.37,z);
       for(const x of [-w/2+.13,w/2-.13])box(g,.13,2.7,.13,'timber',x,1.47,d/2);
     }else if(id!=='shed'&&id!=='outdoor-classroom'){
