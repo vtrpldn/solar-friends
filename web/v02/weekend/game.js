@@ -141,6 +141,7 @@ import {
   disposeModel,
 } from "../library/catalog.js";
 import { createResident, animateResident } from "../residents/rig.js";
+import { mergeRigColours } from './model-batching.js';
 import { createVisitors } from "./visitors.js";
 import {
   enableFastNavigation,
@@ -712,7 +713,7 @@ const diagnostics=createDiagnostics();
 addEventListener('error',event=>diagnostics.error('error',event.error??event.message));
 addEventListener('unhandledrejection',event=>diagnostics.error('unhandledrejection',event.reason));
 const actors = s.people.map((r) => {
-  const root = createResident(r.id);
+  const root = mergeRigColours(createResident(r.id));
   root.userData.residentId = r.id;
   scene.add(root);
   return root;

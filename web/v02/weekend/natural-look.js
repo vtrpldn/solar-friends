@@ -1,4 +1,5 @@
 import {coastAt,BEACH,isCoastal,shoreZ} from './coast-layout.js';
+import {mergeColours} from './model-batching.js';
 // The look of wild trees, stone outcrops and earth deposits.
 // /v2/?nature-preview is an unsaved scene showing every deposit stage.
 // Everything is derived from the land seed and each object's cell, so a
@@ -346,53 +347,9 @@ export function treeLook(s, defs, p) {
   index.looks.set(p.id, look);
   return look;
 }
-// What two flat materials must share, colour aside, to be drawn as one mesh.
-const finish = m => m.isMeshStandardMaterial && !m.transparent && !m.vertexColors && !m.map && m.emissive.getHex() === 0 && !m.userData.windowPane
-  ? [m.roughness, m.metalness, m.flatShading, m.side, m.customProgramCacheKey()].join('|') : null;
-// A compacted tree is one mesh per colour: trunk, boughs, each shade of the crown. Bake those
-// colours into the vertices so the whole tree is a single draw, and a single shadow draw.
-export function mergeTreeColours(root) {
-  const batches = new Map();
-  for (const mesh of root.children) {
-    const key = mesh.isMesh && !mesh.isInstancedMesh && !Array.isArray(mesh.material) && !mesh.children.length &&
-      mesh.position.lengthSq() === 0 && mesh.quaternion.w === 1 && mesh.scale.x === 1 && mesh.scale.y === 1 && mesh.scale.z === 1 &&
-      mesh.geometry.getAttribute('normal') && !mesh.geometry.index ? finish(mesh.material) : null;
-    if (key === null) continue;
-    const batch = `${key}|${mesh.castShadow}|${mesh.receiveShadow}|${!!mesh.geometry.getAttribute('uv')}`;
-    if (!batches.has(batch)) batches.set(batch, []);
-    batches.get(batch).push(mesh);
-  }
-  for (const meshes of batches.values()) {
-    if (meshes.length < 2) continue;
-    const first = meshes[0], geometry = new THREE.BufferGeometry();
-    const count = meshes.reduce((n, m) => n + m.geometry.getAttribute('position').count, 0);
-    for (const name of ['position', 'normal', 'uv']) {
-      const size = first.geometry.getAttribute(name)?.itemSize;
-      if (!size) continue;
-      const array = new Float32Array(count * size);
-      let offset = 0;
-      for (const m of meshes) { const part = m.geometry.getAttribute(name).array; array.set(part, offset); offset += part.length; }
-      geometry.setAttribute(name, new THREE.BufferAttribute(array, size));
-    }
-    const colours = new Float32Array(count * 3);
-    let at = 0;
-    for (const m of meshes) {
-      const {r, g, b} = m.material.color;
-      for (let i = m.geometry.getAttribute('position').count; i > 0; i--) { colours[at++] = r; colours[at++] = g; colours[at++] = b; }
-    }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    geometry.computeBoundingSphere();
-    const material = first.material.clone();
-    material.color.setRGB(1, 1, 1);
-    material.vertexColors = true;
-    const merged = new THREE.Mesh(geometry, material);
-    merged.castShadow = first.castShadow; merged.receiveShadow = first.receiveShadow;
-    merged.userData.ownedMaterial = true;
-    for (const m of meshes) { root.remove(m); m.geometry.dispose(); if (m.userData.ownedMaterial) m.material.dispose(); }
-    root.add(merged);
-  }
-  return root;
-}
+// A compacted tree is one mesh per colour: trunk, boughs, each shade of the crown. With the
+// colours baked into the vertices the whole tree is a single draw, and a single shadow draw.
+export const mergeTreeColours = mergeColours;
 const UP = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3(), tilt = new THREE.Quaternion(), shade = new THREE.Color();
 export function applyTreeLook(root, look, height) {
   root.position.x += look.dx; root.position.z += look.dz; root.position.y = height(root.position.x, root.position.z);

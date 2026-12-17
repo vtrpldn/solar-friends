@@ -1,5 +1,6 @@
 import { createResident, animateResident } from '../residents/rig.js';
 import { communityVisitors } from './village-life.js';
+import { mergeRigColours } from './model-batching.js';
 
 // Neighbours and course participants at a running event. They are drawn where
 // the event is and never saved: the simulation only keeps how many came.
@@ -14,7 +15,7 @@ export function createVisitors(scene, { world, finish = model => model }) {
       const hex = o.material.color.getHexString(), color = hex === 'd3ad58' ? SHIRTS[look] : hex === 'b87950' ? SKIN[look] : null;
       if (color) { o.material = o.material.clone(); o.material.color.set(color); }
     });
-    finish(root);
+    finish(mergeRigColours(root));
     scene.add(root);
     return root;
   };
@@ -33,7 +34,7 @@ export function createVisitors(scene, { world, finish = model => model }) {
       }
       for (const [key, g] of pool) if (!seen.has(key)) {
         scene.remove(g);
-        g.traverse(o => { if (o.isMesh && o.material.userData?.visitor) o.material.dispose(); });
+        g.traverse(o => { if (o.isMesh && (o.material.userData?.visitor || o.userData.ownedMaterial)) { o.material.dispose(); if (o.userData.ownedMaterial) o.geometry.dispose(); } });
         pool.delete(key);
       }
     },
