@@ -112,7 +112,11 @@ export function storeDestinations(s,defs,items,from) {
   const score=p=>{
     const kind=defs[p.key].kind;
     // Fill local specialist shelves before falling back to bulk stores.
-    return (kind==='home'?2:rooms[kind].items?0:1)*1000+distance(p,from);
+    const walk=distance(p,from);
+    // A local warehouse takes nearby deliveries before other bulk stores.
+    // Dedicated shelves still win and a long walk is never forced.
+    const nearby=p.localIntake && walk<=10;
+    return (kind==='home'?2:rooms[kind].items?0:nearby ? 0.5 : 1)*1000+walk;
   };
   return available(s,defs).filter(p=>{
     const room=roomFor(p,defs);
@@ -221,6 +225,7 @@ export function validStores(s,defs,materials){
   const validId=id=>Object.hasOwn(materials,id);
   const stock={...s.materials,wood:s.wood};
   for(const p of s.projects){
+    if(p.localIntake!==undefined && (typeof p.localIntake!=='boolean'||!['warehouse','covered-storage'].includes(defs[p.key]?.kind)))return false;
     if(p.storagePaused!==undefined&&typeof p.storagePaused!=='boolean')return false;
     if(p.stores===undefined)continue;
     const room=roomFor(p,defs);

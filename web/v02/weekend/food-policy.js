@@ -9,12 +9,12 @@ export function validFoodPolicy(s){
 }
 // Scraps go to the outdoor heap. The inputs of earlier jobs have already
 // left the shelves, whereas the candidate recipe has yet to reserve its batch.
-function shelfUnits(items){
+export function shelfUnits(items){
  let units=0;
  for(const [id,n] of Object.entries(items))if(id!=='scraps')units+=n;
  return units;
 }
-function pendingUnits(s,recipes){
+export function pendingUnits(s,recipes){
  let units=0;
  for(const o of s.operations||[]){
   if(o.done||o.water)continue;
@@ -46,6 +46,7 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  if(s.mode==='sandbox')return {reason:'Food automation is inactive in sandbox.'};
  if(!policy.automatic)return {reason:'Automatic food management is off.'};
  if(s.infrastructure?.nodes[p.id]?.enabled===false)return {reason:'Kitchen is switched off.'};
+ if(p.replenish)return {reason:'Following the building stock target.'};
  if(p.repeat)return {reason:'Following the manual repeating recipe.'};
  if(s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water))return {reason:'Kitchen has a job in progress.'};
  const storage=ensureFoodStorage(s),daily=s.people.length*3,groups=mealRecipes(recipes,kind);

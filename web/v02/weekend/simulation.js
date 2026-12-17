@@ -16,6 +16,7 @@ import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
 import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
+import {validTarget,targetPlan,runTargets} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
 import {pantryForecast} from './food-planning.js';
@@ -535,7 +536,21 @@ function walkFromStores(s,p){
   return length;
 }
 const autonomyApi={blocker:productionBlocker,queue:(s,site,recipe)=>{const error=queueProduction(s,site,recipe);if(!error)s.operations.at(-1).auto=true;return error;},stored:storedMaterials,capacity:storageCapacity,count:materialCount,walk:walkFromStores};
-export function residentWorkPlan(s,p){return autonomousWorkPlan(s,p,PROCESSES,PROJECTS,autonomyApi);}
+export function setBuildingTarget(s,id,policy){
+  const p=s.projects.find(p=>p.id===id);
+  if(!p || p.removal || s.stage!=='playing')return 'This building is unavailable.';
+  if(s.mode==='sandbox' && policy)return 'Supplies are unlimited in Sandbox.';
+  if(policy===null)delete p.replenish;
+  else {
+    if(!validTarget(p,PROJECTS,PROCESSES,policy))return 'Choose a compatible batch and a whole stock target from 1 to 10,000.';
+    p.replenish={recipe:policy.recipe,target:policy.target};
+  }
+  delete p.productionStatus;
+  return '';
+}
+export function residentWorkPlan(s,p){
+  if(p.replenish)return targetPlan(s,p,PROCESSES,autonomyApi);
+  return autonomousWorkPlan(s,p,PROCESSES,PROJECTS,autonomyApi);}
 export function queueProduction(s, site, recipe) {
   const error=productionBlocker(s,site,recipe);
   if(error)return error;
@@ -866,7 +881,7 @@ function maintainFood(s) {
   for(const p of s.projects) {
     const recipe=foodRecipesByKind.get(PROJECTS[p.key].kind);
     if(ANIMAL_CARE[PROJECTS[p.key].kind] && s.mode!=='sandbox' && !animalAvailable(p))continue;
-    if(recipe&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
+    if(recipe&&!p.replenish&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
   }
   buyNeededFood(s,incoming,served,shortfall);
 }
@@ -3619,6 +3634,7 @@ function planningStep(s, ctx) {
   maintainFood(s);
   if (checkSupplies) restockUpkeep(s);
   maintainWater(s);
+  if(checkSupplies)runTargets(s,PROJECTS,PROCESSES,autonomyApi);
   manageKitchens(s,PROJECTS,PROCESSES,{blocker:productionBlocker,queue:queueProduction,stored:storedMaterials,capacity:storageCapacity});
   if(checkSupplies&&s.industry)runOrders(s,PROJECTS,PROCESSES,materialCount,queueProduction,storageCapacity(s)-storedMaterials(s));
   if (checkSupplies) startAutonomousWork(s,PROCESSES,PROJECTS,autonomyApi);
@@ -4725,6 +4741,7 @@ function restoreState(text, fail) {
       ['FoodStorage', () => validFoodStorage(s,PROCESSES,MATERIALS)],
       ['ProductionAccounting', () => validProductionAccounting(s,PROCESSES)],
       ['Infrastructure', () => validInfrastructure(s)],
+      ['building targets',()=>s.projects.every(p=>p.replenish===undefined||validTarget(p,PROJECTS,PROCESSES))],
       ['policies', () => validatePolicies(s,MATERIALS)],
       ['Trade', () => validTrade(s,MATERIALS)],
       ['Unload', () => activeTrips(s).every(t=>validUnload(s,t,MATERIALS))],

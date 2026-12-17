@@ -182,7 +182,7 @@ export function runOrders(s, defs, recipes, count, queue, room) {
     for (const [id, n] of Object.entries(output)) if (id !== 'scraps') room -= n;
   }
   const sites = tendedProjects(s, defs).filter(
-    (p) => !p.removal && p.work >= defs[p.key].work && s.infrastructure.nodes[p.id]?.enabled !== false,
+    (p) => !p.removal && !p.replenish && p.work >= defs[p.key].work && s.infrastructure.nodes[p.id]?.enabled !== false,
   );
   function start(key) {
     const r = recipes[key];

@@ -77,6 +77,7 @@ export function workNeed(s,recipe,recipes,defs,count,batches=WORKING_BATCHES) {
 
 export function autonomousWorkPlan(s,p,recipes,defs,api,batches=WORKING_BATCHES) {
   const def = defs[p.key];
+  if (p.replenish) return {};
   if (s.mode === 'sandbox') return {reason:'Residents wait for work orders in sandbox.'};
   // Carrying the camp over from the cars comes first, and the camp can still move until a load lands.
   if (s.unpack && (!s.gear || s.gear.some((g,i)=>g.site&&!s.unpack.delivered.includes(i)))) return {reason:'Residents unpack the camp first.'};
