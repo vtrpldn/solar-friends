@@ -1,6 +1,6 @@
 # Food prices in Campinas, São Paulo
 
-Prices use nominal reais and a December 2026 snapshot. The town sells whole packs. The figures below exclude transport, spoilage and resident time. Market listings and public procurement tables can change after the observation date.
+Prices use nominal reais and a December 2026 snapshot. The town sells whole packs, with a six-kilogram emergency option for [automatic food shopping](economy-forecast.md). The figures below exclude transport, spoilage and resident time. Market listings and public procurement tables can change after the observation date.
 
 ## A resident’s food budget
 
@@ -22,7 +22,7 @@ A four-egg serving costs R$4 and a two-liter milk serving costs R$24. At full he
 
 ## Fresh crops
 
-All seven packs weigh 10 kg. The model uses rounded estimates for town customers. Public family-farm purchases give a comparison for supplied produce, sometimes peeled or prepared. The São Paulo agriculture secretariat published September–November averages for the [Campinas region](https://codeagro.agricultura.sp.gov.br/uploads/historicocompras/RA_Campinas.html) and [São Paulo state](https://codeagro.agricultura.sp.gov.br/uploads/historicocompras/ESP.html). The links in the wholesale column show Conab prices compiled by Calculadora Rural for CEASA Campinas on 2 December, except for cowpeas.
+All seven packs weigh 10 kg. The model uses rounded estimates for town customers. Public family-farm purchases give a comparison for supplied produce, sometimes peeled or prepared. The São Paulo agriculture secretariat published September–November averages for the [Campinas region](https://codeagro.agricultura.sp.gov.br/uploads/historicocompras/RA_Campinas.html) and [São Paulo state](https://codeagro.agricultura.sp.gov.br/uploads/historicocompras/ESP.html). The links in the wholesale column show Conab prices compiled by Calculadora Rural for CEASA Campinas on 2 December for most crops, with sweet corn checked again on 11 December. The game uses these rates for the first four packs of each crop per day. Cowpeas use an assumed R$6/kg buyer offer due to limited local data.
 
 | Crop | Town pack | Wholesale R$/kg | Procurement comparison in R$/kg |
 | --- | --- | --- | --- |

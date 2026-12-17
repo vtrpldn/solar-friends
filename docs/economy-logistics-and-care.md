@@ -8,7 +8,7 @@ Long crop growth needs a practical source of interim income. Transport and routi
 
 Resources → Village work & trade offers an optional minimum cargo fill and maximum game-hour wait for automatic construction pickups and exports. A Send waiting loads now override releases pending loads early. The default zero threshold preserves immediate blueprint pickup; essential food shopping and explicit manual trips bypass consolidation.
 
-Both cars can carry independent orders with separate drivers. Each manifest owns its quantities, and both survive save/load. Paid supplier delivery is an alternative for purchases: a 5,000 kg / 12 m³ load, six hours handling plus the selected town travel time, and R$35 plus R$0.80 per round-trip kilometer. A construction order whose uncollected materials exceed one car load (350 kg / 1.2 m³) always uses this truck, whatever the purchase setting; anything a truck leaves behind that fits one car is collected by a resident. The truck is visible: it drives in along the access road, parks beside the cars and cranes its load onto a pile by the supplies for about 18 game minutes; goods count as received when the bed is clear. These are scenario assumptions, not supplier quotes. Exports still require a resident trip. Goods arrive physically; freight is paid once and protected from other spending.
+Both cars can carry independent orders with separate drivers. Each manifest owns its quantities and survives save/load. A supplier truck can bring up to 5,000 kg or 12 m³ after six game hours of handling plus the town travel time. [Freight](economy-calibration.md) scales with the loaded weight, volume and distance. Orders exceeding one car load (350 kg or 1.2 m³) go by truck. Any remainder fitting in one car can be collected by a resident. The truck parks beside the cars and unloads for about 18 game minutes. Goods arrive once the bed is clear. Freight is reserved and paid once per load. Exports still need a resident trip.
 
 Each resident can book one eight-hour shift in town for the next morning they can leave. Luz earns R$104, Iara and Cauã earn R$116, Bento earns R$128 and Nina earns R$130. The village receives the wage when the resident returns. A bus round trip costs R$12. If cash is short, the employer deducts the fare from the wage on return. Cycling saves the fare on the two shorter routes.
 
@@ -18,7 +18,7 @@ Completed equipment wears over time; vehicles wear with distance and, parked in 
 
 Hens and goats consume stored feed and water daily, even when collection is idle. Resident care refills those reserves; it does not immediately heal animals. Neglect reduces health and accumulated output. This remains active independently of the equipment-maintenance toggle.
 
-New Story villages start with R$3,000 (tight), R$10,000 (modest) or R$20,000 (comfortable). The friends already own their land and cars. With standard camp supplies and normal town access, the starter studio requires R$8,110 in materials and R$333.68 for collection. The modest start covers that bill and keeps R$1,556.32 for other expenses. Existing villages keep their saved balance.
+New Story villages start with R$3,000 (tight), R$10,000 (modest) or R$20,000 (comfortable). The friends already own their land and cars. With standard camp supplies and normal town access, the starter studio requires R$8,110 in materials and R$1,418.65 for collection. The modest start covers that bill and leaves R$471.35 including the R$400 construction reserve.
 
 ## Evidence and limits
 

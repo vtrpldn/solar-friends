@@ -23,8 +23,11 @@ These are research inputs, not evidence that current prices match reality. Fuel 
 | Cash settlement | whole centavos | Accounting rule; `transact` posts cents, retaining sub-cent utility carry. Existing `money` API remains reais for save/UI compatibility. |
 | Simulation clock | 0.45 game minutes per simulation second | Existing abstraction. Acceleration does not change this ratio. |
 | Cargo per trip | 350 kg and 1.2 m³, both enforced | Provisional game capacity, not a manufacturer specification. |
-| Fuel per round trip | R$5.18 nearby / R$7.76 normal / R$23.29 remote | Distance-based, ANP Campinas observation for 8–14 November 2026; excludes wear. See [calibration register](economy-calibration.md). |
-| Export quote | 50% then 40% of retail; equipment 40% then 30% | Existing authored spread, not observed farm-gate prices. |
+| Fuel per round trip | R$5.14 nearby / R$7.70 normal / R$23.11 remote | Based on [December 2026 fuel costs](economy-calibration.md) in Campinas. Vehicle wear is separate. |
+| Export quote | [Food offers](economy-food.md) by product, 20% discount at bulk volume. Other goods 50% then 40% of retail, equipment 40% then 30% | Daily demand limits and discounts are estimates. |
+| Grocery order | R$120 for 12 portions plus transport | Half a pack in emergencies. [Household limits](economy-forecast.md) |
+| Outside work | R$52–65 per four hours, R$104–130 per eight hours | [Gross offers](economy-work.md) before a R$12 bus round trip |
+| Grid | R$0.95 per kWh, minimum 30 kWh per 30 days | [Billing cycle and taxes](economy-power.md) |
 | Buyer demand | 2–8 retail batches by buyer per game day | Provisional. Demand is reserved at order acceptance; confirmed orders retain their quote across days. |
 | Export consolidation delay | 40 simulation seconds = 18 game minutes | Gameplay pacing. Existing purchase trips can take queued exports immediately. |
 | History | at most 100 trade orders, preserving active ones | Storage bound. Finance history separately retains 100 recent entries and aggregate totals. |
@@ -71,7 +74,9 @@ The earlier three-day established-village figures above retain their original pa
 
 The ordinary-command catalog run subsequently exposed starvation recovery and blocked-navigation failures after the first few days. Its recorded failure is retained at `docs/balance/evidence/2026-11-17-starved-catalog-save.json`. `verify-v02-economic-recovery.mjs` resumes that exact village for three days and requires every resident to recover hunger and energy, wages to replenish cash, and save/load to remain valid. No stock or cash is injected.
 
-New villages keep R$100 aside when quoting blueprint auto-buy. Finances exposes this expansion reserve; it prevents optional construction from spending the last food allowance, while ordinary purchases can still use it. It is not an additional deduction or an immutable locked balance. Existing saves without the setting retain zero until the player changes it.
+## December 2026 update
+
+New villages keep R$400 available for everyday purchases when quoting blueprint auto-buy. This covers three standard ingredient pickups. Finances lets players change or release it. The earlier November trials above used different prices, wages and reserves.
 
 ## Further calibration, 17 November
 
