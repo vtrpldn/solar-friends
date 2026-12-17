@@ -30,6 +30,12 @@ try {
  const root=page.locator('#crafting-screen');
  await root.locator('.craft-entry').first().waitFor();
  assert.equal(await root.locator('.craft-entry').count(),7);
+ const auto=root.locator('[data-craft-focus="automatic"]');
+ assert.equal(await auto.getAttribute('aria-pressed'),'true');
+ await auto.click();
+ assert.equal(await auto.getAttribute('aria-pressed'),'false');
+ await auto.click();
+ assert.equal(await auto.getAttribute('aria-pressed'),'true');
  await root.getByRole('button',{name:'Jobs · 0',exact:true}).click();
  assert(await root.getByRole('heading',{name:'Nothing underway',exact:true}).isVisible());
  await root.getByRole('button',{name:'Browse things to make',exact:true}).click();

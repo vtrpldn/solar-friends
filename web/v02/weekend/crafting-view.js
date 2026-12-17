@@ -47,5 +47,5 @@ export function craftEntries(s, section) {
 export function craftJobStatus(s, job) {
   if (job.phase === 'return') return {state: 'Delivering', reason: 'Finished work is on its way to storage.'};
   const site = s.projects.find(p => p.id === job.site);
-  return site ? buildingOperatingStatus(s, site) : {state: 'Workspace unavailable', reason: 'Move this job to a completed compatible workspace.'};
+  return site ? buildingOperatingStatus(s, site, job) : {state: 'Workspace unavailable', reason: 'Move this job to a completed compatible workspace.'};
 }

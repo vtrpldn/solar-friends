@@ -1,8 +1,9 @@
 import {EQUIPMENT_IDS} from './resource-groups.js';
 import {craftIcons} from './craft-art.js';
+import {villageCraftNeeds,REPAIR_AT} from './craft-needs.js';
 import { PARTS,MAX_BATCHES } from './craft-orders.js';
 import { CRAFT_SKILLS,nextCraftLevel, skillLevel, craftStage } from './crafting.js';
-import { canReleaseCraft,releaseCraft,PROCESSES,orderCraft,craftOrderStatus,MATERIALS, materialCount, queueProduction, moveCraftJob } from './simulation.js';
+import { canReleaseCraft,releaseCraft,PROJECTS,PROCESSES,orderCraft,craftOrderStatus,MATERIALS, materialCount, queueProduction, moveCraftJob } from './simulation.js';
 import { equipmentSummary, EQUIPMENT_LIFE } from './equipment.js';
 import { ITEMS } from './items.js';
 import { quantityText } from './material-measures.js';
@@ -49,6 +50,18 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding) {
     const tab = button(nav, label, `section-${id}`, () => {ui.section = id; ui.message = ''; redraw();});
     tab.setAttribute('aria-pressed', String(ui.section === id));
   }
+  const automatic=s.mode!=='sandbox' && s.autoCraft!==false;
+  const needs=automatic ? villageCraftNeeds(s,PROCESSES,PROJECTS,materialCount).needs : new Map();
+  if(s.mode!=='sandbox'){
+    const toggle=button(nav,'Auto craft & repair · '+(automatic?'On':'Off'),'automatic',()=>{
+      s.autoCraft=!automatic;
+      announce(s.autoCraft?'Residents will make needed tools and parts, and service equipment at '+(100*REPAIR_AT)+'% wear.':
+        'Automatic crafting paused. Existing jobs, your orders and building targets continue.');
+      refresh();redraw();
+    });
+    toggle.setAttribute('aria-pressed',String(automatic));
+    toggle.title='Residents use local stock to supply village work and repair idle tools. No automatic purchases.';
+  }
   const layout = add(root, 'div', '', 'craft-layout');
   const list = add(layout, 'div', '', 'craft-list');
   list.setAttribute('aria-label', `${ui.section === 'jobs' ? 'Crafting jobs' : ui.section === 'repair' ? 'Owned equipment' : 'Craftable items'}`);
@@ -87,6 +100,8 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding) {
         quantityText(key,n*batches-materialCount(s,key))+' '+MATERIALS[key].name.toLowerCase()).join(', ')+' short';
       row.classList.toggle('craft-ready',!missing && !short.length);
     }
+    if(job?.craftReason)status='Auto · '+status;
+    else if(needs.has(entry.recipeId) && !entry.order)status='Needed · '+status;
     add(text, 'small', status);
   }
   const detail = add(layout, 'section', '', 'craft-detail');
@@ -95,6 +110,18 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding) {
   if (!selected) {
     add(body, 'h3', ui.section === 'jobs' ? 'Nothing underway' : 'No equipment to repair');
     add(body, 'p', ui.section === 'jobs' ? 'Choose an item in Make or Repair to plan the next job.' : 'Owned repairable equipment will appear here. Find shared tools in Items & equipment.');
+    if(ui.section==='jobs' && automatic){
+      add(body,'h4','Resident planning');
+      add(body,'p','Residents check shared equipment and prepare parts from stores. Idle tools are serviced at '+(100*REPAIR_AT)+'% wear. Your orders go first.');
+      for(const [key,need] of needs){
+        const recipe=PROCESSES[key],site=chosenWorkspace(s,recipe);
+        const row=button(body,craftName(recipe)+' · '+(recipeStatus(s,key,site)||need.why),'need-'+key,()=>{
+          ui.section=recipe.equipmentRepair?'repair':ITEMS[craftItem(recipe)]?'make':'parts';
+          ui.selected[ui.section]=key;redraw();
+        });
+        row.className='craft-need';
+      }
+    }
     button(body, 'Browse things to make', 'browse-make', () => {ui.section = 'make'; redraw();});
   } else {
     const {recipe, recipeId, id, job} = selected, rule = recipe.craft;
@@ -105,6 +132,8 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding) {
     add(title, 'small', selected.order ? 'WAITING ORDER' : job ? recipe.equipmentRepair ? 'REPAIR JOB' : 'MAKING NOW' : recipe.equipmentRepair ? 'CARE FOR SHARED TOOLS' : 'MADE IN THE VILLAGE', 'craft-eyebrow');
     add(title, 'h3', craftName(recipe));
     add(title, 'p', recipe.equipmentRepair ? 'Restore one tool’s worth of condition.' : `Makes ${count*Object.values(recipe.output)[0]} · ${materialCount(s, craftItem(recipe))} in stores`);
+    const why=job?.craftReason || (!job && !selected.order && needs.get(recipeId)?.why);
+    if(why)add(body,'p',(job?'Resident job · ':'Village need · ')+why,'craft-why');
     const footer = add(detail, 'div', '', 'craft-action');
     if(selected.order){
       const order=selected.order, index=s.craftOrders.indexOf(order);
