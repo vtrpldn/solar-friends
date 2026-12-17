@@ -32,10 +32,14 @@ export function riverBankAt(column, row, margin = 0, seed = 0) {
     Math.abs(x - riverCenter(z, seed)) <= riverWidth(z, seed) + 1.9 + margin
   );
 }
+const accesses = new Map();
 export function riverAccess(seed = 0) {
   if (!seed) return { x: 22, z: 32 };
-  return {
-    x: Math.ceil(32 + (riverCenter(0, seed) + riverWidth(0, seed) + 3) / 2),
-    z: 32,
-  };
+  // Asked for every tick; the answer only moves with the land's parameters.
+  const land = landParameters(seed), known = accesses.get(seed);
+  if (known?.land === land) return { x: known.x, z: 32 };
+  const x = Math.ceil(32 + (riverCenter(0, seed) + riverWidth(0, seed) + 3) / 2);
+  if (accesses.size > 64) accesses.clear();
+  accesses.set(seed, {land, x});
+  return { x, z: 32 };
 }
