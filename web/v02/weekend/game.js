@@ -52,6 +52,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import { availableHomes, homeResidents, assignHome } from './simulation.js';
+import { dressMenuVillage, menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
@@ -211,7 +212,7 @@ const arrivalPreview =
   utilitiesPreview ||
   restPreview ||
   query.has("arrival-preview");
-let s = menuPreview ? createEcovillage(ECOVILLAGES[0]) : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
+let s = menuPreview ? createEcovillage(ECOVILLAGES.find(v => v.id === "livros")) : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
   ? createUtilitiesPreview(
       query.has("interactions"),
       Number(query.get("land-seed")) >>> 0,
@@ -309,8 +310,11 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-const renderPaintedView = createPaintedView(renderer);
-const camera = new THREE.OrthographicCamera(-26, 26, 20, -20, 0.1, 300);
+// The painted pass interprets depth as linear and requires the orthographic game camera.
+const renderPaintedView = menuPreview ? null : createPaintedView(renderer);
+const camera = menuPreview
+  ? new THREE.PerspectiveCamera(44, innerWidth / innerHeight, .25, 180)
+  : new THREE.OrthographicCamera(-26, 26, 20, -20, 0.1, 300);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = !dreamPreview;
 controls.minZoom = 0.18;
@@ -373,7 +377,10 @@ function updateSunlight(time, dt) {
   daylight.intensity = mix("ambient") * (1 - .12 * cloudCover);
   color(scene.fog.color, "fog");
   scene.fog.color.lerp(overcastFog, cloudCover * (.18 + .45 * solar.daylight));
-  scene.background.copy(scene.fog.color);
+  if (menuPreview) {
+    scene.fog.color.set("#9daea1");
+    scene.background.set("#ffe4bb");
+  } else scene.background.copy(scene.fog.color);
   atmosphere.bloom = mix("bloom") * (1 - .4 * cloudCover);
   atmosphere.paint = mix("paint");
   atmosphere.lamps = fixedLighting?.lamps ?? solar.lamps;
@@ -498,6 +505,10 @@ for(let i=0;i<100&&!natureLook;i++){
   const x=32+(undergrowthRandom()-.5)*120,z=32+(undergrowthRandom()-.5)*120;
   if(Math.hypot(x-s.stock.x,z-s.stock.z)<9 || coastAt(x,z,BEACH,s.landSeed) || riverBankAt(x,z,1,s.landSeed)||accessRoadAt(x,z,2))continue;
   scenery.add(prop(groundPlants[Math.floor(undergrowthRandom()*groundPlants.length)],x,z,undergrowthRandom()*Math.PI*2));
+}
+if (menuPreview) {
+  dressMenuVillage(scenery, prop, s.stock, undergrowthRandom);
+  scene.add(menuHills(world(s.stock.x, s.stock.z - 4), new THREE.Color("#9daea1")));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
 scenery.add(prop("garden-bench", s.stock.x - 2, s.stock.z + 1));
@@ -923,6 +934,7 @@ function syncBuildings() {
     if (natureLook && def.kind === 'wild-tree') {
       const look = treeLook(s, PROJECTS, p);
       applyTreeLook(entry.root, look, (x, z) => elevationAt(x, z, s.elevationSeed, s.terrainPads));
+      if (menuPreview && !p.felled) entry.root.scale.multiplyScalar(1.7);
       if (!p.felled && !entry.shaped) { shapeTree(entry.root, look); entry.shaped = true; }
       if (p.felled) {
         // A stump is scenery: it is not selectable and gives way to buildings.
@@ -1074,10 +1086,13 @@ if (savedView) {
 
 function resize() {
   const a = innerWidth / innerHeight;
-  camera.left = -23 * a;
-  camera.right = 23 * a;
-  camera.top = 23;
-  camera.bottom = -23;
+  if (menuPreview) camera.aspect = a;
+  else {
+    camera.left = -23 * a;
+    camera.right = 23 * a;
+    camera.top = 23;
+    camera.bottom = -23;
+  }
   camera.updateProjectionMatrix();
   if (menuPreview) renderer.setPixelRatio(Math.min(1, 1440 / innerWidth));
   renderer.setSize(innerWidth, innerHeight);
@@ -3074,7 +3089,7 @@ if (harborPreview && s.operations?.some(o=>o.recipe==='tide_net'||o.recipe==='li
 requestSceneRender();
 // A slow orbit around the commons. Keep the menu at most 30 fps and
 // discard time spent behind a dialog or in another tab.
-let orbitAngle = .58;
+let orbitAngle = .38;
 function frame(now) {
   if (menuPreview) {
     if (document.hidden || (window.frameElement?.hasAttribute("data-still") && !renderOwed)) {
@@ -3087,8 +3102,9 @@ function frame(now) {
       return;
     }
     orbitAngle += Math.min(100, now - previous) * .000036;
-    controls.target.copy(world(s.stock.x, s.stock.z - 3));
-    camera.position.set(46 * Math.sin(orbitAngle), 31, 46 * Math.cos(orbitAngle)).add(controls.target);
+    controls.target.copy(world(s.stock.x, s.stock.z - 4));
+    controls.target.y += 2;
+    camera.position.set(31 * Math.sin(orbitAngle), 11, 31 * Math.cos(orbitAngle)).add(controls.target);
   }
   if (skippingTime) { previous = now; requestAnimationFrame(frame); return; }
   // Camera and effects use a clamped step. The simulation is owed the whole interval.
@@ -3182,7 +3198,8 @@ function frame(now) {
   if (rendered) {
     updateUtilityLighting();
     plants?.frame(camera);
-    renderPaintedView(scene, camera, atmosphere);
+    if (menuPreview) renderer.render(scene, camera);
+    else renderPaintedView(scene, camera, atmosphere);
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");
     renderOwed = false;
@@ -3443,7 +3460,7 @@ function animateResidents(dt, visual, arrivalTime) {
 
 // Fog, clouds and the sun's shadow volume follow the camera.
 function updateSkyAndShadows(now, dt, visual) {
-  fitTerrainCamera(camera, controls.target, scene.fog);
+  if (!menuPreview) fitTerrainCamera(camera, controls.target, scene.fog);
   scene.fog.near -= 62;
   scene.fog.far = scene.fog.near + 155;
   if (livedLook) {
@@ -3463,10 +3480,11 @@ function updateSkyAndShadows(now, dt, visual) {
     scene.fog.near = camera.far;
     scene.fog.far = camera.far + 1;
   }
+  if (menuPreview) { scene.fog.near = 34; scene.fog.far = 108; }
   atmosphere.focusDistance = camera.position.distanceTo(controls.target);
   // Keep the shadow volume over the viewed land, not the world origin.
   // Moving light and target together preserves the time-of-day sun direction.
-  const shadowExtent = Math.max(16, Math.hypot(camera.right - camera.left, camera.top - camera.bottom) / (2 * camera.zoom) + 12);
+  const shadowExtent = menuPreview ? 42 : Math.max(16, Math.hypot(camera.right - camera.left, camera.top - camera.bottom) / (2 * camera.zoom) + 12);
   sun.position.sub(sun.target.position).normalize().multiplyScalar(400);
   sun.target.position.copy(controls.target);
   sun.position.add(sun.target.position);

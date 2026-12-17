@@ -183,17 +183,17 @@ body > nav a[aria-current] { background: var(--cream); color: var(--forest); }
 .gallery button:hover { background: var(--gold); }
 
 @media (max-height: 800px) {
-  .welcome:has(#continue-game:not([hidden])) .menu-actions {
+  body:not([data-study="live"]) .welcome:has(#continue-game:not([hidden])) .menu-actions {
     margin-top: 3vh;
     gap: 2px;
   }
   .menu-actions button { padding-block: 8px; }
   .welcome > a { margin-top: 2vh; }
-  .welcome:has(#continue-game:not([hidden])) .brand h1 { font-size: 11vh; }
+  body:not([data-study="live"]) .welcome:has(#continue-game:not([hidden])) .brand h1 { font-size: 11vh; }
 }
 
 [data-study="live"] {
-  background: #164636 url("./ecovillages/ipe.jpg") center / cover fixed;
+  background: #164636 url("./woodland.webp") center / cover fixed;
   color: var(--cream);
 }
 .panorama, [data-study="live"]::before {
@@ -220,18 +220,20 @@ body > nav a[aria-current] { background: var(--cream); color: var(--forest); }
 [data-study="live"] .brand {
   text-shadow: 0 5px #05372e, 0 6px 24px #001b18;
 }
-[data-study="live"] .brand h1 { font-size: min(10vw, 14vh); }
+[data-study="live"] .brand h1 { font-size: min(10vw, 12vh); }
 [data-study="live"] .brand small {
   text-shadow: 0 1px 4px #001c15, 0 0 12px #001c15;
   font-size: 13px;
 }
 [data-study="live"] .menu-actions {
   margin-inline: auto;
-  gap: 9px;
+  width: min(390px, 42vw);
+  margin-top: 4.5vh;
+  gap: clamp(14px, 2.1vh, 24px);
 }
 [data-study="live"] .menu-actions button {
   text-align: center;
-  padding: 1.45vh 18px;
+  padding: clamp(11px, 1.65vh, 19px) 22px;
   box-shadow: 0 3px #042d26;
   border: 1px solid #fff3;
   border-radius: 14px;
