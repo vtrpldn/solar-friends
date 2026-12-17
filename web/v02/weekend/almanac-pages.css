@@ -22,12 +22,8 @@
   scrollbar-color:#a5b995 transparent;
 }
 .almanac-cover {
-  overflow:hidden; margin:0 -12px 0 -16px; padding:17px 0 89px; position:relative; text-align:center; color:#fff2c7;
+  flex-shrink:0; padding:17px 0 5px; text-align:center; color:#fff2c7;
   font-size:20px; letter-spacing:.1px; font-weight:750; line-height:1.25;
-}
-.almanac-cover::after {
-  content:""; position:absolute; inset:41px 0 0;
-  background:url(./almanac-hills.svg) center bottom / 100% auto no-repeat;
 }
 .almanac-group { margin:14px 10px 4px; font-size:11px; text-transform:uppercase; color:#dfc58e; font-weight:650; letter-spacing:1.9px; }
 #management .management-tabs button {
@@ -123,15 +119,10 @@
   #management .management-tabs {padding-inline:12px; gap:2px;}
   #management .management-tabs button { min-height:36px; font-size:13px; padding:7px; gap:7px; }
   .almanac-group {margin:8px 8px 3px;}
-  .almanac-cover {margin-inline:-12px; padding:13px 0 71px; font-size:18px;}
-  .almanac-cover::after { inset:34px 0 0; }
+  .almanac-cover {padding-top:13px; font-size:18px;}
   #management .almanac-date {padding-top:9px;}
   #management .management-stats {padding:9px 0;}
   #management .management-stats > div {padding-inline:9px;}
-}
-@media (max-height:670px) {
-  .almanac-cover {padding-bottom:5px;}
-  .almanac-cover::after {display:none;}
 }
 html:is([data-scaled],[data-large-text]) body #management[open] {padding:0 14px 0 0; column-gap:14px;}
 html:is([data-scaled],[data-large-text]) #management .management-tabs {padding-right:12px;}
@@ -247,13 +238,11 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
 #management .craft-action .craft-plan {margin:0 0 5px; font-size:14px;}
 #management .craft-action:has(.craft-plan) .craft-readiness {margin:0 0 6px;}
 #management .craft-action:has(.craft-plan) {padding-block:10px;}
-#management .almanac-cover {flex-shrink:0;}
 #management #management-message {max-height:90px; overflow-y:auto;}
 
 /* Leave room for two-line chapter names at the largest reading settings. */
 @media (max-height:800px) {
   html:is([data-scaled],[data-large-text]) #management .almanac-cover { padding:12px 0 4px; }
-  html:is([data-scaled],[data-large-text]) #management .almanac-cover::after { display:none; }
   html:is([data-scaled],[data-large-text]) #management .management-tabs { gap:1px; padding-bottom:6px; }
   html:is([data-scaled],[data-large-text]) #management .management-tabs button {
     min-height:31px; padding-block:5px; line-height:1.15;
