@@ -52,6 +52,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import { availableHomes, homeResidents, assignHome } from './simulation.js';
+import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
 import { bridgeWidthScale, siteDimensions, projectDescription } from './site-space.js';
@@ -179,6 +180,8 @@ import {
 } from "./simulation.js";
 const $ = (id) => document.getElementById(id),
   SAVE = saveKey(query.get("mode"));
+const menuPreview = query.has("menu-preview");
+if (menuPreview) document.body.dataset.panorama = "";
 const scalePreview = query.has("scale-preview");
 const previewCollection = query.get("scale-preview");
 // &look=x,z centres a scale preview on a cell, e.g. ?scale-preview=farm&look=58,70.
@@ -189,7 +192,7 @@ const dreamPreview = previewCollection === "dream" || previewCollection === "liv
 const livedLook = !(dreamPreview && query.get("look") === "plain");
 // The preview drifts its clouds while paused; a paused village holds still.
 const livedPreview = dreamPreview && livedLook;
-let fixedLighting = livedPreview ? DREAM_LIGHTS.clear : dreamPreview ? DREAM_LIGHTS.opal : null;
+let fixedLighting = (menuPreview || livedPreview) ? DREAM_LIGHTS.clear : dreamPreview ? DREAM_LIGHTS.opal : null;
 let previewCycle = false;
 const wildlifePreview = query.has("wildlife-preview");
 const downtimePreview = query.has("downtime-preview");
@@ -201,13 +204,14 @@ const restPreview = query.has("rest-preview");
 // ?truck-preview loops a full supplier delivery in the unsaved utilities scene.
 const truckPreview = query.has("truck-preview");
 const arrivalPreview =
+  menuPreview ||
   scalePreview ||
   naturePreview ||
   wildlifePreview ||
   utilitiesPreview ||
   restPreview ||
   query.has("arrival-preview");
-let s = naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
+let s = menuPreview ? createEcovillage(ECOVILLAGES[0]) : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
   ? createUtilitiesPreview(
       query.has("interactions"),
       Number(query.get("land-seed")) >>> 0,
@@ -283,7 +287,7 @@ enableFastNavigation(s);
   const measure = () => document.documentElement.style.setProperty("--footer-height", `${dock.offsetHeight}px`);
   if (dock) { new ResizeObserver(measure).observe(dock); measure(); }
 }
-const savedView = restoredView(s.view);
+const savedView = menuPreview ? null : restoredView(s.view);
 let speed = savedView?.speed || 1,
   paused = lightingPreview || scalePreview || savedView?.paused || false,
   placing = null,
@@ -299,7 +303,7 @@ const renderer = new THREE.WebGLRenderer({
   canvas: $("world"),
   antialias: true,
 });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+if (!menuPreview) renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1075,10 +1079,11 @@ function resize() {
   camera.top = 23;
   camera.bottom = -23;
   camera.updateProjectionMatrix();
+  if (menuPreview) renderer.setPixelRatio(Math.min(1, 1440 / innerWidth));
   renderer.setSize(innerWidth, innerHeight);
   // Match shadow detail to the actual drawing buffer. A 4096 map is still used
   // on large/retina displays; ordinary desktop windows avoid four times the texels.
-  const shadowSize = THREE.MathUtils.clamp(THREE.MathUtils.ceilPowerOfTwo(
+  const shadowSize = menuPreview ? 1024 : THREE.MathUtils.clamp(THREE.MathUtils.ceilPowerOfTwo(
     Math.max(renderer.domElement.width, renderer.domElement.height)), 1024, 4096);
   sun.shadow.normalBias = .04 * 4096 / shadowSize;
   if (sun.shadow.mapSize.x !== shadowSize) {
@@ -2957,7 +2962,7 @@ $("purchase").onchange = () => {
 const lenses = installLenses({state:()=>s,camera,world,focus,inspect:id=>{setPanel(null);selected=id;renderUI();}});
 renderUI();
 // The land takes the keys from the first press; panels take focus when opened.
-$("world").focus({preventScroll: true});
+if (!menuPreview) $("world").focus({preventScroll: true});
 if (s.stage !== "arrival") message(s.log[0] || "Welcome back to your camp.");
 const recordPerformance = performanceReadout(renderer);
 const capybaras = createCapybaraVisitors(scene,s);
@@ -3000,6 +3005,7 @@ renderer.domElement.addEventListener('webglcontextrestored', requestSceneRender)
 addEventListener('pageshow', requestSceneRender);
 let hiddenSince = document.hidden && !paused && s.stage === 'playing' ? Date.now() : null;
 document.addEventListener('visibilitychange', () => {
+  if (menuPreview) { previous = performance.now(); return; }
   if (document.hidden) {
     if (!paused && !skippingTime && s.stage === 'playing') hiddenSince ??= Date.now();
   } else {
@@ -3066,7 +3072,24 @@ if (harborPreview && s.operations?.some(o=>o.recipe==='tide_net'||o.recipe==='li
   $('village-actions').prepend(replay);
 }
 requestSceneRender();
+// A slow orbit around the commons. Keep the menu at most 30 fps and
+// discard time spent behind a dialog or in another tab.
+let orbitAngle = .58;
 function frame(now) {
+  if (menuPreview) {
+    if (document.hidden || (window.frameElement?.hasAttribute("data-still") && !renderOwed)) {
+      previous = now;
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (now - previous < 32) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    orbitAngle += Math.min(100, now - previous) * .000036;
+    controls.target.copy(world(s.stock.x, s.stock.z - 3));
+    camera.position.set(46 * Math.sin(orbitAngle), 31, 46 * Math.cos(orbitAngle)).add(controls.target);
+  }
   if (skippingTime) { previous = now; requestAnimationFrame(frame); return; }
   // Camera and effects use a clamped step. The simulation is owed the whole interval.
   const wall = Math.max(0, (now - previous) / 1000);
@@ -3140,7 +3163,7 @@ function frame(now) {
   if(ocean)ocean.update(riverTime,tideAt(visual.time).level);
   rain.update(s.rain, dt, camera.zoom);
   updateSunlight(visual.time, dt);
-  if (now - lastUI > 450) {
+  if (!menuPreview && now - lastUI > 450) {
     if (s.log[0] !== latestMessage) {
       latestMessage = s.log[0];
       if (!placing) message(latestMessage);
@@ -3160,6 +3183,8 @@ function frame(now) {
     updateUtilityLighting();
     plants?.frame(camera);
     renderPaintedView(scene, camera, atmosphere);
+    if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
+      window.frameElement.setAttribute("data-ready", "");
     renderOwed = false;
   }
   lastVisualTime = visual.time;

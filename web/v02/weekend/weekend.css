@@ -1888,3 +1888,6 @@ footer:has(.view-menu[open]) { z-index: 6; }
 .local-stores button { text-align: left; font-size: 13px; padding: 7px 10px; }
 #local-shelves meter { display: block; width: 100%; height: 14px; }
 #local-shelves p { max-height: 110px; overflow: auto; }
+
+/* The title screen embeds just the rendered world. */
+body[data-panorama] > :not(#world) { display: none !important; }

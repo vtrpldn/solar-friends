@@ -1,6 +1,6 @@
 // Reuse the real menu controls so all studies share save and setup behavior.
 export function showStudy(name, villages, chooseStart) {
-  const studies = ["sunset", "river", "villages"];
+  const studies = ["sunset", "river", "villages", "live"];
   if (!studies.includes(name)) return;
 
   const sheet = document.createElement("link");
@@ -29,6 +29,11 @@ export function showStudy(name, villages, chooseStart) {
   }
   document.body.append(nav);
 
+  if (name === "live") {
+    document.querySelector(".brand br").replaceWith(" ");
+    installPanorama();
+    return;
+  }
   if (name === "river") {
     document.querySelector(".brand br").replaceWith(" ");
     actions.before(document.querySelector(".art"));
@@ -61,4 +66,30 @@ export function showStudy(name, villages, chooseStart) {
   };
   show(0);
   nav.before(gallery);
+}
+
+function installPanorama() {
+  const scene = document.createElement("iframe");
+  scene.className = "panorama";
+  scene.tabIndex = -1;
+  scene.inert = true;
+  scene.setAttribute("aria-hidden", "true");
+  const toggle = document.createElement("button");
+  toggle.className = "motion";
+  let still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function update() {
+    toggle.textContent = still ? "▶  Play scene" : "Ⅱ  Pause scene";
+    scene.toggleAttribute("data-still", still || !!document.querySelector("dialog[open]"));
+    if (!still && !scene.hasAttribute("src")) scene.src = "./?menu-preview";
+  }
+  toggle.onclick = () => {
+    still = !still;
+    update();
+  };
+  document.body.prepend(scene);
+  document.body.append(toggle);
+  new MutationObserver(update).observe(document.body, {
+    attributes: true, subtree: true, attributeFilter: ["open"],
+  });
+  update();
 }

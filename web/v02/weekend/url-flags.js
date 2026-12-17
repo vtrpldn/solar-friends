@@ -4,6 +4,7 @@
 export const query = new URLSearchParams(globalThis.location?.search || '');
 
 export const PREVIEWS = [
+  'menu-preview',      // unsaved ecovillage behind the live menu
   'arrival-preview',   // first arrival on a fixed plot
   'wildlife-preview',  // animals around the fixed plot
   'utilities-preview', // water, power and waste in a built camp (&interactions, &lighting-hour=H, &lighting-rain)
@@ -15,4 +16,4 @@ export const PREVIEWS = [
   'nature-preview',    // groves, deposits and natural land (=deposits|grove|flora|coast, &biome, &land-seed=N, &ocean-reach=8..40, &harbor[=line], &look=x,z, &nature=plain)
 ];
 // Other flags: mode=story|sandbox, performance, load-error (menu), land-seed, look.
-// Menu studies on menu.html: menu=sunset|river|villages.
+// Menu studies on menu.html: menu=sunset|river|villages|live.
