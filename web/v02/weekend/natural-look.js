@@ -303,7 +303,9 @@ function treeIndex(s, defs) {
   const count = s.projects.length;
   let index = groves.get(s);
   if (!index || index.count !== count) {
-    index = {count, trees: s.projects.filter(p => isTree(p, defs)), looks: new Map()};
+    // A new building or road leaves every grove, and so every tree's look, as it was.
+    const trees = s.projects.filter(p => isTree(p, defs)), stand = s.landSeed + trees.map(p => `|${p.id},${p.x},${p.z}`).join('');
+    index = {count, trees, stand, looks: index?.stand === stand ? index.looks : new Map()};
     groves.set(s, index);
   }
   return index;

@@ -428,8 +428,11 @@ scene.add(horizon.mesh);
 const rain = createRain(ground);
 scene.add(rain.mesh);
 const finishStatic = model => compactModel(paintVillageModel(model));
+// What stands still is drawn from shared meshes; each model stays for clicks and measuring.
+const staticBatches = createStaticBatches(scene, foliageWind);
 let accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
 scene.add(accessRoad);
+staticBatches.place(accessRoad);
 const river = createRiver(s.landSeed);
 let riverTime=0;
 scene.add(finishStatic(river.root), paintVillageModel(river.current));
@@ -544,14 +547,15 @@ if (menuPreview) {
   scene.add(menuHills(world(s.stock.x, s.stock.z + 1), new THREE.Color("#9daea1")));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
+staticBatches.place(entrance);
 scenery.add(prop("garden-bench", s.stock.x - 2, s.stock.z + 1));
 let sceneryMesh = compactModel(scenery);
 scene.add(sceneryMesh);
 scene.remove(scenery);
-// Organic look: growth and loose stone gathered around groves and outcrops.
-// Pieces a building or road now covers are left out when the batch is rebuilt.
+// Organic look: growth and loose stone gathered around groves and outcrops,
+// drawn from the shared meshes. A piece a building or road now covers is hidden.
 const natureItems = [];
-let natureMesh = null, natureSignature = null, plants, pathCheckAt = 0;
+let natureSignature = null, plants, pathCheckAt = 0;
 if (natureLook) {
   plants=createPlantLayer(plantColonies(s,PROJECTS,settingsFor(s.landSeed).biome),foliageWind);
   scene.add(plants.root);
@@ -565,7 +569,9 @@ if (natureLook) {
       model.rotation.y = item.rotation;
     }
     model.scale.multiplyScalar(item.scale);
-    scene.remove(model);
+    // The scene can do without a model that the shared meshes draw whole.
+    if (staticBatches.takesAll(model)) scene.remove(model);
+    else scene.add(model);
     natureItems.push({...item, model});
   }
 }
@@ -583,15 +589,11 @@ function syncNatureScatter(moved) {
   const clear=plantingSpace(s,PROJECTS,footprint,camp);
   plants.update(s,world,clear);
   pathCheckAt=s.time+120;
-  if (natureMesh) { scene.remove(natureMesh); natureMesh.traverse(o => o.geometry?.dispose()); }
-  const staging = new THREE.Group();
-  for (const item of natureItems) {
-    if (!clear(item.x,item.z)) continue;
-    item.model.position.copy(world(item.x, item.z));
-    staging.add(item.model);
+  for (const {model, x, z} of natureItems) {
+    model.visible = clear(x, z);
+    model.position.copy(world(x, z));
+    staticBatches.place(model);
   }
-  natureMesh = compactModel(staging);
-  scene.add(natureMesh);
 }
 // A simple arrival car and camping tents use the same flat materials and metre scale.
 function box(g, w, h, d, color, x, y, z) {
@@ -787,8 +789,6 @@ function updateUtilityLighting() {
   }
 }
 const buildings = new Map();
-// What stands still is drawn from shared meshes; each entry's root stays for clicks and measuring.
-const staticBatches = createStaticBatches(scene, foliageWind);
 function discardBuilding(id, {root}) {
   staticBatches.discard(root);
   root.removeFromParent();
@@ -812,10 +812,12 @@ function syncTerrain() {
   terrainLayer = s.terrainPads;
   terrainPadCount = s.terrainPads.length;
   updateTerrain(ground, s.elevationSeed, s.terrainPads);
+  staticBatches.discard(accessRoad);
   scene.remove(accessRoad);
   disposeModel(accessRoad);
   accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
   scene.add(accessRoad);
+  staticBatches.place(accessRoad);
   for (const p of s.projects.filter((p) => p.key === "road")) {
     const entry = buildings.get(p.id);
     if (entry) discardBuilding(p.id, entry);
@@ -3838,6 +3840,7 @@ function animateBuildings(dt,visual) {
     if (entry.marine) entry.marine(s,riverTime,elapsed,visual);
   }
   entrance.position.copy(world(s.stock.x, s.stock.z));
+  staticBatches.place(entrance);
 }
 
 // Cars at the camp or on the road, and the supplier truck.

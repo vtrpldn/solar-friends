@@ -1,4 +1,4 @@
-// Trees, buildings and roads are drawn from shared meshes (static-batches.js). Every copied piece
+// Trees, buildings, roads and wild plants are drawn from shared meshes (static-batches.js). Every copied piece
 // must land exactly where its own model stands, with its own colour, and follow the model when it
 // moves, hides or goes away. Pieces that change or move by themselves must stay out.
 import assert from 'node:assert/strict';
@@ -9,8 +9,11 @@ import {paintVillageModel} from '../web/v02/weekend/painted-village.js';
 import {villageRoad} from '../web/v02/weekend/village-road.js';
 import {prepareHouseLighting,updateHouseLighting} from '../web/v02/weekend/house-lighting.js';
 import {TREE_SPECIES} from '../web/v02/weekend/natural-resources.js';
+import {natureScatter} from '../web/v02/weekend/natural-look.js';
+import {OPTIONS} from '../web/v02/weekend/world-settings.js';
 import {PROJECTS} from '../web/v02/weekend/simulation.js';
-import {createAsset,compactModel} from '../web/v02/library/catalog.js';
+import {ASSETS,createAsset,compactModel} from '../web/v02/library/catalog.js';
+import {village} from './fixtures.mjs';
 
 const scene=new THREE.Scene(),wind=createFoliageWind(),batches=createStaticBatches(scene,wind);
 const {fromHalfFloat}=THREE.DataUtils;
@@ -114,6 +117,39 @@ for(const root of [house,tree,road]){
   root.position.x+=1;batches.place(root);batches.sync();assert.equal(drawn(),total(),'a model moved while hidden stays hidden');
   root.visible=true;batches.sync();assert(matches(root,'a model shown again')>0);assert.equal(drawn(),total());
 }
+// Wild plants, saplings, deadwood and loose stone never join the scene, so the shared meshes must
+// take every piece of them. One under a new building starts out hidden and shows when it is gone.
+const {s:land}=village(),known=new Set(ASSETS.map(a=>a.id)),wild=new Map();
+for(const species of Object.keys(TREE_SPECIES))for(const age of [0,1])if(known.has(`${species}-young-${age}`))wild.set(`${species}-young-${age}`,null);
+for(const biome of OPTIONS.biome)for(const item of natureScatter(land,PROJECTS,biome,id=>known.has(id))){
+  const name=item.asset||`deadwood or stone ${wild.size}`;
+  if(!wild.has(name)||!wild.get(name))wild.set(name,item);
+}
+assert(wild.size>20,'plants of every biome');
+let hidden=0;
+for(const [name,item] of wild){
+  const root=item?.build?compactModel(paintVillageModel(item.build())):build(item?.asset||name,0,0);
+  root.position.set((wild.size*53+hidden*29)%200-100,.4,(hidden*67)%200-100);root.rotation.y=item?.rotation||0;root.scale.setScalar(item?.scale||1);
+  assert(batches.takesAll(root),name+' is drawn whole from the shared meshes');
+  assert(pieces(root).length>0);
+  root.visible=hidden++%3>0;
+  roots.set(name,root);batches.place(root);
+}
+batches.sync();assert.equal(drawn(),total(),'a plant that starts out covered is not drawn');
+for(const name of wild.keys()){
+  const root=roots.get(name);
+  if(root.visible)assert.equal(matches(root,name),pieces(root).reduce((n,m)=>n+m.geometry.attributes.position.count,0),name+' is copied whole');
+  else assert.equal(matches(root,name),0);
+  root.visible=!root.visible;
+}
+batches.sync();assert.equal(drawn(),total(),'plants come back when the ground is clear again');
+for(const name of wild.keys())if(roots.get(name).visible)assert(matches(roots.get(name),name)>0);
+// A model with a piece the shared meshes cannot take has to stay in the scene.
+const mixed=build('home-lane',0,0);mixed.children[0].material=mixed.children[0].material.clone();mixed.children[0].material.polygonOffset=true;
+assert(!batches.takesAll(mixed));
+const nested=build('home-lane',0,0);nested.children[0].add(new THREE.Mesh(new THREE.BoxGeometry(),nested.children[0].material));
+assert(!batches.takesAll(nested),'a piece inside another piece draws itself');
+assert(batches.takesAll(roots.get('earth road 2')));
 // Evening: only the windows of the house that lights up change, and they go out again.
 const lighting=prepareHouseLighting(house),colours=()=>[...batches.sheets.values()].map(({mesh:{geometry:{attributes:{color,glow}}}})=>[[...color.array],[...glow?.array||[]]]);
 assert(lighting.panes.length>1);

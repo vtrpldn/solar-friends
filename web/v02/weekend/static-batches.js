@@ -11,6 +11,8 @@
 // clear glass, animals, wheels, fires, instanced crops, and whatever joins a model later.
 //
 //   place(root)    after a model is built, moved, turned or resized. Cheap when nothing changed.
+//   takesAll(root) before a model is first placed: whether no piece of it will have to draw itself,
+//                  so that it can stay out of the scene.
 //   relight(root)  after its windows and lamps changed colour.
 //   discard(root)  before a model is thrown away.
 //   sync()         once per drawn frame. Also notices models shown or hidden through `visible`.
@@ -236,6 +238,11 @@ export function createStaticBatches(scene, foliageWind) {
     mesh.visible = slots.size > 0;
   }
 
+  function takesAll(root) {
+    let pieces = 0;
+    root.traverse(o => { if (o.isMesh) pieces++; });
+    return (root.isMesh ? [root] : root.children).filter(finishOf).length === pieces;
+  }
   function place(root, holder = root) {
     root.updateMatrix();
     let entry = placed.get(root);
@@ -306,5 +313,5 @@ export function createStaticBatches(scene, foliageWind) {
     }
     for (const sheet of touched) measure(sheet);
   }
-  return {place, relight, discard, sync, sheets};
+  return {place, takesAll, relight, discard, sync, sheets};
 }
