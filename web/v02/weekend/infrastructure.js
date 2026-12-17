@@ -9,7 +9,7 @@ import {DAY,solarFactor,rainfallRate} from './weather.js';
 import {projectMaterials} from './project-materials.js';
 import {landIndex, nodeIndex, wildShortcuts, WILD_KIND} from './wild-land.js';
 export {CALCADAO,nodeIndex};
-import {serviceFactor} from "./asset-upkeep.js";
+import {INTERVALS,serviceFactor} from "./asset-upkeep.js";
 import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
 import {COLD_STORAGE} from './cold-storage.js';
 import {spendableMoney} from './procurement-budget.js';
@@ -322,12 +322,22 @@ export function retireUntreatedWater(s) {
   sys.waterVersion = 2;
 }
 const syncedLands = new WeakMap(), syncedNodes = new WeakMap();
-const hasNode = (def, p) => p.key !== 'road';
+// Tanks, wear and batteries are put right on every sync. A bench or a lamp has none of them: its
+// node is written whole when the site is finished, and then only differs from it if it is moved.
+const nodeVaries = (def, p) => {
+  const kind = def.kind || p.key;
+  return !!(CAPACITY[kind] || INTERVALS[kind]) || kind === 'supply-6' || (p.billOfMaterials || def.materials)?.batteries > 0;
+};
+const nodeSettles = (def, p) => p.key !== 'road' && !nodeVaries(def, p);
 export function syncInfrastructure(s, defs) {
   const sys = ensureInfrastructure(s);
   // Wild trees are synced once; after that only a change to the project list brings them back.
   const land = landIndex(s, defs), settled = syncedLands.get(sys.nodes) === land;
-  for (const p of settled ? pickSites(land, defs, hasNode) : s.projects) syncProjectNode(sys, p, defs);
+  for (const p of settled ? pickSites(land, defs, nodeVaries) : s.projects) syncProjectNode(sys, p, defs);
+  if (settled) for (const p of pickSites(land, defs, nodeSettles)) {
+    const node = sys.nodes[p.id];
+    if (!node || node.x !== p.x || node.z !== p.z || p.condition !== undefined) syncProjectNode(sys, p, defs);
+  }
   if (!settled) syncedLands.set(sys.nodes, land);
   // Old saves may contain a passive structure disabled by the former blanket
   // switch. Restore its availability now that it no longer has such a control.

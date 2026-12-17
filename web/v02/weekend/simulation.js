@@ -30,7 +30,7 @@ import {quantityText} from './material-measures.js';
 import {supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
 import {roomFor,hasRoom,storeDestinations,receivingStock,stockJob,transferable,validStores} from './stores.js';
-import {sitesWhere} from './wild-land.js';
+import {sitesWhere,anyUnfinished} from './wild-land.js';
 import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from './car-unloading.js';
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
@@ -3957,7 +3957,7 @@ function residentsStep(s, ctx) {
   };
   // Residents can finish orders during this pass. Skip absent categories and recheck live orders before assigning them.
   const removalsPending = ctx.sites.some(p => p.removal);
-  const constructionPending = removalsPending || ctx.sites.some(p => p.work < PROJECTS[p.key].work);
+  const constructionPending = removalsPending || anyUnfinished(ctx.sites, PROJECTS);
   const operationsPending = s.operations?.some(o => !o.done);
   const animalCarePending = s.upkeep?.jobs.some(job => job.care && !job.done);
   const farmJobsPending = operationsPending && s.operations.some(op => !op.done && !op.waitingSeeds && op.phase !== 'growing' && isFarmWork(s,op));

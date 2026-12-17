@@ -68,6 +68,17 @@ export function pickSites(land, defs, test) {
 }
 export const sitesWhere = (s, defs, test) => pickSites(landIndex(s, defs), defs, test);
 
+// Whether any of the tended projects is still being built. Nearly all are finished, and looking
+// each one up in the catalog took longer than the rest, so the work they need is kept alongside.
+const workNeeded = new WeakMap();
+export function anyUnfinished(tended, defs) {
+  if (!shortcuts) return tended.some(p => p.work < defs[p.key].work);
+  let needed = workNeeded.get(tended);
+  if (!needed) workNeeded.set(tended, needed = tended.map(p => defs[p.key].work));
+  for (let i = 0; i < needed.length; i++) if (tended[i].work < needed[i]) return true;
+  return false;
+}
+
 // A settled wild tree's node says nothing its project does not, and a new plot has hundreds of
 // them: most of a save's size. Saves leave them out and restore puts them back.
 const RESTING = {charge: 0, battery: 0, enabled: true, power: 1, serviceFactor: 1, solarKw: 0, generation: 0, demand: 0, connected: false};
