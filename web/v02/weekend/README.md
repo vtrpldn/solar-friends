@@ -1,6 +1,6 @@
 # Solar Friends v2 gameplay
 
-Updated 2026-12-16. Public and local route: `/v2/`. The source folder remains `web/v02/weekend/`.
+Updated 2026-12-17. Public and local route: `/v2/`. The source folder remains `web/v02/weekend/`.
 
 ## Why
 
@@ -14,11 +14,15 @@ Fresh land opens setup for Mata Atlântica, Cerrado or Caatinga, landscape, wate
 
 WASD/arrows or left-drag pan; Shift pans faster. Q/E or right-drag rotate the camera. Scroll or +/− zoom; Home centers camp. Placement supports a model wireframe and rotation. Buildings and tents can level their footprint; basic terrain tools do not currently charge money or labor.
 
-The dock keeps Build, Projects, Residents and Terrain one click away. **Almanac** lists eight village screens and lets you pin one to the dock. The resource counters open their screens directly. Press / to focus the current search, or to search all buildings from the map. Enter and Down move from search into the results. A filled needs bar means the resident’s need is met.
+The dock keeps Build, Projects, Residents and Terrain one click away. **Almanac** lists ten village screens and lets you pin one to the dock. The resource counters open their screens directly. Press / to focus the current search, or to search all buildings from the map. Enter and Down move from search into the results. A filled needs bar means the resident’s need is met.
 
-The shortcut badges show B Build, J Projects, N Residents, T Terrain, M Finances, O Neighbours, K Items & equipment, C Crafting, Y Food, I Resources, U Water, P Power, L Lenses, V View & options, X Advance days. `?` lists them all in the game. Enter selects or places at the center reticle, R rotates, Esc steps back one layer. `keyboard-shortcuts.js` is the only place a key is defined: handlers, badges and the in-game list read that table, and `scripts/verify-v02-keyboard-shortcuts.mjs` plus `scripts/verify-v02-keyboard-browser.mjs` fail on duplicate bindings or drift. Mnemonic letters follow the printed key on any layout; W A S D, Q/E, `,`/`.` and the number row follow physical position.
+**Overview (H)** lists urgent needs and links to the relevant controls. The hourly trends use up to one game hour of observations and appear after five game minutes. Water shows groundwater and river trends. Usable charge excludes switched-off batteries, including in Sandbox.
 
-Normal play supports speeds through 16×. Opening management/planning screens pauses time. View & options contains camera controls, art style, sound, saves and main-menu navigation. Handmade miniature is the default. It keeps a broad area around the camera target sharp and gently softens distant and close objects. Cordel woodcut, Gouache countryside, Azulejo mural, Layered paper and 16-bit postcard are also available. Changing styles redraws the scene even when paused. The browser remembers the style across villages. Layouts adapt to smaller/shorter windows; desktop is the tested platform. `responsive.css` is loaded after the existing game/menu styles.
+**Buildings (Z)** opens the directory. Search by building, resident or stored supply, filter by status or category, then select two or three buildings to compare. Use **Find on map** to inspect a site. Esc returns to the same list or comparison. The Projects list also remembers your place.
+
+The shortcut badges show B Build, J Projects, N Residents, T Terrain, H Overview, Z Buildings, M Finances, O Neighbours, K Items & equipment, C Crafting, Y Food, I Resources, U Water, P Power, L Lenses, V View & options, X Advance days. `?` lists them all in the game. Enter selects or places at the center reticle, R rotates, Esc steps back one layer. `keyboard-shortcuts.js` is the only place a key is defined: handlers, badges and the in-game list read that table, and `scripts/verify-v02-keyboard-shortcuts.mjs` plus `scripts/verify-v02-keyboard-browser.mjs` fail on duplicate bindings or drift. Mnemonic letters follow the printed key on any layout; W A S D, Q/E, `,`/`.` and the number row follow physical position.
+
+Normal play supports speeds through 16×. Opening management/planning screens pauses time. View & options contains camera controls, art style, sound, saves, accessibility and main-menu navigation. Accessibility settings apply across villages in this browser. Choose interface scale (90–120%), large text, high contrast or reduced motion on the title screen or in play. Reduced motion limits ambient effects while the simulation continues. Handmade miniature is the default. It keeps a broad area around the camera target sharp and gently softens distant and close objects. Cordel woodcut, Gouache countryside, Azulejo mural, Layered paper and 16-bit postcard are also available. Changing styles redraws the scene even when paused. The browser remembers the style across villages. Layouts adapt to smaller/shorter windows; desktop is the tested platform. `responsive.css` is loaded after the existing game/menu styles.
 
 ## Atlantic shore
 
@@ -88,7 +92,7 @@ The current [calibration register](../../../docs/economy-calibration.md) separat
 
 ## Saves and modes
 
-Story and sandbox retain separate mode state. **View & options → Save & load** shows both current autosaves and the list of named villages. When a load would replace an unnamed village, choose whether to keep a copy, replace the village or cancel. A damaged autosave can still be exported. Previous snapshots support recovery. Invalid restoration must not silently replace a saved village with a fresh one. Browser-local saves are not cloud saves; export important villages.
+Story and sandbox retain separate mode state. **View & options → Save & load** shows both current autosaves and the list of named villages. When a load would replace an unnamed village, choose whether to keep a copy, replace the village or cancel. A damaged autosave can still be exported. Previous snapshots support recovery. Invalid restoration must not silently replace a saved village with a fresh one. Saves remain in this browser. Export important villages. **Import village** previews a Solar Friends JSON export up to 10 MB and adds it as a separate named copy. Choose **Load** to play it. If another tab changes the current save, this tab stops autosaving over it and lets you keep a separate copy.
 
 Sandbox replenishes supplies and offers optional instant buildings while resident needs and infrastructure still simulate. The lab uses a separate storage key and worker, supports targets through 1024×, and reports achieved speed. CPU limits mean the requested multiplier is not guaranteed. Lab reports and scripted replays must be distinguished from regular browser play.
 
