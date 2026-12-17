@@ -62,7 +62,7 @@ export function ensureNaturalLand(s,defs){
    const z=Math.floor(CELL_MIN+5+random()*(CELL_MAX-CELL_MIN-10));
    const wx=(x-32)*2,wz=(z-32)*2;
    const bank=Math.max(0,Math.abs(wx-riverCenter(wz,s.landSeed))-riverWidth(wz,s.landSeed));
-   return {x,z,relief:elevationAt(wx,wz,s.landSeed)/hillHeight,moisture:Math.exp(-bank/22),jitter:random()};
+   return {x,z,relief:elevationAt(wx,wz,s.landSeed)/Math.max(.01,hillHeight),moisture:Math.exp(-bank/22),jitter:random()};
  });
  if(!s.naturalLandVersion)for(const key of ['supply-2','supply-3']){
    const sites=candidates.map(p=>({...p,score:(key==='supply-3'?p.relief:1-p.relief+p.moisture*.5)
@@ -73,8 +73,8 @@ export function ensureNaturalLand(s,defs){
    for(const p of sites)if(Math.hypot(p.x-s.stock.x,p.z-s.stock.z)<28&&add(key,p.x,p.z)){placed++;break;}
    for(const p of sites){if(placed>=4)break;if(add(key,p.x,p.z))placed++;}
  }
- const biomeDensity={'mata-atlantica':1.35,cerrado:1,caatinga:.7}[settings.biome];
- const target=Math.round(440*richnessFactor(settings.resources)*biomeDensity);
+ const biomeDensity={amazonia:1.75,pantanal:.58,pampa:.26,'mata-atlantica':1.35,cerrado:1,caatinga:.7}[settings.biome];
+ const target=Math.round(440*richnessFactor(settings.resources)*biomeDensity*((settings.forest??50)/50));
  // Trees grow as groves: long clumps of close-standing trees on the ground the
  // land favours, open meadow between them and a few loners beyond their edges.
  if(!s.naturalLandVersion){
@@ -88,7 +88,7 @@ export function ensureNaturalLand(s,defs){
    for(let i=0;i<30;i++){
     const p=candidates[Math.floor(random()*candidates.length)];
     if(groves.some(g=>Math.hypot(g.x-p.x,g.z-p.z)<(g.spread+spread)*1.8+2))continue;
-    const score=terrainNoise(p.x/15,p.z/15,s.landSeed^0x49ab)*.75+terrainNoise(p.x/6,p.z/6,s.landSeed^0x726c)*.25+p.moisture*.12+random()*.25;
+    const score=terrainNoise(p.x/15,p.z/15,s.landSeed^0x49ab)*.75+terrainNoise(p.x/6,p.z/6,s.landSeed^0x726c)*.25+p.moisture*({pantanal:1.1,pampa:.85}[settings.biome]??.12)+random()*.25;
     if(!best||score>best.score)best={x:p.x,z:p.z,score};
    }
    if(!best)continue;

@@ -36,7 +36,7 @@ export function seasonAt(time){
 export function growthRate(s,recipe){
  if(!BIOLOGY[recipe]?.seasonal)return 1;
  const season=seasonAt(s.time),biome=s.worldSettings?.biome||'mata-atlantica';
- const factors=biome==='caatinga'?{Summer:1,Autumn:.8,Winter:.3,Spring:.45}:biome==='cerrado'?{Summer:1,Autumn:.8,Winter:.45,Spring:.8}:{Summer:1,Autumn:.9,Winter:.7,Spring:1};
+ const factors=biome==='amazonia'?{Summer:1,Autumn:1,Winter:.87,Spring:.9}:biome==='pantanal'?{Summer:.9,Autumn:1,Winter:.58,Spring:.82}:biome==='pampa'?{Summer:1,Autumn:.78,Winter:.42,Spring:.93}:biome==='caatinga'?{Summer:1,Autumn:.8,Winter:.3,Spring:.45}:biome==='cerrado'?{Summer:1,Autumn:.8,Winter:.45,Spring:.8}:{Summer:1,Autumn:.9,Winter:.7,Spring:1};
  return factors[season];
 }
 // An orchard is planted with the fruit tree that belongs to its land. Pequi and

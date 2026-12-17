@@ -95,4 +95,4 @@ delete legacy.worldSettings.oceanReach;
 check(legacy,'inland');
 legacy.worldSettings.coast='invalid';
 assert.equal(restoreWithReason(save(legacy)).reason,'world settings');
-console.log('PASS',maps,'coastal, inland and legacy maps, both modes, three biomes, presets and reloads');
+console.log('PASS',maps,'coastal, inland and legacy maps, both modes, six biomes, presets and reloads');

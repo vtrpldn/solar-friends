@@ -30,8 +30,8 @@ for(const [biome,land] of Object.entries(BIOMES)){
   const kinds=new Set(items.map(p=>p.kind));
   assert(kinds.has('cattail') && kinds.has('lilies'));
   assert.equal(kinds.has('prickly'),biome==='caatinga');
-  assert.equal(kinds.has('heliconia'),biome==='mata-atlantica');
-  assert.equal(kinds.has('everlasting'),biome!=='mata-atlantica');
+  assert.equal(kinds.has('heliconia'),['mata-atlantica','amazonia'].includes(biome));
+  assert.equal(kinds.has('everlasting'),['cerrado','caatinga','pampa'].includes(biome));
   for(const p of items){
     assert(!accessRoadAt(p.x,p.z,1.4));
     const z=(p.z-32)*2, gap=Math.abs((p.x-32)*2-riverCenter(z,s.landSeed))-riverWidth(z,s.landSeed);

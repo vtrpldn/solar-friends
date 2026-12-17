@@ -401,6 +401,9 @@ export const stumpModel = (s, p, species) => createStump(species, cellSeed(s.lan
 
 const GROUND_PLANTS = {
   'mata-atlantica': ['forest-fern-patch-1', 'forest-fern-patch-2', 'bromeliad-patch-1', 'bromeliad-patch-2'],
+  amazonia: ['fern','bromeliad','campo'],
+  pantanal: ['campo','bunchgrass-patch-1','bunchgrass'],
+  pampa: ['bunchgrass','bunchgrass-patch-2','campo'],
   cerrado: ['bunchgrass', 'bunchgrass-patch-1', 'bunchgrass-patch-2', 'campo'],
   caatinga: ['macambira', 'macambira-patch-1', 'bunchgrass-patch-2', 'mandacaru'],
 };

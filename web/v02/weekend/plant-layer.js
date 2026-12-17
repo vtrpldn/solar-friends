@@ -14,6 +14,9 @@ import {trodden} from './footfall.js';
 import {applyMatteFinish} from './painted-village.js';
 
 const habitats = {
+  amazonia:{shade:['fern','heliconia'],open:['spires','heliconia','fern'],bank:['fern','heliconia']},
+  pantanal:{shade:['fern','plume'],open:['plume','spires'],bank:['plume','fern','plume']},
+  pampa:{shade:['plume','daisies'],open:['plume','plume','daisies','everlasting'],bank:['plume','spires']},
   'mata-atlantica': {
     shade: ['fern','fern','heliconia'], open: ['daisies','spires','plume'], bank: ['heliconia','fern'],
   },

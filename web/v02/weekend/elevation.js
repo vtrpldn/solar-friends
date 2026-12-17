@@ -1,5 +1,5 @@
 import {isCoastal,shoreZ,BEACH} from './coast-layout.js';
-import {naturalRelief} from './terrain-noise.js';
+import {reliefAt} from './landforms.js';
 import { MAP_CELLS, MAP_HALF } from "./map-size.js";
 import { landParameters } from "./land-layout.js";
 import { riverCenter, riverWidth, riverBankAt } from "./river-layout.js";
@@ -15,7 +15,7 @@ function naturalVertex(x, z, seed = 0) {
   const river = smooth(
     (Math.abs(x - riverCenter(z, seed)) - riverWidth(z, seed) - 5) / 9,
   );
-  const hills = p.hillHeight * naturalRelief(x,z,seed);
+  const hills = reliefAt(x,z,seed,p.hillHeight);
   const inland = isCoastal(seed) ? smooth((shoreZ(x,seed)-z-BEACH-2)/18) : 1;
   return Math.max(0, hills) * river * inland;
 }

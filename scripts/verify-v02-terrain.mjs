@@ -25,7 +25,7 @@ const f=terrainField('mata-atlantica',joined);
 for(let x=34;x<=46;x+=.5)for(let z=34;z<=46;z+=.5)assert(Math.abs(f.sample(x,z)-f.sample(40,40))<1e-8,'joined terraces stay level');
 assert.equal(decodeBiome(JSON.stringify({props:[]})),'flat');
 assert.throws(()=>decodeBiome('{"biome":"unknown"}'));
-console.log('PASS: three biome landscapes, terrain height ranges, 320 raycast/height matches, joined terraces and biome scene roundtrips.');
+console.log('PASS: six biome landscapes, terrain height ranges, 560 raycast/height matches, joined terraces and biome scene roundtrips.');
 
 const {createResident}=await import('../web/v02/residents/rig.js');
 const {ResidentDirector}=await import('../web/v02/residents/director.js');

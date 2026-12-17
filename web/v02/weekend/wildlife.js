@@ -6,6 +6,9 @@ import {settingsFor} from './world-settings.js';
 // Visitors are ambient, not livestock: bounded, ephemeral and never saved.
 export const WILDLIFE_PALETTES={
  'mata-atlantica':{bird:0x79954a,wing:0x456d43,butterfly:0x6c9fc0},
+ amazonia:{bird:0x327e67,wing:0x164767,butterfly:0x49a8dc},
+ pantanal:{bird:0xe8ded2,wing:0x334456,butterfly:0xffbc56},
+ pampa:{bird:0xbb8058,wing:0x664537,butterfly:0xe3cb8a},
  cerrado:{bird:0xa18b62,wing:0x6b7350,butterfly:0xe0b057},
  caatinga:{bird:0x9c977b,wing:0x667461,butterfly:0xd9c38c},
 };

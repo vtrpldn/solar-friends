@@ -1,4 +1,4 @@
-import {FLOWERING_TREES} from './tree-species.js';
+import {FLOWERING_TREES,REGIONAL_TREES} from './tree-species.js';
 import {floweringTree} from './flowering-trees.js';
 import {FORAGING_ASSETS} from './foraging.js';
 import {beachPalms, shellfishBed, createFishingPier} from './seashore.js';
@@ -311,6 +311,18 @@ function tree(kind, variant = 0) {
   if (FLOWERING_TREES[kind]) return floweringTree(kind,variant);
   const g = group();
   const speciesSeed = [...kind].reduce((n,c) => n+c.charCodeAt(0),0)*.17;
+  if (['acai','caranda','butia'].includes(kind)) {
+    const count=kind==='acai'?3:1;
+    for(let i=0;i<count;i++){
+      const palm=tree('jucara',(variant+i)%3);
+      const [width,height]=kind==='butia'?[1.12,.58]:kind==='caranda'?[.87,1.2]:[.71,.78+i*.16];
+      palm.scale.set(width,height,width);
+      palm.rotation.y=i*2.1;
+      palm.rotation.z=(i-(count-1)/2)*.19;
+      g.add(palm);
+    }
+    return g;
+  }
   if (kind === "jucara") {
     limb(g, [0, 0, 0], [0.12, 4.5, 0], 0.15, 0.095, "#9d9974");
     for (let y = 0.3; y < 4; y += 0.35)
@@ -417,6 +429,9 @@ function tree(kind, variant = 0) {
     return g;
   }
   const specs = {
+    castanheira: [8.5,2.55,"#356347"],
+    cambara: [4.5,1.85,"#577a3c"],
+    espinilho: [3.1,2.25,"#839253"],
     jequitiba: [6.8, 2.0, "#55773b"],
     pau_brasil: [4.8, 1.6, "#608443"],
     pequi: [3.6, 1.7, "#7f9142"],
@@ -427,9 +442,9 @@ function tree(kind, variant = 0) {
     timber: [5.6, 1.4, "#658543"],
   };
   const [h, r, c] = specs[kind] || specs.orchard;
-  const crooked = ["pequi", "barbatimao", "umbuzeiro"].includes(kind),
+  const crooked = ["espinilho","pequi", "barbatimao", "umbuzeiro"].includes(kind),
     fine = kind === "jurema",
-    tall = kind === "jequitiba" || kind === "timber";
+    tall = kind === "castanheira" || kind === "jequitiba" || kind === "timber";
   const fork = tall ? h * 0.65 : crooked ? h * 0.3 : h * 0.42,
     bark = kind === "pau_brasil" ? "#9a614a" : fine ? "#67513d" : "#8d6846";
   limb(
@@ -1294,7 +1309,8 @@ for (const a of ASSETS)
   if (descriptions[a.id]) a.description = descriptions[a.id];
 for (const [id,name] of Object.entries(FLOWERING_TREES))
   add(id,name,'Vegetation',[2,2],()=>tree(id));
-const nativeTrees = [...Object.keys(FLOWERING_TREES),"jequitiba","jucara","embauba","pau_brasil","pequi","barbatimao","umbuzeiro","jurema","mandacaru"];
+for(const [id,name] of Object.entries(REGIONAL_TREES))add(id,name,'Vegetation',[2,2],()=>tree(id));
+const nativeTrees = [...Object.keys(REGIONAL_TREES),...Object.keys(FLOWERING_TREES),"jequitiba","jucara","embauba","pau_brasil","pequi","barbatimao","umbuzeiro","jurema","mandacaru"];
 for (const id of nativeTrees) {
   const original=ASSETS.find(a=>a.id===id);
   for (const variant of [1,2]) {
