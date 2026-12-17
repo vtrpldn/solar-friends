@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {clusterMarkers} from '../web/v02/weekend/lenses.js';
 import {LENSES,lensData} from '../web/v02/weekend/lens-data.js';
 import {createUtilitiesPreview} from '../web/v02/weekend/utilities-preview.js';
 import {PROJECTS,requiredLoads} from '../web/v02/weekend/simulation.js';
@@ -14,7 +15,7 @@ for(const {id} of LENSES){const d=lensData(s,id);assert(Array.isArray(d.marks));
 assert.equal(JSON.stringify(s),snapshot,'all lenses must be read-only');
 assert(lensData(s,'power').marks.some(m=>m.tone==='bad'&&m.detail.includes('0% supplied')));
 assert(lensData(s,'sanitation').marks.some(m=>m.tone==='bad'));
-assert(lensData(s,'residents').marks.some(m=>m.detail.includes('hunger 5%')&&m.tone==='bad'));
+assert(lensData(s,'residents').marks.some(m=>m.detail.includes('Fullness 5%')&&m.tone==='bad'));
 assert.equal(lensData(s,'construction').marks.length,1);
 build.delivered=requiredLoads(build.key);build.work=PROJECTS.house.work;
 assert.equal(lensData(s,'construction').marks.length,0,'completed work disappears');
@@ -34,5 +35,44 @@ assert.notDeepEqual(lensData(s,'chains',{material:'food'}),lensData(s,'chains',{
 const garden=s.projects.find(p=>p.key==='garden');
 s.operations.push({id:999,site:garden.id,recipe:'vegetables',done:false,status:'Waiting for usable water'});
 assert(lensData(s,'food').marks.some(m=>m.projectId===garden.id&&m.tone==='bad'),'stalled food production needs attention');
+// Work defaults to jobs, including work on natural resources only when queued.
+const busy=lensData(s,'work');
+assert.equal(busy.workCounts.blocked,1);
+assert(!busy.marks.some(m=>m.tone==='muted'||m.detail.includes('No job queued')));
+assert.deepEqual(lensData(s,'work',{work:'blocked'}).marks.map(m=>m.projectId),[garden.id]);
+const idle=lensData(s,'work',{work:'idle'}).marks;
+assert(idle.length&&idle.every(m=>m.tone==='muted'&&m.projectId!==build.id&&!PROJECTS[s.projects.find(p=>p.id===m.projectId).key].natural));
+s.operations.at(-1).status='Working';
+Object.assign(s.people[0],{operation:999,action:'produce'});
+const active=lensData(s,'work',{work:'active'});
+assert.equal(active.workCounts.blocked,0);
+assert(active.marks.some(m=>m.projectId===garden.id&&m.detail.includes(s.people[0].name)));
+assert.equal(lensData(s,'work',{work:'blocked'}).marks.length,0);
+const standing=s.projects.find(p=>PROJECTS[p.key].kind==='wild-tree'&&!p.felled);
+s.operations.push({id:1000,site:standing.id,recipe:'fell_tree'});
+assert(lensData(s,'work',{work:'queued'}).marks.some(m=>m.projectId===standing.id&&m.tone==='info'));
+s.operations.push({id:1001,site:garden.id,water:{},status:'Destination full; sealed water waits beside the reservoir.'});
+assert(lensData(s,'work',{work:'blocked'}).marks.some(m=>m.projectId===garden.id&&m.detail.includes('Destination full')&&!m.detail.includes('Working')),'a blocked water job does not hide active production at the same site');
+node.demand=.015;
+assert(lensData(s,'power').marks.some(m=>m.detail.includes('demand 15 W')));
+
+// Local shelf stock is included in s.materials, while checked-out loads are not.
+s.materials={meals:6,eggs:4,milk:1};
+build.stores={meals:5,eggs:4};
+s.people[0].stockRun={picked:true,id:'meals',n:2};
+const stock=lensData(s,'food',{food:'stock'}).marks;
+assert.equal(stock.length,3);
+assert.match(stock.find(m=>m.projectId===build.id).detail,/meals 5, eggs 4/);
+assert.equal(stock.find(m=>m.label==='Receiving').detail,'meals 1, milk 1 L');
+assert.match(stock.find(m=>m.label===s.people[0].name).detail,/In transit · meals 2/);
+build.stores={...s.materials};
+assert(!lensData(s,'food').marks.some(m=>m.label==='Receiving'),'empty receiving should not show global inventory');
+assert(!lensData(s,'food',{food:'production'}).marks.some(m=>m.projectId===build.id));
+
+const points=[{x:21,y:40,mark:{tone:'good'}},{x:23,y:38,mark:{tone:'bad'}},{x:75,y:42,mark:{tone:'info'}}];
+const groups=clusterMarkers(points);
+assert.equal(groups.length,2,'combine overlapping markers across bucket boundaries');
+assert.equal(groups[0].mark.tone,'bad','a cluster preserves the highest priority warning');
+assert.deepEqual(groups[0].members,points.slice(0,2).map(p=>p.mark));
 assert.equal(LENSES.length,13);
 console.log('PASS 13 read-only lenses, power shortages, full waste storage, urgent needs, construction completion, paths, filters and cleared trees');

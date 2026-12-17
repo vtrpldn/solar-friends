@@ -3,6 +3,12 @@ import {GATHERING,gatheringStatus} from './gathering.js';
 import { PROJECTS, PROCESSES, footprint, requiredLoads, materialCount } from './simulation.js';
 import { hasPowerService, liquidIndex } from './infrastructure.js';
 import { constructionStatus } from './construction-logistics.js';
+import {projectLabel} from './project-names.js';
+import {needMeters} from './resident-needs.js';
+import {formatPower} from './basic-needs.js';
+import {FOOD_DAYS} from './food-storage.js';
+import {quantityText} from './material-measures.js';
+import {receivingStock} from './stores.js';
 import { depositCapacity } from './land-layout.js';
 
 export const LENSES = [
@@ -12,19 +18,66 @@ export const LENSES = [
   ['resources','Resources','Local trees and finite deposits.'],
   ['residents','Residents','Current activities and needs below 30.'],
   ['access','Access & hauling','Actual queued walking paths; straight-line distances from supplies are estimates, not reachability.'],
-  ['food','Food','Food production sites, current jobs and shared supplies.'],
+  ['food','Food','Food on shelves, at receiving and in transit, plus production sites.'],
   ['sanitation','Sanitation','Waste storage and installed wastewater pipes.'],
-  ['work','Work','Construction, production queues and assigned workers.'],
+  ['work','Work','Construction, production and service jobs. Idle workplaces are optional.'],
   ['land','Land & slope','Ground elevation and local slope; building rules still apply.'],
   ['comfort','Comfort','Daily-life facilities and resident needs; proximity does not guarantee access.'],
   ['ecology','Ecology','Standing trees, queued felling, cleared trees and cultivated land.'],
   ['chains','Production chains','Potential producers and consumers of a material; lines show shared-stock relationships, not delivery routes.'],
 ].map(([id,name,description])=>({id,name,description}));
 export const COLORS={good:'#70d6ad',warn:'#ffc76a',bad:'#ff827a',info:'#80c9ed',muted:'#c7b9a4'};
-const foodIds=['food','meals','eggs','milk','honey'];
+const foodIds=new Set([...Object.keys(FOOD_DAYS),'honey']);
+const recipesByKind=new Map();
+for(const recipe of Object.values(PROCESSES)){
+  if(!recipesByKind.has(recipe.kind))recipesByKind.set(recipe.kind,[]);
+  recipesByKind.get(recipe.kind).push(recipe);
+}
 
 const pretty=s=>String(s).replaceAll('_',' ').replaceAll('-',' ');
-export function lensData(s,id,{liquid='fresh',material='wood'}={}) {
+const stockText=items=>Object.entries(items||{})
+  .filter(([id,n])=>n>0&&foodIds.has(id))
+  .map(([id,n])=>`${pretty(id)} ${quantityText(id,n)}`).join(', ');
+
+// An unattended queue, crop growth or an ordinary supply run is not a failure.
+// The simulation records obstruction reasons on the job, including after the
+// resident has put down a load and moved on to other work.
+const obstruction=/^(?:Building switched off|Waiting for (?:power|usable water|animal drinking water|an accessible|shared carpentry|a qualified|savings)|Greywater tank is full|Storage full|Destination full|River reserve is low|Output exceeds|No reachable|No accessible|Needs |Required hand tools|Make storage space)/;
+const toneFor={blocked:'bad',active:'good',queued:'info',idle:'muted'};
+function siteJobs(s,ops){
+  const sites=new Map();
+  function add(site,name,job,assigned,blocked=false){
+    const crew=assigned.filter(r=>!r.needTask&&!r.tentPhase&&!r.sleepUntil&&!r.outsideWork&&r.action!=='town');
+    blocked ||= crew.some(r=>r.action==='blocked') || obstruction.test(job.status) || job.status?.includes('Auto-buy is off');
+    const state=blocked?'blocked':crew.length||job.phase==='growing'?'active':'queued';
+    const detail=[name,job.status,crew.map(r=>r.name).join(', ')].filter(Boolean).join(' · ');
+    if(!sites.has(site))sites.set(site,[]);
+    sites.get(site).push({state,detail});
+  }
+  for(const op of ops){
+    const name=op.water?(op.water.service?'Waste service':'Water delivery'):PROCESSES[op.recipe]?.name||'Production';
+    const off=s.infrastructure?.nodes[op.site]?.enabled===false&&!op.water&&op.phase!=='return';
+    add(op.site,name,off?{status:'Building switched off'}:op,s.people.filter(r=>r.operation===op.id),off);
+  }
+  for(const job of s.upkeep?.jobs||[]){
+    if(job.done||job.target==null)continue;
+    add(job.target,job.care?'Animal care':'Upkeep',job,s.people.filter(r=>r.id===job.person&&['collect','service'].includes(r.action)));
+  }
+  for(const site of s.projects){
+    const def=PROJECTS[site.key];
+    if(site.removal){
+      add(site.id,site.removal.mode==='move'?'Moving':'Dismantling',site.removal,s.people.filter(r=>r.removalJob===site.id),site.removal.work>=site.removal.required);
+    }else if(def&&site.work<def.work&&!def.natural){
+      const status=constructionStatus(s,site,def,requiredLoads(site));
+      add(site.id,'Construction',{status},s.people.filter(r=>r.job===site.id));
+    }
+  }
+  return sites;
+}
+const jobDetail=jobs=>jobs.map(j=>`${j.state[0].toUpperCase()+j.state.slice(1)} · ${j.detail}`).join(' / ');
+const jobTone=jobs=>toneFor[['blocked','active','queued','idle'].find(state=>jobs.some(j=>j.state===state))];
+
+export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='all'}={}) {
   const marks=[],lines=[],sys=s.infrastructure||{nodes:{},links:[]};
   const projects=s.projects||[],people=s.people||[],ops=(s.operations||[]).filter(o=>!o.done);
   const upstream=new Set([material]);
@@ -32,16 +85,19 @@ export function lensData(s,id,{liquid='fresh',material='wood'}={}) {
     // Walk recipe inputs with a visited set: recycling chains may contain cycles.
     for(const resource of upstream)for(const recipe of Object.values(PROCESSES))if(recipe.output[resource])for(const input of Object.keys(recipe.input))upstream.add(input);
   }
-  const mark=(p,label,detail,tone='info',size=1)=>marks.push({x:p.x,z:p.z,label,detail,tone,size,projectId:p.projectId});
-  const projectMark=(p,detail,tone='info')=>{const size=footprint(p);mark({x:p.x+(size[0]-1)/2,z:p.z+(size[1]-1)/2,projectId:p.id},PROJECTS[p.key].name,detail,tone,Math.max(...size));};
-  const stock=()=>mark(s.stock,'Shared supplies',id==='chains'?`${pretty(material)}: ${materialCount(s,material)}`:foodIds.map(k=>`${pretty(k)}: ${materialCount(s,k)}`).join(' · '),'info',3);
+  const mark=(p,label,detail,tone='info',size=1)=>marks.push({x:p.x,z:p.z,label,detail,tone,size,projectId:p.projectId,key:p.projectId!=null?`site-${p.projectId}`:p.id!=null?`actor-${p.id}`:label});
+  const projectMark=(p,detail,tone='info')=>{const size=footprint(p);mark({x:p.x+(size[0]-1)/2,z:p.z+(size[1]-1)/2,projectId:p.id},projectLabel(p,PROJECTS,s),detail,tone,Math.max(...size));};
+  const jobs=['work','food'].includes(id)?siteJobs(s,ops):null;
+  const workCounts={active:0,queued:0,blocked:0,idle:0};
+  function workMark(p,available){
+    const tasks=jobs.get(p.id)||(available?[{state:'idle',detail:sys.nodes[p.id]?.enabled===false?'Switched off':'No job queued'}]:[]);
+    for(const task of tasks)workCounts[task.state]++;
+    const shown=tasks.filter(t=>work==='jobs'?t.state!=='idle':t.state===work);
+    if(!shown.length)return;
+    if(p.id===0)mark(p,'Camp',jobDetail(shown),jobTone(shown));
+    else projectMark(p,jobDetail(shown),jobTone(shown));
+  }
   const operationText=p=>ops.filter(o=>o.site===p.id).map(o=>o.status|| (o.water?'Water service queued':`${PROCESSES[o.recipe]?.name||'Production'} queued`)).join(' · ')||p.productionStatus||'No job queued';
-  const workTone=p=>{
-    if(sys.nodes[p.id]?.enabled===false)return 'muted';
-    const jobs=ops.filter(o=>o.site===p.id);
-    if(jobs.some(o=>['Building switched off','Waiting for usable water','Greywater tank is full; waiting for it to be emptied','Waiting for power','Storage full','Storage full; the load waits beside the stores','Destination full; water remains in the sealed carrier.'].includes(o.status)))return 'bad';
-    return jobs.length?'good':'warn';
-  };
   if(['power','water','sanitation'].includes(id)) {
     const kinds=id==='power'?['power']:id==='sanitation'?['greywater','sewage']:[liquid];
     for(const n of Object.values(sys.nodes)) {
@@ -51,14 +107,20 @@ export function lensData(s,id,{liquid='fresh',material='wood'}={}) {
       if(!n.enabled)tone='muted';
       if(id==='power') {
         if(n.enabled&&n.demand>0&&n.power<.99)tone='bad';
-        detail=`${n.enabled?'Enabled':'Switched off'} · demand ${(n.demand||0).toFixed(2)} kW · ${n.demand>0?`${Math.round(n.power*100)}% supplied`:'no current demand'}${n.battery?` · battery ${n.charge.toFixed(1)}/${n.battery} kWh`:''}${n.generation?` · generating ${n.generation.toFixed(2)} kW`:''}`;
+        detail=`${n.enabled?'Enabled':'Switched off'} · demand ${formatPower(n.demand||0)} · ${n.demand>0?`${Math.round(n.power*100)}% supplied`:'no current demand'}${n.battery?` · battery ${n.charge.toFixed(1)}/${n.battery} kWh`:''}${n.generation?` · generating ${formatPower(n.generation)}`:''}`;
       }else {
         const waste=id==='sanitation'||['greywater','sewage'].includes(liquid);
-        const full=indices.some(i=>n.capacity[i]>0&&n.water[i]>=n.capacity[i]-.01),empty=indices.every(i=>!n.water[i]);
-        tone=!n.enabled?'muted':waste?(full?'bad':'good'):(empty?'warn':'good');
-        detail=indices.filter(i=>n.capacity[i]).map(i=>`${pretty(['fresh',,'greywater','sewage'][i])}: ${n.water[i].toFixed(1)}/${n.capacity[i]}`).join(' · ');
+        const full=indices.some(i=>n.capacity[i]>0&&n.water[i]>=n.capacity[i]-.1);
+        const filling=indices.some(i=>n.capacity[i]>0&&n.water[i]>=n.capacity[i]*.9);
+        const empty=indices.every(i=>!n.water[i]);
+        tone=!n.enabled?'muted':waste?(full?'bad':filling?'warn':'good'):(empty?'warn':'good');
+        detail=indices.filter(i=>n.capacity[i]).map(i=>`${pretty(['fresh',,'greywater','sewage'][i])}: ${n.water[i].toFixed(1)}/${n.capacity[i]} L`).join(' · ');
+        if(!n.enabled)detail+=' · Switched off';
+        else if(!waste&&['coop','goat_pasture'].includes(n.kind))detail+=' · Livestock only';
       }
-      mark({...n,projectId:n.id>0?n.id:undefined},n.id===0?'Camp':n.id===-1?'River':PROJECTS[projects.find(p=>p.id===n.id)?.key]?.name||pretty(n.kind),detail,tone,2);
+      const site=n.id>0&&projects.find(p=>p.id===n.id);
+      const label=site?projectLabel(site,PROJECTS,s):n.id===0?'Camp':n.id===-1?'River':pretty(n.kind);
+      mark({...n,projectId:site?site.id:undefined},label,detail,tone,2);
     }
     for(const l of sys.links.filter(l=>kinds.includes(l.kind))) {
       const a=sys.nodes[l.from],b=sys.nodes[l.to];if(!a||!b)continue;
@@ -68,13 +130,22 @@ export function lensData(s,id,{liquid='fresh',material='wood'}={}) {
   for(const p of projects) {
     const d=PROJECTS[p.key];if(!d)continue;
     const kind=d.kind||p.key,done=p.work>=d.work;
-    const recipes=Object.values(PROCESSES).filter(r=>r.kind===kind);
+    const recipes=recipesByKind.get(kind)||[];
     if(p.felled){if(id==='ecology')projectMark(p,'Tree cleared · does not regrow automatically','muted');continue;}
     if(id==='construction'&&!done)projectMark(p,constructionStatus(s,p,d,requiredLoads(p)),p.delivered<requiredLoads(p)?'warn':'good');
     if(id==='resources'&&d.natural){const recipe=recipes.find(r=>r.deposit);projectMark(p,GATHERING[p.key]?gatheringStatus(s,p):recipe?`${Math.max(0,depositCapacity(s.landSeed,p,recipe)-(p.extracted||0))} units remain`:ops.some(o=>o.site===p.id)?'Felling queued · yields raw wood':'Standing tree · yields raw wood',recipe&&(p.extracted||0)>=depositCapacity(s.landSeed,p,recipe)?'muted':'good');}
     if(id==='ecology'&&(d.natural||['garden','grove','coffee','orchard','quintal','greenhouse'].includes(kind)))projectMark(p,kind==='wild-tree'?(ops.some(o=>o.site===p.id)?'Marked for felling':'Standing tree'):GATHERING[p.key]?gatheringStatus(s,p):d.natural?'Natural deposit':'Cultivated land',ops.some(o=>o.site===p.id)&&kind==='wild-tree'?'warn':'good');
-    if(id==='food'&&recipes.some(r=>foodIds.some(k=>r.output[k])))projectMark(p,done?operationText(p):'Under construction',done?workTone(p):'warn');
-    if(id==='work'&&(!done||recipes.length)) {const crew=people.filter(r=>r.job===p.id||ops.some(o=>o.site===p.id&&r.operation===o.id)).length;projectMark(p,`${crew} assigned · ${done?operationText(p):constructionStatus(s,p,d,requiredLoads(p))}`,done?workTone(p):crew?'good':'warn');}
+    if(id==='work')workMark(p,!d.natural&&done&&kind!=='home'&&recipes.some(r=>!r.installation&&Object.keys(r.output).length));
+    if(id==='food'){
+      const stock=food==='production'?'':stockText(p.stores);
+      const producer=food!=='stock'&&recipes.some(r=>Object.keys(r.output).some(k=>foodIds.has(k)));
+      if(stock||producer){
+        const tasks=producer?jobs.get(p.id):null;
+        const production=tasks?jobDetail(tasks):!producer?'':!done?'Under construction':sys.nodes[p.id]?.enabled===false?'Switched off':'No current batch';
+        const detail=[stock?`On shelves · ${stock}`:'',production].filter(Boolean).join(' / ');
+        projectMark(p,detail,tasks?jobTone(tasks):stock?'info':'muted');
+      }
+    }
     if(id==='access'&&!d.natural&&!['road','bridge'].includes(kind))projectMark(p,`${Math.hypot(p.x-s.stock.x,p.z-s.stock.z).toFixed(1)} cells from shared supplies (straight line)`,Math.hypot(p.x-s.stock.x,p.z-s.stock.z)>25?'warn':'info');
     if(id==='comfort'&&['home','kitchen','eco_toilet','wash-station',...leisure].includes(kind)) {
       const nearest=predicate=>{const sites=Object.values(sys.nodes).filter(n=>n.enabled&&predicate(n));return sites.length?`${Math.min(...sites.map(n=>Math.hypot(n.x-p.x,n.z-p.z))).toFixed(0)} cells`:'none available';};
@@ -93,12 +164,26 @@ export function lensData(s,id,{liquid='fresh',material='wood'}={}) {
       }
     }
   }
-  if(['residents','comfort','access','work'].includes(id))for(const r of people) {
+  if(['residents','comfort','access'].includes(id))for(const r of people) {
     if (r.outsideWork?.phase === 'away') continue;
-    const needs=[['energy',r.energy],...Object.entries(r.needs||{})].filter(([,v])=>v<30);
+    // needMeters initializes missing needs, so pass a presentation copy.
+    const needs=needMeters({...r,needs:{...r.needs}}).filter(([,v])=>v<30);
     mark(r,r.name,`${pretty(r.action||'idle')}${r.needBlocked?` · ${r.needBlocked}`:''}${needs.length?' · '+needs.map(([k,v])=>`${pretty(k)} ${Math.round(v)}%`).join(', '):' · no needs below 30'}`,needs.length?'bad':'good');
     if(id==='access'&&r.walk?.length)lines.push({points:[r,...r.walk.map(p=>Array.isArray(p)?{x:p[0],z:p[1]}:p)],tone:r.cargo?'warn':'info'});
   }
-  if(['food','chains'].includes(id))stock();
+  if(id==='chains')mark(s.stock,'Shared supplies',`${pretty(material)}: ${materialCount(s,material)}`,'info',3);
+  if(id==='food'&&food!=='production'){
+    const dock=stockText(receivingStock(s,PROJECTS));
+    if(dock)mark(s.stock,'Receiving',dock,'info',3);
+    for(const r of people){
+      const run=r.stockRun;
+      if(run?.picked&&foodIds.has(run.id))mark(r,r.name,`In transit · ${stockText({[run.id]:run.n})}`,'info');
+    }
+  }
+  if(id==='work'){
+    if(sys.nodes[0])workMark(sys.nodes[0],false);
+    marks.sort((a,b)=>['bad','good','info','muted'].indexOf(a.tone)-['bad','good','info','muted'].indexOf(b.tone));
+    return {marks,lines,workCounts};
+  }
   return {marks,lines};
 }
