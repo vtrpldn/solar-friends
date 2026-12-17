@@ -238,15 +238,28 @@ function roadAt(s,x,z){
 // Made roads and the tracks residents have worn: ground a walker keeps to.
 const pathAt=(s,x,z)=>roadAt(s,x,z)||trodden(s,x,z);
 function roadAtUncached(s, x, z) {
-  return (
-    accessRoadAt(x, z) ||
-    s.projects.some(
-      (p) =>
-        ["road", "bridge"].includes(p.key) &&
-        p.work >= PROJECTS[p.key].work &&
-        covers(p, x, z),
-    )
-  );
+  if (accessRoadAt(x, z)) return true;
+  if (activeNavigation?.state !== s) return s.projects.some((p) => finishedWay(p) && covers(p, x, z));
+  // A search asks about thousands of points, so look only at what is laid nearby. Finishing,
+  // moving or removing a road starts a new navigation cache, and this index goes with the old one.
+  activeNavigation.ways ??= waysByCell(s);
+  return !!activeNavigation.ways.get(`${Math.floor(x)},${Math.floor(z)}`)?.some((p) => covers(p, x, z));
+}
+const finishedWay = (p) => ["road", "bridge"].includes(p.key) && p.work >= PROJECTS[p.key].work;
+// Finished roads and bridges under every whole cell that a point they cover can round down to.
+function waysByCell(s) {
+  const ways = new Map();
+  for (const p of s.projects) {
+    if (!finishedWay(p)) continue;
+    const [w, d] = footprint(p);
+    for (let x = Math.floor(p.x - 0.5); x <= p.x + w - 0.5; x++)
+      for (let z = Math.floor(p.z - 0.5); z <= p.z + d - 0.5; z++) {
+        const key = `${x},${z}`;
+        if (!ways.has(key)) ways.set(key, []);
+        ways.get(key).push(p);
+      }
+  }
+  return ways;
 }
 export function bridgeDeckHeight(p, x, z) {
   const [w, d] = footprint(p),
