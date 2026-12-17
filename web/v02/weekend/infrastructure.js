@@ -6,7 +6,7 @@ import {CALCADAO,hydrologyStep,extractWater,rainCatchments,captureRain} from './
 import {CROP_CARE} from './biological-production.js';
 import {solarFactor,rainfallRate} from './weather.js';
 import {projectMaterials} from './project-materials.js';
-import {landIndex, nodeIndex, wildShortcuts, WILD_KIND} from './wild-land.js';
+import {landIndex, nodeIndex, nodesChanged, wildShortcuts, WILD_KIND} from './wild-land.js';
 export {CALCADAO,nodeIndex};
 import {serviceFactor} from "./asset-upkeep.js";
 import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
@@ -109,6 +109,7 @@ export function ensureInfrastructure(s) {
     biogas: 0,
   };
   const sys = s.infrastructure;
+  if (!sys.nodes[0] || !sys.nodes[-1]) nodesChanged(sys.nodes);
   sys.account.storageLosses??=0;
   sys.grid ??= { enabled: true, imported: 0, spent: 0, importing: 0 };
   sys.nodes[0] ??= {
@@ -153,6 +154,7 @@ export function syncProjectNode(sys, p, defs) {
   const before = sys.nodes[p.id];
   if ((!before || before.x !== p.x || before.z !== p.z) && (kind === 'calcadao' || cropKinds.has(kind)))
     irrigationNetworks.delete(sys);
+  if (!before) nodesChanged(sys.nodes);
   const node = sys.nodes[p.id] ??= {
     id: p.id,
     kind,

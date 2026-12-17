@@ -1,5 +1,6 @@
 import {eventSiteError} from './village-life.js';
 import {installedProjectMaterials} from './project-materials.js';
+import {nodesChanged} from './wild-land.js';
 // Dismantling conserves ownership: one project becomes recovered stock plus waste.
 export function removalYield(p,defs,recipes,mode){
  const items=installedProjectMaterials(p,defs);
@@ -78,7 +79,7 @@ export function removalStep(s,r,dt,api){
  if(api.stored(s)+Object.values(recovered).reduce((a,b)=>a+b,0)>api.capacity(remaining)){job.status='Make storage space for recovered materials before removal';return true;}
  for(const [id,n]of Object.entries(recovered))if(n)api.change(s,id,n);
  const sys=s.infrastructure,node=sys?.nodes[p.id];
- if(node){sys.account.waterLost+=node.water.reduce((a,b)=>a+b,0);sys.account.curtailed+=node.charge;delete sys.nodes[p.id];sys.links=sys.links.filter(l=>l.from!==p.id&&l.to!==p.id);}
+ if(node){sys.account.waterLost+=node.water.reduce((a,b)=>a+b,0);sys.account.curtailed+=node.charge;delete sys.nodes[p.id];nodesChanged(sys.nodes);sys.links=sys.links.filter(l=>l.from!==p.id&&l.to!==p.id);}
  s.projects=remaining.projects;
  for(const project of s.projects)if(project.depot===p.id){delete project.depot;project.staged=0;}
  for(const o of s.operations||[])if(o.water?.from===p.id && o.phase==='deliver')o.water.from=-1;

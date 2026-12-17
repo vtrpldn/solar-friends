@@ -47,7 +47,7 @@ import { migrateItemProjects } from "./items.js";
 import {economyPolicies,workGroup,salePreview,validatePolicies} from './economy-policies.js';
 import {ensureFinances,recordMoney,transact,validFinances} from './finances.js';
 import {registerNaturalProjects,ensureNaturalLand} from './natural-resources.js';
-import {landIndex,tendedProjects,wildShortcuts,WILD_KIND,savedNodes,restoreWildNodes} from './wild-land.js';
+import {landIndex,tendedProjects,wildShortcuts,WILD_KIND,savedNodes,restoreWildNodes,projectById,tickSerial,beginTick,endTick,nodesChanged} from './wild-land.js';
 import { STORAGE_KINDS, crewLimit, carriedLoads, crewEfficiency } from "./construction-logistics.js";
 import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} from './world-settings.js';
 import {depositCapacity} from './land-layout.js';
@@ -214,9 +214,17 @@ function covers(p, x, z) {
 }
 function roadAt(s,x,z){
   if(activeNavigation?.state!==s)return roadAtUncached(s,x,z);
-  const key=`${x},${z}`,cache=activeNavigation.roads;
-  if(!cache.has(key))cache.set(key,roadAtUncached(s,x,z));
-  return cache.get(key);
+  const cache=activeNavigation.roads,at=halfCell(x,z);
+  if(at>=0){
+    const known=cache.flat[at];
+    if(known)return known===2;
+    const answer=roadAtUncached(s,x,z);
+    cache.flat[at]=answer?2:1;
+    return answer;
+  }
+  const key=`${x},${z}`;
+  if(!cache.other.has(key))cache.other.set(key,roadAtUncached(s,x,z));
+  return cache.other.get(key);
 }
 // Made roads and the tracks residents have worn: ground a walker keeps to.
 const pathAt=(s,x,z)=>roadAt(s,x,z)||trodden(s,x,z);
@@ -362,7 +370,7 @@ export function committedMaterials(s) {
   return totals;
 }
 export function configureBed(s,site,id,settings) {
-  const p=s.projects.find(p=>p.id===site),b=p&&ensureCultivation(s,p)?.beds[id];
+  const p=projectById(s,PROJECTS,site),b=p&&ensureCultivation(s,p)?.beds[id];
   if(!b)return 'Choose a cultivation bed.';
   if((s.operations||[]).some(o=>!o.done&&o.site===site&&o.farm?.bed===id))return 'Wait for this bed’s current job to finish.';
   if((settings.crop!==undefined||settings.density!==undefined)&&!['unprepared','prepared','harvested'].includes(b.stage))return 'Clear the standing crop before changing planting settings.';
@@ -400,7 +408,7 @@ function arrangePlantingSeeds(s) {
    op.pickups=Object.keys(stops).map(Number);
    op.status=id==='compost'?'Compost collected; waiting for a resident to apply it':'Seeds collected; waiting for a resident to plant';continue;
   }
-  const what=inputText(id),autoBuy=farmAutoBuy(s,s.projects.find(p=>p.id===op.site));
+  const what=inputText(id),autoBuy=farmAutoBuy(s,projectById(s,PROJECTS,op.site));
   op.status=incomingSeeds(s,id)>0?`Waiting for ${what} to arrive`:!autoBuy?`Waiting for ${what} · Auto-buy is off`:`Waiting for a ${id==='compost'?'compost':'seed'} purchase and collection`;
   if(!autoBuy||incomingSeeds(s,id)>0||attempted.has(id))continue;
   attempted.add(id);
@@ -414,7 +422,7 @@ function prepareOperationQueue(s) {
   if(s.operations.length>128)s.operations=[...s.operations.filter(o=>!o.done),...s.operations.filter(o=>o.done).slice(-32)];
 }
 export function queueBedJob(s,site,id,action) {
-  const p=s.projects.find(p=>p.id===site);
+  const p=projectById(s,PROJECTS,site);
   if(!p||p.removal||p.work<PROJECTS[p.key].work)return 'Choose a completed cultivation site.';
   const b=ensureCultivation(s,p)?.beds[id],error=farmJobError(s,p,b,action);if(error)return error;
   const spec=farmJobSpec(b,action);
@@ -532,7 +540,7 @@ export function residentWorkPlan(s,p){return autonomousWorkPlan(s,p,PROCESSES,PR
 export function queueProduction(s, site, recipe) {
   const error=productionBlocker(s,site,recipe);
   if(error)return error;
-  const p=s.projects.find(p=>p.id===Number(site)),def=PROCESSES[recipe];
+  const p=projectById(s,PROJECTS,Number(site)),def=PROCESSES[recipe];
   const input={...def.input,...(recipe==='wood'&&p.harvestCount?{tree_starts:4}:{})};
   const starterSeeds=['baby_greens','vegetables','greenhouse'].includes(recipe)&&!p.starterSeedlingsUsed&&!p.harvestCount?Math.min(input.seedlings||0,projectMaterials(p,PROJECTS).seedlings||0):0;
   prepareOperationQueue(s);
@@ -602,7 +610,7 @@ export function buildingOperatingStatus(s,p) {
 }
 export function moveCraftJob(s,operation,site) {
   const op=s.operations?.find(o=>o.id===operation&&!o.done&&o.phase!=='return');
-  const p=s.projects.find(p=>p.id===site),recipe=PROCESSES[op?.recipe];
+  const p=projectById(s,PROJECTS,site),recipe=PROCESSES[op?.recipe];
   if(!recipe?.craft || !p || PROJECTS[p.key].kind!==recipe.kind || p.work<PROJECTS[p.key].work)return 'Choose a completed compatible workspace.';
   if(s.operations.some(o=>o!==op&&!o.done&&!o.water&&o.site===site))return 'This workspace already has a job.';
   if(site===op.site)return '';
@@ -764,7 +772,7 @@ function restockUpkeep(s) {
 
 function isFarmWork(s,op) {
   if (op.water) {
-    const site = s.projects.find(p => p.id === op.site);
+    const site = projectById(s,PROJECTS,op.site);
     return site && (site.cultivation || farmProducts[PROJECTS[site.key].kind]);
   }
   return op.farm || PROCESSES[op.recipe]?.muck || Object.hasOwn(CROP_CARE,op.recipe) || ['eggs','milk','honey','gather-wild-forage'].includes(op.recipe);
@@ -783,7 +791,7 @@ function bedHandsFull(s, r, {removalsPending, constructionPending}) {
 // Work with a roof over it, which rain does not stop.
 function isIndoorWork(s, op) {
   if (op.water) return false;
-  const site = s.projects.find(p => p.id === op.site);
+  const site = projectById(s,PROJECTS,op.site);
   return !!site && (site.key === 'greenhouse' || ['kitchen','camp-kitchen','workshop','seed-house'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
 }
 // Residents stop taking new work after dusk and while it rains. Arrival is the
@@ -877,7 +885,7 @@ export function maintainWater(s) {
 }
 export function utilitySpot(s, node, r) {
   if (node.id === -1) return { x: node.x, z: node.z };
-  const p = s.projects.find((p) => p.id === node.id);
+  const p = projectById(s,PROJECTS,node.id);
   if(!p){
     // Existing layouts may cover the original camp service corner after a
     // footprint update. Keep the sealed carrier moving to reachable stores.
@@ -955,10 +963,10 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
       }
       return false;
     }
-    if(s.mode!=='sandbox'&&['eggs','milk'].includes(op.recipe)){const p=s.projects.find(p=>p.id===op.site);if(p&&!animalAvailable(p)){op.status=animalWaitText(p,op.recipe);return false;}}
+    if(s.mode!=='sandbox'&&['eggs','milk'].includes(op.recipe)){const p=projectById(s,PROJECTS,op.site);if(p&&!animalAvailable(p)){op.status=animalWaitText(p,op.recipe);return false;}}
     const node = sys.nodes[op.site],
       recipe = farmRecipe(op,PROCESSES);
-    if(recipe.craft && PROJECTS[s.projects.find(p=>p.id===op.site)?.key]?.kind!==recipe.kind) {op.status='Needs a compatible crafting workspace.';return false;}
+    if(recipe.craft && PROJECTS[projectById(s,PROJECTS,op.site)?.key]?.kind!==recipe.kind) {op.status='Needs a compatible crafting workspace.';return false;}
     const craftError=craftingBlocker(s,recipe,r);
     if(craftError) {op.status=craftingBlocker(s,recipe)||'Waiting for a qualified resident.';return false;}
     // Finish delivering the inputs already in hand, even during an outage.
@@ -982,7 +990,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
       op.status="Waiting for power";
       return false;
     }
-    if(op.status==='Storage full' && storedMaterials(s)+outputAmount(s,op,recipe,s.projects.find(p=>p.id===op.site))>storageCapacity(s))return false;
+    if(op.status==='Storage full' && storedMaterials(s)+outputAmount(s,op,recipe,projectById(s,PROJECTS,op.site))>storageCapacity(s))return false;
     return true;
   };
   let op = (s.operations || []).find(
@@ -991,7 +999,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   if (!op) op = (s.operations || []).filter(o=>!o.done).sort((a,b)=>{
     const priority=o=>o.water?0:(Object.keys(PROCESSES[o.recipe]?.output||{}).some(id=>FOOD_SERVINGS[id])&&s.infrastructure.hungry?1:2);
     // Orders from the player come before work residents started themselves.
-    return priority(a)-priority(b) || Number(!!a.auto)-Number(!!b.auto) || workPreference(r,s.projects.find(p=>p.id===b.site)?.key)-workPreference(r,s.projects.find(p=>p.id===a.site)?.key);
+    return priority(a)-priority(b) || Number(!!a.auto)-Number(!!b.auto) || workPreference(r,projectById(s,PROJECTS,b.site)?.key)-workPreference(r,projectById(s,PROJECTS,a.site)?.key);
   }).find(eligible);
   if ((penWaterOnly || group) && !op) return false;
   // An unfinished utility line must not interrupt a care round or divert
@@ -1045,7 +1053,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   if(r.operation!==op.id){r.walk=[];r.target=null;}
   r.operation = op.id;
   const node = sys.nodes[op.site],
-    p = s.projects.find((p) => p.id === op.site);
+    p = projectById(s,PROJECTS,op.site);
   if (!node) {
     op.done = true;
     return false;
@@ -1417,12 +1425,12 @@ function dispatchBlueprintPickup(s,sites) {
   // Whatever no boarding car will carry goes by truck when it exceeds one car load.
   if(pending.length&&projectFreight(s,pending).truck){
     if(orderDelivery(s,Object.keys(pending[0].pendingMaterials)[0],pending[0],MATERIALS,storedMaterials(s),storageCapacity(s))&&!s.deliveryOnly)
-      say(s,`A supplier truck will deliver the materials for ${s.delivery.shipments.length===1?projectLabel(s.projects.find(p=>p.id===s.delivery.shipments[0].project),PROJECTS):`${s.delivery.shipments.length} projects`}. The order is too large for one car load.`);
+      say(s,`A supplier truck will deliver the materials for ${s.delivery.shipments.length===1?projectLabel(projectById(s,PROJECTS,s.delivery.shipments[0].project),PROJECTS):`${s.delivery.shipments.length} projects`}. The order is too large for one car load.`);
     return;
   }
   if(activeTrips(s).length>=2)return;
   const shipments=blueprintManifest(pending);if(!shipments.length)return;
-  const first=s.projects.find(p=>p.id===shipments[0].project);
+  const first=projectById(s,PROJECTS,shipments[0].project);
   if(supplyRun(s,Object.keys(shipments[0].items)[0],first)){
     const trip=s.secondTrip||s.trip;trip.shipments=shipments;trip.projects=shipments.map(p=>p.project);
   }
@@ -1719,7 +1727,7 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
     return "Choose a grid square.";
   if (!Number.isInteger(rotation) || rotation < 0 || rotation > 3)
     return "Choose a valid orientation.";
-  const previous = ignore === null ? null : s.projects.find(p => p.id === ignore);
+  const previous = ignore === null ? null : projectById(s,PROJECTS,ignore);
   const candidate = { ...previous, key, x, z, rotation, ...(key==='field'?{fieldSize:details?.fieldSize||previous?.fieldSize||[2,2]}:{}) };
   const [w, d] = footprint(candidate);
   // The most seaward row of the rotated footprint must clear the whole
@@ -1829,7 +1837,7 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
   // obstruction; require the new/moved project itself to be accessible.
   const alreadyBlocked = (p, spots, completed = false) => {
     if (p.id === (ignore || -1)) return false;
-    const old = s.projects.find(item => item.id === p.id);
+    const old = projectById(s,PROJECTS,p.id);
     if (!old) return false;
     const baseline = completed ? {...s,projects:s.projects.map(item=>item===old?{...old,work:PROJECTS[old.key].work}:item)} : s;
     enableFastNavigation(baseline);
@@ -2018,8 +2026,8 @@ export function planRoadLine(s, from, to) {
 }
 export function removeProject(s,id,mode){return requestRemoval(s,id,mode,PROJECTS);}
 export function moveProject(s, id, x, z, rotation = undefined) {
-  if(s.projects.find(p=>p.id===id)?.natural)return 'Natural resources cannot be moved.';
-  const p = s.projects.find((p) => p.id === id);
+  if(projectById(s,PROJECTS,id)?.natural)return 'Natural resources cannot be moved.';
+  const p = projectById(s,PROJECTS,id);
   if (!p || p.removal || s.stage !== "playing") return "Cannot move that now.";
   const booking=eventSiteError(s,id);
   if(booking)return booking;
@@ -2048,7 +2056,7 @@ export function moveProject(s, id, x, z, rotation = undefined) {
   return "";
 }
 export function cancelProjectError(s, id) {
-  const p = s.projects.find(p => p.id === id);
+  const p = projectById(s,PROJECTS,id);
   if (!p || PROJECTS[p.key].natural || s.stage !== 'playing') return 'This project cannot be cancelled.';
   if (p.work > 0) return 'Construction has already started.';
   const booking=eventSiteError(s,id);
@@ -2061,7 +2069,7 @@ export function cancelProjectError(s, id) {
 export function cancelProject(s, id) {
   const error = cancelProjectError(s, id);
   if (error) return error;
-  const p = s.projects.find(p => p.id === id);
+  const p = projectById(s,PROJECTS,id);
   if (s.mode !== 'sandbox') {
     let refund = 0;
     for (const [material, count] of Object.entries(projectMaterials(p,PROJECTS))) {
@@ -2237,8 +2245,17 @@ const fastNavigationStates=new WeakSet(), navigationCaches=new WeakMap();
 let activeNavigation=null;
 export function enableFastNavigation(s){fastNavigationStates.add(s);}
 function prepareNavigation(s){
-  const campSignature=JSON.stringify([s.landSeed,s.worldSettings,s.camp,s.campSite]);
   let cache=navigationCaches.get(s);
+  // Checked in full earlier this tick: since then a tick can only have finished or cultivated a
+  // tended site (the camp, the world's settings and where things stand are the player's to change),
+  // and it throws the cache away itself when it fells a tree or adds a site.
+  const tick=tickSerial();
+  if(tick&&cache?.tick===tick&&cache.land===landIndex(s,PROJECTS)){
+    let same=true;
+    for(const [p,old] of cache.tended)if(old.cultivated!==!!p.cultivation||old.complete!==(p.work>=PROJECTS[p.key].work)){same=false;break;}
+    if(same)return cache;
+  }
+  const campSignature=JSON.stringify([s.landSeed,s.worldSettings,s.camp,s.campSite]);
   let same=cache?.campSignature===campSignature&&cache.projects.length===s.projects.length;
   // The same land means the same project objects as last time, and a wild tree can only have been felled.
   const land=landIndex(s,PROJECTS),known=same&&cache.land===land;
@@ -2248,7 +2265,7 @@ function prepareNavigation(s){
     const size=projectSiteSize(p);
     if(old.id!==p.id||old.key!==p.key||old.x!==p.x||old.z!==p.z||old.rotation!==p.rotation||old.felled!==p.felled||old.cultivated!==!!p.cultivation||old.complete!==(p.work>=PROJECTS[p.key].work)||old.w!==size[0]||old.d!==size[1]){same=false;break;}
   }
-  if(same)cache.land=land;
+  if(same&&cache.land!==land){cache.land=land;cache.tended=tendedEntries(s,cache.projects);}
   if(!same){
     const obstacles=new Map();
     for(const p of s.projects){
@@ -2260,22 +2277,49 @@ function prepareNavigation(s){
           }
       }
     }
-    cache={campSignature,land,piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:s.projects.map(p=>{const [w,d]=projectSiteSize(p);return {wild:wildShortcuts()&&PROJECTS[p.key].kind===WILD_KIND,work:p.work,id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:new Map(),terrain:new Map(),routes:new Map(),roads:new Map(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
+    cache={campSignature,land,piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:s.projects.map(p=>{const [w,d]=projectSiteSize(p);return {wild:wildShortcuts()&&PROJECTS[p.key].kind===WILD_KIND,work:p.work,id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:cellAnswers(),terrain:cellAnswers(),routes:new Map(),roads:cellAnswers(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
+    cache.tended=tendedEntries(s,cache.projects);
   }
+  cache.tick=tick;
   return cache;
 }
+// Each site that is not a wild tree with what the navigation cache recorded of it.
+function tendedEntries(s,entries){
+  const pairs=[];
+  s.projects.forEach((p,i)=>{if(!entries[i].wild)pairs.push([p,entries[i]]);});
+  return pairs;
+}
 function invalidateNavigation(s){navigationCaches.delete(s);if(activeNavigation?.state===s)activeNavigation=null;}
+// The navigation cache remembers a yes or no per half-cell point of the map in a flat array
+// (0 not asked yet, 1 no, 2 yes); any other point falls back to a map keyed by its coordinates.
+const HALF_CELLS=(CELL_MAX-CELL_MIN)*2+1;
+function halfCell(x,z){
+  const gx=(x-CELL_MIN)*2,gz=(z-CELL_MIN)*2;
+  return gx>=0&&gz>=0&&gx<HALF_CELLS&&gz<HALF_CELLS&&Number.isInteger(gx)&&Number.isInteger(gz)?gx+gz*HALF_CELLS:-1;
+}
+const cellAnswers=()=>({flat:new Int8Array(HALF_CELLS*HALF_CELLS),other:new Map()});
 function occupied(s,x,z){
   if(activeNavigation?.state!==s)return occupiedUncached(s,x,z);
-  const key=`${x},${z}`,cache=activeNavigation.cells;
-  if(!cache.has(key))cache.set(key,occupiedUncached(s,x,z));
-  return cache.get(key);
+  const cache=activeNavigation.cells,at=halfCell(x,z);
+  if(at>=0){
+    const known=cache.flat[at];
+    if(known)return known===2;
+    const answer=occupiedUncached(s,x,z);
+    cache.flat[at]=answer?2:1;
+    return answer;
+  }
+  const key=`${x},${z}`;
+  if(!cache.other.has(key))cache.other.set(key,occupiedUncached(s,x,z));
+  return cache.other.get(key);
 }
 function terrainBlocked(s,x,z,cache){
-  const key=`${x},${z}`;
-  if(cache?.terrain.has(key))return cache.terrain.get(key);
+  const at=cache?halfCell(x,z):-1;
+  if(at>=0){const known=cache.terrain.flat[at];if(known)return known===2;}
+  const key=cache&&at<0?`${x},${z}`:'';
+  if(key&&cache.terrain.other.has(key))return cache.terrain.other.get(key);
   const blocked=(coastAt(x,z,1,s.landSeed)&&!onPier(s,x,z,PROJECTS,cache?.piers))||(riverBankAt(x,z,.5,s.landSeed)&&!crossingAt(s,x,z))||(cache?.camp||blockedCamp(s)).some(c=>c.x===x&&c.z===z);
-  cache?.terrain.set(key,blocked);
+  if(at>=0)cache.terrain.flat[at]=blocked?2:1;
+  else if(key)cache.terrain.other.set(key,blocked);
   return blocked;
 }
 function occupiedUncached(s, x, z) {
@@ -2497,27 +2541,28 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
     const possibleStarts = activeNavigation.pockets.get(`${step}:${key(...end)}`);
     if (possibleStarts && !possibleStarts.has(key(...start))) return null;
   }
-  const queue = new PathQueue(),
-    parent = new Map([[key(...start), null]]),
-    costs = new Map([[key(...start), 0]]);
-  queue.push({ x: start[0], z: start[1], cost: 0, priority: 0 });
+  // Costs and the way back are kept per half-cell in arrays reused by every search; a cell's
+  // entries count only while its stamp is this search's. A walker standing off the map starts
+  // from a slot of its own (nothing can step back onto a cell out there).
+  const search=++searchStamp, OFF_MAP=HALF_CELLS*HALF_CELLS;
+  const startAt=halfCell(start[0],start[1]), origin=startAt<0?OFF_MAP:startAt;
+  const queue = new PathQueue();
+  searchSeen[origin]=search;searchCost[origin]=0;searchParent[origin]=-1;
+  let reached=1;
+  queue.push({ x: start[0], z: start[1], cost: 0, priority: 0, at: origin });
   let checkedDestination = false;
   while (queue.length) {
-    if (!checkedDestination && costs.size >= 1024) {
+    if (!checkedDestination && reached >= 1024) {
       checkedDestination = true;
       if (isolatedDestination(s, start, end, step)) return null;
     }
-    const { x, z, cost } = queue.pop();
-    if (cost > costs.get(key(x, z))) continue;
+    const { x, z, cost, at } = queue.pop();
+    if (cost > searchCost[at]) continue;
     if (x === end[0] && z === end[1]) {
       if(reachOnly)return walkSegmentClear(s,{x,z},to)?[]:null;
       const path = [];
-      let k = key(x, z);
-      while (parent.get(k) !== null) {
-        const [px, pz] = k.split(",").map(Number);
-        path.unshift({ x: px, z: pz });
-        k = parent.get(k);
-      }
+      for (let k = at; searchParent[k] >= 0; k = searchParent[k])
+        path.unshift({ x: CELL_MIN + (k % HALF_CELLS) / 2, z: CELL_MIN + Math.floor(k / HALF_CELLS) / 2 });
       if (path.length && (to.x !== end[0] || to.z !== end[1]))
         path.push({ x: to.x, z: to.z });
       if(path.length&&!walkSegmentClear(s,path.at(-2)||from,path.at(-1)))return null;
@@ -2539,40 +2584,41 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       if(!result.every((point,index)=>walkSegmentClear(s,index?result[index-1]:from,point)))return null;
       return result;
     }
-    for (const [dx, dz] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      const nx = x + dx*step,
-        nz = z + dz*step,
-        k = key(nx, nz);
+    const atStart = x===start[0]&&z===start[1];
+    for (let side = 0; side < 4; side++) {
+      const nx = x + STEP_X[side]*step,
+        nz = z + STEP_Z[side]*step;
       if (
         nx < CELL_MIN + 1 ||
         nx > CELL_MAX - 2 ||
         nz < CELL_MIN + 1 ||
         nz > CELL_MAX - 2 ||
         occupied(s, nx, nz) || (step<1&&!walkSegmentClear(s,{x,z},{x:nx,z:nz})) ||
-        (x===start[0]&&z===start[1]&&!walkSegmentClear(s,from,{x:nx,z:nz}))
+        (atStart&&!walkSegmentClear(s,from,{x:nx,z:nz}))
       )
         continue;
       // Walkers favour made roads, then tracks others have already worn.
       const nextCost = cost + step*(roadAt(s, nx, nz) ? 0.65 : trodden(s, nx, nz) ? 0.8 : 1);
-      if (nextCost >= (costs.get(k) ?? Infinity)) continue;
-      costs.set(k, nextCost);
-      parent.set(k, key(x, z));
+      const k = (nx-CELL_MIN)*2 + (nz-CELL_MIN)*2*HALF_CELLS;
+      if (searchSeen[k] === search) { if (nextCost >= searchCost[k]) continue; }
+      else { searchSeen[k] = search; reached++; }
+      searchCost[k] = nextCost;
+      searchParent[k] = at;
       queue.push({
         x: nx,
         z: nz,
         cost: nextCost,
         priority:
           nextCost + 0.65 * (Math.abs(nx - end[0]) + Math.abs(nz - end[1])),
+        at: k,
       });
     }
   }
   return null;
 }
+const STEP_X=[1,-1,0,0], STEP_Z=[0,0,1,-1];
+let searchStamp=0;
+const searchSeen=new Uint32Array(HALF_CELLS*HALF_CELLS+1), searchCost=new Float64Array(HALF_CELLS*HALF_CELLS+1), searchParent=new Int32Array(HALF_CELLS*HALF_CELLS+1);
 function go(s, r, target) {
   if (Math.hypot(r.x - target.x, r.z - target.z) < 0.01) {
     r.target = null;
@@ -2637,7 +2683,7 @@ export function tentDoor(s, i) {
 }
 export function restingDoor(s, i) {
   const r = s.people[i];
-  const p = s.projects.find((p) => p.id === r.restSite);
+  const p = projectById(s,PROJECTS,r.restSite);
   if (!p) return campRestEntrances.get(r)||tentDoor(s,i);
   return buildingFront(p);
 }
@@ -2760,7 +2806,7 @@ function shelfDoor(s,r,site) {
   return geometry.work.find(t=>!occupied(s,t.x,t.z)&&route(s,r,t,true)) || workSpot(s,r,site);
 }
 function storageStop(s,r,i,id) {
-  const site=id&&s.projects.find(p=>p.id===id);
+  const site=id&&projectById(s,PROJECTS,id);
   const point=site&&shelfDoor(s,r,site);
   return point ? {site,point,name:projectLabel(site,PROJECTS)} :
     {point:supplySpot(s,r,i),name:'Receiving crates'};
@@ -2811,7 +2857,7 @@ function mealShelf(s,r){
 // to a need. Once collected, the goods and their expiry dates travel together.
 function stockRunStep(s,r,i){
   const job=r.stockRun;
-  const site=s.projects.find(p=>p.id===job.to);
+  const site=projectById(s,PROJECTS,job.to);
   const destination=shelfDoor(s,r,site);
   if(!job.picked){
     const source=storageStop(s,r,i,job.from);
@@ -2973,7 +3019,8 @@ export function endWeekend(s) {
 export function tick(s,dt,slowDt=dt){
   // Nobody has set foot on the land until the arrival is over.
   const before=s.stage==='arrival'||s.arrivalAnimating?null:footfallBefore(s);
-  try { return tickWithNavigation(s,dt,slowDt); } finally { releaseEquipment(s); if(before&&dt>0)recordFootfall(s,before,dt); }
+  const outer=beginTick();
+  try { return tickWithNavigation(s,dt,slowDt); } finally { endTick(outer); releaseEquipment(s); if(before&&dt>0)recordFootfall(s,before,dt); }
 }
 function tickWithNavigation(s,dt,slowDt){
   if(!fastNavigationStates.has(s))return tickUncached(s,dt,slowDt);
@@ -3185,7 +3232,7 @@ function tripStep(s, ctx) {
         else {
           const id = trip.material,
             item = MATERIALS[id];
-          const project = s.projects.find(p => p.id === trip.project);
+          const project = projectById(s,PROJECTS,trip.project);
           const orders = trip.projects || [trip.project];
           const n=purchaseQuantity(trip,MATERIALS),unloading=n+returnedFoodQuantity(s,trip);
           if(unloading>0&&storedMaterials(s)+unloading>storageCapacity(s))continue;
@@ -3277,7 +3324,7 @@ function residentsStep(s, ctx) {
     residentTurn(s,r,i,dt,needApi,pending);
     if(!!carrying!==!!r.cargo && r.action!=='town' && !r.tentPhase && !r.needTask && !r.outsideWork){
       const trip=run||r.stockRun;
-      const site=trip&&s.projects.find(p=>p.id===(r.cargo?trip.from:trip.to));
+      const site=trip&&projectById(s,PROJECTS,(r.cargo?trip.from:trip.to));
       const [w,d]=site?footprint(site):[0,0];
       const facing=site&&!site.removal&&(!site.storagePaused||r.cargo)
         ? {x:site.x+(w-1)/2,z:site.z+(d-1)/2} : trip?s.stock:null;
@@ -3486,7 +3533,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
         // One runner can refill an empty home even on a busy farm.
         if(r.home&&!r.job&&!pending.constructionPending&&!s.infrastructure.hungry&&
-          !s.projects.find(p=>p.id===r.home)?.stores?.meals && startStockRun(s,r,i,true))continue;
+          !projectById(s,PROJECTS,r.home)?.stores?.meals && startStockRun(s,r,i,true))continue;
         // Ripe crops, thirsty beds and animals cannot wait. Preparing and planting can:
         // while building or clearing is waiting, only part of the village tends beds.
         if (farmJobsPending && operationalWork(s,r,i,dt,false,bedHandsFull(s,r,pending) ? 'farm-pressing' : 'farm')) continue;
@@ -3725,6 +3772,7 @@ function restoreState(text, fail) {
     if(Array.isArray(s.operations))s.operations=s.operations.filter(o=>!retiredSites.has(o.site)&&!['salvage','hardware','tools'].includes(o.recipe));
     if(s.infrastructure?.nodes){
       for(const id of retiredSites)delete s.infrastructure.nodes[id];
+      nodesChanged(s.infrastructure.nodes);
       if(Array.isArray(s.infrastructure.links))s.infrastructure.links=s.infrastructure.links.filter(l=>!retiredSites.has(l.from)&&!retiredSites.has(l.to));
     }
     if(s.trip?.material==='salvage'){
@@ -3957,7 +4005,7 @@ function restoreState(text, fail) {
       if(r.friendships!==undefined && (!r.friendships || typeof r.friendships!=='object' || Array.isArray(r.friendships) || Object.entries(r.friendships).some(([id,value])=>id===r.id || !fresh.people.some(p=>p.id===id) || !Number.isFinite(value) || value<0 || value>100))) return fail('resident friendships');
       ensureNeeds(r,i);
       if (r.cargo && r.haulStage === 'site' && r.haulLoads && r.job) {
-        const project=s.projects.find(p=>p.id===r.job);
+        const project=projectById(s,PROJECTS,r.job);
         if(project?.depot) project.staged=(project.staged||0)+r.haulLoads;
       }
       r.haulLoads=0; r.haulStage=null;
@@ -4118,7 +4166,7 @@ function restoreState(text, fail) {
     for(const op of s.operations||[]){
       const recipe=PROCESSES[op.recipe];
       if(!recipe?.muck || op.done)continue;
-      const site=s.projects.find(p=>p.id===op.site);
+      const site=projectById(s,PROJECTS,op.site);
       if(!site?.animalCare || PROJECTS[site.key].kind!==recipe.kind || op.returnItems ||
          (op.phase==='return' ? !(op.harvestOutput?.scraps>=1) : !(site.animalCare.manureKg>=1)))return fail('pen cleaning');
     }

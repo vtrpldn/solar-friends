@@ -1,7 +1,7 @@
 import { brl } from "./money.js";
 import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze} from './animal-care.js';
 import {projectMaterials} from './project-materials.js';
-import {tendedProjects} from './wild-land.js';
+import {tendedProjects,projectExists} from './wild-land.js';
 import {activeTrips} from "./trip-state.js";
 import {CROP_CARE,GAME_DAY} from './biological-production.js';
 // Inspection/service intervals are engineering assumptions, not warranties.
@@ -94,7 +94,7 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
  const weatherDays=VEHICLE_WEATHER_DAYS[carsSheltered(s,defs)?'sheltered':'open'];
  for(const v of u.vehicles)v.condition=Math.max(0,v.condition-dt/GAME_DAY*30/weatherDays);
  for(let i=0;i<2;i++)if(u.automatic&&u.vehicles[i].condition<70&&!u.jobs.some(j=>j.vehicle===i&&!j.done))u.jobs.push({vehicle:i,work:0,partsPaid:false,done:false});
- u.jobs=u.jobs.filter(j=>!j.done&&(j.vehicle!==undefined||s.projects.some(p=>p.id===j.target)));
+ if(u.jobs.length)u.jobs=u.jobs.filter(j=>!j.done&&(j.vehicle!==undefined||projectExists(s,defs,j.target)));
 }
 export function serviceParts(job){
  if(job.care)return {fodder:ANIMAL_CARE[job.care].fodder-(job.graze?1:0)};

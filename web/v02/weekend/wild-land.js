@@ -13,6 +13,18 @@ export function setWildShortcuts(on) { shortcuts = !!on; }
 
 export const WILD_KIND = 'wild-tree';
 
+// Inside a tick only the simulation changes the land, and it says so (nodesChanged), so an index
+// checked once in a tick is good for the rest of it. Outside a tick anything may have happened
+// (the player, a check poking at the state), so every call compares the whole list.
+let ticking = false, trustedLand = null, trustedLength = 0, trustedNodes = null;
+let serial = 0;
+export function beginTick() { const outer = ticking; ticking = true; if (!outer) serial++; return outer; }
+// A number for the tick now running, 0 outside one: what was checked under it still holds.
+export const tickSerial = () => ticking ? serial : 0;
+export function endTick(outer) { ticking = outer; if (!outer) trustedLand = trustedNodes = null; }
+// A utility node was added to or taken out of these nodes.
+export function nodesChanged(nodes) { if (trustedNodes === nodes) trustedNodes = null; }
+
 const lands = new WeakMap();
 // {all, tended}: tended is s.projects without the wild trees, in the same order. The same object
 // comes back until a project is added, removed or replaced, so a caller can tell whether it has
@@ -21,6 +33,9 @@ export function landIndex(s, defs) {
   const all = s.projects;
   if (!shortcuts) return {all, tended: all};
   const known = lands.get(all);
+  // A tick adds to the list or swaps it for a filtered one; it never reorders or replaces in place.
+  if (known && trustedLand === all && trustedLength === all.length) return known;
+  if (ticking) { trustedLand = all; trustedLength = all.length; }
   if (known && known.seen.length === all.length) {
     const {seen} = known;
     let i = 0;
@@ -32,13 +47,24 @@ export function landIndex(s, defs) {
   return land;
 }
 export const tendedProjects = (s, defs) => landIndex(s, defs).tended;
+// The project with this id: s.projects.find(p => p.id === id) without walking hundreds of trees.
+export function projectById(s, defs, id) {
+  const land = landIndex(s, defs);
+  if (!land.seen) return land.all.find(p => p.id === id);
+  if (!land.ids) { land.ids = new Map(); for (const p of land.all) if (!land.ids.has(p.id)) land.ids.set(p.id, p); }
+  return land.ids.get(id);
+}
+// Whether every one of these ids is still a project's.
+export const projectExists = (s, defs, id) => projectById(s, defs, id) !== undefined;
 
 const nodeIndexes = new WeakMap();
 // {all, live, at} for a utility system: every node, and those that are not wild trees with their
 // positions in `all`. The same object comes back until a node is added, removed or replaced.
 export function nodeIndex(sys) {
+  if (trustedNodes === sys.nodes && shortcuts) return nodeIndexes.get(sys.nodes);
   const all = Object.values(sys.nodes);
   if (!shortcuts) return {all, live: all, at: all.map((_, i) => i)};
+  if (ticking) trustedNodes = sys.nodes;
   const known = nodeIndexes.get(sys.nodes);
   if (known && known.all.length === all.length) {
     const old = known.all;
