@@ -73,7 +73,7 @@ if(edition>=3){
     timber=mix(timber,vec3(.81,.61,.28)*(.4+band),green*.76);
     timber=mix(timber,vec3(.22,.34,.32)*(.55+band),blue);
     rgb=mix(timber,vec3(.14,.064,.034),.56*edge)+bevel*vec3(.22,.17,.105);
-  }else{
+  }else if(edition==11){
     // Collect light only around real highlights, including lamps at night.
     float glowPool=0.;
     for(int k=0;k<12;k++){
@@ -88,6 +88,56 @@ if(edition>=3){
     rgb=mix(twilight,vec3(1.,.29+.56*y,.085),fire);
     rgb+=vec3(1.,.48,.11)*min(.47,glowPool*.095);
     rgb+=vec3(.32,.19,.48)*edge*.32;
+  }else if(edition==12){
+    // The tubes and their bloom both follow breaks in the scene.
+    vec3 tube=mix(vec3(1.,.035,.53),vec3(.01,.98,1.),green);
+    tube=mix(tube,vec3(1.,.75,.03),blue);
+    float line=max(edge,smoothstep(.035,.16,length(vec2(dFdx(y),dFdy(y)))));
+    float haloPower=0.;
+    for(int k=0;k<12;k++){
+      float angle=float(k)*2.39996;
+      vec2 ray=vec2(cos(angle),sin(angle))*sqrt(float(k)+1.)*2.4;
+      haloPower+=smoothstep(.016,.18,length(texture2D(village,paintUV+ray*pixel).rgb-center));
+    }
+    rgb=vec3(.025,.008,.105)+tube*(.27*y*y+.046*haloPower+line)+vec3(.33)*line*line;
+  }else if(edition==13){
+    vec3 candy=mix(vec3(1.,.75,.32),vec3(.51,.93,.55),green);
+    candy=mix(candy,vec3(1.,.21,.46),warm);
+    candy=mix(candy,vec3(.33,.84,1.),blue);
+    rgb=mix(vec3(.42,.12,.31),candy,smoothstep(.03,.52,y));
+    // Drape icing over the near side of each change in height.
+    float lip=(depthAt(paintUV+pixel*vec2(0.,4.))-centerDepth)*depthRange;
+    float icing=max(smoothstep(.23,.57,lip),.65*edge);
+    rgb=mix(rgb,vec3(1.,.97,.84),max(icing,smoothstep(.49,.79,y)));
+  }else if(edition==14){
+    // Offset two impressions of the dark shapes behind the ink.
+    vec3 ink=vec3(.065,.018,.11);
+    vec3 page=vec3(1.,.94,.77);
+    for(int k=2;k>0;k--){
+      vec3 printColor=texture2D(village,paintUV+pixel*vec2(-10.,6.)*float(k)).rgb;
+      float stamp=1.-smoothstep(.067,.094,dot(printColor,vec3(.26,.64,.10)));
+      page=mix(page,k==2?vec3(1.,.71,.015):vec3(.99,.065,.12),stamp);
+    }
+    rgb=mix(page,ink,max(edge,1.-smoothstep(.24,.285,y)));
+    rgb=mix(rgb,vec3(.95,.04,.095),warm*smoothstep(.28,.34,y));
+  }else if(edition==15){
+    // A folded reflection ramp turns subtle shading into liquid bands.
+    float bend=y+.07*green-.06*warm+.16*length(vec2(dFdx(y),dFdy(y)));
+    vec3 oil=.5+.5*cos(29.*bend+vec3(0.,2.,4.));
+    float shine=pow(.5+.5*cos(53.*bend),6.);
+    rgb=mix(vec3(.11,.025,.24),oil,smoothstep(.05,.46,y));
+    rgb=mix(rgb,vec3(1.,.98,.8),shine*.93);
+    rgb*=1.-edge*.65;
+  }else if(edition==16){
+    // Fold in pixel space so each reflected sector preserves its aspect ratio.
+    vec2 pos=(paintUV-.5)/pixel;
+    float sector=3.14159265/3.;
+    float angle=abs(mod(atan(pos.y,pos.x+0.0001)+sector*.5,sector)-sector*.5)+.52;
+    vec2 uv=vec2(.29,.43)+vec2(cos(angle),sin(angle))*length(pos)*pixel*.70;
+    vec3 prism=texture2D(village,uv).rgb;
+    rgb=sqrt(max(prism,vec3(0.)))*vec3(1.6,1.62,1.8);
+    rgb=mix(vec3(dot(rgb,vec3(.26,.64,.10))),rgb,2.4);
+    rgb=mix(rgb,vec3(.17,.015,.35),1.-smoothstep(.015,.13,length(prism)));
   }
   gl_FragColor.rgb=rgb;
   return;

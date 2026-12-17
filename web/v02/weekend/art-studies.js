@@ -11,6 +11,11 @@ const proposals=[
   ['Cianotipia','A photographic negative in Prussian blue with luminous ivory outlines.'],
   ['Marchetaria','Fitted pieces of honey, walnut and rosewood with bevelled edges.'],
   ['Noite de São João','Indigo twilight and amber light spilling from the brightest surfaces.'],
+  ['Fliperama neon','Electric cyan and hot pink trace the village like an arcade cabinet after dark.'],
+  ['Vila de açúcar','Strawberry roofs, pistachio lawns and thick vanilla icing on every ridge.'],
+  ['Samba gráfico','Black ink leaps off the page, leaving a trail of red and yellow prints.'],
+  ['Mercúrio mágico','Pools of liquid chrome catch shifting bands of violet, lime and gold.'],
+  ['Caleidoscópio','Six mirrored slices turn the farm into a flower of repeating rooftops.'],
 ];
 const styles=[
   ...Object.entries(ART_STYLES).map(([key,name])=>({key,name})),
