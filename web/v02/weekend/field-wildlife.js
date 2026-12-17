@@ -127,5 +127,12 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
    o.scale.setScalar(a.base*(1+index*.047));
   }
  }
- return {update,position(id){return actors.find(a=>a.id===id)?.rig.root.position;}};
+ return {update,nearby(position){
+   let found=null,best=16;
+   for(const a of actors){
+     const d=position.distanceTo(a.rig.root.position);
+     if(d<best){found=a.id;best=d;}
+   }
+   return found;
+ },position(id){return actors.find(a=>a.id===id)?.rig.root.position;}};
 }

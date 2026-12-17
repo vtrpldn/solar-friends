@@ -120,6 +120,7 @@ export function createManagement({
     const opening = !dialog.open;
     const change = view !== next || opening;
     index.visit(view, next, options, opening);
+    if(next==='journal' && options.species) $('journal-screen').dataset.species=options.species;
     directoryOptions = next === 'directory' ? options : undefined;
     view = next;
     if(next==='food' && options.budget)purchaseSettingsOpen=true;

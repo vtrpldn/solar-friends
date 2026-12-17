@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {launchBrowser} from "./browser.mjs";
 import {serve} from "./serve.mjs";
-import {seedSave,village} from "./fixtures.mjs";
+import {createEcovillage,ECOVILLAGES} from "../web/v02/weekend/ecovillages.js";
+import {seedSave,village,advance} from "./fixtures.mjs";
 import {restore} from "../web/v02/weekend/simulation.js";
 
 const server=await serve(),browser=await launchBrowser();
@@ -32,6 +33,15 @@ try {
   await page.waitForFunction(()=>window.walkState().active && !window.walkState().actor && !window.walkState().paused);
   await page.waitForTimeout(450);
   await shot("walk");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(()=>window.walkState().paused);
+  await page.locator(".walk-clock").filter({hasText:"Paused"}).waitFor();
+  await page.selectOption(".walk-home select",{label:"Map pin"});
+  await page.waitForFunction(()=>/^(Here|\d+ m)$/.test(document.querySelector(".walk-home span").textContent));
+  await page.selectOption(".walk-home select",{label:"River"});
+  assert.equal(await page.locator(".walk-home select option:checked").innerText(),"River");
+  await page.click(".walk-clock");
+  await page.waitForFunction(()=>!window.walkState().paused);
   const start=await read();
   assert.equal(start.active,"iara");
   await page.keyboard.down("w");
@@ -64,6 +74,36 @@ try {
   await page.click("#walk-hud button");
   await page.waitForFunction(()=>!window.walkState().active);
   assert.equal((await read()).paused,true);
+  async function scenario(state,mode){
+    const tab=await browser.newPage({viewport:{width:1280,height:800}});
+    tab.on("pageerror",e=>errors.push(e.message));
+    state.view={...s.view,paused:true};
+    await seedSave(tab,state,{mode});
+    await tab.goto("http://127.0.0.1:"+server.address().port+"/v2/?mode="+mode);
+    await tab.locator('[data-panel-toggle="people"]').first().click();
+    await tab.click("#start-walk");
+    await tab.waitForTimeout(550);
+    return tab;
+  }
+  const town=await scenario(createEcovillage(ECOVILLAGES[0],"sandbox","ocean"),"sandbox");
+  if(process.env.MAP_SHOTS)await town.screenshot({path:"artifacts/walk-commons.png"});
+  assert(await town.locator(".walk-home select option").allTextContents().then(list=>list.includes("Home")));
+  await town.locator(".walk-actions button").filter({hasText:"View Bento"}).click();
+  assert.equal(await town.locator("#resident-detail h2").innerText(),"Bento");
+  await town.click("#start-walk");
+  await town.locator(".walk-actions button").filter({hasText:"Inspect"}).click();
+  await town.locator("#selection").waitFor({state:"visible"});
+  await town.close();
+  const {s:river}=village();
+  advance(river,{seconds:.2});
+  Object.assign(river.people[0],{x:10,z:29});
+  river.people[0].needs.hydration=5;
+  const wild=await scenario(river,"story");
+  await wild.locator(".walk-alert").waitFor();
+  if(process.env.MAP_SHOTS)await wild.screenshot({path:"artifacts/walk-wild.png"});
+  await wild.locator(".walk-actions button").filter({hasText:"Journal"}).click();
+  await wild.locator('#journal-screen [data-species="capybara"][aria-pressed="true"]').waitFor();
+  await wild.close();
   assert.deepEqual(errors,[]);
   console.log("PASS resident selection, village time, movement, looking, saves and both exits");
 } finally {

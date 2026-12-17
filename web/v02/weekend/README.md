@@ -8,7 +8,9 @@ Build an ecovila through planning, resource tradeoffs and resident activity. The
 
 ## Starting and navigating
 
-After camp is set up, open **Residents** (N), select someone outdoors and choose **First person**. You can also open the picker from **View & options**. Walk with WASD, hold Shift to jog when empty-handed and drag or use the arrow keys to look around. The gold arrow points toward camp. Press Esc or select **Back to village** to return to the previous camera.
+After camp is set up, open **Residents** (N), select someone outdoors and choose **First person**. You can also open the picker from **View & options**. Walk with WASD, hold Shift to jog when empty-handed and drag or use the arrow keys to look around. Choose a destination beside the gold arrow to see its direction and distance. To mark a spot, centre the village camera on it before entering first person, then choose **Map pin**. Press Space to pause or resume. While time runs, walking wears paths and costs energy and water. Jogging doubles the cost per metre. Looking around without moving preserves the resident’s current activity.
+
+Nearby actions end the walk and open the relevant resident profile, building, field or Naturalist’s Journal entry. The same applies to urgent alerts. When needs run low, **Resume care** returns control to the resident and resumes time. Press Esc or select **Back to village** to return to the previous camera.
 
 The resident stays where you walked and can resume their duties from there. A running village advances at 1× during a walk and returns to its previous speed on exit. A paused village stays paused. Residents who are asleep, away, on a canoe or taking a private break become available when they return. Leaving the tab ends the walk. Saves keep the resident’s position and reopen in village view.
 

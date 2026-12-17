@@ -62,7 +62,8 @@ export function showJournal(host,s,locate){
  const now=id=>live.find(v=>v.id===id);
  const rank=f=>now(f.id)?0:records[f.id]?1:2;
  list.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
- let choice=list[0];
+ let choice=list.find(f=>f.id===host.dataset.species)||list[0];
+ delete host.dataset.species;
  host.innerHTML=`<div class="field-book">
  <div class="species-index"><div class="journal-filters"><input type="search" placeholder="Name, habitat or role" aria-label="Search wildlife"><select aria-label="Filter records"><option>All</option><option>Here now</option><option>Recorded</option><option>Unseen</option></select></div>
  <div class="species-list"></div></div>

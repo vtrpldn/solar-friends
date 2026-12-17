@@ -54,12 +54,21 @@
       <div class="walk-top">
         <div><strong></strong><span class="walk-heading"></span></div>
         <div class="walk-home">
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="#ffdb84" d="M10 1 18 18 10 14 2 18Z"/></svg>
-          <span></span>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="#ffdb84" d="M10 1 18 18 10 14 2 18Z" /></svg>
+          <select aria-label="Compass destination"></select><span></span>
         </div>
-        <button>Back to village <span data-walk-key="back"></span></button>
+        <button class="walk-exit">Back to village <span data-walk-key="back"></span></button>
       </div>
-      <div class="walk-help"><span><span data-walk-key="pan"></span> Walk</span><span class="walk-jog"><span data-walk-key="pan-fast"></span> Jog</span><span>Drag or use <span class="look-keys"></span> to look</span></div>
+      <div class="walk-status">
+        <button class="walk-clock"></button>
+        <button class="walk-alert" hidden></button>
+        <button class="walk-care" hidden>Resume care</button>
+      </div>
+      <div class="walk-bottom">
+        <div class="walk-actions"></div>
+        <div class="walk-needs"></div>
+        <div class="walk-help"><span><span data-walk-key="pan"></span> Walk</span><span class="walk-jog"><span data-walk-key="pan-fast"></span> Jog</span><span>Drag or use <span class="look-keys"></span> to look</span><span><span data-walk-key="pause"></span> Pause / resume</span></div>
+      </div>
     </section>
     <button id="wild-watch" hidden></button>
     <span id="map-reticle" aria-hidden="true" hidden></span>

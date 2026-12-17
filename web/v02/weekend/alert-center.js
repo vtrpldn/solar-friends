@@ -155,5 +155,5 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     dialog.showModal();
   }
   read.onclick = bell.onclick = toggle;
-  return {render, toggle};
+  return {render, toggle, get urgent(){return active.filter(a=>a.severity==='urgent');}};
 }

@@ -9,8 +9,18 @@ body[data-walking] #world:active {cursor:grabbing}
   border:1px solid #ffefbd66; box-shadow:0 3px 8px #10281d33;
 }
 .walk-heading {font-variant-numeric:tabular-nums; color:#ffdb84; min-width:68px}
-.walk-home,.walk-help {position:absolute; left:50%; transform:translateX(-50%)}
-.walk-help {bottom:24px; gap:26px; white-space:nowrap}
+.walk-home,.walk-bottom {position:absolute; left:50%; transform:translateX(-50%)}
+.walk-bottom {bottom:18px; display:grid; gap:8px; justify-items:center; white-space:nowrap}
+.walk-help {gap:22px; font-size:14px}
+.walk-actions,.walk-status,.walk-needs {display:flex; align-items:center; gap:9px}
+.walk-status {margin:0 20px}
+.walk-needs {background:#19392eee; padding:7px 16px; border-radius:22px; font-size:14px; gap:16px}
+.walk-needs .low {color:#ffbc8c; font-weight:bold}
+#walk-hud .walk-alert,#walk-hud .walk-care {background:#903820; color:white}
+#walk-hud .walk-clock {padding:7px 13px}
+#walk-hud .walk-home {padding:5px 16px;gap:8px}
+#walk-hud select {pointer-events:auto; max-width:220px; cursor:pointer; color:#ffdf97; background:#213e33; border:1px solid #ffdf9755; font:inherit; padding:4px 8px; border-radius:16px}
+#walk-hud button:focus-visible,#walk-hud select:focus-visible {outline:3px solid #ffc953}
 #walk-hud [data-walk-key] {background:var(--paper); color:#213e33; border:1px solid currentColor; border-radius:6px; font:600 13px Outfit,system-ui; padding:2px 6px; margin:0 3px}
 #walk-hud button {pointer-events:auto; background:var(--paper); font-weight:600; color:var(--ink)}
 #walk-hud button:hover {background:#ffdf97}

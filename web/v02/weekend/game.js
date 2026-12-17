@@ -147,6 +147,7 @@ import {
   disposeModel,
 } from "../library/catalog.js";
 import { createResident, animateResident } from "../residents/rig.js";
+import { walkingHills } from "./terrain.js";
 import { walkingSky } from "./walking-sky.js";
 import { firstPerson } from "./first-person.js";
 import { createVisitors } from "./visitors.js";
@@ -407,6 +408,8 @@ const groundWear = livedLook ? createGroundWear() : null;
 let wearPainted = -Infinity;
 const ground = createTerrain(s.landSeed, s.elevationSeed, s.terrainPads, groundWear?.texture);
 scene.add(ground);
+const horizon=walkingHills(ground,s.landSeed);
+scene.add(horizon.mesh);
 const rain = createRain(ground);
 scene.add(rain.mesh);
 let accessRoad = compactModel(createAccessRoad(s.elevationSeed, s.terrainPads));
@@ -1448,7 +1451,7 @@ $("world").addEventListener("pointerdown", (e) => {
 $("world").addEventListener("pointermove", (e) => {
   terrainStroke = null;
   setKeyboardAim(false);
-  if (!farmingUI.placingField()) previewMapAction(e);
+  if (!walk.resident && !farmingUI.placingField()) previewMapAction(e);
 }, true);
 function previewMapAction(e) {
   if (openPanel === "terrain-panel") {
@@ -2242,7 +2245,7 @@ const actionText = {
   produce: "Preparing supplies",
   install: "Installing utilities",
   "fetch-water": "Fetching water",
-  blocked: "Waiting for supplies or utilities",
+  blocked: "Check route, supplies or utilities",
   rest: "Resting in the tent",
   relax: "Enjoying the clearing",
   look: "Taking in the surroundings",
@@ -3291,8 +3294,21 @@ const updateWalkingSky=walkingSky(scene);
 let gridBeforeWalk=false;
 const walk=firstPerson({
   state:()=>s, ground:residentGround, reducedMotion,
+  mapPin:()=>({x:32+controls.target.x/METRES_PER_CELL,z:32+controls.target.z/METRES_PER_CELL}),
+  paused:()=>paused, togglePause:()=>$("pause").click(),
+  urgent:()=>alerts.urgent, showAlerts:()=>alerts.toggle(),
+  wildlife:()=>wildlifeSurvey,
+  identify:id=>management.open("journal",{species:id}),
+  profile:id=>{expandedResident=id;residentTab="Overview";setPanel("people");},
+  inspect:p=>{
+    selected=p.id;
+    focus(p);
+    refreshUI();
+    if(p.cultivation)farmingUI.open();
+  },
   onExit(r,reason){
     controls.enabled=true;
+    horizon.mesh.visible=false;
     grid.visible=gridBeforeWalk;
     previousMotion=captureMotion(s);
     focusWorld();
@@ -3309,6 +3325,8 @@ $("walk-picker").onclick=()=>{
 };
 function explore(r){
   if(!walk.enter(r))return;
+  campUI.cancelMove();
+  horizon.show();
   setPanel(null);
   releaseAnimal();
   stopFollowingCanoe();
@@ -3549,7 +3567,7 @@ function frame(now) {
   riverTime += ambientMotion ? dt : 0;
   river.update(riverTime);
   if(ocean)ocean.update(riverTime,tideAt(visual.time).level);
-  rain.update(s.rain && !reducedMotion(), dt, camera.zoom);
+  rain.update(s.rain && !reducedMotion(), dt, walk.resident ? 1 : camera.zoom);
   updateSunlight(visual.time, dt);
   if (!menuPreview && now - lastUI > 450) {
     if (s.log[0] !== latestMessage) {
@@ -3769,6 +3787,7 @@ function animateResidents(seconds, visual, arrivalTime) {
     g.userData.serviceOffset ??= new THREE.Vector3();
     g.userData.serviceOffset.lerp(offset,initial ? 1 : 1-Math.exp(-seconds*5));
     g.position.copy(target).add(g.userData.serviceOffset);
+    if(walk.resident && Math.hypot(g.position.x-walk.camera.position.x,g.position.z-walk.camera.position.z)<.49)g.visible=false;
     const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];
     const motion=trip?.barrow ? (r.walk.length?'carry-walk':'carry')
