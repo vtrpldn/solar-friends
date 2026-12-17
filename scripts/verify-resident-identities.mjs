@@ -31,6 +31,6 @@ for(const id of RESIDENT_IDS.slice(1)){
  poseResident(baseline,'idle',0);
  console.log(`${id}: ${triangles} triangles`);
 }
-assert.equal(faces.size,5,"friends have distinct faces without hair, clothes or colour");
-assert.equal(signatures.size,5,'each friend has a different geometry silhouette, independent of color');
-console.log('PASS five distinct geometries, shared interaction anchors, matte materials, allocation reuse and triangle budgets');
+assert.equal(faces.size,20,"friends have distinct faces without hair, clothes or colour");
+assert.equal(signatures.size,20,'each friend has a different geometry silhouette, independent of color');
+console.log('PASS twenty distinct geometries, shared interaction anchors, matte materials, allocation reuse and triangle budgets');

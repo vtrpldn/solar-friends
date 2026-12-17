@@ -1123,10 +1123,11 @@ for (const [i, id] of [
       () => plant(id, stage),
       [`${i < 3 ? "crop" : "field-crop"}-${i % 3}-${stage}`],
     );
-for (const [i, id] of ["iara", "bento", "luz", "caua", "nina"].entries())
+import {CAST, names as residentNames} from "../residents/roster.js";
+for (const [i, id] of CAST.entries())
   add(
     id,
-    ["Iara", "Bento", "Luz", "Cauã", "Nina"][i],
+    residentNames[id],
     "Residents",
     [1, 1],
     () => createResident(id),

@@ -1,3 +1,4 @@
+import {CAST} from "../residents/roster.js";
 import * as THREE from "three";
 import { createAsset, compactModel, disposeModel } from "../library/catalog.js";
 // Render each catalog illustration once, on demand, outside the game render loop.
@@ -39,7 +40,7 @@ function render(id) {
   const box = new THREE.Box3().setFromObject(root),
     center = box.getCenter(new THREE.Vector3()),
     size = box.getSize(new THREE.Vector3());
-  const portrait = ["iara", "bento", "luz", "caua", "nina"].includes(id);
+  const portrait = CAST.includes(id);
   if (portrait) center.y = box.min.y + size.y * 0.72;
   const radius = portrait
     ? size.y * 0.31
