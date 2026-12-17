@@ -78,6 +78,12 @@ export function installSaveDialog(button, {
   document.body.append(dialog, prompt);
   const form = dialog.querySelector('form'), status = dialog.querySelector('[role=status]');
   const list = dialog.querySelector('.save-list');
+  let unsaved = false;
+
+  // Do not navigate away from newer, in-memory progress after a failed write.
+  function checkProgress() {
+    if (unsaved) throw Error('Current progress could not autosave. Save a named copy before loading another village.');
+  }
 
   function attempt(action) {
     try { action(); }
@@ -94,6 +100,7 @@ export function installSaveDialog(button, {
     return button;
   }
   function navigate(mode) {
+    checkProgress();
     beforeNavigate();
     location.href = './?mode=' + mode;
   }
@@ -111,6 +118,7 @@ export function installSaveDialog(button, {
   }
 
   function load(slot, previous = false) {
+    checkProgress();
     const source = previous ? slot.previous : slot.data;
     if (!valid({...slot, data:source}))
       throw Error('This save could not be loaded. Your progress is intact. You can still export the save.');
@@ -193,6 +201,11 @@ export function installSaveDialog(button, {
   }
   function render() {
     list.replaceChildren();
+    if (unsaved) {
+      const rowNow = row('Unsaved changes', 'Save a named copy before leaving. You can also export the running village.');
+      rowNow.dataset.damaged = '';
+      rowNow.append(control('Export current progress', () => download(current())));
+    }
     heading('Current autosaves');
     autosave('story');
     autosave('sandbox');
@@ -213,13 +226,14 @@ export function installSaveDialog(button, {
     attempt(() => {
       const value = current();
       onSaved(slots.create(form.querySelector('input').value, value.mode, value.data));
+      unsaved = false;
       form.reset();
       status.textContent = 'Village saved. Progress now autosaves to this slot.';
       render();
     });
   };
   button.onclick = () => {
-    beforeOpen();
+    unsaved = beforeOpen() === false;
     status.textContent = '';
     attempt(render);
     dialog.showModal();

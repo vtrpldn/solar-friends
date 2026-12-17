@@ -11,10 +11,10 @@ slots.load(a.id,{decision:'replace'});assert.equal(storage.getItem(saveKey('stor
 slots.remove(a.id);slots.autosave('story','after-delete');assert.equal(slots.list().length,1);assert.throws(()=>slots.create('  ','story','x'));assert(values.has(SLOT_KEY));
 console.log('PASS named save creation, mode isolation, autosaving, fresh games, load, rename and deletion');
 const first=slots.create('First','story','one'),second=slots.create('Second','story','two');
-slots.autosave('story','stale-tab',first.id);assert.equal(slots.list().find(s=>s.id===second.id).data,'two');
+assert.equal(slots.autosave('story','stale-tab',first.id),false);assert.equal(slots.list().find(s=>s.id===second.id).data,'two');
 console.log('PASS an older open tab cannot overwrite the active named village');
 
-slots.autosave('story','updated-two',second.id);
+assert.equal(slots.autosave('story','updated-two',second.id),true);
 assert.equal(slots.list().find(s=>s.id===second.id).previous,'two');
 slots.recover(second.id);
 assert.equal(storage.getItem(saveKey('story')),'two');

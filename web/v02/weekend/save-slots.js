@@ -98,7 +98,7 @@ export function saveSlots(storage) {
     },
     autosave(mode, data, expected) {
       const original = storage.getItem(SLOT_KEY), db = parse(original);
-      if (expected !== undefined && (db.active[mode] || null) !== expected) return;
+      if (expected !== undefined && (db.active[mode] || null) !== expected) return false;
       const slot = db.slots.find(s => s.id === db.active[mode]);
       if (slot) {
         if (slot.data !== data) slot.previous = slot.data;
@@ -106,6 +106,7 @@ export function saveSlots(storage) {
         slot.updated = Date.now();
       }
       commit(mode, data, slot ? db : null, original);
+      return true;
     },
     detach(mode) {
       const db = read();
