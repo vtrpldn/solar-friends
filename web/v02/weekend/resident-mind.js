@@ -1,3 +1,4 @@
+import {scriptFor} from './resident-dialogue.js';
 import {foodPortions} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
 
@@ -63,6 +64,10 @@ export function sharedConcern(s, r) {
 }
 
 export function conversationFor(s, a, b) {
+  return scriptFor(s,a,b,conversationTopic(s,a,b));
+}
+
+function conversationTopic(s, a, b) {
   const worried = [a, b].find(r => concern(s, r));
   if (worried) return {kind: 'support', topic: 'how things are going', worried: worried.id, reason: concern(s, worried)};
   const shared = profileFor(a).interests.filter(topic => profileFor(b).interests.includes(topic));
@@ -83,7 +88,11 @@ export function finishConversation(s, a, b, conversation) {
     const text = exchange.kind === 'support'
       ? exchange.worried === r.id ? `${other.name} listened when I said, “${exchange.reason || 'I could use some company.'}”` : `I listened to ${other.name} talk about how things are going.`
       : `I enjoyed talking with ${other.name} about ${exchange.topic}.`;
-    remember(s, r, 'conversation', text, other);
+    const line=exchange.lines?.[0];
+    const recollection=typeof line==='string' && line.length<=100
+      ? (exchange.lead===r.id ? other.name+' listened when I said, “'+line+'”' : 'I listened to '+other.name+' say, “'+line+'”')
+      : text;
+    remember(s, r, 'conversation', recollection, other);
     // More reserved residents need a longer interval before another invitation.
     ensureMind(r).quietUntil = s.time + (100 - profileFor(r).temperament.acceptsAt);
     r.needHistory ??= {};
