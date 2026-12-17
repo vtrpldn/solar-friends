@@ -269,3 +269,29 @@ body {
 #villages h3 { margin: 12px 0 4px; font-size: 21px; }
 #villages p { margin: 0; font-size: 14px; }
 #village-terms { grid-column: 1 / -1; padding: 10px 16px; background: #ede6c9; border-radius: 10px; }
+
+#map-fields {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#shape-tools {padding:2px 16px 12px;background:#ede8cd;border-radius:14px;margin-top:12px}
+#world-setup #shape-tools label {display:flex;justify-content:space-between;margin-bottom:1px}
+#shape-tools output {color:#3b674a;font-variant-numeric:tabular-nums}
+#world-setup #shape-tools input {height:16px;accent-color:#447358;border:0;background:transparent;padding:0;cursor:pointer;margin:0}
+#world-setup #land-preview {cursor:crosshair;max-width: min(418px,46vh);max-height:none;box-shadow:0 0 0 2px #bbab7a}
+#land-stats {font-size:14px;font-weight:600;color:#42624a;margin:8px auto 12px}
+#world-setup #setup-summary {font-size:13px;line-height:1.45;margin:10px 0}
+#world-setup .land-picture {position:sticky;top:0}
+#map-tools {display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#world-setup #map-tools button {padding:7px 8px;font-size:12px;min-width:0}
+#world-setup #land-caption {margin:10px auto 6px}
+#world-setup #height-source {width:100%;box-sizing:border-box}
+#height-status {font-size:13px;overflow-wrap:anywhere}
+@media(max-height:850px){
+ #world-setup {padding:16px 24px;max-height:calc(100vh - 24px)}
+ #world-setup .setup-actions {bottom:-16px;margin:0 -24px -16px;padding:9px 24px}
+ #world-setup #setup-description {margin:0}
+ #world-setup #setup-title {font-size:24px;margin:0}
+ #world-setup .start-options {margin:4px 0}
+ #world-setup .setup-layout {margin:0}
+ #world-setup label {margin-top:5px}
+ #world-setup select {padding:6px}
+ #world-setup #setup-summary {margin:6px 0}
+}

@@ -82,9 +82,28 @@
             <option value="remote">Remote homestead</option>
             <option value="custom">Custom</option>
           </select>
+          <div id="map-fields"></div>
+          <div id="shape-tools">
+            <label for="land-form">Terrain type</label>
+            <select id="land-form">
+              <option value="native">Biome default</option><option value="plains">Open plains</option>
+              <option value="valley">River valley</option><option value="ridges">Folded ridges</option>
+              <option value="plateau">High plateau</option><option value="wetlands">Floodplain</option>
+            </select>
+            <label for="land-forest">Forest density<output id="forest-value" for="land-forest"></output></label>
+            <input type="range" min="0" max="100" value="50" id="land-forest">
+            <label for="land-slope">Steepness<output id="slope-value" for="land-slope"></output></label>
+            <input type="range" min="0" max="100" value="50" id="land-slope">
+            <label for="land-channel">River width<output id="channel-value" for="land-channel"></output></label>
+            <input type="range" min="0" max="100" value="50" id="land-channel">
+          </div>
           <p id="setup-summary" aria-live="polite"></p>
           <details id="setup-details">
             <summary>Customize land &amp; supplies</summary>
+            <label for="height-source">Heightmap · grayscale PNG, white is high</label>
+            <input type="file" accept="image/png" id="height-source">
+            <button id="clear-height" hidden>Remove heightmap</button>
+            <div id="height-status" role="status"></div>
             <div id="setup-fields">
               <div>
                 <label for="setup-seed">Map seed</label>
@@ -94,9 +113,15 @@
           </details>
         </div>
         <div class="land-picture">
-          <canvas id="land-preview" width="400" height="400" role="img" aria-label="Terrain and river preview"></canvas>
+          <div id="land-stats"></div>
+          <canvas id="land-preview" width="640" height="640" role="img" aria-label="Terrain and river preview"></canvas>
           <p id="land-caption">Top-down land preview · darker ground is higher</p>
-          <button id="reroll-land">New plot ↻</button>
+          <div id="map-tools">
+            <button data-brush="1" aria-pressed="true">Raise</button><button data-brush="-1" aria-pressed="false">Lower</button>
+            <button data-brush="2" aria-pressed="false">Bend</button><button data-brush="3" aria-pressed="false">Pool</button>
+            <button id="undo-land">Undo</button><button id="reset-land">Reset</button>
+            <button id="reroll-land">New plot ↻</button>
+          </div>
         </div>
       </div>
       <p id="setup-error" role="status"></p><div class="setup-actions"><button id="setup-back">Back</button><button id="setup-start" class="setup-primary">Start village</button></div>
