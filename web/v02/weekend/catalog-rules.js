@@ -1,4 +1,4 @@
-import {industryStock,localProcesses} from "../library/local-industry.js";
+import {industryStock,localProcesses,workshopHeat} from "../library/local-industry.js";
 import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
 import {DRYER_RECIPES} from './solar-drying.js';
@@ -296,10 +296,11 @@ export const PROCESSES = {
   },
   tiles: {
     name: "Fire roof tiles",
-    input: { earth: 2, wood: 1 },
+    input: { earth: 2, wood: workshopHeat.packs },
+    heat: workshopHeat,
     output: { tiles: 2 },
     kind: "workshop",
-    work: 40,
+    work: 3 * 60 / .45,
   },
   meals: {
     name: "Cook a meal batch",

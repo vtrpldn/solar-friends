@@ -1,4 +1,5 @@
-import { localProcesses } from '../library/local-industry.js';
+import { shell,wallArea } from '../library/physical-calibration.js';
+import { industryUnits,localProcesses } from '../library/local-industry.js';
 import { seasonAt } from './biological-production.js';
 import { protectedStock } from './economy-policies.js';
 import { tendedProjects } from './wild-land.js';
@@ -54,12 +55,18 @@ export function designBill(def, design) {
   }
   if (def.kind !== 'home') return bill;
   const area = def.size[0] * def.size[1] * 4;
-  const wallUnits = bill.walls || Math.ceil((Math.max(0, bill.earth - area * 2) * 20) / 18);
+  const areaWall=wallArea(def.size);
   if (design.wall && design.wall !== 'standard') {
-    if (!bill.walls) bill.earth = Math.min(bill.earth, area * 2);
+    bill.earth=Math.ceil(area*shell.baseEarthKg/20);
     delete bill.walls;
-    bill[design.wall] = Math.ceil(wallUnits * ({ lattice: 0.24, bricks: 1.5 }[design.wall] || 1));
-    if (design.wall === 'lattice') bill.earth += Math.ceil(wallUnits * 0.4);
+    if(design.wall==='lattice'){
+      // One woven panel per square metre and 60 mm of daub.
+      bill.lattice=Math.ceil(areaWall);
+      bill.earth+=Math.ceil(areaWall*.06*1600/20);
+    }else{
+      const [depth,density]=shell.walls[design.wall];
+      bill[design.wall]=Math.ceil(areaWall*depth*density/industryUnits[design.wall][1]);
+    }
   }
   if (design.foundation === 'aggregate') {
     const n = Math.floor(bill.stone / 3);
@@ -72,8 +79,11 @@ export function designBill(def, design) {
     replace('wood', 'seasoned', 1.5);
     replace('bamboo', 'seasoned');
   }
-  replace('tiles', design.roof, design.roof === 'thatch' ? 0.4 : 0.2);
-  if (design.finish && design.finish !== 'standard') bill[design.finish] = Math.ceil(wallUnits / 12);
+  if(design.roof==='thatch'||design.roof==='roofing'){
+    delete bill.tiles;
+    bill[design.roof]=Math.ceil(area*shell.roofFactor*(design.roof==='thatch'?20/industryUnits.thatch[1]:1/2));
+  }
+  if (design.finish && design.finish !== 'standard') bill[design.finish] = Math.ceil(areaWall*(design.finish==='plaster'?0.015*1600/industryUnits.plaster[1]:1));
   if (design.fittings === 'reclaimed') bill.reclaimed = 8;
   if (['joinery', 'furniture'].includes(design.fittings)) bill.joinery = 1;
   if (design.fittings === 'furniture') bill.furniture = def.beds || 1;

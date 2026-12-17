@@ -25,7 +25,7 @@ site(
   'press',
   'Manual brick press',
   { wood: 4, hardware: 4, tools: 2 },
-  'Compress prepared earth with water. Blocks cure here for two days.',
+  'Mix 5% cement by dry earth mass with prepared earth and water. Blocks cure for 28 days.',
 );
 site(
   'bamboo-tank',
@@ -57,5 +57,5 @@ site(
   'kiln',
   'Community kiln',
   { earth: 12, stone: 6, hardware: 2 },
-  'Fire dry clay blanks with two fuel bundles per firing. Full loads save fuel.',
+  'Fire dry clay blanks with dry fuel. Full loads spread the cost of heating the lining across more pieces.',
 );

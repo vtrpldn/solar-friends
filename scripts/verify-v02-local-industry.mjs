@@ -70,7 +70,7 @@ mid.weather.rainMmPerHour = 1;
 biologicalStep(mid, 10);
 assert.equal(op.growthRemaining, remaining);
 mid.weather.rainMmPerHour = 0;
-biologicalStep(mid, DAY * 5);
+biologicalStep(mid, DAY * 100);
 advanceUntil(mid, () => mid.materials.adobe_bricks === 6, { seconds: 500, dt: 0.25, message: 'deliver adobe' });
 reload(mid);
 const {
@@ -154,7 +154,7 @@ for (const [key, r] of Object.entries(localProcesses)) {
   const { s, sites: [site] } = village({ sandbox: true, buildings: [r.kind] });
   assert.equal(queueProduction(s, site.id, key), '', key);
   const op = s.operations.at(-1);
-  advanceUntil(s, () => op.done, { seconds: DAY, dt: 0.5, message: key });
+  advanceUntil(s, () => op.done, { seconds: DAY * 3, dt: 0.5, message: key });
   reload(s);
 }
 console.log('Residents completed every local recipe in Sandbox.');

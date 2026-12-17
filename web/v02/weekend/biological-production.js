@@ -1,3 +1,4 @@
+import {airRate} from '../library/physical-calibration.js';
 import {cycles} from "../library/local-industry.js";
 import {DRYING,DRYER_CYCLES,dryingRate,dryingStatus} from './solar-drying.js';
 import {rainfallRate} from './weather.js';
@@ -36,6 +37,7 @@ export function seasonAt(time){
  return ['Summer','Autumn','Winter','Spring'][Math.floor(((day+31)%365)/91.25)];
 }
 export function growthRate(s,recipe){
+ if(cycles[recipe]&&['Drying','Seasoning'].includes(cycles[recipe].stage))return airRate(s.weather,recipe==='sun_adobe',rainfallRate(s));
  if(!BIOLOGY[recipe]?.seasonal)return 1;
  const season=seasonAt(s.time),biome=s.worldSettings?.biome||'mata-atlantica';
  const factors=biome==='caatinga'?{Summer:1,Autumn:.8,Winter:.3,Spring:.45}:biome==='cerrado'?{Summer:1,Autumn:.8,Winter:.45,Spring:.8}:{Summer:1,Autumn:.9,Winter:.7,Spring:1};
@@ -73,9 +75,7 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
   if(op.done||!(op.phase==='growing'||op.phase==='process'&&op.ripeAt!==undefined))continue;
   if(cycles[op.recipe]){
    if(op.phase!=='growing')continue;
-   const stage=cycles[op.recipe].stage, air=['Drying','Seasoning'].includes(stage);
-   const climate=({caatinga:1.25,cerrado:1})[s.worldSettings?.biome]??.8;
-   const rate=air?climate*(rainfallRate(s)>0?(op.recipe==='sun_adobe'?0:.6):1):1;
+   const stage=cycles[op.recipe].stage,rate=growthRate(s,op.recipe);
    op.growthRemaining=Math.max(0,op.growthRemaining-dt*rate);
    op.status=rate?stage+' · '+(op.growthRemaining/GAME_DAY).toFixed(2)+' equivalent days left':'Waiting for dry weather';
    if(!op.growthRemaining){op.phase='process';op.ripeAt=s.time;op.status='Ready for unloading';}

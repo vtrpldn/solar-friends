@@ -1,3 +1,4 @@
+import {assemblyHours} from '../library/physical-calibration.js';
 import {designBill,runOrders,validIndustry,restFactor} from './production-plan.js';
 import {planEvent,eventDays} from './village-life.js';
 import {canoeTurn,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
@@ -3650,7 +3651,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         PROJECTS[p.key].work,
         p.work +
           dt *
-            workMultiplier(r,p.key) * (p.billOfMaterials?.rammed ? .78 : p.billOfMaterials?.blocks?1.12:1) *
+            workMultiplier(r,p.key) * (p.localDesign&&PROJECTS[p.key].kind==='home'?PROJECTS[p.key].construction.hours/assemblyHours(PROJECTS[p.key],p.billOfMaterials):1) *
             crewEfficiency(s.people.filter(other=>other.job===p.id&&other.action==='build').length) *
             useEquipment(s,r,"carpentry-tools",`job:${p.id}`,dt,PROJECTS[p.key].work) *
             (s.opening &&

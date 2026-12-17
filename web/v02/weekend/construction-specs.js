@@ -1,3 +1,4 @@
+import {shell,masonryHours,wallArea as netWallArea} from '../library/physical-calibration.js';
 // Authored calibration scaffold. Units are the existing catalog packs/pieces;
 // these coefficients are gameplay estimates, not SINAPI measurements.
 export const CONSTRUCTION_LABOR_VERSION=2;
@@ -30,19 +31,19 @@ export function applyConstructionSpecs(projects){
   if(['home','kitchen','warehouse','shed'].includes(d.kind)){
    // Economic dimensions are explicit: one cell is two meters, independently
    // of stylized roof overhangs. These are simple shells, not turnkey homes.
-   const [w,z]=d.size,area=w*z*4,wallArea=d.kind==='shed'?0:2*(w+z)*2*2.6*.8,roofArea=area*1.2;
+   const [w,z]=d.size,area=w*z*4,wallArea=d.kind==='shed'?0:netWallArea(d.size),roofArea=area*shell.roofFactor;
    d.legacyMaterials={...d.materials};
    const earthWall=d.kind==='home'&&!d.materials.walls&&!!d.materials.earth;
    const bill={...d.materials};
-   bill.stone=Math.max(bill.stone||0,Math.ceil(area*120/20));
-   bill.earth=Math.max(bill.earth||0,Math.ceil(area*40/20+(earthWall?wallArea*200/20:0)));
-   if(wallArea&&!earthWall)bill.walls=Math.max(bill.walls||0,Math.ceil(wallArea*80/18));
+   bill.stone=Math.max(bill.stone||0,Math.ceil(area*shell.baseStoneKg/20));
+   bill.earth=Math.max(bill.earth||0,Math.ceil(area*shell.baseEarthKg/20+(earthWall?wallArea*shell.walls.adobe_bricks[0]*shell.walls.adobe_bricks[1]/20:0)));
+   if(wallArea&&!earthWall)bill.walls=Math.max(bill.walls||0,Math.ceil(wallArea*shell.standardWallKg/18));
    bill.wood=Math.max(bill.wood||0,Math.ceil(roofArea*.02/.012));
-   if(bill.tiles)bill.tiles=Math.max(bill.tiles,Math.ceil(roofArea*40/12));
+   if(bill.tiles)bill.tiles=Math.max(bill.tiles,Math.ceil(roofArea*shell.tileKg/12));
    else bill.roofing=Math.max(bill.roofing||0,Math.ceil(roofArea/2));
    d.materials=bill;
    const used=new Set(),phase=(name,ids,hours)=>({name,materials:Object.fromEntries(ids.filter(id=>bill[id]&&!used.has(id)).map(id=>{used.add(id);return [id,bill[id]];})),hours});
-   const phases=[phase('Foundation and level floor',['stone','earth'],area*1.5),phase(earthWall?'Earth wall preparation and assembly':'Wall assembly',['walls'],wallArea*(earthWall?3:2.415)),phase('Roof structure and weather covering',['wood','bamboo','tiles','roofing','covering'],roofArea*1.1)];
+   const phases=[phase('Foundation and level floor',['stone','earth'],area*1.5),phase(earthWall?'Earth wall preparation and assembly':'Wall assembly',['walls'],wallArea*(earthWall?shell.wallHours.adobe_bricks:masonryHours)),phase('Roof structure and weather covering',['wood','bamboo','tiles','roofing','covering'],roofArea*1.1)];
    phases.push(phase('Openings and basic fit-out',Object.keys(bill),area));
    const total=Math.round(phases.reduce((sum,p)=>sum+p.hours,0)*100)/100;
    Object.assign(d.construction,{version:2,basis:'Area-based simple shell; engineering quantities and referenced wall labor',area,wallArea,roofArea,phases,hours:total});
