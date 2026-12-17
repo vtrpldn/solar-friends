@@ -196,7 +196,7 @@ export function tradePane(materials, state, refresh, count) {
         for (const id of group.ids) {
           const item = materials[id];
           if (item.quantity)
-            section.append(new Option(`${quantityText(id, item.quantity)} ${item.name} · ${brl(item.price)}`, id));
+            section.append(new Option(item.name.charAt(0).toUpperCase() + item.name.slice(1), id));
         }
         if (section.children.length) options.append(section);
       }
@@ -218,7 +218,7 @@ export function tradePane(materials, state, refresh, count) {
       }
       const name = materials[id].name;
       const n = shelfStock(s, id, count).available;
-      heading.innerHTML = `${stockIcon(id)}<span>${name.charAt(0).toUpperCase() + name.slice(1)}</span><small>${quantityText(id, n)} available in the village</small>`;
+      heading.innerHTML = `${stockIcon(id)}<span>${name.charAt(0).toUpperCase() + name.slice(1)}</span><small>${quantityText(id, n)} available in the village</small><small>${brl(materials[id].price)} for ${quantityText(id,materials[id].quantity)} before transport</small>`;
       illustrateResources(heading);
       itemNote.textContent = ITEMS[id]?.description || '';
       itemNote.hidden = !itemNote.textContent;

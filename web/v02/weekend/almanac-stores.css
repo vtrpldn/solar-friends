@@ -191,6 +191,7 @@
   font-size: 17px;
 }
 #management #pantry-panel h3 small { font-size: 12px; font-weight: 500; color: #5e573e; letter-spacing: normal; }
+#management #pantry-panel h3 small:last-child { grid-column: 1 / -1; margin-top: 8px; }
 #management #pantry-panel .resource-icon { grid-row: 1 / span 2; width: 54px; height: 44px; margin: 0; }
 #management #pantry-panel select { border-width: 1px; border-radius: 7px; margin: 4px 0 10px; }
 #management #pantry-panel :is(#town,#sell) {
