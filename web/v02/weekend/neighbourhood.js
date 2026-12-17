@@ -9,6 +9,10 @@ import {riverCenter,riverWidth} from './river-layout.js';
 import {sitePosition} from './leisure.js';
 
 const circles={
+  peteca:['Playing peteca','Bora bater peteca?','Let’s see how long we can keep it up!','kept the peteca in the air.',2],
+  frevo:['Dancing frevo','Olha a sombrinha!','Show me that step again!','danced frevo with spinning umbrellas.',5],
+  repente:['Trading verses of repente','Me dá um mote!','A verse about our village?','traded rhymes until we ran out of breath.',5],
+  peDeSerra:['Playing forró pé de serra','Cadê a sanfona?','I brought the triangle!','played forró pé de serra together.',6],
   chairs:['Pulling up a chair','Come sit a minute?','I’ll bring my chair.','caught up outside.',5],
   sunset:['Watching the sunset','Look at that sky!','Save me a spot on the varanda.','watched the sun go down.',4],
   football:['Playing futebol','Bora jogar? I’ve got the ball!','I’ll take goal first!','played a little futebol.',4],
@@ -26,7 +30,10 @@ const session=(kind,label,animation,duration,score,building)=>({
 });
 const occupied=(s,p)=>s.people.some(a=>a.downtime?.site===p.id||a.needTask?.site===p.id);
 const social=(s,r)=>!(r.mind?.quietUntil>s.time) && r.energy>=38;
-const sport=type=>type==='football'||type==='capoeira';
+const sport=type=>['football','capoeira','peteca','frevo'].includes(type);
+const interest={football:'exercise-garden',peteca:'volleyball-court',frevo:'dance-courtyard',
+  truco:'domino-pavilion',repente:'reading-room'};
+const pastimes=['chairs','football','capoeira','truco','samba','peteca','frevo','repente','peDeSerra'];
 
 export function socialChoices(s,r,i,api,cycle,penalty){
   const {hour,absoluteDay:day}=calendar(s.time);
@@ -39,7 +46,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
   const add=(choice,extra={})=>choices.push({...choice,...extra,score:choice.score-penalty(choice.key)});
   const invite=(type,score,building,extra={})=>{
     if(!free || s.rain || (sport(type) && (!mild || r.energy<60)))return;
-    if(s.people.some(a=>a.downtime?.kind===type))return;
+    if(choices.some(c=>c.kind===type) || s.people.some(a=>a.downtime?.kind===type))return;
     add(session(type,circles[type][0],'wave',55,score,building),{
       circle:r.id+'@'+s.time,host:r.id,place:0,...extra
     });
@@ -52,7 +59,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     const place=Array.from({length:circles[a.kind][4]},(_,j)=>j).find(j=>!members.some(p=>p.downtime.place===j));
     if(place==null)continue;
     const affinity=Math.min(4,(r.friendships?.[friend.id]||0)/14);
-    const preference=fav.includes(a.kind==='football'?'exercise-garden':a.kind==='truco'?'domino-pavilion':'music-gazebo');
+    const preference=fav.includes(interest[a.kind]||'music-gazebo');
     const score=(a.kind==='fireSong'?15:6)+affinity+Number(preference)*2+(100-r.needs.social)/26-distance(r,a.target)/10;
     add(session(a.kind,'Joining '+friend.name+' · '+circles[a.kind][0],'wave',60,score),
       {circle:a.circle,host:a.host,place,anchor:a.anchor,site:a.site,bank:a.bank});
@@ -99,8 +106,13 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     const bank=api.river(r);
     if(bank && distance(r,bank)<18)invite('banho',8,null,{bank});
   }
+  // Friends bring their own interests to a morning or afternoon off.
+  if(hour>=9 && hour<18 && cycle%6===1){
+    const choice=({Pernambuco:'frevo','Ceará':'peDeSerra','Minas Gerais':'peteca',Bahia:'repente'})[profileFor(r).origin];
+    if(choice)invite(choice,7.6);
+  }
   if(hour>=8 && hour<20 && (cycle+i)%3===2){
-    const type=['chairs','football','capoeira','truco','samba'][Math.floor((cycle+i+day*3)/3)%5];
+    const type=pastimes[(Math.floor((cycle+i)/3)+day)%pastimes.length];
     if(!sport(type)||hour<18)invite(type,5.6,type==='chairs'?home:null);
   }
   return choices;
@@ -124,6 +136,10 @@ export function socialTarget(s,r,i,c,api){
       const slot=(center,angle)=>({x:center.x+radius*Math.sin(angle),z:center.z+radius*Math.cos(angle)});
       for(let j=0;j<(c.anchor?1:16);j++){
         const center=c.anchor||{x:Math.round(r.x+3*Math.cos(j*2.4)),z:Math.round(r.z+3*Math.sin(j*2.4))};
+        if(!c.anchor && ['peteca','frevo','repente','peDeSerra'].includes(c.kind)){
+          // Leave room around the players for umbrellas and instruments.
+          if(![-1.4,-.7,0,.7,1.4].every(x=>api.openPatch({x:center.x+x,z:center.z-1.5},{x:center.x+x,z:center.z+1.5})))continue;
+        }
         if(!c.anchor && c.kind==='football'){
           // A clear centre line alone can leave a goal inside a tree.
           const clear=[-2.5,-2,-1,0,1,2,2.5].every(x=>
@@ -207,6 +223,23 @@ function gather(s,r,a,dt){
     rememberLeisure(s,leader,r,circles[a.kind][3]);
   }
   switch(a.kind){
+    case 'peteca':
+      a.animation=index?'volleyBack':'volley';
+      a.label='Peteca · '+(Math.floor(t/1.4)+1)+' hits';
+      break;
+    case 'frevo':
+      a.animation=index%2?'frevoLeft':'frevo';
+      break;
+    case 'peDeSerra':
+      a.animation=['sanfona','zabumba','triangle','dance','dance','clap'][index];
+      if(index===3 && people.length>4)a.facing=people[4].downtime.target;
+      if(index===4)a.facing=people[3].downtime.target;
+      break;
+    case 'repente':
+      a.animation=index<2?'violao':index===2?'pandeiro':'clap';
+      a.verse=host.verse??=Math.floor(host.created/30)%verses.length;
+      if(index<2)a.facing=people[1-index].downtime.target;
+      break;
     case 'football': {
       const {goal,pass,phase}=footballBeat(t);
       const kicker=pass%people.length, receiver=(kicker+1)%people.length;
@@ -318,6 +351,15 @@ export function neighbourhoodStep(s,r,a,dt,api){
   return true;
 }
 
+// Original call-and-response sextilhas. The answering singer gets the
+// last rhyme of each exchange. Leave breathing space between stanzas.
+const verses=[
+  ['Plantei feijão no terreiro','Bem na beira do caminho','Quem colheu a safra toda?','Foi o bode do vizinho!','E o que sobrou pra feira?','Um saquinho de carinho!'],
+  ['Meu café ficou tão forte','Que acordou o povo inteiro','Acordou até a lua','E o galo no terreiro','Só não acordou meu pai','Que dormiu no cafezeiro!'],
+  ['Vi um peixe lá no rio','Aprendendo a tocar viola','Quem lhe deu a primeira aula?','Foi um sapo lá da escola','E quem paga o professor?','Uma garça de cartola!'],
+  ['Se o sol carrega a bateria','Quem carrega o coração?','Um abraço na varanda','Uma moda de violão','E se a noite for comprida?','Mais café no meu fogão!'],
+  ['A galinha fez um ninho','Na cadeira do prefeito','E quem vai tirar a bicha?','Quem tiver mais jeito e peito','Pois se ela chegou primeiro','É dela por direito!'],
+];
 export function neighbourhoodSpeech(r){
   const a=r.downtime;
   if(!a?.arrived || r.walk.length)return;
@@ -327,6 +369,16 @@ export function neighbourhoodSpeech(r){
   const t=a.sharedTime||0, lead=a.place===0;
   if(!t)return lead&&a.elapsed<5?circles[a.kind][1]:undefined;
   if(t<3 && a.part===1)return circles[a.kind][2];
+  if(a.kind==='repente'){
+    const line=Math.floor((t-3)/3.4);
+    if(line<0 || line%7===6 || a.part!==line%2)return;
+    return verses[(a.verse+Math.floor(line/7))%verses.length][line%7];
+  }
+  if(a.kind==='peteca'){
+    const hit=Math.floor(t/1.4)+1;
+    if(hit%5===0 && a.part===hit%2)return hit===10?'Dez! Não deixa cair!':hit+'!';
+    return;
+  }
   if(a.kind==='football' && t%12>=8){
     const scorer=3%a.count;
     if(t%12<10)return a.part===scorer?'Gooooool!':undefined;
@@ -337,10 +389,12 @@ export function neighbourhoodSpeech(r){
     if(lead && t%7>4 && a.winner)return a.winner==='Tie'?'Empatou! Deal again.':a.winner+' takes the hand!';
   }
   if(t%16<3 && t>4 && lead)return ({
+    frevo:'Now the tesoura step!',peDeSerra:'Puxa o fole!',
     samba:'Ô, deixa o samba correr!',fireSong:'Everybody on the chorus!',chairs:'Did you hear about the feira?',
     sunset:'Look at the last patch of gold.',capoeira:'Iê! Troca!',banho:'The water’s perfect!',grill:'Who wants another skewer?'
   })[a.kind];
   if(t%16>=3 && t%16<6 && a.part===1)return ({
+    frevo:'Watch my umbrella!',peDeSerra:'Só mais um xote!',
     samba:'Lá lá laiá!',fireSong:'I only know the last two words!',chairs:'I heard three different versions.',
     sunset:'Stay until the first star?',capoeira:'My turn!',banho:'Just my feet for now!',grill:'A little more, por favor.'
   })[a.kind];

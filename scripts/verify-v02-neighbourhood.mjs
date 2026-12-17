@@ -78,9 +78,31 @@ for(const key of ['chairs','football','capoeira','truco','samba','rede','laundry
   chooseCamp(s,'entrance');enableFastNavigation(s);s.time=740;stock(s);
   watch(s,55);
 }
+// Start each resident at the corresponding point in their leisure rotation.
+// Invitations, navigation and partner choices still run through the scheduler.
+for(const [cycle,kind] of [[17,'peteca'],[20,'frevo'],[23,'repente'],[26,'peDeSerra']]){
+  const {s}=village({time:740});
+  stock(s);
+  for(const [i,r] of s.people.entries()){
+    r.idleCycle=cycle-i;
+    r.thermosRound=1;
+  }
+  const singers=new Set();
+  for(let frame=0;frame<340;frame++){
+    tick(s,.1);
+    for(const r of s.people){
+      const a=r.downtime;
+      if(a?.kind!==kind || !(a.sharedTime>3))continue;
+      observed.add(kind);
+      if(kind==='repente' && neighbourhoodSpeech(r))singers.add(r.id);
+    }
+  }
+  assert(observed.has(kind),kind);
+  if(kind==='repente')assert.equal(singers.size,2);
+}
 for(const id of CAST){
   const {rig}=createResident(id);
-  for(const action of ['meiaLua','esquiva','berimbau','pandeiro','cards','slam','chairTalk','chairListen','wade','swim','clap','sing','rede','redeNap','kick','guard','goal','protest','grill','trayWalk','washWalk','scrub','peg','unpeg','fold','sweep','offer','pluck','walk']){
+  for(const action of ['frevo','frevoLeft','sanfona','triangle','zabumba','volley','volleyBack','meiaLua','esquiva','berimbau','pandeiro','cards','slam','chairTalk','chairListen','wade','swim','clap','sing','rede','redeNap','kick','guard','goal','protest','grill','trayWalk','washWalk','scrub','peg','unpeg','fold','sweep','offer','pluck','walk']){
     for(const time of [.08,.55,1.1,4.3])animateResident(rig,action,time,.25);
     rig.root.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite),id+' '+action));
   }

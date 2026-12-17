@@ -8,7 +8,7 @@ export function installAudio(){
  const volume=(v,f)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):f;
  // The soundtrack is opt-in each launch, including for returning players.
  const settings={music:0,effects:volume(saved.effects,.45)};
- let ctx,music,effects,timer,next=0,step=0,noise;
+ let ctx,music,effects,timer,next=0,step=0,noise,bandUntil=0;
  function tone(bus,n,t,length,gain,type='sine'){
   const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=hz(n);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+length);
@@ -21,7 +21,7 @@ export function installAudio(){
   source.connect(filter);filter.connect(g);g.connect(music);source.start(t);source.stop(t+length);source.onended=()=>{source.disconnect();filter.disconnect();g.disconnect();};
  }
  function schedule(){
-  if(ctx.state!=='running')return;
+  if(ctx.state!=='running'||ctx.currentTime<bandUntil)return;
   // A stalled render thread must not release a backlog of notes at once.
   if(next<ctx.currentTime-.12)next=ctx.currentTime+.02;
   while(next<ctx.currentTime+.12){
@@ -82,9 +82,27 @@ export function installAudio(){
   });
  }
  // Brief nearby work whistles use the effects level and never start music.
- return index=>{
+ const whistle=index=>{
   if(!settings.effects || !ctx || ctx.state!=='running' || document.hidden)return;
   const notes=index%2?[76,79,81,79]:[81,79,76,74];
   notes.forEach((n,i)=>tone(effects,n,ctx.currentTime+i*.18,i===3?.32:.15,.033));
  };
+ // A short, original accordion phrase at the dancers’ 100 bpm. Use the
+ // music bus, and never start audio or replay missed beats on a camera cut.
+ const phrase=[69,72,74,76,74,72,69,67,65,69,72,74,72,67,69,65];
+ let band,previousBeat=-1;
+ whistle.forro=(id,elapsed,level,count)=>{
+  if(!settings.music || !ctx || ctx.state!=='running' || document.hidden)return;
+  const beat=Math.floor(elapsed/.3);
+  if(band===id && beat===previousBeat)return;
+  band=id;previousBeat=beat;
+  if(level<.16)return;
+  bandUntil=ctx.currentTime+.42;
+  const t=ctx.currentTime,n=phrase[beat%phrase.length];
+  tone(music,n,t,.26,.045*level,'triangle');
+  tone(music,n+.09,t,.235,.024*level,'triangle');
+  if(beat%2===0)tone(music,beat%4?38:33,t,.17,.12*level);
+  if(count>=3)tone(music,98,t,.09,.012*level);
+ };
+ return whistle;
 }

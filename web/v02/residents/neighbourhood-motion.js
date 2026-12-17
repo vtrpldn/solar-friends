@@ -1,3 +1,4 @@
+import {festaProps,poseFesta} from './festa-motion.js';
 import * as THREE from 'three';
 import {beam,box,cylinder,ball} from '../workshop/models.js';
 import {plantFeet} from './stride.js';
@@ -8,6 +9,7 @@ const pi=Math.PI;
 const windowed=(t,a,b,c,d)=>smooth(t,a,b)-smooth(t,c,d);
 const feet=[new THREE.Vector3(),new THREE.Vector3()];
 const tools={
+  ...festaProps,
   cadeira(g){
     box(g,.54,.06,.50,'plaster',0,.467,-.025);
     for(const side of [-1,1]){
@@ -97,6 +99,7 @@ export function poseNeighbourhood(rig,a,t,reach){
     item.visible=true;item.position.set(x,y,z);item.rotation.set(0,0,0);
     return item;
   }
+  poseFesta(rig,a,t,reach,show);
   if(a==='trayWalk'||a==='washWalk'){
     const tray=a==='trayWalk';
     const load=show(tray?'coffeeTray':'towel',0,.14,.34);

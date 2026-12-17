@@ -91,6 +91,34 @@ function caramelo(){
     for(const {leg,side,end} of legs)leg.rotation.x=side*end*Math.sin(step)*Math.min(.63,stride*28);
   }};
 }
+// Both players use the same clock. Endpoints are the raised palms in
+// actor space so the flight follows the pair on rotated or sloping land.
+export function makePeteca(scene){
+  const shuttle=new THREE.Group();
+  scene.add(shuttle);
+  shuttle.visible=false;
+  ball(shuttle,.089,'tile',0,0,0,[1,.73,1]);
+  cylinder(shuttle,.063,.083,.042,'shirt',0,.044,0);
+  for(let i=0;i<4;i++){
+    const feather=new THREE.Group();
+    shuttle.add(feather);
+    feather.rotation.y=i*Math.PI/2;
+    ball(feather,.047,i%2?'plaster':'teal',0,.193,.051,[.88,3.35,.33]).rotation.x=.32;
+    beam(feather,[0,.06,0],[0,.318,.093],.008,'plaster');
+  }
+  const from=new THREE.Vector3(),to=new THREE.Vector3();
+  const palm=(actor,v)=>actor.localToWorld(v.set(.18,1.35,.412));
+  return (players,t)=>{
+    shuttle.visible=!!(players[0] && players[1]);
+    if(!shuttle.visible)return;
+    const hit=Math.floor(t/1.4)%2,u=t/1.4%1;
+    palm(players[hit],from);palm(players[1-hit],to);
+    shuttle.position.lerpVectors(from,to,u);
+    shuttle.position.y+=4.905*1.4*1.4*u*(1-u);
+    shuttle.rotation.set(.27*Math.sin(Math.PI*u),t*5,.14*Math.sin(t*7));
+  };
+}
+
 function matchBall(scene){
   const group=new THREE.Group();group.visible=false;scene.add(group);
   const sphere=ball(group,.154,'plaster',0,0,0);
@@ -156,6 +184,7 @@ function cardTable(scene){
 export function createStreetLife(scene,world){
   const {dog,follow}=caramelo();dog.visible=false;scene.add(dog);
   const football=matchBall(scene);
+  const peteca=makePeteca(scene);
   const table=cardTable(scene);
   const grill=new THREE.Group();
   grill.visible=false;scene.add(grill);
@@ -168,7 +197,8 @@ export function createStreetLife(scene,world){
   }
   let lastWhistle=-1;
   return (s,actors,visual,dt,whistle,focus)=>{
-    const players=[],cards=[];
+    const players=[],cards=[],pair=[];
+    let rally=0;
     let anchor,handTime;
     let favourite=null,clock=0;
     grill.visible=false;
@@ -176,6 +206,13 @@ export function createStreetLife(scene,world){
       const r=s.people[i],g=actors[i],a=r.downtime;
       if(!g.visible || s.arrivalAnimating || r.canoe || r.tentPhase || r.action==='town')continue;
       if(i===Math.abs(s.landSeed||0)%5 && !r.sleepUntil && a?.kind!=='banho')favourite=g;
+      if(a?.kind==='peteca' && a.arrived && a.sharedTime && !r.walk.length){
+        pair[a.part]=g;rally=Math.max(0,a.sharedTime-(s.time-visual.time));
+      }
+      if(a?.kind==='peDeSerra' && a.part===0 && a.sharedTime && dt>0 && dt<.14){
+        const distance=focus.distanceTo(g.position);
+        if(distance<16)whistle.forro(a.circle,a.sharedTime,1-distance/16,a.count);
+      }
       if(a?.kind==='grill' && a.part===0 && a.sharedTime){
         grill.visible=true;
         grill.position.set(0,0,1.05).applyQuaternion(g.quaternion).add(g.position);
@@ -202,6 +239,7 @@ export function createStreetLife(scene,world){
         arm.shoulder.updateMatrixWorld(true);
       }
     }
+    peteca(pair,rally);
     football(players.filter(Boolean),Math.max(0,clock));
     table(anchor && world(anchor.x,anchor.z),cards.filter(Boolean),handTime);
     follow(favourite,dt,visual.time);
