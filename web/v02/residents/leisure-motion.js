@@ -153,21 +153,6 @@ function dominoes({hips, head, legs, arms, domino}, time, reach) {
   reach(arms[0], freeY*c+freeZ*s, freeZ*c-freeY*s, -.237+.047*glance);
 }
 
-// The soles on each outfit are 65 mm below their ankle origins. Follow
-// the chain in resident coordinates, independent of terrain and orientation.
-const sole = new THREE.Vector3();
-export function footHeight(rig) {
-  let floor = Infinity;
-  for (const leg of rig.legs) {
-    sole.set(0, -.065, 0);
-    for (let joint = leg.shoe; joint !== rig.root; joint = joint.parent) {
-      sole.applyQuaternion(joint.quaternion).add(joint.position);
-    }
-    floor = Math.min(floor, sole.y);
-  }
-  return floor;
-}
-
 function dance(rig, time) {
   const {hips, head, arms} = rig;
   const step = cycle(time/beat, 4), pulse = tau*step;
