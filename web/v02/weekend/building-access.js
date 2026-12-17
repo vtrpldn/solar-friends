@@ -18,6 +18,17 @@ export function accessGeometry(p,def,size) {
   const work=beds.map(b=>{const c=bedWorld(p,b,size);return {x:c.x+Math.cos(a)*.5,z:c.z-Math.sin(a)*.5};});
   return {solids,entrances:[],work,delivery:work,placement:{x:cx,z:cz,w,d}};
  }
+ if(completed&&p.key==='square'){
+  const solids=[],turned=(p.rotation||0)%2;
+  const add=(x,z,w,d)=>solids.push({...bedWorld(p,{x,z},size),w:(turned?d:w)/2,d:(turned?w:d)/2});
+  for(const side of [-3.5,3.5]){
+   add(0,side,2.4,.64);
+   add(side,0,.64,2.4);
+   for(const x of [-1.7,1.7])add(x,side,.72,.72);
+  }
+  const front=bedWorld(p,{x:0,z:4.9},size);
+  return {solids,entrances:[],work:[front],delivery:[front],placement:{x:cx,z:cz,w,d}};
+ }
  if(completed&&COMMUNITY[def.kind]?.leisure){
   const solids=[];
   const add=(x,z,width,depth)=>{

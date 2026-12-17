@@ -45,7 +45,7 @@ import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSI
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
 import {returnPickup,pickupFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
 import {recordEvent} from './event-history.js';
-import {footfallBefore,recordFootfall,repairFootfall,trodden} from './footfall.js';
+import {footfallBefore,recordFootfall,recordStride,repairFootfall,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
 import { accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
 import { craftingBlocker, craftStage, practiceCraft, validCraftSkills } from './crafting.js';
@@ -2401,6 +2401,14 @@ export function walkUnavailable(s,r) {
 
 export function beginWalk(s,r) {
   if(walkUnavailable(s,r))return false;
+  setOnFoot(r,true);
+  return true;
+}
+
+const walked=new WeakSet();
+function leaveActivity(s,r){
+  if(walked.has(r))return;
+  walked.add(r);
   if(r.needTask)cancelNeed(s,r);
   clearDowntime(r);
   // Keep the load and job. An old path would pull the resident straight
@@ -2408,15 +2416,18 @@ export function beginWalk(s,r) {
   r.walk=[]; r.target=null; r.moveSpeed=0; r.lookAt=null;
   r.action=r.cargo?"carry":"idle";
   delete r.handling;
-  setOnFoot(r,true);
-  return true;
 }
 
 export function endWalk(r) {
+  walked.delete(r);
   setOnFoot(r,false);
 }
 
-export function walkBy(s,r,dx,dz) {
+export function carryingLoad(r){
+  return !!r.cargo || r.unpack?.phase==="carry";
+}
+
+export function walkBy(s,r,dx,dz,running=true,jog=false) {
   if(!onFoot(r) || !Number.isFinite(dx+dz) || (!dx && !dz))return false;
   const previous=activeNavigation;
   activeNavigation=prepareNavigation(s);
@@ -2424,7 +2435,21 @@ export function walkBy(s,r,dx,dz) {
     const attempt=(x,z)=>{
       if(x<CELL_MIN+1 || x>CELL_MAX-2 || z<CELL_MIN+1 || z>CELL_MAX-2 ||
         !walkSegmentClear(s,r,{x,z}))return false;
+      for(const other of s.people){
+        if(other===r || other.tentPhase==="inside" || other.action==="town" || other.outsideWork?.phase==="away" || other.canoe)continue;
+        const before=Math.hypot(other.x-r.x,other.z-r.z);
+        if(Math.hypot(other.x-x,other.z-z)<Math.min(.34,before))return false;
+      }
+      leaveActivity(s,r);
+      const from=[r.x,r.z], length=Math.hypot(x-r.x,z-r.z);
       r.x=x; r.z=z;
+      if(running){
+        s.footfall??={day:Math.floor(s.time/GAME_DAY),squares:{}};
+        recordStride(s.footfall,r,from,length);
+        const effort=length*(jog&&!carryingLoad(r)?2:1);
+        r.energy=Math.max(0,r.energy-effort*.025);
+        r.needs.hydration=Math.max(0,(r.needs.hydration??100)-effort*.012);
+      }
       return true;
     };
     if(attempt(r.x+dx,r.z+dz))return true;
@@ -2497,9 +2522,27 @@ function naturalPath(s, from, path) {
   if (direct.length > 1) curved.push(direct.at(-1));
   return curved.slice(1);
 }
+// The greenhouse side aisles and gaps around the beds are narrower than
+// the half-cell routing grid. Rejoin it via either door, even on reload.
+function greenhouseExit(s,from,to,reachOnly){
+  const p=s.projects.find(p=>p.key==='greenhouse' && covers(p,from.x,from.z) && p.work>=PROJECTS[p.key].work);
+  if(!p)return null;
+  const size=footprint(p), across=(p.rotation||0)%2;
+  for(const sign of [1,-1]){
+    const turn=bedWorld(p,{x:0,z:4.5*sign},size);
+    const door=bedWorld(p,{x:0,z:6*sign},size);
+    const corner=across?{x:turn.x,z:from.z}:{x:from.x,z:turn.z};
+    const points=[from,corner,turn,door];
+    if(!points.slice(1).every((point,i)=>walkSegmentClear(s,points[i],point)))continue;
+    const path=routeUncached(s,door,to,1,reachOnly)||routeUncached(s,door,to,.5,reachOnly);
+    if(path)return reachOnly?[]:[corner,turn,door,...path];
+  }
+  return null;
+}
 // The grid finds a safe corridor; residents follow continuous shortcuts and bends.
 export function route(s,from,to,reachOnly=false){
-  if(!fastNavigationStates.has(s))return routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly);
+  const find=()=>routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly)||greenhouseExit(s,from,to,reachOnly);
+  if(!fastNavigationStates.has(s))return find();
   const previous=activeNavigation;
   // Legacy fields can acquire physical beds after a tick begins. Verify
   // the geometry again before routing, even if the site count is unchanged.
@@ -2507,7 +2550,7 @@ export function route(s,from,to,reachOnly=false){
   try{
     const cache=activeNavigation.routes,key=`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
     if(cache.has(key)){const result=cache.get(key);return result?.map(p=>({...p}))??null;}
-    const result=routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly);
+    const result=find();
     // Walk queues consume their arrays, so cached paths must never be shared.
     cache.set(key,result?.map(p=>({...p}))??null);
     if(cache.size>512)cache.delete(cache.keys().next().value);
