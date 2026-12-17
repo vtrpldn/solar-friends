@@ -2966,8 +2966,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   // A* cannot enter a blocked destination cell. Reject it before searching
   // the entire connected bank, especially for repeatedly checked work/need spots.
   if(occupied(s,end[0],end[1])||end[0]<CELL_MIN+1||end[0]>CELL_MAX-2||end[1]<CELL_MIN+1||end[1]>CELL_MAX-2)return null;
-  if(reachOnly&&step===1&&activeNavigation?.state===s){
+  if(reachOnly&&step===1&&from===s.stock&&activeNavigation?.state===s){
     // All placement targets share one flood from stores; stop as soon as this target is found.
+    // A resident asks about one or two places: heading for them below looks at far fewer cells.
     const origin=`${from.x},${from.z}`;
     activeNavigation.reach ??= new Map();
     let flood=activeNavigation.reach.get(origin);
