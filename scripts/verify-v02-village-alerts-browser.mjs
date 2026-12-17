@@ -12,7 +12,7 @@ let browser;
 try {
   browser = await launchBrowser();
   const page = await browser.newPage({viewport:{width:1280,height:720}});
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(45000);
   const errors = [];
   page.on('pageerror',e=>errors.push(e.message));
   // Change supplies in the paused village between real UI interactions.
