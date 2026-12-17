@@ -78,7 +78,7 @@ import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
 import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
-import {createStaticBatches,COPIED_LAYER} from './static-batches.js';
+import {createStaticBatches,isShown} from './static-batches.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog} from "./save-dialog.js";
 import {fauna} from './fauna.js';
@@ -759,8 +759,8 @@ function updateUtilityLighting() {
   for (const [id, {houseLighting,root}] of emitters) {
     const node=sys.nodes[id];
     const powered=root.visible && (dreamPreview || (node?.enabled && node.power && node.lightKW>0));
-    updateHouseLighting(houseLighting,powered ? night : 0,
-      !dreamPreview && !!node && exteriorOnly(node));
+    if(updateHouseLighting(houseLighting,powered ? night : 0,
+      !dreamPreview && !!node && exteriorOnly(node)))staticBatches.relight(root);
   }
   updateGroundLights(emitters,night);
   // Fade the point contribution near the ninth emitter so crossing the
@@ -1433,7 +1433,6 @@ for (const [key, d] of Object.entries(PROJECTS).sort(([, a], [, b]) => buildOrde
 }
 const ray = new THREE.Raycaster(),
   mouse = new THREE.Vector2();
-ray.layers.enable(COPIED_LAYER);
 const reticle = $("map-reticle");
 let terrainStroke = null;
 function setKeyboardAim(active) {
@@ -1787,11 +1786,7 @@ function activateMap(e) {
     // inside homes must not intercept clicks on the village behind them.
     const roots=[...actors,...[...buildings.values()].map(b=>b.root)];
     if(s.gear)roots.push(campGroup);
-    const modelHit=ray.intersectObjects(roots,true).find(hit=>{
-      if(!hit.object.isMesh)return false;
-      for(let object=hit.object;object;object=object.parent)if(!object.visible)return false;
-      return true;
-    });
+    const modelHit=ray.intersectObjects(roots,true).find(hit=>hit.object.isMesh&&isShown(hit.object));
     let picked=modelHit?.object;
     while(picked && picked.parent!==campGroup && picked.userData.residentId===undefined && !picked.userData.projectId)picked=picked.parent;
     if(picked?.parent===campGroup&&Number.isInteger(picked.userData.load)){

@@ -61,9 +61,10 @@ export function prepareHouseLighting(root) {
   }
   return {panes,sources,fixture:panes.some(p=>p.fixture)};
 }
+// True when the windows and lamps changed colour.
 export function updateHouseLighting(lighting, amount, exteriorOnly=false) {
   amount = Math.max(0, Math.min(1, amount));
-  if(lighting.amount===amount && lighting.exteriorOnly===exteriorOnly)return;
+  if(lighting.amount===amount && lighting.exteriorOnly===exteriorOnly)return false;
   lighting.amount=amount;
   lighting.exteriorOnly=exteriorOnly;
   for (const pane of lighting.panes) {
@@ -74,6 +75,7 @@ export function updateHouseLighting(lighting, amount, exteriorOnly=false) {
     pane.material.emissive.copy(pane.warm);
     pane.material.emissiveIntensity = level * (pane.lamp ? 1.5 : pane.fixture ? 1.25 : .85);
   }
+  return true;
 }
 
 // Only emitting buildings compete for the fixed pool of nearby light sources.

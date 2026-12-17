@@ -3,10 +3,11 @@
 // moves, hides or goes away. Pieces that change or move by themselves must stay out.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createStaticBatches,COPIED_LAYER} from '../web/v02/weekend/static-batches.js';
+import {createStaticBatches,isShown} from '../web/v02/weekend/static-batches.js';
 import {createFoliageWind} from '../web/v02/weekend/foliage-wind.js';
 import {paintVillageModel} from '../web/v02/weekend/painted-village.js';
 import {villageRoad} from '../web/v02/weekend/village-road.js';
+import {prepareHouseLighting,updateHouseLighting} from '../web/v02/weekend/house-lighting.js';
 import {TREE_SPECIES} from '../web/v02/weekend/natural-resources.js';
 import {PROJECTS} from '../web/v02/weekend/simulation.js';
 import {createAsset,compactModel} from '../web/v02/library/catalog.js';
@@ -19,8 +20,8 @@ const build=(asset,x,z,turn=0)=>{
   root.position.set(x,1.25,z);root.rotation.y=turn;root.scale.set(1.1,.9,1.1);
   return root;
 };
-const pieces=root=>root.isMesh?[root]:root.children.filter(o=>o.isMesh);
-const copied=mesh=>mesh.layers.mask===1<<COPIED_LAYER;
+const pieces=root=>root.isMesh?[root]:root.children.flatMap(o=>o.isMesh?[o]:o.isCopied?o.children:[]);
+const copied=mesh=>[...batches.sheets.values()].some(({slots})=>[...slots].some(slot=>slot.meshes.includes(mesh)));
 const drawn=()=>{
   let triangles=0;
   for(const {mesh,slots,capacity,used} of batches.sheets.values()){
@@ -39,8 +40,8 @@ const solid=root=>pieces(root).filter(copied).reduce((n,{geometry:{attributes:{p
 function matches(root,label){
   const point=new THREE.Vector3(),sphere=new THREE.Sphere();let seen=0;
   for(const {mesh,slots,finish} of batches.sheets.values())for(const slot of slots){
-    if(!slot.meshes.some(m=>m===root||m.parent===root||m.parent?.parent===root))continue;
-    const {position,normal,color,uv}=mesh.geometry.attributes;let at=slot.start;
+    if(!slot.meshes.some(m=>pieces(root).includes(m)))continue;
+    const {position,normal,color,uv,glow}=mesh.geometry.attributes;let at=slot.start;
     sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrix);
     for(const source of slot.meshes){
       const from=source.geometry.attributes,tint=source.material.color,facing=new THREE.Matrix3().getNormalMatrix(source.matrixWorld);
@@ -54,8 +55,13 @@ function matches(root,label){
           const want=tint[part]*(own?own.array[i*own.itemSize+k]:1);
           assert(Math.abs(fromHalfFloat(color.array[at*4+k])-want)<=want*.001+1e-6,label+' keeps its colour');
         }
-        const last=fromHalfFloat(color.array[at*4+3]),want=finish.road?from.color.array[i*4+3]:source.material.roughness;
-        assert(Math.abs(last-want)<.001,label+(finish.road?' fades at the verge':' keeps its roughness'));
+        const road=finish.kind==='road',last=fromHalfFloat(color.array[at*4+3]),want=road?from.color.array[i*4+3]:source.material.roughness;
+        assert(Math.abs(last-want)<.001,label+(road?' fades at the verge':' keeps its roughness'));
+        assert.equal(!!glow,!!source.material.userData.windowPane);
+        for(const [k,part] of ['r','g','b'].entries())if(glow){
+          const light=source.material.emissive[part]*source.material.emissiveIntensity;
+          assert(Math.abs(fromHalfFloat(glow.array[at*4+k])-light)<=light*.001+1e-6,label+' glows as its own window does');
+        }
         if(uv)assert(uv.getX(at)===from.uv.getX(i)&&uv.getY(at)===from.uv.getY(i),label+' keeps its paving');
         point.fromBufferAttribute(from.normal,i).applyMatrix3(facing).normalize();
         if(point.lengthSq()>.5)assert(point.x*normal.getX(at)+point.y*normal.getY(at)+point.z*normal.getZ(at)>.98,label+' faces the same way');
@@ -70,7 +76,8 @@ const assets=[...new Set(Object.values(PROJECTS).map(d=>d.asset))].filter(Boolea
 let share=0,all=0;
 assets.forEach((asset,i)=>{
   const root=build(asset,(i*37)%240-120,(i*71)%240-120,i*.7);
-  roots.set(asset,root);scene.add(root);batches.place(root);
+  // The game keeps standing trees and finished roads out of the scene.
+  roots.set(asset,root);if(!TREE_SPECIES[asset])scene.add(root);batches.place(root);
 });
 for(const finish of ['earth','cobble'])for(let i=0;i<6;i++){
   const origin=new THREE.Vector3(i*2-1,0,40),root=villageRoad(origin,i,1,[],finish);
@@ -82,11 +89,14 @@ for(const [asset,root] of roots){
   assert.equal(vertices,expected,asset+' is copied once, whole');
   for(const mesh of pieces(root)){
     all++;if(copied(mesh))share++;
-    if(copied(mesh))assert(!mesh.material.userData.windowPane && mesh.material.emissive.getHex()===0,asset+': lit windows change through the day and draw themselves');
+    if(copied(mesh))assert(isShown(mesh),asset+' can be clicked');
+    // Rounded leaves are shaded smoothly, unlike everything else in the village.
+    assert(copied(mesh)||mesh.isInstancedMesh||mesh.material.transparent||!mesh.material.flatShading,asset+' leaves no ordinary piece behind');
   }
   root.traverse(o=>{if(o.animalRig||o.penRig||o.name==='waterwheel')o.traverse(m=>assert(!m.isMesh||!copied(m),asset+': moving parts draw themselves'));});
 }
-assert(share/all>.7,`${share} of ${all} pieces share a mesh`);
+assert(share/all>.9,`${share} of ${all} pieces share a mesh`);
+scene.traverseVisible(o=>assert(!o.isMesh||!copied(o),'a copied piece is not drawn twice'));
 const total=()=>[...roots.values()].reduce((n,root)=>n+(root.visible?solid(root):0),0);
 assert.equal(drawn(),total());
 
@@ -98,10 +108,24 @@ for(const root of [house,tree,road]){
     root.position.set(x,2,z);batches.place(root);batches.sync();
     assert(matches(root,'a moved model')>0);assert.equal(drawn(),total(),'nothing is left behind');
   }
+  const [any]=pieces(root).filter(copied);
   root.visible=false;batches.sync();assert.equal(drawn(),total(),'a hidden model is not drawn');
+  assert(!isShown(any),'or clicked');
   root.position.x+=1;batches.place(root);batches.sync();assert.equal(drawn(),total(),'a model moved while hidden stays hidden');
   root.visible=true;batches.sync();assert(matches(root,'a model shown again')>0);assert.equal(drawn(),total());
 }
+// Evening: only the windows of the house that lights up change, and they go out again.
+const lighting=prepareHouseLighting(house),colours=()=>[...batches.sheets.values()].map(({mesh:{geometry:{attributes:{color,glow}}}})=>[[...color.array],[...glow?.array||[]]]);
+assert(lighting.panes.length>1);
+updateHouseLighting(lighting,0);batches.relight(house);matches(house,'an unlit house');
+const day=colours();assert.equal(updateHouseLighting(lighting,0),false,'nothing to do twice');
+assert(updateHouseLighting(lighting,1));batches.relight(house);matches(house,'a lit house');
+const night=colours();let lit=0;
+for(const [i,{finish}] of [...batches.sheets.values()].entries())for(const k of [0,1])for(let j=0;j<day[i][k].length;j++)
+  if(day[i][k][j]!==night[i][k][j]){lit++;assert.equal(finish.kind,'pane','only windows and lamps change');}
+assert(lit>0);
+updateHouseLighting(lighting,.4);house.position.x+=2;batches.place(house);batches.relight(house);batches.sync();matches(house,'a house moved at dusk');
+updateHouseLighting(lighting,0);house.position.x-=2;batches.place(house);batches.sync();batches.relight(house);matches(house,'a house moved back by day');
 // A village that keeps rebuilding the same house must not keep growing its meshes.
 const room=()=>[...batches.sheets.values()].reduce((n,s)=>n+s.capacity,0);
 let before;
@@ -113,7 +137,7 @@ for(let i=0;i<40;i++){
 }
 assert.equal(room(),before,'the space of a removed house is used again');
 batches.discard(house);roots.delete('home-lane');batches.sync();assert.equal(drawn(),total());
-batches.discard(house);
+batches.discard(house);batches.relight(house);
 
 // An unusual finish keeps drawing itself, and so does whatever joins a model later.
 const odd=build('home-lane',0,0),first=pieces(odd).find(m=>!m.material.userData.windowPane&&!m.material.transparent);
@@ -125,7 +149,7 @@ odd.position.x+=1;batches.place(odd);batches.sync();assert(!copied(late));
 
 // The shared trees must sway exactly as a tree with its own material does, in the picture and in
 // the shadow. One shift of the crown in the tree's own axes equals the same shift in the world's.
-const sheet=[...batches.sheets.values()].find(s=>s.finish.sways&&[...s.slots].some(slot=>slot.meshes.some(m=>m.parent===tree)));
+const sheet=[...batches.sheets.values()].find(s=>s.finish.kind==='crown'&&[...s.slots].some(slot=>slot.meshes.some(m=>m.parent===tree)));
 const slot=[...sheet.slots].find(slot=>slot.meshes.some(m=>m.parent===tree)),swing=[.11,-.04];
 const {position,crownAcross,crownAlong}=sheet.mesh.geometry.attributes;let at=slot.start,moved=0;
 for(const {geometry,matrixWorld} of slot.meshes)for(let i=0;i<geometry.attributes.position.count;i++,at++){
@@ -140,11 +164,13 @@ for(const {geometry,matrixWorld} of slot.meshes)for(let i=0;i<geometry.attribute
 assert(moved>0);
 const compile=(material,lib)=>{const shader={uniforms:{},vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader};material.onBeforeCompile(shader);return shader;};
 for(const {mesh,finish} of batches.sheets.values()){
-  if(finish.road)continue;
+  if(finish.kind==='road')continue;
   const shown=compile(mesh.material,THREE.ShaderLib.standard);
-  assert(shown.fragmentShader.includes('roughnessFactor = vColor.a;')&&shown.fragmentShader.includes('cloudLight(paintWorld.xz)'),'the village finish is kept');
-  assert.equal(!!mesh.customDepthMaterial,finish.sways);
-  if(!finish.sways)continue;
+  assert(shown.fragmentShader.includes('roughnessFactor = vColor.a;'));
+  assert.equal(shown.fragmentShader.includes('cloudLight(paintWorld.xz)'),finish.kind!=='pane','the village finish is kept, and glass keeps its own');
+  assert.equal(shown.fragmentShader.includes('totalEmissiveRadiance = paneGlow;')&&shown.vertexShader.includes('paneGlow = glow;'),finish.kind==='pane');
+  assert.equal(!!mesh.customDepthMaterial,finish.kind==='crown');
+  if(finish.kind!=='crown')continue;
   const shadow=compile(mesh.customDepthMaterial,THREE.ShaderLib.depth),bend=s=>s.slice(s.indexOf('vec2 swing='),s.indexOf('#include <morphtarget_vertex>')).trim();
   assert(bend(shown.vertexShader).includes('transformed+=')&&bend(shown.vertexShader)===bend(shadow.vertexShader),'the shadow sways with its tree');
   assert.equal(shown.uniforms.windTime,shadow.uniforms.windTime);
