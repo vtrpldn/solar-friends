@@ -1,0 +1,30 @@
+@font-face{font-family:Outfit;src:url('../../fonts/Outfit-VariableFont_wght.ttf')}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f1df;color:#213e32;font:16px Outfit,sans-serif}
+header,.bar,.toolbar,label{display:flex;align-items:center;gap:12px}
+header{background:#244839;color:#fdf5ce;padding:15px 3.5%;font-size:15px}
+header a{font-weight:780;font-size:19px;color:inherit;text-decoration:none;padding-right:18px;border-right:1px solid #fff5}
+output{margin-left:auto;color:#efe6b9}
+main{width:93%;max-width:1800px;margin:24px auto}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,2.6vw,46px);letter-spacing:-.04em;margin-right:auto}
+p{color:#576653;margin:5px 0 21px}
+button,select{font:inherit;font-weight:600;cursor:pointer;background:#fffbee;color:inherit;border:1px solid #acb095;border-radius:10px;padding:8px 13px}
+button:focus-visible,select:focus-visible{outline:3px solid #bf691e;outline-offset:3px}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,1vw,20px)}
+.card{display:block;text-align:left;overflow:hidden;padding:0;border-radius:16px;border-color:#dad2b6;box-shadow:0 3px 0 #dcd6bf;transition:transform .15s}
+.card:hover:enabled{transform:translateY(-3px);border-color:#38654b}
+canvas{display:block;width:100%;height:auto;background:#dadcc4}
+.card:disabled{cursor:progress}
+.card:disabled canvas{background:linear-gradient(150deg,#d6dac3,#ece6d2)}
+.card span{display:block;padding:12px 12px 3px;color:#51705b;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.card.new span{color:#a04b24}
+.card.new{background:#fff3d6}
+.card b{display:block;font-size:clamp(14px,1.25vw,22px);padding:0 12px 14px;letter-spacing:-.02em}
+dialog{color:inherit;background:#fffbee;border:0;border-radius:18px;padding:0;width:min(90vw,1120px,calc((100vh - 170px)*1.5));overflow:hidden}
+dialog::backdrop{background:#11261edd}
+.bar{padding:12px 16px}
+.bar button{font-size:20px;padding:4px 12px}
+h2{font-size:21px;margin-right:auto}
+dialog p{padding:14px 20px;margin:0}
+iframe{position:fixed;left:-1300px;top:0;border:0;pointer-events:none}

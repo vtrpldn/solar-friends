@@ -93,7 +93,7 @@ export const ART_STYLES = {
 const firstSheet = ['cordel', 'miniature', 'gouache'];
 const secondSheet = ['azulejo', 'paper', 'postcard'];
 
-export function createPaintedView(renderer) {
+export function createPaintedView(renderer, studyShader = "") {
   const size = new THREE.Vector2();
   const target = new THREE.WebGLRenderTarget(1, 1, {
     samples: 4,
@@ -148,7 +148,7 @@ export function createPaintedView(renderer) {
       }
       // Mix a few printing inks in display space. Keep night values low so
       // the paper never becomes a second light source after sunset.
-      vec3 printVillage(vec3 rgb, float edge, float grain) {
+      vec3 printVillage(vec3 rgb, float edge) {
         float value = dot(rgb, vec3(.2126,.7152,.0722));
         float greens = smoothstep(.012,.095,rgb.g-max(rgb.r,rgb.b));
         float clay = smoothstep(.045,.23,rgb.r-rgb.g);
@@ -159,28 +159,12 @@ export function createPaintedView(renderer) {
         vec3 pigment = mix(rgb,leaf,greens*.89);
         pigment = mix(pigment,earth,clay*.56);
         float tone = dot(pigment,vec3(.2126,.7152,.0722));
-        float cut = tone*5. + grain*.18;
+        float cut = tone*5.;
         float band = (floor(cut)+smoothstep(.32,.68,fract(cut)))/5.;
         pigment += (band-tone)*.86;
         pigment = mix(pigment,paper,smoothstep(.61,.98,value)*.65);
         pigment = mix(pigment,ink,(1.-smoothstep(.08,.39,value))*.55);
-        // Short cuts in the darker ink. Work in physical pixels so the
-        // thinnest cuts stay above the sampling limit when zooming out.
-        vec2 pos = gl_FragCoord.xy;
-        float hatch = fract((pos.x+.68*pos.y+grain*.57)/6.);
-        float cutout = smoothstep(.68,.86,hatch)*(1.-smoothstep(.86,1.,hatch));
-        pigment += cutout * .20 * smoothstep(.12,.3,value)*(1.-smoothstep(.33,.50,value));
         return mix(pigment,ink,edge*.92);
-      }
-      float noiseAt(vec2 q) {
-        vec3 p=fract(q.xyx*vec3(.1031,.1030,.0973));
-        p+=dot(p,p.yzx+33.33);
-        return fract((p.x+p.y)*p.z);
-      }
-      float washAt(vec2 q) {
-        vec2 i=floor(q),f=smoothstep(0.,1.,fract(q));
-        return mix(mix(noiseAt(i),noiseAt(i+vec2(1,0)),f.x),
-                   mix(noiseAt(i+vec2(0,1)),noiseAt(i+vec2(1,1)),f.x),f.y);
       }
       vec3 miniature(vec3 color, float occlusion) {
         float shade = smoothstep(.025,.45,occlusion*.24);
@@ -191,12 +175,9 @@ export function createPaintedView(renderer) {
         warm += light*light*vec3(.085,.05,.021);
         return warm;
       }
-      vec3 countryside(vec3 color,float grain) {
-        vec2 q = gl_FragCoord.xy;
+      vec3 countryside(vec3 color) {
         float light=dot(color,vec3(.2126,.7152,.0722));
-        float brushwork=washAt(vec2(q.x*.08+q.y*.12,q.y*.33));
-        float pool=washAt(q*.047);
-        float tone = (light+brushwork*.038+pool*.046)*6.;
+        float tone = light*6.;
         float band = (floor(tone)+smoothstep(.29,.71,fract(tone)))/6.;
         vec3 shade = vec3(.24,.31,.52);
         vec3 meadow = mix(vec3(.09,.44,.48),vec3(.93,.93,.54),smoothstep(.25,.72,light));
@@ -205,26 +186,20 @@ export function createPaintedView(renderer) {
         color = mix(color,shade,.25*(1.-smoothstep(.1,.47,light)));
         color += (band-light)*.6;
         color = mix(color,vec3(1.,.91,.74),smoothstep(.48,.99,light)*.34);
-        return color + (brushwork-.5)*.061+grain*.041;
+        return color;
       }
-      vec3 azulejo(vec3 color, float contour, float grain) {
-        vec2 q=gl_FragCoord.xy;
-        vec2 tile=fract(q/129.);
-        float variation=noiseAt(floor(q/129.))-.5;
+      vec3 azulejo(vec3 color, float contour) {
         float value=dot(color,vec3(.18,.74,.08));
         float cobalt=smoothstep(.025,.19,color.r-color.g);
-        value+=.075*washAt(q*.12)+.07*variation-.13*cobalt;
+        value-=.13*cobalt;
         float band=value*6.;
         value=(floor(band)+smoothstep(.24,.75,fract(band)))/6.;
         vec3 blue=mix(vec3(.028,.085,.242),vec3(.04,.33,.68),smoothstep(.08,.38,value));
         blue=mix(blue,vec3(.93,.953,.908),smoothstep(.28,.69,value));
         blue=mix(blue,vec3(.024,.121,.35),contour*.78);
-        float dist=min(min(tile.x,tile.y),min(1.-tile.x,1.-tile.y));
-        blue+=.086*(1.-smoothstep(.012,.033,dist));
-        blue=mix(blue,vec3(.48,.57,.635),1.-smoothstep(.002,.009,dist));
-        return blue+grain*.023+pow(abs(sin(q.x*.008+q.y*.004)),21.)*.08;
+        return blue;
       }
-      vec3 cutPaper(vec3 rgb, float grain, float depth) {
+      vec3 cutPaper(vec3 rgb, float depth) {
         float v=dot(rgb,vec3(.2126,.7152,.0722));
         vec3 base=vec3(.993,.839,.57);
         if(rgb.g>rgb.r+.016 && rgb.g>rgb.b){
@@ -242,12 +217,11 @@ export function createPaintedView(renderer) {
         }
         base=mix(base,rgb,.18);
         base=mix(base,vec3(.09,.065,.13),drop*.60);
-        return mix(base,vec3(1.,.914,.68),rim*.7)+grain*.056;
+        return mix(base,vec3(1.,.914,.68),rim*.7);
       }
-      vec3 postcard(vec3 rgb, vec2 grid) {
+      vec3 postcard(vec3 rgb) {
         float l=dot(rgb,vec3(.22,.66,.12));
-        float d=mod(grid.x+grid.y,2.)*.026;
-        float t=floor((l+d)*8.)/8.;
+        float t=floor(l*8.)/8.;
         vec3 ramp=mix(vec3(.13,.075,.224),vec3(.95,.48,.31),smoothstep(.13,.51,t));
         ramp=mix(ramp,vec3(1.,.846,.555),smoothstep(.44,.8,t));
         if(rgb.g>max(rgb.r,rgb.b)+.012){
@@ -341,32 +315,30 @@ export function createPaintedView(renderer) {
         if (gouache && centerDepth < .99999) {
           gl_FragColor.rgb = gouacheTones(gl_FragColor.rgb);
         }
-        // Keep the miniature free of screen-space textures, including the shared print grain.
+        ${studyShader}
         if (!studies && edition==1) {
           gl_FragColor.rgb=miniature(gl_FragColor.rgb,occlusion);
           return;
         }
-        float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
         if(studies){
-          if(edition==0) gl_FragColor.rgb=azulejo(gl_FragColor.rgb,contour,grain-.5);
-          else if(edition==1) gl_FragColor.rgb=cutPaper(gl_FragColor.rgb,grain-.5,centerDepth);
-          else gl_FragColor.rgb=postcard(gl_FragColor.rgb,grid);
-        } else if (edition==2) gl_FragColor.rgb=countryside(gl_FragColor.rgb,grain-.5);
+          if(edition==0) gl_FragColor.rgb=azulejo(gl_FragColor.rgb,contour);
+          else if(edition==1) gl_FragColor.rgb=cutPaper(gl_FragColor.rgb,centerDepth);
+          else gl_FragColor.rgb=postcard(gl_FragColor.rgb);
+        } else if (edition==2) gl_FragColor.rgb=countryside(gl_FragColor.rgb);
         else if (!gouache) {
-          if (centerDepth < .99999) gl_FragColor.rgb = printVillage(gl_FragColor.rgb,contour,grain-.5);
+          if (centerDepth < .99999) gl_FragColor.rgb = printVillage(gl_FragColor.rgb,contour);
           else if(perspectiveNear==0.) gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.93,.868,.706),.80);
         }
-        gl_FragColor.rgb += (grain-.5)*.026;
       }`,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
   scene.add(quad);
 
-  return (village, view, treatment) => {
+  return (village, view, treatment, studyEdition) => {
     const second = secondSheet.includes(treatment.artStyle);
     material.uniforms.studies.value = second;
-    material.uniforms.edition.value = (second ? secondSheet : firstSheet).indexOf(treatment.artStyle);
+    material.uniforms.edition.value = studyEdition ?? (second ? secondSheet : firstSheet).indexOf(treatment.artStyle);
     const clearAir = treatment.artStyle === 'miniature' || treatment.artStyle === 'gouache';
     material.uniforms.glow.value = clearAir ? 0 : treatment.bloom ?? 0;
     material.uniforms.focusDepth.value = (treatment.focusDistance - view.near) / (view.far - view.near);

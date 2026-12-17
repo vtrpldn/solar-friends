@@ -211,6 +211,8 @@ const menuPreview = query.has("menu-preview");
 if (menuPreview) document.body.dataset.panorama = "";
 const scalePreview = query.has("scale-preview");
 const previewCollection = query.get("scale-preview");
+// Only the unsaved gallery frame supplies a study renderer. No settings writes.
+const artStudy = scalePreview && window.frameElement?.artStudy;
 // &look=x,z centres a scale preview on a cell, e.g. ?scale-preview=farm&look=58,70.
 const previewLook = (([x, z]) => Number.isFinite(x) && Number.isFinite(z) ? {x, z} : null)((query.get("look") || "").split(",").map(Number));
 const dreamPreview = previewCollection === "dream" || previewCollection === "lived";
@@ -339,7 +341,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 // Both playable cameras share the selected art treatment.
-const renderPaintedView = menuPreview ? null : createPaintedView(renderer);
+const renderPaintedView = menuPreview ? null : createPaintedView(renderer,artStudy?.shader);
 const camera = menuPreview
   ? new THREE.PerspectiveCamera(44, innerWidth / innerHeight, .25, 180)
   : new THREE.OrthographicCamera(-26, 26, 20, -20, 0.1, 300);
@@ -1143,6 +1145,10 @@ if(previewCollection==='leisure'){
 if (previewCollection==='homestead'){
   focus(previewLook||{x:42,z:15});
   camera.zoom=1.03;
+  camera.updateProjectionMatrix();
+}
+if(artStudy){
+  camera.zoom*=artStudy.zoom;
   camera.updateProjectionMatrix();
 }
 if (savedView) {
@@ -3798,17 +3804,19 @@ function frame(now) {
     persist();
     lastSave = now;
   }
+  if(artStudy)atmosphere.artStyle=artStudy.style;
   updateSkyAndShadows(now, dt, visual);
   lenses.update(now);
   accessPreview.visible=!!placing&&(ghost.visible||!!wireframe?.visible);
-  const rendered = !paused || s.rain || cameraChanged || now < renderUntil || renderOwed || livedPreview;
+  const rendered = artStudy || !paused || s.rain || cameraChanged || now < renderUntil || renderOwed || livedPreview;
   if (rendered) {
     updateUtilityLighting();
     const view=walk.resident ? walk.camera : camera;
     plants?.frame(view);
     if (menuPreview) renderer.render(scene, camera);
     else {
-      renderPaintedView(scene, view, atmosphere);
+      renderPaintedView(scene, view, atmosphere,artStudy?.edition);
+      if(artStudy&&artStudy.capture(renderer.domElement))return;
       drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1);
     }
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))

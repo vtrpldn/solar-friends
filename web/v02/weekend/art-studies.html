@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Art style gallery · Solar Friends</title>
+<link rel="stylesheet" href="art-studies.css">
+<script type="importmap">{"imports":{"three":"../workshop/vendor/three.module.js"}}</script>
+<script type="module" src="art-studies.js"></script>
+</head>
+<body>
+<header><a href="./menu.html">☀ &nbsp; Solar Friends</a><span>Developer tools</span><output aria-live="polite"></output></header>
+<main>
+<div class="toolbar">
+ <h1>Art style gallery</h1>
+ <label>Scene <select id="scene"><option value="quintal">Agroforestry garden</option><option value="leisure">Village square</option><option value="homestead" selected>Working farm</option><option value="farm">Crop rows</option></select></label>
+ <label>Light <select id="hour"><option value="9">Morning</option><option value="15" selected>Afternoon</option><option value="18">Sunset</option><option value="21">Night</option></select></label>
+ <label>View <select id="zoom"><option value="1">Wide</option><option value="1.4" selected>Standard</option><option value="2.6">Detail</option></select></label>
+ <button id="retry" hidden>Retry</button>
+</div>
+<p>Open a study to enlarge it. Use ← and → to compare the same view across styles.</p>
+<div id="grid"></div>
+</main>
+<dialog aria-labelledby="title">
+ <div class="bar"><button id="prev" aria-label="Previous style">←</button><button id="next" aria-label="Next style">→</button><h2 id="title"></h2><button id="close" aria-label="Close">✕</button></div>
+ <canvas></canvas><p id="caption"></p>
+</dialog>
+</body>
+</html>
