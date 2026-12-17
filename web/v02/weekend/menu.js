@@ -13,7 +13,7 @@ import {drawMap} from './map-preview.js';
 import {reachMetres} from './coast-layout.js';
 import {MAP_HALF} from './map-size.js';
 import { freshLandSeed } from "./land-layout.js";
-import { createWeekend, createSandbox, save, restore, beginArrival } from "./simulation.js";
+import { prepareCamp, createWeekend, createSandbox, save, restore, beginArrival } from "./simulation.js";
 import { saveKey } from "./modes.js";
 import { ECOVILLAGES, createEcovillage, ecovillageSettings, VILLAGE_MAX_REACH, VILLAGE_ORIGIN } from "./ecovillages.js";
 const $ = (id) => document.getElementById(id);
@@ -63,7 +63,7 @@ function start(mode, decision) {
     const state = selectedVillage
       ? createEcovillage(selectedVillage,mode,settings.coast,settings.oceanReach)
       : beginArrival(applySettings(mode === "sandbox"
-          ? createSandbox(seed,startingGroup()) : createWeekend(seed,startingGroup()), settings));
+          ? createSandbox(seed,startingGroup(),true) : prepareCamp(createWeekend(seed,startingGroup())), settings));
     const data = save(state);
     menuSaves.start(mode, data, {decision, expected: pendingSave});
     enter(mode);

@@ -139,7 +139,8 @@ import { createRiver } from "./river.js";
 import { riverBankAt, riverAccess, riverCenter, riverWidth } from "./river-layout.js";
 import { installCampUI } from "./camp-ui.js";
 import { installDock, constructionMeters, searchBuildings } from './desktop-ui.js';
-import { campFacing, CAMP_LOADS } from "./camp.js";
+import {campLoads} from "./portable-camp.js";
+import { campFacing } from "./camp.js";
 import { performanceReadout } from "./performance.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -2647,7 +2648,7 @@ function renderCampProgress() {
   panel.hidden = !s.unpack || campDismissed || !!(selected || openPanel || placing) || !uiActive();
   if (panel.hidden) return;
   const crew = s.people.filter(r=>r.action==="unpack").length;
-  $("camp-loads").textContent=`${s.unpack.delivered.length}/${CAMP_LOADS.length} loads delivered · ${crew ? crew+" unpacking" : "More to unload"}`;
+  $("camp-loads").textContent=`${s.unpack.delivered.length}/${campLoads(s).length} loads delivered · ${crew ? crew+" unpacking" : "More to unload"}`;
 }
 function renderVillageControls() {
   const active = uiActive();

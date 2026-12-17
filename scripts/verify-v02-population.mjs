@@ -70,3 +70,39 @@ import {welcomeHomes,welcomeResident,applicants,assignHome} from '../web/v02/wee
   assert(welcomeResident(s,'joana',home.id));
 }
 console.log('PASS weekly letters, bed capacity, Sandbox invitations and familiar guide after save and reload');
+import {prepareCamp,arrangeGear,gearError,pitchGear,packGear} from '../web/v02/weekend/simulation.js';
+import {pitched,tentAt} from '../web/v02/weekend/portable-camp.js';
+for(const mode of ['story','sandbox']){
+  const s=mode==='sandbox'?createSandbox(42,CAST,true):prepareCamp(createWeekend(42,CAST));
+  enableFastNavigation(s);
+  assert.equal(s.gear.filter(g=>g.beds).length,8);
+  assert.equal(s.gear.filter(g=>g.id==='latrine').length,4);
+  assert(restoreWithReason(save(s)).state);
+  assert(gearError(s,0,{...s.stock,rotation:0}));
+  const anchor={x:s.stock.x+6,z:s.stock.z+6,rotation:0};
+  assert(pitchGear(s,0,anchor));
+  assert(gearError(s,1,anchor));
+  advance(s,{seconds:70});
+  assert.deepEqual(s.unpack.delivered,[0]);
+  assert(arrangeGear(s));
+  advance(s,{seconds:130});
+  assert(!s.unpack);
+  assert(s.people.every((_,i)=>tentAt(s,i)));
+  assert(packGear(s,0));
+  const i=s.gear.findIndex(g=>g.id==='chairs'),item=s.gear[i],site=item.site;
+  const before=s.terrainPads.length;
+  assert.equal(packGear(s,i),'');
+  advance(s,{seconds:100});
+  assert(item.packed&&!item.site);
+  assert.equal(s.terrainPads.length,before-1);
+  assert(restoreWithReason(save(s)).state);
+  // Someone may have walked onto the recovered tile. Move to open ground.
+  const next=[site,...Array.from({length:10},(_,k)=>({...site,x:site.x+1+k}))].find(c=>!gearError(s,i,c));
+  assert(pitchGear(s,i,next));
+  assert.equal(s.unpack.delivered.length,s.gear.length-1);
+  advance(s,{seconds:100});
+  assert(!s.unpack&&pitched(s,item));
+  const result=restoreWithReason(save(s));
+  assert(result.state,result.reason);
+}
+console.log('PASS staged pitching, auto-layout, occupied tents, site recovery and reusing packed equipment');

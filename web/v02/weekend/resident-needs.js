@@ -153,6 +153,12 @@ export function chooseNeed(s,r,i,api) {
    // The fallback has its own private spot, but shares the camp's sealed waste tank.
    const camp=s.infrastructure.nodes[0];
    if(!camp?.enabled || camp.capacity[3]-camp.water[3]<waste)continue;
+   if(s.gear){
+    const latrine=api.latrine(r);
+    if(!latrine)continue;
+    assign(s,r,kind,latrine.site,{latrine:s.gear.indexOf(latrine),private:true,label:'Using the screened latrine',animation:kind==='bowels'?'toilet':'pee',waste});
+    return;
+   }
    const spot=api.groundSpot(r,api.camp(),i+8,true);
    if(spot) {assign(s,r,kind,spot,{label:'Using the temporary camp latrine',animation:kind==='bowels'?'toilet':'pee',waste});return;}
   }
