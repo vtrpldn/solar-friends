@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
+import {json} from 'node:stream/consumers';
 import {launchBrowser} from './browser.mjs';
 import {addSite} from './fixtures.mjs';
 import {serve} from './serve.mjs';
@@ -116,8 +117,8 @@ try{
  const exported=page.waitForEvent('download');
  await saves.getByRole('button',{name:'Export current progress'}).click();
  const file=await exported;
- const {readFile}=await import('node:fs/promises');
- const live=JSON.parse(await readFile(await file.path(),'utf8'));
+ // A shared Chromium session exposes downloads as streams without a local path.
+ const live=await json(await file.createReadStream());
  assert.equal(live.people[0].home,s.projects.find(p=>p.key==='house').id);
  await page.evaluate(()=>window.restoreWrites());
  await saves.locator('.save-close').click();
