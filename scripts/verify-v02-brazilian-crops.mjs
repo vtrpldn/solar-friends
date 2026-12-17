@@ -103,7 +103,9 @@ const loaded=restore(JSON.stringify(legacy));assert(loaded,'older village loads'
  // Planting work done, the grove grows on its own for three years.
  const site={id:1,key:'coffee'},op={site:1,recipe:'coffee',phase:'process',work:500},s={time:0,mode:'story',projects:[site],operations:[op]};
  assert(beginBiology(s,op,{}));assert.equal(op.phase,'growing');assert.equal(op.establishmentDays,730);
- assert.equal(op.growthRemaining,(330+730)*GAME_DAY,'the first crop waits for the third year');assert(site.orchardEstablished);assert(validBiology(s,PROCESSES));
+ assert.equal(op.growthRemaining,(330+730)*GAME_DAY,'the first crop waits for the third year');assert(!site.orchardEstablished,'planting alone does not establish the trees');assert(validBiology(s,PROCESSES));
+ s.time=730*GAME_DAY;biologicalStep(s,s.time,()=>true);
+ assert(site.orchardEstablished,'the grove has earned its juvenile growth');
  const next={site:1,recipe:'coffee',phase:'process',work:500};assert(beginBiology(s,next,{}));assert.equal(next.growthRemaining,330*GAME_DAY,'later crops take one season');
  op.establishmentDays=610;assert(!validBiology(s,PROCESSES),'a tampered establishment period is rejected');
  // The grove is a normal building: it can be planned on open land and saved.
