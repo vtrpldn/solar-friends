@@ -1,0 +1,104 @@
+/* Desktop navigation, decision controls and progress information */
+#village-actions { flex-wrap:nowrap; font-variant-numeric:tabular-nums }
+#village-actions > button, #village-actions details > summary { white-space:nowrap; font-weight:600; }
+#village-actions > button, #village-actions .view-menu > summary, #almanac-menu > summary {
+  font-size:14px; padding:10px 13px; min-height:40px;
+}
+#village-actions :is(button.active, button[aria-expanded="true"]), #village-actions .primary-action,
+#village-actions .view-menu[open] > summary, #village-actions #almanac-menu[open] > summary,
+#people .resident-heading button, #queue-production:not(:disabled), #camp-essentials {
+  background:#3f5a44; border-color:#2f4634; color:#fff8e7; box-shadow:0 2px 0 #253c2c;
+}
+body :is(button.active,[aria-expanded="true"],[aria-pressed="true"],details[open] > summary)[data-shortcut]::after {
+  color:inherit; background:#ffffff21; border-color:currentColor; opacity:1;
+}
+:where(button,select,summary,input,a):focus-visible { outline:3px solid #ad562c; outline-offset:2px; }
+#almanac-menu { margin:0; padding:0; border:0; position:relative; text-align:left; }
+#almanac-menu > summary {
+  margin:0; line-height:normal; cursor:pointer; display:flex; align-items:center; gap:9px; border-radius:12px;
+  background:#fff6df; border:2px solid var(--edge); box-shadow:0 3px 0 #b19a6e;
+}
+#almanac-menu > summary::after { content:'▴'; }
+#almanac-menu[open] > summary::after { content:'▾'; }
+footer:has(#almanac-menu[open]) { z-index:6; }
+.almanac-choices {
+  display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:16px;
+  position:absolute; bottom:calc(100% + 17px); left:50%; transform:translateX(-50%);
+  width:460px; border:2px solid var(--edge); border-radius:16px; background:var(--paper);
+  box-shadow:0 6px 18px #2f331c36;
+}
+.almanac-choices > strong,.almanac-choices > label {grid-column:1/-1;}
+.almanac-choices > strong {font-size:20px; margin-bottom:4px;}
+.almanac-choices > label {display:flex; align-items:center; justify-content:space-between; padding-top:7px; font-size:14px;}
+.almanac-choices > button {text-align:left; font-size:14px; padding:10px; display:flex; align-items:center; justify-content:space-between;}
+#village-actions .view-menu .controls {width:368px; gap:9px; max-height:calc(100dvh - 110px);}
+#village-actions .controls :is(.session-row,.separate-row) {grid-template-columns:1fr 1fr;}
+#village-actions .controls .camera-row {grid-template-columns:2fr repeat(4,1fr);}
+#village-actions #show-controls {width:auto; font-size:14px;}
+#village-actions .controls > strong, .separate-row {border-top:1px solid var(--edge); padding-top:8px;}
+#village-actions .controls button {font-size:14px; min-height:32px;}
+#village-actions .controls small {font-size:12px;}
+#village-actions #restart {color:#8a382a;}
+#build-list .related-heading {grid-column:1/-1; font-size:14px; border-top:1px solid var(--edge); padding:12px 0 3px; margin-top:6px;}
+#coast-required:not([hidden]) {display:block; margin:6px 0; color:#744327; font-size:14px;}
+#build-count, #build-categories button {font-size:13px;}
+#build-list button strong {font-size:14px;}
+#build-list .build-cost {font-size:12px; line-height:1.25;}
+#build-categories button[aria-pressed="true"], .management-tabs button[aria-pressed="true"] {box-shadow:inset 4px 0 #708453;}
+#camp-progress {
+  position:fixed; left:16px; top:128px; z-index:2; width:245px; padding:15px; font-size:14px;
+  line-height:1.4; color:#40533b; background:var(--paper); border:2px solid var(--edge); border-radius:17px;
+}
+#camp-progress strong {font-size:17px;}
+#camp-progress #hide-camp {float:right; border:0; box-shadow:none; padding:0 5px; background:none;}
+#camp-loads {margin:6px 0; font-weight:600;}
+#camp-progress #camp-essentials {margin:12px 0 8px; width:100%; font-size:14px;}
+#camp-progress small {font-size:12px; font-weight:500; letter-spacing:normal;}
+#projects-panel .task:not(.complete) button {font-size:14px;}
+#projects-panel .task:not(.complete) em {font-size:12px; color:#735738;}
+#projects-panel .task .construction-meters {margin-top:11px;}
+.construction-meters {display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:6px 0 3px;}
+.construction-meters label {min-width:0; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums;}
+.construction-meters progress, .task .construction-meters progress {display:block; width:100%; margin:4px 0; height:7px;}
+.construction-meters label:first-child progress::-webkit-progress-value {background:#56817a;}
+#projects-panel .task-work-status {font-size:13px; line-height:1.4; font-weight:500; color:#66563c;}
+#people .resident-heading button {margin-left:auto; flex-shrink:0; font-size:14px;}
+#people .resident-heading > img {height:68px; width:60px;}
+#people .resident-tabs {gap:4px; margin:12px 0; padding-bottom:8px;}
+#people .resident-tabs button {padding:8px 11px; font-size:14px;}
+#people .resident-picker :is(.resident-status,span:last-child), #resident-detail .resident-profile small {font-size:12px;}
+#resident-detail .resident-profile h3, #resident-detail .resident-needs span {font-size:14px;}
+#resident-detail .resident-needs {margin-top:8px; gap:8px 24px;}
+#resident-detail .resident-needs .need-low {color:#943823; font-weight:700;}
+#resident-detail .resident-needs progress {margin:0; height:8px;}
+@media (max-width:1370px) {
+  #village-actions > button, #village-actions .view-menu > summary, #almanac-menu > summary {padding:9px 10px;}
+}
+
+#placement-quote {
+  position:fixed; z-index:3; pointer-events:none; width:234px; border:2px solid #74865d;
+  padding:12px 14px; border-radius:14px; background:#fff9e7; box-shadow:0 3px 10px #282c1852;
+  font-size:14px; font-variant-numeric:tabular-nums; line-height:1.35;
+}
+#placement-quote:not([hidden]) {display:grid; gap:3px;}
+#placement-quote b {border-top:1px solid var(--edge); padding-top:5px; margin-top:3px;}
+#placement-quote strong, #placement-quote b {font-size:16px;}
+#placement-quote.blocked {border-color:#a5523a;}
+#selection #remove-building, .decision-warning {color:#883822; border-color:#af7458;}
+.building-decision {width:min(640px,90vw); padding:26px; border:2px solid var(--edge); border-radius:18px; background:var(--paper); color:var(--ink); font-size:15px;}
+.building-decision::backdrop {background:#1d2a1f73;}
+.building-decision h2 {font-size:24px; margin:8px 0;}
+.building-decision p {margin:10px 0; line-height:1.45;}
+.removal-choices {display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0;}
+.removal-choices button {display:flex; flex-direction:column; gap:6px; text-align:left; font-size:14px; font-weight:400; padding:15px; line-height:1.35; box-shadow:none;}
+.removal-choices button[aria-pressed="true"] {border-color:#697f4f; background:#e5edce; box-shadow:inset 4px 0 #697f4f; color:#273e28;}
+.removal-choices strong {font-size:18px;}
+.building-decision .destructive {background:#913d29; border-color:#6e2f20; color:#fff8e8; box-shadow:0 2px 0 #612d1f;}
+.building-decision .destructive:hover {background:#772f1f;}
+.building-decision.parking-decision {width:335px; margin:auto 26px auto auto;}
+.parking-decision::backdrop {background:#14282030; backdrop-filter:none;}
+#village-actions .controls > small {letter-spacing:normal; font-weight:400; line-height:1.4;}
+#village-actions .camera-row {grid-template-columns:1.75fr 1.2fr 1.2fr .78fr .78fr;}
+#village-actions .controls :is(#rotate-left, #rotate-right, #zoom-in, #zoom-out) {font-size:18px; white-space:nowrap; padding:2px;}
+#supplies .need-status {font-size:12px;}
+@media (max-width:1199px) { #supplies .need-status { font-size:11px; } }

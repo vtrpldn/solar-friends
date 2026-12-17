@@ -43,7 +43,7 @@ export const BINDINGS = [
   {id: 'rotate', group: 'Map', label: 'R', text: 'Rotate the building being placed', key: ['r'], hint: '#rotate-placement'},
   {id: 'rotate-back', group: 'Map', label: 'Shift + R', text: 'Rotate it the other way', key: ['r'], shift: true},
   {id: 'find', group: 'Map', label: 'F', text: 'Find the selected building, or the camp', key: ['f'], hint: '#focus-selection'},
-  {id: 'back', group: 'Map', label: 'Esc', text: 'Step back: clear a search, cancel placement or finish a road plan, close the open panel, clear the lens, then the selection',
+  {id: 'back', group: 'Map', label: 'Esc', text: 'Step back: clear a search, cancel placement or finish a road plan, close the open panel, clear the selection, then the lens',
     code: ['Escape'], shift: 'any', hint: '#cancel'},
 
   {id: 'pause', group: 'Time', label: 'Space', text: 'Pause / resume', code: ['Space'], hint: '#pause'},
@@ -55,7 +55,7 @@ export const BINDINGS = [
   {id: 'projects', group: 'Village', label: 'J', text: 'Projects', key: ['j'], panel: 'projects-panel', hint: '[data-panel-toggle="projects-panel"]'},
   {id: 'residents', group: 'Village', label: 'N', text: 'Residents', key: ['n'], panel: 'people', modal: 'people', hint: '[data-panel-toggle="people"]'},
   {id: 'terrain', group: 'Village', label: 'T', text: 'Terrain tools', key: ['t'], panel: 'terrain-panel', hint: '[data-panel-toggle="terrain-panel"]'},
-  {id: 'search', group: 'Village', label: '/', text: 'Search buildings, or resources in the almanac', key: ['/'], shift: 'any', modal: 'management',
+  {id: 'search', group: 'Village', label: '/', text: 'Search buildings or focus the current Almanac search', key: ['/'], shift: 'any', modal: 'management',
     hint: '#build-search, #resource-search'},
 
   {id: 'finances', group: 'Almanac', label: 'M', text: 'Finances', key: ['m'], screen: 'finances', modal: 'management', hint: '[data-manage="finances"], [data-panel="finances"]'},
@@ -75,7 +75,7 @@ export const BINDINGS = [
   {id: 'keep-camp', group: 'Arrival & camp', label: 'Esc', text: 'Keep the camp where it is while moving it', note: true},
 
   {id: 'tab', group: 'Menus & dialogs', label: 'Tab', alt: 'Shift + Tab', text: 'Move between controls', note: true},
-  {id: 'arrows', group: 'Menus & dialogs', label: '↑ ← ↓ →', text: 'Move to the nearest button in that direction; from a search field, ↓ enters the results', note: true},
+  {id: 'arrows', group: 'Menus & dialogs', label: '↑ ← ↓ →', text: 'Move to the nearest button in that direction; from a search field, ↓ or Enter focuses a result', note: true},
   {id: 'press', group: 'Menus & dialogs', label: 'Enter', alt: 'Space', text: 'Press the focused button', note: true},
   {id: 'close', group: 'Menus & dialogs', label: 'Esc', text: 'Close the dialog and return to where you were', note: true},
 

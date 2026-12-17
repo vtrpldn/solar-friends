@@ -2627,7 +2627,7 @@ function unpackStep(s, r, dt) {
   if (CAMP_LOADS[job.load].id === "tent-a") say(s, `${r.name} sets down the first tent and it goes up.`);
   if (u.delivered.length >= CAMP_LOADS.length) {
     delete s.unpack;
-    say(s, "The camp is unpacked: two tents, bedrolls, the cooler, water, a camp kitchen and chairs.");
+    say(s, "The camp is unpacked. Both tents are up and the bedding, cooler, water, cookware and chairs are here.");
   }
   return true;
 }

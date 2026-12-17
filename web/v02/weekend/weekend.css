@@ -257,7 +257,7 @@ header > a {
 }
 #projects-panel {
   left: 22px;
-  width: 256px;
+  width: 320px;
 }
 #projects-panel h2 {
   font-size: 23px;
@@ -311,12 +311,6 @@ header > a {
 }
 .task.complete progress {
   display: none;
-}
-.task progress {
-  position: absolute;
-  bottom: -2px;
-  left: 5px;
-  width: calc(100% - 10px);
 }
 progress {
   display: block;
@@ -1713,10 +1707,10 @@ header > .time { grid-column: 3; justify-self: end; }
 #log li { margin-bottom: 10px; }
 #log li > small { display: block; font-size: 11px; font-weight: 400; letter-spacing: normal; }
 /* A dashed edge marks actions that discard work. */
-#cancel-project, #salvage-building, #demolish-building { border-style: dashed; }
+#cancel-project, #remove-building { border-style: dashed; }
 #cancel-project-note { display: block; font-size: 12px; letter-spacing: normal; line-height: 1.4; }
 
-#tank-attention { position: absolute; top: 86px; left: 16px; width: auto; background: #f7e2bb; color: #733d27; border-color: #b77b4a; font-size: 12px; padding: 6px 10px; }
+
 #selected-benefit { border-left: 3px solid #739166; padding-left: 10px; }
 #selection:has(#leisure:not([hidden])) :is(#production-controls,#priority,#building-service) {display:none}
 #leisure {clear:both;font-size:12px;line-height:1.4;margin:10px 0}

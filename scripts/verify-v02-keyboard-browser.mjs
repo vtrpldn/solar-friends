@@ -82,9 +82,18 @@ for(const [b,id] of modals){
   if(b.modal){await press(b.key[0]);await page.locator(`#${id} button`).first().focus();await press(b.key[0]);assert.equal(await openDialog(),null,`${b.label} also closes ${b.text}`);}
   await page.locator('#world').focus();
 }
-// Almanac keys switch screens in place; / reaches the resource search only on Resources.
+// Slash reaches whichever search is visible in the current screen.
 const screen=()=>page.evaluate(()=>document.querySelector('.management-tabs [aria-pressed="true"]').dataset.manage);
 await press('m');await press('u');assert.equal(await screen(),'water');
+await press('/');assert.equal(await focused(),'network-search');
+await k.type('kitchen');await press('Escape');
+assert.equal(await page.locator('#network-search').inputValue(),'');
+assert.equal(await openDialog(),'management');
+await press('Escape');
+for(const key of ['k','y']) {
+ await press(key);await press('/');assert.equal(await focused(),'resource-search');
+ await press('Escape');
+}
 await press('i');await press('/');assert.equal(await focused(),'resource-search');
 await k.type('mup');assert.equal(await screen(),'resources','typing letters never switches screens');
 await press('Escape');if(await openDialog())await press('Escape');
@@ -103,6 +112,16 @@ await page.locator('#world').focus();
 await press('3');assert.equal(await page.locator('#speed').textContent(),'8×');await press('1');
 
 
+// Search ranks direct names above upgrades, and supports the goals on the map.
+for(const [term,first] of [['battery','Battery station'],['forró','Forró courtyard'],['forro','Forró courtyard'],['party','Forró courtyard']]){
+ await press('/');await k.insertText(term);
+ assert.equal(await page.locator('#build-list button:visible strong').first().innerText(),first);
+ if(term==='battery')assert(await visible('.related-heading'));
+ await press('Escape');await press('Escape');
+}
+await press('/');await k.type('canoe');
+assert(await visible('#coast-required') || await visible('#build-fishing-pier'));
+await press('Escape');await press('Escape');
 // Build catalog: arrows walk categories and cards, Enter picks, placement works from the reticle.
 await press('b');
 assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-pressed')),'true','catalog opens on the current category');
@@ -119,6 +138,7 @@ assert.equal(await focused(),'build-garden-bench','Down steps from the search in
 await press('Enter');
 assert(await visible('#cancel'),'Enter on a card starts placement');assert.equal(await focused(),'world');
 assert(await visible('#map-reticle'),'keyboard placement shows the reticle before anything is placed');
+assert(await visible('#placement-quote'),'the site quote appears with the keyboard preview');
 assert.match(await page.locator('#rotate-placement').textContent(),/0°/);
 await press('r');assert.match(await page.locator('#rotate-placement').textContent(),/90°/);
 await press('Shift+R');assert.match(await page.locator('#rotate-placement').textContent(),/ 0°/);

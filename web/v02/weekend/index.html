@@ -32,6 +32,7 @@
     <link rel="stylesheet" href="./quintal.css" />
     <link rel="stylesheet" href="./basic-needs.css" />
     <link rel="stylesheet" href="./camp.css" />
+    <link rel="stylesheet" href="./interface.css" />
   </head>
   <body data-tray="closed">
     <canvas
@@ -107,6 +108,14 @@
         <p class="hint">Riverbanks, roads, supplies and foundations stay protected. Esc closes these tools.</p>
       </aside>
 
+    <aside id="camp-progress" class="paper" hidden>
+      <button id="hide-camp" aria-label="Dismiss camp tips">×</button>
+      <strong>Setting up camp</strong>
+      <div id="camp-loads"></div>
+      Builders join projects automatically.
+      <button id="camp-essentials">Browse camp essentials</button>
+      <small>1–4 change speed · Space pauses</small>
+    </aside>
     <aside id="projects-panel" class="paper" hidden>
       <button class="panel-close" data-close-panel aria-label="Close projects">
         ×</button
@@ -160,7 +169,10 @@
       </div>
       <div id="construction-summary" hidden>
         <strong id="construction-detail"></strong>
-        <progress id="construction-progress" max="1" value="0"></progress>
+        <div class="construction-meters">
+          <label><span id="load-text"></span><progress id="load-progress" max="1"></progress></label>
+          <label><span id="assembly-text"></span><progress id="construction-progress" max="1" value="0"></progress></label>
+        </div>
         <small id="construction-workers"></small>
       </div>
       <p id="selected-benefit" class="hint" hidden></p>
@@ -223,11 +235,14 @@
       ><button id="move">Move building</button
       ><button id="cancel-project">Cancel plan</button
       ><small id="cancel-project-note" hidden></small
-      ><button id="salvage-building" title="Resident work; recover half the installed materials">Salvage</button><button id="demolish-building" title="Faster resident work; installed materials are lost">Demolish</button><button id="close-selection" aria-label="Close project details">
+      ><button id="remove-building" aria-haspopup="dialog">Remove…</button>
+      <button id="undo-removal" hidden>Undo removal</button>
+      <button id="close-selection" aria-label="Close project details">
         ×
       </button>
     </section>
     <dialog id="controls-dialog" aria-labelledby="controls-title"><button id="close-controls" aria-label="Close keyboard controls">×</button><h2 id="controls-title">Keyboard &amp; camera</h2><p class="hint">Village paused. Shortcuts wait while you type in a field.</p><div id="controls-list"></div></dialog>
+    <aside id="placement-quote" hidden></aside>
     <footer>
       <section id="build" hidden>
         <div class="build-toolbar">
@@ -242,9 +257,9 @@
             placeholder="Find something to build…"
             aria-keyshortcuts="/"
             aria-label="Find a building"
-          /><button id="auto-buy" aria-pressed="true" title="Automatically purchase missing building materials when savings allow.">Auto-buy: on</button><small class="paused-note">Ⅱ Village paused</small><button id="toggle-build-list">Close catalog</button>
+          /><button id="auto-buy" title="Manage village purchasing and farm defaults in Resources" aria-haspopup="dialog">Auto-buy: on</button><small class="paused-note">Ⅱ Village paused</small><button id="toggle-build-list">Close catalog</button>
         </div>
-        <div class="build-browser"><nav id="build-categories" aria-label="Building categories"></nav><div class="build-results"><div id="build-count" aria-live="polite"></div><div id="build-list"></div><p id="build-empty" hidden>No buildings found. Try a name or purpose, like water or food.</p></div></div>
+        <div class="build-browser"><nav id="build-categories" aria-label="Building categories"></nav><div class="build-results"><div id="build-count" aria-live="polite"></div><small id="coast-required" hidden>Fishing pier and canoe fishing need a coast. Choose an ocean when creating a village.</small><div id="build-list"></div><p id="build-empty" hidden>No buildings found. Try a name or purpose, like water or food.</p></div></div>
       </section>
       <button id="rotate-placement" hidden>Rotate · 0°</button>
       <div id="road-planning" hidden>
@@ -280,6 +295,10 @@
         </button>
         <button data-panel-toggle="terrain-panel" data-shortcut="T" aria-keyshortcuts="T" aria-controls="terrain-panel" aria-expanded="false">Terrain</button>
         <span class="dock-divider" aria-hidden="true"></span>
+      <details id="almanac-menu">
+        <summary>Almanac</summary>
+        <div class="almanac-choices paper">
+          <strong>Village almanac</strong>
         <button data-manage="finances">Finances</button>
         <button data-manage="neighbours">Neighbours</button>
         <button data-manage="items">Items &amp; equipment</button>
@@ -288,12 +307,18 @@
         <button data-manage="resources" data-shortcut="I" aria-keyshortcuts="I">Resources</button
         ><button data-manage="water" data-shortcut="U" aria-keyshortcuts="U">Water</button
         ><button data-manage="power" data-shortcut="P" aria-keyshortcuts="P">Power</button>
+          <label>Pin to dock <select id="dock-pin"><option value="">None</option></select></label>
+        </div>
+      </details>
+      <button id="pinned-view" hidden></button>
       <span class="dock-divider" aria-hidden="true"></span>
       <details class="view-menu">
         <summary>View &amp; options</summary>
         <div class="controls">
+          <div class="view-control-row session-row"><button id="saved-villages" class="primary-action">Save &amp; load</button><button id="main-menu">Main menu</button></div>
+          <strong>Camera &amp; controls</strong>
           <div class="view-control-row camera-row">
-          <button id="show-controls" aria-label="Keyboard and camera controls" aria-haspopup="dialog">?</button>
+          <button id="show-controls" aria-label="Keyboard and camera controls" aria-haspopup="dialog">Controls</button>
           <button id="rotate-left" data-shortcut="Q" aria-keyshortcuts="Q" aria-label="Rotate camera left" title="Q">
             ↶</button
           ><button id="rotate-right" data-shortcut="E" aria-keyshortcuts="E" aria-label="Rotate camera right" title="E">
@@ -305,18 +330,17 @@
           ><button id="coast-view" hidden>Ocean</button
           ><button id="grid" data-shortcut="G" aria-keyshortcuts="G">Grid</button
           ></div>
+          <strong>Settings</strong>
           <label class="art-style-row">Art style <select id="art-style"></select></label>
-          <div class="view-control-row session-row"><button id="restart">New village</button
-          ><button id="main-menu">Main menu</button><button id="saved-villages">Saved villages</button>
-          </div><div class="view-control-row"><button id="copy-diagnostics">Copy bug report</button></div>
-          <small>Copies the current village, resident tasks, recent activity and errors. Paste it into your bug report.</small>
-          <small id="diagnostics-status" role="status"></small>
-          <details class="dev-tools" id="dev-tools"></details>
           <fieldset class="audio-controls"><legend>Sound</legend>
             <label for="audio-music">Music <input id="audio-music" type="range" value="0" min="0" max="100" step="1" aria-label="Music volume" /></label>
             <label for="audio-effects">Interaction sounds <input id="audio-effects" type="range" min="0" max="100" step="1" aria-label="Interaction sounds volume" /></label>
             <small>Music starts off each session. Slide to zero to mute.</small>
           </fieldset>
+          <div class="view-control-row separate-row"><button id="restart">New village</button><button id="copy-diagnostics">Copy bug report</button></div>
+          <small>Bug reports include your village, recent activity and errors.</small>
+          <small id="diagnostics-status" role="status"></small>
+          <details class="dev-tools" id="dev-tools"></details>
         </div>
       </details>
       </nav>
@@ -392,7 +416,7 @@
             ><button id="sell">Sell one batch</button>
             <p id="trip" class="hint"></p>
             <p class="hint">
-              Choose resident pickup or paid supplier delivery in Food. Surplus
+              Surplus
               is reserved for a town trip at the displayed quote. Buyers pay less for additional batches and have daily limits. Transport is charged per trip.
             </p>
           </section>
