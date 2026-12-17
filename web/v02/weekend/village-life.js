@@ -1,7 +1,8 @@
+import {newcomers} from '../residents/newcomers.js';
 import {calendar, DAY, HOUR} from './weather.js';
 import {transact} from './finances.js';
 import {foodChange, eatMeal} from './food-storage.js';
-import {sharedConcern, rememberShared} from './resident-mind.js';
+import {meetingConcern, rememberShared} from './resident-mind.js';
 import {profileFor} from './resident-personality.js';
 import {brl} from './money.js';
 
@@ -17,6 +18,7 @@ export const EVENT_KINDS = {
   roda: {name: 'Roda', from: 18, to: 19.5, weekend: true},
 };
 export const COURSES = {
+  ...Object.fromEntries(Object.entries(newcomers).map(([id,n])=>[id,n.course])),
   iara: 'Agroecological gardening',
   bento: 'Timber joinery and repairs',
   luz: 'Cooking from the garden',
@@ -114,6 +116,7 @@ export function planError(s, kind, {site, day, guests = 0, teacher} = {}, defs) 
   if (!Number.isInteger(day) || !eventDays(s, kind, 12).includes(day)) return rule.weekend ? 'Choose a Saturday or Sunday that has not started.' : 'Choose a day that has not started.';
   if (c.events.some(e => e.phase !== 'done' && e.day === day && e.kind !== 'roda')) return 'Something is already planned for that day.';
   if (kind === 'mutirao') {
+    if(mutiraoShare(place,guests,defs)<=0&&guests>=2)return 'Only finishing work remains. Residents can complete it.';
     // Help already asked for counts: each mutirão will add a day to what is owed.
     const asked = c.events.filter(e => e.kind === 'mutirao').length;
     if (c.owed + asked >= 2) return c.owed >= 2 ? 'You owe the neighbours two days of work. Return one before asking again.' : 'With the help already asked for, you would owe more than two days of work. Return a day first.';
@@ -241,6 +244,8 @@ function start(s, e, defs, say) {
   };
   if (!place || (e.kind === 'mutirao' ? place.work >= defs[place.key].work : !built(place, defs)))
     return fail(`${rule.name} called off: ${e.kind === 'mutirao' ? 'the building is already finished' : 'the place is not ready'}.${e.guests ? ' The neighbours had set out for nothing.' : ''}`, e.guests ? 5 : 0);
+  if(e.kind==='mutirao'&&mutiraoShare(place,e.guests,defs)<=0)
+    return fail('Only finishing work remains. Neighbours stayed home.',0);
   e.phase = 'running'; e.until = s.time + (rule.to - Math.max(rule.from, clock(s.time).hour)) * HOUR;
   e.centre = centre(place, defs);
   if (e.kind === 'mutirao') { e.here = e.guests; e.worked = 0; say(s, `Mutirão: ${e.guests} neighbours have come to work on the ${defs[place.key].name.toLowerCase()}.`); }
@@ -264,6 +269,11 @@ function finish(s, e, defs, say) {
   const c = ensureCommunity(s), place = s.projects.find(p => p.id === e.site);
   let text;
   if (e.kind === 'mutirao') {
+    if(!e.worked){
+      e.phase='done';
+      const note='Mutirão ended without progress. No day of work is owed.';
+      recordEvent(c,e,note);say(s,note);return;
+    }
     c.owed += 1;
     const hours = e.worked / HOUR, share = place && defs[place.key] ? e.worked / defs[place.key].work : 0;
     text = `Mutirão over: ${e.guests} neighbours gave ${hours.toFixed(1)} hours of work${share >= .01 ? `, ${Math.round(share * 100)}% of the building` : ''}${e.wet > HOUR ? ', slowed by rain' : ''}${e.unfed ? `; ${e.unfed} went home hungry` : ''}. The village owes a day of work in return.`;
@@ -277,9 +287,10 @@ function finish(s, e, defs, say) {
       c.goodwill = clamp(c.goodwill - 5, 0, 100);
       text = `The course fell apart: ${teacher?.name || 'the teacher'} was there for only ${Math.round(taught * 100)}% of it. Fees were returned.`;
     } else {
-      const fee = e.fed >= e.here ? COURSE_FEE : COURSE_FEE_NO_LUNCH, paid = transact(s, e.here * fee, 'courses', `${COURSES[e.teacher]}: ${e.here} participants`);
+      const lunches=e.fed||0,total=lunches*COURSE_FEE+(e.here-lunches)*COURSE_FEE_NO_LUNCH;
+      const paid = transact(s, total, 'courses', `${COURSES[e.teacher]}: ${e.here} participants`);
       c.goodwill = clamp(c.goodwill + 1, 0, 100);
-      text = `Course finished: ${e.here} participants at ${brl(fee)}${e.fed >= e.here ? ' with lunch' : ' (no lunch to offer)'} brought ${brl(paid || e.here * fee)} into village savings.`;
+      text = 'Course finished. '+e.here+' participants, '+lunches+' lunches. Village income was '+brl(paid||total)+'.';
       if (teacher) rememberShared(s, teacher, `Taught ${COURSES[e.teacher].toLowerCase()} to ${e.here} people. They asked good questions.`);
     }
   }
@@ -300,9 +311,13 @@ function finish(s, e, defs, say) {
   }
   if (e.kind === 'roda') {
     const present = s.people.filter(r => e.present?.[r.id] > HOUR / 6);
-    const said = present.map(r => ({id: r.id, text: sharedConcern(s, r)})).filter(v => v.text);
-    c.minutes = {day: e.day, present: present.map(r => r.id), said};
-    text = present.length < 2 ? 'The roda did not happen this week: the friends were at work, away or asleep.'
+    const said = present.map(r => ({id:r.id,...meetingConcern(s,r)})).filter(v => v.text);
+    const followUp=(c.minutes?.said||[]).map(line=>{
+      const resident=s.people.find(r=>r.id===line.id);
+      return {...line,open:!!(resident&&meetingConcern(s,resident,line.topic))};
+    });
+    c.minutes = {day:e.day,present:present.map(r=>r.id),said,followUp};
+    text = said.length>6 ? `Roda: ${present.length} friends attended. ${said.length} concerns are recorded in the minutes.` : present.length < 2 ? 'The roda did not happen this week: the friends were at work, away or asleep.'
       : `Roda: ${present.length} friends sat together. ${said.length ? said.map(v => `${s.people.find(r => r.id === v.id).name}: “${v.text}”`).join(' ') : 'Nobody had a worry to raise.'}`;
   }
   e.phase = 'done'; delete e.centre; delete e.here; delete e.present;
@@ -341,7 +356,8 @@ export function communityStep(s, dt, defs, api) {
       }
     }
     if (rule.lunch !== undefined && e.fed === undefined && now.hour >= rule.lunch) {
-      e.fed = feed(s, e.here);
+      if(e.kind==='mutirao'&&!e.worked){e.until=s.time;e.fed=0;e.here=0;}
+      else e.fed = feed(s, e.here);
       if (e.kind === 'mutirao' && e.fed < e.here) { e.unfed = e.here - e.fed; e.here = e.fed; api.say(s, `There was lunch for only ${e.fed} of the neighbours. ${e.unfed} went home.`); }
     }
     if (s.time >= e.until) finish(s, e, defs, api.say);

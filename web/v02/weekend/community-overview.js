@@ -1,0 +1,54 @@
+import {applicants,welcomeHomes,PROJECTS} from './simulation.js';
+import {needMeters} from './resident-needs.js';
+import {profileFor} from './resident-personality.js';
+import {clock} from './village-life.js';
+import {MAX_RESIDENTS} from '../residents/roster.js';
+
+const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const atWork=r=>r.job!=null||r.operation!=null||r.linkJob!=null||r.removalJob!=null||r.stockRun||r.unpack||r.action==='service';
+const needsHelp=r=>r.needBlocked||needMeters(r).some(([,v])=>v<25);
+const filters={
+  all:()=>true,
+  help:needsHelp,
+  work:r=>!r.outsideWork&&atWork(r),
+  town:r=>r.outsideWork||r.action==='town',
+  camp:r=>r.home==null,
+};
+export function renderCommunity(s,view){
+  const query=view.querySelector('input'),filter=view.querySelector('select');
+  const roster=document.getElementById('roster');
+  function update(){
+    const term=normalize(query.value.trim());
+    let found=0;
+    for(const p of s.people){
+      const row=roster.querySelector('[data-resident="'+p.id+'"]');
+      row.hidden=!filters[filter.value](p)||!normalize(p.name+' '+profileFor(p).role).includes(term);
+      if(!row.hidden)found++;
+    }
+    view.querySelector('output').textContent=found+' of '+s.people.length;
+  }
+  query.oninput=filter.onchange=update;
+  const beds=welcomeHomes(s,s.people[0].id).reduce((n,p)=>n+p.free,0);
+  const letters=applicants(s).length;
+  const welcome=s.people.filter(p=>p.welcome?.guest===p.id).map(p=>p.name);
+  const intake=s.people.length===MAX_RESIDENTS?'Village full':
+    letters+' in Neighbours'+(s.mode==='sandbox'?'':' · next letters in '+(7-clock(s.time).absoluteDay%7)+'d');
+  view.querySelector('p').textContent=[
+    s.people.filter(needsHelp).length+' need help',beds+' free beds',
+    s.people.filter(filters.work).length+' on village tasks',s.people.filter(filters.town).length+' on town trips',
+    welcome.length?'Settling in · '+welcome.join(', '):intake,
+  ].join('   /   ');
+  update();
+}
+
+export function suggestBed(s,r,detail,select){
+  if(r.home!=null)return;
+  const best=welcomeHomes(s,r.id)[0];
+  if(!best)return;
+  const button=document.createElement('button');
+  button.type='button';
+  const who=best.mates.map(m=>m.name).join(', ');
+  button.textContent='Accept suggestion · '+PROJECTS[best.home.key].name+(who?' with '+who:'');
+  button.onclick=()=>{select.value=String(best.home.id);select.onchange();};
+  detail.append(button);
+}

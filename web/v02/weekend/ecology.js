@@ -58,7 +58,7 @@ export function survey(s,defs,footprint,camp){
  const seed=s.landSeed,world=settingsFor(seed),coast=isCoastal(seed);
  const random=landRandom(seed^Math.imul(slot+1,0x61c88647));
  const pick=list=>list[Math.floor(random()*list.length)];
- const trees=[],flowers=[],plots=[],homes=[],fields=[],stumps=[],groves=[];
+ const beneficiaries=[],hives=[],trees=[],flowers=[],plots=[],homes=[],fields=[],stumps=[],groves=[];
  let load=0,shoreTrees=0;
  for(const p of s.projects){
   const def=defs[p.key];
@@ -74,7 +74,9 @@ export function survey(s,defs,footprint,camp){
   if(p.natural)continue;
   if(def.kind==='home'&&p.work>=def.work)homes.push(p);
   if(p.cultivation&&p.key!=='greenhouse')fields.push(p);
+  if(p.key==='orchard'||p.cultivation)beneficiaries.push(p);
   if(p.work>=def.work){
+   if(def.kind==='apiary'&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false)hives.push(p);
    // Fruit trees serve as stepping stones across otherwise open land.
    if(['orchard','quintal','grove'].includes(p.key)){
     const centre={x:p.x+(w-1)/2,z:p.z+(d-1)/2,planted:true};
@@ -100,6 +102,15 @@ export function survey(s,defs,footprint,camp){
  n.quality=clamp(n.quality+(1-n.quality)*.048-load*(s.rain?.004:.00032)*(1-.67*waterBuffer));
  const pollinators=Object.keys(n.records).filter(id=>fauna[id].role==='Pollinator'&&slot-n.records[id].last<48).length;
  n.pollen=clamp(flowers.length/12+link*.25+trees.length/1600)*(.4+.2*pollinators);
+ // Hourly forage survey. Hives cannot replace wild pollinators.
+ for(const hive of hives){
+  const forage=flowers.filter(f=>near(hive,f,12));
+  hive.forage=Math.min(1,forage.length/4);
+ }
+ for(const p of beneficiaries){
+  p.hiveSupport=0;
+  for(const hive of hives)if(near(hive,p,12))p.hiveSupport=Math.max(p.hiveSupport,hive.forage);
+ }
  const woodland=clamp(patch.length/30)*clamp(trees.length/125);
  const open=clamp(1-trees.length/900-plots.length/360);
  const populations={plain:open,wood:woodland,crown:woodland,nest:clamp(trees.length/30),flower:n.pollen,

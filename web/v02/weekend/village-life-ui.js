@@ -1,3 +1,8 @@
+import {applicants,welcomeHomes,welcomeResident} from './simulation.js';
+import {CAST,names,connections} from '../residents/roster.js';
+import {newcomers} from '../residents/newcomers.js';
+import {illustrate} from './ui-art.js';
+import {basicNeeds,drinkingLitres} from './basic-needs.js';
 import {pageSections} from './almanac-sections.js';
 import {brl} from './money.js';
 import {projectLabel} from './project-names.js';
@@ -34,10 +39,10 @@ export function neighbourStats(s) {
   const c = ensureCommunity(s);
   return [['Neighbours’ goodwill', `${Math.round(c.goodwill)} / 100`], ['Days of work owed', c.owed], ['Planned', c.events.filter(e => e.kind !== 'roda').length]];
 }
-export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready = () => true}) {
+export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready = () => true}) {
   const c = ensureCommunity(s), focused = document.activeElement?.dataset?.neighbour;
   screen.replaceChildren();
-  const again = () => { refresh(); renderNeighbours(s, screen, defs, {notify, refresh, say, ready}); };
+  const again = () => { refresh(); renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready}); };
   const card = (title) => { const section = el('section', undefined, screen, 'day-shift neighbour-card'); el('h3', title, section); return section; };
   const picker = (parent, label, key, options) => {
     const wrap = el('label', label, parent), select = el('select', undefined, wrap);
@@ -135,12 +140,68 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready =
   if (c.minutes) {
     el('strong', `Last roda · ${c.minutes.present.length} present`, roda);
     if (!c.minutes.said.length) el('p', 'Nobody had a worry to raise.', roda);
-    for (const line of c.minutes.said) el('p', `${s.people.find(r => r.id === line.id)?.name}: “${line.text}”`, roda);
+    for(const line of c.minutes.followUp||[]){
+      const who=s.people.find(r=>r.id===line.id);
+      if(!who)continue;
+      el('p',(line.open?'Still open':'No longer raised')+' · '+who.name+' · '+line.text,roda);
+    }
+    for(const line of c.minutes.said){
+      const who=s.people.find(r=>r.id===line.id);
+      el('p',who.name+' · “'+line.text+'”',roda);
+      const [view,label]=line.topic==='food'?['food','Check food reserves']:
+        ['water','wash'].includes(line.topic)?['water','Review water and sanitation']:
+        line.topic==='rest'?['finances','Review work schedules']:['directory','Find leisure spaces'];
+      if(open)el('button',label,roda).onclick=()=>open(view);
+    }
   }
 
+  const invite=card('Welcome a neighbour');
+  const pool=applicants(s);
+  const full=s.people.length===CAST.length;
+  el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':
+    unlimited?'Invite anyone with a free bed.':'Up to three letters arrive each Monday. Membership is permanent.'),invite);
+  if(!pool.length&&!full)el('p','You’ve welcomed everyone who wrote this week.',invite);
+  if(pool.length){
+    const id=picker(invite,'Letters','candidate',pool.map(id=>[id,names[id]+' · '+newcomers[id].role])).value;
+    const person=newcomers[id],letter=el('article',undefined,invite,'application-letter');
+    const portrait=el('img',undefined,letter);
+    portrait.width=120;portrait.height=90;
+    illustrate(portrait,id);
+    el('strong',names[id]+' · '+person.origin,letter);
+    el('p','“'+person.letter+'”',letter);
+    el('p',person.role+' · '+person.course,letter);
+    el('p','My hope · '+person.wish,letter);
+    for(const [a,b,text] of connections){
+      const friend=a===id?b:b===id?a:null;
+      if(friend&&s.people.some(p=>p.id===friend))el('p','I know '+names[friend]+'. '+text,letter);
+    }
+    const homes=welcomeHomes(s,id);
+    const warnings=[];
+    if(!unlimited){
+      const next=s.people.length+1;
+      if(meals<next*3)warnings.push('Less than one day of food for '+next+'.');
+      if(drinkingLitres(s)<next*3)warnings.push('Under 3 L of drinking water per person.');
+      const sanitation=basicNeeds(s).find(item=>item.id==='sanitation');
+      if(sanitation.status!=='good')warnings.push('Sanitation · '+sanitation.summary);
+    }
+    if(warnings.length)el('p',warnings.join(' '),invite,'neighbour-blocked');
+    if(!homes.length)el('p','Open a reachable home with a spare bed to invite '+names[id]+'.',invite,'neighbour-blocked');
+    else{
+      const bed=picker(invite,'Choose a bed · friends and similar bedtimes first','bed-'+id,
+        homes.map(({home,mates,free},i)=>[home.id,(i?'':'Suggested · ')+projectLabel(home,defs)+' · '+free+' free'+
+          (mates.length?' · with '+mates.map(m=>m.name).join(', '):'')]));
+      const accept=el('button','Welcome '+names[id],invite);
+      accept.type='button';accept.dataset.neighbour='welcome';
+      accept.onclick=()=>{
+        const error=welcomeResident(s,id,Number(bed.value));
+        notify(error||names[id]+' has joined the village.');
+        again();
+      };
+    }
+  }
   pageSections(screen,'Community activities',[
     ['mutirao','Mutirão',mutirao],['course','Weekend course',course],
-    ['festa','Festa',festa],['roda','Weekly roda',roda]
+    ['festa','Festa',festa],['roda','Weekly roda',roda],['invite','Invitations',invite]
   ]);
   if (c.history.length) {
     el('h3', 'Lately', screen);

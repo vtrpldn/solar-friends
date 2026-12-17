@@ -1,3 +1,4 @@
+import {lunchPlace,shareLunch} from './shared-lunch.js';
 import {onFoot} from './resident-control.js';
 import {rememberAssignment} from './resident-decisions.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
@@ -20,6 +21,7 @@ export function mealTime(s,r) {
 }
 const clamp=n=>Math.max(0,Math.min(100,n));
 export function ensureNeeds(r,i=0) {
+  i%=5;
   if(!r.needs)r.needs={hunger:76+i*3,bladder:82-i*5,bowels:88-i*3,hygiene:90-i*2,social:78+i*3,fun:82-i*2};
   r.needs.hydration??=100;
   return r.needs;
@@ -116,7 +118,12 @@ export function chooseNeed(s,r,i,api) {
    const venue=node=>leisure&&COMMUNITY[node.kind]?.leisure;
    const site=node=>(api.sites||s.projects).find(p=>p.id===node.id);
    const favorites=profileFor(r).favorites;
-   const rank=node=>venue(node)&&invited(s,site(node))?-1:favorites.includes(node.kind)?favorites.indexOf(node.kind):favorites.length;
+   const rank=node=>{
+     if(venue(node)&&invited(s,site(node)))return -2;
+     if(venue(node)&&s.people.some(p=>(r.friendships?.[p.id]||0)>=24&&
+         (p.needTask?.site===node.id||p.downtime?.site===node.id)))return -1;
+     return favorites.includes(node.kind)?favorites.indexOf(node.kind):favorites.length;
+   };
    const candidates=nodes.filter(a=>a.enabled && predicate(a) && (venue(a)||free(a))).sort((a,b)=>
      rank(a)-rank(b)||Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z));
    for(const node of candidates){
@@ -131,13 +138,21 @@ export function chooseNeed(s,r,i,api) {
  };
  for(const kind of pending) {
   if(kind==='hydration'){
-   const facility=choose(node=>node.water[0]>=.5&&!['coop','goat_pasture'].includes(node.kind));
+   const facility=choose(node=>node.water[0]>=.5&&!['coop','goat_pasture','wetland'].includes(node.kind));
    if(facility){assign(s,r,kind,facility.spot,{site:facility.node.id,label:'Drinking water',animation:'eat'});return;}
    continue;
   }
   if(kind==='hunger') {
    if(!(foodPortions(s)>0))continue;
    const pantry=api.pantry?.(r);
+   const lunch=lunchPlace(s,r,i,api);
+   if(lunch){
+     const pickup=pantry?.spot||api.groundSpot(r,s.stock,i);
+     if(pickup){
+       assign(s,r,kind,pickup,{lunch,shelf:pantry?.site.id,label:'Getting lunch',animation:'eat',duration:15+lunch.comfort*3});
+       return;
+     }
+   }
    if(pantry){
     assign(s,r,kind,pantry.spot,{shelf:pantry.site.id,label:pantry.label,animation:'eat',facing:pantry.siteCenter});
     return;
@@ -152,6 +167,12 @@ export function chooseNeed(s,r,i,api) {
    // The fallback has its own private spot, but shares the camp's sealed waste tank.
    const camp=s.infrastructure.nodes[0];
    if(!camp?.enabled || camp.capacity[3]-camp.water[3]<waste)continue;
+   if(s.gear){
+    const latrine=api.latrine(r);
+    if(!latrine)continue;
+    assign(s,r,kind,latrine.site,{latrine:s.gear.indexOf(latrine),private:true,label:'Using the screened latrine',animation:kind==='bowels'?'toilet':'pee',waste});
+    return;
+   }
    const spot=api.groundSpot(r,api.camp(),i+8,true);
    if(spot) {assign(s,r,kind,spot,{label:'Using the temporary camp latrine',animation:kind==='bowels'?'toilet':'pee',waste});return;}
   }
@@ -209,6 +230,24 @@ export function advanceNeed(s,r,dt,api) {
  if(task.site!=null && !node?.enabled){cancelNeed(s,r);r.needRetryAt=s.time+5;return false;}
  r.action=ACTION[task.kind];
  if(!api.go(r,task.target))return true;
+ if(task.lunch){
+  if(!task.plated){
+    const pantry=task.shelf&&s.projects.find(p=>p.id===task.shelf&&!p.removal);
+    if((task.shelf&&!pantry)||!eatMeal(s,pantry,true)){
+     release(r);r.needBlocked='No serving left here. Looking for food elsewhere.';r.needRetryAt=s.time+3;return true;
+    }
+    // Settle the portion at pickup. Interrupting the walk cannot erase it.
+    task.plated=true;
+    r.lastMealAt=s.time;r.needs.hunger=90;
+    r.needs.bladder=clamp(r.needs.bladder-5);r.needs.bowels=clamp(r.needs.bowels-4);
+    task.target=task.lunch.target;
+    task.facing=task.lunch.facing;
+    task.label=task.lunch.label;
+    api.go(r,task.target);
+    return true;
+  }
+  shareLunch(s,r,task,dt);
+ }
  if(task.partner) {
   const partner=s.people.find(p=>p.id===task.partner);
   if(!partner?.needTask || partner.needTask.partner!==r.id){release(r);return false;}
@@ -233,9 +272,11 @@ export function advanceNeed(s,r,dt,api) {
   if(drinkWater(s,task.site,.5))n.hydration=Math.min(100,n.hydration+20);
   else return retry('Drinking source emptied. Carry water to a tank.');
  } else if(task.kind==='hunger') {
+  if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
-  if((task.shelf&&!shelf)||!eatMeal(s,shelf))return retry('No serving left here. Looking for food elsewhere.');
+  if((task.shelf&&!shelf)||!eatMeal(s,shelf,true))return retry('No serving left here. Looking for food elsewhere.');
   r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
+  }
  } else if(task.kind==='hygiene') {
   if(task.river){
    if(ensureHydrology(s).river<1)return retry('Not enough river water to wash.');

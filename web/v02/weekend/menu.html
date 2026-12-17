@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script type="importmap">{"imports":{"three":"../workshop/vendor/three.module.js"}}</script>
     <title>Solar Friends</title>
     <link rel="stylesheet" href="weekend.css" />
     <link rel="stylesheet" href="menu.css" />
@@ -138,7 +139,19 @@
           </div>
         </div>
       </div>
-      <p id="setup-error" role="status"></p><div class="setup-actions"><button id="setup-back">Back</button><button id="setup-start" class="setup-primary">Start village</button></div>
+      <p id="setup-error" role="status"></p>
+      <div class="setup-actions">
+      <button id="setup-back">Back</button>
+      <details id="starting-group">
+        <summary>Starting group <output aria-live="polite">5 residents</output></summary>
+        <div class="group-sheet">
+        <p>Iara, Bento, Luz, Cauã and Nina always come along. Adjust the group size or choose individual friends. Each brings food and drinking water. The building supplies and savings stay the same.</p>
+        <input type="range" min="5" max="20" value="5" aria-label="Starting residents">
+        <button type="button">Suggest balanced group</button>
+        <div class="candidates"></div>
+        </div>
+      </details>
+      <button id="setup-start" class="setup-primary">Start village</button></div>
     </dialog>
     <dialog id="replace-save" aria-labelledby="replace-title" aria-describedby="replace-copy">
       <h2 id="replace-title">Start a fresh village?</h2>

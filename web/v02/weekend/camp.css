@@ -62,3 +62,9 @@
 #move-camp[hidden] {
   display: none;
 }
+
+#gear-tray { position:fixed; left:24px; top:24%; z-index:6; padding:10px 14px; color:#294638; background:#fff7df; border:2px solid var(--edge); border-radius:14px; box-shadow:0 4px 0 #58482d33; }
+#gear-tray summary { cursor:pointer; font-weight:700; font-size:14px; }
+#gear-tray select { display:block; width:100%; margin:10px 0; padding:7px; font:inherit; font-size:13px; }
+#gear-tray button { font-size:12px; padding:6px; }
+#gear-tray small { display:block; font-size:12px; margin-top:8px; }

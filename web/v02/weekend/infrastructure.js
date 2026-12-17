@@ -94,16 +94,46 @@ export const troughSurplus = (s, source) =>
   Math.max(0, source.water[0] - (source.maintainFresh ? drinkingReserve(s, source) : 0));
 
 export const PORCH_KW = .005;
-function lightingDemand(s, node) {
-  if (node.kind !== 'home') return POWER_LOAD[node.kind] || 0;
-  // Keep the porch on after the last member of the household goes to bed.
-  let sleeping = false;
-  for (const r of s.people) {
-    if (r.home !== node.id && r.restSite !== node.id) continue;
-    if (r.restSite !== node.id || r.tentPhase !== 'inside' || !r.sleepUntil) return POWER_LOAD.home;
-    sleeping = true;
+// Full loads include any exterior fittings. Door lights stay on when the
+// room is vacant. Open shelters, gardens and street lamps are all exterior.
+const exteriorKW={home:PORCH_KW,workshop:.01,warehouse:.01,kitchen:0,'reading-room':0,'community-hall':0};
+export function exteriorOnly(node){
+  return node.lightKW>0 && node.lightKW===exteriorKW[node.kind];
+}
+
+// Build this once per night utility step. A booking, bed assignment or
+// walking destination is not a visit. Use the same arrivals as the animations.
+function occupiedRooms(s){
+  const rooms=new Set();
+  for(const r of s.people){
+    if(r.action==='town')continue;
+    if(r.handling?.site)rooms.add(r.handling.site);
+    if(r.walk?.length)continue;
+    if(r.tentPhase){
+      if(r.restSite && !(r.tentPhase==='inside' && r.sleepUntil))rooms.add(r.restSite);
+      continue;
+    }
+    const task=r.needTask;
+    if(task){
+      if(task.elapsed>0){
+        const venue=task.gathering && s.community?.events.find(e=>e.id===task.gathering && e.phase==='running');
+        rooms.add(venue?.site ?? task.site ?? (task.plated ? task.lunch?.key : task.shelf));
+      }
+      continue;
+    }
+    if(r.action==='relax' && r.downtime?.arrived)rooms.add(r.downtime.site);
+    if(r.action==='service'){
+      const job=s.upkeep?.jobs.find(j=>j.person===r.id && !j.done && j.work>0);
+      if(job)rooms.add(job.target);
+    }
+    if(r.operation && (r.action==='produce'||r.action==='blocked')){
+      const op=s.operations.find(o=>o.id===r.operation && !o.done && o.phase==='process');
+      // A blocked route can leave a worker standing at the supply shelf.
+      if(op && (r.action==='produce' || op.status==='Waiting for power' ||
+          op.status==='Waiting for usable water' || op.status==='Greywater tank is full; waiting for it to be emptied'))rooms.add(op.site);
+    }
   }
-  return sleeping ? PORCH_KW : POWER_LOAD.home;
+  return rooms;
 }
 // A daytime building with no electrical load reads as powered even on a
 // disconnected circuit. Report whether the equipment can actually start,
@@ -161,6 +191,7 @@ const CAPACITY = {
   "wash-station": [8, 0, 24, 0],
 };
 export function ensureInfrastructure(s) {
+  const count=s.foundingCount??5, kits=Math.ceil(count/5);
   s.infrastructure ??= {
     nodes: {},
     links: [],
@@ -170,7 +201,7 @@ export function ensureInfrastructure(s) {
       generated: 0,
       consumed: 0,
       curtailed: 0,
-      waterReceived: 40,
+      waterReceived: 8*count,
       waterUsed: 0,
       waterLost: 0,
     },
@@ -185,8 +216,8 @@ export function ensureInfrastructure(s) {
     kind: "camp",
     x: s.stock.x,
     z: s.stock.z,
-    capacity: [100, 0, 120, 8],
-    water: [40, 0, 0, 0],
+    capacity: [100*kits, 0, 120*kits, 8*kits],
+    water: [8*count, 0, 0, 0],
     charge: 0,
     battery: 0,
     enabled: true,
@@ -212,6 +243,7 @@ export function ensureInfrastructure(s) {
   return sys;
 }
 export function syncProjectNode(sys, p, defs) {
+  if (p.key === "road") return;
   const def = defs[p.key];
   if (p.work < def.work) return;
   const kind = def.kind || p.key;
@@ -352,7 +384,7 @@ export function transferWater(sys, from, to, kind, amount) {
   const a = sys.nodes[from],
     b = sys.nodes[to],
     i = liquidIndex(kind);
-  if (!a || !b || i < 0) return 0;
+  if (!a || !b || i < 0 || (i===0 && a.kind==='wetland')) return 0;
   const n = Math.max(
     0,
     Math.min(amount, a.water[i], b.capacity[i] - b.water[i]),
@@ -364,7 +396,7 @@ export function transferWater(sys, from, to, kind, amount) {
 const cropKinds = new Set(Object.values(CROP_CARE).map(c => c.kind));
 const distanceSquared = (a,b) => (a.x-b.x)**2 + (a.z-b.z)**2;
 const inReach = (a,b) => distanceSquared(a,b) <= CALCADAO.radius**2;
-const releasable = n => n.enabled ? Math.max(0, n.water[1] - n.irrigationReserve) : 0;
+const releasable = n => n.kind==='wetland' ? (n.enabled?n.water[0]:0) : n.enabled ? Math.max(0, n.water[1] - n.irrigationReserve) : 0;
 
 export function calcadaoStatus(sys, id) {
   const n = sys?.nodes?.[id];
@@ -387,7 +419,7 @@ function irrigationSources(sys, node) {
   if (!node.enabled || !cropKinds.has(node.kind)) return noSources;
   let network = irrigationNetworks.get(sys);
   if (!network) {
-    const tanks = nodeIndex(sys).live.filter(n => n.kind === 'calcadao');
+    const tanks = nodeIndex(sys).live.filter(n => n.kind === 'calcadao'||n.kind==='wetland');
     network = {tanks, routes: new Map()};
     irrigationNetworks.set(sys, network);
   }
@@ -423,8 +455,8 @@ export function useWater(s, node, amount, irrigation = false) {
   if (irrigation) for (const source of irrigationSources(sys,n)) {
     if (sys.nodes[source.id] !== source) continue;
     const take = Math.min(remaining, releasable(source));
-    source.water[1] -= take;
-    source.irrigationUsed += take;
+    if(source.kind==='wetland')source.water[0]-=take;
+    else {source.water[1]-=take;source.irrigationUsed+=take;}
     remaining -= take;
     if (!remaining) break;
   }
@@ -534,6 +566,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   hydrologyStep(s,dt);
   sys.grid.importing = 0;
   const network = utilityNetwork(sys, nodeIndex(sys)), {waterProcessors, wells, toilets} = network;
+  const occupied=sun<LAMP_HEIGHT ? occupiedRooms(s) : null;
   // Recharge once before dispatch so build order cannot starve a pump.
   for (const n of wells) {
     if (!n.enabled) continue;
@@ -567,8 +600,12 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         n.generation = .6 * sun;
       }
       const machinery=['kitchen','workshop'].includes(n.kind);
-      n.demand = !n.enabled || n.kind==='water-pump' ? 0 :
-        (sun<LAMP_HEIGHT ? lightingDemand(s,n) : 0) +
+      // Keep the lighting circuit separate from refrigeration and machines.
+      if(POWER_LOAD[n.kind] && n.kind!=='water-pump'){
+        n.lightKW=!n.enabled || !occupied ? 0 : occupied.has(n.id) ? POWER_LOAD[n.kind] :
+          (exteriorKW[n.kind] ?? POWER_LOAD[n.kind]);
+      }
+      n.demand = !n.enabled || n.kind==='water-pump' ? 0 : (n.lightKW || 0) +
         (machinery && workingMachine(s,n) ? MACHINE_KW : 0) + (n.coldStorage&&n.coolingEnabled!==false?COLD_STORAGE.kw:0);
       if(["solar_farm","home"].includes(n.kind))n.generation*=solarFactor(s);
       n.generation*=n.serviceFactor??1;

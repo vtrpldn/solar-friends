@@ -164,7 +164,7 @@ export function cultivationStep(s,dt,useWater,defs){
     if(!growing)continue;
     const before=b.growth;
     b.growth=Math.min(1,b.growth+days/crop.days*condition*bedSeason(p,crop,season));
-    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*(s.nature?.pollen||0):0;
+    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*Math.min(1,(s.nature?.pollen||0)+.25*(p.hiveSupport||0)):0;
     if(extra)b.pollination=Math.min(.12,(b.pollination||0)+extra);
     const biomass=(b.growth-before)*potentialBiomass(b)+extra*(potentialBiomass(b)-area*crop.residue);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
     if(b.growth>=1){b.stage='harvestable';b.ripeAt=s.time;}
@@ -181,6 +181,7 @@ export function validCultivation(s){
   const layout=bedLayout(p),f=p.cultivation;
   if(!CULTIVATION_KEYS.includes(p.key)||f.version!==1||!Array.isArray(f.beds)||f.beds.length!==layout.length)return false;
   for(const [i,b]of f.beds.entries()){
+   if(b.plantingPaused!==undefined&&typeof b.plantingPaused!=="boolean")return false;
    if(!validCropStress(b))return false;
    if(b.browsed!==undefined&&typeof b.browsed!=='boolean'||b.pollination!==undefined&&(!Number.isFinite(b.pollination)||b.pollination<0||b.pollination>.12))return false;
    if(b.id!==i||['x','z','w','d'].some(k=>b[k]!==layout[i][k])||!cropId(b.crop)||![.5,1,1.5].includes(b.density)||typeof b.irrigation!=='boolean'||!['leave','collect'].includes(b.residues))return false;

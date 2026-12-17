@@ -10,4 +10,5 @@ export function fixtureLamp(g,x,y,z,reach,trim='teal',scale=1){
   const lens=windowPane(cylinder(g,.132*scale,.10*scale,.22*scale,'plaster',x,y-.26*scale,end,8));
   lens.material.userData.fixtureLamp=true;
   cylinder(g,.114*scale,.092*scale,.03*scale,trim,x,y-.38*scale,end,8);
+  return lens;
 }

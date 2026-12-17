@@ -60,7 +60,7 @@ function renderGarden(panel,s,p,op,changed){
   const stock=s.materials.cowpea_seed;
   panel.querySelector('small').textContent=[
     s.mode==='sandbox'?'Unlimited seeds':planted?(op.mulched?'Mulched crop':'Collecting prunings'):stock?`${stock} cowpea packet${stock===1?'':'s'} in stores`:'Borrow cowpea seeds at a Casa de sementes or buy them in Resources.',
-    litres(node.water[0])+' in tank',litres(supply)+' shared rainwater',
+    litres(node.water[0])+' in tank',litres(supply)+' shared irrigation water',
   ].join(' · ');
 }
 

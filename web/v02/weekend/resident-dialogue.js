@@ -1,3 +1,5 @@
+import {newcomers} from '../residents/newcomers.js';
+import {connections,rhythm} from '../residents/roster.js';
 import {profileFor} from './resident-personality.js';
 import {foodPortions} from './food-storage.js';
 
@@ -85,6 +87,12 @@ export const voices={
   work:['Where would the shade fall by the {site}?','I’d like a closer look at the {site}.','Who else is helping with the {site}?','How could we improve the {site}?','What comes after the {site}?'],
 };
 export function voice(r,key){
+  const n=newcomers[r.id];
+  if(n){
+    const special={wish:n.wish,built:'We did it! '+n.wish,free:n.question,
+      course:n.question,roda:n.wish,fun:'I could use some time at the '+n.favorite.replaceAll('-',' ')+'.'};
+    return n.voice[key]??special[key]??voices[key][rhythm(r.id)];
+  }
   return voices[key][cast.indexOf(r.id)];
 }
 
@@ -118,9 +126,12 @@ const hopes={
   caua:['solar power','Could you read a solar meter with me?','What am I looking for?','How the numbers change under one cloud.','Let me guess before you tell me.'],
   nina:['the treatment bed','Everyone asks about the banana plants.','What should I ask about?','Where the water goes underneath.','Pencil and paper? Draw it for me.'],
 };
+for(const [id,n] of Object.entries(newcomers)){
+  hopes[id]=[n.course.toLowerCase(),n.question,'What would you look for?',n.reply,'Can I try it with you?'];
+}
 const weatherTalk=[
   ['rain on the roof','What would you do with a rainy afternoon?','Give myself permission to do nothing.','Are you any good at that?','Terrible. I need the practice.'],
-  ['rainwater','How much rain could we catch off one roof?','Depends. How big is your roof?','Big enough for all five of us.','I like how you measure things.'],
+  ['rainwater','How much rain could we catch off one roof?','Depends. How big is your roof?','Big enough for all of us.','I like how you measure things.'],
 ];
 const eventTalk={
   mutirao:['the mutirão','What do you like about a mutirão?','The bit where everyone learns a new trick.','Even the old hands?','Especially the old hands.'],
@@ -133,7 +144,7 @@ function localScene(s,a,b,count){
   if(event && eventTalk[event.kind] && count%4<2)return [a,eventTalk[event.kind]];
   for(const r of [a,b]){
     const key=profileFor(r).aspiration.key;
-    if(s.projects.some(p=>p.key===key && !p.removal) && (count+cast.indexOf(r.id))%5===0)
+    if(hopes[r.id] && s.projects.some(p=>p.key===key && !p.removal) && (count+rhythm(r.id))%5===0)
       return [r,hopes[r.id]];
   }
   if(s.rain && count%5===2)return [a,weatherTalk[count%2]];
@@ -142,7 +153,7 @@ function localScene(s,a,b,count){
 export function scriptFor(s,a,b,exchange){
   const scene=scenes[a.id+'_'+b.id];
   const pair=scene || scenes[b.id+'_'+a.id];
-  if(!pair)return exchange;
+
   const count=(a.needHistory?.social||0)+(b.needHistory?.social||0);
   const worried=exchange.worried===a.id?a:b;
   const other=worried===a?b:a;
@@ -156,6 +167,17 @@ export function scriptFor(s,a,b,exchange){
   if(local){
     const [speaker,[subject,...lines]]=local;
     return {...exchange,lead:speaker.id,subject,topic:subject,lines};
+  }
+  if(!pair){
+    const speaker=newcomers[b.id] && (!newcomers[a.id] || count%4>=2)?b:a;
+    const listener=speaker===a?b:a,n=newcomers[speaker.id];
+    const bond=connections.find(([x,y])=>[a.id,b.id].includes(x)&&[a.id,b.id].includes(y));
+    const [subject,...lines]=bond && count%6===0
+      ? ['old times',bond[2],'I remember! Would you do it again?','With you? Absolutely.','Let’s find a day for it.']
+      : count%3===1 ? ['plans for the village','Want to know what I’d love to see here?','Go on.',n.wish,'I can picture that.']
+      : count%3===2 ? ['taking a break',voice(speaker,'fun'),'Mind if I join you?',voice(speaker,'answer'),'Give me a minute to finish up.']
+      : [n.course.toLowerCase(),n.question,'I’ll have to think about that.',n.reply,'You’ll have to show me!'];
+    return {...exchange,lead:speaker.id,topic:subject,subject,lines};
   }
   const lead=scene?a:b;
   const listener=lead===a?b:a;

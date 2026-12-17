@@ -43,6 +43,27 @@ function rack(g,x,z,w=2,books=false){
     else for(const dx of [-w*.3,0,w*.3])box(g,.35,.25,.4,'earth',x+dx,y+.17,z);
   }
 }
+// Leave a real opening through the wall. The hot kitchen has ventilated
+// timber shutters instead of sealed glass alongside the oven and pantry.
+function windowBay(g,x,z,length,vent){
+  const pier=(length-1.3)/2;
+  for(const side of [-1,1]){
+    box(g,.2,2.7,pier,'plaster',x,1.47,z+side*(.65+pier/2));
+    box(g,.22,1.05,.075,'timber',x,1.65,z+side*.6125);
+    box(g,.22,.075,1.15,'timber',x,1.65+side*.4875,z);
+  }
+  box(g,.2,1.005,1.3,'plaster',x,.6225,z);
+  box(g,.2,.645,1.3,'plaster',x,2.4975,z);
+  box(g,.38,.065,1.42,'timberLight',x,1.1,z);
+  if(vent){
+    for(let n=0;n<5;n++)box(g,.24,.045,1.15,'teal',x,1.28+n*.18,z).rotation.z=-Math.sign(x)*.46;
+  }else{
+    windowPane(box(g,.04,.9,1.15,'glass',x,1.65,z));
+    box(g,.12,.9,.045,'timber',x,1.65,z);
+    box(g,.12,.045,1.15,'timber',x,1.81,z);
+    for(const dz of [-.82,.82])box(g,.12,.95,.3,'teal',x+Math.sign(x)*.16,1.65,z+dz);
+  }
+}
 // Build the slab, then the actual post-and-beam skeleton, and only furnish
 // the completed shelter. Construction never needs to build and discard a roof.
 function shelter(g,w,d,closed,style,stage){
@@ -66,7 +87,12 @@ function shelter(g,w,d,closed,style,stage){
   if(closed){
     box(g,w,2.7,.2,'plaster',0,1.47,-d/2+.1);
     for(const x of [-w/2+.1,w/2-.1]){
-      if(style==='kitchen'){box(g,.2,2.7,d*.56,'plaster',x,1.47,-d*.22);box(g,.2,1,d*.44,'plaster',x,.62,d*.28);}
+      if(style==='kitchen'){
+        windowBay(g,x,-d*.22,d*.56,true);
+        box(g,.2,1,d*.44,'plaster',x,.62,d*.28);
+      }else if(style==='reading-room'||style==='community-hall'){
+        for(const z of [-d/4,d/4])windowBay(g,x,z,d/2,false);
+      }
       else box(g,.2,2.7,d,'plaster',x,1.47,0);
     }
     // Open receiving/working frontage keeps furniture visible and leaves a
@@ -137,16 +163,16 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     if(['workshop','warehouse'].includes(id)){
       // Reach out past the sliding door rail to light the receiving apron.
       fixtureLamp(g,0,2.67,d/2-.12,.55,id==='warehouse'?'tile':'teal');
+      // Separate work lights above the benches and storage racks.
+      for(const x of [-2.3,2.3])fixtureLamp(g,x,2.65,0,.28).material.userData.indoor=true;
       for(const side of [-1,1])for(let z=-d/2+.3;z<d/2;z+=.4)box(g,.045,2.5,.32,'timberLight',side*(w/2+.025),1.37,z);
       for(const x of [-w/2+.13,w/2-.13])box(g,.13,2.7,.13,'timber',x,1.47,d/2);
     }else if(id!=='shed'&&id!=='outdoor-classroom'){
-      for(const side of [-1,1])for(const z of [-d/4,d/4]){
-        if(id==='kitchen'&&z>0)continue;
-        box(g,.08,1.05,1.3,'timber',side*(w/2+.02),1.65,z);
-        windowPane(box(g,.1,.9,1.15,'glass',side*(w/2+.035),1.65,z));
-        box(g,.04,.9,.045,'timber',side*(w/2+.10),1.65,z);
-        box(g,.04,.045,1.15,'timber',side*(w/2+.10),1.81,z);
-        for(const dz of [-.82,.82])box(g,.12,.95,.3,'teal',side*(w/2+.06),1.65,z+dz);
+      // A pair of shaded lights fixed to the central tie beam above the tables.
+      const reach=id==='kitchen'?1.3:id==='reading-room' ? .5 : .7;
+      for(const side of [-1,1]){
+        const lamp=fixtureLamp(g,side*(id==='reading-room'?2:2.5),2.65,0,reach,id==='kitchen'?'tile':'teal');
+        lamp.material.userData.indoor=true;
       }
     }
     if(id==='workshop'){
@@ -168,6 +194,8 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
         box(g,.7,.035,.25,'timber',x-.3,.975,0);
       }
     }else if(id==='kitchen'){
+      // Light the preparation counter from the rear beam, clear of the flue.
+      fixtureLamp(g,-1,2.65,-d/2+.12,.88,'tile').material.userData.indoor=true;
       // Equipment backs onto the rear wall; two clear 1.4 m work positions
       // face it. Dining occupies the front half, outside the cooking aisle.
       for(const x of [-3,-1,1]){

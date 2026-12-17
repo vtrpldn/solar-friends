@@ -112,7 +112,11 @@ export function storeDestinations(s,defs,items,from) {
   const score=p=>{
     const kind=defs[p.key].kind;
     // Fill local specialist shelves before falling back to bulk stores.
-    return (kind==='home'?2:rooms[kind].items?0:1)*1000+distance(p,from);
+    const walk=distance(p,from);
+    // A local warehouse takes nearby deliveries before other bulk stores.
+    // Dedicated shelves still win and a long walk is never forced.
+    const nearby=p.localIntake && walk<=10;
+    return (kind==='home'?2:rooms[kind].items?0:nearby ? 0.5 : 1)*1000+walk;
   };
   return available(s,defs).filter(p=>{
     const room=roomFor(p,defs);
@@ -158,7 +162,7 @@ function preservationJob(s,defs,sites,protectedCount,runs){
     if(lot.chilled||lot.preserved||lot.expires<=s.time)continue;
     if(runs.some(job=>!job.picked&&job.from===(lot.site||0)&&job.id===id))continue;
     const source=lot.site&&sites.find(p=>p.id===lot.site);
-    if(lot.site&&(!source||cold(source)||safe(source)))continue;
+    if(lot.site&&!source)continue;
     if(source&&defs[source.key].kind==='home'&&['meals','food'].includes(id)&&s.people.some(r=>r.home===source.id))continue;
     batches.push({id,lot});
   }
@@ -172,11 +176,12 @@ function preservationJob(s,defs,sites,protectedCount,runs){
       if(lot.site===p.id&&!lot.preserved)litres-=lot.n*materialMeasure(id).m3*1000;
     for(const {id,lot} of batches){
       if(!accepts(room,id))continue;
+      if(lot.site===p.id)continue;
       const fits=Math.floor((litres+1e-9)/(materialMeasure(id).m3*1000));
       const n=Math.min(lot.n,free,fits,16,transferable(s,id,protectedCount));
       if(n<1)continue;
       const amount=productionLoad({[id]:n})[id];
-      if(amount)return {from:lot.site||0,to:p.id,id,n:amount,picked:false};
+      if(amount)return {from:lot.site||0,to:p.id,id,n:amount,picked:false,cooling:true};
     }
   }
 }
@@ -221,6 +226,7 @@ export function validStores(s,defs,materials){
   const validId=id=>Object.hasOwn(materials,id);
   const stock={...s.materials,wood:s.wood};
   for(const p of s.projects){
+    if(p.localIntake!==undefined && (typeof p.localIntake!=='boolean'||!['warehouse','covered-storage'].includes(defs[p.key]?.kind)))return false;
     if(p.storagePaused!==undefined&&typeof p.storagePaused!=='boolean')return false;
     if(p.stores===undefined)continue;
     const room=roomFor(p,defs);

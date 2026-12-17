@@ -1,3 +1,4 @@
+import {targetReserves} from './building-policy.js';
 import {FOOD_SERVINGS,foodPortions} from './food-storage.js';
 import { protectedEquipment } from './equipment.js';
 import {buyerQuote} from './local-market.js';
@@ -12,13 +13,15 @@ export function workGroup(op,recipes){return op.water?(op.water.service?'mainten
 export function protectedStock(s,id,recipes){
  const policy=economyPolicies(s).sales[id];let reserve=policy?.keep||0;
  if(FOOD_SERVINGS[id]){const others=foodPortions(s)-Math.floor((s.materials[id]||0)/FOOD_SERVINGS[id]);reserve=Math.max(reserve,Math.max(0,Math.ceil(s.people.length*3*(s.foodReserveDays??2))-others)*FOOD_SERVINGS[id]);}
- // Queued inputs have already left available stock.
+ // Craft orders release their next batch only when the bench accepts it.
+ for(const order of s.craftOrders||[])if(order.left>0)reserve+=recipes?.[order.recipe]?.input[id]||0;
  return Math.max(reserve,protectedEquipment(s,id));
 }
-export function salePreview(s,id,materials,recipes,count){
+export function salePreview(s,id,materials,recipes,count,reserves){
  const item=materials[id],p=economyPolicies(s).sales[id],stock=count(s,id);
  if(!item?.quantity||!item.price||!p)return {quantity:0,revenue:0,reserve:0,reason:'No sale policy'};
- const reserve=protectedStock(s,id,recipes),day=Math.floor((540+s.time*.45)/1440);
+ const targets=reserves??targetReserves(s,s.projects||[],recipes);
+ const reserve=Math.max(targets[id]||0,protectedStock(s,id,recipes)),day=Math.floor((540+s.time*.45)/1440);
  const sold=p.day===day?p.sold||0:0,limit=p.daily>0?Math.max(0,p.daily-sold):Infinity;
  const quantity=stock>Math.max(p.above,reserve)?Math.floor(Math.min(Math.max(0,stock-reserve),limit)/item.quantity)*item.quantity:0;
  const market=s.trade?.market?.[id],used=market?.day===day?market.units:0;

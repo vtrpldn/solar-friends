@@ -23,6 +23,7 @@ export function depotLoadCount(bill,materials,offset,maximum) {
 }
 export const STORAGE_KINDS = ['warehouse', 'covered-storage', 'supply-5'];
 export function crewLimit(definition) {
+  if(definition.kind==="road") return 1;
   return Math.max(2, Math.min(3, Math.max(Math.ceil(definition.work / 350), Math.ceil(definition.size[0] * definition.size[1] / 2))));
 }
 export function carriedLoads(person) { return person.cargo ? person.haulLoads || 1 : 0; }
@@ -30,7 +31,7 @@ export function constructionProgress(state, project, definition, loads) {
   const done = project.work >= definition.work;
   const delivering = project.delivered < loads;
   const phase = done ? 'Ready to use' : project.pendingMaterials ? 'Collecting materials'
-    : delivering ? 'Delivering supplies' : 'Building';
+    : delivering ? 'Delivering supplies' : project.key==='road' ? 'Laying path' : 'Building';
   const value = done ? 1 : project.pendingMaterials ? 0 : delivering
     ? project.delivered / loads : project.work / definition.work;
   const crew = state.people.filter(r => r.job === project.id);
@@ -50,6 +51,7 @@ export function constructionStatus(state, project, definition, loads) {
     return `${project.delivered} of ${loads} loads on site · ${moving} being carried${project.staged ? ` · ${project.staged} waiting at nearby storage` : ''}`;
   }
   const building = crew.filter(r => r.action === 'build').length;
+  if (building && project.key==='road') return 'Laying path · '+Math.floor(project.work/definition.work*100)+'% of this section';
   if (building) {const estimate=constructionEstimate(state,project,definition);return `${building}/${crewLimit(definition)} builders · ~${estimate.assemblyHours.toFixed(1)} game hours of assembly left (before skill, needs and weather)`;}
   if (state.people.every(r => r.energy < 25 || r.tentPhase || r.needTask || r.action === 'town')) return 'Supplies ready · residents resting or meeting needs';
   return 'Supplies ready · crew finishing other work';

@@ -251,3 +251,6 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
   html:is([data-scaled],[data-large-text]) #management .almanac-date {padding-top:4px;}
   html:is([data-scaled],[data-large-text]) #management .almanac-date time {padding-top:3px;line-height:1.35;}
 }
+#management .application-letter { flex: 1 0 100%; padding: 14px; border-radius: 12px; background:#fff7df; line-height:1.5; }
+#management .application-letter img { float:left; margin:0 12px 6px 0; }
+#management #neighbours-screen .application-letter p:first-of-type { font-style:italic; margin:6px 0 12px; }

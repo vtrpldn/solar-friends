@@ -1,3 +1,5 @@
+import {craftIcon} from './craft-art.js';
+import {CAST} from "../residents/roster.js";
 import * as THREE from "three";
 import { createAsset, compactModel, disposeModel } from "../library/catalog.js";
 // Render each catalog illustration once, on demand, outside the game render loop.
@@ -25,7 +27,7 @@ function render(id) {
     scene.add(sun);
     camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   }
-  const model = createAsset(id),
+  const model = id.startsWith('craft-icon-') ? craftIcon(id.slice(11)) : createAsset(id),
     hidden = [];
   model.traverse((node) => {
     if (!node.visible) hidden.push(node);
@@ -39,7 +41,7 @@ function render(id) {
   const box = new THREE.Box3().setFromObject(root),
     center = box.getCenter(new THREE.Vector3()),
     size = box.getSize(new THREE.Vector3());
-  const portrait = ["iara", "bento", "luz", "caua", "nina"].includes(id);
+  const portrait = CAST.includes(id);
   if (portrait) center.y = box.min.y + size.y * 0.72;
   const radius = portrait
     ? size.y * 0.31
@@ -66,7 +68,7 @@ function render(id) {
 function drain() {
   scheduled = false;
   // Give the open Almanac its illustrations before drawing hidden catalogue entries.
-  const page = document.querySelector('#management[open]');
+  const page = document.querySelector('#people[open],#management[open]');
   const next = page && [...page.querySelectorAll('img[data-art]:not(.ready)')]
     .find(img=>pending.has(img.dataset.art) && img.getClientRects().length);
   const id = next?.dataset.art ?? pending.values().next().value;

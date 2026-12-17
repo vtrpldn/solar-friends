@@ -13,7 +13,8 @@ for (const id of Object.keys(ITEMS)) {
   assert(RESOURCE_GROUPS.find(g => g.name === 'Items & equipment').ids.includes(id));
   assert.equal(plan(createSandbox(42), id, 40, 40), 'Unknown project.');
 }
-assert(!PROCESSES['craft_watering-can']);
+assert.deepEqual(PROCESSES['craft_watering-can'].input,{plumbing:1,hardware:1});
+assert.equal(PROCESSES['craft_watering-can'].output['watering-can'],1);
 assert(!PROCESSES.craft_bicycle);
 let s = village({sandbox:true, story:true, fast:false, wood:0, zero:true, materials:{meals:20}, emergencyFood:false}).s;
 s.materials['watering-can'] = 0; s.money = 100;

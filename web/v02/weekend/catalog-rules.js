@@ -1,3 +1,4 @@
+import {SITE_ACTIONS} from './site-actions.js';
 import {industryStock,localProcesses,workshopHeat} from "../library/local-industry.js";
 import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
@@ -5,7 +6,7 @@ import {DRYER_RECIPES} from './solar-drying.js';
 import {SEED_SAVING} from './seed-house.js';
 import {seedId} from './crops.js';
 import { siteDescription } from './site-space.js';
-import { craftingRule } from './crafting.js';
+import { craftingRule, HAND_RECIPES } from './crafting.js';
 import { ITEMS } from "./items.js";
 import { BRAZILIAN_FACILITIES } from "../library/brazilian-defs.js";
 import { COMMUNITY } from "../library/community-defs.js";
@@ -247,7 +248,7 @@ export function expandProjects(projects) {
       repeatable: true,
       description:
         ({'seedling-bench':'A shaded potting bench. Residents pot four tree seedlings here and grow them on for 180 days into nursery saplings. An orchard planned while four saplings are in the stores is planted with them instead of bought seedlings, and bears 180 days sooner.',coffee:'A cash crop, not food. About forty coffee shrubs under shade trees give their first crop after about three good growing years, later where the dry season is long, and roughly one a year after that: 24 kg of dried coffee, picked and sun-dried here by residents. Dried coffee keeps, and the town café buys it.',carport:'An open timber shelter with a lean-to roof, built over the two parking spaces. Cars left in the open weather in sun and rain and need a service about once a year even when they are not driven; under this roof they weather three times more slowly. It stands where the cars park and cannot be moved.',
-          'supply-5':'A hand-saw workbench. Residents turn felled raw wood into timber, then saw timber into planks. They also weave baskets, fit garden-tool handles, make crates, assemble wheelbarrows with purchased parts, and repair shared equipment. No electricity required.', 'well':'A cistern storing 2,000 liters of water. Collects rainwater from nearby roofs and takes water piped from a pump. No power needed.', 'groundwater-well':'A covered groundwater well. Recharges up to 8 liters of water per hour (less in dry conditions), storing 40. Residents carry it to tanks by hand, or a nearby pump draws it; no electricity needed.',
+          'supply-5':'A hand-saw workbench. Residents turn felled raw wood into timber, then saw timber into planks. They also weave baskets and panels, make hand tools, prepare repair packs and service shared equipment. Wheelbarrows need a workshop. No electricity required.', 'well':'A cistern storing 2,000 liters of water. Collects rainwater from nearby roofs and takes water piped from a pump. No power needed.', 'groundwater-well':'A covered groundwater well. Recharges up to 8 liters of water per hour (less in dry conditions), storing 40. Residents carry it to tanks by hand, or a nearby pump draws it; no electricity needed.',
           'fishing-pier':'A timber pier for line fishing and high-tide nets. The village shares one fish population. Each catch goes to storage as perishable cooking ingredients.',
           'water-pump':'An electric intake beside a river or within 6 cells of a completed water well. Draws up to 600 liters of water per hour and pipes it to cisterns, tanks and gardens. Requires power; well recharge can limit supply.'}[model.id]) ||
         CAMP_BUILDINGS[model.id]?.description ||
@@ -483,3 +484,6 @@ for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[i
 for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,logs:1},output:{meals:4},work:70};
 PROCESSES.corn_feed={name:'Prepare corn feed supplement',kind:'supply-5',input:{corn:4},output:{fodder:1,scraps:1},work:30};
 Object.assign(PROCESSES,localProcesses);
+for(const [id,action] of Object.entries(SITE_ACTIONS))PROCESSES[id]={...action,requested:true};
+
+Object.assign(PROCESSES,HAND_RECIPES);

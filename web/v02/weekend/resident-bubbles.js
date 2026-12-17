@@ -1,12 +1,18 @@
+import {rhythm} from '../residents/roster.js';
 import {onFoot} from './resident-control.js';
 import {dialogueBeat} from './resident-motion.js';
-import {voice,needVoice,cast} from './resident-dialogue.js';
+import {voice,needVoice} from './resident-dialogue.js';
 import {residentProject,projectLabel} from './project-ui.js';
 import {profileFor} from './resident-personality.js';
 import {calendar} from './weather.js';
 import {foodPortions} from './food-storage.js';
 
 export function speech(s,r,fast=false){
+  if(r.welcome?.phase==='break'){
+    const guest=r.id===r.welcome.guest;
+    if(guest===(s.time-r.welcome.since>=4))return guest?'Thanks for walking with me.':'This is your place. Take a breather!';
+    return;
+  }
   const task=r.needTask;
   if(task?.kind==='social'){
     const friend=s.people.find(p=>p.id===task.partner);
@@ -103,7 +109,7 @@ export function smallTalk(s,previous){
     const sameJob=(a.job!=null && a.job===b.job) || (a.operation!=null && a.operation===b.operation);
     const kind=a.unpack||b.unpack||s.unpack?.delivered.length===0?'unpack':
       sameJob?'work':a.downtime?.arrived && b.downtime?.arrived?'break':'passing';
-    return {pair:[a,b],start:s.time,until:s.time+23,lines:greetings[kind][cast.indexOf(a.id)]};
+    return {pair:[a,b],start:s.time,until:s.time+23,lines:greetings[kind][rhythm(a.id)]};
   }
   return {until:s.time+1};
 }
@@ -118,12 +124,13 @@ export function installBubbles(actors,catalog,redraw){
     redraw();
   };
   const point=actors[0].position.clone();
-  const cards=actors.map(()=>{
+  function makeCard(){
     const card=document.createElement('div');
     card.hidden=true;
     layer.append(card);
     return card;
-  });
+  }
+  const cards=actors.map(makeCard);
   let lastState,lastFast,lastTime=-1,ideas=[],aside;
   function ideasAt(s,fast){
     if(s===lastState && lastTime===s.time && lastFast===fast)return ideas;
@@ -149,6 +156,7 @@ export function installBubbles(actors,catalog,redraw){
     const hidden=!!(hide || toggle.value==='off' || s.stage!=='playing' || s.arrivalAnimating);
     if(layer.hidden!==hidden)layer.hidden=hidden;
     if(layer.hidden)return;
+    while(cards.length<actors.length)cards.push(makeCard());
     const first=camera.isPerspectiveCamera;
     const visible=[];
     ideasAt(s,fast).forEach((idea,i)=>{

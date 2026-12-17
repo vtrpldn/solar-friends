@@ -1,3 +1,4 @@
+import {siteKits,poseSite} from './site-motion.js';
 import * as THREE from "three";
 import { poseLeisure } from "./leisure-motion.js";
 import { plantFeet, poseStride, soleHeight } from "./stride.js";
@@ -5,16 +6,25 @@ import { poseSocial } from "./social-motion.js";
 import { poseWork } from "./work-motion.js";
 import { showLoad } from "./haul-motion.js";
 import { box, cylinder, ball, beam, mesh } from "../workshop/models.js";
-export const RESIDENT_IDS = [
-  "resident",
-  "iara",
-  "bento",
-  "luz",
-  "caua",
-  "nina",
-];
+import {CAST} from "./roster.js";
+export const RESIDENT_IDS = ["resident", ...CAST];
 // Identity changes only the visible meshes: joint lengths and interaction anchors stay shared.
 const looks = {
+  joana: { hair:"braid", outfit:"vest", width:1.04, scarf:true },
+  davi: { hair:"short", outfit:"overalls", width:1.14, hat:true, beard:true },
+  marina: { hair:"short", outfit:"shirt", width:.94, glasses:true, shorts:true },
+  rafael: { hair:"curls", outfit:"overalls", width:1.12, scarf:true },
+  teresa: { hair:"puffs", outfit:"apron", width:1.15 },
+  miguel: { hair:"short", outfit:"vest", width:.96, beard:true, shorts:true },
+  camila: { hair:"curls", outfit:"shirt", width:.89, glasses:true },
+  antonio: { hair:"short", outfit:"apron", width:1.09, glasses:true, beard:true },
+  yara: { hair:"braid", outfit:"apron", width:.95, glasses:true },
+  gabriel: { hair:"curls", outfit:"vest", width:.91, shorts:true },
+  helena: { hair:"puffs", outfit:"vest", width:1.03, glasses:true },
+  pedro: { hair:"short", outfit:"overalls", width:1.17, glasses:true },
+  rosa: { hair:"puffs", outfit:"shirt", width:1.1, scarf:true },
+  mateus: { hair:"curls", outfit:"shirt", width:1.06, beard:true, shorts:true },
+  beatriz: { hair:"braid", outfit:"shirt", width:.92, shorts:true, scarf:true },
   resident: { hat: true, hair: "short", outfit: "shirt", width: 1 },
   iara: { hat: true, hair: "braid", outfit: "overalls", width: 0.9 },
   bento: { hair: "curls", outfit: "vest", width: 1.18, beard: true },
@@ -38,6 +48,21 @@ function joint(parent, name, x = 0, y = 0, z = 0) {
 // A flat panel across the cheekbones keeps the painted features legible.
 // Each row describes a horizontal cut, from chin to crown, in metres.
 const portraits = {
+  joana: { cheek:0.182, jaw:0.124, chin:-0.172, brow:-0.01, nose:0.052, smile:0.006, tilt:-0.07 },
+  davi: { cheek:0.189, jaw:0.137, chin:-0.175, brow:-0.005, nose:0.063, smile:0.013, tilt:-0.06 },
+  marina: { cheek:0.196, jaw:0.133, chin:-0.178, brow:0, nose:0.057, smile:0.02, tilt:-0.05 },
+  rafael: { cheek:0.186, jaw:0.129, chin:-0.181, brow:0.005, nose:0.068, smile:0.01, tilt:-0.04 },
+  teresa: { cheek:0.193, jaw:0.125, chin:-0.184, brow:-0.007, nose:0.062, smile:0.017, tilt:-0.03 },
+  miguel: { cheek:0.183, jaw:0.138, chin:-0.187, brow:-0.002, nose:0.056, smile:0.007, tilt:-0.02 },
+  camila: { cheek:0.19, jaw:0.134, chin:-0.173, brow:0.003, nose:0.067, smile:0.014, tilt:-0.01 },
+  antonio: { cheek:0.197, jaw:0.13, chin:-0.176, brow:-0.009, nose:0.061, smile:0.021, tilt:0 },
+  yara: { cheek:0.187, jaw:0.126, chin:-0.179, brow:-0.004, nose:0.055, smile:0.011, tilt:0.01 },
+  gabriel: { cheek:0.194, jaw:0.139, chin:-0.182, brow:0.001, nose:0.066, smile:0.018, tilt:0.02 },
+  helena: { cheek:0.184, jaw:0.135, chin:-0.185, brow:0.006, nose:0.06, smile:0.008, tilt:0.03 },
+  pedro: { cheek:0.191, jaw:0.131, chin:-0.188, brow:-0.006, nose:0.054, smile:0.015, tilt:0.04 },
+  rosa: { cheek:0.198, jaw:0.127, chin:-0.174, brow:-0.001, nose:0.065, smile:0.022, tilt:0.05 },
+  mateus: { cheek:0.188, jaw:0.14, chin:-0.177, brow:0.004, nose:0.059, smile:0.012, tilt:0.06 },
+  beatriz: { cheek:0.195, jaw:0.136, chin:-0.18, brow:-0.008, nose:0.053, smile:0.019, tilt:0.07 },
   resident: { cheek:.19, jaw:.15, chin:-.17, brow:.005, nose:.065, smile:.012, tilt:.03 },
   iara: { cheek:.173, jaw:.099, chin:-.19, brow:-.005, nose:.054, smile:.024, tilt:-.095 },
   bento: { cheek:.218, jaw:.196, chin:-.17, brow:.004, nose:.084, smile:.013, tilt:.055 },
@@ -212,12 +237,12 @@ export function createResident(id = "resident") {
   const expression=portrait(head,id);
   const shortHair = look.hair === "short" && !look.hat;
   const {cheek}=portraits[id] || portraits.resident;
-  if(shortHair || look.hat || look.glasses){
+  if(shortHair || look.hat || look.glasses || look.hair==="braid"){
     const hair=carve(head,'hair',[[.078,cheek+.013,.18,.18],
     [.174,cheek+.018,.18,.188],[shortHair ? .293 : .235,cheek*.6,.09,.09,shortHair?-.067:0]]);
     hair.rotation.z=shortHair ? .19 : -.045;
     if(look.hat)hair.scale.y=.82;
-    if(look.glasses)hair.scale.y=.89;
+    if(look.glasses)hair.scale.y=look.hair==="braid" ? 1 : .89;
   }
   ball(head,.19,'hair',0,.023,-.09,[1.03,.95,.76],0);
   const hairstyle = joint(head, "hairstyle");
@@ -267,7 +292,7 @@ export function createResident(id = "resident") {
       );
     ball(hairstyle, 0.14, "hair", 0, 0.19, -.01, [1.1, .85, 1.36], 0);
   }
-  if(look.beard){
+  if(id==="bento"){
     ball(hairstyle,.137,"hair",0,.16,-.095,[1.2,1,.86],0);
     for(const side of [-1,1])
       ball(hairstyle,.105,"hair",side*.125,.166,.104,[1,1,.92],0);
@@ -372,12 +397,12 @@ export function createResident(id = "resident") {
   root.name = id;
   const i = RESIDENT_IDS.indexOf(id) - 1;
   if (i >= 0) {
-    const shirt = ["#d6af52", "#397c86", "#b9684b", "#7a954d", "#967caa"][i],
-      skin = ["#bb8055", "#8d573a", "#bd8159", "#b77b4e", "#915a3c"][i];
+    const shirt = ["#d6af52", "#397c86", "#b9684b", "#7a954d", "#967caa","#598357","#aa6037","#527fa1","#cd884b","#ab4852","#375764","#dc935f","#807a52","#80659c","#d69c39","#a45642","#437864","#c55c45","#697842","#398485"][i],
+      skin = ["#bb8055", "#8d573a", "#bd8159", "#b77b4e", "#915a3c","#82472e","#b57650","#9c6039","#603725","#a76441","#ce9067","#75442d","#d59d76","#693821","#955532","#b5744a","#ca895c","#784128","#9a5435","#c88a61"][i];
     root.traverse((o) => {
       if (!o.isMesh) return;
       const hex = o.material.color.getHexString(),
-        color = hex === "d3ad58" ? shirt : hex === "b87950" ? skin : hex === "496e62" ? ["#496e62","#48535b","#7e7560","#b59a6b","#a56c4d"][i] : hex === "b68a59" && id === "bento" ? "#9a704e" : null;
+        color = hex === "d3ad58" ? shirt : hex === "b87950" ? skin : hex === "496e62" ? ["#496e62","#48535b","#7e7560","#b59a6b","#a56c4d","#914934","#365463","#503940","#385356","#37585b","#926a4e","#476e71","#493933","#4e7661","#365169","#364864","#7c502e","#547a80","#444e68","#864656"][i] : hex === "b68a59" && id === "bento" ? "#9a704e" : null;
       if (color) {
         if (!palettes.has(color)) {
           const m = o.material.clone();
@@ -428,7 +453,7 @@ function reach(arm, y, z, x = arm.shoulder.position.x) {
       ),
     );
 }
-const propKeys=['cargo','barrow','axe','can','book','bowl','drum','palette','brush','domino'];
+const propKeys=[...siteKits,'cargo','barrow','axe','can','book','bowl','drum','palette','brush','domino'];
 const onGround = action => action==='ground-read' || action==='ground-relax' || action==='fire-sit';
 const walking = action => action==='walk' || action==='carry-walk' || action==='duck-walk';
 const seated = action => action==='sit' || action==='toilet' || action==='dominoes';
@@ -442,8 +467,9 @@ function samplePose(rig,action,time,propScale,turn) {
   cargo.visible=action==='carry' || action==='carry-walk';
   rig.can.visible=action==='water';
   rig.axe.visible=action==='chop';
-  rig.bowl.visible=action==='eat' || action==='drink';
-  if(rig.bowl.visible)rig.food.visible=action==='eat';
+  const plated=!!rig.plate&&action==='walk';
+  rig.bowl.visible=action==='eat' || action==='drink'||plated;
+  if(rig.bowl.visible)rig.food.visible=action==='eat'||plated;
   rig.book.visible=action==='read' || action==='ground-read';
   for(const key of propKeys) {
     const prop=rig[key];
@@ -451,7 +477,13 @@ function samplePose(rig,action,time,propScale,turn) {
   }
   poseStride(rig,action,time);
   poseSocial(rig,action,time,reach,(portraits[rig.root.name] || portraits.resident).tilt);
+  if(action==='eat'&&rig.dining)poseSocial(rig,rig.dining,time,reach,0);
   poseWork(rig,action,time,reach);
+  poseSite(rig,action,time,reach,propScale);
+  if(plated){
+    reach(rig.arms[0],.11,.35,-.15);
+    rig.bowl.position.set(0,-.21,.07);
+  }
   poseLeisure(rig,action,time,reach,propScale);
   if(action==='read')plantFeet(rig);
   if(seated(action)) {
@@ -529,7 +561,7 @@ function blendProps(rig,motion,t,weight) {
     }
   }
   if(rig.cargo.visible)rig.cargo.quaternion.copy(rig.hips.quaternion).invert();
-  if(rig.bowl.visible && motion.action==='eat') {
+  if(rig.bowl.visible && (motion.action==='eat'||rig.plate)) {
     const left=rig.arms[0];
     rig.bowl.quaternion.copy(rig.hips.quaternion).multiply(left.shoulder.quaternion).multiply(left.elbow.quaternion).invert();
   }

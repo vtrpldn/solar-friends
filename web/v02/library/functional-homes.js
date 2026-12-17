@@ -186,8 +186,9 @@ export function functionalHome(id,stage=2) {
   const potX=doorX+1.1,potZ=d/2+.3,ground=l.verandaDepth ? .12 : 0;
   cylinder(body,.23,.17,.4,'tile',potX,ground+.2,potZ,8);
   for(let n=0;n<5;n++)ball(body,.16,'leaf',potX+Math.sin(n*2.4)*.12,ground+.5+(n%2)*.08,potZ+Math.cos(n*2.4)*.12,[1,.8,1],0);
-  box(body,.13,.25,.14,'timber',doorX-.8,2.1,d/2+.07);
-  windowPane(box(body,.1,.16,.15,'plaster',doorX-.8,2.1,d/2+.14)).material.userData.porchLamp=true;
+  // Mount on the lintel, clear of shutters and porch braces.
+  box(body,.23,.065,.23,'teal',doorX,2.36,d/2+.13);
+  windowPane(box(body,.16,.14,.14,'plaster',doorX,2.26,d/2+.15)).material.userData.porchLamp=true;
   finishClayRoof(g,id);
   return g;
 }

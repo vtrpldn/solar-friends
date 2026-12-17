@@ -74,6 +74,8 @@ function project(data,root,pane,bulbs){
   if(pane.lamp || pane.fixture || pane.porch){
     bulbs.push(position.x,position.y,position.z,pane.lamp ? 2.25 : pane.paperLantern ? 1.85 : 1.25);
   }
+  // The slab catches indoor light. Do not paint a circle through the walls.
+  if(pane.fixture && pane.indoor)return;
   normal.copy(pane.outward).transformDirection(root.matrixWorld);
   const cx=(position.x+MAP_HALF)*SCALE, cz=(position.z+MAP_HALF)*SCALE;
   const radius=pane.lamp ? 6.3 : pane.fixture ? 4.1 : 3.5;
@@ -85,6 +87,7 @@ function project(data,root,pane,bulbs){
       if(fall<=0)continue;
       let strength;
       if(pane.lamp || pane.fixture || pane.porch){
+        if(pane.porch && dx*normal.x+dz*normal.z<0)continue;
         strength=pane.lamp ? .89 : pane.paperLantern ? .34 : pane.fixture ? .68 : .52;
       }else{
         // A window throws a widening patch out from the sill, with softer
@@ -95,7 +98,7 @@ function project(data,root,pane,bulbs){
         const spread=pane.width*.5+along*.26;
         const penumbra=.12+along*.24;
         const beam=1-THREE.MathUtils.smoothstep(across,spread-penumbra,spread+penumbra);
-        strength=pane.brightness*(.09+.55*beam)*THREE.MathUtils.smoothstep(along,0,.55);
+        strength=pane.brightness*(.035+.30*beam)*THREE.MathUtils.smoothstep(along,0,.55);
       }
       const index=z*SIZE+x;
       data[index]=Math.min(255,data[index]+Math.round(255*strength*fall*fall*fall));
@@ -116,8 +119,8 @@ export function updateGroundLights(emitters,level){
     count++;
     const {x,z}=root.position,yaw=root.rotation.y;
     const old=lights.projection;
-    if(!old || old.x!==x || old.z!==z || old.yaw!==yaw || old.porchOnly!==lights.porchOnly){
-      lights.projection={x,z,yaw,porchOnly:lights.porchOnly};
+    if(!old || old.x!==x || old.z!==z || old.yaw!==yaw || old.exteriorOnly!==lights.exteriorOnly){
+      lights.projection={x,z,yaw,exteriorOnly:lights.exteriorOnly};
       dirty=true;
     }
   }
@@ -136,7 +139,7 @@ export function updateGroundLights(emitters,level){
   for(const {root,houseLighting:lights} of emitters.values()){
     if(!lights.amount)continue;
     root.updateWorldMatrix(true,false);
-    for(const pane of lights.panes)if(!lights.porchOnly || pane.porch)project(data,root,pane,bulbs);
+    for(const pane of lights.panes)if(!lights.exteriorOnly || !pane.indoor)project(data,root,pane,bulbs);
   }
   placeGlints(bulbs);
   spillMap.value.needsUpdate=true;

@@ -2,25 +2,12 @@ import * as THREE from 'three';
 import {elevationAt} from './elevation.js';
 import {roadSwatch,ROAD_REPEAT_METRES} from './road-finishes.js';
 import {useGroundLights} from './ground-lights.js';
-import {standsOnRoad} from './building-access.js';
+export {coveredRoadCells} from './path-work.js';
 import {landWet} from './land-surface.js';
 
 // A completed road faces its neighbours regardless of the placement rotation.
 // Include diagonals so that a bend rounds off the inside of the corner.
 const directions = [[1,0],[0,1],[-1,0],[0,-1]];
-// Furniture stands on the paving. Hide the surface under larger foundations
-// and planted beds until the site moves or is removed, preserving its finish.
-export function coveredRoadCells(projects, footprint) {
-  const covered=new Set();
-  if(!projects.some(p=>p.key==='road'))return covered;
-  for(const p of projects){
-    if(p.natural || p.felled || p.key==='road' || standsOnRoad(p.key))continue;
-    const [w,d]=footprint(p);
-    for(let x=p.x;x<p.x+w;x++)for(let z=p.z;z<p.z+d;z++)covered.add(x+','+z);
-  }
-  return covered;
-}
-
 export function roadConnections(projects, work) {
   const roads = new Set(projects.filter(p=>p.key==='road' && !p.felled && p.work>=work)
     .map(p=>p.x+','+p.z));

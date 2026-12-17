@@ -42,12 +42,12 @@ disposeModel(station);
 
 const lamp = placed('streetlight'), other = placed('streetlight');
 const a = prepareHouseLighting(lamp), b = prepareHouseLighting(other);
-assert(a.lamp && a.panes.length === 1);
+assert(a.panes[0].lamp && a.panes.length === 1);
 updateHouseLighting(a,1);
 updateHouseLighting(b,0);
 assert(a.panes[0].material.emissiveIntensity > 1 && !b.panes[0].material.emissiveIntensity);
 lamp.rotation.y = Math.PI/2;
-const light = lamp.localToWorld(a.spill.clone());
+const light = lamp.localToWorld(a.sources[0].spill.clone());
 assert(light.distanceTo(new THREE.Vector3(0,2.9,-.55)) < 1e-5, 'light follows the rotated fixture');
 disposeModel(lamp);
 disposeModel(other);

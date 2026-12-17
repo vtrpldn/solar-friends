@@ -260,3 +260,29 @@
 #management .stock-card .stock-name { font-size: 13px; }
 #management .stock-card .stock-detail { font-size: 12px; letter-spacing: normal; }
 #management .network-toolbar button:hover, #management .network-entry:hover { transform: none; }
+
+.craft-quantity { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; background:#eee7cf; border-radius:7px; font-size:12px; font-weight:600; }
+.craft-quantity label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+#management .craft-quantity select { width:auto; padding:4px 9px; font-size:13px; }
+.craft-quantity input { accent-color:#40563e; }
+.craft-source { display:block; margin-top:3px; color:#47604b; }
+#management .craft-quantity label { font-size:12px; color:#3d4d35; }
+#management .craft-quantity input { width:16px; height:16px; }
+#management .craft-source { font-size:11px; letter-spacing:0; font-weight:500; }
+#management .craft-source.craft-shortage { color:#8d3d28; }
+.craft-steps { list-style:none; padding:0; font-size:12px; line-height:1.8; }
+.craft-steps li::before { content:"○"; display:inline-block; width:20px; }
+.craft-steps .finished::before { content:"✓"; color:#40563e; }
+.craft-steps [aria-current] { color:#305d43; font-weight:700; }
+.craft-steps [aria-current]::before { content:"●"; }
+#management .craft-action [data-craft-focus="release"] { background:transparent; color:#834232; border:1px solid #c29479; box-shadow:none; }
+
+#management .craft-tabs [data-craft-focus="automatic"] { margin-left:auto; border-color:#a4ad8c; }
+#management .craft-detail .craft-why { padding:7px 10px; background:#e1ead5; border-radius:6px; color:#354d32; font-weight:600; }
+#management .craft-need { display:block; margin-bottom:8px; text-align:left; }
+
+#crafting-screen.craft-budgeted:not([hidden]) { grid-template-rows: auto auto minmax(0,1fr) auto; gap: 8px; }
+#management .craft-shopping { display:flex; align-items:center; gap:16px; padding:6px 12px; border-radius:9px; background:#e3ebd7; color:#294d40; font-size:14px; }
+#management .craft-shopping label { display:flex; align-items:center; gap:10px; font-weight:700; }
+#management .craft-shopping input { width:105px; padding:4px 7px; color:inherit; background:#fffdf1; border:1px solid #77937e; border-radius:6px; font:inherit; }
+#management .craft-shopping span { margin-left:auto; font-size:13px; }

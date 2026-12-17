@@ -106,7 +106,7 @@ export function residentPlan(s,r,defs,recipes){
   const forecast=shiftForecast(s);
   const portionCount=foodPortions(s);
   const water=s.infrastructure?nodeIndex(s.infrastructure).live.reduce((n,p)=>
-    n+(p.enabled&&!['coop','goat_pasture'].includes(p.kind)?p.water[0]:0),0):0;
+    n+(p.enabled&&!['coop','goat_pasture','wetland'].includes(p.kind)?p.water[0]:0),0):0;
   const hint=r.resumeWork;
   const previous=hint?.until>s.time && (hint.kind==='project'
     ?sites.find(p=>p.id===hint.id&&!p.removal&&p.work<defs[p.key].work)

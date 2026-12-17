@@ -5,7 +5,7 @@ import {startOutsideWork,outsideWorkStep,setOutsideWork,requestDayShift,cancelDa
 import {applySettings,DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
 import {EQUIPMENT_LIFE,equipmentSummary} from '../web/v02/weekend/equipment.js';
 import {tripEstimate} from '../web/v02/weekend/economy-reference.js';
-assert.deepEqual(Object.fromEntries(Object.entries(OUTSIDE_JOBS).map(([id,job])=>[id,job.pay])),
+assert.deepEqual(Object.fromEntries(Object.entries(OUTSIDE_JOBS).filter(([id])=>['iara','bento','luz','caua','nina'].includes(id)).map(([id,job])=>[id,job.pay])),
   {iara:58,bento:64,luz:52,caua:58,nina:65},'Campinas 2026 gross wages for four hours');
 assert.equal(COMMUTE_FARE,12,'two R$6 municipal fares');
 const {s}=village();

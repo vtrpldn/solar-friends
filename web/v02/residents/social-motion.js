@@ -4,6 +4,21 @@ import {plantFeet} from './stride.js';
 // Individual pacing and gestures stay consistent between visits. The opening
 // pose uses the same body anchor for the six outfits in the modelling tools.
 const manner = {
+  joana: {pace:0.88, reach:0.82, lead:0},
+  davi: {pace:0.91, reach:0.95, lead:1},
+  marina: {pace:1, reach:1.08, lead:0},
+  rafael: {pace:1.09, reach:0.88, lead:1},
+  teresa: {pace:0.94, reach:1.01, lead:0},
+  miguel: {pace:0.86, reach:1.14, lead:1},
+  camila: {pace:1.12, reach:0.94, lead:0},
+  antonio: {pace:0.83, reach:1.07, lead:1},
+  yara: {pace:0.9, reach:0.87, lead:0},
+  gabriel: {pace:1.14, reach:1, lead:1},
+  helena: {pace:0.96, reach:1.13, lead:0},
+  pedro: {pace:1.06, reach:0.93, lead:1},
+  rosa: {pace:1.1, reach:1.06, lead:0},
+  mateus: {pace:0.95, reach:0.86, lead:1},
+  beatriz: {pace:1.02, reach:0.99, lead:0},
   resident: {pace:1,    reach:1,    lead:0},
   iara:     {pace:.94,  reach:.92,  lead:1},
   bento:    {pace:.85,  reach:.73,  lead:0},
@@ -216,7 +231,7 @@ function onGround({hips,head,legs,arms},action,t,tilt,reach) {
 }
 
 // Leave room for the two hat brims and Luz’s bun against the cloth.
-const recline={resident:-.94,iara:-.83,luz:-.92};
+const recline={resident:-.94,davi:-.94,iara:-.83,luz:-.92};
 function hammock({root,hips,head,legs,arms},t,reach) {
   const breath=Math.sin(1.18*t);
   // Recline along the fabric's long axis. Roll the whole body onto its

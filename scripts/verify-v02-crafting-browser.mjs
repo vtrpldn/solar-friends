@@ -29,7 +29,18 @@ try {
  await page.locator('#almanac-menu [data-manage="crafting"]').click();
  const root=page.locator('#crafting-screen');
  await root.locator('.craft-entry').first().waitFor();
- assert.equal(await root.locator('.craft-entry').count(),4);
+ assert.equal(await root.locator('.craft-entry').count(),7);
+ const auto=root.locator('[data-craft-focus="automatic"]');
+ assert.equal(await auto.getAttribute('aria-pressed'),'true');
+ await auto.click();
+ assert.equal(await auto.getAttribute('aria-pressed'),'false');
+ await auto.click();
+ assert.equal(await auto.getAttribute('aria-pressed'),'true');
+ const budget=root.getByLabel('Daily craft shopping budget in reais',{exact:true});
+ assert.equal(await budget.inputValue(),'0');
+ await budget.fill('125.50');
+ await budget.blur();
+ assert.match(await root.locator('.craft-shopping').innerText(),/125,50/);
  await root.getByRole('button',{name:'Jobs · 0',exact:true}).click();
  assert(await root.getByRole('heading',{name:'Nothing underway',exact:true}).isVisible());
  await root.getByRole('button',{name:'Browse things to make',exact:true}).click();
@@ -82,6 +93,17 @@ try {
  await root.getByRole('button',{name:'Repair',exact:true}).click();
  assert((await root.innerText()).includes('Repair in progress'));
  assert(await root.getByRole('button',{name:'Start repair',exact:true}).isDisabled());
+ await root.getByRole('button',{name:'Parts & building'}).click();
+ await root.locator('[data-craft-focus="entry-craft_trellis"]').click();
+ await root.getByLabel('Batches',{exact:true}).selectOption('2');
+ await root.getByLabel('Make missing parts').check();
+ assert.match(await root.innerText(),/From 2 bamboo/i);
+ await page.waitForFunction(()=>[...document.querySelectorAll('#crafting-screen img')].every(i=>i.complete&&i.naturalWidth>0),null,{timeout:30000});
+ if(directory)await page.screenshot({path:path.join(directory,'craft-parts.png')});
+ await root.getByRole('button',{name:'Queue order'}).click();
+ assert.match(await root.innerText(),/2 of 2 batches still to start/);
+ await root.getByRole('button',{name:'Cancel waiting batches'}).click();
+ assert.equal(await root.getByRole('button',{name:'Jobs · 3',exact:true}).getAttribute('aria-pressed'),'true');
  // Keyboard activation changes sections and Escape closes the modal.
  await root.getByRole('button',{name:'Make',exact:true}).focus();
  await page.keyboard.press('Enter');

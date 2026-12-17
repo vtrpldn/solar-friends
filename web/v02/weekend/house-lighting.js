@@ -14,7 +14,7 @@ export function prepareHouseLighting(root) {
     const outward = size.x < size.z
       ? new THREE.Vector3(Math.sign(center.x) || 1, 0, 0)
       : new THREE.Vector3(0, 0, Math.sign(center.z) || 1);
-    const {streetLamp,fixtureLamp,porchLamp,paperLantern}=mesh.material.userData;
+    const {streetLamp,fixtureLamp,porchLamp,paperLantern,indoor}=mesh.material.userData;
     // Slight changes in curtain colour and room brightness give the house
     // a consistent appearance from one evening to the next.
     const room=((root.userData.projectId||0)*31+panes.length*17)%23/22;
@@ -25,37 +25,36 @@ export function prepareHouseLighting(root) {
     panes.push({
       material: mesh.material,
       lamp: !!streetLamp, fixture: !!fixtureLamp, porch: !!porchLamp,
-      warm,brightness,paperLantern,width:Math.max(size.x,size.z),
+      warm,brightness,paperLantern,indoor:!!indoor || !(streetLamp || fixtureLamp || porchLamp),width:Math.max(size.x,size.z),
       color: mesh.material.color.clone(),
       center,
       outward,
     });
   });
-  // Keep the dynamic light over the entrance. Window projections on other
-  // walls are independent of the camera and the nearest-light budget.
-  const front=panes.find(p=>p.porch || p.lamp || p.fixture) ||
-    panes.reduce((best,p)=>!best || p.center.z>best.center.z ? p : best,null);
-  const spill=front?.center.clone();
-  if(front?.fixture && panes.length>1){
-    // One nearby light serves the floor under a group of lanterns.
-    spill.set(0,0,0);
-    for(const pane of panes)spill.add(pane.center);
-    spill.divideScalar(panes.length);
-    spill.y-=front.paperLantern ? .96 : .12;
-  }else if(front?.lamp || front?.fixture)spill.y-=.35;
-  else if(front){
-    spill.addScaledVector(front.outward,.45);
-    if(front.porch)spill.y-=.26;
+  // Each bulb competes for a nearby light. Averaging two lamps would
+  // light the aisle between the tables, or the empty centre of a courtyard.
+  const sources=[];
+  for(const pane of panes){
+    if(!pane.lamp && !pane.fixture && !pane.porch)continue;
+    const spill=pane.center.clone();
+    if(pane.porch)spill.addScaledVector(pane.outward,.45);
+    spill.y-=pane.porch ? .26 : pane.indoor ? .19 : .35;
+    const intensity=pane.paperLantern ? 4 : pane.lamp ? 7.5 : pane.porch ? 2.2 :
+      pane.indoor ? 5.5 : 5;
+    const range=pane.lamp ? 8 : pane.paperLantern ? 6 : pane.indoor ? 3.9 : 5;
+    sources.push({spill,intensity,range,indoor:pane.indoor,worldPosition:new THREE.Vector3()});
   }
-  return {panes,spill,lamp:!!front?.lamp,fixture:!!front?.fixture,porch:!!front?.porch,lanterns:!!front?.paperLantern};
+  return {panes,sources,fixture:panes.some(p=>p.fixture)};
 }
-export function updateHouseLighting(lighting, amount, porchOnly=false) {
+export function updateHouseLighting(lighting, amount, exteriorOnly=false) {
   amount = Math.max(0, Math.min(1, amount));
-  if(lighting.amount===amount && lighting.porchOnly===porchOnly)return;
+  if(lighting.amount===amount && lighting.exteriorOnly===exteriorOnly)return;
   lighting.amount=amount;
-  lighting.porchOnly=porchOnly;
+  lighting.exteriorOnly=exteriorOnly;
   for (const pane of lighting.panes) {
-    const level=porchOnly && !pane.porch ? 0 : amount;
+    // Diffuse glazing transmits a fraction of the brightness of a bare bulb.
+    const transmission=pane.lamp || pane.fixture || pane.porch ? 1 : lighting.fixture ? .32 : .58;
+    const level=exteriorOnly && pane.indoor ? 0 : amount*transmission;
     pane.material.color.copy(pane.color).lerp(pane.warm, level * 0.65);
     pane.material.emissive.copy(pane.warm);
     pane.material.emissiveIntensity = level * (pane.lamp ? 1.5 : pane.fixture ? 1.25 : .85);
@@ -63,15 +62,19 @@ export function updateHouseLighting(lighting, amount, porchOnly=false) {
 }
 
 // Only emitting buildings compete for the fixed pool of nearby light sources.
-export function selectBuildingLights(nodes, buildings, target, position, limit=8, preview=false) {
+export function selectBuildingLights(nodes, buildings, target, limit=8, preview=false) {
   const active=[];
   for(const [id,{root,houseLighting:lights}] of buildings){
     const node=nodes[id];
-    if(!node || !lights?.panes.length || root?.visible===false ||
+    if(!node || !lights?.sources.length || !root.visible || !lights.amount ||
        (!preview && (!node.enabled || !node.power)))continue;
-    const source=root ? root.localToWorld((lights.worldPosition??=new THREE.Vector3()).copy(lights.spill)) : position(node.x,node.z);
-    lights.distance=source.distanceTo(target);
-    active.push(node);
+    root.updateWorldMatrix(true,false);
+    for(const source of lights.sources){
+      if(lights.exteriorOnly && source.indoor)continue;
+      source.worldPosition.copy(source.spill).applyMatrix4(root.matrixWorld);
+      source.distance=source.worldPosition.distanceTo(target);
+      active.push(source);
+    }
   }
-  return active.sort((a,b)=>buildings.get(a.id).houseLighting.distance-buildings.get(b.id).houseLighting.distance).slice(0,limit);
+  return active.sort((a,b)=>a.distance-b.distance).slice(0,limit);
 }

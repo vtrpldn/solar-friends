@@ -75,7 +75,8 @@ for(const seed of [1,777]){
   // Saves taken mid-unpacking resume it.
   let firstDrop=null;
   for(let i=0;i<6000&&!s.unpack.delivered.length;i++){tick(s,.1);firstDrop=i;}
-  assert.equal(s.unpack.delivered.length,1,'the first load reaches the camp');
+  assert(s.unpack.delivered.length>=1&&s.unpack.delivered.length<=s.people.length,'one or more residents arrived this tick');
+  assert.equal(new Set(s.unpack.delivered).size,s.unpack.delivered.length,'simultaneous arrivals deliver separate loads');
   assert.equal(canRepitchCamp(s),false,'the camp stays once a load is set down');
   assert.equal(repitchCamp(s,first),false);
   assert.deepEqual([campLocation(s).x,campLocation(s).z],[second.x,second.z]);

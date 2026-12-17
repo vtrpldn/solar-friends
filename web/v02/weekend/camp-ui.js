@@ -9,6 +9,8 @@ import {
   repitchCamp,
   skipArrival,
 } from "./simulation.js";
+import {arrangeGear,pitchGear,packGear,gearError} from './simulation.js';
+import {campLoads,pitched,gearRect} from './portable-camp.js';
 import { CAMP_LOADS, campFacing, campPoint, campRect } from "./camp.js";
 import { carDoor } from "./town-trip.js";
 import {
@@ -21,6 +23,14 @@ import {
 
 const OK = "#f6f2cf",
   BAD = "#d0714d";
+function individualModel(item){
+  const group=new THREE.Group();
+  const model=item.beds?createTent(item.id==='tent-a'?0:1):createCampGear(item.id);
+  const center=new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+  model.position.set(-center.x,0,-center.z-(item.beds?3:2));
+  group.add(model);
+  return group;
+}
 function campItem(id) {
   if (id === "marker") return createCampMarker();
   if (!CAMP_TENT_SPOTS[id]) return createCampGear(id);
@@ -51,10 +61,10 @@ export function installCampUI({
   function syncCamp(now) {
     const s = state(),
       c = s.camp ? campLocation(s) : null;
-    const present = c
+    const present = s.gear?s.gear.flatMap((g,i)=>pitched(s,g)&&!s.people.some(p=>g.dismantle&&p.unpack?.load===i&&p.unpack.phase==="carry")?[i]:[]):c
       ? CAMP_LOADS.filter((_, k) => !s.unpack || s.unpack.delivered.includes(k)).map((l) => l.id)
       : [];
-    if (s.unpack) present.push("marker");
+    if (s.unpack&&!s.gear) present.push("marker");
     const site = JSON.stringify(c && [c.x, c.z, c.rotation || 0]);
     const signature = site + present.join();
     if (signature !== drawn) {
@@ -66,10 +76,15 @@ export function installCampUI({
       for (const old of [...campGroup.children]) if (!present.includes(old.userData.load)) campGroup.remove(old);
       for (const id of present) {
         if (kept.has(id)) continue;
-        const item = finish(campItem(id));
+        const item = finish(s.gear?individualModel(s.gear[id]):campItem(id));
+        if(s.gear){
+          const point=s.gear[id].site;
+          item.position.copy(world(point.x,point.z)).sub(world(c.x,c.z)).applyAxisAngle(new THREE.Vector3(0,1,0),-campFacing(c));
+          item.rotation.y=campFacing(point)-campFacing(c);
+        }
         item.userData.load = id;
         // Only gear that arrives during play goes up before the player's eyes.
-        if (site === drawnSite && s.unpack && id !== "marker") {
+        if (site === drawnSite && (s.unpack||s.gear) && id !== "marker") {
           item.scale.set(1, 0.05, 1);
           rising.push({ item, from: now });
         }
@@ -87,6 +102,12 @@ export function installCampUI({
       rising[i].item.scale.y = 0.05 + 0.95 * t * t * (3 - 2 * t);
       if (t >= 1) rising.splice(i, 1);
     }
+    if(s.gear&&s.unpack)for(const r of s.people){
+      const job=r.unpack;
+      if(job?.phase!=='fetch'||!job.wait||!s.gear[job.load].dismantle)continue;
+      const model=campGroup.children.find(g=>g.userData.load===job.load);
+      if(model)model.scale.y=1-.94*THREE.MathUtils.smoothstep(job.wait,0,3);
+    }
     return rising.length > 0;
   }
   // --- What is still in the cars, and what is in someone's arms -------------
@@ -97,7 +118,7 @@ export function installCampUI({
     const s = state();
     const carried = s.people.map((r) => (r.unpack?.phase === "carry" ? r.unpack.load : null));
     const waiting = s.unpack
-      ? CAMP_LOADS.map((_, k) => k).filter((k) => !s.unpack.delivered.includes(k) && !carried.includes(k))
+      ? campLoads(s).map((_, k) => k).filter((k) => !s.gear?.[k].dismantle&&!s.gear?.[k].stored&&!s.unpack.delivered.includes(k) && !carried.includes(k))
       : [];
     const signature = waiting.join() + "|" + carried.join();
     if (signature === piled) return;
@@ -105,7 +126,7 @@ export function installCampUI({
     pile.clear();
     const stacked = [0, 0];
     for (const k of waiting) {
-      const load = CAMP_LOADS[k],
+      const load = campLoads(s)[k],
         door = carDoor(load.car),
         n = stacked[load.car]++;
       const bundle = finish(createCampBundle(load.id));
@@ -122,7 +143,7 @@ export function installCampUI({
         actor.userData.campBundle = null;
       }
       if (carried[i] !== null && !actor.userData.campBundle) {
-        const bundle = finish(createCampBundle(CAMP_LOADS[carried[i]].id));
+        const bundle = finish(createCampBundle(campLoads(s)[carried[i]].id));
         bundle.userData.load = carried[i];
         bundle.position.set(0, 1.02, 0.36);
         actor.add(bundle);
@@ -137,7 +158,7 @@ export function installCampUI({
   // The real camp, in its own colours, seen through; rust when it cannot stand here.
   const ghostCamp = new THREE.Group(),
     ghostMaterials = new Map();
-  for (const load of CAMP_LOADS) ghostCamp.add(campItem(load.id));
+  for (const load of campLoads(state())) ghostCamp.add(state().gear?individualModel(load):campItem(load.id));
   ghostCamp.traverse((o) => {
     if (!o.isMesh) return;
     if (!ghostMaterials.has(o.material)) {
@@ -197,9 +218,63 @@ export function installCampUI({
     pending = false,
     lastPointer = null;
   const arriving = () => !!state().arrivalAnimating;
+  const tray=document.createElement('details');
+  tray.id='gear-tray';
+  tray.open=!!state().gear?.some(g=>!g.site&&!g.packed);
+  tray.innerHTML='<summary>Camp gear</summary><select aria-label="Camp gear"></select><div><button>Place</button><button>Auto-layout</button><button>Pack away</button></div><small></small>';
+  document.body.append(tray);
+  const selector=tray.querySelector('select');
+  const [pitch,auto,pack]=tray.querySelectorAll('button');
+  const chosenGear=()=>state().gear?.[Number(selector.value)];
+  let editing=tray.open,gearSignature='';
+  const edit=()=>{
+    hide();
+    editing=!!chosenGear()&&!chosenGear().site;
+    controlsForGear();
+  };
+  selector.onchange=edit;
+  pitch.onclick=()=>{editing=!editing;hide();controlsForGear();};
+  tray.ontoggle=()=>{if(!tray.open){editing=false;hide();}else controlsForGear();};
+  auto.onclick=()=>{
+    const done=arrangeGear(state());
+    message(done?'All remaining gear is marked. Residents will carry it over.':'Choose the remaining sites by hand.');
+    editing=!done;
+    hide();persist();refresh();
+    if(done)tray.open=false;
+  };
+  pack.onclick=()=>{
+    const error=packGear(state(),Number(selector.value));
+    message(error||'A resident will take it down and carry it back to storage.');
+    persist();refresh();
+  };
+  function controlsForGear(){
+    const s=state();
+    // Once the last site is marked, leave the map clear even during hauling.
+    tray.hidden=!s.gear||arriving()||placing()||(!tray.open&&!s.gear.some(g=>!g.site&&!g.packed));
+    if(tray.hidden)return;
+    if(!tray.open&&!editing&&gearSignature)return;
+    const labels=s.gear.map(g=>g.name+' · '+(g.packed?'stored':g.destination?'moving':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?'ready':'marked'));
+    const signature=labels.join('|');
+    if(signature!==gearSignature){
+      const old=selector.selectedIndex;
+      selector.replaceChildren(...labels.map((name,i)=>new Option(name,i)));
+      const next=s.gear.findIndex(g=>!g.site&&!g.packed);
+      selector.selectedIndex=editing&&next>=0&&(old<0||s.gear[old]?.site)?next:Math.max(0,old);
+      gearSignature=signature;
+      if(next<0&&chosenGear().site)editing=false;
+    }
+    const g=chosenGear();
+    pitch.disabled=!!g.site&&(!pitched(s,g)||!!g.dismantle);
+    pitch.textContent=editing?'Cancel':g.site?'Move':'Place';
+    auto.disabled=!s.gear.some(g=>!g.site&&!g.packed);
+    pack.disabled=!pitched(s,g)||!!g.dismantle;
+    tray.querySelector('small').textContent=editing?'Click dry ground to place · R to turn':'Pack unused gear to store it for another site.';
+  }
+  tray.hidden=true;
   function pitching() {
     const s = state();
     if (s.arrivalAnimating || placing()) return false;
+    if(s.gear)return editing&&tray.open&&!pitch.disabled;
     if (s.stage === "arrival") return true;
     if (moving && !canRepitchCamp(s)) stopMoving("The first load is down. The camp stays where it is.");
     return moving;
@@ -218,7 +293,7 @@ export function installCampUI({
   }
   // Keep the middle of the tents under the cursor, whichever way they face.
   function siteAt(point) {
-    const middle = campPoint({ x: 0, z: 0, rotation }, 1, -1.5);
+    const middle = state().gear?campPoint({x:0,z:0,rotation},0,chosenGear()?.beds?-1.5:-1):campPoint({ x: 0, z: 0, rotation }, 1, -1.5);
     return {
       x: Math.round(point.x / 2 + 32 - middle.x),
       z: Math.round(point.z / 2 + 32 - middle.z),
@@ -250,9 +325,10 @@ export function installCampUI({
     if (key === shown) return;
     shown = key;
     const s = state(),
-      error = campPlacementError(s, site.x, site.z, site.rotation),
-      facts = campSiteFacts(s, site.x, site.z, site.rotation),
-      rect = campRect(site);
+      error = s.gear?gearError(s,Number(selector.value),site):campPlacementError(s, site.x, site.z, site.rotation),
+      facts = campSiteFacts(s, site.x, site.z, site.rotation,chosenGear()),
+      rect = s.gear?gearRect(chosenGear(),site):campRect(site);
+    if(s.gear)ghostCamp.children.forEach((g,i)=>g.visible=i===selector.selectedIndex);
     const colour = error ? BAD : OK;
     for (const see of ghostMaterials.values()) see.color.copy(see.userData.own).lerp(bad, error ? 0.75 : 0);
     ground.material.color.set(colour);
@@ -291,8 +367,8 @@ export function installCampUI({
     const metres = (n) => (n === null ? "no path" : `${n} m on foot`);
     card.className = error ? "blocked" : "";
     card.innerHTML =
-      `<strong>${error ? "Cannot pitch here" : "Camp site"}</strong>` +
-      (error ? `<p>${error}</p>` : "") +
+      `<strong>${error ? "Cannot pitch here" : chosenGear()?.name||"Camp site"}</strong>` +
+      (error ? `<p>${error}</p>` : facts.carsMetres>80?"<p>Long walk from supplies</p>":"") +
       `<dl>${row("Cars and supplies", metres(facts.carsMetres))}${row("River", metres(facts.riverMetres))}` +
       `${row("Ground", facts.fallMetres < 0.15 ? "level" : `falls ${facts.fallMetres.toFixed(1)} m across the site`)}` +
       `${row("Trees within 12 m", facts.trees || "none")}</dl>` +
@@ -304,7 +380,7 @@ export function installCampUI({
   const corner = new THREE.Vector3();
   function place() {
     if (card.hidden || !site) return;
-    const rect = campRect(site);
+    const rect = state().gear?gearRect(chosenGear(),site):campRect(site);
     let right = -Infinity,
       top = Infinity,
       bottom = -Infinity,
@@ -337,9 +413,18 @@ export function installCampUI({
     const point = hit(e);
     if (!point) return true;
     const chosen = siteAt(point),
-      error = campPlacementError(s, chosen.x, chosen.z, chosen.rotation);
+      error = s.gear?gearError(s,Number(selector.value),chosen):campPlacementError(s, chosen.x, chosen.z, chosen.rotation);
     if (error) {
       message(error);
+      return true;
+    }
+    if(s.gear){
+      if(pitchGear(s,Number(selector.value),chosen)){
+        if(chosenGear().dismantle)editing=false;
+        hide();controlsForGear();
+        if(!editing)tray.open=false;
+        persist();refresh();
+      }else message(s.log[0]);
       return true;
     }
     const pitched = s.stage === "arrival"
@@ -374,6 +459,7 @@ export function installCampUI({
       const onControl = e.target.closest?.("button,summary,a");
       const handled = arriving()
         ? ["Escape", "Enter", "Space"].includes(e.code) && !(onControl && e.code !== "Escape") && skipNow()
+        : state().gear&&editing&&e.code==='Escape'?(tray.open=false,editing=false,hide(),true)
         : pitching() && (e.code === "KeyR"
           ? (rotate(e.shiftKey ? -1 : 1), true)
           : e.code === "Escape" && moving && (stopMoving(""), true));
@@ -388,10 +474,20 @@ export function installCampUI({
     hover,
     click,
     pitching,
+    inspectGear(index){
+      if(!state().gear||arriving())return;
+      tray.open=true;
+      editing=false;
+      controlsForGear();
+      selector.selectedIndex=index;
+      edit();
+      selector.focus({preventScroll:true});
+    },
     cancelMove:()=>{if(moving)stopMoving();},
     // Once per rendered frame. Returns true while something is still animating.
     update(now) {
       const s = state();
+      controlsForGear();
       const busy = syncCamp(now);
       syncLoads();
       skip.hidden = !s.arrivalAnimating;

@@ -59,15 +59,15 @@ const $ = (id) => document.getElementById(id);
 // a keyboard binding in keyboard-shortcuts.js and a branch in render(); verify-v02-screens.mjs checks they agree.
 export const SCREENS = {
   overview: {title: "Village overview", intro: "Check today’s reserves and choose what to tackle next."},
-  directory: {title: "Building directory", intro: "Compare buildings or find them on the map."},
+  directory: {title: "Building directory", intro: "Manage work, compare buildings or find them on the map."},
   finances: {title: "Finances", intro: "Track the village’s money, plan paid work and set spending limits."},
   journal: {title:"Naturalist’s Journal",intro:"Discover local wildlife, track visits and see how the village affects habitats."},
-  neighbours: {title: "Neighbours", intro: "Plan a work party, teach a course or invite the neighbours to a festa."},
+  neighbours: {title: "Neighbours", intro: "Welcome residents, plan a work party, teach a course or host a festa."},
   food: {title: "Food", intro: "Check what’s ready to eat, set reserves and plan the next batch."},
   resources: {title: "Resources", intro: "Check stock, manage storage and arrange supplies from town."},
   items: {title: "Items & equipment", intro: "Buy shared tools here or make and repair them in Crafting."},
-  crafting: {title: "Crafting & repairs", intro: "Choose a recipe or a repair to see materials, skills and available workspaces."},
-  water: {title: "Water & sanitation", intro: "Drinking reserves count active sites with at least 0.5 L, excluding livestock tanks. Residents need a path to reach them."},
+  crafting: {title: "Crafting & repairs", intro: "Order batches, prepare missing parts or repair shared equipment. Jobs shows active work and waiting orders."},
+  water: {title: "Water & sanitation", intro: "Drinking reserves count active sites with at least 0.5 L, excluding livestock tanks and reclaimed irrigation water. Residents need a path to reach them."},
   power: {title: "Power", intro: "Local power and batteries supply buildings first. Batteries store 90% of the energy used to charge them."},
 };
 export function createManagement({
@@ -217,7 +217,7 @@ export function createManagement({
           const line = document.createElement("div");
           line.className = `water-level ${k}`;
           if (i >= 2 && n.water[i] >= .9 * n.capacity[i]) line.classList.add('network-warning');
-          line.textContent = `${{ fresh: "Clean water", greywater: "Greywater", sewage: "Sewage" }[k]} · ${n.water[i].toFixed(1)} / ${n.capacity[i]} L`;
+          line.textContent = `${{ fresh: n.kind==="wetland"?"Reclaimed for nearby crops":"Clean water", greywater: "Greywater", sewage: "Sewage" }[k]} · ${n.water[i].toFixed(1)} / ${n.capacity[i]} L`;
           const meter = document.createElement("progress");
           meter.max = n.capacity[i];
           meter.value = n.water[i];
@@ -360,9 +360,9 @@ export function createManagement({
     $('journal-screen').hidden=view!=='journal';
     if(view!=='journal')delete $('journal-screen').dataset.slot;
     $("neighbours-screen").hidden = view !== "neighbours";
-    if (view === "neighbours") renderNeighbours(s, $("neighbours-screen"), PROJECTS, {notify, refresh, say, ready: p => p.delivered >= requiredLoads(p)});
+    if (view === "neighbours") renderNeighbours(s, $("neighbours-screen"), PROJECTS, {notify, refresh, say, open, ready: p => p.delivered >= requiredLoads(p)});
     $('crafting-screen').hidden = view !== 'crafting';
-    if(view==='crafting')renderCrafting(s,$('crafting-screen'),notify,refresh,open,planBuilding);
+    if(view==='crafting')renderCrafting(s,$('crafting-screen'),notify,refresh,open,planBuilding,persist);
     $("utility-panel").hidden = true;
     $("pantry-panel").parentElement.hidden = !inventoryView;
     if (villageScreen) {
@@ -406,7 +406,7 @@ export function createManagement({
       });
     }
     else if (view === 'crafting')
-      stats=[['Craft jobs',s.operations?.filter(o=>!o.done&&PROCESSES[o.recipe]?.craft).length||0],['Residents',s.people.length]];
+      stats=[['Craft jobs',(s.operations?.filter(o=>!o.done&&PROCESSES[o.recipe]?.craft).length||0)+(s.craftOrders?.length||0)],['Residents',s.people.length]];
     else if (view === 'items')
       stats = [
         ['Shared savings', s.mode==='sandbox'?'Unlimited':brl(s.money)],

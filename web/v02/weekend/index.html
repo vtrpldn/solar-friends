@@ -204,7 +204,16 @@
     <dialog id="people" aria-labelledby="residents-title">
       <button class="panel-close" data-close-panel aria-label="Close residents">
         ×</button
-      ><small>♡ OUR LITTLE CREW</small><h2 id="residents-title">Our residents</h2><p class="hint">Choose a friend to see how they’re doing. · Village paused</p>
+      ><small>COMMUNITY · VILLAGE PAUSED</small><h2 id="residents-title">Our residents</h2>
+      <section id="community-view" aria-label="Community overview">
+        <p></p>
+        <input type="search" placeholder="Find a name or skill" aria-label="Find a name or skill">
+        <select aria-label="Filter residents">
+          <option value="all">Everyone</option><option value="help">Needs help</option>
+          <option value="work">Village work</option><option value="town">Town trips</option><option value="camp">No assigned home</option>
+        </select>
+        <output aria-live="polite"></output>
+      </section>
       <div class="residents-layout"><div id="roster"></div><div id="resident-detail"></div></div>
     </dialog>
     <section id="rain" class="paper" hidden>
@@ -222,13 +231,19 @@
       <button id="back-to-list" hidden></button>
       <small id="selected-state"></small>
       <h2 id="selected-name"></h2>
+      <div id="building-tabs" role="group" aria-label="Building sections" hidden></div>
+      <button id="site-action" hidden></button>
+      <div id="maintenance-info" hidden></div>
+      <button id="schedule-service" hidden>Schedule service</button>
       <div id="local-shelves" hidden>
         <strong></strong>
         <meter min="0" aria-label="Occupied supply spaces"></meter>
         <p></p>
         <button></button>
       </div>
+      <div id="intake-control" hidden></div>
       <div id="road-edit" hidden>
+        <div id="path-surface">
         <label>Resurface <select id="road-scope">
           <option value="tile">This tile</option>
           <option value="row">Matching east–west run</option>
@@ -236,6 +251,11 @@
         </select></label>
         <div class="road-finishes" id="road-edit-options" role="group" aria-label="Change road surface"></div>
         <p class="hint">Free cosmetic change. Runs stop at gaps or a different surface.</p>
+        </div>
+        <button id="path-priority">Prioritize route</button>
+        <button id="path-cancel">Cancel unstarted sections</button>
+        <button id="path-erase">Erase with brush</button>
+        <button id="path-lift">Lift this section</button>
       </div>
       <div id="construction-summary" hidden>
         <strong id="construction-detail"></strong>
@@ -289,8 +309,9 @@
       <div id="production-controls">
         <label for="production">Resident work</label
         ><select id="production"></select
-        ><button id="queue-production">Start batch</button
+        ><p id="site-action-detail" class="hint" hidden></p><button id="queue-production">Start batch</button
         >
+        <div id="stock-target" class="stock-target" hidden></div>
         <button id="follow-canoe" hidden>Follow canoe</button>
         <p id="production-activity" hidden></p><progress id="production-progress" aria-label="Production work completed" max="1" value="0" hidden></progress>
       </div>
@@ -333,8 +354,14 @@
       </section>
       <button id="rotate-placement" hidden>Rotate · 0°</button>
       <div id="road-planning" hidden>
-        <strong>Road surface</strong>
+        <strong>Path brush</strong>
         <div class="road-finishes" id="road-options" role="group" aria-label="New road surface"></div>
+        <button id="erase-road" aria-pressed="false" title="Drag to cancel plans or mark paving for residents to lift">
+          <svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="M3 14 14 3q1-1 2 0l7 7q1 1 0 2l-9 9H9l-6-5q-1-1 0-2Z M8 9l10 10M14 21h10"/>
+          </svg>
+          Erase
+        </button>
       </div>
       <button id="undo-road" hidden disabled>Undo last road stroke</button>
       <button id="cancel" hidden>Cancel placement</button>

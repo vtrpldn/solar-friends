@@ -1,3 +1,4 @@
+import {pathRoutes,pathId} from './path-work.js';
 import {LEISURE_KINDS as leisure} from '../library/community-defs.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import { PROJECTS, PROCESSES, footprint, requiredLoads, materialCount } from './simulation.js';
@@ -63,13 +64,15 @@ export function siteJobs(s,ops=(s.operations||[]).filter(o=>!o.done)){
     if(job.done||job.target==null)continue;
     add(job.target,job.care?'Animal care':'Upkeep',job,s.people.filter(r=>r.id===job.person&&['collect','service'].includes(r.action)));
   }
+  const paths = pathRoutes(s.projects,PROJECTS.road.work);
   for(const site of s.projects){
+    if(site.key==='road'&&!site.removal&&paths.get(pathId(site)).head!==site)continue;
     const def=PROJECTS[site.key];
     if(site.removal){
       add(site.id,site.removal.mode==='move'?'Moving':'Dismantling',site.removal,s.people.filter(r=>r.removalJob===site.id),site.removal.work>=site.removal.required);
     }else if(def&&site.work<def.work&&!def.natural){
       const status=constructionStatus(s,site,def,requiredLoads(site));
-      add(site.id,'Construction',{status},s.people.filter(r=>r.job===site.id));
+      add(site.id,site.key==='road'?'Laying path':'Construction',{status},s.people.filter(r=>r.job===site.id));
     }
   }
   return sites;
@@ -127,7 +130,9 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
       lines.push({points:[a,b],tone:!l.enabled?'muted':l.work<l.required?'warn':'good'});
     }
   }
+  const paths = id==='construction' && pathRoutes(projects,PROJECTS.road.work);
   for(const p of projects) {
+    if(paths && p.key==='road' && paths.get(pathId(p))?.head!==p)continue;
     const d=PROJECTS[p.key];if(!d)continue;
     const kind=d.kind||p.key,done=p.work>=d.work;
     const recipes=recipesByKind.get(kind)||[];

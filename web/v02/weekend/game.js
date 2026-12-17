@@ -1,3 +1,5 @@
+import {createInspector} from './building-controls.js';
+import {pathRoutes,pathId} from './path-work.js';
 import {applyLocalFinishes} from "../library/local-finishes.js";
 import {voyageLabel} from './canoe.js';
 import {equipGenerator,equipPier} from './marine-models.js';
@@ -58,7 +60,8 @@ import {simulationSpeed, simulationFrame, catchUpFrame, createPace, resetPace, l
 import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
-import { availableHomes, homeResidents, assignHome } from './simulation.js';
+import {renderCommunity,suggestBed} from './community-overview.js';
+import { homeReachable, availableHomes, homeResidents, assignHome } from './simulation.js';
 import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
@@ -90,6 +93,7 @@ import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_R
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
 import {profileFor,friendshipLabel} from './resident-personality.js';
+import {siteMotion} from './site-actions.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
@@ -122,16 +126,17 @@ import { resourceIcon, illustrateResources } from "./resource-icons.js";
 import { createManagement } from "./management.js";
 import { illustrate } from "./ui-art.js";
 import { createUtilitiesPreview } from "./utilities-preview.js";
-import { infrastructureStep, PORCH_KW, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
+import { infrastructureStep, exteriorOnly, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
 import { createAccessRoad } from "./access-road.js";
 import { captureMotion, interpolateMotion } from "./presentation.js";
 import { installCameraNavigation } from "./camera-navigation.js";
-import { createJimny, createDeliveryTruck, createCargoBundle } from "../library/vehicles.js";
+import { createShuttle, createJimny, createDeliveryTruck, createCargoBundle } from "../library/vehicles.js";
 import { truckPose, bundleCount, bedSlot, pileSlot, unloadProgress, craneCycle, CRANE_REST, MAX_BUNDLES, TRUCK_DRIVE } from "./delivery-truck.js";
 import { cargoSize } from "./physical-trade.js";
 import {
   ARRIVAL_DURATION,
   vehiclePose,
+  shuttlePose,
   arrivalPose,
   arrivalLaneAt,
 } from "./arrival.js";
@@ -139,7 +144,8 @@ import { createRiver } from "./river.js";
 import { riverBankAt, riverAccess, riverCenter, riverWidth } from "./river-layout.js";
 import { installCampUI } from "./camp-ui.js";
 import { installDock, constructionMeters, searchBuildings } from './desktop-ui.js';
-import { campFacing, CAMP_LOADS } from "./camp.js";
+import {campLoads} from "./portable-camp.js";
+import { campFacing } from "./camp.js";
 import { performanceReadout } from "./performance.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -186,7 +192,7 @@ import {
   campLocation,
   campPlacementError,
   plan,
-  planRoadLine,
+  planRoadLine, planRoadStroke, pathErasePreview, erasePathStroke, cancelPath, removeProject,
   moveProject,
   prioritize,
   cancelProject, cancelProjectError,
@@ -603,6 +609,9 @@ const vehicles = [0, 1].map((index) => {
   scene.add(root);
   return { root, wheels };
 });
+const shuttle=s.foundingCount>5&&s.arrivalAnimating?paintVillageModel(createShuttle()):null;
+const transport=shuttle&&{root:shuttle,wheels:shuttle.children.filter(part=>part.userData.wheel)};
+if(shuttle)scene.add(shuttle);
 // The supplier truck, its crane, the lifts on its bed and the receiving pile.
 const truck = (() => {
   const model = paintVillageModel(createDeliveryTruck()),
@@ -727,14 +736,15 @@ scene.add(border);
 const diagnostics=createDiagnostics();
 addEventListener('error',event=>diagnostics.error('error',event.error??event.message));
 addEventListener('unhandledrejection',event=>diagnostics.error('unhandledrejection',event.reason));
-const actors = s.people.map((r,index) => {
+function makeActor(r,index){
   const root = mergeRigColours(paintVillageModel(createResident(r.id)));
   root.userData.residentId = r.id;
   // Offset the leading foot without changing the distance travelled per step.
   root.rig.stride=(.23+index*.43)%1;
   scene.add(root);
   return root;
-});
+}
+const actors=s.people.map(makeActor);
 const visitors = createVisitors(scene, { world, finish: paintVillageModel });
 const utilityLights = [], emitters = new Map();
 scene.add(lampGlints);
@@ -745,15 +755,15 @@ function updateUtilityLighting() {
   const night = atmosphere.lamps;
   for (const [id, {houseLighting,root}] of emitters) {
     const node=sys.nodes[id];
-    const powered=root.visible && (dreamPreview || (node?.enabled && node.power));
+    const powered=root.visible && (dreamPreview || (node?.enabled && node.power && node.lightKW>0));
     updateHouseLighting(houseLighting,powered ? night : 0,
-      !dreamPreview && node?.kind==='home' && node.demand===PORCH_KW);
+      !dreamPreview && !!node && exteriorOnly(node));
   }
   updateGroundLights(emitters,night);
   // Fade the point contribution near the ninth emitter so crossing the
   // boundary never pops an entire wall from dark to bright.
-  const lit=night ? selectBuildingLights(sys.nodes,emitters,walk.resident ? walk.camera.position : controls.target,world,9,dreamPreview) : [];
-  const boundary=lit[8] && emitters.get(lit[8].id).houseLighting.distance;
+  const lit=night ? selectBuildingLights(sys.nodes,emitters,walk.resident ? walk.camera.position : controls.target,9,dreamPreview) : [];
+  const boundary=lit[8]?.distance;
   for (let index = 0; index < 8; index++) {
     let light = utilityLights[index];
     if (!light) {
@@ -761,16 +771,15 @@ function updateUtilityLighting() {
       scene.add(light);
       utilityLights.push(light);
     }
-    const n = lit[index];
-    if (!n) {
+    const source = lit[index];
+    if (!source) {
       light.intensity = 0;
       continue;
     }
-    const {houseLighting:source}=emitters.get(n.id);
     light.position.copy(source.worldPosition);
-    light.distance=source.lamp || source.lanterns ? 8 : 5;
+    light.distance=source.range;
     const fade=boundary==null ? 1 : THREE.MathUtils.smoothstep(boundary-source.distance,0,4);
-    light.intensity=night*fade*(source.lanterns ? 13 : source.lamp ? 7.5 : source.fixture ? 5 : source.porch ? 2.8 : 1.4);
+    light.intensity=night*fade*source.intensity;
   }
 }
 const buildings = new Map();
@@ -940,7 +949,7 @@ function syncBuildings() {
         wheel: id === "hydro" && root.getObjectByName("waterwheel"),
         groundKey,
       };
-      if (fraction >= 1 && !def.natural)
+      if (fraction >= 1 && !def.natural && p.key!=="road")
         entry.houseLighting = prepareHouseLighting(root);
       buildings.set(p.id, entry);
     }
@@ -1223,11 +1232,32 @@ function persist() {
 }
 let lastRoad = null,
   shiftPlacement = false;
-let newRoadFinish = "earth";
+let newRoadFinish = "earth", erasingPath = false;
 const showRoadOptions = roadPicker($("road-options"), id => {
   newRoadFinish = id;
-  showRoadOptions(id);
+  setPathBrush(false);
 });
+function setPathBrush(erase) {
+  if (painting) return;
+  if (erase!==erasingPath) lastRoad=null;
+  erasingPath=erase;
+  $("erase-road").setAttribute("aria-pressed",String(erase));
+  showRoadOptions(erase ? null : newRoadFinish);
+  roadPreview.visible=false;
+  $("placement-quote").hidden=true;
+  placementInfo=null;
+  cell=null;
+}
+$("erase-road").onclick=()=>{
+  setPathBrush(!erasingPath);
+  message(erasingPath ? "Drag over paths to erase · Plans are cancelled and residents lift paving." : "Drag to paint · Shift-click to extend");
+};
+$("path-erase").onclick=()=>{
+  selected=null;
+  setPanel(null);
+  startPlacement("road");
+  $("erase-road").click();
+};
 const showRoadEdit = roadPicker($("road-edit-options"), id => {
   const tile = s.projects.find(p => p.id === selected && p.key === "road");
   if (!tile || tile.removal || placing || roadFinish(tile) === id) return;
@@ -1237,7 +1267,7 @@ const showRoadEdit = roadPicker($("road-edit-options"), id => {
   message(`${ROAD_FINISHES[id]} · ${count} road ${count === 1 ? "tile" : "tiles"} updated`);
   persist();
 });
-let roadWasPaused = null, roadHistory = [], roadsExpanded = false;
+let roadWasPaused = null, roadHistory = [], painting = null;
 let placementRotation = 0,
   wireframe = null;
 const entranceMarker = new THREE.Mesh(new THREE.RingGeometry(.5,.9,32), new THREE.MeshBasicMaterial({color: '#d83b23', side: THREE.DoubleSide, depthTest:false}));
@@ -1248,7 +1278,7 @@ scene.add(entranceMarker);
 const rotateButton = $("rotate-placement");
 function rotatePlacement(direction = 1) {
   if (farmingUI.placingField()) return farmingUI.rotate();
-  if (!placing || placing==='fishing-pier') return;
+  if (!placing || placing==='road' || placing==='fishing-pier') return;
   placementRotation = (placementRotation + direction + 4) % 4;
   rotateButton.textContent = `Rotate · ${placementRotation * 90}°`;
   updatePlacementPreview();
@@ -1257,6 +1287,7 @@ rotateButton.onclick = () => rotatePlacement();
 function cancel() {
   $("placement-quote").hidden=true;
   placementInfo=null;
+  painting = null;
   const wasRoad = placing === 'road';
   placing = null;
   moving = null;
@@ -1273,7 +1304,7 @@ function cancel() {
   grid.visible = false;
   if(intakeGuide)intakeGuide.visible=false;
   if(tidalGuide)tidalGuide.visible=false;
-  message(wasRoad ? 'Road planning finished. Planned tiles kept.' : '');
+  message(wasRoad ? 'Path planning finished. Routes kept.' : '');
   renderUI();
 }
 function placementModel(key,id,tidal=false) {
@@ -1284,6 +1315,7 @@ function placementModel(key,id,tidal=false) {
       o.material?.dispose();
     });
   }
+  if(key==="road"){wireframe=null;return;}
   wireframe = new THREE.Group();
   wireframe.userData.tidal=tidal;
   const model = compactModel(tidal?createTidalStation():createAsset(PROJECTS[key].asset));
@@ -1336,7 +1368,7 @@ function startPlacement(key, id = null) {
   $("cancel").hidden = false;
   $("cancel").textContent = key === 'road' ? 'Finish planning' : 'Cancel placement';
   $("road-planning").hidden = key !== 'road' || !!id;
-  if (!$("road-planning").hidden) showRoadOptions(newRoadFinish);
+  if (!$("road-planning").hidden) setPathBrush(false);
   $("undo-road").hidden = key !== 'road' || !!id;
   $("undo-road").disabled = true;
   grid.visible = true;
@@ -1347,7 +1379,7 @@ function startPlacement(key, id = null) {
       : key === "bridge"
       ? `Span the river with both ends on dry land. ${keyLabel('rotate')} rotates. ${keyLabel('back')} cancels.`
       : key === "road"
-        ? `Road planning paused · Shift-click or ${keyLabel('activate-repeat')} extends · Undo removes the last stroke · ${keyLabel('back')} keeps the plan.`
+        ? `Drag to paint a path · Shift-click or ${keyLabel('activate-repeat')} extends · Undo removes the last stroke · ${keyLabel('back')} keeps the plan.`
         : `Choose a building site. ${keyLabel('rotate')} rotates. Shift-click or ${keyLabel('activate-repeat')} repeats. Ground levels automatically. ${keyLabel('back')} cancels.`,
   );
   renderUI();
@@ -1417,10 +1449,13 @@ function aimAtReticle() {
 }
 let down = null,
   cell = null;
-const roadPreview = new THREE.Line(
-  new THREE.BufferGeometry(),
-  new THREE.LineBasicMaterial({ color: "#e8d796", depthTest: false }),
+const roadPreview = new THREE.InstancedMesh(
+  new THREE.PlaneGeometry(1.94,1.94).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:"#ffe8a4",transparent:true,opacity:.49,depthWrite:false,depthTest:false}),
+  128,
 );
+roadPreview.frustumCulled=false;
+roadPreview.renderOrder=10;
 roadPreview.visible = false;
 scene.add(roadPreview);
 function hit(e) {
@@ -1449,6 +1484,59 @@ campUI = installCampUI({state:()=>s,scene,campGroup,actors,world,hit,camera,mess
   finish: finishStatic,
   placing:()=>!!placing||!!openPanel||farmingUI.placingField(),
   refresh:()=>{refreshUI();},
+});
+// Claim primary drags before OrbitControls. A reversal retraces the
+// unfinished stroke, and sparse pointer samples still leave no gaps.
+function tracePath(e) {
+  const point=hit(e);
+  if(!point)return;
+  const end=placementCell(point);
+  const cells=painting.cells;
+  const segment=roadLine(cells.at(-1),end);
+  if(!segment){painting.tooLong=true;return;}
+  for(const c of segment.slice(1)){
+    const index=cells.findIndex(a=>a.x===c.x && a.z===c.z);
+    if(index>=0)cells.length=index+1;
+    else if(cells.length<128)cells.push(c);
+    else {painting.tooLong=true;return;}
+  }
+  painting.tooLong=false;
+}
+$("world").addEventListener("pointerdown", e=>{
+  if(placing!=="road" || e.button!==0 || painting)return;
+  e.stopImmediatePropagation();
+  down=null;
+  const point=hit(e);
+  if(!point)return;
+  const anchor=e.shiftKey && lastRoad;
+  painting={pointer:e.pointerId,cells:[anchor || placementCell(point)],extend:!!anchor};
+  e.currentTarget.setPointerCapture(e.pointerId);
+  tracePath(e);
+  cell=null;
+  previewMapAction(e);
+},true);
+$("world").addEventListener("pointermove",e=>{
+  if(painting?.pointer===e.pointerId)tracePath(e);
+},true);
+$("world").addEventListener("pointerup",e=>{
+  if(painting?.pointer!==e.pointerId)return;
+  e.stopImmediatePropagation();
+  tracePath(e);
+  if(painting.tooLong)message("Path too long. Paint up to 128 cells per stroke.");
+  else activateMap(e);
+  painting=null;
+  roadPreview.visible=false;
+  $("placement-quote").hidden=true;
+  placementInfo=null;
+  cell=null;
+},true);
+for(const event of ["pointercancel","lostpointercapture"])$("world").addEventListener(event,e=>{
+  if(painting?.pointer!==e.pointerId)return;
+  painting=null;
+  roadPreview.visible=false;
+  $("placement-quote").hidden=true;
+  placementInfo=null;
+  cell=null;
 });
 $("world").addEventListener("pointerdown", (e) => {
   down = { x: e.clientX, y: e.clientY };
@@ -1487,7 +1575,7 @@ function previewMapAction(e) {
     return;
   }
   const nextCell=placementCell(p);
-  if(cell?.x===nextCell.x&&cell?.z===nextCell.z&&shiftPlacement===e.shiftKey&&(ghost.visible||wireframe?.visible))return;
+  if(cell?.x===nextCell.x&&cell?.z===nextCell.z&&shiftPlacement===e.shiftKey&&(ghost.visible||wireframe?.visible||roadPreview.visible))return;
   shiftPlacement = e.shiftKey;
   cell = nextCell;
   if(!placementPreviewPending){placementPreviewPending=true;requestAnimationFrame(()=>{placementPreviewPending=false;updatePlacementPreview();});}
@@ -1522,6 +1610,14 @@ function positionQuote() {
   card.style.left=Math.max(12,Math.min(left,innerWidth-card.offsetWidth-12))+"px";
   card.style.top=Math.max(115,Math.min(y-card.offsetHeight/2,innerHeight-card.offsetHeight-160))+"px";
 }
+function showPathPreview(cells,color){
+  roadPreview.count=cells.length;
+  const matrix=new THREE.Matrix4();
+  cells.forEach((c,i)=>roadPreview.setMatrixAt(i,matrix.makeTranslation(world(c.x,c.z))));
+  roadPreview.instanceMatrix.needsUpdate=true;
+  roadPreview.material.color.set(color);
+  roadPreview.visible=true;
+}
 function updatePlacementPreview() {
   if (!cell) return;
   const pitching = false;
@@ -1541,7 +1637,7 @@ function updatePlacementPreview() {
     if (pad) ghost.position.y = pad.height;
   }
   ghost.position.y += coastAt(cell.x,cell.z,BEACH,s.landSeed) ? .12 : .04;
-  ghost.visible = true;
+  ghost.visible = placing!=="road";
   const placementDetails = {};
   previewAccess(placing,cell.x,cell.z,placementRotation);
   const error = pitching
@@ -1561,23 +1657,31 @@ function updatePlacementPreview() {
     else if(!error && placing==='hydro')hint=riverPowerPreview(s,cell,moving);
     if(!error && placing==='water-pump' && seaIntake(cell.x,cell.z,s.landSeed))
       hint='Sea intake · Fit the seawater filter after construction. '+hint;
-    if (placing === "road" && shiftPlacement && lastRoad) {
-      const line = roadLine(lastRoad, cell);
-      if (!line) siteIssue = hint = "Choose a shorter road route (up to 128 cells).";
-      else {
-        roadPreview.geometry.dispose();
-        roadPreview.geometry = new THREE.BufferGeometry().setFromPoints(
-          line.map((c) => world(c.x, c.z).add(new THREE.Vector3(0, 0.08, 0))),
-        );
-        roadPreview.visible = true;
-        const count = line.filter((c) => !s.projects.some((p) => p.key === "road" && p.x === c.x && p.z === c.z)).length;
-        quoteCount=count;
-        quoteName = count+' road section'+(count===1?'':'s');
-        if (!count) siteIssue="These road tiles are already planned.";
-        hint = siteIssue || quoteName+" · Shift-click to plan";
+    if (placing === "road") {
+      entranceMarker.visible=false;
+      const line = painting ? (painting.tooLong ? null : painting.cells)
+        : shiftPlacement && lastRoad ? roadLine(lastRoad, cell) : [cell];
+      if (!line) siteIssue = hint = "Choose a shorter path (up to 128 cells).";
+      else if(erasingPath){
+        const {targets,label,issue}=pathErasePreview(s,line);
+        showPathPreview(targets.length ? targets : [cell],targets.length ? "#ff5036" : "#c1c0af");
+        hint=issue || (label ? label+(painting?" · Release to erase · Trace back to shorten":" · Drag to erase") : "Drag over a visible village path.");
+      } else {
+        const existing=new Set(s.projects.filter(p=>p.key==="road").map(p=>p.x+","+p.z));
+        const fresh=line.filter(c=>!existing.has(c.x+","+c.z));
+        siteIssue=fresh.length ? "" : "This path is already here.";
+        for(const c of fresh){
+          siteIssue=placementError(s,"road",c.x,c.z);
+          if(siteIssue)break;
+        }
+        showPathPreview(line,siteIssue?"#ff7557":"#ffe8a4");
+        quoteCount=fresh.length;
+        quoteName=quoteCount*2+" m of path";
+        hint=siteIssue || quoteName+(painting?" · Release to plan · Trace back to shorten":" · Drag to paint · Shift-click to extend");
       }
     }
-    if (!moving && !PROJECTS[placing].fixedSite) {
+    if (placing==="road" && erasingPath) $("placement-quote").hidden=true;
+    else if (!moving && !PROJECTS[placing].fixedSite) {
       placementInfo={name:quoteName,key:placing,issue:siteIssue,count:quoteCount};
       refreshQuote();
     }
@@ -1644,9 +1748,13 @@ function activateMap(e) {
     return;
   }
   if (placing) {
-    const roadBefore = placing === 'road' && !moving ? {before: structuredClone(s), lastRoad} : null;
-    const error = moving
+    const roadBefore = placing === 'road' && !moving ? {before: structuredClone(s), lastRoad, erasingPath} : null;
+    const erase=roadBefore && erasingPath;
+    const error = erase
+      ? erasePathStroke(s,painting?.cells ?? (e.shiftKey && lastRoad ? roadLine(lastRoad,{x,z}) : [{x,z}]))
+      : moving
       ? moveProject(s, moving, x, z, placementRotation)
+      : painting ? planRoadStroke(s,painting.cells,painting.extend)
       : placing === "road" && e.shiftKey && lastRoad
         ? planRoadLine(s, lastRoad, { x, z })
         : plan(s, placing, x, z, placementRotation);
@@ -1655,7 +1763,7 @@ function activateMap(e) {
       return;
     }
     if (roadBefore) {
-      finishStroke(s.projects,roadBefore.before.nextId,newRoadFinish);
+      if(!erase)finishStroke(s.projects,roadBefore.before.nextId,newRoadFinish);
       lastRoad = { x, z };
     }
     const repeat =
@@ -1674,13 +1782,20 @@ function activateMap(e) {
     // Pick the nearest visible character or building; hidden props and residents
     // inside homes must not intercept clicks on the village behind them.
     const roots=[...actors,...[...buildings.values()].map(b=>b.root)];
+    if(s.gear)roots.push(campGroup);
     const modelHit=ray.intersectObjects(roots,true).find(hit=>{
       if(!hit.object.isMesh)return false;
       for(let object=hit.object;object;object=object.parent)if(!object.visible)return false;
       return true;
     });
     let picked=modelHit?.object;
-    while(picked && picked.userData.residentId===undefined && !picked.userData.projectId)picked=picked.parent;
+    while(picked && picked.parent!==campGroup && picked.userData.residentId===undefined && !picked.userData.projectId)picked=picked.parent;
+    if(picked?.parent===campGroup&&Number.isInteger(picked.userData.load)){
+      selected=null;
+      setPanel(null);
+      campUI.inspectGear(picked.userData.load);
+      return;
+    }
     if(picked?.userData.residentId!==undefined){
       expandedResident=picked.userData.residentId;
       residentTab='Overview';
@@ -1809,7 +1924,7 @@ $("undo-road").onclick = () => {
     return;
   }
   roadHistory.pop();
-  lastRoad = entry.lastRoad;
+  lastRoad = entry.erasingPath===erasingPath ? entry.lastRoad : null;
   syncBuildings();
   refreshUI();
   persist();
@@ -2341,20 +2456,24 @@ function renderUtilityNetwork(sys) {
     $("utility-links").textContent =
       "Compatible buildings connect automatically when construction finishes.";
 }
+function batchOptions(state,p){
+  return Object.entries(PROCESSES)
+    .filter(([id,d])=>d.kind===PROJECTS[p.key].kind && !d.muck && !d.bedAction &&
+      (id!=='desalination'||seaIntake(p.x,p.z,state.landSeed)) &&
+      !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
+    .map(([id,d])=>[id,d.name]);
+}
 function renderUtilityUI() {
   const sys = syncInfrastructure(s, PROJECTS);
   if (management?.isOpen && ["power","water"].includes(management.view)) renderUtilityNetwork(sys);
   const p = s.projects.find((p) => p.id === selected),
     node = p && sys.nodes[p.id];
-  refillSelect(
-    "production",
-    p
-      ? Object.entries(PROCESSES)
-          .filter(([id, d]) => d.kind === PROJECTS[p.key].kind && !d.muck &&
-            (id!=='desalination'||seaIntake(p.x,p.z,s.landSeed)) && !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
-          .map(([id, d]) => [id, d.name])
-      : [],
-  );
+  refillSelect("production",p ? batchOptions(s,p) : []);
+  if(!p)delete $("production").dataset.site;
+  else if($("production").dataset.site!==String(p.id)){
+    $("production").dataset.site=p.id;
+    if(p.replenish)$("production").value=p.replenish.recipe;
+  }
   const op = p && (s.operations || []).find((o) => o.site === p.id && !o.done && !o.water);
   const fishingNow=p?.key==='fishing-pier' && !!op;
   const crew=fishingNow && s.people.find(r=>r.canoe?.site===p.id);
@@ -2385,8 +2504,11 @@ function renderUtilityUI() {
   $("toggle-building").disabled = !canSwitchBuilding(sys,node);
   $("toggle-building").textContent = node?.enabled ? "Switch power off" : "Switch power on";
   const showPower=node && hasPowerService(sys,node) && !(node.kind==='water-pump' && !node.demand);
+  const lightingStatus=showPower && node.enabled && node.power && atmosphere.lamps && node.lightKW!=null
+    ? !node.lightKW ? ' · Lights off' : exteriorOnly(node) ? ' · Outdoor lights only' : ' · Lights on'
+    : '';
   $("building-service").textContent = node
-    ? `${showPower ? node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs` : ""}${node.battery ? ` · Battery ${node.charge.toFixed(1)}/${node.battery} kWh` : ""}${showPower ? ". " : ""}${LIQUIDS.map(k => [k, liquidSlot(k)]).map(
+    ? `${showPower ? node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs` : ""}${lightingStatus}${node.battery ? ` · Battery ${node.charge.toFixed(1)}/${node.battery} kWh` : ""}${showPower ? ". " : ""}${LIQUIDS.map(k => [k, liquidSlot(k)]).map(
         ([k, i]) =>
           node.capacity[i]
             ? `${{ fresh: "Clean water", greywater: "Greywater", sewage: "Sewage" }[k]}: ${node.water[i].toFixed(1)}/${node.capacity[i]} L`
@@ -2525,7 +2647,10 @@ function setPanel(panel) {
   if(panel && panel!=='people')trayWasPaused=holdPause();
   if(panel==='people') {
     expandedResident??=s.people[0].id;
-    if(!$("people").open){residentsWasPaused=holdPause();$("people").showModal();}
+    if(!$("people").open){
+      $("community-view").querySelector('input').value='';
+      $("community-view").querySelector('select').value='all';
+      residentsWasPaused=holdPause();$("people").showModal();}
   } else if($("people").open) $("people").close();
   openPanel = panel;
   terrainBrush.visible = false;
@@ -2630,7 +2755,7 @@ function renderArrivalMessages() {
   if (active && arrivalMessageShown) message("");
   arrivalMessageShown = !active;
   if(s.arrivalAnimating) message("Our friends are arriving…");
-  else if(s.stage === "arrival") message("Move over the land to try a camp site. R turns it; click to pitch the tents.");
+  else if(s.stage === "arrival") message(s.gear?"Choose Camp gear to place items or use Auto-layout. R turns the preview.":"Move over the land to try a camp site. R turns it; click to pitch the tents.");
 }
 
 // Auto-buy and sandbox toggles, dock buttons and which side panel is open.
@@ -2647,7 +2772,7 @@ function renderCampProgress() {
   panel.hidden = !s.unpack || campDismissed || !!(selected || openPanel || placing) || !uiActive();
   if (panel.hidden) return;
   const crew = s.people.filter(r=>r.action==="unpack").length;
-  $("camp-loads").textContent=`${s.unpack.delivered.length}/${CAMP_LOADS.length} loads delivered · ${crew ? crew+" unpacking" : "More to unload"}`;
+  $("camp-loads").textContent=`${s.unpack.delivered.length}/${campLoads(s).length} loads delivered · ${crew ? crew+" unpacking" : "More to unload"}`;
 }
 function renderVillageControls() {
   const active = uiActive();
@@ -2758,25 +2883,15 @@ function renderProjectLists() {
   $("tasks").replaceChildren();
   $("completed-tasks").replaceChildren();
   const builtCount = s.projects.filter(
-    (p) => !p.natural && p.work >= PROJECTS[p.key].work,
+    (p) => !p.natural && p.key!=="road" && p.work >= PROJECTS[p.key].work,
   ).length;
   $("completed-panel").hidden = builtCount === 0;
   $("completed-title").textContent = `Around the village · ${builtCount} built`;
-  const roads = s.projects.filter(p => p.key === "road");
-  let roadGroup;
-  if (roads.length) {
-    roadGroup = document.createElement("details");
-    roadGroup.className = "road-project-group";
-    roadGroup.open = roadsExpanded;
-    roadGroup.ontoggle = () => { if (roadGroup.isConnected) roadsExpanded = roadGroup.open; };
-    const ready = roads.filter(p => p.work >= PROJECTS.road.work).length;
-    const summary = document.createElement("summary");
-    summary.textContent = `Roads · ${roads.length} tiles · ${ready} ready`;
-    roadGroup.append(summary);
-    $(ready === roads.length ? "completed-tasks" : "tasks").append(roadGroup);
-  }
+  const paths = pathRoutes(s.projects,PROJECTS.road.work);
   for (const p of s.projects) {
     if(p.natural)continue;
+    const path=p.key==="road" && paths.get(pathId(p));
+    if(p.key==="road" && path?.head!==p)continue;
     const d = PROJECTS[p.key],
       div = document.createElement("div");
     div.className = "task";
@@ -2786,6 +2901,10 @@ function renderProjectLists() {
     const construction = constructionProgress(s, p, d, requiredLoads(p));
     b.innerHTML = `<img alt=""/><span>${projectLabel(p, PROJECTS,s)}</span><em>${done ? "✓" : construction.phase}</em>`;
     illustrate(b.querySelector("img"), d.asset);
+    if(path){
+      b.querySelector("span").textContent="Village path";
+      b.querySelector("em").textContent=path.laid*2+" / "+path.count*2+" m";
+    }
     b.dataset.project=p.id;
     b.onclick = () => {
       inspectionOrigin={view:"projects-panel", site:p.id,scroll:$("projects-panel").scrollTop};
@@ -2795,14 +2914,23 @@ function renderProjectLists() {
       $("selection").focus({preventScroll:true});
     };
     div.append(b);
-    if (!done) {
+    if(path){
+      const progress=document.createElement("progress");
+      progress.max=path.count;
+      progress.value=path.laid+p.work/d.work;
+      progress.setAttribute("aria-label","Path laid");
+      const status=document.createElement("small");
+      status.className="task-work-status";
+      status.textContent=construction.phase+" · "+construction.workers;
+      div.append(progress,status);
+    }else if (!done) {
       div.append(constructionMeters(p, d, requiredLoads(p)));
       const workStatus = document.createElement("small");
       workStatus.className = "task-work-status";
       workStatus.textContent = `${construction.detail} · ${construction.workers}`;
       div.append(workStatus);
     }
-    (p.key === "road" ? roadGroup : $(done ? "completed-tasks" : "tasks")).append(div);
+    $(done ? "completed-tasks" : "tasks").append(div);
   }
 }
 
@@ -2869,6 +2997,7 @@ function renderResidents() {
     const jobProject = residentProject(s, r);
     if (jobProject) status.textContent += ` · ${projectLabel(jobProject, PROJECTS,s)}`;
     if(r.needBlocked && !r.needTask) status.textContent += ` · ${r.needBlocked}`;
+    if(r.welcome)status.textContent=r.id===r.welcome.guest?'Settling in':'Showing a neighbour home';
     status.className = "resident-status";
     const needs=document.createElement('div');
     needs.className='resident-needs';
@@ -2976,6 +3105,12 @@ function renderResidents() {
           work.append(schedule);
           detail.append(work);
         }
+        if(s.gear?.some(g=>g.packed)){
+          const stored=document.createElement('button');
+          stored.textContent='Reuse stored camp equipment';
+          stored.onclick=()=>{setPanel(null);campUI.inspectGear(s.gear.findIndex(g=>g.packed));};
+          detail.append(stored);
+        }
         paragraph('Home','h3');
         const homePicker=document.createElement('select');
         homePicker.setAttribute('aria-label',`Assign home for ${r.name}`);
@@ -2983,12 +3118,15 @@ function renderResidents() {
         for(const home of availableHomes(s)) {
           const option=document.createElement('option'), occupants=homeResidents(s,home.id), beds=PROJECTS[home.key].beds||2;
           option.value=String(home.id);option.textContent=`${PROJECTS[home.key].name} · (${home.x}, ${home.z}) · ${occupants.length}/${beds} beds`;
-          option.disabled=home.id!==r.home && (occupants.length>=beds || s.infrastructure.nodes[home.id]?.enabled===false);
+          const accessible=homeReachable(s,home,r);
+          if(!accessible)option.textContent+=' · No walking route';
+          option.disabled=home.id!==r.home && (occupants.length>=beds || !accessible);
           homePicker.append(option);
         }
         homePicker.value=r.home==null?'':String(r.home);homePicker.disabled=s.stage!=='playing';
         homePicker.onchange=()=>{const error=assignHome(s,r.id,homePicker.value===''?null:Number(homePicker.value));message(error||'Home assignment updated. Applies at the next rest.');uiSignature='';persist();renderUI();};
         detail.append(homePicker);
+        suggestBed(s,r,detail,homePicker);
         const housemates=homeResidents(s,r.home).filter(other=>other!==r);
         if(r.home!=null)paragraph(housemates.length?`Lives with ${housemates.map(other=>other.name).join(', ')}.`:'Lives here alone.');
         else if(!availableHomes(s).length)paragraph('Complete a house to assign a permanent home.');
@@ -3039,6 +3177,7 @@ function renderResidents() {
     }
     $("roster").append(div);
   }
+  renderCommunity(s,$("community-view"));
 }
 
 // Town trips, purchases, sales and journeys under way.
@@ -3109,6 +3248,12 @@ function renderBuildCatalog() {
       s.mode !== "sandbox" &&
       !PROJECTS[key].repeatable &&
       s.projects.some((p) => p.key === key);
+    if(key==='road'){
+      b.querySelector('.build-cost').textContent='Drag to paint · 2 m per cell';
+      b.title='Drag a path. Residents lay it in order using '+recipeText(key,s)+' per cell.';
+      b.setAttribute('aria-label',PROJECTS.road.name+'. '+b.title);
+      continue;
+    }
     if (key==='field') {
       b.querySelector('.build-cost').textContent='Draw size · Choose crops';
       b.title='Mark two corners and choose the crops. Residents prepare the ground and tend the field.';
@@ -3144,12 +3289,45 @@ function renderScreens() {
 }
 
 // The selected building panel.
+function renderPath(p){
+  const path=pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p));
+  $("selected-name").textContent="Village path";
+  $("selected-state").textContent=p.removal ? "Lifting surface · "+p.removal.status
+    : path.head ? path.laid*2+" / "+path.count*2+" m laid · "+constructionProgress(s,path.head,PROJECTS.road,requiredLoads(path.head)).phase
+    : path.count*2+" m · Open for walking";
+  if ($("road-edit").dataset.tile !== String(p.id)) $("road-scope").value = "tile";
+  $("road-edit").dataset.tile = p.id;
+  showRoadEdit(roadFinish(p));
+  $("path-surface").hidden=!!p.removal;
+  $("path-priority").hidden=!!p.removal || !path?.head || !!path.head.prioritized;
+  $("path-cancel").hidden=!!p.removal || !path?.head || path.count-path.laid===1 && path.head.work>0;
+  $("path-erase").hidden=!!p.removal;
+  $("path-lift").hidden=p.removal ? p.removal.work>0 : p.work<PROJECTS.road.work;
+  $("path-lift").textContent=p.removal?"Keep this section":"Lift this section";
+  $("path-priority").onclick=()=>{prioritize(s,p.id);message(s.log[0]);persist();refreshUI();};
+  $("path-cancel").onclick=()=>{
+    const error=cancelPath(s,p);
+    if(error)return message(error);
+    selected=null;
+    message(s.log[0]);syncBuildings();persist();refreshUI();
+  };
+  $("path-lift").onclick=()=>{
+    const error=p.removal?undoRemoval(s,p.id):removeProject(s,p.id,"salvage");
+    message(error || (p.removal?"Residents will lift this section.":"Section kept."));
+    persist();refreshUI();
+  };
+}
+const inspectBuilding=createInspector();
 function renderSelection() {
   const p = s.projects.find((p) => p.id === selected);
   $("selection").hidden = !p || s.stage === "evening";
+  if(!p || p.key==='road')inspectBuilding(s,p);
   if (p) {
     $("back-to-list").hidden = inspectionOrigin?.site!==p.id;
     $("back-to-list").textContent = inspectionOrigin?.view==="directory" ? "← Buildings" : "← Projects";
+    $("selection").classList.toggle("path-mode",p.key==="road");
+    $("road-edit").hidden=p.key!=="road" || !!placing;
+    if(p.key==="road")return renderPath(p);
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
     const changed=text=>{message(text);persist();refreshUI();};
     renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
@@ -3157,15 +3335,9 @@ function renderSelection() {
     renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,(screen,options)=>management.open(screen,options));
     renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,changed);
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
-    $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
-    if (!$("road-edit").hidden) {
-      if ($("road-edit").dataset.tile !== String(p.id)) $("road-scope").value = "tile";
-      $("road-edit").dataset.tile = p.id;
-      showRoadEdit(roadFinish(p));
-    }
     $("move").hidden=!!PROJECTS[p.key].natural||!!PROJECTS[p.key].fixedSite;
     $("remove-building").hidden = !!PROJECTS[p.key].natural || !!p.removal || p.work===0;
-    $("undo-removal").hidden = !p.removal || p.removal.mode==="move" || p.removal.work>0;
+    $("undo-removal").hidden = !p.removal || p.removal.mode==="move" || (p.removal.work>0&&!p.removal.blocked);
     $("move").disabled=!!p.removal;
     $("copy-building").hidden = PROJECTS[p.key].natural || PROJECTS[p.key].fixedSite ||
       s.mode !== "sandbox" && !PROJECTS[p.key].repeatable;
@@ -3173,6 +3345,9 @@ function renderSelection() {
     const construction = constructionProgress(s, p, PROJECTS[p.key], requiredLoads(p));
     $("selected-state").textContent = p.removal ? `${p.removal.status} · ${Math.floor(p.removal.work/p.removal.required*100)}%` : p.work < PROJECTS[p.key].work ? construction.phase : operationalStatus(p, s.infrastructure?.nodes[p.id], productionActivity(s,p,PROCESSES));
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
+    if(p.key==='wetland')$('selected-benefit').textContent='Reed beds reclaim greywater for nearby crops. This water is reserved for irrigation.';
+    if(PROJECTS[p.key].kind==='apiary')$('selected-benefit').textContent='Nearby blossoms support honey production. Bees help orchards and pumpkins within 12 cells.'+(p.forage==null?'':' Local forage '+Math.round(100*p.forage)+'%.');
+    if(PROJECTS[p.key].kind==='kitchen'&&p.condition<40)$('selected-benefit').textContent+=' Worn equipment slows cooking. Service restores full speed.';
     if(isTidalGenerator(s,p))$('selected-benefit').textContent='Tidal current · '+tidalPower(s.time).toFixed(2)+' kW available now. Peaks at 1.2 kW between tides. The built-in battery covers slack water.';
     if(p.key==='fishing-pier')$('selected-benefit').textContent='Residents take this canoe offshore and bring the catch home. Line fishing yields 2 kg anytime. Nets yield 5 kg around high tide.';
     if(PROJECTS[p.key].kind==='wild-tree'&&!p.felled){
@@ -3209,6 +3384,7 @@ function renderSelection() {
     $("cancel-project").title = cancelError || 'Remove this unstarted plan and return reserved supplies.';
     $("cancel-project-note").textContent = p.work === 0 && !PROJECTS[p.key].natural ? cancelError : '';
     $("cancel-project-note").hidden = !$("cancel-project-note").textContent;
+    inspectBuilding(s,p,changed);
   }
 }
 for (const group of RESOURCE_GROUPS) {
@@ -3225,7 +3401,8 @@ for (const group of RESOURCE_GROUPS) {
   if (options.children.length) $("purchase").append(options);
 }
 const villageScreens=createVillageScreens({
-  panel:$("village-screen"),illustrate,
+  panel:$("village-screen"),illustrate,batchOptions,
+  changed:text=>{persist();refreshUI();message(text);},
   open:(screen,options)=>management.open(screen,options),
   inspect:id=>{
     const dialog=$("management");
@@ -3660,6 +3837,10 @@ function animateBuildings(dt,visual) {
 
 // Cars at the camp or on the road, and the supplier truck.
 function placeVehicles(dt, visual, arrivalTime) {
+  if(transport){
+    if(s.arrivalAnimating)placeVehicle(transport,shuttlePose(arrivalTime),2,1.07,.45);
+    else shuttle.visible=false;
+  }
   for (const [index, vehicle] of vehicles.entries()) {
       const current=activeTrips(s).find(t=>t.vehicle===index);
       const trip=current&&{...current,left:current.left+(s.time-visual.time)};
@@ -3693,6 +3874,7 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
 
 // Residents: position, pose, carried items and labels, from the interpolated state.
 function animateResidents(seconds, visual, arrivalTime) {
+  while(actors.length<s.people.length)actors.push(makeActor(s.people[actors.length],actors.length));
   const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
     const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
@@ -3711,6 +3893,8 @@ function animateResidents(seconds, visual, arrivalTime) {
       continue;
     }
     const visit=r.needTask;
+    g.rig.plate=!!visit?.plated;
+    g.rig.dining=visit?.plated&&!r.walk.length&&visit.elapsed>0?(visit.lunch.seat?'sit':'ground-relax'):null;
     const visitTime=Math.max(0,(visit?.elapsed||0)-lag);
     g.visible = r.outsideWork?.phase!=='away' &&
       (r.action !== "town" ||
@@ -3727,7 +3911,7 @@ function animateResidents(seconds, visual, arrivalTime) {
       const travel=isHome ? (/veranda|courtyard/.test(home.key)?1.15:.75) : 1.35;
       g.visible=inward<(isHome ? .82 : .64);
       if(!g.visible)continue;
-      const facing=home ? (home.rotation||0)*Math.PI/2 : campFacing(campLocation(s));
+      const facing=home ? (home.rotation||0)*Math.PI/2 : campFacing(door.rotation==null?campLocation(s):door);
       g.position.copy(world(door.x-Math.sin(facing)*inward*travel,door.z-Math.cos(facing)*inward*travel));
       const heading=facing+(r.tentPhase==='exit'?0:Math.PI);
       moveResident(g,isHome?'walk':'duck-walk',heading,seconds,clock,clock,fromX,fromZ,initial);
@@ -3765,8 +3949,13 @@ function animateResidents(seconds, visual, arrivalTime) {
     const downtime=downtimeMotion(r);
     const facing=r.handling?.facing || (downtime ? r.downtime.facing : visitTime>0 && !r.walk.length ? visit?.facing : null);
     if(facing)desiredYaw=Math.atan2(facing.x-r.x,facing.z-r.z);
-    const gathering=r.action==='meal' && !r.walk.length && firstMealTable();
+    const gathering=i<6 && r.action==='meal' && !r.walk.length && firstMealTable();
     const offset=new THREE.Vector3();
+    if(g.rig.dining&&visit.lunch.seat){
+      const {seat,facing}=visit.lunch;
+      offset.copy(world(seat.x,seat.z)).sub(target);
+      desiredYaw=Math.atan2(facing.x-seat.x,facing.z-seat.z);
+    }
     if(gathering) {
       const table=buildings.get(gathering.id).root;
       offset.set(((i%3)-1)*.65,0,i<3 ? .85 : -.85);
@@ -3788,8 +3977,8 @@ function animateResidents(seconds, visual, arrivalTime) {
       if (p && !r.handling) {
         // Turn toward the actual row, including on rotated and very long fields.
         const bed=batch?.farm && p.cultivation?.beds[batch.farm.bed];
-        const pen=upkeep || ANIMAL_RATIONS[PROJECTS[p.key].kind];
-        const point=bed ? bedWorld(p,bed,footprint(p)) : pen ?
+        const faceCenter=upkeep || batch || ANIMAL_RATIONS[PROJECTS[p.key].kind];
+        const point=bed ? bedWorld(p,bed,footprint(p)) : faceCenter ?
           {x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2} : {x:p.x+.5,z:p.z+.5};
         desiredYaw=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
       }
@@ -3799,8 +3988,9 @@ function animateResidents(seconds, visual, arrivalTime) {
         ? r.washSite
         : batch?.site;
     const service = serviceId!=null && s.projects.find((p) => p.id === serviceId);
+    // Portable work surfaces need clearance outside the doorway.
     const anchor =
-      service &&
+      service && !siteMotion(PROCESSES[batch?.recipe],batch?.recipe) &&
       {
         workshop: [-0.2, 1.87],
         kitchen: [-1.55, 1.87],

@@ -114,3 +114,36 @@ assert.equal(lane.projects[0].roadFinish,'cobble');
 assert.ok(restore(save(lane)));
 assert.equal(placementError(storyRoad,'streetlight',40,35),'');
 console.log('PASS furniture and buildings over finished paths, collision, grading and save reload');
+
+const {planRoadStroke,planRoadLine,prioritize,cancelPath}=await import('../web/v02/weekend/simulation.js');
+const {siteJobs}=await import('../web/v02/weekend/lens-data.js');
+let painted=village({sandbox:true,fast:false}).s;
+const stroke=[{x:50,z:50},{x:51,z:50},{x:51,z:51}];
+const original=save(painted);
+assert.ok(planRoadStroke(painted,[stroke[0],stroke[2]]));
+assert.equal(save(painted),original);
+assert.equal(planRoadStroke(painted,stroke),'');
+assert.equal(planRoadLine(painted,stroke.at(-1),{x:52,z:51}),'');
+assert.equal(new Set(painted.projects.map(p=>p.pathId)).size,1);
+prioritize(painted,painted.projects.at(-1).id);
+assert.equal(siteJobs(painted).size,1);
+const paving=()=>painted.projects.filter(p=>p.key==="road" && p.work<PROJECTS.road.work);
+let resumed=false;
+for(let i=0;i<24000 && paving().length;i++){
+  tick(painted,.1);
+  assert(paving().slice(1).every(p=>!p.work),'path is laid in order');
+  if(!resumed&&paving().length===3){
+    painted=restore(save(painted));
+    assert(painted);
+    resumed=true;
+    const partial=restore(save(painted));
+    assert.equal(cancelPath(partial,partial.projects.find(p=>p.key==="road")),'');
+    assert.equal(partial.projects.filter(p=>p.key==="road").length,1);
+  }
+}
+assert(resumed);
+assert.equal(paving().length,0);
+assert.equal(painted.log.filter(line=>line.includes('village path ready')).length,1);
+assert(painted.projects.filter(p=>p.key==="road").every(p=>!painted.infrastructure.nodes[p.id]));
+assert(restore(save(painted)));
+console.log('PASS painted path turns, extensions, ordered work, partial cancellation and reload');

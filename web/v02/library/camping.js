@@ -195,6 +195,15 @@ function foldingChair(group, x, z, yaw) {
 // Everything the friends bring besides the tents, in camp-local metres. The
 // tents stand at (0, -3) and (3, -3) with their doors towards +z.
 const GEAR = {
+  latrine(g){
+    for(const x of [-.6,.6])for(const z of [-.6,.6])rod(g,[x,0,z],[x,2,z],.04,"#976c47");
+    for(const x of [-.6,.6])block(g,.04,1.68,1.2,"#547661",x,1,0);
+    block(g,1.2,1.68,.04,"#63866c",0,1,-.6);
+    block(g,1.12,1.64,.03,"#a9ae79",-.04,1,.61);
+    block(g,1.42,.07,1.42,"#c39657",0,2,0);
+    block(g,.12,.18,.05,"#e6dbaf",.4,1.13,.65);
+    drum(g,.23,.38,"#eee5cc",0,.19,-.23);
+  },
   bedrolls(g) {
     drum(g, 0.16, 0.7, "#7f9aa3", 1.5, 0.17, -1.75, true);
     drum(g, 0.16, 0.7, "#c58e4e", 1.5, 0.17, -2.12, true);
