@@ -1400,7 +1400,7 @@ export function blueprintPurchase(s, key, count = 1) {
   if(supplierIssue)return {items,cost,transport:0,error:supplierIssue};
   cost = Math.ceil(cost * 100) / 100;
   const budget=collectionBudget(s,items), transport=budget.cost, reserve=s.expansionReserve??0;
-  return {items, cost, transport, truck:!!budget.truck, error: cost > 0 && cost + transport + reserve > s.money ? `Not enough savings: the missing materials cost ${brl(cost)}, plus ${brl(transport)} for ${budget.truck?'supplier truck delivery':`${budget.trips} ${budget.trips===1?'trip':'trips'} to collect them`}${reserve?`, and ${brl(reserve)} is kept in reserve`:''}.` : ""};
+  return {items, cost, transport, truck:!!budget.truck, error: cost > 0 && Math.round((cost + transport + reserve)*100) > Math.round(s.money*100) ? `Not enough savings: the missing materials cost ${brl(cost)}, plus ${brl(transport)} for ${budget.truck?'supplier truck delivery':`${budget.trips} ${budget.trips===1?'trip':'trips'} to collect them`}${reserve?`, and ${brl(reserve)} is kept in reserve`:''}.` : ""};
 }
 // collectionBudget includes earlier orders. Only the increase belongs to this plan.
 // Compare against spendable savings so a fare is counted once whether paid or held.

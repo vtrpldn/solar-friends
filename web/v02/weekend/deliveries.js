@@ -1,5 +1,5 @@
 import {reserveSupplier,purchaseCategory} from './supplier-stock.js';
-import {blueprintManifest,fitsCargo,receiveBlueprintShipment,transportCost,TRUCK_LIMITS} from './physical-trade.js';
+import {blueprintManifest,fitsCargo,receiveBlueprintShipment,deliveryFare,TRUCK_LIMITS} from './physical-trade.js';
 import {uncollectedProjects,purchaseQuantity} from './trip-state.js';
 import {transact} from './finances.js';
 import {spendableMoney} from './procurement-budget.js';
@@ -11,8 +11,8 @@ export function orderDelivery(s,id,project,materials,stored,capacity){
  if(s.delivery||s.stage!=='playing')return false;
  const item=materials[id],shipments=project?blueprintManifest(uncollectedProjects(s),DELIVERY_LIMITS):null;
  if(!item?.quantity||(project&&!shipments.length)||(!project&&(!fitsCargo({[id]:item.quantity},DELIVERY_LIMITS)||stored+item.quantity>capacity)))return false;
- const fare=transportCost({...s,deliveryOnly:true}),cost=project?0:item.price;
- if((project?s.money:spendableMoney(s))<fare+cost)return false;
+ const fare=deliveryFare(s,shipments??[{items:{[id]:item.quantity}}]),cost=project?0:item.price;
+ if(Math.round((project?s.money:spendableMoney(s))*100)<Math.round((fare+cost)*100))return false;
  if(!project&&!reserveSupplier(s,{[id]:item.quantity},materials))return false;
  if(cost)transact(s,-cost,purchaseCategory(id),`Supplier delivery: ${item.name}`);
  transact(s,-fare,'transport','Supplier delivery freight');

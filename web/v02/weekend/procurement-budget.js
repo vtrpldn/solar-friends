@@ -28,17 +28,16 @@ function freightBudget(s,projects,extra){
  }
  const key=JSON.stringify([s.worldSettings?.town,!!s.deliveryOnly,pending,boardingPaid]);
  const previous=cache.get(s);if(previous?.key===key)return previous.value;
- const load=limits=>{
-  const manifest=blueprintManifest(pending,limits);
+ const load=manifest=>{
   for(const part of manifest){const p=byId.get(part.project);for(const [id,n]of Object.entries(part.items))p.pendingMaterials[id]-=n;}
   return manifest.length;
  };
  // Cars still boarding have paid their fare and take the first loads.
- for(let i=0;i<boardingPaid;i++)load();
+ for(let i=0;i<boardingPaid;i++)load(blueprintManifest(pending));
  let trips=0,cost=0,truck=false;
  while(pending.some(p=>Object.values(p.pendingMaterials).some(n=>n>0))){
   const freight=projectFreight(s,pending);
-  if(!load(freight.limits))return {trips:Infinity,cost:Infinity};
+  if(!load(freight.manifest))return {trips:Infinity,cost:Infinity};
   trips++;cost+=freight.fare;truck||=freight.truck;
  }
  const value={trips,cost:Math.round(cost*100)/100,...(truck?{truck}:{})};cache.set(s,{key,value});return value;

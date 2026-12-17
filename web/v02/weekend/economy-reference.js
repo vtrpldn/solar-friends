@@ -4,8 +4,9 @@ import { brl } from "./money.js";
 export const ECONOMY_REFERENCE = Object.freeze({
   region: 'Campinas, São Paulo',
   electricity: Object.freeze({baseReaisPerKwh:.739, taxAllowance:.22, capacityKw:4}),
-  transport: Object.freeze({gasolineReaisPerLiter:6.47, kmPerLiter:10,
-    roadKmPerHour:40, handlingMinutes:12}),
+  transport: Object.freeze({gasolineReaisPerLiter:6.42, kmPerLiter:10,
+    roadKmPerHour:40, handlingMinutes:12,
+    smallDrop:35, dropPerKm:.8, truckHandling:451.84, truckPerKm:3.9826}),
 });
 export const GRID_TARIFF = Math.round(ECONOMY_REFERENCE.electricity.baseReaisPerKwh /
   (1-ECONOMY_REFERENCE.electricity.taxAllowance)*100)/100;

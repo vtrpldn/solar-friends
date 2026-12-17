@@ -1,7 +1,7 @@
 import {quantityText} from './material-measures.js';
 import {buyerQuote,BUYERS} from './local-market.js';
 import {activeTrips} from "./trip-state.js";
-import {tripEstimate} from "./economy-reference.js";
+import {ECONOMY_REFERENCE,tripEstimate} from "./economy-reference.js";
 import {materialMeasure as cargoUnit} from './material-measures.js';
 // Trade quantities remain the existing authored packs. Their cargo measurements
 // are explicit approximations, not a silent conversion of existing save stock.
@@ -14,10 +14,26 @@ export const TRUCK_LIMITS={cargoKg:5000,cargoM3:12};
 export function projectFreight(s,projects){
  const items={};for(const p of projects)for(const [id,n]of Object.entries(p.pendingMaterials||{}))if(n>0)items[id]=(items[id]||0)+n;
  const truck=!!s.deliveryOnly||!fitsCargo(items);
- return {truck,limits:truck?TRUCK_LIMITS:TRADE_RULES,fare:transportCost({worldSettings:s.worldSettings,deliveryOnly:truck})};
+ const limits=truck?TRUCK_LIMITS:TRADE_RULES;
+ const manifest=blueprintManifest(projects,limits);
+ return {truck,limits,manifest,fare:truck?deliveryFare(s,manifest):tripEstimate(s.worldSettings?.town).cost};
 }
 export function tradeDay(s){return Math.floor((540+s.time*.45)/1440);}
-export function transportCost(s){const q=tripEstimate(s.worldSettings?.town);return s.deliveryOnly?Math.round((35+q.km*.8)*100)/100:q.cost;}
+// A supplier shares a route between small orders. Bill the larger of the
+// stop minimum and the share of the truck occupied by this actual shipment.
+export function deliveryFare(s,manifest){
+ const q=tripEstimate(s.worldSettings?.town),t=ECONOMY_REFERENCE.transport;
+ let kg=0,m3=0;
+ for(const part of manifest||[]){
+  const size=cargoSize(part.items);
+  kg+=size.kg;m3+=size.m3;
+ }
+ const share=Math.max(kg/TRUCK_LIMITS.cargoKg,m3/TRUCK_LIMITS.cargoM3);
+ const minimum=t.smallDrop+q.km*t.dropPerKm;
+ const full=t.truckHandling+q.oneWayKm*t.truckPerKm;
+ return Math.round(Math.max(minimum,share*full)*100)/100;
+}
+export function transportCost(s){return s.deliveryOnly?deliveryFare(s):tripEstimate(s.worldSettings?.town).cost;}
 export function ensureTrade(s){return s.trade??={version:1,nextId:1,orders:[],market:{},dispatchAt:0};}
 export function pendingExports(s){return (s.trade?.orders||[]).filter(o=>o.status==='queued');}
 const aboardIds=s=>new Set(activeTrips(s).flatMap(trip=>trip.exports||[]));

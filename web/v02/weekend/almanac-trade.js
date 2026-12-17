@@ -225,7 +225,7 @@ export function tradePane(materials, state, refresh, count) {
       summary.textContent = itemNote.hidden ? 'How town trade works' : 'Uses & trade details';
       method.value = s.deliveryOnly ? 'delivery' : 'pickup';
       rule.textContent = s.deliveryOnly
-        ? `${brl(transportCost(s))} freight · Up to 5 tonnes / 12 m³. No resident driver needed.`
+        ? `From ${brl(transportCost(s))} · Larger loads priced by weight or volume. Up to 5 tonnes / 12 m³.`
         : 'A resident drives to town. Oversized building orders still use a supplier truck.';
     },
   };
