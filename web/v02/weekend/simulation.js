@@ -3224,7 +3224,7 @@ export function assignHome(s, residentId, homeId) {
   return '';
 }
 function restoreHomeAssignments(s) {
-  const counts = new Map(), homes = new Map(availableHomes(s).map(p => [p.id, p]));
+  const counts = new Map(), homes = new Map(s.projects.filter(p=>PROJECTS[p.key]?.kind==="home"&&p.work>=PROJECTS[p.key].work).map(p => [p.id, p]));
   for (const r of s.people) {
     const home = homes.get(r.home), count = counts.get(r.home) || 0;
     if (!home || count >= (PROJECTS[home.key].beds || 2)) r.home = null;

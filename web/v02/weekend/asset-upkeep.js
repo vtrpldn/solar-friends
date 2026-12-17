@@ -8,6 +8,7 @@ import {CROP_CARE,GAME_DAY} from './biological-production.js';
 // Inspection/service intervals are engineering assumptions, not warranties.
 export const INTERVALS={home:365,shed:365,warehouse:365,kitchen:180,workshop:180,
  'water-pump':90,well:180,'groundwater-well':365,solar_farm:180,hydro:90,greenhouse:180};
+const compostDose=crop=>Math.ceil(crop.area*.25);
 const cropByKind = new Map();
 for (const crop of Object.values(CROP_CARE)) {
  if (!cropByKind.has(crop.kind)) cropByKind.set(crop.kind, crop);
@@ -89,7 +90,7 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
     if(u.automatic&&p.batteryAgeDays>=8*365&&!u.jobs.some(j=>j.target===p.id&&!j.done))u.jobs.push({target:p.id,battery:true,work:0,partsPaid:false,done:false});
   }
   const crop=cropByKind.get(d.kind);
-  if(crop&&!p.cultivation&&(p.soilFertility??1)<.7&&!u.jobs.some(j=>j.target===p.id&&!j.done))u.jobs.push({target:p.id,soil:true,compost:Math.ceil(crop.area*.25),work:0,partsPaid:false,done:false});
+  if(crop&&!p.cultivation&&(p.soilFertility??1)<.7&&!u.jobs.some(j=>j.target===p.id&&!j.done))u.jobs.push({target:p.id,soil:true,compost:compostDose(crop),work:0,partsPaid:false,done:false});
   const care=ANIMAL_CARE[d.kind];
   if(care&&(p.key!=='goat-pasture-empty'||p.stocked)){
     animalStep(s,p,d.kind,dt);
@@ -203,5 +204,5 @@ function validCareJobs(s,jobs){
 export function validUpkeep(s){if(!s.projects.every(p=>(p.assetAgeDays===undefined||(Number.isFinite(p.assetAgeDays)&&p.assetAgeDays>=0))&&(p.batteryAgeDays===undefined||(Number.isFinite(p.batteryAgeDays)&&p.batteryAgeDays>=0))&&(p.animalHealth===undefined||(Number.isFinite(p.animalHealth)&&p.animalHealth>=0&&p.animalHealth<=100))&&(p.careUntil===undefined||(Number.isFinite(p.careUntil)&&p.careUntil>=0))&&(p.condition===undefined||(Number.isFinite(p.condition)&&p.condition>=0&&p.condition<=100))))return false;
  const u=s.upkeep;if(u===undefined)return true;
  if(!Array.isArray(u?.jobs)||u.jobs.length>514||!validCareJobs(s,u.jobs))return false;
- return u?.version===1&&[u.restockBudget,u.restockSpent].every(n=>n===undefined||(Number.isFinite(n)&&n>=0&&n<=100000))&&typeof u.automatic==='boolean'&&Number.isFinite(u.dailyBudget)&&u.dailyBudget>=0&&u.dailyBudget<=100000&&Number.isFinite(u.used)&&u.used>=0&&Number.isInteger(u.day)&&Array.isArray(u.vehicles)&&u.vehicles.length===2&&u.vehicles.every(v=>Number.isFinite(v.condition)&&v.condition>=0&&v.condition<=100&&Number.isFinite(v.km)&&v.km>=0)&&Array.isArray(u.jobs)&&u.jobs.length<=514&&u.jobs.every(j=>(j.requested===undefined||j.requested===true)&&Number.isFinite(j.work)&&j.work>=0&&j.work<=(j.replacementParts?1801:361)&&(j.replacementParts===undefined||(j.replacementParts&&Object.entries(j.replacementParts).every(([id,n])=>['panels','electrical','pumps','plumbing','tiles','roofing','wood','hardware','thatch','seasoned','beams','plaster'].includes(id)&&Number.isInteger(n)&&n>0&&n<=100000)))&&typeof j.partsPaid==='boolean'&&typeof j.done==='boolean'&&(j.battery===undefined||typeof j.battery==='boolean')&&(j.soil===undefined||(j.soil===true&&Number.isInteger(j.compost)&&j.compost>0&&j.compost<=16))&&(!j.care||!!ANIMAL_CARE[j.care])&&(j.vehicle===undefined?s.projects.some(p=>p.id===j.target):[0,1].includes(j.vehicle)))&&s.projects.every(p=>p.condition===undefined||(Number.isFinite(p.condition)&&p.condition>=0&&p.condition<=100));
+ return u?.version===1&&[u.restockBudget,u.restockSpent].every(n=>n===undefined||(Number.isFinite(n)&&n>=0&&n<=100000))&&typeof u.automatic==='boolean'&&Number.isFinite(u.dailyBudget)&&u.dailyBudget>=0&&u.dailyBudget<=100000&&Number.isFinite(u.used)&&u.used>=0&&Number.isInteger(u.day)&&Array.isArray(u.vehicles)&&u.vehicles.length===2&&u.vehicles.every(v=>Number.isFinite(v.condition)&&v.condition>=0&&v.condition<=100&&Number.isFinite(v.km)&&v.km>=0)&&Array.isArray(u.jobs)&&u.jobs.length<=514&&u.jobs.every(j=>(j.requested===undefined||j.requested===true)&&Number.isFinite(j.work)&&j.work>=0&&j.work<=(j.replacementParts?1801:361)&&(j.replacementParts===undefined||(j.replacementParts&&Object.entries(j.replacementParts).every(([id,n])=>['panels','electrical','pumps','plumbing','tiles','roofing','wood','hardware','thatch','seasoned','beams','plaster'].includes(id)&&Number.isInteger(n)&&n>0&&n<=100000)))&&typeof j.partsPaid==='boolean'&&typeof j.done==='boolean'&&(j.battery===undefined||typeof j.battery==='boolean')&&(j.soil===undefined||(j.soil===true&&Number.isInteger(j.compost)&&j.compost>0&&j.compost<=Math.max(...Object.values(CROP_CARE).map(compostDose))))&&(!j.care||!!ANIMAL_CARE[j.care])&&(j.vehicle===undefined?s.projects.some(p=>p.id===j.target):[0,1].includes(j.vehicle)))&&s.projects.every(p=>p.condition===undefined||(Number.isFinite(p.condition)&&p.condition>=0&&p.condition<=100));
 }
