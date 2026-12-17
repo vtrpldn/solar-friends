@@ -20,7 +20,8 @@ try{
  await page.waitForSelector('#farm-inspect-bed');
  await page.screenshot({path:`${out}/whole-field.png`});
  await page.locator('#close-farm').click();
- await page.locator('[data-manage="resources"]').first().click();
+ await page.locator('#almanac-menu > summary').click();
+ await page.locator('#almanac-menu [data-manage="resources"]').click();
  const farmCard=page.locator(`[data-cultivation-site="${field.id}"]`);
  assert.equal(await page.getByRole('button',{name:/Leafy greens seed packets/}).count(),1,'seed packets appear in Resources');
  assert(await farmCard.isVisible());assert.equal(await farmCard.locator('select').count(),0,'migrated beds must not expose legacy irrigation or recipe controls');

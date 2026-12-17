@@ -14,8 +14,20 @@ const errors=[],actions=[],samples=[];page.on('pageerror',e=>errors.push({at:new
 const log=async value=>{await appendFile(out+'/events.jsonl',JSON.stringify(value)+'\n');console.log(JSON.stringify(value));};
 const raw=()=>page.evaluate(key=>localStorage.getItem(key),STORY_SAVE);
 const state=async()=>JSON.parse(await raw()||'null');
-const close=async()=>{for(let i=0;i<3;i++)await page.keyboard.press('Escape');const menu=page.locator('.view-menu[open] summary');if(await menu.count())await menu.click();};
-async function inspect(view){await close();if(view==='finances')await page.locator('#supplies [data-panel="finances"]').click();else await page.locator(`[data-manage="${view}"]:visible`).first().click();await page.locator('#management').waitFor();const text=(await page.locator('#management').innerText()).slice(0,1000);await page.screenshot({path:`${out}/${String(actions.length).padStart(2,'0')}-${view}.png`});await close();return text;}
+const close=async()=>{for(let i=0;i<3;i++)await page.keyboard.press('Escape');const menu=page.locator('.view-menu[open] > summary');if(await menu.count())await menu.click();};
+async function inspect(view){
+ await close();
+ if(view==='finances') await page.locator('#supplies [data-panel="finances"]').click();
+ else {
+  await page.locator('#almanac-menu > summary').click();
+  await page.locator(`#almanac-menu [data-manage="${view}"]`).click();
+ }
+ await page.locator('#management').waitFor();
+ const text=(await page.locator('#management').innerText()).slice(0,1000);
+ await page.screenshot({path:`${out}/${String(actions.length).padStart(2,'0')}-${view}.png`});
+ await close();
+ return text;
+}
 async function place(key){await close();await page.locator('[data-panel-toggle="build"]').click();const before=(await state())?.projects.length||0;await page.locator('#build-search').fill(PROJECTS[key].name);const button=page.locator(`#build-${key}`);if(!await button.isVisible()||await button.isDisabled()){await close();return 'Unavailable';}await button.click();for(const [x,y]of [[800,420],[900,500],[650,540],[800,600],[450,400]]){await page.mouse.click(x,y);await page.waitForTimeout(3200);const s=await state();if(s.projects.length>before){await close();return `Planned ${key}`;}}await close();return 'No valid placement found';}
 const tasks=[
  ()=>inspect('food'),()=>inspect('water'),()=>place('rain-tent'),()=>inspect('resources'),()=>place('covered-stores'),

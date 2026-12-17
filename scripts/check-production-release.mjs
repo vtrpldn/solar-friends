@@ -15,8 +15,10 @@ try{
  await page.locator('#nl-badge-frame').waitFor({timeout:15000});
  await page.locator('.view-menu > summary').click();await page.getByRole('button',{name:'Copy bug report',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#diagnostics-status').textContent.startsWith('Bug report copied'));
  const diagnostic=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()));assert(restore(JSON.stringify(diagnostic.state)));await writeFile(out+'/diagnostic.json',JSON.stringify(diagnostic));await page.locator('.view-menu > summary').click();
- await page.locator('[data-manage="water"]:visible').first().click();assert.match(await page.locator('#management').innerText(),/sanitation/i);await page.keyboard.press('Escape');
- await page.locator('[data-manage="crafting"]:visible').first().click();assert(await page.getByRole('button',{name:'Make',exact:true}).isVisible());await page.keyboard.press('Escape');
+ await page.locator('#almanac-menu > summary').click();
+ await page.locator('#almanac-menu [data-manage="water"]').click();assert.match(await page.locator('#management').innerText(),/sanitation/i);await page.keyboard.press('Escape');
+ await page.locator('#almanac-menu > summary').click();
+ await page.locator('#almanac-menu [data-manage="crafting"]').click();assert(await page.getByRole('button',{name:'Make',exact:true}).isVisible());await page.keyboard.press('Escape');
  if(s.projects.some(p=>p.key==='field')){await page.locator('[data-panel-toggle="projects-panel"]').click();await page.locator('#completed-title').click();await page.locator('#completed-tasks button').filter({hasText:'Cultivated field'}).first().click();await page.locator('#farm-inspect-bed').click();assert.equal(await page.locator('#farm-crop').inputValue(),'beans');await page.screenshot({path:out+'/field.png'});await page.locator('#close-farm').click();await page.keyboard.press('Escape');}
  await page.locator('#time-skip').click();assert(await page.locator('#skip-milestone-title').isVisible());await page.locator('#skip-close').click();
  await page.setViewportSize({width:1280,height:720});await page.locator('.view-menu > summary').click();assert(await page.getByRole('button',{name:'Copy bug report',exact:true}).isVisible());await page.locator('.view-menu > summary').click();await page.screenshot({path:out+'/desktop.png'});
