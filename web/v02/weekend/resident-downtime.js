@@ -1,3 +1,4 @@
+import {routine,routineBonus} from './resident-decisions.js';
 import {COMMUNITY} from '../library/community-defs.js';
 import {reserveLeisure, invited, shareLeisure, sitePosition, visitorsAt} from './leisure.js';
 import {profileFor} from './resident-personality.js';
@@ -107,6 +108,8 @@ export function idleActivity(s,r,i,dt,api) {
     candidates.push({kind:'stretching',animation:'stretch',label:'Taking a stretching break',duration:22,key:'stretching-outdoors',score:(profile.hobby==='Outdoor exercise'?5:2)-penalty('stretching-outdoors')});
     candidates.push({kind:'walk',animation:'stretch',label:'Stretching after a walk',duration:8,key:'walk',score:4-penalty('walk')});
   }
+  const period=routine(s,r);
+  for(const c of candidates)c.score+=routineBonus(period,c.kind,profile.favorites.includes(c.building?.key));
   for(const candidate of candidates.sort((a,b)=>b.score-a.score)){
     const venue=COMMUNITY[candidate.building?.key]?.leisure;
     const visit=venue && reserveLeisure(s,r,candidate.building,api.route);

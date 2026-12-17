@@ -38,7 +38,9 @@ export function conversationPartners(s, r) {
   const interests = profileFor(r).interests;
   const score = other => {
     const shared = profileFor(other).interests.filter(topic => interests.includes(topic)).length;
-    return (100 - other.needs.social) / 10 + (r.friendships?.[other.id] || 0) / 20 + shared * 2
+    // Seek out a lonely friend first, while respecting their existing
+    // consent and quiet time. Friends also gravitate to familiar company.
+    return (other.needs.social<25?8:0) + (100 - other.needs.social) / 10 + (r.friendships?.[other.id] || 0) / 20 + shared * 2
       - Math.hypot(other.x - r.x, other.z - r.z) / 3;
   };
   return s.people.filter(p => wantsConversation(s, p, r)).sort((a, b) => score(b) - score(a));
@@ -83,6 +85,8 @@ export function finishConversation(s, a, b, conversation) {
     const text = exchange.kind === 'support'
       ? exchange.worried === r.id ? `${other.name} listened when I said, “${exchange.reason || 'I could use some company.'}”` : `I listened to ${other.name} talk about how things are going.`
       : `I enjoyed talking with ${other.name} about ${exchange.topic}.`;
+    if(exchange.kind==='support' && exchange.worried===r.id)
+      r.needs.fun=Math.min(100,r.needs.fun+5);
     remember(s, r, 'conversation', text, other);
     // More reserved residents need a longer interval before another invitation.
     ensureMind(r).quietUntil = s.time + (100 - profileFor(r).temperament.acceptsAt);

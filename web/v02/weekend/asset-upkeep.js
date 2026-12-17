@@ -1,3 +1,4 @@
+import {practise} from './resident-decisions.js';
 import { brl } from "./money.js";
 import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze} from './animal-care.js';
 import {projectMaterials} from './project-materials.js';
@@ -150,7 +151,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  if(!target){job.status="No accessible service position";r.action="idle";return false;}
  if(!go(s,r,target))return true;
  if(care&&!job.waterPaid){if(!useWater(s,p.id,care.water,false)){job.status='Waiting for animal drinking water';return true;}job.waterPaid=true;}
- job.status=care?'Feeding and caring for animals':job.soil?'Spreading compost over the planting area':job.replacementParts?'Replacing worn equipment or roof materials':job.battery?'Replacing the battery':'Resident servicing equipment';job.work+=dt;r.work+=dt;r.energy=Math.max(0,r.energy-dt*.12);
+ job.status=care?'Feeding and caring for animals':job.soil?'Spreading compost over the planting area':job.replacementParts?'Replacing worn equipment or roof materials':job.battery?'Replacing the battery':'Resident servicing equipment';job.work+=dt*practise(s,r,care?'animals':job.soil?'farming':'utilities',dt);r.work+=dt;r.energy=Math.max(0,r.energy-dt*.12);
  if(job.work>=(care?.work||(job.replacementParts?1800:job.soil?60:job.battery?360:240))){
   if(care){
    const a=ensureAnimalCare(s,p,job.care);

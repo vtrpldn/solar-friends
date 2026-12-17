@@ -1,6 +1,7 @@
+import {rememberAssignment} from './resident-decisions.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
 import {reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
-import {hydrationStep,drinkWater} from './hydration.js';
+import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
@@ -26,12 +27,15 @@ export function needMeters(r) {
  const n=ensureNeeds(r);
  return [['Energy',r.energy],['Hydration',n.hydration],['Fullness',n.hunger],['Toilet comfort',Math.min(n.bladder,n.bowels)],['Hygiene',n.hygiene],['Social',n.social],['Fun',n.fun]];
 }
-const DECAYING_NEEDS=NEED_KEYS.filter(k=>k!=='hydration');
+const REST_RATES={hunger:.055,bladder:.12,bowels:.047,hygiene:.018,social:.035,fun:.025};
+const WORK_RATES={...REST_RATES,hygiene:.075,fun:.055};
+const DECAYING_NEEDS=Object.keys(REST_RATES);
 export function decayNeeds(s,r,i,dt) {
  const n=ensureNeeds(r,i), working=['build','produce','install','carry','collect'].includes(r.action);
- const rates={hunger:.055,bladder:.12,bowels:.047,hygiene:working?.075:.018,social:.035,fun:working?.055:.025};
+ const rates=working?WORK_RATES:REST_RATES, personal=profileFor(r).rates;
+ const factor=r.tentPhase==='inside'?.35:1;
  hydrationStep(s,r,dt);
- for(const key of DECAYING_NEEDS)n[key]=clamp(n[key]-rates[key]*dt*(r.tentPhase==='inside'?.35:1)*(profileFor(r).rates[key]||1));
+ for(const key of DECAYING_NEEDS)n[key]=clamp(n[key]-rates[key]*dt*factor*(personal[key]||1));
  if(r.tentPhase==='inside') {n.fun=clamp(n.fun+dt*.04);return;}
 }
 const ACTION={hydration:'drink',hunger:'eat',bladder:'toilet',bowels:'toilet',hygiene:'wash',social:'chat',fun:'play',gather:'chat'};
@@ -47,12 +51,23 @@ export function cancelNeed(s,r) {
  release(r);
 }
 function assign(s,r,kind,spot,details={}) {
+ rememberAssignment(s,r);
  r.downtime=null;
  r.job=null;r.workSpot=null;r.linkJob=null;r.operation=null;r.supplyGoal=null;
  r.walk=[];r.target=null;r.idleGoal=null;r.idleUntil=0;
  r.needBlocked=null;r.action=ACTION[kind];r.needTask={kind,target:spot,elapsed:0,duration:DURATIONS[kind],created:s.time,...details};
  if(kind==='hygiene')r.washSite=details.site;
  if(kind==='bladder'||kind==='bowels')r.toiletSite=details.site;
+}
+// When someone is below the hydration warning threshold, leave a half-litre
+// drink at the source. Recheck after walking because supplies can change.
+function canWash(s,node){
+ return node.water[0]>=1 && node.capacity[2]-node.water[2]>=.8 &&
+   (node.water[0]>=1.5 || !s.people.some(needsDrinkingWater));
+}
+// Never start a break that the same emergency would cancel next tick.
+function urgentNeed(s,n){
+ return n.hydration<10 || n.bladder<10 || n.bowels<10 || (n.hunger<10 && foodPortions(s)>0);
 }
 // Called before movement so an unladen resident can stop heading to a job.
 // A return-phase job can be between loads: only actual carried cargo defers
@@ -64,14 +79,19 @@ export function chooseNeed(s,r,i,api) {
    const p=(api.sites||s.projects).find(p=>p.id===r.needTask.site);
    if(leisureClosed(s,p)||sitePosition(p)!==r.needTask.sitePosition)cancelNeed(s,r);
  }
- if(r.needTask && !physical.includes(r.needTask.kind) && physical.some(k=>ensureNeeds(r)[k]<10&&(k!=='hunger'||foodPortions(s)>0)))cancelNeed(s,r);
+ if(r.needTask && !physical.includes(r.needTask.kind) && urgentNeed(s,ensureNeeds(r,i)))cancelNeed(s,r);
  if(r.needTask && s.time-r.needTask.created>240){cancelNeed(s,r);r.needRetryAt=s.time+15;}
  if(r.needTask || r.tentPhase || r.cargo || r.action==='town' || s.stage!=='playing' || (r.energy<25 && Math.min(ensureNeeds(r).hunger,ensureNeeds(r).bladder,ensureNeeds(r).bowels,ensureNeeds(r).hydration)>=15) || (r.needRetryAt||0)>s.time)return;
  const n=ensureNeeds(r,i);
  const temperament=profileFor(r).temperament;
  // Start drinking before thirst becomes an alert, leaving time to reach a source.
- const threshold=k=>k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt : k==='hunger' && mealTime(s,r) ? 80 : 30;
- const pending=NEED_KEYS.filter(k=>(!r.outsideWork || physical.includes(k)) && (r.energy>=25 || physical.includes(k)) && n[k]<threshold(k) &&
+ // Allow an early group meal only with a day in reserve after everyone eats.
+ // The usual between-meal threshold still applies at every hour.
+ const earlyMeal=mealTime(s,r) && (s.mode==='sandbox' || !s.foodPolicy?.automatic ||
+   foodPortions(s)>=4*s.people.length);
+ const threshold=k=>k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt : k==='hunger' && earlyMeal ? 80 : 30;
+ const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n);
+ const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
    (k!=='social' || (r.mind?.quietUntil||0)<=s.time))
    .sort((a,b)=>(physical.includes(b)&&n[b]<15?1:0)-(physical.includes(a)&&n[a]<15?1:0)||n[a]/threshold(a)-n[b]/threshold(b));
  // A festa, the roda or a course to teach comes before work, after bodily needs.
@@ -135,7 +155,7 @@ export function chooseNeed(s,r,i,api) {
    if(spot) {assign(s,r,kind,spot,{label:'Using the temporary camp latrine',animation:kind==='bowels'?'toilet':'pee',waste});return;}
   }
   if(kind==='hygiene') {
-   const facility=choose(node=>['home','wash-station','eco_toilet','camp'].includes(node.kind) && node.water[0]>=1 && node.capacity[2]-node.water[2]>=.8);
+   const facility=choose(node=>['home','wash-station','eco_toilet','camp'].includes(node.kind) && canWash(s,node));
    if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:facility.node.kind==='home',label:facility.node.kind==='home'?'Bathing at home':'Washing up',animation:facility.node.kind==='home'?'bathe':'wash'});return;}
    const bank=ensureHydrology(s).river>=1 && api.river(r);
    const spot=bank && api.groundSpot(r,bank,i);
@@ -220,7 +240,7 @@ export function advanceNeed(s,r,dt,api) {
    const used=extractWater(s,'river',1);
    s.infrastructure.account.waterReceived+=used;
    s.infrastructure.account.waterUsed+=used;
-  }else if(!node||!useWater(s,node.id,1))return retry('Washing needs fresh water and space for greywater.');
+  }else if(!node||!canWash(s,node)||!useWater(s,node.id,1))return retry('Washing needs fresh water and space for greywater.');
   n.hygiene=task.river?78:95;r.cleanedAtWork=r.work;
  } else if(task.kind==='bladder'||task.kind==='bowels') {
   const tank=node||s.infrastructure.nodes[0];
