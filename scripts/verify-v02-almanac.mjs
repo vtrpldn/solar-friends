@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {village} from './fixtures.mjs';
+import {buildingRows,villageReport} from '../web/v02/weekend/village-report.js';
 import {utilitySites, utilityStart} from '../web/v02/weekend/almanac-network.js';
 import {stockMatches} from '../web/v02/weekend/almanac-trade.js';
 import {productionAction, runProductionAction, foodPlanText} from '../web/v02/weekend/food-controls.js';
@@ -7,6 +8,19 @@ import {foodChange} from '../web/v02/weekend/food-storage.js';
 import {pantryForecast} from '../web/v02/weekend/food-planning.js';
 import {storageBreakdown} from '../web/v02/weekend/storage-ui.js';
 import {MATERIALS, PROJECTS, storageCapacity, storedMaterials, queueWater} from '../web/v02/weekend/simulation.js';
+
+// Paused presets can be inspected before the first food-storage tick.
+for (const sandbox of [false,true]) {
+  const {s,sites:[house]}=village({sandbox,buildings:['house','kitchen'],zero:true});
+  s.people[0].home=house.id;
+  delete s.foodStorage;
+  const before=JSON.stringify(s);
+  const report=villageReport(s), rows=buildingRows(s);
+  assert.equal(report.built,2);
+  assert.equal(report.issues.some(issue=>issue.screen==='food'),!sandbox);
+  assert(rows.find(row=>row.id===house.id).residents.includes(s.people[0].name));
+  assert(JSON.stringify(s)===before,'Opening village reports must leave a paused village unchanged');
+}
 
 const {s, sys, sites:[kitchen, house, lamp]} = village({
   buildings:['kitchen','house','streetlight'], zero:true, materials:{food:15},

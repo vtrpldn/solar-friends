@@ -58,7 +58,12 @@ export function buildingRows(s) {
 export function villageReport(s) {
   const sandbox=s.mode==='sandbox', rows=buildingRows(s);
   const battery=batteryReserve(s),water=waterReserve(s);
-  const forecast=sandbox?null:pantryForecast(s);
+  // Before the first tick a preset may have no expiry ledger yet. Let the
+  // forecast fill in missing stock and lot keys without changing a paused save.
+  const forecast=sandbox?null:pantryForecast({
+    ...s, materials:{...s.materials},
+    foodStorage:s.foodStorage && {...s.foodStorage,lots:{...s.foodStorage.lots}},
+  });
   const needs=basicNeeds(s);
   const power=needs.find(n=>n.id==='power'),sanitation=needs.find(n=>n.id==='sanitation');
   const stock=storedMaterials(s),capacity=storageCapacity(s);
