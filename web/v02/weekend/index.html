@@ -34,6 +34,9 @@
     <link rel="stylesheet" href="./camp.css" />
     <link rel="stylesheet" href="./interface.css" />
     <link rel="stylesheet" href="./village-screen.css" />
+    <link rel="stylesheet" href="./almanac-stores.css" />
+    <link rel="stylesheet" href="./almanac-utilities.css" />
+    <link rel="stylesheet" href="./almanac-pages.css" />
     <link rel="stylesheet" href="./accessibility.css" />
   </head>
   <body data-tray="closed">
@@ -360,26 +363,34 @@
     </dialog>
     <dialog id="management" aria-labelledby="management-title">
       <div class="management-heading">
-        <div>
-          <small>VILLAGE ALMANAC</small>
-          <h2 id="management-title">Resources</h2>
+        <h2 id="management-title">Resources</h2>
+        <div class="almanac-finder">
+          <input id="almanac-search" type="text" role="combobox" autocomplete="off"
+                 aria-label="Search the Almanac" placeholder="Find in Almanac…"
+                 aria-controls="almanac-results" aria-expanded="false" aria-autocomplete="list"/>
+          <div id="almanac-results" role="listbox" tabindex="-1" aria-label="Almanac matches" hidden></div>
         </div>
-        <button id="close-management" aria-label="Close management screen">
-          ×
-        </button>
+        <button id="almanac-pin" type="button" aria-label="Pin page to dock"></button>
+        <button id="close-management" autofocus aria-label="Close management screen" title="Close Almanac (Esc)">×</button>
+        <button id="almanac-back" type="button" hidden></button>
       </div>
       <nav class="management-tabs" aria-label="Management screens">
+        <div class="almanac-cover">Village Almanac</div>
+        <div class="almanac-group">Village</div>
         <button data-manage="overview">Overview</button>
         <button data-manage="directory">Buildings</button>
         <button data-manage="finances">Finances</button>
         <button data-manage="neighbours">Neighbours</button>
+        <div class="almanac-group">Supplies</div>
         <button data-manage="items">Items &amp; equipment</button>
         <button data-manage="crafting">Crafting &amp; repairs</button>
         <button data-manage="food">Food</button>
         <button data-manage="resources">Resources</button
-        ><button data-manage="water">Water &amp; sanitation</button
+        >
+        <div class="almanac-group">Utilities</div>
+        <button data-manage="water">Water &amp; sanitation</button
         ><button data-manage="power">Power</button
-        ><span>Ⅱ Village paused</span>
+        ><div class="almanac-date"><time></time>Ⅱ Village paused</div>
       </nav>
       <p id="management-intro"></p>
       <div id="management-stats" class="management-stats"></div>

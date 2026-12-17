@@ -1837,7 +1837,7 @@ const shortcutActions = {
       setPanel('build');
     }
     const input = management.isOpen
-      ? [...$('management').querySelectorAll('input[type="search"]')].find(el => el.getClientRects().length)
+      ? [...$('management').querySelectorAll('input[type="search"]')].find(el => el.getClientRects().length) || $('almanac-search')
       : $('build-search');
     if (input) { input.focus(); input.select(); }
   },
@@ -2929,18 +2929,19 @@ function renderTownAndTrade() {
   $("inventory").textContent = Object.keys(MATERIALS)
     .map((id) => materialText(id, materialCount(s, id)))
     .join(" · ");
-  const sale=tradeQuote(s,$("purchase").value,MATERIALS,materialCount,protectedEquipment(s,$("purchase").value));
-  $("sell").textContent =
-    `Queue sale: ${materialText($("purchase").value, sale.quantity || 0)} · ${brl(((sale.cents || 0)/100))} gross · ${brl(((sale.cents||0)/100-transportCost({...s,deliveryOnly:false})))} after dedicated fuel`;
-  $("sell").disabled =
-    !!tradeQuote(s,$("purchase").value,MATERIALS,materialCount).error;
-  $("sell").title=tradeQuote(s,$("purchase").value,MATERIALS,materialCount).error || "Payment after trading in town; combine batches to share transport costs.";
+  const id=$("purchase").value, protectedCount=protectedEquipment(s,id);
+  const sale=tradeQuote(s,id,MATERIALS,materialCount,protectedCount);
+  const reason=protectedCount>0 && materialCount(s,id)-protectedCount<1
+    ? "Return borrowed equipment or repair worn equipment before selling it." : sale.error;
+  const sell=$("sell");
+  sell.disabled=!!reason;
+  sell.title=reason || "Payment arrives after the trade. Combine batches to share transport costs.";
+  sell.textContent=reason ? "Sale unavailable · "+reason
+    : `Queue sale · ${materialText(id,sale.quantity)} · ${brl(sale.cents/100)} gross · ${brl(sale.cents/100-transportCost({...s,deliveryOnly:false}))} after dedicated fuel`;
+  disabledReason(sell,sell.title);
   const journeys=activeTrips(s).map(trip=>`${s.people.find(r=>r.id===trip.person).name}: ${{boarding:"walking to the car",outbound:"driving to town",away:"trading in town",inbound:"driving home",unloading:"unloading supplies"}[trip.phase]}`);
   if(s.delivery)journeys.push(s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
   $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${Math.round(storedMaterials(s))}/${storageCapacity(s)} units. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
-  const equipmentBlocked = protectedEquipment(s,$("purchase").value)>0 && materialCount(s,$("purchase").value)-protectedEquipment(s,$("purchase").value)<1;
-  $("sell").disabled ||= equipmentBlocked;
-  disabledReason($("sell"),equipmentBlocked ? "Return borrowed equipment or repair worn equipment before selling it." : $("sell").title);
   $("rain").hidden = !s.rainSeen || s.rainResolved;
   disabledReason($("boards"), `You need 2 timber pieces to protect the supplies; ${s.wood} are available.`);
   $("boards").disabled = s.wood < 2;
@@ -3008,7 +3009,7 @@ function renderSelection() {
     const changed=text=>{message(text);persist();refreshUI();};
     renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
     renderSeedHouse($('seed-house'),s,p,PROJECTS[p.key],changed);
-    renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,screen=>management.open(screen));
+    renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,(screen,options)=>management.open(screen,options));
     renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,changed);
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
@@ -3093,10 +3094,11 @@ const villageScreens=createVillageScreens({
   }
 });
 management = createManagement({
+  persist,
   build: (key) => { setPanel(null); document.querySelector(".view-menu").open = false; startPlacement(key); },
   beforeOpen: () => { if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
   trends: () => lastResourceTrends,
-  renderVillageScreen: view => villageScreens.render(view,s,lastResourceTrends),
+  renderVillageScreen: (view,options) => villageScreens.render(view,s,lastResourceTrends,options),
   state: () => s,
   refresh: () => {
     refreshUI();

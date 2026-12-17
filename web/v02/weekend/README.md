@@ -16,6 +16,10 @@ WASD/arrows or left-drag pan; Shift pans faster. Q/E or right-drag rotate the ca
 
 The dock keeps Build, Projects, Residents and Terrain one click away. **Almanac** lists ten village screens and lets you pin one to the dock. The resource counters open their screens directly. Press / to focus the current search, or to search all buildings from the map. Enter and Down move from search into the results. A filled needs bar means the resident’s need is met.
 
+Use **Find in Almanac** to jump to a chapter, activity, supply or building. Try “budget”, “mutirão” or “timber”. Press Up or Down to choose a result, Enter to open it and Esc to dismiss the list. **/** focuses the current page’s filter when available and the Almanac index elsewhere. The bookmark beside search pins the current page to the dock. The back arrow revisits earlier pages while the Almanac stays open.
+
+**Finances (M)** separates cash and paid work, budgets and upkeep, transactions and assets. **Neighbours (O)** groups work parties, courses, festas and weekly meetings. In **Crafting (C)**, select a missing ingredient to inspect its stock or choose a site for a missing workbench. In Water and Power, follow either end of a connection to inspect a site. Only the switch changes the connection.
+
 **Overview (H)** lists urgent needs and links to the relevant controls. The hourly trends use up to one game hour of observations and appear after five game minutes. Water shows groundwater and river trends. Usable charge excludes switched-off batteries, including in Sandbox.
 
 **Buildings (Z)** opens the directory. Search by building, resident or stored supply, filter by status or category, then select two or three buildings to compare. Use **Find on map** to inspect a site. Esc returns to the same list or comparison. The Projects list also remembers your place.
