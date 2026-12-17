@@ -28,7 +28,7 @@ function dryPlanting(s, p, op) {
     : bed && !bed.irrigation ? 'Turn on irrigation for this bed.'
     : !bed && p.irrigationPolicy === 'rainfed' ? 'Change rain-fed irrigation in Resources.'
     : 'Check the water supply for irrigation.';
-  return {p, urgent: loss > 0, loss, moisture, detail: `${where} · ${Math.floor(moisture * 100)}% soil moisture. ${hint}`};
+  return {p, bedId: bed?.id, urgent: loss > 0, loss, moisture, detail: `${where} · ${Math.floor(moisture * 100)}% soil moisture. ${hint}`};
 }
 
 function animalShortage(s, p, kind, job, deliveringWater) {
@@ -83,9 +83,9 @@ export function farmAlerts(s) {
   const alerts = [];
   function add(id, list, title, action) {
     if (!list.length) return;
-    const {p, urgent, detail} = list[0];
+    const {p, bedId, urgent, detail} = list[0];
     alerts.push({id, severity: urgent ? 'urgent' : 'warning', title: title + (list.length > 1 ? ` at ${list.length} sites` : ''),
-      detail, action, screen: 'inspect', options: {siteId: p.id}});
+      detail, action, screen: 'inspect', options: {siteId: p.id, bedId}});
   }
   dry.sort((a, b) => b.loss - a.loss || a.moisture - b.moisture);
   hungry.sort((a, b) => a.hours - b.hours || a.health - b.health);

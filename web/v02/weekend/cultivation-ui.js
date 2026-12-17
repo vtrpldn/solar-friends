@@ -76,13 +76,14 @@ export function installFarmingUI({state,selected,scene,hit,controls,select,chang
  canvas.addEventListener('pointermove',e=>{if(!active)return;e.stopImmediatePropagation();if(start&&(e.buttons&1)){end=cell(e)||end;draw();}},true);
  canvas.addEventListener('pointerup',e=>{if(!active)return;e.stopImmediatePropagation();if(start){end=cell(e)||end;pending=rectangle();draw();}if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);},true);
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&(active||!panel.hidden)){stop();hiddenSite=selected();}});
- function refresh(){
+ function refresh(requestedBed){
   if(active)return;
   const s=state(),p=s.projects.find(p=>p.id===selected());
   reopen.hidden=!p?.cultivation;
   if(!p||p.work<PROJECTS[p.key].work||hiddenSite===p.id){panel.hidden=true;delete document.body.dataset.cultivationOpen;return;}
   if(lastSite!==p.id){lastSite=p.id;bedId=0;hiddenSite=null;wholeSite=true;bulkFeedback='';content.scrollTop=0;}
   const farm=ensureCultivation(s,p);if(!farm){panel.hidden=true;delete document.body.dataset.cultivationOpen;return;}
+  if(farm.beds[requestedBed]){bedId=requestedBed;wholeSite=false;content.scrollTop=0;}
   panel.hidden=false;document.body.dataset.cultivationOpen='true';
   const signature=JSON.stringify([Math.floor(s.time/(3200/24)),p.id,bedId,wholeSite,p.fieldSize,s.materials[`${farm.beds[bedId]?.crop}_seed`],s.materials.compost,s.money,farmAutoBuy(s,p),s.trip?.material,s.secondTrip?.material,s.delivery?.material,farm.beds.map(b=>[b.crop,b.rotation,b.legumeCredit,b.stage,harvestExpired(b,s.time),harvestYield(b,s.time),b.density,b.irrigation,b.residues,Math.floor((b.droughtDamage||0)*100),Math.floor(b.growth*100),Math.floor(b.moisture*100),Math.floor(b.fertility*100),Math.floor(b.cover*100),Math.floor(b.residueKg*10),Math.floor(b.irrigated)]),(s.operations||[]).filter(o=>o.site===p.id&&!o.done).map(o=>[o.id,o.status,Math.floor(o.work)])]);
   if(signature===lastRender)return;
@@ -158,5 +159,5 @@ export function installFarmingUI({state,selected,scene,hit,controls,select,chang
    content.querySelector('#confirm-field').focus({preventScroll:true});
   return true;
  }
- return {refresh,previewCorner,markCorner,placingField:()=>active,open:()=>{hiddenSite=null;lastRender=null;refresh();}};
+ return {refresh,previewCorner,markCorner,placingField:()=>active,open:bed=>{hiddenSite=null;lastRender=null;refresh(bed);}};
 }
