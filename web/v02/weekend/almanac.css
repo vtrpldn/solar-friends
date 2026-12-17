@@ -150,6 +150,100 @@
 
 #management[data-screen="crafting"] #management-message { display: none; }
 #management-message:empty { display: none; }
-/* More than four figures break into even rows, each starting flush left. */
-#management:is([data-screen="water"], [data-screen="power"]) .management-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
-#management:is([data-screen="water"], [data-screen="power"]) .management-stats > div:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
+
+/* A fixed index keeps the active location in view while its tools change. */
+#management .management-tabs button.active::after { color: inherit; opacity: 1; border-color: #fff7df99; }
+#management :is(input, select, summary):focus-visible { outline: 3px solid #537d78; outline-offset: 2px; }
+#management .management-stats small { font-size: 11px; }
+#management #management-message { font-size: 13px; line-height: 1.35; }
+#management:is([data-screen="water"], [data-screen="power"]) .management-main {
+  overflow: hidden; min-height: 0; padding: 0; scrollbar-gutter: auto;
+}
+#management:is([data-screen="water"], [data-screen="power"]) .management-stats {
+  grid-template-columns: 1.05fr 1fr 1fr 1fr 1.24fr;
+}
+#management:is([data-screen="water"], [data-screen="power"]) .management-stats strong {
+  font-size: 17px;
+}
+#management .management-stats span { font-size: 12px; line-height: 1.4; }
+#management:is([data-screen="water"], [data-screen="power"]) #management-intro { max-width: none; }
+#network-screen:not([hidden]) {
+  height: 100%; display: flex; flex-direction: column; gap: 12px;
+}
+#network-title, #grid-power-panel h3 { display: none; }
+#management #grid-power-panel:not([hidden]) {
+  display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto;
+  gap: 2px 12px; padding: 9px 14px; margin: 0;
+}
+#management #grid-power-panel > button { grid-column: 2; grid-row: 1 / 3; margin: 0; align-self: center; }
+#management #grid-power-status { font-weight: 650; color: #3d4d36; font-size: 14px; }
+#management #grid-tariff-description { color: #675d47; }
+.network-toolbar {
+  display: flex; gap: 6px; align-items: center; padding: 5px 5px 11px;
+  border-bottom: 1px solid #d8ccaa;
+}
+#management .network-toolbar button, #management .network-entry, #management #utility-links button {
+  padding: 9px 12px; font-size: 14px; border-radius: 7px;
+  border: 1px solid transparent; box-shadow: none; background: transparent;
+}
+#management .network-toolbar button:hover, #management .network-entry:hover, #management #utility-links button:hover {
+  background: #eee7cd;
+}
+#management .network-toolbar button[aria-pressed="true"],
+#management .network-node .primary-action,
+#management #town:enabled, #management [data-action="production"]:enabled {
+  color: #fff7df; background: #40563e; border-color: #40563e; box-shadow: none;
+}
+#management .network-toolbar input { width: 32%; margin: 0 0 0 auto; font-size: 14px; }
+.network-layout:not([hidden]) {
+  display: grid; grid-template-columns: minmax(205px, .72fr) minmax(0, 1.28fr); gap: 16px; min-height: 0; flex: 1;
+}
+#management #network-nodes, #network-detail, #network-connections {
+  min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px;
+  scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: #b9a87e transparent;
+}
+#management #network-nodes { display: block; font-size: 14px; line-height: 1.5; }
+#management .network-entry {
+  display: block; width: 100%; text-align: left; border-bottom-color: #d8ccaa; margin-bottom: 3px;
+}
+#management .network-entry[aria-pressed="true"], #management .stock-card[aria-pressed="true"] {
+  background: #e5ebd8; border-color: #94a579; box-shadow: inset 4px 0 0 #40563e; color: #33462f;
+}
+.network-entry strong, .network-entry small { display: block; line-height: 1.4; }
+.network-entry small { font-size: 12px; font-weight: 450; color: #5f5745; margin-top: 2px; }
+#management .network-warning { color: #923e24; font-weight: 650; }
+.network-warning progress { accent-color: #a1492d; }
+#management .node-heading strong { font-size: 19px; flex: 1; }
+#management .node-heading button { flex: none; align-self: center; }
+#management .network-node button { font-size: 13px !important; }
+#management #network-detail { background: #fbf3de; border: 1px solid #d8ccaa; border-radius: 10px; }
+#management #network-detail .network-node { background: none; border: none; padding: 12px; gap: 14px; }
+#management .node-detail { font-size: 14px; line-height: 1.5; }
+#management[data-screen="power"] .node-detail { display: block; }
+#management[data-screen="power"] .node-detail p { margin-bottom: 2px; }
+#management .node-detail progress { width: 100%; }
+#management #network-connections #connection-hint { font-size: 13px; margin: 0 0 12px; }
+#management #utility-links { gap: 2px; }
+#management #utility-links button { border-bottom-color: #d8ccaa; font-weight: 500; }
+#management #utility-links button[aria-pressed="false"] { color: #923e24; border: 1px dashed #cfae95; }
+#management #utility-links button:not([aria-pressed]) { color: #923e24; justify-self: start; }
+
+#management .management-side label { font-size: 13px; font-weight: 650; }
+#management .management-side .hint { font-size: 12px; line-height: 1.45; }
+#management .management-side select { font-size: 13px; }
+#management .management-side #town, #management .management-side #sell {
+  padding: 10px; font-size: 13px; line-height: 1.45; border-radius: 8px;
+}
+#management .village-purchases {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; font-size: 13px;
+  padding: 4px 4px 10px; border-bottom: 1px solid #d8ccaa;
+}
+#management .village-purchases button { flex: none; font-size: 13px; padding: 8px 12px; }
+#management .stock-card strong { color: #425737; font-variant-numeric: tabular-nums; }
+#management .stock-card:disabled strong { color: #605d46; }
+#management .production-site [data-action="production"] { font-size: 13px; border-radius: 8px; }
+#management .network-entry small { letter-spacing: normal; }
+#management .production-site p { color: #635942; font-size: 13px; }
+#management .stock-card .stock-name { font-size: 13px; }
+#management .stock-card .stock-detail { font-size: 12px; letter-spacing: normal; }
+#management .network-toolbar button:hover, #management .network-entry:hover { transform: none; }

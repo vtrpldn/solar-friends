@@ -1,17 +1,32 @@
 import {roomFor,used,receivingStock} from './stores.js';
 import {projectLabel} from './project-names.js';
+import {pendingExports} from './physical-trade.js';
 import {quantityText} from './material-measures.js';
 
 function contents(items,materials) {
   return Object.entries(items||{}).filter(([,n])=>n>0)
     .map(([id,n])=>quantityText(id,n)+' '+materials[id].name.toLowerCase()).join(' · ') || 'Empty';
 }
-export function storagePanel(s,defs,materials,inspect,open,onToggle){
+export function storageBreakdown(s, defs, capacity) {
+  const sites = s.projects.filter(p => roomFor(p, defs));
+  const receiving = receivingStock(s,defs);
+  const separate = sites.reduce((n,p) => {
+    const room = roomFor(p,defs);
+    return n + (room.shared ? 0 : room.capacity);
+  }, 0);
+  const shared = sites.filter(p => roomFor(p,defs).shared);
+  const reserved = {};
+  for (const order of pendingExports(s))
+    reserved[order.material] = (reserved[order.material] || 0) + order.quantity;
+  return {sites, receiving, shared, reserved, base: capacity - separate};
+}
+
+export function storagePanel(s,defs,materials,inspect,open,onToggle,capacity){
   const panel=document.createElement('details');
   panel.className='local-stores';
   panel.open=open;
   panel.ontoggle=()=>{if(panel.isConnected)onToggle(panel.open);};
-  const sites=s.projects.filter(p=>roomFor(p,defs)&&!p.removal);
+  const {sites, receiving, shared, reserved, base} = storageBreakdown(s, defs, capacity);
   const title=document.createElement('summary');
   title.textContent='Storage locations · '+sites.length+' buildings';
   panel.append(title);
@@ -24,12 +39,15 @@ export function storagePanel(s,defs,materials,inspect,open,onToggle){
     list.textContent=contents(items,materials);
     line.append(heading,list);panel.append(line);
   }
+  const dockUsed = used({stores:receiving}) + shared.reduce((sum,p) => sum + used(p), 0);
+  row(s.mode==='sandbox'?'Receiving · Unlimited supplies':
+    `Receiving crates · ${dockUsed} / ${base}${shared.length ? ' including camp shelves' : ''}`, receiving);
   for(const p of sites){
     const room=roomFor(p,defs);
-    row(projectLabel(p,defs)+' · '+used(p)+' / '+room.capacity+(p.storagePaused?' · Intake paused':''),p.stores,p);
+    row(projectLabel(p,defs)+' · '+used(p)+' / '+room.capacity+(room.shared?' · Part of receiving':'')+(p.removal?' · Removal planned':p.storagePaused?' · Intake paused':''),p.stores,p);
   }
-  for(const r of s.people)if(r.stockRun?.picked)row(r.name+' · In transit',{[r.stockRun.id]:r.stockRun.n});
-  row(s.mode==='sandbox'?'Receiving · Unlimited supplies':'Receiving crates · Unsorted supplies',receivingStock(s,defs));
+  for(const r of s.people)if(r.stockRun?.picked)row(r.name+' · In transit · '+r.stockRun.n,{[r.stockRun.id]:r.stockRun.n});
+  if (Object.keys(reserved).length) row('Reserved for sale · '+used({stores:reserved}),reserved);
   return panel;
 }
 

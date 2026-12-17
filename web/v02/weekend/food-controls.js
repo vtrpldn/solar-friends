@@ -1,21 +1,72 @@
 import {pantryForecast} from './food-planning.js';
-import {foodPolicy} from './food-policy.js';
-import {ensureFoodStorage,FOOD_DAYS} from './food-storage.js';
+import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
+import {ensureFoodStorage,FOOD_DAYS,FOOD_SERVINGS} from './food-storage.js';
 import {coolingStatus,coolingText} from './cold-storage.js';
 import {inventoryOwnership} from './economy-inventory.js';
 import {quantityText} from './material-measures.js';
+import {productionBlocker, queueProduction, PROCESSES} from './simulation.js';
+import {canSwitchBuilding, switchBuilding} from './infrastructure.js';
 
-export function foodControls(root,s,projects,recipes,materials,refresh){
+// Both entry points offer a switch OR a production order. Only the second
+// operation reserves stock (even when the order has to wait for power).
+export function productionAction(s, siteId, recipeId) {
+  const node = s.infrastructure.nodes[siteId], recipe = PROCESSES[recipeId];
+  if (s.stage !== 'playing') return {disabled: true, reason: 'Choose a campsite first.'};
+  if (node?.enabled === false) {
+    const disabled = !canSwitchBuilding(s.infrastructure, node);
+    return {
+      switchOn: true, disabled,
+      label: KITCHEN_KINDS.includes(node.kind) ? 'Switch kitchen on' : 'Switch building on',
+      reason: disabled ? 'This building cannot be switched on here.' : '',
+    };
+  }
+  const reason = productionBlocker(s, siteId, recipeId);
+  let label = null;
+  if (recipeId === 'meals' && !s.operations?.some(o => o.site === siteId && !o.done && !o.water))
+    label = `Queue meal batch · ${quantityText('food', recipe.input.food)} ingredients · ${recipe.water} L water`;
+  return {disabled: !!reason, label, reason};
+}
+
+export function runProductionAction(s, siteId, recipeId) {
+  const action = productionAction(s, siteId, recipeId);
+  if (action.disabled) return action.reason;
+  if (action.switchOn) {
+    switchBuilding(s.infrastructure, siteId);
+    return 'Switched on. No new job queued or ingredients reserved.';
+  }
+  const error = queueProduction(s, siteId, recipeId);
+  const node = s.infrastructure.nodes[siteId];
+  return error || (node?.demand > 0 && node.power < .99
+    ? 'Job queued. Supplies reserved while the building waits for power.'
+    : 'Job queued. Residents will collect supplies and get to work.');
+}
+
+// Count each picked-up load once. A few eggs on a shelf and the remainder
+// in transit can form a whole serving only when considered together.
+export function foodPlanText(s, forecast = pantryForecast(s)) {
+  if (s.mode === 'sandbox') return 'Food forecasts are inactive in sandbox.';
+  let moving = 0, stored = 0;
+  for (const [id, size] of Object.entries(FOOD_SERVINGS))
+    stored += (s.materials[id] || 0) / size;
+  for (const {stockRun: job} of s.people)
+    if (job?.picked && FOOD_SERVINGS[job.id]) moving += job.n / FOOD_SERVINGS[job.id];
+  const amount = n => Number(n.toFixed(2));
+  const horizon = s.foodReserveDays ?? 1.5;
+  return `${forecast.target} portions needed for ${horizon} ${horizon === 1 ? 'day' : 'days'} · ${amount(stored)} in stores · ${amount(moving)} on local deliveries. ` +
+    `${forecast.served} of ${forecast.target} planned portions usable before expiry. ` +
+    (forecast.shortfall ? `${forecast.shortfall} portions short. Cook, preserve or buy food to cover your reserve.` : 'Your chosen reserve is covered.');
+}
+
+export function foodControls(root,s,projects,recipes,materials,refresh,forecast=pantryForecast(s)){
  const policy=foodPolicy(s),storage=ensureFoodStorage(s),panel=document.createElement('section');panel.className='food-management';
  const make=(parent,tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
  make(panel,'h3','From pantry to plate');
- make(panel,'p','Keep food for today, cook what needs using, and set aside provisions for later. Residents still need time, water and energy to prepare each batch.');
- const forecast=pantryForecast(s);
+ make(panel,'p','The rough days estimate counts whole portions before spoilage. The reserve plan checks expiry at three portions per resident per day.');
  if(s.mode!=='sandbox'&&forecast.shortfall)make(panel,'p',`Food reserve warning: ${forecast.shortfall} portions short of your chosen reserve. Check incoming supplies, prepare meals or buy food.`);
  const controls=make(panel,'fieldset');controls.className='food-policy-controls';make(controls,'legend','Kitchen policy');
- const toggle=make(controls,'button',policy.automatic?'Automatic food management: on':'Automatic food management: off');toggle.setAttribute('aria-pressed',String(policy.automatic));toggle.disabled=s.mode==='sandbox';toggle.dataset.disabledReason='Food automation is inactive in sandbox, where food is unlimited.';toggle.onclick=()=>{policy.automatic=!policy.automatic;refresh();};
+ const toggle=make(controls,'button',policy.automatic?'Automatic food management: on':'Automatic food management: off');toggle.dataset.action='food-policy';toggle.setAttribute('aria-pressed',String(policy.automatic));toggle.disabled=s.mode==='sandbox';toggle.dataset.disabledReason='Food automation is inactive in sandbox, where food is unlimited.';toggle.onclick=()=>{policy.automatic=!policy.automatic;refresh();};
  for(const [key,label]of [['freshDays','Fresh-meal target (days)'],['provisionDays','Dried-provision target (days)']]){
-  const field=make(controls,'label',label),input=make(field,'input');input.type='number';input.min=0;input.max=7;input.step=.5;input.value=policy[key];input.disabled=s.mode==='sandbox';input.dataset.disabledReason='Food reserve targets are inactive in sandbox, where food is unlimited.';
+  const field=make(controls,'label',label),input=make(field,'input');input.setAttribute('aria-label',label);input.type='number';input.min=0;input.max=7;input.step=.5;input.value=policy[key];input.disabled=s.mode==='sandbox';input.dataset.disabledReason='Food reserve targets are inactive in sandbox, where food is unlimited.';
   input.onchange=()=>{policy[key]=Math.max(0,Math.min(7,Number(input.value)||0));refresh();};
  }
  make(controls,'p',s.mode==='sandbox'?'Food automation and spoilage forecasts are inactive in sandbox.':'Targets use three portions per resident per day. Whole batches only; keep one day of edible food untouched. Existing kitchen jobs finish before the policy queues another batch. While this is on, residents also set aside for sale any food that would spoil before the village could eat it.');
@@ -44,6 +95,6 @@ export function foodControls(root,s,projects,recipes,materials,refresh){
   make(panel,'p',`${materials[id].name}: ${quantityText(id,row.reserved)} reserved · ${quantityText(id,row.processing)} being processed · ${quantityText(id,row.transit)} in transit`);
  }
  if(!found)make(panel,'p','No food committed or in transit.');
- make(panel,'p','Incoming supplies are not edible stock yet. Delivery delays and spoilage can change what arrives.');
+ make(panel,'p','The forecast includes edible food carried between village stores. It excludes incoming town orders, future harvests and unfinished batches.');
  root.append(panel);
 }
