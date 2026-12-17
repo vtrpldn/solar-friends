@@ -53,7 +53,7 @@ function recipesFor(recipes,kind){
 
 // Lower is more urgent; null means residents have no reason to start it now.
 export function workNeed(s,recipe,recipes,defs,count,batches=WORKING_BATCHES) {
-  if (recipe.local || recipe.installation || recipe.bedAction) return null;
+  if (recipe.requested || recipe.local || recipe.installation || recipe.bedAction) return null;
   if (recipe.equipmentRepair) return equipmentSummary(s,recipe.equipmentRepair).broken > 0 ? -1 : null;
   const outputs = Object.keys(recipe.output);
   // Perishable food is harvested, cooked and bought against the food reserve instead.

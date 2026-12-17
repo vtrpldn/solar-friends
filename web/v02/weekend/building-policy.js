@@ -11,7 +11,7 @@ const productionKinds=new Set(['supply-5','workshop','kitchen','camp-kitchen','s
 export const mainProduct=recipe=>Object.keys(recipe.output)[0];
 export function acceptsTarget(site,defs,recipe){
   const def=defs[site.key];
-  return !!def && site.work>=def.work && productionKinds.has(def.kind) &&
+  return !!def && site.work>=def.work && (productionKinds.has(def.kind)||recipe?.requested) &&
     recipe?.kind===def.kind && !recipe.installation && !recipe.equipmentRepair &&
     !!mainProduct(recipe) && mainProduct(recipe)!=='scraps';
 }

@@ -1,3 +1,4 @@
+import {SITE_ACTIONS} from './site-actions.js';
 import {industryStock,localProcesses,workshopHeat} from "../library/local-industry.js";
 import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
@@ -483,3 +484,4 @@ for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[i
 for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,logs:1},output:{meals:4},work:70};
 PROCESSES.corn_feed={name:'Prepare corn feed supplement',kind:'supply-5',input:{corn:4},output:{fodder:1,scraps:1},work:30};
 Object.assign(PROCESSES,localProcesses);
+for(const [id,action] of Object.entries(SITE_ACTIONS))PROCESSES[id]={...action,requested:true};

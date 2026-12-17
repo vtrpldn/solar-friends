@@ -33,7 +33,7 @@ function mealRecipes(recipes,kind){
   groups=new Map();
   for(const entry of Object.entries(recipes)){
    const recipe=entry[1];
-   if(!KITCHEN_KINDS.includes(recipe.kind)||!recipe.output.meals)continue;
+   if(recipe.requested||!KITCHEN_KINDS.includes(recipe.kind)||!recipe.output.meals)continue;
    if(!groups.has(recipe.kind))groups.set(recipe.kind,{fresh:[],preserved:[]});
    groups.get(recipe.kind)[recipe.preservedDays?.meals?'preserved':'fresh'].push(entry);
   }

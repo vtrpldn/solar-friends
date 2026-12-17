@@ -57,7 +57,7 @@ export function farmSurplus(s,projects,recipes) {
   const freshTarget=Math.ceil(daily*policy.freshDays), dryTarget=Math.ceil(daily*policy.provisionDays);
   const cooking={}, preserved={};
   if(KITCHEN_KINDS.some(kind=>sites.has(kind)))for(const r of Object.values(recipes)) {
-    if(!r.output.meals||!sites.has(r.kind)||!KITCHEN_KINDS.includes(r.kind))continue;
+    if(r.requested||!r.output.meals||!sites.has(r.kind)||!KITCHEN_KINDS.includes(r.kind))continue;
     const id=crops.find(key=>r.input[key]);
     if(!id)continue;
     const kg=r.input[id], portions=r.output.meals;

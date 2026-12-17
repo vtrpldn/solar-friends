@@ -626,7 +626,7 @@ export function buildingOperatingStatus(s,p) {
   }
   if(gatheringStatus(s,p))return result(gatheringState(s,p),gatheringStatus(s,p));
   if(p.readyAt>s.time)return result('Growing',`Ready in about ${Math.ceil((p.readyAt-s.time)*.45)} game minutes.`);
-  if(def.kind==='home')return result('Ready','Ready for residents to rest in.');
+  if(def.kind==='home'&&!p.replenish)return result('Ready','Ready for residents to rest in.');
   const next=residentWorkPlan(s,p).reason;
   return result('Ready',Object.values(PROCESSES).some(r=>r.kind===def.kind)?(next?`No batch in progress. ${next}`:'No batch is currently in progress.'):'Built and ready to use.');
 }
@@ -872,7 +872,7 @@ export function offDuty(s) {
 // A food byproduct alone must never turn them into emergency food sources.
 const foodRecipesByKind = new Map();
 for (const [id, recipe] of Object.entries(PROCESSES)) {
-  if (['seed-house','solar-dryer'].includes(recipe.kind)) continue;
+  if (recipe.requested||['seed-house','solar-dryer'].includes(recipe.kind)) continue;
   if (!foodRecipesByKind.has(recipe.kind) && Object.keys(recipe.output).some(id => FOOD_SERVINGS[id])) {
     foodRecipesByKind.set(recipe.kind, id);
   }
@@ -1173,7 +1173,9 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   const bed=op.farm&&p.cultivation.beds[op.farm.bed];
   const center=bed&&bedWorld(p,bed,footprint(p));
   const a=(p.rotation||0)*Math.PI/2;
-  const dest = bed ? [{x:center.x+Math.cos(a)*.5,z:center.z-Math.sin(a)*.5},{x:center.x-Math.cos(a)*.5,z:center.z+Math.sin(a)*.5}].find(point=>!occupied(s,point.x,point.z)&&route(s,r,point)) : utilitySpot(s, node, r) || (recipe.kind==="supply-5" && workSpot(s,r,p));
+  // Keep portable work clear of the receiving door at busy storage buildings.
+  const sideBench=recipe.requested && ['warehouse','covered-storage'].includes(recipe.kind);
+  const dest = bed ? [{x:center.x+Math.cos(a)*.5,z:center.z-Math.sin(a)*.5},{x:center.x-Math.cos(a)*.5,z:center.z+Math.sin(a)*.5}].find(point=>!occupied(s,point.x,point.z)&&route(s,r,point)) : (sideBench && workSpot(s,r,p)) || utilitySpot(s, node, r) || (recipe.kind==="supply-5" && workSpot(s,r,p));
   if(recipe.craft)op.status="Taking materials to the crafting workspace";
   if (!dest) {
     op.status="Waiting for an accessible work position; residents can do other work";
