@@ -41,6 +41,7 @@
     <link rel="stylesheet" href="./naturalist.css" />
     <link rel="stylesheet" href="./accessibility.css" />
     <link rel="stylesheet" href="./alerts.css" />
+    <link rel="stylesheet" href="./first-person.css" />
   </head>
   <body data-tray="closed">
     <canvas
@@ -49,6 +50,17 @@
       tabindex="0"
     ></canvas>
     <div class="paper" id="dream-light-panel" hidden><label>Lighting <select id="dream-light"></select></label><label>Art style <select id="dream-art-style"></select></label><label><input type="checkbox" id="dream-lived"> Lived-in look</label><button id="dream-frame">Frame all</button></div>
+    <section id="walk-hud" hidden aria-label="First-person exploration">
+      <div class="walk-top">
+        <div><strong></strong><span class="walk-heading"></span></div>
+        <div class="walk-home">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="#ffdb84" d="M10 1 18 18 10 14 2 18Z"/></svg>
+          <span></span>
+        </div>
+        <button>Back to village <span data-walk-key="back"></span></button>
+      </div>
+      <div class="walk-help"><span><span data-walk-key="pan"></span> Walk</span><span class="walk-jog"><span data-walk-key="pan-fast"></span> Jog</span><span>Drag or use <span class="look-keys"></span> to look</span></div>
+    </section>
     <button id="wild-watch" hidden></button>
     <span id="map-reticle" aria-hidden="true" hidden></span>
     <header>
@@ -367,6 +379,7 @@
         <div class="controls">
           <div class="view-control-row session-row"><button id="saved-villages" class="primary-action">Save &amp; load</button><button id="main-menu">Main menu</button></div>
           <strong>Camera &amp; controls</strong>
+          <button id="walk-picker" aria-haspopup="dialog">First person · Choose a resident</button>
           <div class="view-control-row camera-row">
           <button id="show-controls" aria-label="Keyboard and camera controls" aria-haspopup="dialog">Controls</button>
           <button id="rotate-left" data-shortcut="Q" aria-keyshortcuts="Q" aria-label="Rotate camera left" title="Q">

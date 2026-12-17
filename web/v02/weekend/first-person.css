@@ -1,0 +1,20 @@
+body[data-walking] > :not(#world, #walk-hud) {display:none !important}
+body[data-walking] #world {cursor:grab}
+body[data-walking] #world:active {cursor:grabbing}
+#walk-hud {position:fixed; inset:0; z-index:10; pointer-events:none; color:var(--paper); font-size:15px}
+.walk-top,.walk-help,.walk-top>div {display:flex; align-items:center; gap:14px}
+.walk-top {justify-content:space-between; margin:20px}
+.walk-top>div,.walk-help,#walk-hud button {
+  border-radius:24px; padding:10px 17px; background:#213e33eb;
+  border:1px solid #ffefbd66; box-shadow:0 3px 8px #10281d33;
+}
+.walk-heading {font-variant-numeric:tabular-nums; color:#ffdb84; min-width:68px}
+.walk-home,.walk-help {position:absolute; left:50%; transform:translateX(-50%)}
+.walk-help {bottom:24px; gap:26px; white-space:nowrap}
+#walk-hud [data-walk-key] {background:var(--paper); color:#213e33; border:1px solid currentColor; border-radius:6px; font:600 13px Outfit,system-ui; padding:2px 6px; margin:0 3px}
+#walk-hud button {pointer-events:auto; background:var(--paper); font-weight:600; color:var(--ink)}
+#walk-hud button:hover {background:#ffdf97}
+#people .resident-actions {margin-left:auto; display:grid; gap:6px}
+#people .resident-actions button {margin:0; padding:6px 14px; white-space:nowrap}
+#people .resident-actions button:first-child:enabled {background:#305848; color:var(--paper)}
+#people .resident-actions button:first-child:hover:enabled {background:#44755b}

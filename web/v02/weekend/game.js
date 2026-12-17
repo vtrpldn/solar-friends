@@ -147,9 +147,11 @@ import {
   disposeModel,
 } from "../library/catalog.js";
 import { createResident, animateResident } from "../residents/rig.js";
+import { walkingSky } from "./walking-sky.js";
+import { firstPerson } from "./first-person.js";
 import { createVisitors } from "./visitors.js";
 import {
-  enableFastNavigation,
+  enableFastNavigation, walkUnavailable,
   CAMPS,
   PROJECTS,
   PROCESSES,
@@ -323,7 +325,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-// The painted pass interprets depth as linear and requires the orthographic game camera.
+// Both playable cameras share the selected art treatment.
 const renderPaintedView = menuPreview ? null : createPaintedView(renderer);
 const camera = menuPreview
   ? new THREE.PerspectiveCamera(44, innerWidth / innerHeight, .25, 180)
@@ -393,6 +395,7 @@ function updateSunlight(time, dt) {
     scene.fog.color.set("#9daea1");
     scene.background.set("#ffe4bb");
   } else scene.background.copy(scene.fog.color);
+  updateWalkingSky(walk.resident && walk.camera,sun,solar.daylight,cloudCover,riverTime);
   atmosphere.bloom = mix("bloom") * (1 - .4 * cloudCover);
   atmosphere.paint = mix("paint");
   atmosphere.lamps = fixedLighting?.lamps ?? solar.lamps;
@@ -742,7 +745,7 @@ function updateUtilityLighting() {
   updateGroundLights(emitters,night);
   // Fade the point contribution near the ninth emitter so crossing the
   // boundary never pops an entire wall from dark to bright.
-  const lit=night ? selectBuildingLights(sys.nodes,emitters,controls.target,world,9,dreamPreview) : [];
+  const lit=night ? selectBuildingLights(sys.nodes,emitters,walk.resident ? walk.camera.position : controls.target,world,9,dreamPreview) : [];
   const boundary=lit[8] && emitters.get(lit[8].id).houseLighting.distance;
   for (let index = 0; index < 8; index++) {
     let light = utilityLights[index];
@@ -2890,7 +2893,17 @@ function renderResidents() {
         focus(r);
         message(`${r.name} · ${status.textContent}`);
       };
-      heading.append(locate);
+      const actions=document.createElement("div");
+      actions.className="resident-actions";
+      const start=document.createElement("button");
+      start.id="start-walk";
+      start.textContent="First person";
+      start.setAttribute("aria-label","Explore as "+r.name+" in first person");
+      const unavailable=walkUnavailable(s,r);
+      if(unavailable){start.disabled=true;disabledReason(start,unavailable);}
+      start.onclick=()=>explore(r);
+      actions.append(start,locate);
+      heading.append(actions);
       if (jobProject) {
         const viewJob = document.createElement('button');
         viewJob.textContent = `View project · ${projectLabel(jobProject, PROJECTS,s)}`;
@@ -3274,6 +3287,58 @@ const alerts = installAlerts({
     ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
   },
 });
+const updateWalkingSky=walkingSky(scene);
+let gridBeforeWalk=false;
+const walk=firstPerson({
+  state:()=>s, ground:residentGround, reducedMotion,
+  onExit(r,reason){
+    controls.enabled=true;
+    grid.visible=gridBeforeWalk;
+    previousMotion=captureMotion(s);
+    focusWorld();
+    requestSceneRender();
+    refreshUI();
+    if(reason)message(reason);
+  },
+});
+$("walk-picker").onclick=()=>{
+  const available=s.people.find(r=>!walkUnavailable(s,r));
+  expandedResident=available?.id ?? s.people[0]?.id;
+  setPanel("people");
+  $("start-walk")?.focus();
+};
+function explore(r){
+  if(!walk.enter(r))return;
+  setPanel(null);
+  releaseAnimal();
+  stopFollowingCanoe();
+  lenses.clear();
+  setKeyboardAim(false);
+  gridBeforeWalk=grid.visible;
+  grid.visible=false;
+  controls.enabled=false;
+  down=null;
+  focusWorld();
+  requestSceneRender();
+}
+
+function residentGround({x,z}){
+  const target=world(x,z);
+  if(ocean && coastAt(x,z,BEACH,s.landSeed)){
+    const pier=s.projects.find(p=>p.key==='fishing-pier' && p.work>=PROJECTS[p.key].work &&
+      Math.abs(x-p.x-1)<.5 && z>=p.z-1 && z<=p.z+4.5);
+    if(pier)target.y+=.25*THREE.MathUtils.smoothstep(z-pier.z,-.85,0);
+  }
+  const crossing = crossingAt(s, x, z);
+  if (crossing)
+    target.y =
+      world(
+        crossing.x + (footprint(crossing)[0] - 1) / 2,
+        crossing.z + (footprint(crossing)[1] - 1) / 2,
+      ).y +
+      bridgeDeckHeight(crossing, x, z);
+  return target;
+}
 installDock({viewMenu, lenses, open: key=>management.open(key)});
 renderUI();
 // The land takes the keys from the first press; panels take focus when opened.
@@ -3424,15 +3489,16 @@ function frame(now) {
       accumulator = result.accumulator;
       previousMotion = captureMotion(s);
     }
-    accumulator = simulationFrame(accumulator, wall, () => simulationSpeed(s, speed), step => {
+    accumulator = simulationFrame(accumulator, wall, () => walk.resident ? 1 : simulationSpeed(s, speed), step => {
       previousMotion = captureMotion(s);
       tick(s, step);
     }, undefined, pace);
   } else resetPace(pace);
   diagnostics.observe(s);
   updateSpeedButton();
-  const keyboardMoved = navigation.update(dt);
-  const cameraChanged = controls.update();
+  const walkingViewChanged=walk.update(dt);
+  const keyboardMoved = !walk.resident && navigation.update(dt);
+  const cameraChanged = walk.resident ? walkingViewChanged : controls.update();
   if (cameraChanged && placing) positionQuote();
   if (keyboardMoved) {
     releaseAnimal();stopFollowingCanoe();
@@ -3503,9 +3569,10 @@ function frame(now) {
   const rendered = !paused || s.rain || cameraChanged || now < renderUntil || renderOwed || livedPreview;
   if (rendered) {
     updateUtilityLighting();
-    plants?.frame(camera);
+    const view=walk.resident ? walk.camera : camera;
+    plants?.frame(view);
     if (menuPreview) renderer.render(scene, camera);
-    else renderPaintedView(scene, camera, atmosphere);
+    else renderPaintedView(scene, view, atmosphere);
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");
     renderOwed = false;
@@ -3567,6 +3634,7 @@ function animateResidents(seconds, visual, arrivalTime) {
   const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
     const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
+    if(r===walk.resident){g.visible=false;continue;}
     const initial=!g.rig.motion || !g.visible;
     const clock=visual.time+i*.7;
     const trip=r.action==='town' && activeTrips(s).find(t=>t.person===r.id);
@@ -3611,22 +3679,9 @@ function animateResidents(seconds, visual, arrivalTime) {
         continue;
       }
     }
-    const target = world(visual.people[i].x, visual.people[i].z),
+    const target = residentGround(visual.people[i]),
       dx = target.x - g.position.x,
       dz = target.z - g.position.z;
-    if(ocean && coastAt(visual.people[i].x,visual.people[i].z,BEACH,s.landSeed)){
-      const pier=s.projects.find(p=>p.key==='fishing-pier' && p.work>=PROJECTS[p.key].work &&
-        Math.abs(visual.people[i].x-p.x-1)<.5 && visual.people[i].z>=p.z-1 && visual.people[i].z<=p.z+4.5);
-      if(pier)target.y+=.25*THREE.MathUtils.smoothstep(visual.people[i].z-pier.z,-.85,0);
-    }
-    const crossing = crossingAt(s, visual.people[i].x, visual.people[i].z);
-    if (crossing)
-      target.y =
-        world(
-          crossing.x + (footprint(crossing)[0] - 1) / 2,
-          crossing.z + (footprint(crossing)[1] - 1) / 2,
-        ).y +
-        bridgeDeckHeight(crossing, visual.people[i].x, visual.people[i].z);
     let desiredYaw=g.rotation.y;
     if(r.walk.length) {
       // Look into the next segment as the current waypoint approaches.
@@ -3747,12 +3802,13 @@ function updateSkyAndShadows(now, dt, visual) {
     scene.fog.far = camera.far + 1;
   }
   if (menuPreview) { scene.fog.near = 34; scene.fog.far = 108; }
+  if(walk.resident){scene.fog.near=42;scene.fog.far=158;}
   atmosphere.focusDistance = camera.position.distanceTo(controls.target);
   // Keep the shadow volume over the viewed land, not the world origin.
   // Moving light and target together preserves the time-of-day sun direction.
-  const shadowExtent = menuPreview ? 42 : Math.max(16, Math.hypot(camera.right - camera.left, camera.top - camera.bottom) / (2 * camera.zoom) + 12);
+  const shadowExtent = walk.resident ? 34 : menuPreview ? 42 : Math.max(16, Math.hypot(camera.right - camera.left, camera.top - camera.bottom) / (2 * camera.zoom) + 12);
   sun.position.sub(sun.target.position).normalize().multiplyScalar(400);
-  sun.target.position.copy(controls.target);
+  sun.target.position.copy(walk.resident ? walk.camera.position : controls.target);
   sun.position.add(sun.target.position);
   Object.assign(sun.shadow.camera, { left: -shadowExtent, right: shadowExtent,
     top: shadowExtent, bottom: -shadowExtent, near: 1, far: 900 });

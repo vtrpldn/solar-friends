@@ -136,7 +136,7 @@ export function createPaintedView(renderer) {
     uniforms: {
       village: {value: target.texture}, pixel: {value: new THREE.Vector2()},
       edition: {value: 0}, studies: {value: false}, glow: {value: 0}, gouache: {value: false}, brush: {value: 1},
-      villageDepth: {value: target.depthTexture}, depthRange: {value: 1},
+      villageDepth: {value: target.depthTexture}, depthRange: {value: 1}, perspectiveNear: {value: 0},
       focusDepth: {value: 0}, viewHeight: {value: 1},
       contactRadius: {value: 1}, shadowTint: {value: new THREE.Color()},
     },
@@ -150,11 +150,19 @@ export function createPaintedView(renderer) {
       uniform sampler2D village, villageDepth;
       uniform vec2 pixel;
       uniform float glow, brush, depthRange, contactRadius, focusDepth, viewHeight;
+      uniform float perspectiveNear;
       uniform bool gouache;
       uniform int edition;
       uniform bool studies;
       uniform vec3 shadowTint;
       varying vec2 paintUV;
+      // Convert perspective depth to the same normalized distance used for
+      // painted edges, occlusion and paper shadows in the village view.
+      float depthAt(vec2 uv) {
+        float d=texture2D(villageDepth,uv).r;
+        if(perspectiveNear==0.)return d;
+        return d*perspectiveNear/(perspectiveNear+(1.-d)*depthRange);
+      }
       // Change the tonal ramp at each pixel, without blending across edges.
       vec3 gouacheTones(vec3 color) {
         vec3 luma = vec3(.2126, .7152, .0722);
@@ -256,7 +264,7 @@ export function createPaintedView(renderer) {
         float rim=0.;
         for(int j=1;j<7;j++){
           vec2 off=pixel*float(j)*vec2(-.68,.97);
-          float above=(depth-texture2D(villageDepth,paintUV+off).r)*depthRange;
+          float above=(depth-depthAt(paintUV+off))*depthRange;
           drop+=smoothstep(.28,1.2,above)/6.;
           if(j==1)rim=smoothstep(.26,1.0,-above);
         }
@@ -283,7 +291,7 @@ export function createPaintedView(renderer) {
         vec3 center = texture2D(village, paintUV).rgb;
         vec3 paint = center;
         float total = 1.0;
-        float centerDepth = texture2D(villageDepth, paintUV).r;
+        float centerDepth = depthAt(paintUV);
         float occlusion = 0.0;
         float contour = 0.0;
         // Opposite samples cancel the depth gradient of an uninterrupted slope.
@@ -295,8 +303,8 @@ export function createPaintedView(renderer) {
           // and shutters. Keep miniature contact shading against the join.
           float reach = (!studies && edition==1) ? min(contactRadius, 2.0) : contactRadius;
           vec2 offset = direction * pixel * reach;
-          float front = (centerDepth - texture2D(villageDepth, paintUV + offset).r) * depthRange;
-          float back = (centerDepth - texture2D(villageDepth, paintUV - offset).r) * depthRange;
+          float front = (centerDepth - depthAt(paintUV + offset)) * depthRange;
+          float back = (centerDepth - depthAt(paintUV - offset)) * depthRange;
           float nearest = max(front, back);
           float crease = smoothstep(.25, .85, front + back);
           occlusion += crease * (1.0 - smoothstep(1.05, 2.1, nearest));
@@ -305,7 +313,7 @@ export function createPaintedView(renderer) {
           // Balance the filter across both screen axes.
           offset = vec2(cos(angle * 2.0), sin(angle * 2.0)) * pixel * brush;
           vec3 nearby = texture2D(village, paintUV + offset).rgb;
-          float depthChange = abs(centerDepth - texture2D(villageDepth, paintUV + offset).r) * depthRange;
+          float depthChange = abs(centerDepth - depthAt(paintUV + offset)) * depthRange;
           float colorChange = length(center - nearby);
           // Reuse the four neighbouring taps to outline raised objects.
           contour = max(contour,smoothstep(.19,.79,depthChange)
@@ -331,7 +339,7 @@ export function createPaintedView(renderer) {
         vec2 grid=floor(gl_FragCoord.xy/5.);
         if(studies){
           if(edition==2) painted=texture2D(village,(grid+.5)*pixel*5./1.5).rgb;
-        } else if (edition==1) {
+        } else if (edition==1 && perspectiveNear==0.) {
           // Orthographic depth is linear. Focus on the orbit target, with
           // a sharp zone that scales with zoom and fits a resident up close.
           float error = abs(centerDepth - focusDepth) * depthRange;
@@ -345,7 +353,7 @@ export function createPaintedView(renderer) {
               vec2 delta=vec2(cos(angle),sin(angle))*sqrt(float(j)/28.);
               vec2 uv=paintUV+delta*pixel*(blur*2.);
               // Reject samples on the sharp plane and beyond the map edge.
-              float depth=texture2D(villageDepth,uv).r;
+              float depth=depthAt(uv);
               float distanceFromFocus=abs(depth-focusDepth)*depthRange;
               float weight=smoothstep(sharp,sharp+viewHeight*.08,distanceFromFocus)
                           * (1.-step(.99999,depth));
@@ -390,7 +398,9 @@ export function createPaintedView(renderer) {
     const clearAir = treatment.artStyle === 'miniature' || treatment.artStyle === 'gouache';
     material.uniforms.glow.value = clearAir ? 0 : treatment.bloom ?? 0;
     material.uniforms.focusDepth.value = (treatment.focusDistance - view.near) / (view.far - view.near);
-    material.uniforms.viewHeight.value = (view.top - view.bottom) / view.zoom;
+    material.uniforms.perspectiveNear.value = view.isPerspectiveCamera ? view.near : 0;
+    const height = view.isPerspectiveCamera ? 2 * Math.tan(THREE.MathUtils.degToRad(view.fov/2)) * 6 : (view.top - view.bottom) / view.zoom;
+    material.uniforms.viewHeight.value = height;
     material.uniforms.brush.value = (treatment?.paint ?? 1) * THREE.MathUtils.clamp(1.55 - view.zoom * .43, .8, 1.5);
     material.uniforms.depthRange.value = view.far - view.near;
     material.uniforms.shadowTint.value.copy(treatment.shadowTint);
@@ -399,7 +409,7 @@ export function createPaintedView(renderer) {
       target.setSize(size.x, size.y);
       material.uniforms.pixel.value.set(1.5 / size.x, 1.5 / size.y);
     }
-    const pixelsPerMetre = size.y * view.zoom / (view.top - view.bottom);
+    const pixelsPerMetre = size.y / height;
     material.uniforms.contactRadius.value = THREE.MathUtils.clamp(pixelsPerMetre * .45, 1.5, 8);
     renderer.setRenderTarget(target);
     renderer.render(village, view);
