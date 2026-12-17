@@ -5,6 +5,11 @@ import {METRES_PER_CELL} from '../library/scale.js';
 import { COMMUNITY } from '../library/community-defs.js';
 // Coordinates are simulation cells (2 metres). Placement reservations remain unchanged.
 export const BODY_RADIUS=.16;
+// These items stand directly on existing paving without a graded foundation.
+const streetFurniture=new Set(['garden-bench','picnic-table','streetlight','wayfinding-sign',
+ 'rain-barrel','tool-rack','seedling-bench','woodpile','clothesline','hammock','wash-station',
+ 'farm-gate','fire-circle','table-canopy','camp-kitchen','food-safe']);
+export const standsOnRoad=key=>streetFurniture.has(key);
 const small={ 'rain-barrel':[.48,.425], 'wayfinding-sign':[.18,.18], 'tool-rack':[.65,.24], 'supply-5':[1,.45], 'garden-bench':[.8,.3] };
 export function accessGeometry(p,def,size) {
  const [w,d]=size,cx=p.x+(w-1)/2,cz=p.z+(d-1)/2;
