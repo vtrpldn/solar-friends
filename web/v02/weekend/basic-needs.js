@@ -74,10 +74,14 @@ export function basicNeeds(s) {
  const warnings=nodes.flatMap(n=>wasteWarnings(n).map(text=>`${n.id===0?'Camp':`${n.kind.replaceAll('_',' ').replaceAll('-',' ')} #${n.id}`} · ${text}`));
  const washing=enabled.some(n=>['home','wash-station','eco_toilet','camp'].includes(n.kind)&&n.water[0]>=1&&n.capacity[2]-n.water[2]>=.8);
  const waiting=residents.filter(r=>r.needBlocked&&['bladder','bowels','hygiene'].some(k=>r.needs?.[k]<30));
- const sanitaryStatus=waiting.length?'alert':!usable.length||warnings.length||!washing?'watch':'good';
- const sanitarySummary=waiting.length?'Residents waiting':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
+ const camp=sys.nodes?.[0];
+ const needsService=camp?.capacity[3]>0 && camp.capacity[3]-camp.water[3]<1.5;
+ const sanitaryStatus=waiting.length||(!usable.length&&needsService)?'alert':!usable.length||warnings.length||!washing||needsService?'watch':'good';
+ const sanitarySummary=waiting.length?'Residents waiting':needsService?'Service latrine':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
  const details=[
-  usable.length?`${usable.length} of ${toilets.length} toilet sites with space`:'Temporary camp latrine',
+  usable.length?`${usable.length} of ${toilets.length} toilet sites with space`:'',
+  camp?.capacity[3]?`Temporary camp latrine · ${camp.water[3].toFixed(1)} / ${camp.capacity[3]} L used`:'',
+  needsService?'Service the waste tanks at camp':'',
   washing?'Washing stocked':'No stocked washing facility',
   waiting.length?`${waiting.length} waiting for care`:'',
   ...warnings,
