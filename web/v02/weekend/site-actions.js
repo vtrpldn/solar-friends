@@ -35,7 +35,9 @@ export const SITE_ACTIONS={
   },
 };
 
-export function siteMotion(recipe,id){
+export function siteMotion(recipe,id,work=0){
+  const motions=recipe?.craft?.motions;
+  if(motions)return motions[Math.min(motions.length-1,Math.floor(work/recipe.work*motions.length))];
   if(recipe?.motion)return recipe.motion;
   if(recipe?.equipmentRepair || recipe?.installation || id==='solar_upgrade')return 'tighten';
   if(['kitchen','camp-kitchen'].includes(recipe?.kind) && recipe.output?.meals)return 'stir';

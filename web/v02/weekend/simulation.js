@@ -53,6 +53,7 @@ import {recordEvent} from './event-history.js';
 import {footfallBefore,recordFootfall,recordStride,repairFootfall,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
 import { standsOnRoad, accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
+import {dispatchCraftOrders,validCraftOrders,nextCraftBatch} from './craft-orders.js';
 import { craftingBlocker, craftStage, practiceCraft, validCraftSkills } from './crafting.js';
 import { equipmentState, equipmentSummary, protectedEquipment, releaseEquipment, useEquipment, productionEquipment, repairEquipment, validEquipment } from './equipment.js';
 import { migrateItemProjects } from "./items.js";
@@ -558,6 +559,21 @@ export function setBuildingTarget(s,id,policy){
 export function residentWorkPlan(s,p){
   if(p.replenish)return targetPlan(s,p,PROCESSES,autonomyApi);
   return autonomousWorkPlan(s,p,PROCESSES,PROJECTS,autonomyApi);}
+const craftApi={
+  blocker:productionBlocker,queue:queueProduction,count:materialCount,name:id=>MATERIALS[id].name,
+  benches:s=>tendedProjects(s,PROJECTS).filter(p=>!p.removal && PROJECTS[p.key].kind==='supply-5' && p.work>=PROJECTS[p.key].work)
+};
+export const craftOrderStatus=(s,order)=>nextCraftBatch(s,order,PROCESSES,craftApi);
+export function orderCraft(s,site,recipe,total,parts){
+  const order={site,recipe,total,left:total,parts};
+  const p=s.projects.find(p=>p.id===site);
+  const craftOrders=[...(s.craftOrders||[]),order];
+  if(s.stage!=='playing'||!validCraftOrders({craftOrders},PROCESSES)||!p||p.removal||
+    PROJECTS[p.key].kind!==PROCESSES[recipe].kind||p.work<PROJECTS[p.key].work)return 'Choose a completed workspace and a valid order (up to 50 orders).';
+  s.craftOrders=craftOrders;
+  dispatchCraftOrders(s,PROCESSES,craftApi);
+  return '';
+}
 export function queueProduction(s, site, recipe) {
   const error=productionBlocker(s,site,recipe);
   if(error)return error;
@@ -629,6 +645,19 @@ export function buildingOperatingStatus(s,p) {
   if(def.kind==='home'&&!p.replenish)return result('Ready','Ready for residents to rest in.');
   const next=residentWorkPlan(s,p).reason;
   return result('Ready',Object.values(PROCESSES).some(r=>r.kind===def.kind)?(next?`No batch in progress. ${next}`:'No batch is currently in progress.'):'Built and ready to use.');
+}
+// Only untouched reservations can be released without a physical return trip.
+export function canReleaseCraft(s,op){
+  return op && !op.done && PROCESSES[op.recipe]?.craft && op.phase==='pickup' &&
+    op.work===0 && !op.inputsDelivered && !s.people.some(r=>r.operation===op.id);
+}
+export function releaseCraft(s,id){
+  const op=s.operations?.find(o=>o.id===id);
+  if(!canReleaseCraft(s,op))return 'This batch has already been collected or assigned.';
+  op.done=true;
+  for(const [key,n] of Object.entries(op.input||PROCESSES[op.recipe].input))
+    changeMaterial(s,key,n,undefined,'cancelled craft reservation');
+  return '';
 }
 export function moveCraftJob(s,operation,site) {
   const op=s.operations?.find(o=>o.id===operation&&!o.done&&o.phase!=='return');
@@ -1256,7 +1285,7 @@ function fishOffshore(s,r,dt,op,p){
 }
 function workOnBatch(s,r,dt,op,p,recipe,node,output){
   r.action = "produce";
-  const toolBonus=useEquipment(s,r,recipe.craft?.tool || productionEquipment(recipe),`op:${op.id}`,dt);
+  const toolBonus=useEquipment(s,r,recipe.craft ? recipe.craft.tool : productionEquipment(recipe),`op:${op.id}`,dt);
   if(recipe.craft) {
     op.crafter=r.id;
     op.work+=dt*practiceCraft(r,recipe,dt)*hydrationWorkFactor(r);
@@ -3646,6 +3675,7 @@ function planningStep(s, ctx) {
   maintainFood(s);
   if (checkSupplies) restockUpkeep(s);
   maintainWater(s);
+  if(checkSupplies)dispatchCraftOrders(s,PROCESSES,craftApi);
   if(checkSupplies)runTargets(s,PROJECTS,PROCESSES,autonomyApi);
   manageKitchens(s,PROJECTS,PROCESSES,{blocker:productionBlocker,queue:queueProduction,stored:storedMaterials,capacity:storageCapacity});
   if(checkSupplies&&s.industry)runOrders(s,PROJECTS,PROCESSES,materialCount,queueProduction,storageCapacity(s)-storedMaterials(s));
@@ -4734,6 +4764,7 @@ function restoreState(text, fail) {
     refreshSandboxFood(s);
     for (const [name, valid] of [
       ['Local stores', () => validStores(s,PROJECTS,MATERIALS)],
+      ['Craft orders',()=>validCraftOrders(s,PROCESSES)],
       ['Seed loans', () => validSeedLoans(s)],
       ['FoodPolicy', () => validFoodPolicy(s)],
       ['AnimalCare', () => validAnimalCare(s,PROJECTS)],

@@ -90,7 +90,7 @@ export function residentAction(r,upkeep,batch,recipe,downtime,seated) {
   if(upkeep?.care || upkeep?.soil || batch?.farm)return 'tend';
   if(upkeep?.target && upkeep.work>0)return 'tighten';
   if(r.action==='produce' && batch){
-    const motion=siteMotion(recipe,batch.recipe);
+    const motion=siteMotion(recipe,batch.recipe,batch.work);
     if(motion)return motion;
   }
   if(recipe?.kind==='wild-tree')return 'chop';
