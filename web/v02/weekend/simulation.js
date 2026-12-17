@@ -47,7 +47,7 @@ import { craftingBlocker, craftStage, practiceCraft, validCraftSkills } from './
 import { equipmentState, equipmentSummary, protectedEquipment, releaseEquipment, useEquipment, productionEquipment, repairEquipment, validEquipment } from './equipment.js';
 import { migrateItemProjects } from "./items.js";
 import {economyPolicies,workGroup,salePreview,validatePolicies} from './economy-policies.js';
-import {ensureFinances,recordMoney,transact,validFinances} from './finances.js';
+import {ensureFinances,transact,validFinances} from './finances.js';
 import {registerNaturalProjects,ensureNaturalLand} from './natural-resources.js';
 import {landIndex,tendedProjects,wildShortcuts,WILD_KIND,savedNodes,restoreWildNodes} from './wild-land.js';
 import { STORAGE_KINDS, crewLimit, carriedLoads, crewEfficiency, depotLoadCount } from "./construction-logistics.js";
@@ -121,7 +121,7 @@ export const CAMPS = [
 export const MATERIALS = {
   wood: { name: "timber pieces", batch: 4, quantity: 12, price: 432 },
   hardware: { name: "fastener packs", batch: 1, quantity: 2, price: 30 },
-  roofing: { name: "roof sheets", batch: 2, quantity: 6, price: 120 },
+  roofing: { name: "roof sheets", batch: 2, quantity: 6, price: 240 },
   tarp: { name: "tarp & rope kits", batch: 1, quantity: 1, price: 50 },
   tank: { name: "water tanks", batch: 1, quantity: 1, price: 320 },
   plumbing: { name: "pipe & tap kits", batch: 1, quantity: 1, price: 40 },
@@ -2082,7 +2082,7 @@ export function cancelProject(s, id) {
       if (pending) refund += pending * MATERIALS[material].price / MATERIALS[material].quantity;
     }
     refund = Math.ceil(refund * 100) / 100;
-    if (refund) { s.money += refund; recordMoney(s, refund, 'construction', `Cancelled materials for ${PROJECTS[p.key].name}`); }
+    if (refund) transact(s, refund, 'construction', `Cancelled materials for ${PROJECTS[p.key].name}`);
   }
   for (const key of ['trip', 'secondTrip']) {
     const trip = s[key];

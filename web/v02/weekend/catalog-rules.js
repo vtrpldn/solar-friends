@@ -133,7 +133,7 @@ const extraMaterials = {
   food: ["Ingredients", 4, 12, 120],
   meals: ["Prepared meals", 4, 12, 192],
   eggs: ["Eggs", 4, 12, 12],
-  compost: ["Mature compost", 4, 8, 64],
+  compost: ["Mature compost", 4, 8, 24],
   scraps: ["Organic residues", 4, 0, 0],
   seedlings: ["Vegetable seedlings", 4, 8, 24],
   tree_starts: ["Tree seedlings", 2, 4, 40],
