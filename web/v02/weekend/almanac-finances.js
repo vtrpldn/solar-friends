@@ -1,3 +1,4 @@
+import {craftAllowance} from './craft-shopping.js';
 import {financeSummary,financeTime,financeForecast} from './finances.js';
 import {gridBill} from './infrastructure.js';
 import {foodPurchaseLimit,transportCost} from './physical-trade.js';
@@ -114,6 +115,9 @@ function budgets(page,s,{open,inspect,persist}) {
     'Daily upkeep materials allowance in reais',service,'dailyBudget');
   amount(page,'Daily feed and repair shopping',`${brl(service.restockSpent??0)} spent today. Includes transport. Set above zero to buy supplies for queued jobs after using stores and local fodder.`,
     'Daily feed and repair shopping budget including transport (R$)',service,'restockBudget');
+  if(s.mode!=='sandbox')amount(page,'Daily crafting and tool repair shopping',
+    brl(craftAllowance(s).spent)+' spent today including transport. Requires Auto craft & repair in Crafting. Set 0 to stop.',
+    'Daily craft shopping budget in reais',s,'craftBudget');
   const jobs=add(page,'details');
   add(jobs,'summary',`Service jobs · ${service.jobs.length} · Vehicles & maintenance`);
   const jobSummary=add(jobs,'p',upkeepText(s));

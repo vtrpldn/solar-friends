@@ -362,7 +362,7 @@ export function createManagement({
     $("neighbours-screen").hidden = view !== "neighbours";
     if (view === "neighbours") renderNeighbours(s, $("neighbours-screen"), PROJECTS, {notify, refresh, say, ready: p => p.delivered >= requiredLoads(p)});
     $('crafting-screen').hidden = view !== 'crafting';
-    if(view==='crafting')renderCrafting(s,$('crafting-screen'),notify,refresh,open,planBuilding);
+    if(view==='crafting')renderCrafting(s,$('crafting-screen'),notify,refresh,open,planBuilding,persist);
     $("utility-panel").hidden = true;
     $("pantry-panel").parentElement.hidden = !inventoryView;
     if (villageScreen) {

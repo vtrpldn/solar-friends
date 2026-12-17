@@ -36,6 +36,11 @@ try {
  assert.equal(await auto.getAttribute('aria-pressed'),'false');
  await auto.click();
  assert.equal(await auto.getAttribute('aria-pressed'),'true');
+ const budget=root.getByLabel('Daily craft shopping budget in reais',{exact:true});
+ assert.equal(await budget.inputValue(),'0');
+ await budget.fill('125.50');
+ await budget.blur();
+ assert.match(await root.locator('.craft-shopping').innerText(),/125,50/);
  await root.getByRole('button',{name:'Jobs · 0',exact:true}).click();
  assert(await root.getByRole('heading',{name:'Nothing underway',exact:true}).isVisible());
  await root.getByRole('button',{name:'Browse things to make',exact:true}).click();

@@ -1,3 +1,5 @@
+import {craftAllowance} from './craft-shopping.js';
+import {brl} from './money.js';
 import {EQUIPMENT_IDS} from './resource-groups.js';
 import {craftIcons} from './craft-art.js';
 import {villageCraftNeeds,REPAIR_AT} from './craft-needs.js';
@@ -32,7 +34,7 @@ function button(parent, text, key, action) {
   return el;
 }
 
-export function renderCrafting(s, root, notify, refresh, open, planBuilding) {
+export function renderCrafting(s, root, notify, refresh, open, planBuilding, persist = () => {}) {
   if (!views.has(s)) views.set(s, {section: 'make', selected: {}, sites: new Map(), counts:{}, parts:new Set(), scroll: {}, expanded: new Set(), message: ''});
   const ui = views.get(s), sameVillage = roots.get(root) === s;
   const oldSection = root.dataset.section;
@@ -41,7 +43,7 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding) {
   roots.set(root, s);
   root.replaceChildren();
   root.dataset.section = ui.section;
-  const redraw = () => renderCrafting(s, root, notify, refresh, open, planBuilding);
+  const redraw = () => renderCrafting(s, root, notify, refresh, open, planBuilding, persist);
   const announce = message => {ui.message = message; notify(message);};
   const nav = add(root, 'nav', '', 'craft-tabs');
   nav.setAttribute('aria-label', 'Crafting activities');
@@ -52,15 +54,37 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding) {
   }
   const automatic=s.mode!=='sandbox' && s.autoCraft!==false;
   const needs=automatic ? villageCraftNeeds(s,PROCESSES,PROJECTS,materialCount).needs : new Map();
+  root.classList.toggle('craft-budgeted',s.mode!=='sandbox');
   if(s.mode!=='sandbox'){
     const toggle=button(nav,'Auto craft & repair · '+(automatic?'On':'Off'),'automatic',()=>{
       s.autoCraft=!automatic;
+      persist();
       announce(s.autoCraft?'Residents will make needed tools and parts, and service equipment at '+(100*REPAIR_AT)+'% wear.':
         'Automatic crafting paused. Existing jobs, your orders and building targets continue.');
       refresh();redraw();
     });
     toggle.setAttribute('aria-pressed',String(automatic));
-    toggle.title='Residents use local stock to supply village work and repair idle tools. No automatic purchases.';
+    toggle.title='Residents use local stock to supply village work and repair idle tools. Town purchases require a daily budget.';
+    const bar=add(root,'div','','craft-shopping');
+    const label=add(bar,'label','Town supplies · R$ per day');
+    const input=add(label,'input');
+    Object.assign(input,{type:'number',min:0,max:100000,step:.01,value:s.craftBudget||0});
+    input.dataset.craftFocus='craft-budget';
+    input.setAttribute('aria-label','Daily craft shopping budget in reais');
+    const balance=add(bar,'strong');
+    const hint=add(bar,'span');
+    function update(){
+      const {spent,left}=craftAllowance(s);
+      balance.textContent=brl(spent)+' spent · '+brl(left)+' left';
+      hint.textContent=!automatic ? 'Shopping paused with automatic crafting.' :
+        (s.craftBudget?'Set 0 to stop. ':'Off. ')+'Includes parts, tools and transport.';
+    }
+    input.oninput=()=>{
+      s.craftBudget=Math.min(100000,Math.max(0,Math.round((input.valueAsNumber||0)*100)/100));
+      update();
+    };
+    input.onchange=()=>{input.value=s.craftBudget||0;persist();};
+    update();
   }
   const layout = add(root, 'div', '', 'craft-layout');
   const list = add(layout, 'div', '', 'craft-list');
