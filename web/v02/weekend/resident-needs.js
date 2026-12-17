@@ -85,7 +85,11 @@ export function chooseNeed(s,r,i,api) {
  const n=ensureNeeds(r,i);
  const temperament=profileFor(r).temperament;
  // Start drinking before thirst becomes an alert, leaving time to reach a source.
- const threshold=k=>k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt : k==='hunger' && mealTime(s,r) ? 80 : 30;
+ // When there is less than a day's food, leave early servings for hungrier
+ // friends. The usual between-meal threshold still applies at every hour.
+ const earlyMeal=mealTime(s,r) && (s.mode==='sandbox' || !s.foodPolicy?.automatic ||
+   foodPortions(s)>=3*s.people.length);
+ const threshold=k=>k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt : k==='hunger' && earlyMeal ? 80 : 30;
  const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n);
  const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
    (k!=='social' || (r.mind?.quietUntil||0)<=s.time))

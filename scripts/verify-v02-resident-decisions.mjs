@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import {village,advanceUntil,DAY,HOUR} from './fixtures.mjs';
+import {village,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {save,restore,PROJECTS,PROCESSES} from '../web/v02/weekend/simulation.js';
 import {assignmentScore,discipline,level,practise,rememberAssignment,residentPlan,routine,routineBonus,shiftForecast} from '../web/v02/weekend/resident-decisions.js';
 import {finishConversation,conversationPartners} from '../web/v02/weekend/resident-mind.js';
+import {foodPolicy} from '../web/v02/weekend/food-policy.js';
 import {stockJob,putAway} from '../web/v02/weekend/stores.js';
 
 {
@@ -65,5 +66,18 @@ import {stockJob,putAway} from '../web/v02/weekend/stores.js';
   sys.biogas=10;sys.nodes[kitchen.id].water[0]=sys.nodes[kitchen.id].capacity[0];
   advanceUntil(s,()=>s.people.some(r=>r.practice?.cooking>0),{seconds:900,message:'a resident acts on a low pantry'});
   assert(restore(save(s)));
+}
+// At lunchtime a full day of meals allows an early lunch. With fewer
+// portions, keep those meals available for friends who need them first.
+for(const [portions,automatic,hunger,eats] of [
+  [15,true,65,true],[14,true,65,false],[14,true,25,true],[14,false,65,true]
+]){
+  const {s}=village({time:3*HOUR,zero:true,food:{meals:portions},emergencyFood:false});
+  foodPolicy(s).automatic=automatic;
+  const r=s.people[0];
+  r.needs.hunger=hunger;
+  advance(s,{seconds:5});
+  assert.equal(r.needTask?.kind==='hunger'||!!r.needHistory?.hunger,eats,
+    'lunch with '+portions+' portions at '+hunger+'% fullness and automatic management '+automatic);
 }
 console.log('PASS resident priorities, practice, mentoring, comfort, routines, reservations and saves');
