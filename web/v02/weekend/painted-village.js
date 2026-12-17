@@ -101,6 +101,16 @@ export function createPaintedView(renderer) {
     type: THREE.HalfFloatType,
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
   });
+  // Packed floats move half the data, which is most of what a large window costs. The two clear
+  // styles look the same either way; the printed ones turn tiny steps of tone into ragged edges.
+  const gl = renderer.getContext();
+  const packs = !!gl.getExtension('EXT_color_buffer_float') &&
+    (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES) || []).includes(4);
+  function store(type, format) {
+    if (target.texture.type === type) return;
+    Object.assign(target.texture, {type, format});
+    target.dispose();
+  }
   const scene = new THREE.Scene();
   const camera = new THREE.Camera();
   const material = new THREE.ShaderMaterial({
@@ -369,6 +379,8 @@ export function createPaintedView(renderer) {
     material.uniforms.studies.value = second;
     material.uniforms.edition.value = (second ? secondSheet : firstSheet).indexOf(treatment.artStyle);
     const clearAir = treatment.artStyle === 'miniature' || treatment.artStyle === 'gouache';
+    if (packs && clearAir) store(THREE.UnsignedInt101111Type, THREE.RGBFormat);
+    else store(THREE.HalfFloatType, THREE.RGBAFormat);
     material.uniforms.glow.value = clearAir ? 0 : treatment.bloom ?? 0;
     material.uniforms.focusDepth.value = (treatment.focusDistance - view.near) / (view.far - view.near);
     material.uniforms.perspectiveNear.value = view.isPerspectiveCamera ? view.near : 0;
