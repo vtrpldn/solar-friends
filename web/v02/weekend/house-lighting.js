@@ -1,4 +1,19 @@
 import * as THREE from "three";
+
+// Every lit surface works through all eight lamps, plus any campfire, at every pixel.
+// A lamp that is off or too far away adds nothing, so skip its share of the shading.
+// By day that is all of them. The picture is the same either way, and unlike removing
+// the lamps at dawn it never sends the village's materials back to the compiler.
+export function skipDarkLamps(chunk) {
+  const start = chunk.indexOf('getPointLightInfo('), shade = chunk.indexOf('RE_Direct(', start);
+  const end = chunk.indexOf(';', shade) + 1;
+  if (start < 0 || shade < 0) throw Error('The point light shading has changed: update skipDarkLamps');
+  return `${chunk.slice(0, start)}if ( pointLight.color != vec3( 0.0 ) ) {
+		${chunk.slice(start, shade)}if ( directLight.visible ) ${chunk.slice(shade, end)}
+		}${chunk.slice(end)}`;
+}
+THREE.ShaderChunk.lights_fragment_begin = skipDarkLamps(THREE.ShaderChunk.lights_fragment_begin);
+
 export function prepareHouseLighting(root) {
   const panes = [];
   root.updateWorldMatrix(true, true);

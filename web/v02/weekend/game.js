@@ -327,9 +327,12 @@ const scene = new THREE.Scene();
 const foliageWind=createFoliageWind();
 scene.background = new THREE.Color("#98c9dd");
 scene.fog = new THREE.Fog("#98c9dd", 90, 200);
+// The village is smoothed and depth-tested in the painted view's own target, and
+// the canvas only receives the finished picture. The menu draws straight to it.
 const renderer = new THREE.WebGLRenderer({
   canvas: $("world"),
-  antialias: true,
+  antialias: menuPreview,
+  depth: menuPreview,
 });
 if (!menuPreview) renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;

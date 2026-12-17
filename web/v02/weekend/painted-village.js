@@ -15,6 +15,7 @@ export const CLOUD_GLSL = `
                mix(cloudHash(i + vec2(0, 1)), cloudHash(i + vec2(1)), f.x), f.y);
   }
   float cloudLight(vec2 p) {
+    if (cloudStrength == 0.0) return 1.0;
     p += cloudOffset;
     float cover = cloudNoise(p * .011) * .72 + cloudNoise(p * .029 + 11.0) * .28;
     return 1.0 - cloudStrength * smoothstep(.44, .70, cover);
