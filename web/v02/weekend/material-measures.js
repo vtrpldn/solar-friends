@@ -1,7 +1,9 @@
+import {industryUnits} from "./local-industry.js";
 // Existing stock counts remain pieces/packs. Explicit definitions avoid the old
 // silent 2 kg fallback. Except eggs, these remain engineering/game assumptions.
 import {CROPS,seedId} from './crops.js';
 export const MATERIAL_UNITS=Object.freeze({
+ ...industryUnits,
  ...Object.fromEntries(Object.entries(CROPS).flatMap(([id,c])=>[[id,[c.measure[0],1,c.measure[1]]],[seedId(id),[c.start[0].replace(/s$/,''),c.start[1],c.start[1]*.002]]])),
  bucket:['bucket',1,.015],'garden-tools':['tool set',3,.025],'carpentry-tools':['tool set',4,.02],
  'harvest-basket':['basket',1,.04],'cleaning-kit':['cleaning kit',2,.02],'watering-can':['watering can',1,.015],

@@ -1,3 +1,4 @@
+import {industryStock,localProcesses} from "./local-industry.js";
 import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
 import {DRYER_RECIPES} from './solar-drying.js';
@@ -110,6 +111,7 @@ const recipes = {
   },
 };
 const extraMaterials = {
+  ...industryStock,
   cooling:["Refrigeration kit",1,1,600],
   tool_heads:['Garden tool heads',1,1,65],
   repair_supplies:['Repair supplies',1,1,15],
@@ -468,3 +470,4 @@ for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[i
 // It dries nothing and keeps nothing cold: that is what the kitchen is for.
 for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,wood:1},output:{meals:4},work:70};
 PROCESSES.corn_feed={name:'Prepare corn feed supplement',kind:'supply-5',input:{corn:4},output:{fodder:1,scraps:1},work:30};
+Object.assign(PROCESSES,localProcesses);
