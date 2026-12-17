@@ -24,6 +24,23 @@ function pendingUnits(s,recipes){
 }
 // A camp kitchen plans like a kitchen, from its own shorter list of recipes.
 export const KITCHEN_KINDS=['kitchen','camp-kitchen'];
+// The catalog is fixed after startup. Cache its groups, never the changing
+// shelf order, available ingredients or decisions for a particular village.
+const mealGroups=new WeakMap();
+function mealRecipes(recipes,kind){
+ let groups=mealGroups.get(recipes);
+ if(!groups){
+  groups=new Map();
+  for(const entry of Object.entries(recipes)){
+   const recipe=entry[1];
+   if(!KITCHEN_KINDS.includes(recipe.kind)||!recipe.output.meals)continue;
+   if(!groups.has(recipe.kind))groups.set(recipe.kind,{fresh:[],preserved:[]});
+   groups.get(recipe.kind)[recipe.preservedDays?.meals?'preserved':'fresh'].push(entry);
+  }
+  mealGroups.set(recipes,groups);
+ }
+ return groups.get(kind);
+}
 export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  const policy=foodPolicy(s);
  if(s.mode==='sandbox')return {reason:'Food automation is inactive in sandbox.'};
@@ -31,18 +48,21 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  if(s.infrastructure?.nodes[p.id]?.enabled===false)return {reason:'Kitchen is switched off.'};
  if(p.repeat)return {reason:'Following the manual repeating recipe.'};
  if(s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water))return {reason:'Kitchen has a job in progress.'};
- const storage=ensureFoodStorage(s),daily=s.people.length*3;
+ const storage=ensureFoodStorage(s),daily=s.people.length*3,groups=mealRecipes(recipes,kind);
  let space;
  let reason='Fresh meals and provisions meet their targets.';
  for(const preserved of [false,true]){
   const target=Math.ceil(daily*(preserved?policy.provisionDays:policy.freshDays));
-  const candidates=Object.entries(recipes).filter(([,r])=>r.kind===kind&&r.output.meals&&!!r.preservedDays?.meals===preserved);
-  if(!candidates.length)continue;
+  const group=preserved?groups?.preserved:groups?.fresh;
+  if(!group?.length)continue;
   // All recipes in this group draw from the same fresh or preserved target.
-  const stocked=productionStock(s,candidates[0][1],recipes);
+  const stocked=productionStock(s,group[0][1],recipes);
   if(stocked>=target)continue;
   const expiry=r=>Math.min(...Object.keys(r.input).map(id=>storage.lots[id]?.[0]?.expires??Infinity));
-  candidates.sort((a,b)=>expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
+  // Keep greens for the more efficient fresh recipe while other provisions
+  // are available. Dry only a surplus, after checking fresh meals first.
+  const candidates=group.slice().sort((a,b)=>Number(a[0]==='preserve_greens')-Number(b[0]==='preserve_greens')||
+    expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
   for(const [id,r]of candidates){
    if(stocked+r.output.meals>target){reason='Waiting for room within the meal target for a whole batch.';continue;}
    const blocked=api.blocker(s,p.id,id);if(blocked){reason=blocked;continue;}

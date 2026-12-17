@@ -2619,6 +2619,28 @@
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
+    "preserve_greens": {
+      "name": "Dry leafy greens for provisions",
+      "kind": "kitchen",
+      "input": {
+        "greens": 6
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 2
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.5625,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 8,
+        "outputKg": 6,
+        "lossKg": 2,
+        "sink": "Drying moisture losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
     "preserve_meals": {
       "name": "Prepare dried provisions",
       "kind": "kitchen",

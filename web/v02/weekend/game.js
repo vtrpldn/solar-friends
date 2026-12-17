@@ -93,6 +93,7 @@ import {profileFor,friendshipLabel} from './resident-personality.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
+import {residentPlan,disciplines,level} from './resident-decisions.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import { roadPicker } from "./road-picker.js";
@@ -1858,7 +1859,9 @@ function activateAtReticle(e) {
 }
 function togglePanel(panel) {
   if (s.stage !== 'playing') return;
-  setPanel(openPanel === panel ? null : panel);
+  // Escape closes a native dialog before its queued close event runs.
+  const open = panel === 'people' ? $("people").open : openPanel === panel;
+  setPanel(open ? null : panel);
 }
 function toggleScreen(screen) {
   if (s.stage !== 'playing') return;
@@ -2540,7 +2543,7 @@ document
   .forEach((button) => (button.onclick = () => setPanel(null)));
 $("people").addEventListener('close',()=>{
   releasePause(residentsWasPaused);
-  if(openPanel==='people')openPanel=null;
+  if(openPanel==='people' && !$('people').open)openPanel=null;
   refreshUI();
 });
 $("toggle-build-list").onclick = () => setPanel(null);
@@ -2912,6 +2915,20 @@ function renderResidents() {
         paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3');
         paragraph('Full bars mean needs are met.','small');
         detail.append(needs);
+        const plan=residentPlan(s,r,PROJECTS,PROCESSES);
+        const choices=document.createElement('dl');
+        choices.className='resident-plan';
+        for(const [label,text] of [['Why',plan.why],['Up next',plan.next],['Suggestion',plan.suggestion]]){
+          const term=document.createElement('dt'),value=document.createElement('dd');
+          term.textContent=label;
+          value.textContent=text;
+          choices.append(term,value);
+        }
+        const follow=document.createElement('button');
+        follow.textContent='Open '+({food:'Food',water:'Water',finances:'Finances',resources:'Resources',directory:'Building directory'})[plan.screen];
+        follow.onclick=()=>{setPanel(null);management.open(plan.screen);};
+        choices.lastElementChild.append(document.createElement('br'),follow);
+        detail.append(choices);
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
         const wish=aspirationStatus(s,r,PROJECTS);
         paragraph('A personal hope','h3');paragraph(`${wish.label} · ${wish.status}`);paragraph(wish.reason);
@@ -2971,6 +2988,18 @@ function renderResidents() {
         paragraph('Learning by doing','h3');paragraph(`+${Math.floor(bonus)}% speed on all work`);
         const progress=document.createElement('progress');progress.max=15;progress.value=bonus;progress.setAttribute('aria-label','Experience bonus');detail.append(progress);
         paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus.');
+        paragraph('Practical skills','h3');
+        paragraph('Trading helps decide who drives to town. Each level in other skills adds 2% work speed. Building alongside a more experienced friend speeds up learning.');
+        const skills=document.createElement('div');
+        skills.className='resident-practice';
+        for(const [field,title] of Object.entries(disciplines)){
+          const row=document.createElement('label'),meter=document.createElement('progress');
+          const value=r.practice?.[field]||0;
+          row.textContent=title+' · '+level(r,field)+'/5';
+          meter.max=1500;meter.value=value;meter.setAttribute('aria-label',title+' practice');
+          row.append(meter);skills.append(row);
+        }
+        detail.append(skills);
       } else {
         paragraph('Growing together','h3');paragraph('Residents make time for willing friends, shared interests, and listening. Sleep, urgent needs, and quiet time come first.');
         for(const friend of s.people.filter(p=>p!==r)){

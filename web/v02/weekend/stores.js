@@ -146,16 +146,17 @@ export function transferable(s,id,protectedCount){
 // Move short-lived stock to a real shelf before it receives a cooling
 // benefit. Keep household meal portions at home so pantry runs do not undo
 // the trip. A warm kitchen can hand its food to a powered one.
-function preservationJob(s,defs,sites,protectedCount){
+function preservationJob(s,defs,sites,protectedCount,runs){
   if(s.mode==='sandbox'||!s.foodStorage)return;
   const nodes=s.infrastructure?.nodes||{};
   const safe=p=>defs[p.key].kind==='food-safe'&&nodes[p.id]?.enabled;
   const cold=p=>poweredCooler(nodes[p.id]);
-  const options=sites.filter(p=>!p.storagePaused&&(cold(p)||safe(p)));
+  const options=sites.filter(p=>!p.storagePaused&&!runs.some(job=>job.to===p.id)&&(cold(p)||safe(p)));
   if(!options.length)return;
   const batches=[];
   for(const [id,lots] of Object.entries(s.foodStorage.lots))for(const lot of lots){
     if(lot.chilled||lot.preserved||lot.expires<=s.time)continue;
+    if(runs.some(job=>!job.picked&&job.from===(lot.site||0)&&job.id===id))continue;
     const source=lot.site&&sites.find(p=>p.id===lot.site);
     if(lot.site&&(!source||cold(source)||safe(source)))continue;
     if(source&&defs[source.key].kind==='home'&&['meals','food'].includes(id)&&s.people.some(r=>r.home===source.id))continue;
@@ -183,13 +184,14 @@ export function stockJob(s,defs,r,protectedCount){
   const sites=available(s,defs);
   if(!sites.length)return;
   const dock=receivingStock(s,defs);
+  const runs=s.people.filter(other=>other!==r&&other.stockRun).map(other=>other.stockRun);
   const rank=p=>p.id===r.home?0:defs[p.key].kind==='home'?1:roomFor(p,defs).items?2:3;
   sites.sort((a,b)=>rank(a)-rank(b)||distance(a,r)-distance(b,r)||a.id-b.id);
-  const cooling=preservationJob(s,defs,sites,protectedCount);
+  const cooling=preservationJob(s,defs,sites,protectedCount,runs);
   if(cooling)return cooling;
   for(const p of sites){
     const room=roomFor(p,defs),kind=defs[p.key].kind,free=room.capacity-used(p);
-    if(free<=0||p.storagePaused)continue;
+    if(free<=0||p.storagePaused||runs.some(job=>job.to===p.id))continue;
     const home=kind==='home', residents=s.people.filter(other=>other.home===p.id).length;
     if(home&&(!residents||used(p)>=residents*2))continue;
     const ids=home?['meals','food']:kind==='workshop'?parts:kind==='tool-rack'?tools:kind==='seed-house'?SEED_IDS:room.items?ingredients:Object.keys(dock);
@@ -197,8 +199,14 @@ export function stockJob(s,defs,r,protectedCount){
       if(!accepts(room,id))continue;
       const goal=home?residents*3-used(p):room.items||s.mode==='sandbox'?8-(p.stores?.[id]||0):free;
       if(goal<=0)continue;
-      const source=sites.find(q=>q!==p&&q.stores?.[id]&&rank(q)>rank(p)&&defs[q.key].kind!=='home'&&
-        (home||!(poweredCooler(s.infrastructure?.nodes[q.id])||defs[q.key].kind==='food-safe')));
+      // Prefer the shortest pickup plus delivery, not just the closest
+      // source. Avoid promising the same stock to two runners.
+      const reserved=from=>runs.some(job=>!job.picked&&job.from===from&&job.id===id);
+      const cost=q=>distance(q,r)+distance(q,p);
+      const source=sites.filter(q=>q!==p&&q.stores?.[id]&&rank(q)>rank(p)&&defs[q.key].kind!=='home'&&!reserved(q.id)&&
+        (home||!(poweredCooler(s.infrastructure?.nodes[q.id])||defs[q.key].kind==='food-safe')))
+        .sort((a,b)=>cost(a)-cost(b)||a.id-b.id)[0];
+      if(!source&&reserved(0))continue;
       // Leave a ready serving for anyone who needs to eat during the walk.
       const limit=transferable(s,id,protectedCount);
       const n=Math.min(source?.stores[id]||dock[id]||0,goal,free,16,limit);

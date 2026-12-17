@@ -21,7 +21,10 @@ const roundTrip = s => { const r = restoreWithReason(save(s)); assert(r.state, `
   const {s, sites: [kitchen]} = village({zero: true, food: {corn: 8, food: 30}, wood: 10, materials: {logs: 2}, time: 600, emergencyFood: false, buildings: ['camp-kitchen']});
   advanceUntil(s, () => s.materials.meals >= 4, {seconds: DAY, message: 'residents cook corn on the camp stove'});
   assert(s.materials.corn <= 4, 'the corn went into the pot');
-  assert(s.materials.logs < 2, 'cooking burned raw firewood');
+  // Gatherers can deliver fresh logs before the meal reaches the shelf.
+  assert(s.operations.some(o=>o.done && o.recipe==='camp_cook_corn' && o.input.logs===1));
+  assert(s.materialLedger.entries.some(e=>e.id==='logs' && e.reason==='production input' && e.quantity===-1),
+    'cooking burned raw firewood');
   assert.equal(s.wood, 10, 'camp stoves leave construction timber alone');
   advanceUntil(s, () => s.people.some(r => r.needTask?.kind === 'hunger'), {seconds: DAY, message: 'someone gets hungry'});
   const eater = s.people.find(r => r.needTask?.kind === 'hunger');
