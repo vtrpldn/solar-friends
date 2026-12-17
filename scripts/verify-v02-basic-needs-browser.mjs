@@ -30,10 +30,13 @@ try{
  dry.sys.nodes[0].water[0]=0;
  const batteryId=dry.sites[0].id;
  Object.assign(dry.sys.nodes[batteryId],{enabled:false,charge:4});
+ // Release the first WebGL scene before loading the independent water-alert fixture.
+ const storyURL=page.url();
+ await page.close();
  const urgent=await browser.newPage({viewport:{width:1280,height:720}});
  urgent.on('pageerror',e=>errors.push(e.message));
  await seedSave(urgent,dry.s);
- await urgent.goto(page.url());
+ await urgent.goto(storyURL);
  const thirst=urgent.locator('#supplies [data-need="water"]');
  assert.match(await thirst.innerText(), /Empty · 1 thirsty/);
  await thirst.click();
