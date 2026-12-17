@@ -155,3 +155,10 @@ export function receiveBlueprintShipment(s,trip){
 
 export function returnPickup(s){return s.deliveryOnly?null:activeTrips(s).find(t=>t.saleOnly&&!t.tradeSettled&&['boarding','outbound','away'].includes(t.phase));}
 export function pickupFare(s){return returnPickup(s)?0:transportCost(s);}
+
+// Allow enough whole orders to feed everyone for a day, even if each needs
+// its own trip. A manually chosen limit (including zero) always wins.
+export function foodPurchaseLimit(s,item){
+ const packs=Math.ceil(s.people.length*3/item.quantity);
+ return s.foodPurchaseBudget??Math.ceil(packs*(item.price+transportCost(s))/10)*10;
+}

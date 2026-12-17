@@ -38,7 +38,7 @@ import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,food
 import {recordProduction,validProductionAccounting} from './production-accounting.js';
 import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSION} from './construction-specs.js';
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
-import {returnPickup,pickupFare,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
+import {returnPickup,pickupFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
 import {recordEvent} from './event-history.js';
 import {footfallBefore,recordFootfall,repairFootfall,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
@@ -841,12 +841,12 @@ function maintainFood(s) {
     if(!s.log.includes(broke))say(s,broke);
     return;
   }
-  if (Math.round((spent + cost) * 100) <= Math.round((s.foodPurchaseBudget ?? 150) * 100) && supplyRun(s,'food')) {
+  if (Math.round((spent + cost) * 100) <= Math.round(foodPurchaseLimit(s,MATERIALS.food) * 100) && supplyRun(s,'food')) {
     s.foodPurchases = {day, spent: Math.round((spent + cost) * 100) / 100};
     // The trip itself is logged on departure and return. Every run is still
     // recorded for the day recap, but the policy hint is only repeated in the
     // log once it has scrolled out of the recent lines.
-    const hint='Food reserve is low: the community bought emergency ingredients. Change this policy in Resources.';
+    const hint='Food reserve is low: the community bought emergency ingredients. Change this policy in Food.';
     if(s.log.includes(hint))recordEvent(s,hint,null);else say(s,hint);
   }
 }
@@ -1462,7 +1462,7 @@ export function createWeekend(landSeed = 0) {
   return {
     version: 2,
     autonomy: 1,
-    expansionReserve:100,
+    expansionReserve:400,
     materialBillVersion:2,
     constructionLaborVersion: CONSTRUCTION_LABOR_VERSION,
     biologyVersion:2,

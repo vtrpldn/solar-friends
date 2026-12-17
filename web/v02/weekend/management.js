@@ -20,10 +20,11 @@ import {pantryForecast} from './food-planning.js';
 import {gatheringStatus} from './gathering.js';
 import {supplierAvailable} from './supplier-stock.js';
 import {marketTerms} from './local-market.js';
+import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {biologyText,CROP_CARE,IRRIGATION_POLICIES} from "./biological-production.js";
 import {materialUnitText,quantityText,physicalUnit} from "./material-measures.js";
 import {renderFinances} from "./almanac-finances.js";
-import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
+import {spendableMoney} from "./procurement-budget.js";
 import {coolingText} from './cold-storage.js';
 import {foodSafeText} from './camp-buildings.js';
 import {foodStorageText} from './food-storage.js';
@@ -47,7 +48,7 @@ import {
   queueWater, queueSanitation, say, requiredLoads,
 } from "./simulation.js";
 import {renderFarmWater} from './quintal-ui.js';
-import { LIQUIDS, liquidIndex, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
+import { LIQUIDS, liquidIndex, canSwitchBuilding, switchBuilding, GRID_POWER, gridBill } from "./infrastructure.js";
 import { illustrate } from "./ui-art.js";
 import { renderNeighbours, neighbourStats } from "./village-life-ui.js";
 const $ = (id) => document.getElementById(id);
@@ -84,7 +85,7 @@ export function createManagement({
     const grid = state().infrastructure.grid;
     grid.enabled = !grid.enabled;
     if (!grid.enabled) grid.importing = 0;
-    notify(grid.enabled ? "Grid backup connected. You pay only for imported electricity." : "Grid disconnected. The village now relies on its own power.");
+    notify(grid.enabled ? "Grid backup connected." : "Grid disconnected. The village now relies on its own power.");
     refresh();
   };
   let purchaseSettingsOpen = false, storesOpen = false;
@@ -118,6 +119,7 @@ export function createManagement({
     index.visit(view, next, options, opening);
     directoryOptions = next === 'directory' ? options : undefined;
     view = next;
+    if(next==='food' && options.budget)purchaseSettingsOpen=true;
     if (view === 'resources' || view === 'items' || view === 'food') {
       if (change || options.stock) stock.reset(view);
       trade.select(matches());
@@ -143,6 +145,7 @@ export function createManagement({
     $("management-message").textContent = "";
     refresh();
     index.land(next, options);
+    if(next==='food' && options.budget)dialog.querySelector('.purchase-settings summary')?.focus();
   }
   document
     .querySelectorAll("[data-manage]")
@@ -317,11 +320,22 @@ export function createManagement({
     $('village-screen').hidden = !villageScreen;
     $('management-stats').hidden = villageScreen;
     $("grid-power-panel").hidden = view !== "power";
-    $("grid-tariff-description").textContent=`Up to ${ECONOMY_REFERENCE.electricity.capacityKw} kW at ${brl(GRID_TARIFF)}/kWh. No standing charge. Collection budgets stay protected.`;
-    const grid = s.infrastructure.grid;
-    $("grid-power-status").textContent = `${grid.enabled ? (s.money <= 0 ? "No funds for grid power" : "Grid backup connected") : "Off-grid"} · ${formatPower(grid.importing)} imported now · ${grid.imported.toFixed(1)} kWh purchased · ${brl(grid.spent)} spent`;
-    $("toggle-grid-power").textContent = grid.enabled ? "Disconnect grid power" : "Connect grid backup";
-    $("toggle-grid-power").setAttribute("aria-pressed", String(grid.enabled));
+    if (view === "power") {
+      const grid = s.infrastructure.grid;
+      const free = s.mode === "sandbox";
+      const status = !grid.enabled ? "Off-grid" : !free && spendableMoney(s) <= 0 ? "No funds for grid power" : "Grid backup connected";
+      const paid = grid.spent + (s.finances?.fractions?.electricity || 0) / 100;
+      $("grid-power-status").textContent = `${status} · ${formatPower(grid.importing)} imported now · ${grid.imported.toFixed(1)} kWh total` +
+        (free ? "" : ` · ${brl(Math.max(0, paid))} paid`);
+      const {capacity, tariff, minimumKwh, cycleDays} = GRID_POWER;
+      const bill = gridBill(grid);
+      $("grid-tariff-description").textContent = free ? `Up to ${capacity} kW. Grid power is free in Sandbox.` :
+        `Up to ${capacity} kW at ${brl(tariff)}/kWh. Imports count toward a ${brl(tariff * minimumKwh)} minimum every ${cycleDays} days, prorated for time connected. ` +
+        `Top-up so far ${brl(bill.topUp)} · billed in ${bill.daysLeft} ${bill.daysLeft === 1 ? "day" : "days"}.` +
+        (bill.unpaid >= .005 ? ` ${brl(bill.unpaid)} overdue. Paid automatically when funds are available.` : "");
+      $("toggle-grid-power").textContent = grid.enabled ? "Disconnect grid power" : "Connect grid backup";
+      $("toggle-grid-power").setAttribute("aria-pressed", String(grid.enabled));
+    }
     const inventoryView = view === 'resources' || view === 'items' || view === 'food';
     const groups = inventoryView ? matches() : [];
     // Selling or reserving stock can change membership of the active filter.
@@ -469,12 +483,16 @@ export function createManagement({
         reserve.setAttribute('aria-pressed',String(s.emergencyFood!==false));
         reserve.onclick=()=>{s.emergencyFood=s.emergencyFood===false;refresh();};
         settingsBody.append(reserve);
-        for(const [key,label,value,max,step] of [['foodReserveDays','Food reserve in days',1.5,7,.5],['foodPurchaseBudget','Daily food purchase budget including transport (R$)',150,100000,1]]){
+        for(const [key,label,value,max,step] of [['foodReserveDays','Food reserve in days',1.5,7,.5],['foodPurchaseBudget','Daily food purchase budget including transport (R$)',foodPurchaseLimit(s,MATERIALS.food),100000,1]]){
          const field=document.createElement('label');field.textContent=label;const input=document.createElement('input');input.type='number';input.min=0;input.max=max;input.step=step;input.value=s[key]??value;input.setAttribute('aria-label',label);input.oninput=()=>{s[key]=Math.max(0,Math.min(max,Number(input.value)||0));};input.onchange=()=>{refresh();};field.append(input);settingsBody.append(field);
         }
         const pantry=document.createElement('p');pantry.className='food-forecast';pantry.setAttribute('role','status');pantry.textContent=foodPlanText(s,forecast);settingsBody.append(pantry);
         const waste=document.createElement('p');waste.textContent=s.mode==='sandbox'?'Food does not spoil in sandbox.':forecast.atRisk>0?`About ${forecast.atRisk.toFixed(1)} portions may spoil during this reserve period. Cook short-lived ingredients, dry provisions for later, or lower production targets.`:'No stored portions are forecast to spoil during this reserve period.';settingsBody.append(waste);
-        const reserveNote=document.createElement('p');reserveNote.textContent='Three portions per resident per day, earliest expiry first. Includes edible local deliveries. The budget limits spending without setting cash aside. Drivers, funds or storage may delay purchases. Set the delivery method for new orders in the town panel.';settingsBody.append(reserveNote);
+        const packCost=MATERIALS.food.price+transportCost(s);
+        const reserveNote=document.createElement('p');
+        reserveNote.textContent=`One order covers ${MATERIALS.food.quantity} portions for ${brl(packCost)} including a dedicated ${s.deliveryOnly?'delivery':'trip'}. The village needs ${s.people.length*3} portions per day. The budget limits spending without setting cash aside.`;
+        if(s.emergencyFood!==false && foodPurchaseLimit(s,MATERIALS.food)<packCost)reserveNote.textContent+=' Your daily limit is too low for a dedicated order.';
+        settingsBody.append(reserveNote);
       }
       for (const group of groups) {
         const heading = document.createElement("h4");

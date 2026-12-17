@@ -1,10 +1,13 @@
 import {financeSummary,financeTime,financeForecast} from './finances.js';
+import {gridBill} from './infrastructure.js';
+import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {brl} from './money.js';
 import {materialLedger,materialReconciliation} from './material-ledger.js';
 import {inventoryOwnership} from './economy-inventory.js';
 import {upkeep,upkeepText,serviceParts,carsSheltered} from './asset-upkeep.js';
 import {quantityText} from './material-measures.js';
 import {tripEstimateText, STARTING_ENDOWMENT} from './economy-reference.js';
+import {COMMUTE_FARE,OUTSIDE_JOBS} from './outside-work.js';
 import {dayShiftControls} from './day-shift-ui.js';
 import {projectLabel} from './project-names.js';
 import {MATERIALS,PROJECTS,PROCESSES} from './simulation.js';
@@ -63,12 +66,29 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
       add(cash,'strong',brl(forecast.low)+' – '+brl(forecast.high),'finance-range');
       add(cash,'p',`Average operating change of ${brl(forecast.mean)} per day. The range repeats the lowest and highest daily change from the last ${forecast.days} complete ${forecast.days===1?'day':'days'}, excluding new construction.`);
     } else add(cash,'p','The first forecast appears after a full day of records. Future harvests and unpaid exports are excluded.');
+    const shifts=s.people.filter(person=>person.outsideJobEnabled);
+    const weekly=shifts.reduce((sum,person)=>sum+5*(OUTSIDE_JOBS[person.id].pay-COMMUTE_FARE),0);
+    const packs=Math.ceil(s.people.length*3*7/MATERIALS.food.quantity);
+    const grocery=packs*(MATERIALS.food.price+transportCost(s));
+    reading(cash,'Five weekday shifts per scheduled worker · after bus',brl(weekly));
+    reading(cash,`Seven days of groceries · ${packs} separate orders`,brl(grocery));
+    add(cash,'p','Assumes all scheduled workers attend and every portion comes from town. Weekend meals still cost money. Harvests, shared trips and extra shifts can close a gap.');
     layout.append(dayShiftControls(s,resident,refresh,choose));
   }
   add(page,'h3','Ongoing costs');
   const row=add(page,'div','','finance-line');
   add(row,'span',`Grid power · ${brl(f.gridRate)}/hour at current demand`);
   action(row,'Manage grid power',()=>open('power'));
+  if(!sandbox){
+    const grid=s.infrastructure?.grid,bill=gridBill(grid);
+    if(bill.unpaid>0)reading(page,'Grid bill overdue',brl(bill.unpaid));
+    if(grid?.enabled || bill.minimum>0)reading(page,`Grid minimum shortfall so far · cycle ends in ${bill.daysLeft} ${bill.daysLeft===1?'day':'days'}`,brl(bill.topUp));
+    const food=MATERIALS.food,daily=s.people.length*3;
+    reading(page,`Buying all ${daily} daily portions · before transport`,brl(daily*food.price/food.quantity));
+    const policy=add(page,'div','','finance-line');
+    add(policy,'span',`Ingredients · ${brl(food.price+transportCost(s))} per ${food.quantity} portions with transport · ${s.emergencyFood===false?'auto-buy off':brl(foodPurchaseLimit(s,food))+' daily limit'}`);
+    action(policy,'Food budget',()=>open('food',{budget:true}));
+  }
   const queued=(s.trade?.orders||[]).filter(o=>['queued','loaded'].includes(o.status));
   reading(page,`Exports awaiting payment · ${queued.length} batches`,brl(queued.reduce((n,o)=>n+o.cents/100,0))+' gross');
   add(page,'p','Resident export trip · '+tripEstimateText(s.worldSettings?.town));
