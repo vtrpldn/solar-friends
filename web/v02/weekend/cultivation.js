@@ -1,4 +1,4 @@
-import {sitesWhere} from './wild-land.js';
+import {tendedProjects} from './wild-land.js';
 import {rainfallRate} from './weather.js';
 import {cropStress,validCropStress} from './crop-stress.js';
 import {materialMass} from './material-measures.js';
@@ -133,8 +133,9 @@ export function finishFarmJob(s,p,op){
  }
  op.harvestOutput=output;
 }
-export function cultivationStep(s,dt,useWater,defs){
- for(const p of sitesWhere(s,defs,hasBeds)){
+// `sites` lets the caller leave out the sites that never have beds (see wild-land.js).
+export function cultivationStep(s,dt,useWater,defs,sites=tendedProjects(s,defs)){
+ for(const p of sites){
   if(p.work<(defs[p.key]?.work||0))continue;
   const farm=ensureCultivation(s,p);if(!farm)continue;
   // Bounded steps make evaporation and decomposition stable across fast-forward.

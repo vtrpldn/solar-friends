@@ -2,9 +2,10 @@ import {practise} from './resident-decisions.js';
 import { brl } from "./money.js";
 import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze} from './animal-care.js';
 import {projectMaterials} from './project-materials.js';
-import {sitesWhere} from './wild-land.js';
+import {tendedProjects} from './wild-land.js';
 import {activeTrips} from "./trip-state.js";
 import {CROP_CARE,GAME_DAY} from './biological-production.js';
+import {sitesWhere} from './wild-land.js';
 // Inspection/service intervals are engineering assumptions, not warranties.
 export const INTERVALS={home:365,shed:365,warehouse:365,kitchen:180,workshop:180,
  'water-pump':90,well:180,'groundwater-well':365,solar_farm:180,hydro:90,greenhouse:180};

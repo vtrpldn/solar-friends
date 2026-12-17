@@ -15,7 +15,7 @@ import {survey,validNature} from './ecology.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
-import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,hasBeds,validCultivation} from './cultivation.js';
+import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
@@ -29,8 +29,13 @@ import {foodPortions,countPortions,FOOD_SERVINGS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
 import {supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
-import {roomFor,hasRoom,storeDestinations,receivingStock,stockJob,transferable,validStores} from './stores.js';
+import {roomFor,storeDestinations,receivingStock,stockJob,transferable,validStores} from './stores.js';
 import {sitesWhere,anyUnfinished} from './wild-land.js';
+import {keepsAnimals} from './asset-upkeep.js';
+import {hasBeds} from './cultivation.js';
+import {hasRoom} from './stores.js';
+import {hasSoil} from './biological-production.js';
+import {isHopedFor} from './resident-personality.js';
 import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from './car-unloading.js';
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
@@ -38,9 +43,9 @@ import {dispatchReady,validLogisticsPolicy} from './logistics-policy.js';
 import {removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
 import {orderDelivery,deliveryStep,validDelivery} from "./deliveries.js";
 import {activeTrips,uncollectedProjects,purchaseQuantity,returnedFoodQuantity} from "./trip-state.js";
-import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceParts,keepsAnimals,ANIMAL_CARE} from "./asset-upkeep.js";
+import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceParts,ANIMAL_CARE} from "./asset-upkeep.js";
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
-import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,hasSoil,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
+import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
 import {communityStep, validCommunity, eventSiteError} from "./village-life.js";
 import {coolStoredFood} from './cold-storage.js';
@@ -67,7 +72,7 @@ import { STORAGE_KINDS, crewLimit, carriedLoads, crewEfficiency, depotLoadCount 
 import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} from './world-settings.js';
 import {depositCapacity} from './land-layout.js';
 import {idleActivity,clearDowntime,downtimeInvalid} from './resident-downtime.js';
-import {workMultiplier,profileFor,isHopedFor} from './resident-personality.js';
+import {workMultiplier,profileFor} from './resident-personality.js';
 import {assignmentScore,discipline,level,practise,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
 import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed } from "./resident-needs.js";
@@ -3643,8 +3648,9 @@ function infrastructureTickStep(s, ctx) {
 function cropStep(s, ctx) {
   const {dt} = ctx;
   biologicalStep(s,dt,useWater,sitesWhere(s,PROJECTS,hasSoil));
-  cultivationStep(s,dt,useWater,PROJECTS);
-  for(const p of sitesWhere(s,PROJECTS,hasBeds)){
+  const fields=sitesWhere(s,PROJECTS,hasBeds);
+  cultivationStep(s,dt,useWater,PROJECTS,fields);
+  for(const p of fields){
     const beds=p.cultivation?.beds;
     if(!beds)continue;
     // The worst bed names the warning for the whole site.
