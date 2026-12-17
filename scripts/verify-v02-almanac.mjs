@@ -6,7 +6,7 @@ import {productionAction, runProductionAction, foodPlanText} from '../web/v02/we
 import {foodChange} from '../web/v02/weekend/food-storage.js';
 import {pantryForecast} from '../web/v02/weekend/food-planning.js';
 import {storageBreakdown} from '../web/v02/weekend/storage-ui.js';
-import {MATERIALS, PROJECTS, storageCapacity, storedMaterials} from '../web/v02/weekend/simulation.js';
+import {MATERIALS, PROJECTS, storageCapacity, storedMaterials, queueWater} from '../web/v02/weekend/simulation.js';
 
 const {s, sys, sites:[kitchen, house, lamp]} = village({
   buildings:['kitchen','house','streetlight'], zero:true, materials:{food:15},
@@ -41,6 +41,20 @@ sys.nodes[house.id].water[3]=15;
 assert.deepEqual(utilityStart(water()),{filter:'attention',id:house.id});
 assert.deepEqual(utilityStart(water(),{siteId:0}),{filter:'all',id:0}, 'The camp is a valid target');
 assert.equal(utilityStart(water(),{filter:'connections'}).filter,'connections');
+
+const {s: dry, sys: drySys, sites:[home]} = village({buildings:['house']});
+dry.people[0].needs.hydration = 12;
+drySys.nodes[home.id].enabled = false;
+drySys.nodes[home.id].water[0] = 3;
+drySys.nodes[0].water[0] = 0;
+const targets = () => utilitySites(dry, 'water', n => n.kind);
+assert.deepEqual(utilityStart(targets()), {filter:'attention', id:0}, 'Thirst never hides an empty camp tank');
+assert.match(targets().find(row => row.node.id === home.id).text, /Switch on for 3.0 L/);
+assert.match(targets().find(row => row.node.id === 0).text, /Carry water/);
+assert.equal(queueWater(dry, -1, 0), '');
+assert.match(targets().find(row => row.node.id === 0).text, /Water delivery queued/);
+drySys.nodes[0].water[0] = 30;
+assert.equal(utilityStart(targets()).filter,'all','Thirst alone is not a tank shortage');
 
 const {s: pantry, sites:[store,tarp]} = village({
   buildings:['warehouse','tarp-stores'],zero:true,food:{meals:12},wood:9,

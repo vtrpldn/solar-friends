@@ -1,5 +1,7 @@
-import {basicNeeds, formatPower} from './basic-needs.js';
-import {hasPowerService} from './infrastructure.js';
+import {drinkingTank, formatPower, waterReserve} from './basic-needs.js';
+import {canSwitchBuilding, hasPowerService} from './infrastructure.js';
+import {formatTrend, watershedLevels} from './resource-trends.js';
+import {nodeIndex} from './wild-land.js';
 import {wasteWarnings} from './session-ui.js';
 
 const $ = id => document.getElementById(id);
@@ -7,14 +9,18 @@ const fold = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().
 const controls = {attention: 'Needs attention', all: 'All sites', connections: 'Connections'};
 const lowSupply = n => n.demand > 0 && (n.power || 0) < .99;
 
-function siteStatus(view, n, operation, lowWater) {
+function siteStatus(view, n, operation, lowWater, sys) {
   if (view === 'water') {
     const warnings = wasteWarnings(n);
+    if (operation && /waiting for usable water/i.test(operation.status)) warnings.push(operation.status);
+    if (lowWater && !n.enabled && canSwitchBuilding(sys, n) && drinkingTank(n))
+      warnings.push('Switch on for ' + n.water[0].toFixed(1) + ' L of drinking water');
+    if (lowWater && n.enabled && n.maintainFresh !== undefined && n.capacity[0] - n.water[0] >= .1) {
+      const task = operation?.water;
+      const action = task ? operation.status || (task.service ? 'Service queued' : 'Water delivery queued') : 'Carry water';
+      warnings.push('Low village reserve · ' + action);
+    }
     if (warnings.length) return {alert: true, text: warnings.join(' · ')};
-    if (operation && /waiting for usable water/i.test(operation.status))
-      return {alert: true, text: operation.status};
-    if (lowWater && n.maintainFresh !== undefined && n.water[0] < n.capacity[0])
-      return {alert: true, text: 'Low village reserve · Carry water'};
   }
   if (!n.enabled)
     return {alert: !!operation, text: operation ? 'Job waiting · Switched off' : 'Switched off'};
@@ -23,7 +29,7 @@ function siteStatus(view, n, operation, lowWater) {
       return {alert: true, text: n.power > 0 && lowSupply(n) ? 'Limited power' : 'Waiting for power'};
     if (n.demand) return {text: formatPower(n.demand) + ' requested · Supplied'};
     if (n.generation) return {text: formatPower(n.generation) + ' generated'};
-    if (n.battery) return {text: n.charge.toFixed(1) + ' / ' + n.battery + ' kWh'};
+    if (n.battery) return {text: n.charge.toFixed(1) + ' / ' + n.battery.toFixed(1) + ' kWh'};
     return {text: 'On · No current demand'};
   }
   if (n.kind === 'river') return {text: 'Manual collection'};
@@ -37,12 +43,15 @@ function siteStatus(view, n, operation, lowWater) {
 // as the HUD. A switched-off idle site is an intentional choice.
 export function utilitySites(s, view, label) {
   const jobs = new Map();
-  for (const job of s.operations || []) if (!job.done && (view === 'water' || !job.water)) jobs.set(job.site, job);
-  const water = view === 'water' && basicNeeds(s).find(r => r.id === 'water');
-  const lowWater = water && (water.status === 'watch' || water.summary === 'No drinking water');
-  return Object.values(s.infrastructure.nodes)
+  for (const job of s.operations || []) {
+    if (job.done || (view === 'power' && job.water)) continue;
+    if (!jobs.get(job.site)?.water || job.water) jobs.set(job.site, job);
+  }
+  const nodes = nodeIndex(s.infrastructure).live;
+  const lowWater = view === 'water' && waterReserve(s, nodes).low;
+  return nodes
     .filter(n => view === 'water' ? n.capacity.some(Boolean) : hasPowerService(s.infrastructure, n))
-    .map(node => ({node, name: label(node), ...siteStatus(view, node, jobs.get(node.id), lowWater)}));
+    .map(node => ({node, name: label(node), ...siteStatus(view, node, jobs.get(node.id), lowWater, s.infrastructure)}));
 }
 
 export function utilityStart(rows, {siteId, filter} = {}) {
@@ -55,11 +64,43 @@ export function utilityStart(rows, {siteId, filter} = {}) {
   };
 }
 
+function renderWatershed(root, s, trends) {
+  const {groundwater, capacity, river, flowLitersPerDay} = watershedLevels(s);
+  const amount = n => Math.round(n).toLocaleString('en-US');
+  const reading = (label, value, rate) => {
+    const row = document.createElement('div');
+    const level = document.createElement('strong');
+    level.textContent = value;
+    row.append(label, level);
+    if (rate != null) {
+      const change = document.createElement('span');
+      change.textContent = formatTrend(rate, false, ' L');
+      if (rate <= -.05) change.className = 'network-warning';
+      row.append(change);
+    }
+    return row;
+  };
+  const note = document.createElement('small');
+  note.textContent = trends
+    ? 'Net changes cover the last game hour or time observed since loading. Rain replenishes the groundwater shared by all wells.'
+    : 'Net changes appear after five game minutes. Rain replenishes the groundwater shared by all wells.';
+  root.replaceChildren(
+    reading('Groundwater', amount(groundwater) + ' / ' + amount(capacity) + ' L', trends?.groundwater),
+    reading('River reserve', amount(river) + ' L', trends?.river),
+    reading('River outflow', amount(flowLitersPerDay) + ' L/day'),
+    note,
+  );
+}
+
 export function networkBrowser(card, label) {
   const screen = $('network-screen'), links = $('utility-links'), list = $('network-nodes');
   const toolbar = document.createElement('div'), body = document.createElement('div');
   const detail = document.createElement('div'), connections = document.createElement('section');
   const search = document.createElement('input'), empty = document.createElement('p');
+  const watershed = document.createElement('section');
+  watershed.id = 'watershed-summary';
+  watershed.setAttribute('aria-label', 'Watershed reserves');
+  screen.prepend(watershed);
   toolbar.className = 'network-toolbar';
   body.className = 'network-layout';
   detail.id = 'network-detail';
@@ -189,7 +230,9 @@ export function networkBrowser(card, label) {
       previous = focusedLink = null;
       search.value = '';
     },
-    render(s, view) {
+    render(s, view, trends) {
+      watershed.hidden = view !== 'water';
+      if (!watershed.hidden) renderWatershed(watershed, s, trends);
       rows = utilitySites(s, view, label);
       if (pending) ({filter, id} = utilityStart(rows, pending));
       // Keep a just-resolved site visible, with the same action focused.

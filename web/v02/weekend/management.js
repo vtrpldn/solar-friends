@@ -5,8 +5,9 @@ import {projectLabel} from './project-names.js';
 import { brl } from "./money.js";
 import { isBuildOption } from "./build-categories.js";
 import {networkBrowser} from './almanac-network.js';
+import {nodeIndex} from './wild-land.js';
 import {stockMatches, tradePane, purchaseDefaults} from './almanac-trade.js';
-import {basicNeeds,drinkingLitres,formatPower} from './basic-needs.js';
+import {basicNeeds,batteryReserve,waterReserve,formatPower} from './basic-needs.js';
 import {animalCareText, ANIMAL_RATIONS, pastureStatus} from './animal-care.js';
 import {activePen} from './husbandry-ui.js';
 import {harvestExpired,restingBed} from './cultivation.js';
@@ -58,6 +59,8 @@ const $ = (id) => document.getElementById(id);
 // Every management screen. Adding one also needs a data-manage button in both rows of index.html,
 // a keyboard binding in keyboard-shortcuts.js and a branch in render(); verify-v02-screens.mjs checks they agree.
 export const SCREENS = {
+  overview: {title: "Village overview", intro: "A look at the essentials, current risks and what to do next."},
+  directory: {title: "Building directory", intro: "Find a building, compare its supplies and services, or visit it on the map."},
   finances: {title: "Finances", intro: "See what comes in, what goes out, and what keeps the village running. Click Savings at any time to return here."},
   neighbours: {title: "Neighbours", intro: "Work, teach and celebrate with the people who live around you."},
   food: {title: "Food", intro: "Feed the village today, keep a reserve for tomorrow, and make the most of every harvest."},
@@ -71,6 +74,8 @@ export function createManagement({
   build,
   beforeOpen = () => {},
   state,
+  trends = () => null,
+  renderVillageScreen,
   refresh,
   inspect,
   notify,
@@ -176,7 +181,7 @@ export function createManagement({
         : `${formatPower(n.generation || 0)} generated · ${formatPower(n.demand || 0)} requested${n.demand ? ` · ${n.power >= 0.99 ? "Supplied" : "Needs power"}` : ""}`;
       if (n.battery) {
         const line = document.createElement("p");
-        line.textContent = `Battery ${n.charge.toFixed(1)} / ${n.battery} kWh`;
+        line.textContent = `Battery ${n.charge.toFixed(1)} / ${n.battery.toFixed(1)} kWh${n.enabled ? "" : " · Unavailable until switched on"}`;
         const meter = document.createElement("progress");
         meter.max = n.battery;
         meter.value = n.charge;
@@ -253,13 +258,15 @@ export function createManagement({
     if(view==='water' && n.capacity[0] && ['camp','well','water-storage','garden','greenhouse','orchard','quintal','grove'].includes(n.kind)) {
       const actions=document.createElement('div');actions.className='node-actions';
       const waterJob=(state().operations||[]).find(o=>!o.done && o.water && o.site===n.id);
-      const pending=!!waterJob,full=n.water[0]>=n.capacity[0];
+      const pending=!!waterJob,full=n.capacity[0]-n.water[0]<.1;
       const fetch=document.createElement('button');fetch.textContent='Carry river water';fetch.dataset.action='carry';
       disabledReason(fetch,pending ? "A water job is already queued here. Wait for it to finish." : "This tank is full. Use water or add storage first.");
       fetch.disabled=pending || full;
+      if (state().hydrology?.river === 0) fetch.textContent = 'Queue pickup when the river flows';
+      if (!fetch.disabled && n.maintainFresh !== undefined && waterReserve(state()).low) fetch.className='primary-action';
       fetch.onclick=()=>{notify(queueWater(state(),-1,n.id)||'Water collection queued for the next available resident.');refresh();};actions.append(fetch);
       if(n.maintainFresh!==undefined) {const maintain=document.createElement('button');maintain.dataset.action='maintain-water';maintain.textContent=n.maintainFresh?'Maintain drinking reserve: on':'Maintain drinking reserve: off';maintain.setAttribute('aria-pressed',String(!!n.maintainFresh));maintain.onclick=()=>{n.maintainFresh=!n.maintainFresh;refresh();};actions.append(maintain);}
-      const sources=Object.values(state().infrastructure.nodes).filter(a=>a.id!==n.id && ['groundwater-well','rain-barrel','water-pump'].includes(a.kind) && a.water[0]>=1);
+      const sources=nodeIndex(state().infrastructure).live.filter(a=>a.id!==n.id && ['groundwater-well','rain-barrel','water-pump'].includes(a.kind) && a.water[0]>=1);
       for(const source of sources){const carry=document.createElement('button');carry.dataset.action='source-'+source.id;carry.textContent=`Carry from ${label(source)}`;disabledReason(carry,pending ? "Wait for the current water job to finish." : "The receiving tank is full.");carry.disabled=pending||full;carry.onclick=()=>{notify(queueWater(state(),source.id,n.id)||'Water collection queued.');refresh();};actions.append(carry);}
       el.append(actions);
     }
@@ -282,7 +289,7 @@ export function createManagement({
       if(job){
         const status=document.createElement('p'),worker=state().people.find(r=>r.operation===job.id);
         const duration=job.water.service?45:0;
-        status.textContent=`${worker?worker.name:'Awaiting a rested resident'} · ${job.status||'Queued'}${job.water.amount?` · ${job.water.amount.toFixed(0)} water carried`:''}${duration?` · ${Math.min(100,Math.round(job.work/duration*100))}%`:''}`;
+        status.textContent=`${worker?worker.name:'Awaiting a rested resident'} · ${job.status||'Queued'}${job.water.amount?` · ${job.water.amount.toFixed(1)} L carried`:''}${duration?` · ${Math.min(100,Math.round(job.work/duration*100))}%`:''}`;
         el.append(status);
       }
     }
@@ -291,8 +298,7 @@ export function createManagement({
   }
   function render() {
     if (!dialog.open) return;
-    const s = state(),
-      nodes = Object.values(s.infrastructure.nodes);
+    const s = state();
     dialog.dataset.screen = view;
     $("management-title").textContent = SCREENS[view].title;
     $("management-intro").textContent = SCREENS[view].intro;
@@ -300,6 +306,9 @@ export function createManagement({
       b.classList.toggle("active", b.dataset.manage === view);
       b.setAttribute("aria-pressed", String(b.dataset.manage === view));
     });
+    const villageScreen = view === 'overview' || view === 'directory';
+    $('village-screen').hidden = !villageScreen;
+    $('management-stats').hidden = villageScreen;
     $("grid-power-panel").hidden = view !== "power";
     $("grid-tariff-description").textContent=`Up to ${ECONOMY_REFERENCE.electricity.capacityKw} kW at ${brl(GRID_TARIFF)}/kWh. No standing charge. Collection budgets stay protected.`;
     const grid = s.infrastructure.grid;
@@ -314,7 +323,7 @@ export function createManagement({
     document.querySelector('label[for="purchase"]').textContent = view === 'items' ? 'Town store · equipment' : view === 'food' ? 'Town store · food' : 'Town store · resources';
     $("resource-screen").hidden = !inventoryView;
     if (inventoryView) trade.render();
-    $("network-screen").hidden = inventoryView || view === "finances" || view === "crafting" || view === "neighbours";
+    $("network-screen").hidden = view !== "power" && view !== "water";
     $("finance-screen").hidden = view !== "finances";
     $("neighbours-screen").hidden = view !== "neighbours";
     if (view === "neighbours") renderNeighbours(s, $("neighbours-screen"), PROJECTS, {notify, refresh, say, ready: p => p.delivered >= requiredLoads(p)});
@@ -322,6 +331,11 @@ export function createManagement({
     if(view==='crafting')renderCrafting(s,$('crafting-screen'),notify,refresh);
     $("utility-panel").hidden = true;
     $("pantry-panel").parentElement.hidden = !inventoryView;
+    if (villageScreen) {
+      renderVillageScreen(view);
+      return;
+    }
+    const nodes = nodeIndex(s.infrastructure).live;
     $("haul-water").hidden = true;
     $("connect-utility").hidden = true;
     for (const id of ["utility-from", "utility-to", "utility-kind"]) {
@@ -439,11 +453,13 @@ export function createManagement({
         ],
       ];
     else if (view === 'power') {
+      const battery = batteryReserve(s, nodes);
       const sum = key => nodes.reduce((v, n) => v + (n.enabled ? n[key] || 0 : 0), 0);
       stats = [
         ['Local generation', formatPower(sum('generation'))],
         ['Demand', formatPower(sum('demand'))],
-        ['Stored energy', `${sum('charge').toFixed(1)} / ${sum('battery').toFixed(1)} kWh`],
+        ['Usable battery', `${battery.available.toFixed(1)} / ${battery.capacity.toFixed(1)} kWh`,
+          battery.disconnected ? `${battery.disconnected.toFixed(1)} kWh switched off` : ''],
         ['Local share since arrival', s.infrastructure.account.consumed > 0
           ? `${Math.max(0, 100 * (1 - grid.imported / s.infrastructure.account.consumed)).toFixed(0)}%` : 'No usage yet'],
         ['Undersupplied', nodes.filter(n => n.enabled && n.demand > 0 && (n.power || 0) < .99).length],
@@ -451,10 +467,20 @@ export function createManagement({
     } else {
       const needs = basicNeeds(s);
       const water = needs.find(row => row.id === 'water');
+      const reserve = waterReserve(s, nodes);
+      if (reserve.low || reserve.thirsty.length) {
+        const {thirsty} = reserve;
+        const who = thirsty.length === 1 ? thirsty[0].name + ' is thirsty. ' :
+          thirsty.length > 1 ? thirsty.length + ' residents are thirsty. ' : '';
+        const advice = reserve.low
+          ? 'Carry water to camp or a cistern. Only switched-on sites with at least 0.5 L count toward drinking reserves.'
+          : 'Check that residents can reach a stocked site. Livestock tanks are reserved for animals.';
+        $('management-intro').textContent = who + advice;
+      }
       const sanitation = needs.find(row => row.id === 'sanitation');
       const total = i => nodes.reduce((v, n) => v + n.water[i], 0).toFixed(1) + ' L';
       stats = [
-        ['Drinkable reserve', drinkingLitres(s).toFixed(1) + ' L', water.summary],
+        ['Drinkable reserve', reserve.litres.toFixed(1) + ' L', water.summary],
         ['All clean water', total(0)],
         ['Greywater', total(2)],
         ['Sewage', total(3)],
@@ -674,7 +700,7 @@ export function createManagement({
         (focus?.disabled && site ? scope.querySelector('select') : focus)?.focus({preventScroll:true});
       }
     } else if (view === 'water' || view === 'power') {
-      network.render(s, view);
+      network.render(s, view, trends());
     }
   }
   return {

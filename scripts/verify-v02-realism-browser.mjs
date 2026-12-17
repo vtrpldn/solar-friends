@@ -21,7 +21,11 @@ try{
  await page.locator('#almanac-menu > summary').click();
  await page.locator('#almanac-menu [data-manage="resources"]').click();assert.match(await page.locator('#production-sites').innerText(),/feed 0.00 kg.*drinking water 0.0 L/);await page.screenshot({path:`${out}/animal-care.png`});await page.keyboard.press('Escape');
  await page.locator('#almanac-menu > summary').click();
- await page.locator('#almanac-menu [data-manage="water"]').click();assert.match(await page.locator('#utility-summary').innerText(),/Groundwater.*river reserve/);await page.screenshot({path:`${out}/water.png`});await page.keyboard.press('Escape');
+ await page.locator('#almanac-menu [data-manage="water"]').click();
+ const readings=page.locator('#watershed-summary');
+ assert(await readings.isVisible(), 'The watershed must be visible in Water');
+ assert.match(await readings.innerText(), /Groundwater[\s\S]*River reserve[\s\S]*River outflow[\s\S]*L\/day/);
+ await page.screenshot({path:`${out}/water.png`});await page.keyboard.press('Escape');
  await page.locator('[data-panel-toggle="people"]').click();assert.match(await page.locator('#resident-detail').innerText(),/Hydration/);await page.screenshot({path:`${out}/hydration.png`});await page.keyboard.press('Escape');
  await page.reload();await page.waitForSelector('#weather-summary');await page.waitForTimeout(500);assert.deepEqual(errors,[]);
  for(const viewport of [{width:1000,height:750},{width:1280,height:720}]){await page.setViewportSize(viewport);await page.locator('#weather-summary').click();assert(await page.locator('#weather-forecast').isVisible());const box=await page.locator('#weather-forecast').boundingBox();assert(box.x>=0&&box.x+box.width<=viewport.width);await page.screenshot({path:`${out}/forecast-${viewport.width}.png`});await page.locator('#weather-summary').click();}

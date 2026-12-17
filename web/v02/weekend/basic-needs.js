@@ -7,8 +7,36 @@ const liveNodes=s=>s.infrastructure?.nodes?nodeIndex(s.infrastructure).live:[];
 
 // The drinking task needs at least half a litre at one enabled, non-animal tank.
 // A usable reserve still needs an accessible route to the water.
+export const drinkingTank = n => !['coop','goat_pasture'].includes(n.kind) && n.water?.[0] >= .5;
 export function drinkingLitres(s,nodes=liveNodes(s)){
- return nodes.reduce((litres,n)=>litres+(n.enabled!==false && !['coop','goat_pasture'].includes(n.kind) && n.water?.[0]>=.5 ? n.water[0] : 0),0);
+ return nodes.reduce((litres,n)=>litres+(n.enabled!==false && drinkingTank(n) ? n.water[0] : 0),0);
+}
+
+// A resident's immediate need and the stock left in tanks can both be urgent.
+// Keep them independent so the HUD and the water task list agree.
+export function waterReserve(s, nodes = liveNodes(s)) {
+  const here = (s.people || []).filter(r => r.outsideWork?.phase !== 'away');
+  const litres = drinkingLitres(s, nodes);
+  const daily = here.reduce((sum, r) => sum + hydrationDemand(s, r), 0);
+  const hours = daily ? litres * 24 / daily : null;
+  const active = s.mode !== 'sandbox' && here.length > 0;
+  const thirsty = active ? here.filter(r => (r.needs?.hydration ?? 100) < 30) : [];
+  const empty = active && litres < .5;
+  return {litres, hours, empty, low: active && (empty || (hours !== null && hours < 6)), thirsty};
+}
+
+// A disconnected battery keeps its charge. Only enabled batteries participate
+// in dispatch, and individual buildings still need a working connection.
+export function batteryReserve(s, nodes = liveNodes(s)) {
+  let available = 0, capacity = 0, disconnected = 0;
+  for (const node of nodes) {
+    if (node.enabled === false) disconnected += node.charge || 0;
+    else {
+      available += node.charge || 0;
+      capacity += node.battery || 0;
+    }
+  }
+  return {available, capacity, disconnected};
 }
 
 // Show small lighting loads in watts. Stored energy is measured separately in kWh.
@@ -27,10 +55,16 @@ export function basicNeeds(s) {
  const importing=sys.grid?.importing||0;
  const power=item('power','Power',short.length?'alert':importing>0?'watch':loads.length?'good':'neutral',short.length?'Shortage':importing>0?'Grid backup':loads.length?'Supplied':'No demand',short.length?`${short.length} building${short.length===1?'':'s'} undersupplied`:importing>0?`${formatPower(importing)} imported now`:`${formatPower(loads.reduce((n,a)=>n+a.demand,0))} requested`,'power');
  const residents=(s.people||[]).filter(r=>r.outsideWork?.phase!=='away');
- const fresh=drinkingLitres(s,enabled);
- const daily=residents.reduce((sum,r)=>sum+hydrationDemand(s,r),0),hours=daily?fresh/daily*24:0;
- const thirsty=residents.filter(r=>(r.needs?.hydration??100)<30);
- const water=item('water','Water',!count?'neutral':thirsty.length||fresh<.5?'alert':hours<6?'watch':'good',!count?'No residents':thirsty.length?'Residents thirsty':fresh<.5?'No drinking water':hours<6?'Low reserve':'In reserve',`${fresh.toFixed(1)} L drinking water · ${thirsty.length?`${thirsty.length} thirsty`:'access still required'}`,'water');
+ const battery=batteryReserve(s,nodes);
+ if(battery.capacity||battery.disconnected)power.detail+=` · ${battery.available.toFixed(1)} kWh usable`+(battery.disconnected ? ` · ${battery.disconnected.toFixed(1)} kWh switched off` : '');
+ const {litres,low,empty,thirsty}=waterReserve(s,enabled);
+ const status=empty||thirsty.length?'alert':low?'watch':residents.length?'good':'neutral';
+ const supply=litres<.5?'No drinking water':low?'Low reserve':'In reserve';
+ const summary=thirsty.length
+   ? [empty?'Empty':low?'Low':'',`${thirsty.length} thirsty`].filter(Boolean).join(' · ')
+   : residents.length?supply:count?'Away':'No residents';
+ const detail=`${litres.toFixed(1)} L drinking water · ${supply}`+(thirsty.length?' · '+thirsty.map(r=>r.name).filter(Boolean).join(', '):'');
+ const water=item('water','Water',status,summary,detail,'water');
  if(s.mode==='sandbox'){water.status='neutral';water.summary='Sandbox';water.detail='Resident hydration is maintained in sandbox';}
  const portions=foodReserve(s),days=count?portions/(count*3):0;
  const food=item('food','Food',!count?'neutral':!portions?'alert':days<1?'watch':'good',!count?'No residents':!portions?'No ready food':days<1?'Low reserve':'In reserve',`${portions} portions · ${days.toFixed(1)} days estimated`,'food');
@@ -58,7 +92,7 @@ export function basicNeeds(s) {
 
 const explanations={
  food:'Estimated at three portions per resident per day, before spoilage. Includes local deliveries. Excludes uncooked crops and incoming orders.',
- water:'Low reserve means under six hours at current activity and temperature. Only enabled, non-animal tanks with at least 0.5 L count.',
+ water:'Low reserve means under six hours at current activity and temperature. Only enabled, non-animal tanks with at least 0.5 L count. Residents still need a path to the water.',
  sanitation:'Toilets need space for 1.5 L. Tanks at 90% or more need attention. Access and occupancy may limit service.',
  power:'Current requested loads. Future work and nighttime lighting may need more power.',
 };
