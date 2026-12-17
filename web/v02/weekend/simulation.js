@@ -780,10 +780,15 @@ function bedHandsFull(s, r, {removalsPending, constructionPending}) {
   return removalsPending || !!(constructionPending && availableProject(s, r));
 }
 
+// Job ranking asks about the same sites for each available worker. The
+// navigation snapshot already tracks additions, removals and replacements.
+function workSite(s,id){
+  return (activeNavigation?.state===s && activeNavigation.byId.get(id)) || s.projects.find(p=>p.id===id);
+}
 // Work with a roof over it, which rain does not stop.
 function isIndoorWork(s, op) {
   if (op.water) return false;
-  const site = s.projects.find(p => p.id === op.site);
+  const site = workSite(s,op.site);
   return !!site && (site.key === 'greenhouse' || ['kitchen','camp-kitchen','workshop','seed-house'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
 }
 // Residents stop taking new work after dusk and while it rains. Arrival is the
@@ -991,7 +996,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   if (!op) op = (s.operations || []).filter(o=>!o.done).sort((a,b)=>{
     const priority=o=>o.water?0:(Object.keys(PROCESSES[o.recipe]?.output||{}).some(id=>FOOD_SERVINGS[id])&&s.infrastructure.hungry?1:2);
     // Orders from the player come before work residents started themselves.
-    return priority(a)-priority(b) || Number(!!a.auto)-Number(!!b.auto) || workPreference(r,s.projects.find(p=>p.id===b.site)?.key)-workPreference(r,s.projects.find(p=>p.id===a.site)?.key);
+    return priority(a)-priority(b) || Number(!!a.auto)-Number(!!b.auto) || workPreference(r,workSite(s,b.site)?.key)-workPreference(r,workSite(s,a.site)?.key);
   }).find(eligible);
   if ((penWaterOnly || group) && !op) return false;
   // An unfinished utility line must not interrupt a care round or divert
@@ -2264,7 +2269,8 @@ function prepareNavigation(s){
     }
     const tended=new Set(land.tended);
     const trees=s.projects.filter(p=>!tended.has(p));
-    cache={campSignature,land,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:new Map(),terrain:new Map(),routes:new Map(),roads:new Map(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
+    const byId=new Map(s.projects.map(p=>[p.id,p]));
+    cache={campSignature,land,byId,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:new Map(),terrain:new Map(),routes:new Map(),roads:new Map(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
   }
   return cache;
 }
