@@ -12,9 +12,26 @@ try{
  await page.addInitScript(({key,value})=>{if(!sessionStorage.getItem('release-fixture')){localStorage.setItem(key,value);sessionStorage.setItem('release-fixture','1');}localStorage.setItem('solar-friends-audio','{"music":0,"effects":0}');},{key:STORY_SAVE,value:JSON.stringify(s)});
  await page.goto(base+'/v2/?mode=story');await page.locator('#supplies [data-need]').first().waitFor();
  const actual=await page.evaluate(async()=> (await import('./build-info.js')).BUILD_INFO);assert.equal(actual.revision,revision);
+ // The host may omit its badge. Exercise the unmodified site first, then
+ // verify the same pointer interaction with the badge present either way.
+ const options=page.locator('.view-menu > summary');
+ await options.click();
+ assert(await page.getByRole('button',{name:'Copy bug report',exact:true}).isVisible());
+ await options.click();
+ const hostingBadgePresent=await page.evaluate(()=>{
+   if(document.querySelector('#nl-badge-frame'))return true;
+   const badge=document.createElement('iframe');
+   badge.id='nl-badge-frame';
+   badge.title='Hosting badge';
+   badge.dataset.releaseCheck='simulated';
+   badge.style.cssText='position:fixed;bottom:0;right:0;width:202px;height:64px;z-index:2147483645;border:0';
+   document.body.append(badge);
+   return false;
+ });
  await page.locator('#nl-badge-frame').waitFor({timeout:15000});
- await page.locator('.view-menu > summary').click();await page.getByRole('button',{name:'Copy bug report',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#diagnostics-status').textContent.startsWith('Bug report copied'));
- const diagnostic=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()));assert(restore(JSON.stringify(diagnostic.state)));await writeFile(out+'/diagnostic.json',JSON.stringify(diagnostic));await page.locator('.view-menu > summary').click();
+ await options.click();await page.getByRole('button',{name:'Copy bug report',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#diagnostics-status').textContent.startsWith('Bug report copied'));
+ const diagnostic=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()));assert(restore(JSON.stringify(diagnostic.state)));await writeFile(out+'/diagnostic.json',JSON.stringify(diagnostic));await options.click();
+ if(!hostingBadgePresent)await page.locator('#nl-badge-frame[data-release-check="simulated"]').evaluate(badge=>badge.remove());
  await page.locator('#almanac-menu > summary').click();
  await page.locator('#almanac-menu [data-manage="water"]').click();assert.match(await page.locator('#management').innerText(),/sanitation/i);await page.keyboard.press('Escape');
  await page.locator('#almanac-menu > summary').click();
@@ -23,5 +40,5 @@ try{
  await page.locator('#time-skip').click();assert(await page.locator('#skip-milestone-title').isVisible());await page.locator('#skip-close').click();
  await page.setViewportSize({width:1280,height:720});await page.locator('.view-menu > summary').click();assert(await page.getByRole('button',{name:'Copy bug report',exact:true}).isVisible());await page.locator('.view-menu > summary').click();await page.screenshot({path:out+'/desktop.png'});
  await page.reload();await page.locator('#supplies [data-need]').first().waitFor();assert(restore(await page.evaluate(key=>localStorage.getItem(key),STORY_SAVE)));assert.deepEqual(errors,[]);
- await writeFile(out+'/result.json',JSON.stringify({checkedAt:new Date().toISOString(),build:actual,errors,passed:true,checks:['normal badge-area pointer click','reloadable diagnostic export','combined water/sanitation','crafting','advance-days dialog','desktop resize','save reload',...(s.projects.some(p=>p.key==='field')?['field crop retention']:[])]},null,2));console.log('PASS verified production identity, normal options clicks, diagnostics, management, desktop resize and reload');
+ await writeFile(out+'/result.json',JSON.stringify({checkedAt:new Date().toISOString(),build:actual,hostingBadgePresent,errors,passed:true,checks:['normal options pointer click','normal badge-area pointer click','reloadable diagnostic export','combined water/sanitation','crafting','advance-days dialog','desktop resize','save reload',...(s.projects.some(p=>p.key==='field')?['field crop retention']:[])]},null,2));console.log('PASS verified production identity, normal options clicks, diagnostics, management, desktop resize and reload');
 }finally{await browser.close();}
