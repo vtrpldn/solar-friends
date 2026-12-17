@@ -93,6 +93,7 @@ import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_R
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
 import {profileFor,friendshipLabel} from './resident-personality.js';
+import {siteMotion} from './site-actions.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
@@ -3966,8 +3967,8 @@ function animateResidents(seconds, visual, arrivalTime) {
       if (p && !r.handling) {
         // Turn toward the actual row, including on rotated and very long fields.
         const bed=batch?.farm && p.cultivation?.beds[batch.farm.bed];
-        const pen=upkeep || ANIMAL_RATIONS[PROJECTS[p.key].kind];
-        const point=bed ? bedWorld(p,bed,footprint(p)) : pen ?
+        const faceCenter=upkeep || batch || ANIMAL_RATIONS[PROJECTS[p.key].kind];
+        const point=bed ? bedWorld(p,bed,footprint(p)) : faceCenter ?
           {x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2} : {x:p.x+.5,z:p.z+.5};
         desiredYaw=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
       }
@@ -3977,8 +3978,9 @@ function animateResidents(seconds, visual, arrivalTime) {
         ? r.washSite
         : batch?.site;
     const service = serviceId!=null && s.projects.find((p) => p.id === serviceId);
+    // Portable work surfaces need clearance outside the doorway.
     const anchor =
-      service &&
+      service && !siteMotion(PROCESSES[batch?.recipe],batch?.recipe) &&
       {
         workshop: [-0.2, 1.87],
         kitchen: [-1.55, 1.87],

@@ -4,7 +4,8 @@ import {productionStock} from './food-planning.js';
 import {productionAction,runProductionAction} from './food-controls.js';
 import {canSwitchBuilding,switchBuilding} from './infrastructure.js';
 import {roomFor} from './stores.js';
-import {INTERVALS,assetCondition,serviceParts} from './asset-upkeep.js';
+import {SITE_ACTIONS} from './site-actions.js';
+import {INTERVALS,assetCondition,serviceParts,requestService} from './asset-upkeep.js';
 import {quantityText} from './material-measures.js';
 
 const byId=id=>document.getElementById(id);
@@ -76,6 +77,24 @@ function renderTarget(host,s,p,recipeId,changed){
     : 'Set a target to reserve this building for the selected recipe.';
 }
 
+const requestsByKind=new Map(Object.entries(SITE_ACTIONS).map(([id,d])=>[d.kind,id]));
+function actionDetail(el,id){
+  const d=SITE_ACTIONS[id];
+  el.hidden=!d;
+  if(!d)return;
+  const list=items=>Object.entries(items).map(([key,n])=>materialText(key,n)).join(' + ');
+  el.textContent=list(d.input)+(d.water?' + '+d.water+' L water':'')+' → '+list(d.output)+' · About '+Math.round(d.work*.45)+' min of work';
+}
+export function canRequestService(s,p){
+  const def=PROJECTS[p.key];
+  return s.mode!=='sandbox' && !!INTERVALS[def.kind] && p.work>=def.work && !p.removal &&
+    assetCondition(p)<100 && !s.upkeep?.jobs.some(j=>j.target===p.id&&!j.done);
+}
+function schedule(s,p,changed){
+  changed(requestService(s,p,PROJECTS)||'Service scheduled. Residents will collect the supplies.');
+}
+const serviceLabel='Schedule service · 1 tool pack + 1 fastener pack';
+
 export function directoryActions(host,s,p,recipes,changed){
   const node=s.infrastructure?.nodes[p.id];
   if(p.removal)return;
@@ -100,33 +119,35 @@ export function directoryActions(host,s,p,recipes,changed){
     }));
     if(bulk(p))host.append(intakeButton(p,changed));
   }
+  if(canRequestService(s,p))host.append(button(serviceLabel,()=>schedule(s,p,changed)));
   if(!recipes.length)return;
   const select=document.createElement('select');
   select.setAttribute('aria-label','Batch recipe');
   for(const [id,name] of recipes)select.add(new Option(name,id));
   if(p.replenish)select.value=p.replenish.recipe;
   const batch=button('Start batch',()=>changed(runProductionAction(s,p.id,select.value)));
-  const reason=document.createElement('small'),target=document.createElement('div');
+  const details=document.createElement('small'),reason=document.createElement('small'),target=document.createElement('div');
   target.className='stock-target';
   function update(){
     const action=productionAction(s,p.id,select.value);
     batch.hidden=!!action.switchOn;
     batch.textContent=action.label||'Start batch';
     batch.disabled=action.disabled;
+    actionDetail(details,select.value);
     reason.textContent=action.reason;
     reason.hidden=!action.reason;
     renderTarget(target,s,p,select.value,changed);
   }
   select.onchange=update;
   update();
-  host.append(select,batch,reason,target);
+  host.append(select,batch,details,reason,target);
 }
 
 const pages={
-  Overview:'selected-art selected-benefit construction-summary priority cancel-project cancel-project-note copy-building',
+  Overview:'site-action selected-art selected-benefit construction-summary priority cancel-project cancel-project-note copy-building',
   Operations:'production-controls husbandry leisure seed-house quintal-controls',
   Storage:'local-shelves intake-control',
-  Maintenance:'maintenance-info move remove-building undo-removal',
+  Maintenance:'schedule-service maintenance-info move remove-building undo-removal',
 };
 export function createInspector(){
   const panel=byId('selection'),tabs=byId('building-tabs');
@@ -157,7 +178,7 @@ export function createInspector(){
       if(!last)return;
       last=null;
       for(const el of panel.querySelectorAll('.outside-page'))el.classList.remove('outside-page');
-      for(const id of ['maintenance-info','stock-target','intake-control'])byId(id).hidden=true;
+      for(const id of ['maintenance-info','stock-target','intake-control','site-action','schedule-service','site-action-detail'])byId(id).hidden=true;
       return;
     }
     const complete=p.work>=def.work;
@@ -180,16 +201,34 @@ export function createInspector(){
       intake.dataset.site=p.id;
       intake.replaceChildren(intakeButton(p,changed));
     }
+    const request=requestsByKind.get(def.kind);
+    const shortcut=byId('site-action');
+    shortcut.hidden=!request||buttons.Operations.hidden;
+    if(!shortcut.hidden){
+      shortcut.textContent=SITE_ACTIONS[request].name+' →';
+      shortcut.onclick=()=>{
+        byId('production').value=request;
+        buttons.Operations.click();
+        byId('production').onchange();
+        byId('production').focus();
+      };
+    }
+    actionDetail(byId('site-action-detail'),byId('production').value);
+    const service=byId('schedule-service');
+    service.hidden=!canRequestService(s,p);
+    service.textContent=serviceLabel;
+    service.onclick=()=>schedule(s,p,changed);
     const care=byId('maintenance-info');
     const job=s.upkeep?.jobs.find(j=>j.target===p.id&&!j.done);
     const notes=[];
-    if(complete && INTERVALS[def.kind]){
+    if(complete && s.mode!=='sandbox' && INTERVALS[def.kind]){
       notes.push('Condition '+Math.floor(assetCondition(p))+'%');
       if(!job)notes.push(s.upkeep?.automatic===false?'Automatic upkeep is off.':'Residents schedule service below 70%.');
     }
     if(p.batteryAgeDays!==undefined)notes.push('Battery age '+Math.floor(p.batteryAgeDays)+' days');
     if(job){
-      notes.push(job.status||'Service queued');
+      const person=s.people.find(r=>r.id===job.person);
+      notes.push([person?.name,job.status||'Service queued'].filter(Boolean).join(' · '));
       notes.push(job.partsPaid?'Parts reserved':Object.entries(serviceParts(job)).map(([id,n])=>materialText(id,n)).join(', '));
     }
     care.textContent=notes.join(' · ');

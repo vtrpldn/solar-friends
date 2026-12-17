@@ -1,4 +1,4 @@
-import {directoryActions,targetSummary} from './building-controls.js';
+import {directoryActions,targetSummary,canRequestService} from './building-controls.js';
 import {roomFor} from './stores.js';
 import {canSwitchBuilding} from './infrastructure.js';
 import {setSearchHint} from './keyboard-shortcuts.js';
@@ -300,7 +300,7 @@ export function createVillageScreens({panel,open,inspect,illustrate,batchOptions
       item.append(select,target,state,distance,actions);
       if(p.replenish)state.append(el('span',targetSummary(s,p),'directory-target'));
       const recipes=batchOptions(s,p);
-      if(!p.removal && (row.building || roomFor(p,PROJECTS) || recipes.length || canSwitchBuilding(s.infrastructure,s.infrastructure.nodes[p.id]))){
+      if(!p.removal && (row.building || canRequestService(s,p) || roomFor(p,PROJECTS) || recipes.length || canSwitchBuilding(s.infrastructure,s.infrastructure.nodes[p.id]))){
         const expanded=managing===p.id;
         const manage=button(expanded?'Done':'Manage',()=>{
           managing=expanded?null:p.id;

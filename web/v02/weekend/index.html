@@ -232,7 +232,9 @@
       <small id="selected-state"></small>
       <h2 id="selected-name"></h2>
       <div id="building-tabs" role="group" aria-label="Building sections" hidden></div>
+      <button id="site-action" hidden></button>
       <div id="maintenance-info" hidden></div>
+      <button id="schedule-service" hidden>Schedule service</button>
       <div id="local-shelves" hidden>
         <strong></strong>
         <meter min="0" aria-label="Occupied supply spaces"></meter>
@@ -307,7 +309,7 @@
       <div id="production-controls">
         <label for="production">Resident work</label
         ><select id="production"></select
-        ><button id="queue-production">Start batch</button
+        ><p id="site-action-detail" class="hint" hidden></p><button id="queue-production">Start batch</button
         >
         <div id="stock-target" class="stock-target" hidden></div>
         <button id="follow-canoe" hidden>Follow canoe</button>

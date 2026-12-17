@@ -1,3 +1,4 @@
+import {siteKits,poseSite} from './site-motion.js';
 import * as THREE from "three";
 import { poseLeisure } from "./leisure-motion.js";
 import { plantFeet, poseStride, soleHeight } from "./stride.js";
@@ -452,7 +453,7 @@ function reach(arm, y, z, x = arm.shoulder.position.x) {
       ),
     );
 }
-const propKeys=['cargo','barrow','axe','can','book','bowl','drum','palette','brush','domino'];
+const propKeys=[...siteKits,'cargo','barrow','axe','can','book','bowl','drum','palette','brush','domino'];
 const onGround = action => action==='ground-read' || action==='ground-relax' || action==='fire-sit';
 const walking = action => action==='walk' || action==='carry-walk' || action==='duck-walk';
 const seated = action => action==='sit' || action==='toilet' || action==='dominoes';
@@ -478,6 +479,7 @@ function samplePose(rig,action,time,propScale,turn) {
   poseSocial(rig,action,time,reach,(portraits[rig.root.name] || portraits.resident).tilt);
   if(action==='eat'&&rig.dining)poseSocial(rig,rig.dining,time,reach,0);
   poseWork(rig,action,time,reach);
+  poseSite(rig,action,time,reach,propScale);
   if(plated){
     reach(rig.arms[0],.11,.35,-.15);
     rig.bowl.position.set(0,-.21,.07);

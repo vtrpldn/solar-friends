@@ -145,6 +145,8 @@ Open **Resources → Local production** to order materials, prepare a regional h
 
 Press **Z** to open Buildings. Choose **Manage** to prioritize construction, switch power, pause stocking, queue a batch or change a target without leaving the list. **Find on map** opens the inspector. Overview shows the current state. Operations contains production and specialist controls. Storage shows shelf contents and stocking controls. Maintenance shows service needs, building notes, relocation and removal. Only relevant sections appear.
 
+Choose the action on Overview to preview ingredients, yield and work in Operations. You can braid cord at home, split firewood, saw boards at a shed, assemble crates at a warehouse, weave baskets at covered stores, fit hoes at a tool rack or cook a special meal at either kitchen. Residents take these jobs on request or through a stock target. In Story, use **Schedule service** under Maintenance to repair wear before automatic service kicks in, even with automatic upkeep off.
+
 In Story, choose a batch at a compatible workshop, kitchen or processing site and set **Keep in stock** in whole inventory units. The selected building makes that recipe when village stock falls below the target. Residents count pending deliveries and batches, distinguish fresh meals from preserved meals, and finish whole batches even if the final one overshoots. Active targets protect stock from automatic sales. Clearing a target restores normal planning and keeps any current batch. Sandbox has unlimited supplies and supports manual batches.
 
 Bulk stores can prefer deliveries from within 20 m. Specialist shelves still come first, and residents can use another store if the preferred one is full, paused or unreachable.

@@ -186,6 +186,8 @@ html body #selection.building-inspector, html body[data-lens] #selection.buildin
 #selection #building-tabs button { flex:auto; margin:0; padding:7px 4px; font-size:12px; border-radius:8px; box-shadow:none; transition:none; }
 #selection #building-tabs [aria-pressed=true], #selection #intake-control [aria-pressed=true],
 #village-screen .directory-editor [aria-pressed=true] { color:#fff9df; background:#365940; border-color:#35523e; }
+#selection #site-action { background:#dce8b8; border-color:#8da465; }
+#selection #site-action-detail { line-height:1.5; padding:7px 0; color:#635b41; }
 .stock-target, #maintenance-info { border:1px solid #ccc197; border-radius:12px; background:#f1ecd3; padding:12px; font-size:13px; line-height:1.4; margin:10px 0; }
 .directory-editor .stock-target { flex-basis:100%; margin:0; }
 .stock-target .target-entry, .stock-target .target-entry label { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }

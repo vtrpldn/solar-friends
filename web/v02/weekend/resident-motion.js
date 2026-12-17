@@ -1,3 +1,4 @@
+import {siteMotion} from './site-actions.js';
 // Conversation participants alternate speaking and listening as their visit progresses.
 // Supportive conversations do not use the lighthearted laughter variation.
 export function dialogueBeat(elapsed){
@@ -87,6 +88,11 @@ export function residentAction(r,upkeep,batch,recipe,downtime,seated) {
   if(seated)return 'sit';
   if(r.action==='wash')return 'wash';
   if(upkeep?.care || upkeep?.soil || batch?.farm)return 'tend';
+  if(upkeep?.target && upkeep.work>0)return 'tighten';
+  if(r.action==='produce' && batch){
+    const motion=siteMotion(recipe,batch.recipe);
+    if(motion)return motion;
+  }
   if(recipe?.kind==='wild-tree')return 'chop';
   if(crops.has(recipe?.kind))return batch.waterPaid && batch.work<5.9 ? 'water' : 'tend';
   if(recipe?.gathering || fieldwork.has(recipe?.kind))return 'tend';
