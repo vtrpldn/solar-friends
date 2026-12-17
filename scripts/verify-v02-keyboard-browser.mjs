@@ -180,7 +180,10 @@ assert.equal(await openDialog(),'reset-dialog');assert.equal(await focused(),'ke
 // Space toggles the clock, and dialogs put it back the way they found it.
 await page.locator('#world').focus();
 await press('Space');assert.equal(await paused(),false,'Space resumes');
-await press('?');assert.equal(await paused(),true,'help pauses');await press('Escape');assert.equal(await paused(),false,'and resumes on close');
+await press('?');assert.equal(await paused(),true,'help pauses');await press('Escape');
+// The native dialog queues its close event, which restores the previous pause state.
+await page.waitForFunction(()=>document.querySelector('#pause').getAttribute('aria-label')!=='Resume simulation');
+assert.equal(await paused(),false,'and resumes on close');
 await press('Space');assert.equal(await paused(),true,'Space pauses');
 assert.deepEqual(errors,[]);
 } finally { await browser.close();server.close(); }
