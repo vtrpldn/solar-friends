@@ -1,11 +1,10 @@
 import { brl } from "./money.js";
 import {cropCondition} from './crop-stress.js';
 import {renderCultivationOverview,autoBuyToggle,cropPlanControl,stages,bedStage} from './cultivation-overview.js';
-import * as THREE from 'three';
-import {elevationAt} from './elevation.js';
-import {harvestExpired,harvestYield,daysToHarvest,CROPS,ensureCultivation,farmAutoBuy,bedLayout,farmJobError,farmJobSpec} from './cultivation.js';
+import {fieldPlanner} from './field-planner.js';
+import {harvestExpired,harvestYield,daysToHarvest,CROPS,ensureCultivation,farmAutoBuy,farmJobError,farmJobSpec} from './cultivation.js';
 import {cropLabel,cropFacts} from './crops.js';
-import {planField,fieldPlacementError,queueBedJob,configureBed,resizeField,plantingPurchase,PROJECTS} from './simulation.js';
+import {queueBedJob,configureBed,resizeField,plantingPurchase,PROJECTS} from './simulation.js';
 function harvestTime(s,p,b){
  const days=daysToHarvest(s,p,b);
  if(!Number.isFinite(days))return 'Growth paused until the soil gets water.';
@@ -15,76 +14,49 @@ function harvestTime(s,p,b){
 function workHint(s,p,b,stage,job){
  if(job)return job.status||'Work queued · waiting for a resident';
  switch(stage){
- case 'expired':return 'The harvest window has closed. No food remains recoverable. Clear the crop and prepare the next planting.';
+ case 'expired':return 'Residents will clear the expired crop and prepare the next planting.';
  case 'resting':return 'Change the crop rotation to start planting again.';
  case 'growing':return '';
- case 'prepared':return farmAutoBuy(s,p)?'Soil is ready. Planting can auto-buy missing seeds.':'Soil is ready. Planting needs seeds in stores.';
- case 'harvestable':return CROPS[b.crop].window>=30?'Ripe. It keeps in the ground for weeks, so residents lift it as the stores run low. You can harvest it now.':'The crop is ready. Harvest before it declines.';
- case 'failed':return 'Clear the failed crop, then prepare and replant the bed.';
- case 'harvested':return 'Gather residues or leave them to cover the soil.';
+ case 'prepared':return farmAutoBuy(s,p)?'Residents will sow this bed and buy any missing seeds.':'Residents will sow this bed once seeds are in stores.';
+ case 'harvestable':
+  if(s.mode==='sandbox')return 'Residents pick sandbox crops after six hours. You can harvest sooner.';
+  return CROPS[b.crop].window>=30?'Ripe. It keeps in the ground for weeks, so residents lift it as the stores run low. You can harvest it now.':'Residents will harvest this bed before starting lower-priority work.';
+ case 'failed':return 'Residents will clear this failed crop and replant the bed.';
+ case 'harvested':return 'Residents will prepare the next planting. Residues can cover the soil.';
  default:return 'A resident will loosen the soil before planting.';
  }
 }
-export function installFarmingUI({state,selected,scene,hit,controls,select,changed,message,begin,placementGrid}){
+export function installFarmingUI({state,selected,scene,hit,select,changed,message,begin,placementGrid}){
  const button=document.getElementById('build-field');
  const reopen=document.createElement('button');reopen.textContent='Manage cultivation beds';reopen.hidden=true;document.getElementById('selection').append(reopen);
  const panel=document.createElement('aside');panel.id='cultivation-panel';panel.hidden=true;
  panel.setAttribute('aria-label','Cultivation beds');
  panel.innerHTML='<header class="farm-heading"><div><small>FOOD & FARMING</small><h2 id="farm-title">Cultivation</h2></div><button id="close-farm" aria-label="Close cultivation">×</button></header><div id="farm-content"></div>';document.body.append(panel);
  const openSections=new Set();panel.addEventListener('toggle',e=>{if(e.target.matches('details[data-section]')){if(e.target.open)openSections.add(e.target.dataset.section);else openSections.delete(e.target.dataset.section);}},true);
- let hiddenSite=null,active=false,start=null,end=null,rotation=0,pending=null,bedId=0,lastSite=null,lastRender=null,wholeSite=true,bulkFeedback='';
- const content=panel.querySelector('#farm-content'),preview=new THREE.Group();scene.add(preview);
- const clearPreview=()=>{for(const child of [...preview.children]){child.geometry?.dispose();child.material?.dispose();preview.remove(child);}};
- const stop=()=>{panel.classList.remove('farm-placement');placementGrid(false);delete document.body.dataset.cultivationOpen;lastRender=null;active=false;start=null;pending=null;controls.enabled=true;clearPreview();panel.hidden=true;};
+ let hiddenSite=null,bedId=0,lastSite=null,lastRender=null,wholeSite=true,bulkFeedback='';
+ const content=panel.querySelector('#farm-content');
+ const planner=fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
+  finish:id=>{stop();hiddenSite=null;select(id);refresh();}
+ });
+ function stop(){
+  planner.close();
+  delete document.body.dataset.cultivationOpen;
+  lastRender=null;
+  panel.hidden=true;
+ }
+ button.onclick=planner.start;
  reopen.onclick=()=>{hiddenSite=null;lastRender=null;refresh();};
  panel.querySelector('#close-farm').onclick=()=>{hiddenSite=selected();stop();};
- const cell=e=>{const p=hit(e);return p&&{x:Math.round(p.x/2+32),z:Math.round(p.z/2+32),y:p.y};};
- const rectangle=()=>{if(!start||!end)return null;const size=[Math.abs(end.x-start.x)+1,Math.abs(end.z-start.z)+1];return {x:Math.min(start.x,end.x),z:Math.min(start.z,end.z),size:rotation?[size[1],size[0]]:size};};
- function draw(){
-  clearPreview();
-  const r=rectangle();if(!r)return;
-  const error=fieldPlacementError(state(),r.x,r.z,r.size,rotation),w=(rotation?r.size[1]:r.size[0])*2,d=(rotation?r.size[0]:r.size[1])*2;
-  const left=(r.x-32)*2-1,back=(r.z-32)*2-1;
-  const height=(x,z)=>elevationAt(x,z,state().elevationSeed,state().terrainPads)+.08;
-  const line=(points,color)=>new THREE.Line(new THREE.BufferGeometry().setFromPoints(points.map(([x,z])=>new THREE.Vector3(x,height(x,z),z))),new THREE.LineBasicMaterial({color,depthTest:false}));
-  // The boundary uses the same odd-metre cell edges as the terrain map grid.
-  const boundary=[];
-  for(let x=left;x<=left+w;x+=2)boundary.push([x,back]);
-  for(let z=back+2;z<=back+d;z+=2)boundary.push([left+w,z]);
-  for(let x=left+w-2;x>=left;x-=2)boundary.push([x,back+d]);
-  for(let z=back+d-2;z>=back;z-=2)boundary.push([left,z]);
-  preview.add(line(boundary,error?'#ba583e':'#f4e5a9'));
-  const a=rotation*Math.PI/2,cx=left+w/2,cz=back+d/2;
-  for(const b of bedLayout({key:'field',fieldSize:r.size})){
-   const points=[[-b.w/2,-b.d/2],[b.w/2,-b.d/2],[b.w/2,b.d/2],[-b.w/2,b.d/2],[-b.w/2,-b.d/2]].map(([x,z])=>[cx+Math.cos(a)*(b.x+x)+Math.sin(a)*(b.z+z),cz-Math.sin(a)*(b.x+x)+Math.cos(a)*(b.z+z)]);
-   preview.add(line(points,error?'#ba583e':'#b6cc8e'));
-  }
-  content.querySelector('#field-summary').textContent=error||`${w/2} × ${d/2} grid cells · ${w} × ${d} m · ${bedLayout({key:'field',fieldSize:r.size}).length} beds · 0.8 m aisles`;
-  content.querySelector('#confirm-field').disabled=!!error||!pending;
-  content.querySelector('#confirm-field').dataset.disabledReason=error||'Drag across the grid to mark a field first.';
- }
- button.onclick=()=>{
-  begin();panel.classList.add('farm-placement');placementGrid(true);document.getElementById('farm-title').textContent='New field';document.body.dataset.cultivationOpen='true';active=true;hiddenSite=null;panel.hidden=false;controls.enabled=false;start=null;pending=null;
-  content.innerHTML='<p class="farm-intro">Drag across the grid or press Enter at each corner. Edges snap to 2 m cells.</p><label>Row direction <select id="field-direction"><option value="0">North–south</option><option value="1">East–west</option></select></label><p id="field-summary">Minimum 2 × 2 cells.</p><button id="confirm-field" disabled data-disabled-reason="Drag across the grid to mark a field first.">Confirm field</button>';
-  canvas.focus({preventScroll:true});
-  content.querySelector('#field-direction').value=String(rotation);
-  content.querySelector('#field-direction').onchange=e=>{rotation=Number(e.target.value);draw();};
-  content.querySelector('#confirm-field').onclick=()=>{const r=rectangle(),error=planField(state(),r.x,r.z,r.size,rotation);if(error){message(error);return;}stop();select(state().projects.at(-1).id);refresh();};
- };
- const canvas=document.getElementById('world');
- canvas.addEventListener('pointerdown',e=>{if(!active||e.button!==0)return;e.stopImmediatePropagation();e.preventDefault();start=cell(e);end=start;pending=null;canvas.setPointerCapture(e.pointerId);draw();},true);
- canvas.addEventListener('pointermove',e=>{if(!active)return;e.stopImmediatePropagation();if(start&&(e.buttons&1)){end=cell(e)||end;draw();}},true);
- canvas.addEventListener('pointerup',e=>{if(!active)return;e.stopImmediatePropagation();if(start){end=cell(e)||end;pending=rectangle();draw();}if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);},true);
- window.addEventListener('keydown',e=>{if(e.key==='Escape'&&(active||!panel.hidden)){stop();hiddenSite=selected();}});
- function refresh(){
-  if(active)return;
+ function refresh(requestedBed){
+  if(planner.placingField())return;
   const s=state(),p=s.projects.find(p=>p.id===selected());
   reopen.hidden=!p?.cultivation;
   if(!p||p.work<PROJECTS[p.key].work||hiddenSite===p.id){panel.hidden=true;delete document.body.dataset.cultivationOpen;return;}
   if(lastSite!==p.id){lastSite=p.id;bedId=0;hiddenSite=null;wholeSite=true;bulkFeedback='';content.scrollTop=0;}
   const farm=ensureCultivation(s,p);if(!farm){panel.hidden=true;delete document.body.dataset.cultivationOpen;return;}
+  if(farm.beds[requestedBed]){bedId=requestedBed;wholeSite=false;content.scrollTop=0;}
   panel.hidden=false;document.body.dataset.cultivationOpen='true';
-  const signature=JSON.stringify([Math.floor(s.time/(3200/24)),p.id,bedId,wholeSite,p.fieldSize,s.materials[`${farm.beds[bedId]?.crop}_seed`],s.materials.compost,s.money,farmAutoBuy(s,p),s.trip?.material,s.secondTrip?.material,s.delivery?.material,farm.beds.map(b=>[b.crop,b.rotation,b.legumeCredit,b.stage,harvestExpired(b,s.time),harvestYield(b,s.time),b.density,b.irrigation,b.residues,Math.floor((b.droughtDamage||0)*100),Math.floor(b.growth*100),Math.floor(b.moisture*100),Math.floor(b.fertility*100),Math.floor(b.cover*100),Math.floor(b.residueKg*10),Math.floor(b.irrigated)]),(s.operations||[]).filter(o=>o.site===p.id&&!o.done).map(o=>[o.id,o.status,Math.floor(o.work)])]);
+  const signature=JSON.stringify([Math.floor(s.time/(3200/24)),p.id,bedId,wholeSite,p.fieldSize,s.infrastructure?.nodes[p.id]?.enabled,s.expansionReserve,s.deliveryOnly,s.people.map(r=>r.operation),Object.keys(CROPS).map(id=>s.materials[`${id}_seed`]),s.materials.compost,s.money,farmAutoBuy(s,p),s.trip?.material,s.secondTrip?.material,s.delivery?.material,farm.beds.map(b=>[b.crop,b.rotation,b.legumeCredit,b.stage,harvestExpired(b,s.time),harvestYield(b,s.time),b.density,b.irrigation,b.residues,Math.floor((b.droughtDamage||0)*100),Math.floor(b.growth*100),Math.floor(b.moisture*100),Math.floor(b.fertility*100),Math.floor(b.cover*100),Math.floor(b.residueKg*10),Math.floor(b.irrigated)]),(s.operations||[]).filter(o=>o.site===p.id&&!o.done).map(o=>[o.id,o.status,Math.floor(o.work)])]);
   if(signature===lastRender)return;
   // Preserve focused controls while simulation updates the inspection text.
   if(panel.contains(document.activeElement)&&['SELECT','INPUT'].includes(document.activeElement.tagName))return;
@@ -142,21 +114,5 @@ export function installFarmingUI({state,selected,scene,hit,controls,select,chang
    content.querySelector('#farm-resize').onclick=()=>{message(resizeField(s,p.id,[Number(content.querySelector('#farm-width').value),Number(content.querySelector('#farm-depth').value)])||'Field dimensions updated.');changed();};
   }
  }
- function previewCorner(point){
-  if(!active||!start||pending)return;
-  const next=cell(point);
-  if(next&&(next.x!==end.x||next.z!==end.z)){end=next;draw();}
- }
- function markCorner(point){
-  if(!active)return false;
-  const corner=cell(point);
-  if(!corner)return true;
-  if(!start||pending){start=corner;end=corner;pending=null;}
-  else{end=corner;pending=rectangle();}
-  draw();
-  if(pending&&!content.querySelector('#confirm-field').disabled)
-   content.querySelector('#confirm-field').focus({preventScroll:true});
-  return true;
- }
- return {refresh,previewCorner,markCorner,placingField:()=>active,open:()=>{hiddenSite=null;lastRender=null;refresh();}};
+ return {...planner,refresh,open:bed=>{hiddenSite=null;lastRender=null;refresh(bed);}};
 }

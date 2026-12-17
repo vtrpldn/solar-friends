@@ -60,10 +60,14 @@ export function beginBiology(s,op,r){
  const b=BIOLOGY[op.recipe];if(!b||op.planted||s.mode==='sandbox')return false;
  op.planted=true;op.phase='growing';op.growthRemaining=b.days*GAME_DAY;
  const site=s.projects?.find(p=>p.id===op.site);
- if(b.establish&&site&&!site.orchardEstablished){op.establishmentDays=b.establish-(nurseryRaised(site)?NURSERY_HEAD_START:0);op.growthRemaining+=op.establishmentDays*GAME_DAY;site.orchardEstablished=true;}
+ // The juvenile period belongs to the trees. Only actual growth earns it.
+ if(b.establish&&site&&!site.orchardEstablished){
+  op.establishmentDays=b.establish-(nurseryRaised(site)?NURSERY_HEAD_START:0);
+  op.growthRemaining+=Math.max(0,op.establishmentDays*GAME_DAY-(site.establishmentGrowth||0));
+ }
  // Lock in the pruning decision for the whole cycle, including the harvest.
  if(op.recipe==='quintal_harvest')op.mulched=!site?.collectPrunings;
- op.status=DRYING[op.recipe]?dryingStatus(s,op):`${biologyLabel(op.recipe)}: ${b.days} game days before collection work`;
+ op.status=DRYING[op.recipe]?dryingStatus(s,op):`${biologyLabel(op.recipe)}: ${Math.ceil(op.growthRemaining/GAME_DAY)} game days before collection work`;
  r.operation=null;r.cargo=false;r.action='idle';r.target=null;r.walk=[];return true;
 }
 export const CROP_CARE={quintal_harvest:{kind:'quintal',area:100,liters:80},wood:{kind:"supply-0",area:36,liters:36},bamboo:{kind:"supply-1",area:16,liters:24},baby_greens:{kind:"garden",area:8,liters:24},vegetables:{kind:"garden",area:16,liters:48},greenhouse:{kind:"greenhouse",area:24,liters:48},fruit:{kind:"orchard",area:64,liters:32},bananas:{kind:"grove",area:32,liters:48},coffee:{kind:"coffee",area:144,liters:72}};
@@ -72,7 +76,7 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
  const active=new Set((s.operations||[]).filter(o=>!o.done&&o.phase==='growing'&&CROP_CARE[o.recipe]).map(o=>o.site));
  for(const p of projects)if(!p.cultivation&&p.soilFertility!==undefined&&!active.has(p.id))p.soilFertility=Math.min(1,p.soilFertility+dt/(180*GAME_DAY));
  for(const op of s.operations||[]){
-  if(op.done||!(op.phase==='growing'||op.phase==='process'&&op.ripeAt!==undefined))continue;
+  if(op.done||op.droughtDamage>=1||!(op.phase==='growing'||op.phase==='process'&&op.ripeAt!==undefined))continue;
   if(cycles[op.recipe]){
    if(op.phase!=='growing')continue;
    const stage=cycles[op.recipe].stage,rate=growthRate(s,op.recipe);
@@ -103,7 +107,15 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
    if(cropStress(op,site.soilMoisture,dt,op.recipe==='wood'?{graceDays:14,lossDays:60}:native?.dry)==='failed'){op.growthRemaining=0;op.phase='process';op.ripeAt??=s.time;op.status='Crop failed · resident clearing work remains';continue;}
   }
   if(op.phase!=='growing')continue;
-  op.growthRemaining=Math.max(0,op.growthRemaining-dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility);
+  const growth=dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility;
+  op.growthRemaining=Math.max(0,op.growthRemaining-growth);
+  if(site&&op.establishmentDays&&!site.orchardEstablished){
+   site.establishmentGrowth=(site.establishmentGrowth||0)+growth;
+   if(op.growthRemaining<=BIOLOGY[op.recipe].days*GAME_DAY){
+    site.orchardEstablished=true;
+    delete site.establishmentGrowth;
+   }
+  }
   const days=op.growthRemaining/GAME_DAY;
   op.status=`${native?`${native.fruit} · `:''}${biologyLabel(op.recipe)}: ${days.toFixed(1)} game days remaining · ${seasonAt(s.time)}${crop&&site?` · soil moisture ${Math.round(site.soilMoisture*100)}% · fertility ${Math.round(site.soilFertility*100)}% · up to ${crop.liters} L/day irrigation · ${IRRIGATION_POLICIES[site.irrigationPolicy||'balanced']}`:""}`;
   if(!op.growthRemaining){if(crop&&site&&!op.mulched)site.soilFertility=Math.max(0,site.soilFertility-.1);op.phase='process';op.ripeAt=s.time;op.status=['eggs','milk','honey'].includes(op.recipe)?'Ready for resident collection':'Ready for resident harvest work';}
@@ -125,6 +137,10 @@ export function biologyText(recipe,s){
  if(recipe==='quintal_harvest')return ' · 70 favourable days. Collect within 7 days. Mulched plots keep the 4 kg of residues on the soil.';
  const b=BIOLOGY[recipe],native=nativeFor(s,recipe);if(native)return `${biologyText(recipe)} · On this land the orchard is planted with ${native.fruit.toLowerCase()}, a native tree that needs ${Math.round(native.water*100)}% of the usual irrigation, survives two dry weeks and keeps growing through the dry season`;if(recipe==='wood')return ' · Four trees on 36 m²; six favorable growing years, longer in dry or cool conditions · 288 kg raw logs at full health, requiring processing before construction · Four replacement seedlings per later rotation · Planting, felling and hauling require resident work';return b?` · ${b.days} game days ${['eggs','milk','honey'].includes(recipe)?'between collections':'of growth/curing'}, separate from resident work${b.seasonal?'; slower in unfavorable seasons':''}${Number.isFinite(b.window)?`; ${['eggs','milk','honey'].includes(recipe)?'collect':'harvest'} within ${b.window} days before gradual ${['eggs','milk','honey'].includes(recipe)?'uncollected output':'field'} losses`:''}`:'';}
 export function validBiology(s,recipes){
+ for(const p of s.projects||[])if(p.establishmentGrowth!==undefined){
+  const days=p.key==='coffee'?BIOLOGY.coffee.establish:p.key==='orchard'?BIOLOGY.fruit.establish-(nurseryRaised(p)?NURSERY_HEAD_START:0):0;
+  if(!days||p.orchardEstablished||!Number.isFinite(p.establishmentGrowth)||p.establishmentGrowth<0||p.establishmentGrowth>days*GAME_DAY)return false;
+ }
  if(!(s.projects||[]).every(p=>p.collectPrunings===undefined||p.key==='quintal'&&typeof p.collectPrunings==='boolean'))return false;
  if(!(s.projects||[]).every(p=>p.irrigationPolicy===undefined||Object.hasOwn(IRRIGATION_POLICIES,p.irrigationPolicy)))return false;if(!(s.projects||[]).every(p=>[p.soilMoisture,p.soilFertility].every(n=>n===undefined||(Number.isFinite(n)&&n>=0&&n<=1))))return false;if(!(s.projects||[]).every(p=>(p.starterSeedlingsUsed===undefined||typeof p.starterSeedlingsUsed==='boolean')&&(p.orchardEstablished===undefined||typeof p.orchardEstablished==='boolean')&&(p.harvestCount===undefined||(Number.isInteger(p.harvestCount)&&p.harvestCount>=0))))return false;return (s.operations||[]).every(o=>{
  if(o.recipe==='quintal_harvest'&&o.planted ? typeof o.mulched!=='boolean' : o.mulched!==undefined)return false;

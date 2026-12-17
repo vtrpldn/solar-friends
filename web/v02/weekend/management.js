@@ -6,9 +6,11 @@ import {storagePanel} from './storage-ui.js';
 import {projectLabel} from './project-names.js';
 import { brl } from "./money.js";
 import { isBuildOption } from "./build-categories.js";
+import {setSearchHint} from './keyboard-shortcuts.js';
+import {almanacIndex} from './almanac-index.js';
 import {networkBrowser} from './almanac-network.js';
 import {nodeIndex} from './wild-land.js';
-import {stockMatches, tradePane, purchaseDefaults} from './almanac-trade.js';
+import {inventoryTools, shelfStock, stockIcon, tradePane, purchaseDefaults} from './almanac-trade.js';
 import {basicNeeds,batteryReserve,waterReserve,formatPower} from './basic-needs.js';
 import {animalCareText, ANIMAL_RATIONS, pastureStatus} from './animal-care.js';
 import {activePen} from './husbandry-ui.js';
@@ -18,32 +20,26 @@ import {kitchenPlan,KITCHEN_KINDS} from './food-policy.js';
 import {coolingStatus} from './cold-storage.js';
 import {pantryForecast} from './food-planning.js';
 import {gatheringStatus} from './gathering.js';
-import {STARTING_ENDOWMENT} from './economy-reference.js';
 import {supplierAvailable} from './supplier-stock.js';
-import {materialLedger,materialReconciliation} from './material-ledger.js';
 import {marketTerms} from './local-market.js';
-import {inventoryOwnership} from './economy-inventory.js';
-import {upkeep,upkeepText,serviceParts,carsSheltered} from "./asset-upkeep.js";
+import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {biologyText,CROP_CARE,IRRIGATION_POLICIES} from "./biological-production.js";
 import {materialUnitText,quantityText,physicalUnit} from "./material-measures.js";
-import {tripEstimateText,GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
+import {renderFinances} from "./almanac-finances.js";
+import {spendableMoney} from "./procurement-budget.js";
 import {coolingText} from './cold-storage.js';
 import {foodSafeText} from './camp-buildings.js';
 import {foodStorageText} from './food-storage.js';
 import {recipeLossText,productionSummary} from './production-accounting.js';
-import {transportCost} from './physical-trade.js';
 import {wasteWarnings, operationalStatus} from './session-ui.js';
 import {upgradeAction, productionSearchText, productionActivity} from './project-ui.js';
 import {economyControls} from './economy-controls.js';
-import {financeSummary,financeTime,financeForecast} from './finances.js';
-import {dayShiftControls} from './day-shift-ui.js';
 import { productionBlocker } from './simulation.js';
 import { disabledReason } from './disabled-info.js';
 import { renderCrafting } from './crafting-ui.js';
-import { equipmentSummary } from './equipment.js';
-import { ITEMS } from './items.js';
+import { EQUIPMENT_LIFE } from './equipment.js';
 import { EQUIPMENT_IDS } from "./resource-groups.js";
-import { resourceIcon, illustrateResources } from "./resource-icons.js";
+import { illustrateResources } from "./resource-icons.js";
 import {
   MATERIALS,
   PROJECTS,
@@ -54,23 +50,23 @@ import {
   queueWater, queueSanitation, say, requiredLoads,
 } from "./simulation.js";
 import {renderFarmWater} from './quintal-ui.js';
-import { LIQUIDS, liquidIndex, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
+import { LIQUIDS, liquidIndex, canSwitchBuilding, switchBuilding, GRID_POWER, gridBill } from "./infrastructure.js";
 import { illustrate } from "./ui-art.js";
 import { renderNeighbours, neighbourStats } from "./village-life-ui.js";
 const $ = (id) => document.getElementById(id);
 // Every management screen. Adding one also needs a data-manage button in both rows of index.html,
 // a keyboard binding in keyboard-shortcuts.js and a branch in render(); verify-v02-screens.mjs checks they agree.
 export const SCREENS = {
-  overview: {title: "Village overview", intro: "A look at the essentials, current risks and what to do next."},
-  directory: {title: "Building directory", intro: "Find a building, compare its supplies and services, or visit it on the map."},
-  finances: {title: "Finances", intro: "See what comes in, what goes out, and what keeps the village running. Click Savings at any time to return here."},
-  neighbours: {title: "Neighbours", intro: "Work, teach and celebrate with the people who live around you."},
-  food: {title: "Food", intro: "Feed the village today, keep a reserve for tomorrow, and make the most of every harvest."},
-  resources: {title: "Resources", intro: "Keep the essentials close, turn local materials into something useful, and plan the next trip to town."},
-  items: {title: "Items & equipment", intro: "Keep track of shared equipment and buy items from town. Open Crafting for resident-made items and repairs."},
-  crafting: {title: "Crafting & repairs", intro: "Make useful things, care for shared tools, and follow work around the village."},
-  water: {title: "Water & sanitation", intro: "Drinking reserves exclude livestock tanks, switched-off sites and amounts below 0.5 L. Residents need a path to the water."},
-  power: {title: "Power", intro: "Local generation and batteries supply buildings first. Batteries store 90% of the energy used to charge them."},
+  overview: {title: "Village overview", intro: "Check today’s reserves and choose what to tackle next."},
+  directory: {title: "Building directory", intro: "Compare buildings or find them on the map."},
+  finances: {title: "Finances", intro: "Track the village’s money, plan paid work and set spending limits."},
+  neighbours: {title: "Neighbours", intro: "Plan a work party, teach a course or invite the neighbours to a festa."},
+  food: {title: "Food", intro: "Check what’s ready to eat, set reserves and plan the next batch."},
+  resources: {title: "Resources", intro: "Check stock, manage storage and arrange supplies from town."},
+  items: {title: "Items & equipment", intro: "Buy shared tools here or make and repair them in Crafting."},
+  crafting: {title: "Crafting & repairs", intro: "Choose a recipe or a repair to see materials, skills and available workspaces."},
+  water: {title: "Water & sanitation", intro: "Drinking reserves count active sites with at least 0.5 L, excluding livestock tanks. Residents need a path to reach them."},
+  power: {title: "Power", intro: "Local power and batteries supply buildings first. Batteries store 90% of the energy used to charge them."},
 };
 export function createManagement({
   build,
@@ -78,6 +74,7 @@ export function createManagement({
   state,
   trends = () => null,
   renderVillageScreen,
+  persist = () => {},
   refresh,
   inspect,
   notify,
@@ -90,7 +87,7 @@ export function createManagement({
     const grid = state().infrastructure.grid;
     grid.enabled = !grid.enabled;
     if (!grid.enabled) grid.importing = 0;
-    notify(grid.enabled ? "Grid backup connected. You pay only for imported electricity." : "Grid disconnected. The village now relies on its own power.");
+    notify(grid.enabled ? "Grid backup connected." : "Grid disconnected. The village now relies on its own power.");
     refresh();
   };
   let purchaseSettingsOpen = false, storesOpen = false;
@@ -107,17 +104,27 @@ export function createManagement({
         ? "Camp stores"
         : projectLabel(state().projects.find((p) => p.id === n.id), PROJECTS,state());
   const network = networkBrowser(card, label);
-  const trade = tradePane(MATERIALS, state, refresh);
+  const trade = tradePane(MATERIALS, state, refresh, materialCount);
+  const stock = inventoryTools(MATERIALS, state, materialCount, open);
   const searchText = () => $('resource-search').value.trim().toLowerCase();
-  const matches = () => stockMatches(view, MATERIALS, searchText());
+  const matches = () => stock.matches(view, searchText());
+  const planBuilding = key => {
+    dialog.addEventListener('close', () => build(key), {once:true});
+    dialog.close();
+  };
+  const index = almanacIndex(dialog, SCREENS, state, MATERIALS, open);
+  let directoryOptions;
   function open(next, options = {}) {
     if (state().stage === "arrival") return;
     beforeOpen();
     const opening = !dialog.open;
     const change = view !== next || opening;
+    index.visit(view, next, options, opening);
+    directoryOptions = next === 'directory' ? options : undefined;
     view = next;
+    if(next==='food' && options.budget)purchaseSettingsOpen=true;
     if (view === 'resources' || view === 'items' || view === 'food') {
-      if (change) $('resource-search').value = '';
+      if (change || options.stock) stock.reset(view);
       trade.select(matches());
     }
     if (view === 'water' || view === 'power') network.open(options);
@@ -140,6 +147,8 @@ export function createManagement({
       .join("");
     $("management-message").textContent = "";
     refresh();
+    index.land(next, options);
+    if(next==='food' && options.budget)dialog.querySelector('.purchase-settings summary')?.focus();
   }
   document
     .querySelectorAll("[data-manage]")
@@ -149,7 +158,7 @@ export function createManagement({
     releasePause(wasPaused);
   });
   $('resource-search').oninput = () => {
-    dialog.querySelector('.management-main').scrollTop = 0;
+    stock.ledger.scrollTop = 0;
     if (trade.select(matches())) $('purchase').onchange();
     else render();
   };
@@ -277,6 +286,7 @@ export function createManagement({
       const warnings = wasteWarnings(n);
       const status = document.createElement('p');
       status.textContent = warnings.join(' · ') || 'Residents can empty sealed tanks. Treatment buildings automate disposal.';
+      if(n.id===0)status.textContent += ' The temporary camp latrine drains into this tank. Automatic service starts at half capacity when enabled.';
       if (warnings.length) status.className = 'network-warning';
       el.append(status);
       const sanitation=document.createElement('div');sanitation.className='node-actions';el.append(sanitation);
@@ -313,15 +323,29 @@ export function createManagement({
     $('village-screen').hidden = !villageScreen;
     $('management-stats').hidden = villageScreen;
     $("grid-power-panel").hidden = view !== "power";
-    $("grid-tariff-description").textContent=`Up to ${ECONOMY_REFERENCE.electricity.capacityKw} kW at ${brl(GRID_TARIFF)}/kWh. No standing charge. Collection budgets stay protected.`;
-    const grid = s.infrastructure.grid;
-    $("grid-power-status").textContent = `${grid.enabled ? (s.money <= 0 ? "No funds for grid power" : "Grid backup connected") : "Off-grid"} · ${formatPower(grid.importing)} imported now · ${grid.imported.toFixed(1)} kWh purchased · ${brl(grid.spent)} spent`;
-    $("toggle-grid-power").textContent = grid.enabled ? "Disconnect grid power" : "Connect grid backup";
-    $("toggle-grid-power").setAttribute("aria-pressed", String(grid.enabled));
+    if (view === "power") {
+      const grid = s.infrastructure.grid;
+      const free = s.mode === "sandbox";
+      const status = !grid.enabled ? "Off-grid" : !free && spendableMoney(s) <= 0 ? "No funds for grid power" : "Grid backup connected";
+      const paid = grid.spent + (s.finances?.fractions?.electricity || 0) / 100;
+      $("grid-power-status").textContent = `${status} · ${formatPower(grid.importing)} imported now · ${grid.imported.toFixed(1)} kWh total` +
+        (free ? "" : ` · ${brl(Math.max(0, paid))} paid`);
+      const {capacity, tariff, minimumKwh, cycleDays} = GRID_POWER;
+      const bill = gridBill(grid);
+      $("grid-tariff-description").textContent = free ? `Up to ${capacity} kW. Grid power is free in Sandbox.` :
+        `Up to ${capacity} kW at ${brl(tariff)}/kWh. Imports count toward a ${brl(tariff * minimumKwh)} minimum every ${cycleDays} days, prorated for time connected. ` +
+        `Top-up so far ${brl(bill.topUp)} · billed in ${bill.daysLeft} ${bill.daysLeft === 1 ? "day" : "days"}.` +
+        (bill.unpaid >= .005 ? ` ${brl(bill.unpaid)} overdue. Paid automatically when funds are available.` : "");
+      $("toggle-grid-power").textContent = grid.enabled ? "Disconnect grid power" : "Connect grid backup";
+      $("toggle-grid-power").setAttribute("aria-pressed", String(grid.enabled));
+    }
     const inventoryView = view === 'resources' || view === 'items' || view === 'food';
-    $('inventory-heading').textContent = view === 'items' ? 'Our equipment' : view==='food'?'Our pantry':'In our stores';
+    const groups = inventoryView ? matches() : [];
+    // Selling or reserving stock can change membership of the active filter.
+    // Requote before showing the next item, even if the search hasn't changed.
+    if (inventoryView && trade.select(groups)) return refresh();
     $('production-heading').textContent = view === 'items' ? 'Craft items' : view==='food'?'Kitchens & food preservation':'Making things together';
-    $('resource-search').placeholder = view === 'items' ? 'Find an item…' : 'Find a resource…';
+    setSearchHint($('resource-search'),view==='items'?'Find an item…':view==='food'?'Food or kitchen…':'Resource or producer…');
     $('resource-search').setAttribute('aria-label', view === 'items' ? 'Find an item' : 'Find a resource');
     document.querySelector('label[for="purchase"]').textContent = view === 'items' ? 'Town store · equipment' : view === 'food' ? 'Town store · food' : 'Town store · resources';
     $("resource-screen").hidden = !inventoryView;
@@ -331,11 +355,12 @@ export function createManagement({
     $("neighbours-screen").hidden = view !== "neighbours";
     if (view === "neighbours") renderNeighbours(s, $("neighbours-screen"), PROJECTS, {notify, refresh, say, ready: p => p.delivered >= requiredLoads(p)});
     $('crafting-screen').hidden = view !== 'crafting';
-    if(view==='crafting')renderCrafting(s,$('crafting-screen'),notify,refresh);
+    if(view==='crafting')renderCrafting(s,$('crafting-screen'),notify,refresh,open,planBuilding);
     $("utility-panel").hidden = true;
     $("pantry-panel").parentElement.hidden = !inventoryView;
     if (villageScreen) {
-      renderVillageScreen(view);
+      renderVillageScreen(view, directoryOptions);
+      directoryOptions = undefined;
       return;
     }
     const nodes = nodeIndex(s.infrastructure).live;
@@ -363,79 +388,18 @@ export function createManagement({
     let stats;
     if (view === "neighbours") stats = neighbourStats(s);
     else if(view === "finances") {
-      const f=financeSummary(s), money=n=>`${brl(n)}`;
-      stats=[["Shared savings",money(f.balance)],["Income recorded",money(f.income)],["Expenses recorded",money(f.expenses)],["Net change",`${f.net>=0?'+':'−'}${money(Math.abs(f.net))}`]];
-      const screen=$("finance-screen");screen.replaceChildren();
-      const add=(tag,text,parent=screen)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;};
-      add('p',s.mode==='sandbox'?'Sandbox supplies and funds are unlimited; purchases are not tracked.':`Tracking since ${financeTime(f.since)}, when savings were ${money(f.opening)}.${f.since>0?' Spending before then is not listed.':''}`);
-      add('p',`Available to spend: ${money(f.available)}.${f.committed>0?` Set aside for trips to collect ordered building supplies: ${money(f.committed)}, paid as each trip leaves.`:''}`);
-      if (s.mode !== 'sandbox') {
-        const resident = s.people.find(person => person.id === dayShiftResidentId) || s.people[0];
-        screen.append(dayShiftControls(s, resident, refresh, id => {
-          dayShiftResidentId = id;
-          render();
-        }));
-      }
-      add('h3','Seven-day outlook');
-      const forecast=financeForecast(s);
-      add('p',forecast.days?`Available cash could reach ${money(forecast.low)}–${money(forecast.high)} if the best or worst daily operating cash flow from the last ${forecast.days} complete days repeats. Mean operating change: ${money(forecast.mean)}/day. This is a scenario range, not guaranteed income; excludes new construction and assumes the same shopping, work and sales.`:'A forecast needs at least one complete recorded day. Future crops and unpaid exports are not included in available cash.');
-      add('p',`Construction investment paid: ${money(Math.abs(f.categories.construction||0))}. Other cash spending: ${money(Math.max(0,f.expenses-Math.abs(f.categories.construction||0)))}. Stored supplies and installed buildings are assets, not spendable savings.`);
-      const assets=inventoryOwnership(s,PROJECTS,PROCESSES,MATERIALS).values;
-      add('p',`Starting circumstances: the land and ${STARTING_ENDOWMENT.vehicles} cars were already owned. Vehicle starting book value: ${money(STARTING_ENDOWMENT.bookValuePerVehicle)} each (scenario estimate, not a sale offer). Savings are working capital after buying the land; these assets do not pay cash income.`);
-      add('h3','Store movements');
-      const ledger=materialLedger(s),differences=materialReconciliation(s);
-      add('p',Object.keys(differences).length?'Some stock changes predate or bypass the movement record. Current physical stock remains authoritative.':'Recorded opening stock plus arrivals minus use and transfers matches current stores.');
-      for(const entry of ledger.entries.slice(-8).reverse())add('p',`${financeTime(entry.time)} · ${entry.quantity>0?'+':''}${quantityText(entry.id,entry.quantity)} ${MATERIALS[entry.id].name} · ${entry.reason}`);
-      add('h3','Where our supplies are');
-      add('p',`Replacement-cost estimates: stores ${money(assets.available)}; committed to projects or sales ${money(assets.reserved)}; processing inputs ${money(assets.processing)}; goods travelling ${money(assets.transit)}; building materials installed ${money(assets.installed)}. These estimates exclude land, cars, labor and depreciation; they are not resale quotes.`);
-      add('h3','Protect everyday supplies');
-      add('p','Blueprint auto-buy keeps this much cash for food and other essentials. It is a planning reserve, not a charge; everyday purchases and bills can still use it. Existing paid orders keep their collection budget.');
-      const reserve=document.createElement('input');reserve.type='number';reserve.min='0';reserve.max='100000';reserve.value=s.expansionReserve??0;reserve.setAttribute('aria-label','Cash to keep before buying building materials');reserve.oninput=()=>{s.expansionReserve=Math.max(0,Math.min(100000,Number(reserve.value)||0));};screen.append(reserve);
-      add('h3','Ongoing costs');
-      add('p',`Grid power: ${money(f.gridRate)}/hour at the current import rate. Charges change with demand, local generation and available funds.`);
-      const power=document.createElement('button');power.textContent='Manage grid power';power.onclick=()=>open('power');screen.append(power);
-      const queued=(s.trade?.orders||[]).filter(o=>['queued','loaded'].includes(o.status));
-      add('p',`Exports awaiting payment: ${money(queued.reduce((n,o)=>n+o.cents/100,0))} gross in ${queued.length} batches. This is reserved stock, not cash. Resident export trip costs ${money(transportCost({...s,deliveryOnly:false}))}.`);
-      add('p',tripEstimateText(s.worldSettings?.town));
-      add('h3','Asset upkeep');add('p',upkeepText(s));
-      add('p',`Cars: ${upkeep(s).vehicles.map((v,i)=>`car ${i+1} at ${Math.round(v.condition)}%`).join(', ')}. ${carsSheltered(s,PROJECTS)?'Parked under the car shelter, they weather three times more slowly than in the open.':'Parked in the open, sun and rain wear each one down by about one service a year, on top of driving. A car shelter over the parking clearing cuts that to a third.'}`);
-      const service=upkeep(s),toggle=document.createElement('button');toggle.textContent=service.automatic?'Automatic upkeep: on':'Automatic upkeep: off';toggle.setAttribute('aria-pressed',String(service.automatic));toggle.onclick=()=>{service.automatic=!service.automatic;render();};screen.append(toggle);
-      const allowance=document.createElement('input');allowance.type='number';allowance.min='0';allowance.max='100000';allowance.value=service.dailyBudget;allowance.setAttribute('aria-label','Daily upkeep materials allowance in reais');allowance.oninput=()=>{service.dailyBudget=Math.max(0,Math.min(100000,Number(allowance.value)||0));};allowance.onchange=()=>render();screen.append(allowance);
-      const restockLabel=add('label','Daily feed and repair shopping budget including transport (R$)');
-      const restock=document.createElement('input');restock.type='number';restock.min='0';restock.max='100000';restock.value=service.restockBudget??0;
-      restock.onchange=()=>{service.restockBudget=Math.max(0,Math.min(100000,Number(restock.value)||0));render();};restockLabel.append(restock);
-      add('p',`Spent today: ${money(service.restockSpent??0)}. Set a budget above zero to buy missing supplies for queued jobs. Residents use stores and gather available fodder first.`);
-      if(service.jobs.length){
-        const jobs=add('details','');add('summary',`Inspect ${service.jobs.length} upkeep jobs`,jobs);
-        for(const job of service.jobs){
-          const site=s.projects.find(p=>p.id===job.target),row=add('article','',jobs);
-          add('strong',site?projectLabel(site,PROJECTS):`Car ${(job.vehicle??0)+1}`,row);
-          add('p',job.status||'Waiting for an available resident',row);
-          add('p',`${job.partsPaid?'Materials already reserved':'Required supplies'}: ${Object.entries(serviceParts(job)).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(' · ')}`,row);
-          if(site){const find=add('button','Find in village',row);find.onclick=()=>{dialog.close();inspect(site.id);};}
-        }
-        const supplies=add('button','Manage service supplies',jobs);supplies.onclick=()=>open('resources');
-      }
-      add('h3','Where the money goes');
-      const groups={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity'};
-      for(const [key,label] of Object.entries(groups))add('p',`${label}: ${money(Math.abs(f.categories[key]||0))}`);
-      add('h3','Recent transactions');
-      if(!f.entries.length)add('p','No transactions recorded yet.');
-      else {
-        const table=add('table','');table.className='finance-ledger';
-        const head=document.createElement('thead');table.append(head);const heading=add('tr','',head);
-        for(const title of ['When','Transaction','Amount'])add('th',title,heading).scope='col';
-        const body=document.createElement('tbody');table.append(body);
-        for(const entry of f.entries.slice(0,30)){
-          const row=add('tr','',body);add('td',financeTime(entry.time),row);add('td',entry.description,row);add('td',`${entry.amount>0?'+':'−'}${money(Math.abs(entry.amount))}`,row);
-        }
-      }
+      stats=renderFinances(s,$("finance-screen"),{
+        open,refresh,persist,
+        resident:s.people.find(person=>person.id===dayShiftResidentId)||s.people[0],
+        choose:id=>{dayShiftResidentId=id; render();},
+        inspect:id=>{dialog.close(); inspect(id);},
+      });
     }
     else if (view === 'crafting')
       stats=[['Craft jobs',s.operations?.filter(o=>!o.done&&PROCESSES[o.recipe]?.craft).length||0],['Residents',s.people.length]];
     else if (view === 'items')
       stats = [
-        ['Shared savings', `${brl(s.money)}`],
+        ['Shared savings', s.mode==='sandbox'?'Unlimited':brl(s.money)],
         ['Items owned', [...EQUIPMENT_IDS].reduce((total, id) => total + materialCount(s, id), 0)],
         ['Crafting jobs', `${(s.operations || []).filter(o => !o.done && (PROCESSES[o.recipe]?.equipmentRepair || Object.keys(PROCESSES[o.recipe]?.output || {}).some(id => EQUIPMENT_IDS.has(id)))).length} queued`],
       ];
@@ -445,7 +409,7 @@ export function createManagement({
     }
     else if (inventoryView)
       stats = [
-        ["Shared savings", `${brl(s.money)}`],
+        ["Shared savings", s.mode==='sandbox'?'Unlimited':brl(s.money)],
         [
           "Storage used",
           s.mode === 'sandbox' ? 'Unlimited' : `${Math.round(storedMaterials(s))} / ${storageCapacity(s)}`,
@@ -502,18 +466,17 @@ export function createManagement({
       const site = active.closest('.production-site')?.dataset.productionId;
       const search = searchText(), committed = committedMaterials(s);
       $("resource-grid").replaceChildren();
-      $("local-production").hidden=view!=="resources"||!!search;
+      $("local-production").hidden=view!=="resources"||!!search||!!stock.filter.value;
       if(!$("local-production").hidden)localPanel(s,$("local-production"),refresh);
-      $("source-guide").hidden=view!=="resources"||!!search;
+      $("source-guide").hidden=view!=="resources"||!!search||!!stock.filter.value;
       if(!$("source-guide").hidden)renderSources($("source-guide"),s,PROCESSES);
-      if (view === 'resources' && !search) {
+      if (view === 'resources' && !search && !stock.filter.value) {
         if (s.mode !== 'sandbox') $('resource-grid').append(purchaseDefaults(s, refresh));
         $("resource-grid").append(storagePanel(s,PROJECTS,MATERIALS,id=>{dialog.close();inspect(id);},storesOpen,value=>storesOpen=value,storageCapacity(s)));
         const resourceMaterials = Object.fromEntries(Object.entries(MATERIALS).filter(([id]) => !EQUIPMENT_IDS.has(id)));
         economyControls($("resource-grid"),s,resourceMaterials,PROCESSES,materialCount,refresh);
-        const link=document.createElement('button');link.textContent='Manage food in the Food Almanac';link.onclick=()=>open('food');$('resource-grid').append(link);
       }
-      if(view==='food' && !search){
+      if(view==='food' && !search && !stock.filter.value){
         foodControls($('resource-grid'),s,PROJECTS,PROCESSES,MATERIALS,refresh,forecast);
         const purchaseSettings=document.createElement('details');
         purchaseSettings.className='purchase-settings';purchaseSettings.open=purchaseSettingsOpen;
@@ -527,58 +490,90 @@ export function createManagement({
         reserve.setAttribute('aria-pressed',String(s.emergencyFood!==false));
         reserve.onclick=()=>{s.emergencyFood=s.emergencyFood===false;refresh();};
         settingsBody.append(reserve);
-        for(const [key,label,value,max,step] of [['foodReserveDays','Food reserve in days',1.5,7,.5],['foodPurchaseBudget','Daily food purchase budget including transport (R$)',150,100000,1]]){
+        for(const [key,label,value,max,step] of [['foodReserveDays','Food reserve in days',1.5,7,.5],['foodPurchaseBudget','Daily food purchase budget including transport (R$)',foodPurchaseLimit(s,MATERIALS.food),100000,1]]){
          const field=document.createElement('label');field.textContent=label;const input=document.createElement('input');input.type='number';input.min=0;input.max=max;input.step=step;input.value=s[key]??value;input.setAttribute('aria-label',label);input.oninput=()=>{s[key]=Math.max(0,Math.min(max,Number(input.value)||0));};input.onchange=()=>{refresh();};field.append(input);settingsBody.append(field);
         }
         const pantry=document.createElement('p');pantry.className='food-forecast';pantry.setAttribute('role','status');pantry.textContent=foodPlanText(s,forecast);settingsBody.append(pantry);
         const waste=document.createElement('p');waste.textContent=s.mode==='sandbox'?'Food does not spoil in sandbox.':forecast.atRisk>0?`About ${forecast.atRisk.toFixed(1)} portions may spoil during this reserve period. Cook short-lived ingredients, dry provisions for later, or lower production targets.`:'No stored portions are forecast to spoil during this reserve period.';settingsBody.append(waste);
-        const reserveNote=document.createElement('p');reserveNote.textContent='Three portions per resident per day, earliest expiry first. Includes edible local deliveries. The budget limits spending without setting cash aside. Drivers, funds or storage may delay purchases. Set the delivery method for new orders in the town panel.';settingsBody.append(reserveNote);
+        const packCost=MATERIALS.food.price+transportCost(s);
+        const reserveNote=document.createElement('p');
+        reserveNote.textContent=`One order covers ${MATERIALS.food.quantity} portions for ${brl(packCost)} including a dedicated ${s.deliveryOnly?'delivery':'trip'}. Below two meals per person, the grocer can split the order for ${brl(MATERIALS.food.price/2+transportCost(s))} if cash or the budget runs short.`;
+        if(s.emergencyFood!==false && foodPurchaseLimit(s,MATERIALS.food)<MATERIALS.food.price/2+transportCost(s))reserveNote.textContent+=' Your daily limit is too low for a dedicated order.';
+        settingsBody.append(reserveNote);
       }
-      for (const group of matches()) {
+      for (const group of groups) {
         const heading = document.createElement("h4");
         heading.className = "resource-group-title";
         heading.textContent = group.name;
-        $("resource-grid").append(heading);
+        if (view !== 'items') $("resource-grid").append(heading);
         for (const id of group.ids) {
           const item = MATERIALS[id];
           const b = document.createElement("button");
           b.className = "stock-card";
           b.dataset.action = 'stock-' + id;
-          b.setAttribute('aria-pressed',String($('purchase').value === id));
-          b.title=materialUnitText(id)+" "+marketTerms(id,item)+(item.quantity?` Available from the supplier today: ${quantityText(id,supplierAvailable(s,id,MATERIALS))}.`:"");
-          b.innerHTML = `${resourceIcon(id)}<span class="stock-name">${item.name.charAt(0).toUpperCase() + item.name.slice(1)}</span><strong>${quantityText(id,materialCount(s,id))}<small>available</small></strong><small class="stock-detail">${committed[id]?`${quantityText(id,committed[id])} committed to projects/jobs · `:""}${item.quantity ? "Trade in town" : "Made here"}</small>`;
-          if (ITEMS[id]?.durable) {
-            const status=equipmentSummary(s,id), detail=document.createElement('small');
-            detail.className='equipment-status';
-            detail.textContent=`${status.available} available · ${status.borrowers.length} in use · ${status.broken} need repair${status.repairing ? ` · ${status.repairing} being repaired` : ""}${status.borrowers.length ? ` · Borrowed by ${status.borrowers.join(', ')}` : ''}${status.wear>0 ? ` · Wear: ${(status.wear/1800*100).toFixed(0)}% of one tool` : ''}`;
+          if (item.quantity) b.setAttribute('aria-pressed',String($('purchase').value === id));
+          b.title=(item.description ? item.description+' ' : '')+materialUnitText(id)+" "+marketTerms(id,item)+(item.quantity?` Available from the supplier today: ${quantityText(id,supplierAvailable(s,id,MATERIALS))}.`:"");
+          const status = shelfStock(s, id, materialCount);
+          const price = !item.quantity ? 'Find local producers →' : item.quantity === 1
+            ? brl(item.price) + ' each' : `${brl(item.price)} for ${quantityText(id,item.quantity)}`;
+          b.innerHTML = `${stockIcon(id)}<span class="stock-name">${item.name.charAt(0).toUpperCase() + item.name.slice(1)}</span><strong>${quantityText(id,status.available)}<small>available</small></strong><small class="stock-detail">${price}</small>`;
+          const details = [];
+          if (committed[id]) details.push(quantityText(id,committed[id]) + ' committed');
+          if (status.borrowers?.length) details.push('In use by ' + status.borrowers.join(', '));
+          if (status.broken) details.push(status.broken + ' need repair');
+          if (status.repairing) details.push(status.repairing + ' being repaired');
+          if (status.wear) details.push(`Wear · ${Math.round(status.wear / EQUIPMENT_LIFE * 100)}% of one tool`);
+          if (details.length) {
+            const detail = document.createElement('small');
+            detail.className = 'equipment-status';
+            detail.classList.toggle('repair-needed', !!status.broken);
+            detail.textContent = details.join(' · ');
             b.append(detail);
           }
           illustrateResources(b);
-          b.disabled = !item.quantity;
-          disabledReason(b, "This material cannot be bought or sold in town. Residents produce and use it in the village.");
-          b.classList.toggle("active", $("purchase").value === id);
           b.onclick = () => {
+            if (!item.quantity) return stock.showProducers(item.name);
             $("purchase").value = id;
             refresh();
           };
           $("resource-grid").append(b);
         }
       }
-      if (!$("resource-grid").querySelector(".stock-card")) {
-        const empty=document.createElement("p");empty.textContent=view === "items" ? "No matching items. Try another name." : "No matching supplies. Try another name.";$("resource-grid").append(empty);
+      if (!groups.length) {
+        const empty = document.createElement('p');
+        empty.className = 'stock-empty';
+        empty.textContent = 'No stock matches. Try another name or clear the filters.';
+        $('resource-grid').append(empty);
       }
-      $('production-heading').hidden=view==='items';
-      $('production-sites').hidden=view==='items';
-      $("production-sites").replaceChildren();
+      const showProduction = view !== 'items' && !stock.filter.value;
+      $('production-heading').hidden = $('production-sites').hidden = !showProduction;
+      $('production-sites').replaceChildren();
+      if (showProduction) renderProduction(s, search);
+      stock.render(view, groups, search);
+      if (active && !active.isConnected) {
+        const scope = site ? dialog.querySelector(`[data-production-id="${site}"]`) : $('resource-screen');
+        const focus = action ? scope?.querySelector(`[data-action="${action}"]`)
+          : active.id ? $(active.id) : [...(scope?.querySelectorAll('[aria-label]') || [])]
+            .find(el => el.getAttribute('aria-label') === active.getAttribute('aria-label'));
+        (focus?.disabled && site ? scope.querySelector('select') : focus)?.focus({preventScroll:true});
+      }
+    } else if (view === 'water' || view === 'power') {
+      network.render(s, view, trends());
+    }
+  }
+  function renderProduction(s, search) {
       const account=productionSummary(s,PROCESSES),accountNote=document.createElement('p');
       accountNote.textContent=s.mode==='sandbox'?'Processing records are disabled in sandbox. Recipe estimates below show the normal production balance.':`Processing record: ${account.batches} batches · approximately ${account.inputKg.toFixed(1)} kg input, ${account.outputKg.toFixed(1)} kg usable output and ${account.lossKg.toFixed(1)} kg process losses. Includes process water and local material preparation. Excludes farming, livestock and building assembly. Output may still be in transit. Earlier batches are not reconstructed.`;
-      $("production-sites").append(accountNote);
-      const freshnessNote=document.createElement('p');freshnessNote.textContent=[foodStorageText(s),coolingText(s),foodSafeText(s)].filter(Boolean).join(' ');$("production-sites").append(freshnessNote);
+      const notes = document.createElement('details'), title = document.createElement('summary');
+      title.textContent = 'Processing record & food storage';
+      const freshnessNote=document.createElement('p');freshnessNote.textContent=[foodStorageText(s),coolingText(s),foodSafeText(s)].filter(Boolean).join(' ');
+      notes.append(title, accountNote, freshnessNote);
+      $('production-sites').append(notes);
       for (const p of s.projects) {
         if(view==='food'&&p.key!=='solar-dryer'&&!KITCHEN_KINDS.includes(PROJECTS[p.key].kind))continue;
         if(PROJECTS[p.key].kind==='wild-tree')continue;
         if(p.cultivation){
-          if(view==='items'||p.work<PROJECTS[p.key].work)continue;
+          if(p.work<PROJECTS[p.key].work)continue;
           const beds=p.cultivation.beds,name=projectLabel(p,PROJECTS);
           if(search&&!`${name} ${beds.map(b=>b.crop).join(' ')}`.toLowerCase().includes(search))continue;
           const card=document.createElement('article');card.className='production-site';card.dataset.cultivationSite=p.id;
@@ -590,7 +585,7 @@ export function createManagement({
         }
         const recipes = Object.entries(PROCESSES).filter(
           ([id, d]) => !d.craft && !d.muck && d.kind === PROJECTS[p.key].kind &&
-            (id!=='desalination'||seaIntake(p.x,p.z,s.landSeed)) && (view === "items") === (!!d.equipmentRepair || Object.keys(d.output).some(id => EQUIPMENT_IDS.has(id))),
+            (id!=='desalination'||seaIntake(p.x,p.z,s.landSeed)) && !d.equipmentRepair && !Object.keys(d.output).some(id => EQUIPMENT_IDS.has(id)),
         );
         if (!recipes.length || p.work < PROJECTS[p.key].work) continue;
         const searchTerms = [PROJECTS[p.key].name, ...recipes.flatMap(([, recipe]) => [
@@ -684,31 +679,33 @@ export function createManagement({
         if(p.coldStorage){const cooling=document.createElement('button');cooling.dataset.action='cooling';cooling.textContent=p.coolingEnabled===false?'Cold storage: off':'Cold storage: on';cooling.setAttribute('aria-pressed',String(p.coolingEnabled!==false));cooling.onclick=()=>{p.coolingEnabled=p.coolingEnabled===false;refresh();};el.append(cooling);}
         $("production-sites").append(el);
       }
-      if (search && !$("production-sites").querySelector('.production-site'))
-        $("production-sites").textContent = "No completed production sites match this search. Try another resource or building name.";
+      const hasSites = !!$('production-sites').querySelector('.production-site');
+      if (!hasSites) {
+        const empty = document.createElement('p');
+        empty.className = 'stock-empty';
+        empty.textContent = search ? 'No completed production sites match this search.'
+          : view === 'food' ? 'Build a kitchen or solar dryer to prepare meals and preserve harvests.'
+          : 'No completed production sites yet. Search for a resource to find buildings that can make it.';
+        $("production-sites").prepend(empty);
+      }
       if (search) {
         const producers = Object.entries(PROJECTS).filter(([key,d]) => isBuildOption(key, d) &&
+          (view !== 'food' || key === 'solar-dryer' || KITCHEN_KINDS.includes(d.kind)) &&
           (!['water-pump','fishing-pier'].includes(key)||s.worldSettings?.coast==='ocean') &&
           Object.values(PROCESSES).some(recipe => recipe.kind === d.kind) &&
           productionSearchText(d, PROCESSES, MATERIALS).includes(search));
+        if (!hasSites && !producers.length && !$('resource-grid').querySelector('.stock-card')) {
+          $('production-heading').hidden = $('production-sites').hidden = true;
+          $('resource-grid').querySelector('.stock-empty').textContent = 'No stock or producers match. Try another name or clear the filters.';
+        }
         for (const [key, definition] of producers) {
           const button = document.createElement('button');
           button.textContent = `Build producer · ${definition.name}`;
           button.disabled = s.mode !== 'sandbox' && !definition.repeatable && s.projects.some(p => p.key === key);
-          button.onclick = () => { dialog.addEventListener('close', () => build(key), {once:true}); dialog.close(); };
+          button.onclick = () => planBuilding(key);
           $("production-sites").append(button);
         }
       }
-      if (active && !active.isConnected) {
-        const scope = site ? dialog.querySelector(`[data-production-id="${site}"]`) : $('resource-screen');
-        const focus = action ? scope?.querySelector(`[data-action="${action}"]`)
-          : active.id ? $(active.id) : [...(scope?.querySelectorAll('[aria-label]') || [])]
-            .find(el => el.getAttribute('aria-label') === active.getAttribute('aria-label'));
-        (focus?.disabled && site ? scope.querySelector('select') : focus)?.focus({preventScroll:true});
-      }
-    } else if (view === 'water' || view === 'power') {
-      network.render(s, view, trends());
-    }
   }
   return {
     open,

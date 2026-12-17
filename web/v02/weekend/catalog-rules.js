@@ -120,31 +120,32 @@ const extraMaterials = {
   logs:['Raw wood',4,12,96],
   planks:['Planks',4,12,240],
   bamboo: ["Bamboo poles", 4, 12, 48],
-  earth: ["Building earth", 4, 12, 18],
-  stone: ["Stone", 4, 12, 42],
+  earth: ["Building earth", 1, 12, 18],
+  stone: ["Stone", 1, 12, 42],
   frames: ["Frames", 2, 4, 320],
-  walls: ["Wall material", 4, 8, 80],
-  tiles: ["Roof tiles", 4, 12, 108],
+  walls: ["Wall material", 1, 8, 80],
+  tiles: ["Roof tiles", 2, 12, 108],
   electrical: ["Electrical supplies", 1, 4, 144],
   covering: ["Greenhouse covering", 1, 1, 80],
   panels: ["Solar panels", 1, 2, 1400],
   batteries: ["Battery equipment", 1, 1, 6000],
   pumps: ["Pumps", 1, 1, 160],
   tools: ["Tool supplies", 1, 4, 36],
-  food: ["Ingredients", 4, 12, 48],
-  meals: ["Prepared meals", 4, 12, 96],
-  eggs: ["Eggs", 4, 12, 36],
-  compost: ["Mature compost", 4, 8, 64],
+  // Food pack sizes and Campinas price references are in docs/economy-food.md.
+  food: ["Ingredients", 4, 12, 120],
+  meals: ["Prepared meals", 4, 12, 192],
+  eggs: ["Eggs", 4, 12, 12],
+  compost: ["Mature compost", 4, 8, 24],
   scraps: ["Organic residues", 4, 0, 0],
   seedlings: ["Vegetable seedlings", 4, 8, 24],
   tree_starts: ["Tree seedlings", 2, 4, 40],
   saplings: ["Nursery saplings", 2, 0, 0],
   bamboo_starts: ["Bamboo starts", 2, 4, 80],
   coffee_starts: ["Coffee seedlings", 10, 10, 60],
-  coffee: ["Dried coffee", 4, 10, 600],
-  fodder: ["Dry fodder", 4, 12, 24],
-  milk: ["Fresh milk", 4, 6, 42],
-  honey: ["Honey", 4, 4, 48],
+  coffee: ["Dried coffee", 4, 10, 550],
+  fodder: ["Dry fodder", 4, 12, 42],
+  milk: ["Fresh milk", 4, 6, 72],
+  honey: ["Honey", 4, 4, 232],
   goats: ["Goats", 1, 2, 1800],
   bees: ["Bee colonies", 1, 1, 400],
   hens: ["Hens", 1, 3, 180],
@@ -469,6 +470,6 @@ for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Pre
 for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()}`,kind:'kitchen',input:{[id]:4},output:{meals:4},work:40,water:2};
 // A camp stove cooks what the beds give, one pot at a time and on firewood.
 // It dries nothing and keeps nothing cold: that is what the kitchen is for.
-for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,wood:1},output:{meals:4},work:70};
+for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,logs:1},output:{meals:4},work:70};
 PROCESSES.corn_feed={name:'Prepare corn feed supplement',kind:'supply-5',input:{corn:4},output:{fodder:1,scraps:1},work:30};
 Object.assign(PROCESSES,localProcesses);

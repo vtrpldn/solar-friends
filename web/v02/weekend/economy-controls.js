@@ -40,12 +40,26 @@ export function economyControls(root,s,materials,recipes,count,refresh){
  }
  const send=make(logistics,'button',dispatch.urgent?'Waiting loads marked urgent':'Send waiting loads now');send.onclick=()=>{dispatch.urgent=true;refresh();};
  const orders=make(panel,'fieldset');make(orders,'legend','Town exports');
- make(orders,'p',`Goods leave available stock when queued. Trips combine sale batches within cargo capacity. Transport: ${brl(transportCost({...s,deliveryOnly:false}))} per trip; the driver needs enough energy and the village must afford departure.`);
- for(const o of pendingExports(s)){
- const row=make(orders,'div');make(row,'span',`${quantityText(o.material,o.quantity)} ${materials[o.material].name} · ${brl((o.cents/100))} gross · ${brl(((o.cents/100)-transportCost({...s,deliveryOnly:false})))} after dedicated fuel `);
- const hold=make(row,'button',o.holdForPickup?'Allow dedicated trip':'Hold for a shared pickup');hold.onclick=()=>{o.holdForPickup=!o.holdForPickup;refresh();};
-    const cancel=make(row,'button','Cancel sale');cancel.onclick=()=>{cancelExport(s,o.id,foodChange);refresh();};
+ const waiting=pendingExports(s);
+ make(orders,'p',`Queued goods leave available stock. One car can carry several batches for ${brl(transportCost({...s,deliveryOnly:false}))} per trip. Drivers need enough energy and funds for fuel.`);
+ if(waiting.some(o=>o.surplus))make(orders,'p','Cancel an automatic sale to keep that batch and pause new offers of the same food until tomorrow.');
+ for(const o of waiting){
+  const row=make(orders,'div');row.className='market-order';
+  const title=make(row,'div');
+  make(title,'strong',quantityText(o.material,o.quantity)+' '+materials[o.material].name.toLowerCase());
+  const price=make(title,'span',brl(o.cents/100)+' gross');
+  price.title=brl(o.cents/100-transportCost({...s,deliveryOnly:false}))+' after fuel for a dedicated trip.';
+  const routing=o.holdForPickup?'Shared trip only':'Ready for town';
+  make(row,'p',(o.surplus?'Automatic surplus · ':'')+routing);
+  const hold=make(row,'button',o.holdForPickup?'Allow dedicated trip':'Wait for shared trip');
+  hold.onclick=()=>{
+   o.holdForPickup=!o.holdForPickup;
+   if(o.surplus)o.manualDispatch=true;
+   refresh();
+  };
+  const cancel=make(row,'button','Cancel sale');
+  cancel.onclick=()=>{cancelExport(s,o.id,foodChange);refresh();};
  }
- if(!pendingExports(s).length)make(orders,'p','No sale batches waiting.');
+ if(!waiting.length)make(orders,'p','No sale batches waiting.');
  root.append(drawer);
 }

@@ -1,0 +1,237 @@
+/* Stock, food and equipment share a ledger. Keep its index and town quote
+   in reach as the player browses the longer lists of stores and producers. */
+#management:is([data-screen="items"], [data-screen="resources"], [data-screen="food"]) .management-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(225px, 28%, 296px);
+}
+#management .management-main:has(#resource-screen:not([hidden])) {
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+#resource-screen:not([hidden]) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#management #resource-screen .management-section-title {
+  margin: 0;
+  padding: 4px 5px 8px;
+  flex-wrap: nowrap;
+}
+#management #resource-search, #management #stock-filter {
+  font-size: 14px;
+  min-width: 0;
+  padding: 8px 10px;
+  margin: 0;
+  border-radius: 7px;
+  border: 1px solid #b6a378;
+}
+#management #resource-search { flex: 1 1 auto; }
+#management #stock-filter { width: min(36%, 215px); }
+#management #inventory-heading {
+  min-width: 4em;
+  color: #635a41;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#management #resource-screen .management-section-title button,
+#management .stock-shortcuts button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 6px;
+  color: #36583f;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 7px 10px;
+  transform: none;
+}
+#management .stock-shortcuts:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0 5px 7px;
+  border-bottom: 1px solid #cfc29c;
+  gap: 2px;
+}
+#management .stock-shortcuts button:hover,
+#management #resource-screen .management-section-title button:hover {
+  background: #eee7cd;
+}
+#management .stock-shortcuts .stock-destination { margin-left: auto; }
+#management .stock-shortcuts span { color: #5f5745; padding-inline: 5px; font-size: 13px; }
+#management #resource-screen .management-section-title button { text-decoration: underline; }
+#stock-ledger {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b9a87e transparent;
+  scrollbar-gutter: stable;
+  padding: 10px 6px;
+  scroll-padding: 8px;
+}
+#resource-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(248px, 100%), 1fr));
+  gap: 4px 14px;
+  margin-bottom: 20px;
+}
+#management .resource-group-title {
+  padding-bottom: 4px;
+  margin: 14px 0 0;
+  color: #6e562d;
+  border-bottom-color: #c4ae7a;
+}
+#management .resource-group-title:first-child { margin-top: 0; }
+#management .stock-card {
+  min-width: 0;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  line-height: 1.3;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: #ded2b2;
+  border-radius: 7px;
+  transform: none;
+  box-shadow: none;
+}
+#management .stock-card:not(:disabled):not([aria-pressed="true"]):hover { background: #f1e8cc; }
+#management .stock-card .resource-icon { width: 48px; height: 42px; }
+#management .stock-card .stock-name { font-size: 14px; font-weight: 650; align-self: end; }
+#management .stock-card strong { font-size: 17px; }
+#management .stock-card strong small { font-size: 11px; }
+#management .stock-card .equipment-status { font-size: 12px; color: #5f5745; }
+#management .stock-card .repair-needed { color: #913f27; font-weight: 650; }
+#management .stock-empty {
+  grid-column: 1 / -1;
+  padding: 12px 8px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#management #stock-ledger summary {
+  padding: 9px 6px;
+  font-weight: 650;
+  font-size: 14px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+#management #stock-ledger :is(.local-stores, .economy-drawer, .purchase-settings) {
+  margin: 0;
+  border-top: none;
+  border-bottom: 1px solid #d8ccaa;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+#management #stock-ledger :is(.economy-controls, .food-management, .purchase-settings-body) :is(p, label),
+#management #production-sites > details { font-size: 13px; line-height: 1.5; }
+#management #stock-ledger :is(.food-management, .economy-controls) fieldset {
+  min-width: 0;
+  background: #fbf3de;
+  border: 1px solid #d8ccaa;
+}
+#management #stock-ledger .food-policy-controls input { width: 100%; }
+#management .food-management .pantry-status {
+  padding: 9px 12px;
+  margin: 0 0 12px;
+  color: #36583f;
+  background: #ebefd9;
+  border-left: 3px solid #789554;
+}
+#management .food-management .pantry-status.warning {
+  background: #f9e7ce;
+  color: #8e3d27;
+  border-color: #b55d35;
+}
+#management #trip { color: #564c33; font-size: 13px; line-height: 1.45; }
+#management .food-market {
+  color: #574723;
+  border-block: 1px solid #d8ccaa;
+  padding: 9px 12px;
+  background: #faf0d4;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#management :is(.food-market, .market-order) > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+#management .food-market > div span { color: #36583f; font-weight: 600; }
+#management .food-market dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0,1fr);
+  gap: 4px 14px;
+  margin: 5px 0 0;
+}
+#management .food-market dd { margin: 0; }
+#management .market-order { border-top: 1px solid #d8ccaa; padding-top: 9px; }
+#management .market-order button { margin: 6px 6px 0 0; padding: 6px 10px; }
+#management .food-management .food-stock-table {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#management .food-stock-table :is(td, th):not(:first-child) { text-align: right; }
+#management .food-stock-table .expires-soon { color: #963d26; font-weight: 700; }
+#management #stock-ledger button[aria-pressed="true"]:not(.stock-card) {
+  color: #36583f;
+  background: #e5ebd8;
+  border-color: #94a579;
+}
+#management #stock-ledger :is(button:not(.stock-card), input, select) {
+  font-size: 13px;
+  border-width: 1px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+#management #stock-ledger button:not(.stock-card):hover { transform: none; background: #eee7cd; }
+#management #stock-ledger [data-action="production"]:enabled:hover { background: #4c6a50; }
+#management #production-sites { grid-template-columns: minmax(0, 1fr); }
+#management #production-sites > details { margin: 0; padding: 0; border: 0; }
+#management #stock-ledger > h3 { margin-bottom: 0; }
+#management #production-sites > details p { margin: 8px; }
+#management #production-sites .production-site {
+  grid-template-columns: 65px minmax(0, 1fr);
+  padding: 14px;
+  gap: 8px 12px;
+  border: 1px solid #d8ccaa;
+  background: #fbf3de;
+  border-radius: 9px;
+}
+#management #production-sites .production-site > :not(img) { grid-column: 2; }
+#management #production-sites .production-site strong { font-size: 17px; }
+#management #production-sites .production-site p { line-height: 1.5; }
+#management #production-sites .production-site select { max-width: 100%; }
+#management #pantry-panel h3 {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid #cbbb92;
+  padding: 0 0 10px;
+  font-size: 17px;
+}
+#management #pantry-panel h3 small { font-size: 12px; font-weight: 500; color: #5e573e; letter-spacing: normal; }
+#management #pantry-panel h3 small:last-child { grid-column: 1 / -1; margin-top: 8px; }
+#management #pantry-panel .resource-icon { grid-row: 1 / span 2; width: 54px; height: 44px; margin: 0; }
+#management #pantry-panel select { border-width: 1px; border-radius: 7px; margin: 4px 0 10px; }
+#management #pantry-panel :is(#town,#sell) {
+  margin: 3px 0 8px;
+  border-width: 1px;
+  box-shadow: none;
+  transform: none;
+}
+#management #pantry-panel :is(#town,#sell):disabled {
+  opacity: 1;
+  border-style: dashed;
+  color: #70664c;
+  background: transparent;
+}
+#management #pantry-panel #town:enabled:hover { background: #4c6a50; }
+#management .trade-guide { border-top: 1px solid #cbbb92; }
+#management .trade-guide summary { padding: 10px 0; font-size: 13px; font-weight: 650; }
+#management .trade-guide p { margin: 0 0 8px; }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {village} from './fixtures.mjs';
-import {PROJECTS} from '../web/v02/weekend/simulation.js';
+import {village,advance,advanceUntil,HOUR} from './fixtures.mjs';
+import {PROJECTS,queueProduction,queueWater} from '../web/v02/weekend/simulation.js';
 import {autoConnectUtilities} from '../web/v02/weekend/auto-utilities.js';
 import {ensureHydrology,extractWater} from '../web/v02/weekend/hydrology.js';
 import {infrastructureStep,POWER_LOAD,useWater,validInfrastructure} from '../web/v02/weekend/infrastructure.js';
@@ -65,3 +65,75 @@ const near = (value, expected) => assert(Math.abs(value-expected) < 1e-9, value+
   assert(validInfrastructure(s),'rounding must not leave a negative tank');
 }
 console.log('PASS shared well dispatch, pump duty, energy priorities, sanitation availability and tank rounding');
+
+// A trough removes water from the drinking supply. Unstocked pens stay
+// empty even with surplus, and stocked pens compete fairly for that surplus.
+{
+  const {s,sites:[a,b],sys} = village({materials:{goats:4}, buildings:[
+    {key:'goat-pasture-empty',x:10,z:28},{key:'goat-pasture-empty',x:10,z:34},
+  ]});
+  autoConnectUtilities(s, PROJECTS);
+  const camp = sys.nodes[0], first = sys.nodes[a.id], second = sys.nodes[b.id];
+  advance(s,{seconds:120});
+  near(camp.water[0],40);
+  near(first.water[0]+second.water[0],0);
+  const fill = litres => {camp.water[0]+=litres; sys.account.waterReceived+=litres;};
+  const step = () => infrastructureStep(s, PROJECTS, HOUR, sys);
+  fill(18);
+  step();
+  near(first.water[0]+second.water[0],0);
+  assert.equal(queueProduction(s,a.id,'milk'),'');
+  step();
+  near(camp.water[0],50);
+  near(first.water[0],8);
+  near(second.water[0],0);
+  assert.equal(queueProduction(s,b.id,'milk'),'');
+  fill(12);
+  step();
+  near(first.water[0],14);
+  near(second.water[0],6);
+  near(camp.water[0],50);
+  step();
+  near(camp.water[0],50);
+  camp.maintainFresh=false;
+  step();
+  near(camp.water[0],2);
+  near(first.water[0]+second.water[0]+camp.water[0],70);
+}
+{
+  const {s,sites:[tank,home,coop],sys} = village({buildings:['well','house','coop']});
+  autoConnectUtilities(s, PROJECTS);
+  const source = sys.nodes[tank.id];
+  source.water[0]=84;
+  infrastructureStep(s,PROJECTS,HOUR,sys);
+  near(sys.nodes[0].water[0],64);
+  near(sys.nodes[home.id].water[0],8);
+  near(sys.nodes[coop.id].water[0],2);
+  near(source.water[0],50);
+}
+{
+  const {s,sites:[coop],sys}=village({buildings:['coop']});
+  autoConnectUtilities(s,PROJECTS);
+  const camp=sys.nodes[0];
+  sys.links.find(l=>l.kind==='fresh').enabled=false;
+  assert.match(queueWater(s,0,coop.id),/reserved/);
+  camp.water[0]=62;
+  assert.equal(queueWater(s,0,coop.id),'');
+  const op=s.operations.at(-1);
+  // Other residents draw from the same water before the carrier arrives.
+  camp.water[0]=51;
+  advanceUntil(s,()=>op.done||op.water.amount>0,{seconds:180,message:'trough pickup'});
+  near(op.water.amount,1);
+  near(camp.water[0],50);
+}
+{
+  const {s,sites:[crop],sys} = village({buildings:['orchard']});
+  autoConnectUtilities(s, PROJECTS);
+  s.operations=[{site:crop.id,recipe:'fruit',phase:'process',droughtDamage:1}];
+  infrastructureStep(s,PROJECTS,HOUR,sys);
+  near(sys.nodes[crop.id].water[0],0);
+  s.operations[0].droughtDamage=.8;
+  infrastructureStep(s,PROJECTS,HOUR,sys);
+  near(sys.nodes[crop.id].water[0],16);
+}
+console.log('PASS drinking reserve, empty pens, shared surplus, household priority and failed crop isolation');

@@ -8,32 +8,52 @@ A realistic economy needs traceable physical assumptions and consistent quotes b
 
 Rural Campinas, São Paulo, an already-owned plot with road access, an existing residential grid connection, and two already-owned compact four-wheel-drive cars. Land and vehicles are starting assets, not income. Each car has an authored R$60,000 asset estimate; this does not increase cash. Vehicle resale and financial depreciation are outside this version. Climate varies by selected biome; prices do not automatically change with vegetation.
 
-Research snapshot: 17 November 2026. Electricity uses a June 2026 published reference. Fuel now uses the municipal ANP observation for 8–14 November 2026. The power reference remains an earlier tariff publication; this is not presented as a single-month catalog price survey.
+The December 17, 2026 balance uses prices in nominal Brazilian reais. Observation dates vary by source. The same Campinas market applies to all three biomes. Prices stay constant while demand, spoilage, access, local output and the timing of bills change during play.
 
 ## Applied references
 
 | Input | Observation | Applied model | Classification |
 | --- | --- | --- | --- |
 | Electricity | ARSESP's June 2026 ranking reports CPFL Paulista at R$0.739/kWh, REH 3579/2026 | R$0.95/kWh after an assumed combined 22% tax allowance, rounded to centavos | Published base; estimated tax allowance, not an actual bill |
-| Gasoline | ANP week 8–14 November 2026, Campinas: 25 stations; mean R$6.47/L, range R$5.99–6.99 | R$6.47/L | Observed municipal retail mean |
+| Gasoline | Campinas regular gasoline, 6–12 December 2026 | R$6.42/L | [ANP weekly mean reported by UOL](https://economia.uol.com.br/noticias/redacao/2026/12/12/gasolina-em-campinas-sp-ficou-mais-cara-ou-mais-barata-nesta-semana-veja-preco.ghtm) |
 | Fuel economy | Not yet verified for the exact modeled vehicle/conditions | 10 km/L | Engineering assumption |
 | Distance | Player's town-access choice | 4 / 6 / 18 km each way | Scenario assumption |
 | Travel | Round-trip distance at 40 km/h plus 12 minutes trading | 24 / 30 / 66 game minutes, excluding walking/parking | Scenario assumption |
 
-Sources: [ARSESP tariff guide, table on page 22](https://www.arsesp.sp.gov.br/Documentosgerais/Cartilha%20Tarifas%20de%20Fornecimento%20de%20Energia%20El%C3%A9trica%2021-09-26.pdf), [ANP municipal workbook, row 877, columns D–K](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/2026/resumo_semanal_lpc_2026_11_08-2026_11_14.xlsx). CPFL's [current distributor page](https://www.cpfl.com.br/empresas/tarifas-cpfl-paulista) confirms the resolution and notes variable PIS/COFINS; its business tariff table is not used as a residential rate.
+[Grid billing](economy-power.md) lists the ARSESP tariff, ANEEL minimum, taxes, meter assumptions and rounding examples. The residential connection has a 30 kWh floor over 30 connected days. Imports count toward that amount. A bill with zero imports costs R$28.50 at the modeled rate. The game prorates the floor while disconnected and carries unpaid charges forward.
 
-Trip fuel costs are R$5.18 / R$7.76 / R$23.29, charged once at departure. These exclude wear; no maintenance reserve is secretly deducted. The shared reference module drives quotes, construction collection commitments, trip timing and finance forecasts. Collection budgets now round to cents, including available-cash subtraction. Already-departed trips keep their stored duration and paid fare; historical durations remain loadable.
+A resident pickup costs R$5.14 nearby, R$7.70 at the usual distance or R$23.11 remotely. A return purchase on an existing export trip uses the same fuel. Wear and upkeep use their own materials and labor. Canceling a plan reverses the price of the pending materials and any unused boarding fare in the expense totals. Both the original charges and their refunds remain in the ledger.
 
-Electricity excludes fixed/minimum billing, public lighting charges and tariff flags for now. These limitations must remain visible in calibration work. A residential baseline is a scenario choice; agricultural tariff eligibility is not assumed merely because the plot is rural.
+## Freight and materials
+
+[ANTT resolution 5867, annex II, table A](https://anttlegis.antt.gov.br/action/ActionDatalegis.php?acao=abrirTextoAto&cod_menu=5411&cod_modulo=161&link=S&numeroAto=00005867&orgao=DG%2FANTT%2FMI&seqAto=000&tipo=RES&valorAno=2020) gives a July 2026 two-axle general cargo reference of R$451.84 for loading and unloading plus R$3.9826 per loaded kilometre. This anchors the full truck in the game. For a shared route the village pays the larger of a stop minimum (R$35 plus R$0.80 per round-trip kilometre) and its share of the full truck price. The game estimates that share using the larger fraction of 5,000 kg or 12 m³ occupied. This allocation and the stop minimum are gameplay assumptions. Actual delivery contracts vary.
+
+At the standard distance a food order costs R$44.60 in delivery fees. An 800 kg shipment of stone costs R$76.12 and a full truck R$475.74. Every additional load has a separate fare. Both the quote and the cash reservation use the planned manifests.
+
+- [São Paulo SINAPI input 7213](https://buscadorsinapi.com.br/sp/insumo/7213-telha-de-fibrocimento-ondulada-e-4-mm-de-2-44-x-0-50-m-sem-a) reported R$18.06 per m² for thin corrugated roofing in July 2026. A [retail 1.22 m² sheet](https://www.lojacasanova.com.br/telha-ondulada-brasilit-244mt-x-050mt-x-4mm-fibrocimento/p) listed at R$23.96 suggests roughly R$20 per m². The game bundles two square metres into one R$40 sheet unit.
+- [RuralAqui worm castings](https://ruralaqui.com/categoria/humus-de-minhoca) included asking prices of R$14, R$29 and R$38 for 10 kg bags. The game uses R$3/kg as a small-bag proxy for mature compost. Camp kitchens can use raw branches worth R$8 per lot for four servings. Sawing those branches into construction timber uses a separate job.
+
+## Work, food and local buyers
+
+[Household food and crop prices](economy-food.md) and [wages and commuting](economy-work.md) give the observations, conversions and assumptions. The five friends need 105 servings in seven days. Starting with empty stores, nine separate 12-serving orders by car cost R$1,149.30 with ordinary access and leave three servings. The five weekday contracts together pay R$1,185 per week after bus fares if all shifts are worked. Two contracts alone require other income or locally produced food. The Finances screen compares these planning amounts with the actual trailing cash forecast.
+
+Town buyers offer Campinas wholesale rates for six fresh crops. The café pays R$27.50/kg for dry coffee and an assumed R$6 per meal. A [São Paulo wholesale egg quote](https://minas.ceasa.mg.gov.br/ceasanovo/informacoesmercado/contator_precomaiscomumbhsprjes.asp) of R$168.83 per 30 dozen on December 14 converts to R$5.63 per dozen. Cowpeas use an estimated R$6/kg. Mixed ingredients, goat milk and honey use half their retail price. Once daily regular demand is met, buyers offer 80% of those rates until capacity runs out. Partial orders crossing the threshold earn the two rates on the corresponding quantities, rounded down once to whole centavos.
 
 ## Research leads, not applied catalog prices
 
 - [IBGE SINAPI](https://www.ibge.gov.br/estatisticas/economicas/servicos/9270-sistema-nacional-de-pesquisa-de-custos-e-indices-da-construcao-civil.html) distinguishes regional construction references. Per-square-meter aggregates cannot replace material quantities and task labor; do not multiply them into a money charge for resident construction.
 - [Embrapa lettuce guide](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1009227/1/DOC142.pdf) identifies a 45–60 day production cycle. This is evidence against treating every crop as an overnight crop, not a calibrated generic ingredient yield.
 
-Still required: matching-date local prices, equipment specifications, canonical pack definitions, construction bills of quantities, labor rates, agricultural yields and sale prices, livestock care, forestry rotations, utility capacities and upkeep. All nonlisted catalog prices remain provisional.
+The [parameter register](economy-parameter-register.json) identifies the remaining scenario estimates. Some equipment, agriculture and building inputs lack a local quote. The model omits financing, household taxes on wages and price changes over multiple years.
 
-## Evidence
+## December balance checks
+
+- `node scripts/verify-v02-economy-soak.mjs` plays a seven-day new story with two outside jobs and construction. Seed 42 finished with eight completed buildings, 28 portions and R$6,930.09. The test reconciles money and stock and reloads the village.
+- `node scripts/verify-v02-unattended-village.mjs` exercises two weeks while crops are still growing. With all five residents taking recurring four-hour shifts, the test finished R$121.40 ahead after field placement. No hourly sample showed critical hunger or thirst. The older three-worker budget would leave a deficit at these prices.
+- `node scripts/verify-v02-economic-recovery.mjs` starts with a recorded village where everyone is starving. By the end of the third day every resident had eaten, the lowest hunger gauge was 72.7 out of 100 and the village held R$43.71. The check tracks net wages separately from cash left after shopping.
+- `node scripts/verify-v02-ecovillages.mjs --days=7` checks power, water, meals, harvests, money and reloads for the five established starts. All ended with more cash than they started with. These observations cover the specific starts and time horizons tested.
+
+## Accounting checks
 
 `verify-v02-economy-reference.mjs` checks the independently calculated fares, travel minutes and shared power forecast. Physical trade and procurement tests exercise settlement, multi-trip budget preservation, all catalog collection manifests and legacy trip restoration. These are accounting checks, not evidence of new-game economic viability.
 

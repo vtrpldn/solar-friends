@@ -54,9 +54,10 @@ export const BINDINGS = [
   {id: 'build', group: 'Village', label: 'B', text: 'Build catalog', key: ['b'], panel: 'build', hint: '[data-panel-toggle="build"]'},
   {id: 'projects', group: 'Village', label: 'J', text: 'Projects', key: ['j'], panel: 'projects-panel', hint: '[data-panel-toggle="projects-panel"]'},
   {id: 'residents', group: 'Village', label: 'N', text: 'Residents', key: ['n'], panel: 'people', modal: 'people', hint: '[data-panel-toggle="people"]'},
+  {id: 'alerts', group: 'Village', label: 'Shift+N', text: 'Village alerts and recent activity', key: ['n'], shift: true, modal: 'village-alerts', quiet: '#show-alerts'},
   {id: 'terrain', group: 'Village', label: 'T', text: 'Terrain tools', key: ['t'], panel: 'terrain-panel', hint: '[data-panel-toggle="terrain-panel"]'},
   {id: 'search', group: 'Village', label: '/', text: 'Search buildings or focus the current Almanac search', key: ['/'], shift: 'any', modal: 'management',
-    hint: '#build-search, #resource-search'},
+    hint: '#build-search, #resource-search, #network-search, #directory-search'},
 
   {id: 'overview', group: 'Almanac', label: 'H', text: 'Village overview', key: ['h'], screen: 'overview', modal: 'management', hint: '[data-manage="overview"]'},
   {id: 'directory', group: 'Almanac', label: 'Z', text: 'Building directory', key: ['z'], screen: 'directory', modal: 'management', hint: '[data-manage="directory"], #open-directory'},
@@ -190,6 +191,12 @@ export function hintTargets(bindings = BINDINGS, field = 'hint') {
   return bindings.flatMap(b => !b[field] ? [] : typeof b[field] === 'string' ? [[b[field], b.label]] : Object.entries(b[field]));
 }
 const ariaKey = label => label.replace('1–4', '1 2 3 4').replace('−', '-').replace('Esc', 'Escape');
+/** Update a search hint when its chapter or filter changes. */
+export function setSearchHint(input, placeholder) {
+  input.dataset.placeholder=placeholder;
+  input.placeholder=placeholder+'  '+keyLabel('search');
+  input.setAttribute('aria-keyshortcuts',ariaKey(keyLabel('search')));
+}
 /** Stamp the key badge and aria-keyshortcuts on each control named in the table. Safe to repeat. */
 export function applyShortcutHints(root) {
   for (const [selector, label] of hintTargets()) for (const el of root.querySelectorAll(selector)) {

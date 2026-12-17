@@ -1,12 +1,30 @@
 # Cultivation
 
-Fields, gardens and greenhouses share bed-level cultivation. Players designate rectangular fields from **Build → Food & farming → Cultivated field**, drag the boundary, choose row direction and confirm. Select a site to manage individual beds. Residents prepare soil, sow seeds, apply compost, harvest and carry products to storage. Crops do not occupy a resident while growing.
+Choose **Build → Food & farming → Cultivated field**. The village pauses while you draw. Drag on the map or click two opposite corners. The keyboard map cursor can mark each corner with Enter. Drag a corner to resize, drag the middle to move, or press **R** to switch row direction without changing the boundary. **Redraw** keeps your crops. **Esc** cancels the plan.
+
+**Quick greens** repeats leafy greens. **Kitchen mix** plants sweet corn and bush beans in alternating rows. **Dry season** pairs cassava with cowpeas. Both pairs switch crops after each successful harvest. Customize either crop and choose what happens after harvest. The preview shows bed count, growing days, potential yield and daily water demand. Story also estimates the first planting cost, including transport, after counting stores, incoming supplies and other queued orders. A quote does not reserve money or stock.
+
+Choose **Place field** to return to the previous game speed and pause state. As soon as play resumes, residents prepare the soil, collect planting stock, sow, irrigate, add compost to depleted soil, harvest, carry produce to storage and follow the planting plan. They also clear failed crops and try again. Players can leave the site alone. Open it to see the next task, who's working, and shortages or access problems. Fields, gardens and greenhouses share bed-level controls. Manual orders are optional.
+
+Purchases follow the village Auto-buy setting unless you override it for the field. Residents respect the savings reserve. A field set to **Use stores only** can wait for supplies. In Sandbox, supplies are unlimited and plants ripen as soon as they are sown. Residents wait six game hours before picking so the standing crops are visible. You can order an earlier harvest.
 
 Fields reserve 2–32 cells per side. A cell is 2 m. Beds are 1.2 m wide with 0.8 m lateral aisles and 1 m headlands. Field beds are divided into 2 m sections so expansion preserves previously cultivated sections. Existing garden beds remain 1.2 × 4 m; greenhouse beds remain 1.2 × 8 m. The field follows terrain without a foundation pad. Greenhouse access respects the visible walls and end door openings.
 
+## Selling surplus at the town market
+
+In Story, leave **Food → Kitchen policy → Automatic food management** on. Residents keep food for the village, check what the kitchens can cook in whole batches and allow for seed saving. For example, a kitchen can turn 12 kg of a 15 kg bean harvest into meals. If the last 3 kg are still short of a recipe as expiry approaches, residents can take them to market.
+
+The produce stall has a daily buying limit. A reservation locks the quote and takes the food off the shelves. Each lot keeps its expiry date. Sales pay when the carrier reaches town. Food that expires in transit earns nothing, and the carrier brings usable leftovers home if a batch is rejected.
+
+- Residents pack earlier deadlines first. A car collecting supplies can take food out for the same fuel cost. A paid worker can also take small orders on the bus or bicycle, up to 5 kg and 15 L per basket.
+- A dedicated car leaves during town hours when the sale covers the fuel. Residents allow time for more beds to be harvested unless waiting risks missing the market. Small loads can still spoil if nobody makes the journey in time.
+- Drivers can use sale proceeds to buy ingredients on the way home. The food reserve, purchase settings, daily budget, supplier stock and available storage still apply. The village records the sale and the purchase separately.
+
+The **Food** screen shows pending market loads and today's gross food sales. In **Resources → Work & trade**, you can hold a batch for a shared trip, allow a dedicated trip or cancel it. Cancelling an automatic batch returns it to stores and pauses new automatic sales of that food until the next market day. Enabled resource rules also protect your chosen minimum stock, trigger and daily limit.
+
 ## Planning the next crop
 
-In the cultivation panel, choose **Crop rotation** for a whole site or inspect one bed. A new bed repeats its crop by default. Choose **Alternate with** to switch crops after every successful harvest. A failed or cleared crop leaves the pair in place for another try. **Rest after harvest** stops automatic preparation on cleared or harvested soil. Choose a new plan to resume. You can set the next plan while a crop is growing or a worker is on the way. The current job keeps its original seeds and harvest.
+In the cultivation panel, choose **Crop rotation** for a whole site or inspect one bed. Beds without a rotation repeat their crop. Choose **Alternate with** to switch crops after every successful harvest. A failed or cleared crop leaves the pair in place for another try. **Rest after harvest** stops automatic preparation on cleared or harvested soil. Choose a new plan to resume. You can set the next plan while a crop is growing or a worker is on the way. The current job keeps its original seeds and harvest.
 
 Bush beans and cowpeas leave a fertility credit for the next planting. A full harvest can restore six percentage points when followed by a non-legume such as corn. A partial harvest earns proportionally less. Replanting legumes uses up the opportunity. The credit cannot stack or raise fertility above 100%.
 
@@ -72,6 +90,11 @@ Legacy garden/greenhouse jobs and already queued soil-care work finish before be
 Active bed jobs lock the current planting and care settings. Future rotation plans stay editable. Standing crops must be explicitly cleared before changing crops or shrinking through occupied beds. Field expansion retains matched beds' soil and crop state. Jobs must finish before resizing; shrinking cannot discard residues or pending amendments. Cultivated soil cannot be relocated with a building. The simulation omits pollination, pests, erosion transport and machinery progression.
 
 ## Checks
+
+- `node scripts/verify-v02-farm-surplus.mjs` and `node scripts/verify-v02-surplus-trade.mjs` check the pantry forecast, perishable batches, buyer limits, return shopping and receipts.
+- `node scripts/verify-v02-market-basket.mjs` and `node scripts/verify-v02-market-browser.mjs` cover commuting, cancellation, reload and the desktop market display.
+- `node scripts/verify-v02-field-planner-browser.mjs` covers outlining, resizing, moving, row direction, presets, costs, pause handling, reload and automatic soil preparation.
+- `node scripts/verify-v02-field-autonomy.mjs` covers mixed rows, water, purchases, soil recovery, failed beds and sandbox harvesting. Add `--season` to run through the first harvest, sale and replanting of both crops without manual orders.
 
 - `node scripts/verify-v02-cultivation.mjs`: actual resident cycles for all crops in fields and greenhouses, operation-boundary saves, regular growth time, stress, cover, rainfall, field edits, legacy migration and resource balances.
 - `node scripts/verify-v02-crop-rotation.mjs` covers rotations, rest, legume credit and harvest estimates.

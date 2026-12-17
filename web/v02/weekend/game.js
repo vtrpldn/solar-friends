@@ -29,6 +29,7 @@ import {skipDays} from './time-skip.js';
 import {snapshotVillage, summarizeSkip} from './time-skip-summary.js';
 import {renderSkipSummary} from './time-skip-summary-ui.js';
 import {basicNeeds,renderBasicNeeds} from './basic-needs.js';
+import {installAlerts} from './alert-center.js';
 import {installAccessibility,reducedMotion} from './accessibility.js';
 import {createVillageScreens} from './village-screen.js';
 import {forecast,weatherText,HOUR} from './weather.js';
@@ -44,6 +45,8 @@ import {returnPickup,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
+import {marketJourney} from './market-activity.js';
+import {riverPowerPreview} from './river-power.js';
 import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
 import {assemblyHours} from '../library/physical-calibration.js';
@@ -85,7 +88,8 @@ import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_R
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
 import {profileFor,friendshipLabel} from './resident-personality.js';
-import {conversationMotion} from './resident-motion.js';
+import {residentAction,gestureTime,turnResident} from './resident-motion.js';
+import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
@@ -159,6 +163,7 @@ import {
   sellMaterial,
   storageCapacity,
   storedMaterials,
+  inboundStock,
   restingDoor,
   MATERIALS,
   materialText,
@@ -331,7 +336,6 @@ controls.maxPolarAngle = Math.PI * 0.46;
 controls.minPolarAngle = 0.25;
 const navigation = installCameraNavigation(camera, controls, {
   home: () => focus(campLocation(s)),
-  allowDisabledControls: () => farmingUI.placingField(),
 });
 const daylight = new THREE.HemisphereLight("#e0f3f6", "#607c70", 1.4);
 scene.add(daylight);
@@ -714,9 +718,11 @@ scene.add(border);
 const diagnostics=createDiagnostics();
 addEventListener('error',event=>diagnostics.error('error',event.error??event.message));
 addEventListener('unhandledrejection',event=>diagnostics.error('unhandledrejection',event.reason));
-const actors = s.people.map((r) => {
+const actors = s.people.map((r,index) => {
   const root = createResident(r.id);
   root.userData.residentId = r.id;
+  // Offset the leading foot without changing the distance travelled per step.
+  root.rig.stride=(.23+index*.43)%1;
   scene.add(root);
   return root;
 });
@@ -1146,10 +1152,11 @@ function releasePause(resume) {
 let pauseResume = false;
 function viewPauseState() {
   if (document.querySelector('.village-saves[open]')) return savesWasPaused;
-  if (document.querySelector('.building-decision[open], #accessibility-dialog[open]')) return pauseResume;
+  if (document.querySelector('.building-decision[open], #accessibility-dialog[open], #village-alerts[open]')) return pauseResume;
   if ($('controls-dialog').open) return controlsWasPaused;
   if (management?.isOpen) return management.resumePaused;
   if (openPanel) return openPanel === 'people' ? residentsWasPaused : trayWasPaused;
+  if (pauseHolds && farmingUI.placingField()) return pauseResume;
   return roadWasPaused ?? paused;
 }
 function saveWithView(pauseState = viewPauseState()) {
@@ -1195,6 +1202,7 @@ entranceMarker.visible = false;
 scene.add(entranceMarker);
 const rotateButton = $("rotate-placement");
 function rotatePlacement(direction = 1) {
+  if (farmingUI.placingField()) return farmingUI.rotate();
   if (!placing || placing==='fishing-pier') return;
   placementRotation = (placementRotation + direction + 4) % 4;
   rotateButton.textContent = `Rotate · ${placementRotation * 90}°`;
@@ -1257,6 +1265,8 @@ function placementModel(key,id,tidal=false) {
   wireframe.visible = false;
 }
 function startPlacement(key, id = null) {
+  if(key==='field' && id===null) return farmingUI.start();
+  if(farmingUI.placingField()) $("close-farm").click();
   if (placing) cancel();
   if (openPanel === "terrain-panel") setPanel(null);
   lastRoad = null;
@@ -1377,11 +1387,18 @@ function hit(e) {
   return ray.intersectObject(ground)[0]?.point;
 }
 let fieldGridPrevious=null;
-let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,controls,
+let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,
   placementGrid:active=>{if(active){fieldGridPrevious??={visible:grid.visible,opacity:grid.material.opacity,transparent:grid.material.transparent};grid.visible=true;grid.material.transparent=true;grid.material.opacity=.35;}else if(fieldGridPrevious!==null){grid.visible=fieldGridPrevious.visible;grid.material.opacity=fieldGridPrevious.opacity;grid.material.transparent=fieldGridPrevious.transparent;fieldGridPrevious=null;}},
   select:id=>{selected=id;syncBuildings();persist();renderUI();},
   changed:()=>{syncBuildings();persist();renderUI();},message,
-  begin:()=>{setPanel(null);ghost.visible=false;},
+  begin:()=>{
+    setPanel(null);
+    selected=null;
+    ghost.visible=false;
+    message('');
+    const resume=holdPause();
+    return ()=>releasePause(resume);
+  },
 });
 campUI = installCampUI({state:()=>s,scene,campGroup,actors,world,hit,camera,message,persist,
   finish:model=>{paintVillageModel(model);return compactModel(model);},
@@ -1496,6 +1513,7 @@ function updatePlacementPreview() {
     if(!error && placing==='fishing-pier')hint='Fishing pier · Snapped to the waterline. '+hint;
     if(!error && placing==='hydro' && isTidalGenerator(s,{...cell,key:placing}))
       hint='Tidal generator · Up to 1.2 kW between high and low tide. '+hint;
+    else if(!error && placing==='hydro')hint=riverPowerPreview(s,cell,moving);
     if(!error && placing==='water-pump' && seaIntake(cell.x,cell.z,s.landSeed))
       hint='Sea intake · Fit the seawater filter after construction. '+hint;
     if (placing === "road" && shiftPlacement && lastRoad) {
@@ -1781,7 +1799,8 @@ function stepBack(e) {
     return;
   }
   if (lenses.menuOpen) { lenses.closeMenu(); return; }
-  if (placing) { cancel(); focusWorld(); }
+  if (farmingUI.placingField()) { $("close-farm").click(); focusWorld(); }
+  else if (placing) { cancel(); focusWorld(); }
   else if (openPanel && !selected) setPanel(null);
   else if (selected) closeInspection();
   else if (lenses.active) lenses.clear();
@@ -1830,6 +1849,7 @@ const shortcutActions = {
   build: () => togglePanel('build'),
   projects: () => togglePanel('projects-panel'),
   residents: () => togglePanel('people'),
+  alerts: () => alerts.toggle(),
   terrain: () => togglePanel('terrain-panel'),
   search: () => {
     if (!management.isOpen) {
@@ -1837,7 +1857,7 @@ const shortcutActions = {
       setPanel('build');
     }
     const input = management.isOpen
-      ? [...$('management').querySelectorAll('input[type="search"]')].find(el => el.getClientRects().length)
+      ? [...$('management').querySelectorAll('input[type="search"]')].find(el => el.getClientRects().length) || $('almanac-search')
       : $('build-search');
     if (input) { input.focus(); input.select(); }
   },
@@ -1884,7 +1904,7 @@ addEventListener("keydown", (e) => {
   if (dialog && bound.modal !== dialog.id) return;
   // Enter and Space keep their native meaning on a focused control.
   if (['activate', 'activate-repeat', 'pause'].includes(bound.id) && e.target.closest?.('button,summary,a,[role="button"]')) return;
-  if (['rotate', 'rotate-back'].includes(bound.id) && !placing) return;
+  if (['rotate', 'rotate-back'].includes(bound.id) && !placing && !farmingUI.placingField()) return;
   e.preventDefault();
   shortcutActions[bound.id](e);
 });
@@ -1929,6 +1949,10 @@ function updatePauseButton() {
 }
 updatePauseButton();
 $("pause").onclick = () => {
+  if (farmingUI.placingField()) {
+    message('Place the field or press Esc to leave the planner.');
+    return;
+  }
   if (roadWasPaused !== null) { cancel(); return; }
   paused = !paused;
   if (paused) { catchUpSeconds = 0; resetPace(pace); }
@@ -2436,6 +2460,7 @@ function focusPanel(panel) {
   target?.focus({preventScroll: true});
 }
 function setPanel(panel) {
+  if(panel && farmingUI.placingField()) $("close-farm").click();
   const previousPanel = openPanel;
   if (panel && !previousPanel) panelOpener = document.activeElement;
   if(openPanel && openPanel!=='people')releasePause(trayWasPaused);
@@ -2481,8 +2506,9 @@ filterBuildings();
 let arrivalMessageShown = false;
 function renderUI() {
   farmingUI?.refresh();
+  const needs = basicNeeds(s);
   const signature = JSON.stringify([
-    basicNeeds(s),
+    needs,
     openPanel,
     s.stage,
     s.opening,
@@ -2506,7 +2532,7 @@ function renderUI() {
     s.operations?.map((o) => [o.id, o.done, Math.floor(o.work), o.status]),
     $("purchase").value,
     Math.floor(s.time * 0.45),
-    s.trip && Math.ceil(s.trip.left),
+    ...activeTrips(s).map(t=>[t.vehicle,t.person,Math.ceil(t.left),t.phase,t.toCar,t.barrow,t.remaining,t.spaceNeeded]),
     s.rain,
     s.rainSeen,
     s.rainResolved,
@@ -2527,7 +2553,8 @@ function renderUI() {
   renderArrivalMessages();
   renderVillageControls();
   renderCampProgress();
-  renderSupplyCounters();
+  renderSupplyCounters(needs);
+  alerts.render(needs, uiActive() && !arrivalPreview && s.stage === "playing");
   renderClockAndWeather();
   renderProjectLists();
   if (openPanel === 'people') renderResidents();
@@ -2592,7 +2619,7 @@ function renderVillageControls() {
 }
 
 // The resource counters in the header, with trends and basic needs.
-function renderSupplyCounters() {
+function renderSupplyCounters(needs) {
   const active = uiActive();
   const snapshot=resourceSnapshot(s);
   const trends=resourceTrends(s.time,snapshot);
@@ -2632,7 +2659,7 @@ function renderSupplyCounters() {
     disabledReason(button, "Wait for the residents to arrive and choose a campsite to manage village supplies.");
     button.disabled = !active;
   });
-  renderBasicNeeds($("supplies"),s);
+  renderBasicNeeds($("supplies"),s,needs);
   illustrateResources($("supplies"));
 }
 
@@ -2772,11 +2799,17 @@ function renderResidents() {
     const care=residentCareJob(s,r);
     if(care)status.textContent=care.status||'Caring for animals';
     else if(r.action==='service')status.textContent='Servicing village equipment';
+    if (r.action==='town') {
+      const trip=activeTrips(s).find(t=>t.person===r.id);
+      status.textContent=marketJourney(s,trip,MATERIALS)||status.textContent;
+    }
     if (r.outsideWork) status.textContent = {
       outbound: 'Leaving for work in town',
       away: 'Working in town',
       inbound: 'Returning from work',
     }[r.outsideWork.phase];
+    const basket=marketJourney(s,r.outsideWork,MATERIALS,true);
+    if(basket)status.textContent=r.outsideWork.tradeSettled?status.textContent+' · '+basket:basket;
     const jobProject = residentProject(s, r);
     if (jobProject) status.textContent += ` · ${projectLabel(jobProject, PROJECTS,s)}`;
     if(r.needBlocked && !r.needTask) status.textContent += ` · ${r.needBlocked}`;
@@ -2923,24 +2956,39 @@ function renderTownAndTrade() {
     `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl((purchase.price + pickupFare(s)))} ${returnPickup(s)?"· existing trip, no extra fuel":"incl. transport"}`;
   const townHour=((540+s.time*.45)/60)%24;
   const supplierIssue=(townHour<7||townHour>=18) ? "Town opens at 07:00; pickups stop departing at 18:00. Planned construction and food pickups retry automatically." : supplierError(s,{[$("purchase").value]:purchase.quantity},MATERIALS);
-  disabledReason($("town"), supplierIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
+  const missingSpace = Math.ceil(storedMaterials(s) + inboundStock(s) + purchase.quantity - storageCapacity(s));
+  const storageIssue = missingSpace > 0 ? `Free ${missingSpace} storage ${missingSpace===1?'space':'spaces'} for this order. Incoming supplies already have space reserved.` : '';
+  disabledReason($("town"), supplierIssue || storageIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
   $("town").disabled =
-    !!supplierIssue ||     (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
+    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
   $("inventory").textContent = Object.keys(MATERIALS)
     .map((id) => materialText(id, materialCount(s, id)))
     .join(" · ");
-  const sale=tradeQuote(s,$("purchase").value,MATERIALS,materialCount,protectedEquipment(s,$("purchase").value));
-  $("sell").textContent =
-    `Queue sale: ${materialText($("purchase").value, sale.quantity || 0)} · ${brl(((sale.cents || 0)/100))} gross · ${brl(((sale.cents||0)/100-transportCost({...s,deliveryOnly:false})))} after dedicated fuel`;
-  $("sell").disabled =
-    !!tradeQuote(s,$("purchase").value,MATERIALS,materialCount).error;
-  $("sell").title=tradeQuote(s,$("purchase").value,MATERIALS,materialCount).error || "Payment after trading in town; combine batches to share transport costs.";
-  const journeys=activeTrips(s).map(trip=>`${s.people.find(r=>r.id===trip.person).name}: ${{boarding:"walking to the car",outbound:"driving to town",away:"trading in town",inbound:"driving home",unloading:"unloading supplies"}[trip.phase]}`);
+  const id=$("purchase").value, protectedCount=protectedEquipment(s,id);
+  const sale=tradeQuote(s,id,MATERIALS,materialCount,protectedCount);
+  const reason=protectedCount>0 && materialCount(s,id)-protectedCount<1
+    ? "Return borrowed equipment or repair worn equipment before selling it." : sale.error;
+  const sell=$("sell");
+  sell.disabled=!!reason;
+  sell.title=reason || "Payment arrives after the trade. Combine batches to share transport costs.";
+  sell.textContent=reason ? "Sale unavailable · "+reason
+    : `Queue sale · ${materialText(id,sale.quantity)} · ${brl(sale.cents/100)} gross · ${brl(sale.cents/100-transportCost({...s,deliveryOnly:false}))} after dedicated fuel`;
+  disabledReason(sell,sell.title);
+  const journeys=activeTrips(s).map(trip=>{
+    const person=s.people.find(r=>r.id===trip.person);
+    if(!person)return `Car ${trip.vehicle+1} parked · ${trip.spaceNeeded ? 'Free '+trip.spaceNeeded+' storage '+(trip.spaceNeeded===1?'space':'spaces')+' to unload' : 'Waiting for a carrier'}`;
+    const market=marketJourney(s,trip,MATERIALS);
+    if(market)return person.name+' · '+market;
+    const unloading=trip.toCar?'returning for the next load':trip.barrow?'unloading by wheelbarrow':'unloading supplies';
+    return `${person.name} · ${{boarding:"walking to the car",outbound:"driving to town",away:"trading in town",inbound:"driving home",unloading}[trip.phase]}`;
+  });
+  for(const r of s.people){
+    if(!r.outsideWork?.exports||r.outsideWork.tradeSettled)continue;
+    const basket=marketJourney(s,r.outsideWork,MATERIALS,true);
+    if(basket)journeys.push(r.name+' · '+basket);
+  }
   if(s.delivery)journeys.push(s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
   $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${Math.round(storedMaterials(s))}/${storageCapacity(s)} units. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
-  const equipmentBlocked = protectedEquipment(s,$("purchase").value)>0 && materialCount(s,$("purchase").value)-protectedEquipment(s,$("purchase").value)<1;
-  $("sell").disabled ||= equipmentBlocked;
-  disabledReason($("sell"),equipmentBlocked ? "Return borrowed equipment or repair worn equipment before selling it." : $("sell").title);
   $("rain").hidden = !s.rainSeen || s.rainResolved;
   disabledReason($("boards"), `You need 2 timber pieces to protect the supplies; ${s.wood} are available.`);
   $("boards").disabled = s.wood < 2;
@@ -2969,6 +3017,12 @@ function renderBuildCatalog() {
       s.mode !== "sandbox" &&
       !PROJECTS[key].repeatable &&
       s.projects.some((p) => p.key === key);
+    if (key==='field') {
+      b.querySelector('.build-cost').textContent='Draw size · Choose crops';
+      b.title='Mark two corners and choose the crops. Residents prepare the ground and tend the field.';
+      b.setAttribute('aria-label',PROJECTS.field.name+'. '+b.title);
+      continue;
+    }
     const missing = missingMaterials(s, key);
     const purchase = blueprintQuote(s, key);
     b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key],s.industry?.key===key?planMaterials(s,key):null)} Materials: ${recipeText(key,s)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
@@ -3008,7 +3062,7 @@ function renderSelection() {
     const changed=text=>{message(text);persist();refreshUI();};
     renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
     renderSeedHouse($('seed-house'),s,p,PROJECTS[p.key],changed);
-    renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,screen=>management.open(screen));
+    renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,(screen,options)=>management.open(screen,options));
     renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,changed);
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
@@ -3094,10 +3148,11 @@ const villageScreens=createVillageScreens({
   }
 });
 management = createManagement({
+  persist,
   build: (key) => { setPanel(null); document.querySelector(".view-menu").open = false; startPlacement(key); },
-  beforeOpen: () => { if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
+  beforeOpen: () => { if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
   trends: () => lastResourceTrends,
-  renderVillageScreen: view => villageScreens.render(view,s,lastResourceTrends),
+  renderVillageScreen: (view,options) => villageScreens.render(view,s,lastResourceTrends,options),
   state: () => s,
   refresh: () => {
     refreshUI();
@@ -3141,6 +3196,28 @@ $("purchase").onchange = () => {
 // A paused lighting study may only draw the HUD once, so all shortcut
 // targets must exist before the first render.
 const lenses = installLenses({state:()=>s,camera,world,focus,inspect:id=>{setPanel(null);selected=id;renderUI();}});
+const alerts = installAlerts({
+  state: () => s, holdPause, releasePause,
+  beforeOpen: () => {
+    $("almanac-menu").open = viewMenu.open = false;
+    if (lenses.menuOpen) lenses.closeMenu();
+    refreshUI();
+  },
+  visit: ({screen,options}) => {
+    if (screen !== 'inspect') return management.open(screen,options);
+    const site = s.projects.find(p => p.id === options.siteId);
+    if (!site) return;
+    if (farmingUI.placingField()) $("close-farm").click();
+    setPanel(null);
+    inspectionOrigin = null;
+    selected = site.id;
+    $("focus-selection").click();
+    if (site.cultivation) farmingUI.open(options.bedId);
+    refreshUI();
+    $("selection").scrollTop = 0;
+    ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
+  },
+});
 installDock({viewMenu, lenses, open: key=>management.open(key)});
 renderUI();
 // The land takes the keys from the first press; panels take focus when opened.
@@ -3327,7 +3404,7 @@ function frame(now) {
   capybaras.update(!paused && !document.hidden ? dt : 0);
   const visual = interpolateMotion(previousMotion, s, previewCycle ? 1 : accumulator / 0.1);
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
-  const arrivalTime=Math.max(0,s.arrivalElapsed-(paused?0:0.1)+accumulator);
+  const arrivalTime=visual.arrivalElapsed;
   drawCamp();
   // Most frames interpolate between two simulation ticks. Pointer and
   // keyboard edits also request a sync, including when the game is paused.
@@ -3340,8 +3417,10 @@ function frame(now) {
   if (selectionOutline.visible) { selectedModel.updateWorldMatrix(true, true); selectionOutline.setFromObject(buildings.get(selected).deck||selectedModel); }
   animateBuildings(dt,visual);
   placeVehicles(dt, visual, arrivalTime);
-  animateResidents(dt, visual, arrivalTime);
-  visitors.update(s, visual.time, paused ? 0 : dt * speed);
+  const residentSeconds=paused || document.hidden ? 0
+    : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
+  animateResidents(residentSeconds, visual, arrivalTime);
+  visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
   foliageWind.update(ambientMotion ? dt : 0);
   riverTime += ambientMotion ? dt : 0;
@@ -3405,59 +3484,72 @@ function placeVehicles(dt, visual, arrivalTime) {
   updateTruck(s.time - visual.time, dt);
 }
 
+// Use the displayed path length in metres, after positioning at the door,
+// bridge or work surface. The actor may have just reappeared from town.
+function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
+  const look=turnResident(g,yaw,seconds,initial);
+  g.rig.rollDistance=0;
+  if(g.rig.carryTool==='wheelbarrow'){
+    const x=g.position.x+1.52*Math.sin(g.rotation.y), z=g.position.z+1.52*Math.cos(g.rotation.y);
+    g.rig.axleRise=THREE.MathUtils.clamp(elevationAt(x,z,s.elevationSeed,s.terrainPads)-g.position.y,-.34,.34);
+  }
+  if(action==='walk'||action==='carry-walk'||action==='duck-walk') {
+    const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ);
+    const rise=g.position.y-(g.rig.pathHeight ?? g.position.y);
+    const jump=initial || distance>Math.max(.6,seconds*4);
+    if(jump)g.rig.grade=0;
+    if(g.rig.carryTool==='wheelbarrow' && !jump)g.rig.rollDistance=Math.hypot(distance,rise);
+    time=strideTime(g.rig,action,jump?0:distance,rise);
+  } else g.rig.grade=0;
+  g.rig.pathHeight=g.position.y;
+  animateResident(g.rig,action,time,initial ? 1 : seconds,look,clock);
+}
+
 // Residents: position, pose, carried items and labels, from the interpolated state.
-function animateResidents(dt, visual, arrivalTime) {
+function animateResidents(seconds, visual, arrivalTime) {
+  const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
-    const g = actors[i];
-    if(s.arrivalAnimating){
+    const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
+    const initial=!g.rig.motion || !g.visible;
+    const clock=visual.time+i*.7;
+    const trip=r.action==='town' && activeTrips(s).find(t=>t.person===r.id);
+    g.rig.carryTool=trip?.barrow ? 'wheelbarrow' : r.cargo ? s.equipment?.loans[r.id]?.item : null;
+    g.rig.emptyBarrow=!!trip?.toCar;
+    if(s.arrivalAnimating) {
       const pose=arrivalPose(arrivalTime,i);
-      g.visible=pose.visible;g.position.set(pose.x,pose.y+elevationAt(pose.x,pose.z,s.elevationSeed,s.terrainPads),pose.z);g.rotation.y=pose.yaw;
-      animateResident(g.rig,pose.walking?'walk':'idle',arrivalTime+i*.7,paused?0:dt*speed);
+      g.visible=pose.visible;
+      if(!g.visible)continue;
+      g.position.set(pose.x,pose.y+elevationAt(pose.x,pose.z,s.elevationSeed,s.terrainPads),pose.z);
+      moveResident(g,pose.walking?'walk':'idle',pose.yaw,seconds,arrivalTime+i*.7,arrivalTime+i*.7,fromX,fromZ,initial);
       continue;
     }
+    const visit=r.needTask;
+    const visitTime=Math.max(0,(visit?.elapsed||0)-lag);
     g.visible = r.outsideWork?.phase!=='away' &&
       (r.action !== "town" ||
-        ["boarding", "unloading"].includes(activeTrips(s).find(t=>t.person===r.id)?.phase)) &&
+        ["boarding", "unloading"].includes(trip?.phase)) &&
       r.tentPhase !== "inside" &&
-      !(r.needTask?.private && r.needTask.elapsed > 1 && r.needTask.elapsed < r.needTask.duration-1);
+      !(visit?.private && visitTime>1 && visitTime<visit.duration-1);
+    if(!g.visible)continue;
     if (r.tentPhase) {
-      const door = restingDoor(s, i),
-        t = Math.max(0, Math.min(1, (visual.time - r.tentAt) / 1.5));
-      const inward =
-        r.tentPhase === "exit" ? 1 - t : r.tentPhase === "inside" ? 1 : t;
-      const restingBuilding = s.projects.find((p) => p.id === r.restSite);
-      const isHome =
-        restingBuilding && PROJECTS[restingBuilding.key].kind === "home";
-      const recessed = isHome && /veranda|courtyard/.test(restingBuilding.key);
-      const travel = isHome ? (recessed ? 1.15 : 0.75) : 1.35;
-      // Enter at the authored door, including recessed house verandas.
-      g.visible = inward < (isHome ? 0.82 : 0.64);
-      const facing = restingBuilding ? ((restingBuilding.rotation || 0) * Math.PI) / 2 : campFacing(campLocation(s));
-      g.position.copy(
-        world(
-          door.x - Math.sin(facing) * inward * travel,
-          door.z - Math.cos(facing) * inward * travel,
-        ),
-      );
-      // Duck beneath the ridge while passing through the open tent door.
-      // Keep the entrance animation on the actual foundation elevation.
-      g.rotation.y = facing + (r.tentPhase === "exit" ? 0 : Math.PI);
-      animateResident(
-        g.rig,
-        r.restSite &&
-          PROJECTS[s.projects.find((p) => p.id === r.restSite)?.key]?.kind ===
-            "home"
-          ? "walk"
-          : "duck-walk",
-        visual.time + i * 0.7,
-        paused ? 0 : dt * speed,
-      );
+      const door=restingDoor(s,i);
+      const t=THREE.MathUtils.smoothstep(visual.time-r.tentAt,0,1.5);
+      const inward=r.tentPhase==='exit' ? 1-t : t;
+      const home=s.projects.find(p=>p.id===r.restSite);
+      const isHome=home && PROJECTS[home.key].kind==='home';
+      const travel=isHome ? (/veranda|courtyard/.test(home.key)?1.15:.75) : 1.35;
+      g.visible=inward<(isHome ? .82 : .64);
+      if(!g.visible)continue;
+      const facing=home ? (home.rotation||0)*Math.PI/2 : campFacing(campLocation(s));
+      g.position.copy(world(door.x-Math.sin(facing)*inward*travel,door.z-Math.cos(facing)*inward*travel));
+      const heading=facing+(r.tentPhase==='exit'?0:Math.PI);
+      moveResident(g,isHome?'walk':'duck-walk',heading,seconds,clock,clock,fromX,fromZ,initial);
       continue;
     }
-    if(r.canoe){
+    if(r.canoe) {
       const attach=buildings.get(r.canoe.site)?.marine?.seatResident;
       if(attach){
-        animateResident(g.rig,'idle',visual.time,paused?0:dt*speed);
+        animateResident(g.rig,'idle',clock,initial ? 1 : seconds);
         attach(g);
         continue;
       }
@@ -3478,55 +3570,54 @@ function animateResidents(dt, visual, arrivalTime) {
           crossing.z + (footprint(crossing)[1] - 1) / 2,
         ).y +
         bridgeDeckHeight(crossing, visual.people[i].x, visual.people[i].z);
-    if (r.walk.length && Math.hypot(dx, dz) < 1)
-      g.userData.walkTime =
-        (g.userData.walkTime || 0) + Math.hypot(dx, dz) / 1.9;
-    let desiredYaw = g.rotation.y;
-    if (Math.hypot(dx, dz) > 0.001) desiredYaw = Math.atan2(dx, dz);
-    else if (r.lookAt) {
-      const friend = s.people.find((p) => p.id === r.lookAt);
-      if (friend) desiredYaw = Math.atan2(friend.x - r.x, friend.z - r.z);
+    let desiredYaw=g.rotation.y;
+    if(r.walk.length) {
+      // Look into the next segment as the current waypoint approaches.
+      const here=visual.people[i], next=r.walk[0], after=r.walk[1];
+      let aheadX=next.x-here.x,aheadZ=next.z-here.z;
+      if(after) {
+        const lead=.28*(1-THREE.MathUtils.smoothstep(Math.hypot(aheadX,aheadZ),0,.4));
+        const x=after.x-next.x,z=after.z-next.z;
+        const weight=lead/Math.max(.001,Math.hypot(x,z));
+        aheadX+=x*weight;
+        aheadZ+=z*weight;
+      }
+      if(Math.hypot(aheadX,aheadZ)>.001)desiredYaw=Math.atan2(aheadX,aheadZ);
+      else if(Math.hypot(dx,dz)>.001)desiredYaw=Math.atan2(dx,dz);
+    } else if (r.lookAt) {
+      const friend=s.people.find(p=>p.id===r.lookAt);
+      if(friend)desiredYaw=Math.atan2(friend.x-r.x,friend.z-r.z);
     }
-    const leisureFacing=downtimeMotion(r)?r.downtime.facing:r.needTask?.elapsed>0&&!r.walk.length?r.needTask.facing:null;
-    if(leisureFacing)desiredYaw=Math.atan2(leisureFacing.x-r.x,leisureFacing.z-r.z);
-    const initialVisit=paused && !g.rig.motion && leisureFacing;
-    if(initialVisit)g.rotation.y=desiredYaw;
-    const facing=r.handling?.facing;
+    const downtime=downtimeMotion(r);
+    const facing=r.handling?.facing || (downtime ? r.downtime.facing : visitTime>0 && !r.walk.length ? visit?.facing : null);
     if(facing)desiredYaw=Math.atan2(facing.x-r.x,facing.z-r.z);
-    const turn = Math.atan2(
-      Math.sin(desiredYaw - g.rotation.y),
-      Math.cos(desiredYaw - g.rotation.y),
-    );
-    g.rotation.y += turn * (1 - Math.exp(-dt * 9));
-    const gathering = r.action==="meal" && firstMealTable();
-    let seated = false;
-    if (r.action === "meal" && !r.walk.length && gathering) {
-      const table = buildings.get(gathering.id).root;
-      const seat = table.localToWorld(new THREE.Vector3(((i % 3) - 1) * .65, 0, i < 3 ? .85 : -.85));
-      g.position.lerp(seat, 1 - Math.exp(-dt * 3));
-      seated = g.position.distanceTo(seat) < 0.15;
-      g.rotation.y = table.rotation.y + (i < 3 ? Math.PI : 0);
-    } else g.position.copy(target);
-    const care=r.action==='service' && residentCareJob(s,r);
+    const gathering=r.action==='meal' && !r.walk.length && firstMealTable();
+    const offset=new THREE.Vector3();
+    if(gathering) {
+      const table=buildings.get(gathering.id).root;
+      offset.set(((i%3)-1)*.65,0,i<3 ? .85 : -.85);
+      table.localToWorld(offset).sub(target);
+      desiredYaw=table.rotation.y+(i<3 ? Math.PI : 0);
+    }
+    const upkeep=r.action==='service' && s.upkeep?.jobs.find(j=>!j.done && j.person===r.id);
     const batch=r.action==='produce' && s.operations.find(o=>o.id===r.operation);
-    if ((care || ["build", "produce", "install", "wash"].includes(r.action)) && !r.walk.length) {
+    if ((upkeep || ["build", "produce", "install", "wash"].includes(r.action)) && !r.walk.length) {
       const site =
         r.action === "build"
-          ? r.job
+          ? r.removalJob ?? r.job
           : r.action === "wash"
             ? r.washSite
             : r.action === "install"
               ? s.infrastructure.links.find((l) => l.id === r.linkJob)?.from
-              : care ? care.target : batch?.site;
+              : upkeep ? upkeep.target : batch?.site;
       const p = s.projects.find((p) => p.id === site);
       if (p && !r.handling) {
         // Turn toward the actual row, including on rotated and very long fields.
         const bed=batch?.farm && p.cultivation?.beds[batch.farm.bed];
-        const pen=care || ANIMAL_RATIONS[PROJECTS[p.key].kind];
+        const pen=upkeep || ANIMAL_RATIONS[PROJECTS[p.key].kind];
         const point=bed ? bedWorld(p,bed,footprint(p)) : pen ?
           {x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2} : {x:p.x+.5,z:p.z+.5};
-        const face=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
-        g.rotation.y+=Math.atan2(Math.sin(face-g.rotation.y),Math.cos(face-g.rotation.y))*(1-Math.exp(-dt*10));
+        desiredYaw=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
       }
     }
     const serviceId =
@@ -3541,9 +3632,8 @@ function animateResidents(dt, visual, arrivalTime) {
         kitchen: [-1.55, 1.87],
         "wash-station": [0, 0.52],
       }[PROJECTS[service.key].kind];
-    const offset = new THREE.Vector3();
     if (
-      anchor && !r.handling &&
+      anchor && !r.handling && !gathering &&
       !r.walk.length &&
       Math.hypot(
         r.x - buildingFront(service).x,
@@ -3565,66 +3655,15 @@ function animateResidents(dt, visual, arrivalTime) {
         .sub(target);
     }
     g.userData.serviceOffset ??= new THREE.Vector3();
-    g.userData.serviceOffset.lerp(offset, paused ? 0 : 1 - Math.exp(-dt * 5));
-    if (!seated) g.position.add(g.userData.serviceOffset);
+    g.userData.serviceOffset.lerp(offset,initial ? 1 : 1-Math.exp(-seconds*5));
+    g.position.copy(target).add(g.userData.serviceOffset);
+    const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];
-    const tending = care || batch?.farm ||
-      production && (production.gathering ||
-      [
-        "garden",
-        "greenhouse",
-        "orchard",
-        "quintal",
-        "grove",
-        "coffee",
-        "coop",
-        "goat_pasture",
-        "compost",
-        "apiary",
-      ].includes(production.kind));
-    const visit=r.needTask;
-    if(visit?.private && visit.elapsed>0 && !r.walk.length) {
-      const site=s.projects.find(p=>p.id===visit.site);
-      if(site) {
-        const center=world(site.x+(footprint(site)[0]-1)/2,site.z+(footprint(site)[1]-1)/2);
-        const amount=Math.min(1,visit.elapsed,visit.duration-visit.elapsed);
-        g.position.lerp(center,Math.max(0,amount));
-      }
-    }
-    const handoff=r.handling;
-    const motion = handoff ? (handoff.lifting?'pickup':'put-down') : r.walk.length
-      ? r.cargo || (care?.partsPaid && !care.waterPaid) || r.unpack?.phase === "carry"
-        ? "carry-walk"
-        : "walk"
-      : r.cargo ? "carry" : visit?.animation
-        ? (visit.private ? "duck-walk" : conversationMotion(r) || visit.animation)
-      : downtimeMotion(r)
-        ? downtimeMotion(r)
-      : seated
-        ? "sit"
-        : r.action === "wash"
-          ? "wash"
-          : production?.kind === "wild-tree"
-            ? "chop"
-          : tending
-            ? "tend"
-            : ["build", "produce", "install"].includes(r.action)
-              ? "work"
-              : r.action === "rest"
-                ? "idle"
-                : ["look", "stretch", "chat", "breathe"].includes(r.action)
-                  ? r.action
-                  : "idle";
-    // Partners share the beat. Opposite domino players take turns six
-    // seconds per round, and a second drum answers a fraction later.
-    const slot=visit?.slot??r.downtime?.slot??0;
-    const phase=motion==='dance'?0:motion==='dominoes'?slot*3:motion==='drum'?slot*.15:i*.7;
-    animateResident(
-      g.rig,
-      motion,
-      handoff ? (visual.time-handoff.start)/1.15 : (r.walk.length ? g.userData.walkTime || 0 : visual.time) + phase,
-      initialVisit ? .45 : paused ? 0 : dt * speed,
-    );
+    const motion=trip?.barrow ? (r.walk.length?'carry-walk':'carry')
+      : residentAction(r,upkeep,batch,production,downtime,seated);
+    const time=motion==='water' && batch ? Math.max(0,batch.work-lag)
+      : gestureTime(r,motion,visual.time,lag,i);
+    moveResident(g,motion,desiredYaw,seconds,clock,time,fromX,fromZ,initial);
   }
 }
 

@@ -58,7 +58,7 @@ try {
     await capture('loaded');
     for (const b of BINDINGS.filter(b => b.key && (b.panel || b.screen || b.modal))) {
       await close();
-      await page.keyboard.press(b.key[0].length === 1 ? b.key[0] : b.key[0]);
+      await page.keyboard.press(b.shift === true ? 'Shift+' + b.key[0].toUpperCase() : b.key[0]);
       await capture(`key ${b.id}`);
     }
     await close();

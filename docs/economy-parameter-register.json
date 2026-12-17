@@ -1,5 +1,5 @@
 {
-  "economicReferenceDate": "2026-11-17",
+  "economicReferenceDate": "2026-12-17",
   "standard": "physical-calibration.md",
   "sources": {
     "inmet": {
@@ -188,10 +188,619 @@
       "capacityKw": 4
     },
     "transport": {
-      "gasolineReaisPerLiter": 6.47,
+      "gasolineReaisPerLiter": 6.42,
       "kmPerLiter": 10,
       "roadKmPerHour": 40,
-      "handlingMinutes": 12
+      "handlingMinutes": 12,
+      "smallDrop": 35,
+      "dropPerKm": 0.8,
+      "truckHandling": 451.84,
+      "truckPerKm": 3.9826
+    }
+  },
+  "shifts": {
+    "fourHours": {
+      "iara": {
+        "name": "Plant nursery assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "bento": {
+        "name": "Carpentry repairs",
+        "hours": 4,
+        "pay": 64
+      },
+      "luz": {
+        "name": "Community café cook",
+        "hours": 4,
+        "pay": 52
+      },
+      "caua": {
+        "name": "Solar installation assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "nina": {
+        "name": "Environmental education tutor",
+        "hours": 4,
+        "pay": 65
+      }
+    },
+    "roundTripBusFare": 12,
+    "source": "economy-work.md"
+  },
+  "grid": {
+    "capacity": 4,
+    "tariff": 0.95,
+    "minimumKwh": 30,
+    "cycleDays": 30,
+    "source": "economy-power.md"
+  },
+  "cargo": {
+    "car": {
+      "version": 1,
+      "cargoKg": 350,
+      "cargoM3": 1.2,
+      "batchesPerBuyerDay": 8,
+      "dispatchAfter": 40
+    },
+    "truck": {
+      "cargoKg": 5000,
+      "cargoM3": 12
+    }
+  },
+  "buyerTerms": {
+    "wood": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 216,
+      "bulkPackReais": 172.8
+    },
+    "hardware": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 16,
+      "regularPackReais": 15,
+      "bulkPackReais": 12
+    },
+    "roofing": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 48,
+      "regularPackReais": 120,
+      "bulkPackReais": 96
+    },
+    "tarp": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 25,
+      "bulkPackReais": 20
+    },
+    "tank": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 128,
+      "bulkPackReais": 96
+    },
+    "plumbing": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 16,
+      "bulkPackReais": 12
+    },
+    "sanitation": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 32,
+      "bulkPackReais": 24
+    },
+    "greens": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 62.5,
+      "bulkPackReais": 50
+    },
+    "greens_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "beans": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 123.1,
+      "bulkPackReais": 98.48
+    },
+    "beans_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "corn": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 20,
+      "bulkPackReais": 16
+    },
+    "corn_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "cassava": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 17.4,
+      "bulkPackReais": 13.92
+    },
+    "cassava_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 4,
+      "bulkPackReais": 3.2
+    },
+    "sweet_potato": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 35,
+      "bulkPackReais": 28
+    },
+    "sweet_potato_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 6,
+      "bulkPackReais": 4.8
+    },
+    "pumpkin": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 25,
+      "bulkPackReais": 20
+    },
+    "pumpkin_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "cowpea": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 60,
+      "bulkPackReais": 48
+    },
+    "cowpea_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
+    },
+    "bucket": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 15,
+      "bulkPackReais": 12
+    },
+    "garden-tools": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 47.5,
+      "bulkPackReais": 38
+    },
+    "carpentry-tools": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 60,
+      "bulkPackReais": 48
+    },
+    "harvest-basket": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 12.5,
+      "bulkPackReais": 10
+    },
+    "cleaning-kit": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 27.5,
+      "bulkPackReais": 22
+    },
+    "watering-can": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 22.5,
+      "bulkPackReais": 18
+    },
+    "wheelbarrow": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 90,
+      "bulkPackReais": 72
+    },
+    "bicycle": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 225,
+      "bulkPackReais": 180
+    },
+    "produce-crates": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 12.5,
+      "bulkPackReais": 10
+    },
+    "stalks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 4,
+      "bulkPackReais": 3.2
+    },
+    "fibre": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "adobe_bricks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 32,
+      "bulkPackReais": 25.6
+    },
+    "cement": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 2,
+      "bulkPackReais": 1.6
+    },
+    "blocks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 44,
+      "bulkPackReais": 35.2
+    },
+    "plaster": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 26,
+      "bulkPackReais": 20.8
+    },
+    "formwork": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 180,
+      "bulkPackReais": 144
+    },
+    "strips": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 8,
+      "bulkPackReais": 6.4
+    },
+    "treatment": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 40,
+      "bulkPackReais": 32
+    },
+    "seasoned": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 28,
+      "bulkPackReais": 22.4
+    },
+    "lattice": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 30,
+      "bulkPackReais": 24
+    },
+    "cane_frame": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 152,
+      "bulkPackReais": 121.6
+    },
+    "beams": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 148,
+      "bulkPackReais": 118.4
+    },
+    "joinery": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 300,
+      "bulkPackReais": 240
+    },
+    "furniture": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 360,
+      "bulkPackReais": 288
+    },
+    "fuel": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 16,
+      "bulkPackReais": 12.8
+    },
+    "clay": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "bricks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 48,
+      "bulkPackReais": 38.4
+    },
+    "aggregate": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 14,
+      "bulkPackReais": 11.2
+    },
+    "pipes": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 36,
+      "bulkPackReais": 28.8
+    },
+    "pots": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 28,
+      "bulkPackReais": 22.4
+    },
+    "ollas": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 32,
+      "bulkPackReais": 25.6
+    },
+    "trellis": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 32,
+      "bulkPackReais": 25.6
+    },
+    "rope": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 16,
+      "bulkPackReais": 12.8
+    },
+    "mats": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 28,
+      "bulkPackReais": 22.4
+    },
+    "thatch": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 34,
+      "bulkPackReais": 27.2
+    },
+    "handles": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "reclaimed": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 20,
+      "bulkPackReais": 16
+    },
+    "cooling": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 240,
+      "bulkPackReais": 180
+    },
+    "tool_heads": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 32.5,
+      "bulkPackReais": 26
+    },
+    "repair_supplies": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 7.5,
+      "bulkPackReais": 6
+    },
+    "soap": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 4,
+      "bulkPackReais": 3.2
+    },
+    "wheel_kit": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 32.5,
+      "bulkPackReais": 26
+    },
+    "logs": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 48,
+      "bulkPackReais": 38.4
+    },
+    "planks": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 120,
+      "bulkPackReais": 96
+    },
+    "bamboo": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 24,
+      "bulkPackReais": 19.2
+    },
+    "earth": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 9,
+      "bulkPackReais": 7.2
+    },
+    "stone": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 21,
+      "bulkPackReais": 16.8
+    },
+    "frames": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 32,
+      "regularPackReais": 160,
+      "bulkPackReais": 128
+    },
+    "walls": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 64,
+      "regularPackReais": 40,
+      "bulkPackReais": 32
+    },
+    "tiles": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 96,
+      "regularPackReais": 54,
+      "bulkPackReais": 43.2
+    },
+    "electrical": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 8,
+      "regularPackReais": 57.6,
+      "bulkPackReais": 43.2
+    },
+    "covering": {
+      "buyer": "Builders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 40,
+      "bulkPackReais": 32
+    },
+    "panels": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 4,
+      "regularPackReais": 560,
+      "bulkPackReais": 420
+    },
+    "batteries": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 2400,
+      "bulkPackReais": 1800
+    },
+    "pumps": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 2,
+      "regularPackReais": 64,
+      "bulkPackReais": 48
+    },
+    "tools": {
+      "buyer": "Hardware resale counter",
+      "dailyUnits": 8,
+      "regularPackReais": 14.4,
+      "bulkPackReais": 10.8
+    },
+    "food": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 96,
+      "regularPackReais": 60,
+      "bulkPackReais": 48
+    },
+    "meals": {
+      "buyer": "Local café",
+      "dailyUnits": 48,
+      "regularPackReais": 72,
+      "bulkPackReais": 57.6
+    },
+    "eggs": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 96,
+      "regularPackReais": 5.63,
+      "bulkPackReais": 4.5
+    },
+    "compost": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 16,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "seedlings": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 16,
+      "regularPackReais": 12,
+      "bulkPackReais": 9.6
+    },
+    "tree_starts": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 20,
+      "bulkPackReais": 16
+    },
+    "bamboo_starts": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 40,
+      "bulkPackReais": 32
+    },
+    "coffee_starts": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 20,
+      "regularPackReais": 30,
+      "bulkPackReais": 24
+    },
+    "coffee": {
+      "buyer": "Local café",
+      "dailyUnits": 40,
+      "regularPackReais": 275,
+      "bulkPackReais": 220
+    },
+    "fodder": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 24,
+      "regularPackReais": 21,
+      "bulkPackReais": 16.8
+    },
+    "milk": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 48,
+      "regularPackReais": 36,
+      "bulkPackReais": 28.8
+    },
+    "honey": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 32,
+      "regularPackReais": 116,
+      "bulkPackReais": 92.8
+    },
+    "goats": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 4,
+      "regularPackReais": 900,
+      "bulkPackReais": 720
+    },
+    "bees": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 2,
+      "regularPackReais": 200,
+      "bulkPackReais": 160
+    },
+    "hens": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 6,
+      "regularPackReais": 90,
+      "bulkPackReais": 72
     }
   },
   "startingCapital": {
@@ -234,10 +843,10 @@
       "canonicalUnit": "units",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 6,
-      "retailPackPriceReais": 120,
+      "retailPackPriceReais": 240,
       "kg": 8,
       "m3": 0.035,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "São Paulo SINAPI 7213 and retail roofing comparison for 2 m²",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "tarp": {
@@ -289,10 +898,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 30,
+      "retailPackPriceReais": 90,
       "kg": 1,
       "m3": 0.004,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "greens_seed": {
@@ -311,10 +920,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 30,
+      "retailPackPriceReais": 160,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "beans_seed": {
@@ -333,10 +942,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 30,
+      "retailPackPriceReais": 60,
       "kg": 1,
       "m3": 0.003,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "corn_seed": {
@@ -358,7 +967,7 @@
       "retailPackPriceReais": 45,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "cassava_seed": {
@@ -377,10 +986,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 45,
+      "retailPackPriceReais": 55,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "sweet_potato_seed": {
@@ -399,10 +1008,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 35,
+      "retailPackPriceReais": 50,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "pumpkin_seed": {
@@ -421,10 +1030,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 80,
+      "retailPackPriceReais": 100,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "cowpea_seed": {
@@ -1169,10 +1778,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 12,
-      "retailPackPriceReais": 48,
+      "retailPackPriceReais": 120,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "meals": {
@@ -1180,10 +1789,10 @@
       "canonicalUnit": "units",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 12,
-      "retailPackPriceReais": 96,
+      "retailPackPriceReais": 192,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "eggs": {
@@ -1191,10 +1800,10 @@
       "canonicalUnit": "units",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 12,
-      "retailPackPriceReais": 36,
+      "retailPackPriceReais": 12,
       "kg": 0.06,
       "m3": 0.0001,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "compost": {
@@ -1202,10 +1811,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 8,
-      "retailPackPriceReais": 64,
+      "retailPackPriceReais": 24,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "Small-bag vermicompost retail proxy in economy-calibration.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "scraps": {
@@ -1279,10 +1888,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 10,
-      "retailPackPriceReais": 600,
+      "retailPackPriceReais": 550,
       "kg": 1,
       "m3": 0.0015,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "fodder": {
@@ -1290,10 +1899,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 12,
-      "retailPackPriceReais": 24,
+      "retailPackPriceReais": 42,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "milk": {
@@ -1301,10 +1910,10 @@
       "canonicalUnit": "L",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 6,
-      "retailPackPriceReais": 42,
+      "retailPackPriceReais": 72,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "honey": {
@@ -1312,10 +1921,10 @@
       "canonicalUnit": "kg",
       "canonicalPerSavedUnit": 1,
       "retailPackSavedUnits": 4,
-      "retailPackPriceReais": 48,
+      "retailPackPriceReais": 232,
       "kg": 1,
       "m3": 0.002,
-      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
     "goats": {
@@ -2479,6 +3088,62 @@
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
+    "repair_watering-can": {
+      "name": "Repair watering can",
+      "kind": "supply-5",
+      "input": {
+        "repair_supplies": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "repair_wheelbarrow": {
+      "name": "Repair wheelbarrow",
+      "kind": "supply-5",
+      "input": {
+        "repair_supplies": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "repair_bicycle": {
+      "name": "Repair bicycle",
+      "kind": "supply-5",
+      "input": {
+        "repair_supplies": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "repair_produce-crates": {
+      "name": "Repair produce crate",
+      "kind": "supply-5",
+      "input": {
+        "repair_supplies": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
     "farm_prepare": {
       "name": "Preparing a bed",
       "kind": "cultivation",
@@ -2667,7 +3332,7 @@
       "kind": "camp-kitchen",
       "input": {
         "greens": 4,
-        "wood": 1
+        "logs": 1
       },
       "output": {
         "meals": 4
@@ -2684,7 +3349,7 @@
       "kind": "camp-kitchen",
       "input": {
         "beans": 4,
-        "wood": 1
+        "logs": 1
       },
       "output": {
         "meals": 4
@@ -2701,7 +3366,7 @@
       "kind": "camp-kitchen",
       "input": {
         "corn": 4,
-        "wood": 1
+        "logs": 1
       },
       "output": {
         "meals": 4
@@ -2718,7 +3383,7 @@
       "kind": "camp-kitchen",
       "input": {
         "cassava": 4,
-        "wood": 1
+        "logs": 1
       },
       "output": {
         "meals": 4
@@ -2735,7 +3400,7 @@
       "kind": "camp-kitchen",
       "input": {
         "sweet_potato": 4,
-        "wood": 1
+        "logs": 1
       },
       "output": {
         "meals": 4
@@ -2752,7 +3417,7 @@
       "kind": "camp-kitchen",
       "input": {
         "pumpkin": 4,
-        "wood": 1
+        "logs": 1
       },
       "output": {
         "meals": 4
@@ -2769,7 +3434,7 @@
       "kind": "camp-kitchen",
       "input": {
         "cowpea": 4,
-        "wood": 1
+        "logs": 1
       },
       "output": {
         "meals": 4

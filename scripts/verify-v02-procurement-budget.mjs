@@ -7,26 +7,26 @@ import {blueprintQuote,plan,planRoadLine,blueprintPurchase,PROJECTS,save,restore
 import * as fixtures from './fixtures.mjs';
 const s={time:0,money:100,projects:[{id:1,pendingMaterials:{stone:40}}]};
 // 800 kg of stone would need three car trips, so it is quoted as one supplier truck.
-assert.deepEqual(collectionBudget(s),{trips:1,cost:44.6,truck:true});
-assert.equal(spendableMoney(s),55.4);
-assert.deepEqual(collectionBudget({...s,projects:[{id:1,pendingMaterials:{stone:10}}]}),{trips:1,cost:7.76},'one car load stays a resident pickup');
+assert.deepEqual(collectionBudget(s),{trips:1,cost:76.12,truck:true});
+assert.equal(spendableMoney(s),23.88);
+assert.deepEqual(collectionBudget({...s,projects:[{id:1,pendingMaterials:{stone:10}}]}),{trips:1,cost:7.70},'one car load stays a resident pickup');
 assert.equal(transact(s,-83,'purchases','Cannot steal transport'),0);
 assert.equal(transact(s,-83,'electricity','Cannot steal transport'),0);
 assert.equal(s.money,100);
 const remote=collectionBudget({...s,worldSettings:{town:'remote'}});
-assert.equal(remote.cost,transportCost({worldSettings:{town:'remote'},deliveryOnly:true}));
-transact(s,-44.6,'transport','Freight');s.delivery={shipments:blueprintManifest(s.projects,TRUCK_LIMITS)};
+assert.equal(remote.cost,83.76,'remote 800 kg shipment pays 16% of the full truck price');
+transact(s,-76.12,'transport','Freight');s.delivery={shipments:blueprintManifest(s.projects,TRUCK_LIMITS)};
 assert.equal(collectionBudget(s).cost,0);
-assert.equal(spendableMoney(s),55.4,'departure consumes reserved cash, not available money');
+assert.equal(spendableMoney(s),23.88,'departure consumes reserved cash, not available money');
 receiveBlueprintShipment(s,s.delivery);s.delivery=null;
 assert.equal(collectionBudget(s).cost,0,'unloading does not release a fare twice');
 assert.equal(financeSummary(s).committed,0);
-assert.equal(financeSummary(s).available,55.4);
+assert.equal(financeSummary(s).available,23.88);
 assert.equal(collectionBudget({...s,mode:'sandbox'}).cost,0);
 const merged={money:100,projects:[{id:1,pendingMaterials:{wood:4}}]};
 assert.equal(collectionBudget(merged,{wood:4}).trips,1,'compatible orders share a fare');
 const heavy={money:100000,projects:[{id:1,pendingMaterials:{stone:260}}]};
-assert.deepEqual(collectionBudget(heavy),{trips:2,cost:52.36,truck:true},'a full truck leaves one car load behind');
+assert.deepEqual(collectionBudget(heavy),{trips:2,cost:483.44,truck:true},'a full truck leaves one car load behind');
 const legacy={money:100,projects:[{id:1,pendingMaterials:{stone:40}}],trip:{project:1}};
 assert.equal(collectionBudget(legacy).cost,0,'old full-order trip remains prepaid');
 const {s:village}=fixtures.village({fast:false});
@@ -70,10 +70,10 @@ for(const [key,def]of Object.entries(PROJECTS)){
 console.log('PASS every catalog bill of materials reconciles quoted and actual collection fares, by car or truck');
 const boarding={money:100,projects:[{id:1,pendingMaterials:{wood:4}}],trip:{phase:'boarding',shipments:[{project:1,items:{wood:4}}]}};
 assert.equal(collectionBudget(boarding,{wood:4}).cost,0,'small added order shares paid boarding trip');
-assert.equal(collectionBudget(boarding,{stone:17}).cost,7.76,'overflow reserves only unpaid trips');
-assert.deepEqual(collectionBudget(boarding,{stone:100}),{trips:1,cost:44.6,truck:true},'a large overflow follows by truck');
+assert.equal(collectionBudget(boarding,{stone:17}).cost,7.70,'overflow reserves only unpaid trips');
+assert.deepEqual(collectionBudget(boarding,{stone:100}),{trips:1,cost:159.85,truck:true},'a large overflow follows by truck');
 boarding.trip.phase='outbound';
-assert.equal(collectionBudget(boarding,{wood:4}).cost,7.76,'departed manifest cannot accept new cargo');
+assert.equal(collectionBudget(boarding,{wood:4}).cost,7.70,'departed manifest cannot accept new cargo');
 console.log('PASS boarding consolidation releases only the already-paid fare and locks on departure');
 
 // Compare the preview with placing the actual order. A paid fare reduces the
@@ -122,7 +122,7 @@ for(const tiles of [8,9]){
 {
  const {s:state}=fixtures.village();
  state.logisticsPolicy={minimumLoad:1,maxWaitHours:2,urgent:false};
- const car=transportCost(state),truck=transportCost({...state,deliveryOnly:true});
+ const car=transportCost(state),truck=49.86; // the combined load exceeds the small-drop minimum
  placeQuoted(state,'camp-kitchen',1,13,car,()=>plan(state,'camp-kitchen',50,50));
  assert.equal(collectionBudget(state).cost,car);
  placeQuoted(state,'garden',1,12,0,()=>plan(state,'garden',60,50));

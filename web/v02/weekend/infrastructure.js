@@ -1,10 +1,11 @@
 import {LAMP_HEIGHT} from './sunlight.js';
 import {seaIntake} from './coast-layout.js';
+import {riverPower} from './river-power.js';
 import {isTidalGenerator, tidalPower} from './marine.js';
 import {withdraw} from './stores.js';
 import {CALCADAO,hydrologyStep,extractWater,rainCatchments,captureRain} from './hydrology.js';
 import {CROP_CARE} from './biological-production.js';
-import {solarFactor,rainfallRate} from './weather.js';
+import {DAY,solarFactor,rainfallRate} from './weather.js';
 import {projectMaterials} from './project-materials.js';
 import {landIndex, nodeIndex, wildShortcuts, WILD_KIND} from './wild-land.js';
 export {CALCADAO,nodeIndex};
@@ -16,7 +17,65 @@ import {transact} from './finances.js';
 import {waterFactor} from './world-settings.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
 // v2 port of v1 electricity and water ownership rules. No renderer dependency.
-export const GRID_POWER = { capacity: ECONOMY_REFERENCE.electricity.capacityKw, tariff: GRID_TARIFF };
+// A residential single-phase meter bills the greater of imports and a minimum.
+// Our 30-day cycle prorates that floor by time on grid.
+export const GRID_POWER = { capacity: ECONOMY_REFERENCE.electricity.capacityKw, tariff: GRID_TARIFF, minimumKwh: 30, cycleDays: 30 };
+const CYCLE = GRID_POWER.cycleDays * DAY;
+const CLOCK_EPSILON = 1e-5;
+const newBill = () => ({elapsed: 0, connected: 0, imported: 0, carry: 0, unpaid: 0});
+
+export function gridBill(grid) {
+  const {elapsed, connected, imported, unpaid} = grid?.bill || newBill();
+  const minimum = GRID_POWER.minimumKwh * GRID_TARIFF * (connected / CYCLE);
+  return {imported, minimum, topUp: Math.max(0, minimum - imported * GRID_TARIFF),
+    unpaid, daysLeft: Math.max(1, Math.ceil((CYCLE - elapsed - CLOCK_EPSILON) / DAY))};
+}
+
+function validGridBill(grid) {
+  if (grid.bill === undefined) return true; // No readings yet.
+  if (!grid.bill) return false;
+  const {elapsed, connected, imported, unpaid, carry} = grid.bill;
+  return [elapsed, connected, imported, unpaid].every(n => Number.isFinite(n) && n >= 0) &&
+    elapsed < CYCLE && connected <= elapsed + CLOCK_EPSILON && imported <= grid.imported + 1e-5 &&
+    Number.isFinite(carry) && Math.abs(carry) < 1e-9 && unpaid <= Number.MAX_SAFE_INTEGER / 100 &&
+    imported <= GRID_POWER.capacity * connected * 24 / DAY + 1e-5;
+}
+
+function meterGrid(s, grid, dt) {
+  if (s.mode === 'sandbox') return;
+  const bill = grid.bill ??= newBill();
+  // Assign imports across a billing boundary at this step's mean draw. Snap
+  // floating-point drift from the 960,000 tenths of a normal 30-day cycle.
+  while (dt > 0) {
+    const span = bill.elapsed + dt > CYCLE + CLOCK_EPSILON ? CYCLE - bill.elapsed : dt;
+    bill.elapsed += span;
+    if (grid.enabled) bill.connected += span;
+    // Compensate the sum of tiny draws so a near-empty month still settles
+    // to the exact minimum when combined with the ledger's sub-cent carry.
+    if (grid.importing > 0) {
+      const draw = grid.importing * span * 24 / DAY - bill.carry;
+      const total = bill.imported + draw;
+      bill.carry = (total - bill.imported) - draw;
+      bill.imported = total;
+    }
+    dt -= span;
+    if (bill.elapsed >= CYCLE - CLOCK_EPSILON) {
+      bill.connected = Math.round(bill.connected * 1e5) / 1e5;
+      bill.unpaid += gridBill(grid).topUp;
+      bill.elapsed = bill.connected = bill.imported = bill.carry = 0;
+    }
+  }
+  // Keep an unpaid balance across disconnects. Only take uncommitted cash.
+  // The same category as metered imports carries their fractions of a cent.
+  if (bill.unpaid > 0 && s.money > 0) {
+    const payment = Math.min(bill.unpaid, spendableMoney(s));
+    if (payment > 0) {
+      transact(s, -payment, 'electricity', 'Grid availability minimum');
+      bill.unpaid -= payment;
+      grid.spent += payment;
+    }
+  }
+}
 // Only these three classes can be piped or carried. Slot 1 is reserved for
 // calçadão irrigation, outside the fresh water and sanitation networks.
 export const LIQUIDS = ["fresh", "greywater", "sewage"];
@@ -28,6 +87,12 @@ export const POWER_LOAD = {
   'reading-room': .015, 'community-hall': .025,
   'domino-pavilion': .01, 'music-gazebo': .01, 'dance-courtyard': .02, 'painting-garden': .01,
 };
+// Water in a trough is no longer available to residents. Pipes and carriers
+// must both respect the source's reserve at the moment of withdrawal.
+export const drinkingReserve = (s, node) => Math.min(node.capacity[0], Math.max(24, s.people.length * 10));
+export const troughSurplus = (s, source) =>
+  Math.max(0, source.water[0] - (source.maintainFresh ? drinkingReserve(s, source) : 0));
+
 export const PORCH_KW = .005;
 function lightingDemand(s, node) {
   if (node.kind !== 'home') return POWER_LOAD[node.kind] || 0;
@@ -68,6 +133,8 @@ export function switchBuilding(sys, id) {
   node.enabled = !node.enabled;
   return true;
 }
+const isTrough = n => n.kind === 'goat_pasture' || n.kind === 'coop';
+const emptyPens = new WeakMap();
 const CAPACITY = {
   earthworks:[40,0,0,0], press:[20,0,0,0], "bamboo-tank":[40,0,0,0],
   "supply-0": [120,0,0,0], "supply-1": [60,0,0,0],
@@ -117,7 +184,7 @@ export function ensureInfrastructure(s) {
     kind: "camp",
     x: s.stock.x,
     z: s.stock.z,
-    capacity: [100, 0, 120, 80],
+    capacity: [100, 0, 120, 8],
     water: [40, 0, 0, 0],
     charge: 0,
     battery: 0,
@@ -182,6 +249,7 @@ export function syncProjectNode(sys, p, defs) {
   }
   node.solarKw=(materials?.panels??(kind==="solar_farm"?2:0))*.6;
   if(kind==='goat_pasture'&&node.capacity[0]<40)node.capacity[0]=40;
+  if (p.key === 'goat-pasture-empty') emptyPens.set(node, p);
   if(kind==='water-pump' && (p.desalination || node.desalination))node.desalination=!!p.desalination;
   if(kind==='kitchen'){node.coldStorage=!!p.coldStorage;node.coolingEnabled=p.coolingEnabled!==false;}
   if(kind==='home'){node.solarUpgrade=!!p.solarUpgrade;node.battery=p.solarUpgrade?4*batteryHealth:0;if(node.charge>node.battery){sys.account.curtailed+=node.charge-node.battery;node.charge=node.battery;}}
@@ -414,7 +482,8 @@ function utilityNetwork(sys, index) {
   const waterProcessors = index.live.filter(n => WATER_PROCESSOR_KINDS.has(n.kind)).sort((a, b) => a.id - b.id);
   const wells = waterProcessors.filter(n => n.kind === 'groundwater-well');
   const toilets = index.live.filter(n => n.kind === 'eco_toilet' || n.kind === 'home');
-  const network = {index, wells, toilets, hasApron: waterProcessors.some(n => n.kind === 'calcadao'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
+  const generators = index.live.filter(n => n.kind === 'hydro');
+  const network = {index, wells, toilets, generators, hasApron: waterProcessors.some(n => n.kind === 'calcadao'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
     links: powerLinks.map(l => ({from:l.from, to:l.to})), components, active: components, settled: false, waterProcessors};
   utilityNetworks.set(sys, network);
   return network;
@@ -489,10 +558,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     for (const n of component) {
       n.generation = 0;
       if (n.enabled && n.kind === 'hydro') {
-        // A coastal turbine follows the tide alone. River turbines use the
-        // discharge in L/day at 5 m effective head and 65% efficiency.
-        n.generation = isTidalGenerator(s,n) ? tidalPower(s.time)
-          : Math.min(2.34,s.hydrology.flowLitersPerDay*9.81*5*.65/86400000);
+        n.generation = isTidalGenerator(s,n) ? tidalPower(s.time) : riverPower(s, n, network.generators);
       } else if (n.enabled && n.kind === 'solar_farm') {
         n.generation = (n.solarKw ?? 1.2) * sun;
       } else if (n.enabled && n.kind === 'home' && n.solarUpgrade) {
@@ -516,7 +582,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     let remainder = stored + generated,
       used = 0;
     const canImport = deficit => gridConnected && deficit > 0 && deficit <= gridAvailable + 1e-9 &&
-      deficit * GRID_POWER.tariff <= spendableMoney(s);
+      (s.mode === 'sandbox' || deficit * GRID_POWER.tariff <= spendableMoney(s));
     // Keep water services running before workshop equipment when supply is tight.
     for (const n of demandOrder) {
       const cycle = n.enabled && n.kind==='water-pump' && pumpCycle(s,n,wells,hours);
@@ -535,7 +601,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         const cost = shortfall * GRID_POWER.tariff;
         transact(s,-cost,"electricity","Grid electricity");
         sys.grid.imported += shortfall;
-        sys.grid.spent += cost;
+        if (s.mode !== 'sandbox') sys.grid.spent += cost;
         sys.grid.importing += hours ? shortfall / hours : 0;
         gridAvailable = Math.max(0, gridAvailable - shortfall);
         remainder += shortfall;
@@ -580,6 +646,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       n.connected = component.length > 1;
     }
   }
+  meterGrid(s, sys.grid, dt);
   if (settling) { network.active = network.active.filter(part => !part.quiet); network.settled = true; }
   const catchments = rainfallRate(s)>0 ? rainCatchments(s, defs, waterProcessors) : null;
   for (const n of waterProcessors) {
@@ -602,13 +669,30 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   // Count recipients once per link, rather than scanning every link for each
   // node and liquid. Compute all shares before transfers to preserve ordering.
   const counts=new Map(),shares=new Map();
-  const covered = network.hasApron ? new Set() : null;
+  let covered = network.hasApron ? new Set() : null;
+  // A failed perennial cannot recover while waiting for clearing.
+  for (const op of s.operations || []) {
+    if (!op.done && op.droughtDamage >= 1 && CROP_CARE[op.recipe]) (covered ??= new Set()).add(op.site);
+  }
+  let troughs;
   for(const l of sys.links){
     const i=liquidIndex(l.kind),to=sys.nodes[l.to];
     if(i<0||!l.enabled||l.work<l.required||!to?.enabled||to.capacity[i]-to.water[i]<=.0001)continue;
+    // Fill livestock last, after the potable network has settled. A pen
+    // can be stocked between steps without any change to the pipe layout.
+    if (i === 0 && isTrough(to)) {
+      const pen = emptyPens.get(to);
+      if (!pen || pen.stocked) {
+        troughs ??= new Map();
+        if (!troughs.has(l.from)) troughs.set(l.from, []);
+        troughs.get(l.from).push(l.to);
+      }
+      continue;
+    }
+    if (i === 0 && covered?.has(to.id)) continue;
     // Leave clean water for other users while the crop has a full tank's
     // worth of supply. The fresh link remains in place for a dry spell.
-    if (i === 0 && covered && availableWater(sys,to) >= to.capacity[0]) {
+    if (i === 0 && network.hasApron && availableWater(sys,to) >= to.capacity[0]) {
       covered.add(to.id);
       continue;
     }
@@ -619,13 +703,19 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     shares.set(key,sys.nodes[id].water[liquidIndex(kind)]/count);
   }
   for (const l of sys.links) {
-    if (l.kind === "power" || !l.enabled || l.work < l.required || (l.kind === "fresh" && covered?.has(l.to))) continue;
+    if (l.kind === "power" || !l.enabled || l.work < l.required || (l.kind === "fresh" && (covered?.has(l.to) || isTrough(sys.nodes[l.to])))) continue;
     const a = sys.nodes[l.from];
     if (a.enabled && sys.nodes[l.to].enabled) {
       // A river is a manual source. Only a placed pump can extract automatically.
       if(a.kind==='river') continue;
       transferWater(sys, l.from, l.to, l.kind, Math.min(24 * hours,shares.get(`${l.from}:${l.kind}`)||0));
     }
+  }
+  if (troughs) for (const [from, destinations] of troughs) {
+    const source = sys.nodes[from];
+    if (!source.enabled || source.kind === 'river') continue;
+    const share = Math.min(24 * hours, troughSurplus(s, source) / destinations.length);
+    if (share > 0) for (const to of destinations) transferWater(sys, from, to, 'fresh', share);
   }
   sys.thirst=s.people.some(r=>r.outsideWork?.phase!=='away'&&(r.needs?.hydration??100)<30);
   sys.sanitationBlocked = toilets.some(n => n.enabled) &&
@@ -645,7 +735,7 @@ export function validInfrastructure(s) {
     sys.biogas < 0
   )
     return false;
-  if (sys.grid && (typeof sys.grid.enabled !== "boolean" ||
+  if (sys.grid && (typeof sys.grid.enabled !== "boolean" || !validGridBill(sys.grid) ||
       [sys.grid.imported, sys.grid.spent, sys.grid.importing].some(v => !Number.isFinite(v) || v < 0))) return false;
   if (Object.values(sys.account).some((v) => !Number.isFinite(v) || v < 0))
     return false;

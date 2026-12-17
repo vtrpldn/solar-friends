@@ -29,6 +29,20 @@ Wells share groundwater; pumps and manual river hauling share river water. Equip
 
 Cistern catchment is 16 m² and a standalone barrel is 1 m². A collector can also claim the nearest completed roof within six cells; each roof belongs to at most one collector. Roof area uses its building footprint. Capture efficiency is 80%; rejected water and overflow enter delayed runoff. Accounts distinguish catchment rainfall, capture, overflow, recharge, baseflow, extraction, and downstream discharge.
 
+## Where the water goes
+
+Household tanks, cisterns and camp can maintain a drinking reserve of 10 L per resident, with a minimum of 24 L and a maximum of the tank capacity. A trough takes water out of the drinking supply. Pipes fill connected potable tanks first, then split any unprotected balance between stocked livestock sites. A carrier checks the balance again at pickup. Turning off reserve maintenance releases the protected amount for livestock. Residents can still collect river water for the animals when a tank has no surplus. Empty pens and failed crops waiting to be cleared receive no automatic refills.
+
+## River power
+
+The seasonal water budget models the amount of water available locally for withdrawal. A turbine also has access to throughflow that stays in the channel. As a gameplay assumption, a reference outflow of 8,000 L/day corresponds to 20 L/s in the turbine channel. The flow varies in proportion to actual watershed outflow, up to 65 L/s. This leaves the water ledger unchanged. Active river generators less than 16 m apart along the channel share the same flow. Coastal generators use tides independently.
+
+The rendered river is flat. The game estimates the drop available to a side channel from natural land relief on the chosen bank, sampled 15 m inland from the river edge. The estimate starts at 0.45 m, adds 45% of local relief and caps at 5 m. Raising a foundation or editing the land cannot increase it. Power in kW equals 9.81 times drop in metres times flow in m³/s times 65% efficiency, subject to a 2.34 kW nameplate limit and equipment condition.
+
+At the reference flow a 1.7 m drop supplies about 217 W throughout the night. That can maintain refrigeration and some lights. Stronger flows, batteries or other generation can support workshop loads. The placement and inspection estimates show current generation and a range across typical months, using local rainfall, upstream supply and the current equipment condition. Storm timing, withdrawals and delayed groundwater release change actual production.
+
 ## Checks
+
+`verify-v02-utility-dispatch.mjs` checks drinking reserve priority, shared troughs, empty pens and terminal crop failure. `verify-v02-tidal-power.mjs` covers site estimates, sharing, output limits, equipment wear, independent tidal power and reloading.
 
 `verify-v02-realism-weather.mjs` compares generated monthly rainfall, rainy days, and temperature with the reference profiles over 1,000 synthetic years. `verify-v02-realism-water.mjs` runs a year across all nine biome/water combinations and checks conservation, competing extraction, delayed recharge, and unique roof ownership. These establish model behavior, not local hydrological accuracy.

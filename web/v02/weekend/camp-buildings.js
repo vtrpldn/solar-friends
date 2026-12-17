@@ -10,7 +10,7 @@ export const CAMP_BUILDINGS = {
   },
   'camp-kitchen': {
     materials: {wood: 8, roofing: 2, earth: 4, stone: 2, hardware: 1},
-    description: 'A clay wood stove and a prep bench under a lean-to. Residents cook harvested crops into fresh meals here, four at a time, burning one timber piece a pot, and eat beside it. No power or plumbing. It cannot dry provisions or keep food cold.',
+    description: 'A clay wood stove and a prep bench under a lean-to. Residents cook harvested crops into fresh meals here, four at a time, burning one unit of raw wood per pot. Gather fallen branches for fuel. Residents eat beside the stove. No power or plumbing. It cannot dry provisions or keep food cold.',
   },
   'food-safe': {
     materials: {wood: 6, hardware: 1},
@@ -19,7 +19,8 @@ export const CAMP_BUILDINGS = {
 };
 
 // Authored estimates, not food-safety guidance.
-export const FOOD_SAFE = {litres: 60, agingRate: 2 / 3};
+import {FOOD_SAFE} from './food-preservation.js';
+export {FOOD_SAFE};
 export function foodSafeStatus(s, nodes) {
   nodes ??= s.infrastructure?.nodes ? nodeIndex(s.infrastructure).live : [];
   let installed = 0;
@@ -31,21 +32,24 @@ export function foodSafeStatus(s, nodes) {
 // never split and saves do not grow.
 export function shadeStoredFood(s, dt, nodes) {
   if (s.mode === 'sandbox') return;
-  let left = foodSafeStatus(s, nodes).capacity;
-  if (!left) return;
+  nodes ??= s.infrastructure?.nodes ? nodeIndex(s.infrastructure).live : [];
+  const room = new Map();
+  for (const n of nodes) if (n.kind === 'food-safe' && n.enabled !== false) room.set(n.id, FOOD_SAFE.litres);
+  if (!room.size) return;
   const f = ensureFoodStorage(s), candidates = [];
   for (const id of Object.keys(FOOD_DAYS)) for (const lot of f.lots[id])
-    if (!lot.preserved && !lot.chilled && lot.expires > s.time - dt) candidates.push({id, lot});
+    if (lot.site && room.has(lot.site) && !lot.preserved && !lot.chilled && lot.expires > s.time - dt) candidates.push({id, lot});
   candidates.sort((a, b) => a.lot.expires - b.lot.expires || a.id.localeCompare(b.id));
   for (const {id, lot} of candidates) {
-    if (left <= 0) break;
+    const left = room.get(lot.site);
+    if (left <= 0) continue;
     const litres = lot.n * materialMeasure(id).m3 * 1000, share = Math.min(1, left / litres);
-    left -= litres * share;
+    room.set(lot.site, left - litres * share);
     lot.expires += dt * (1 - FOOD_SAFE.agingRate) * share;
   }
   for (const id of Object.keys(FOOD_DAYS)) f.lots[id].sort((a, b) => a.expires - b.expires);
 }
 export function foodSafeText(s) {
   const {installed, capacity} = foodSafeStatus(s);
-  return installed ? `${installed} food safe${installed === 1 ? '' : 's'} keep${installed === 1 ? 's' : ''} the ${capacity} L of fresh food nearest spoiling at two-thirds ageing speed.` : '';
+  return installed ? `${installed} food safe${installed === 1 ? '' : 's'} keep${installed === 1 ? 's' : ''} up to ${capacity} L of fresh food at two-thirds ageing speed once delivered to the safe.` : '';
 }

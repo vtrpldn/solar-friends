@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {PROJECTS,tick,save,restore,plan,supplyRun} from '../web/v02/weekend/simulation.js';
+import {basicNeeds} from '../web/v02/weekend/basic-needs.js';
+import {PROJECTS,tick,save,restore,plan,supplyRun,queueSanitation,offDuty} from '../web/v02/weekend/simulation.js';
 import {village,addSite} from './fixtures.mjs';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {NEED_KEYS} from '../web/v02/weekend/resident-needs.js';
@@ -25,7 +26,33 @@ for(const kind of ['bladder','bowels']) {
 }
 {
  const s=fresh(),r=s.people[0];r.needs.bowels=5;
- assert(run(s,300,()=>r.needHistory?.bowels),'no-toilet fallback completes');assert(s.latrineWaste>0);
+ assert(run(s,300,()=>r.needHistory?.bowels),'no-toilet fallback completes');
+ const camp=s.infrastructure.nodes[0];
+ assert.equal(camp.water[3],1.5);assert.equal(camp.capacity[3],8);
+ assert.match(basicNeeds(s).find(n=>n.id==='sanitation').detail,/Temporary camp latrine.*1\.5 \/ 8 L used/);
+ assert.equal(restore(save(s)).infrastructure.nodes[0].water[3],1.5);
+}
+{
+ const s=fresh(),r=s.people[0],camp=syncInfrastructure(s,PROJECTS).nodes[0];
+ camp.maintainFresh=false;camp.maintainSanitation=false;
+ camp.water[3]=8;r.needs.bowels=5;
+ assert(!run(s,75,()=>r.needHistory?.bowels),'no relief from a full tank');
+ const sanitation=basicNeeds(s).find(n=>n.id==='sanitation');
+ assert.equal(sanitation.status,'alert');assert.match(sanitation.detail,/Service the waste tanks at camp/);
+ assert.equal(queueSanitation(s,0),'');
+ assert(run(s,240,()=>r.needHistory?.bowels),'service restores the fallback');
+ assert.equal(s.infrastructure.account.wasteRemoved,8);
+ assert.equal(camp.water[3],1.5);
+}
+{
+ const s=fresh(),camp=syncInfrastructure(s,PROJECTS).nodes[0];
+ s.time=11*60/.45;delete s.opening;
+ assert.equal(offDuty(s),'evening');
+ camp.maintainFresh=false;camp.water[3]=7;
+ s.people[0].needs.bowels=5;
+ assert(run(s,300,()=>s.people[0].needHistory?.bowels),'full tank gets priority at night');
+ assert.equal(s.infrastructure.account.wasteRemoved,7);
+ assert.equal(camp.water[3],1.5);
 }
 for(const where of ['home','river']) {
  const s=fresh(),r=s.people[0];r.needs.hygiene=5;

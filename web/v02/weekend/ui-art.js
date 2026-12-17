@@ -65,7 +65,11 @@ function render(id) {
 }
 function drain() {
   scheduled = false;
-  const id = pending.values().next().value;
+  // Give the open Almanac its illustrations before drawing hidden catalogue entries.
+  const page = document.querySelector('#management[open]');
+  const next = page && [...page.querySelectorAll('img[data-art]:not(.ready)')]
+    .find(img=>pending.has(img.dataset.art) && img.getClientRects().length);
+  const id = next?.dataset.art ?? pending.values().next().value;
   if (!id) return;
   pending.delete(id);
   try {
