@@ -119,7 +119,10 @@ advanceUntil(g, () => g.materials.trellis === 1, {
   message: 'split bamboo and lash a trellis from the garden plan',
 });
 assert.equal(g.materials.strips, 2);
-assert.equal(g.materials.bamboo, 0);
+// Another resident can deliver newly gathered poles before the trellis is ready.
+const bambooEntries = g.materialLedger.entries.filter(e => e.id === 'bamboo');
+assert.equal(bambooEntries.filter(e => e.reason === 'production input').reduce((n,e) => n + e.quantity, 0), -2);
+assert.equal(g.materials.bamboo, bambooEntries.filter(e => e.quantity > 0).reduce((n,e) => n + e.quantity, 0));
 let placedGarden = false;
 for (let x = 10; x < 50 && !placedGarden; x++)
   for (let z = 10; z < 50; z++)
