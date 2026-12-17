@@ -53,6 +53,7 @@ import {recordEvent} from './event-history.js';
 import {footfallBefore,recordFootfall,recordStride,repairFootfall,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
 import { standsOnRoad, accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
+import {shopForCrafts,validCraftBudget} from './craft-shopping.js';
 import {dispatchCraftOrders,validCraftOrders,nextCraftBatch} from './craft-orders.js';
 import { stalledForTools,restoresTools,craftingBlocker, craftStage, practiceCraft, validCraftSkills } from './crafting.js';
 import { equipmentState, equipmentSummary, protectedEquipment, releaseEquipment, useEquipment, productionEquipment, repairEquipment, validEquipment } from './equipment.js';
@@ -847,6 +848,10 @@ function scheduleFarmWork(s) {
   }
 }
 
+const craftShoppingApi={
+  count:materialCount,walk:walkFromStores,
+  buy:(s,id,ride)=>ride ? addReturnPickup(s,ride,id,MATERIALS[id]) : supplyRun(s,id),
+};
 function restockUpkeep(s) {
   const u = s.upkeep;
   if (s.stage !== 'playing' || s.mode === 'sandbox' || !u?.restockBudget) return;
@@ -3690,7 +3695,11 @@ function planningStep(s, ctx) {
   if(checkSupplies)runTargets(s,PROJECTS,PROCESSES,autonomyApi);
   manageKitchens(s,PROJECTS,PROCESSES,{blocker:productionBlocker,queue:queueProduction,stored:storedMaterials,capacity:storageCapacity});
   if(checkSupplies&&s.industry)runOrders(s,PROJECTS,PROCESSES,materialCount,queueProduction,storageCapacity(s)-storedMaterials(s));
-  if (checkSupplies) startAutonomousWork(s,PROCESSES,PROJECTS,autonomyApi);
+  if (checkSupplies) {
+    startAutonomousWork(s,PROCESSES,PROJECTS,autonomyApi);
+    const purchase=shopForCrafts(s,PROJECTS,PROCESSES,MATERIALS,craftShoppingApi);
+    if(purchase)say(s,PROCESSES[purchase.key].name+' · '+MATERIALS[purchase.id].name+' ordered for '+brl(purchase.cost)+' including transport.');
+  }
 }
 
 // Needs decay, aspirations, tiredness and bedtime for every resident.
@@ -4775,6 +4784,7 @@ function restoreState(text, fail) {
     refreshSandboxFood(s);
     for (const [name, valid] of [
       ['Local stores', () => validStores(s,PROJECTS,MATERIALS)],
+      ['Craft shopping',()=>validCraftBudget(s)],
       ['Craft orders',()=>validCraftOrders(s,PROCESSES) && (s.autoCraft===undefined||typeof s.autoCraft==='boolean')],
       ['Seed loans', () => validSeedLoans(s)],
       ['FoodPolicy', () => validFoodPolicy(s)],

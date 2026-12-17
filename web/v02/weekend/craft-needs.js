@@ -40,8 +40,8 @@ export function villageCraftNeeds(s,recipes,defs,count){
   add(keep,bill);
   const have=id=>(count(s,id)||0)+(pending[id]||0);
   const spare=(id,q)=>(count(s,id)||0)-q>=Math.max(keep[id]||0,s.economyPolicies?.sales?.[id]?.keep||0);
-  const offer=(key,priority,why)=>{
-    if(recipes[key] && (!needs.has(key)||needs.get(key).priority>priority))needs.set(key,{priority,why});
+  const offer=(key,priority,why,localOnly=false)=>{
+    if(recipes[key] && (!needs.has(key)||needs.get(key).priority>priority))needs.set(key,{priority,why,localOnly});
   };
   // Repair existing units before adding capacity. Worn or loaned tools
   // remain owned and never count as missing stock.
@@ -69,10 +69,10 @@ export function villageCraftNeeds(s,recipes,defs,count){
   const waterRuns=tasks.filter(o=>o.water && !o.water.service).length;
   const crew=Math.ceil(s.people.length/5);
   const parallel=n=>Math.min(crew,Math.ceil(n/3));
-  function request(id,target,why,priority=-3){
+  function request(id,target,why,priority=-3,localOnly=false){
     const key='craft_'+id,r=recipes[key];
     if(!r || have(id)>=target)return;
-    offer(key,priority,why);
+    offer(key,priority,why,localOnly);
     // Only commit to components of a feasible final batch. Never convert a
     // scarce input just to leave the result waiting for a missing purchase.
     const steps=[];
@@ -86,7 +86,7 @@ export function villageCraftNeeds(s,recipes,defs,count){
       add(costs,part.input,Math.ceil((q-have(input))/part.output[input]));
     }
     if(Object.entries(costs).every(([k,n])=>spare(k,n)))
-      for(const part of steps)offer(part,priority,'Preparing parts · '+why);
+      for(const part of steps)offer(part,priority,'Preparing parts · '+why,localOnly);
   }
   request('garden-tools',parallel(gardens+(kinds.compost||0)),'Garden and compost work');
   request('watering-can',parallel(irrigation),'Crop irrigation');
@@ -98,6 +98,6 @@ export function villageCraftNeeds(s,recipes,defs,count){
   if(kinds.workshop && (s.trip||s.secondTrip||sites.some(p=>p.pendingMaterials)||s.opening?.townTrips))
     request('wheelbarrow',s.secondTrip?2:1,'Unloading town supplies');
   for(const id of ['trellis','lattice','mats','rope','planks','handles','strips'])
-    if(bill[id])request(id,bill[id],'Materials for '+defs[plan.key].name,-4);
+    if(bill[id])request(id,bill[id],'Materials for '+defs[plan.key].name,-4,plan.route==='local');
   return {needs,spare};
 }
