@@ -60,7 +60,7 @@ Open **Residents → Overview** to see why a friend is busy, what they might do 
 
 Within an eligible work category, residents consider distance, practice, personal interests, job progress, fatigue, the next hour’s rain and remaining daylight. Player priorities, access, cargo and existing job reservations still apply. An interrupted job gets a preference for two game hours, without blocking another resident from taking it. During working hours, residents can start a queued meal job with fewer than two servings per resident, or prioritize a queued refill with less than half a litre per person at the destination.
 
-With automatic food management in story mode and fewer than three portions per resident, friends wait until fullness falls below 30% before starting a meal. With a full day in reserve, they can eat below 80% during regular mealtimes.
+With automatic food management in story mode and fewer than four portions per resident, friends wait until fullness falls below 30% before starting a meal. When a group meal would leave at least a full day in reserve, they can eat below 80% during regular mealtimes.
 
 Up to two residents can restock separate shelves. A runner accounts for both legs of a pickup and avoids another runner’s pending withdrawal. Residents who are free for a conversation give extra weight to lonely friends. Morning stretching, lunch company, weekend hobbies and quiet evening activities influence leisure choices when the village has time for them.
 

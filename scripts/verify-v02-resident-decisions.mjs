@@ -82,10 +82,10 @@ import {stockJob,putAway} from '../web/v02/weekend/stores.js';
   advanceUntil(s,()=>s.people.some(r=>r.practice?.cooking>0),{seconds:900,message:'a resident acts on a low pantry'});
   assert(restore(save(s)));
 }
-// At lunchtime a full day of meals allows an early lunch. With fewer
+// Early lunch must leave a full day of meals for the village. With fewer
 // portions, keep those meals available for friends who need them first.
 for(const [portions,automatic,hunger,eats] of [
-  [15,true,65,true],[14,true,65,false],[14,true,25,true],[14,false,65,true]
+  [20,true,65,true],[19,true,65,false],[15,true,65,false],[14,true,25,true],[14,false,65,true]
 ]){
   const {s}=village({time:3*HOUR,zero:true,food:{meals:portions},emergencyFood:false});
   foodPolicy(s).automatic=automatic;
