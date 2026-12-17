@@ -20,6 +20,7 @@ export function mealTime(s,r) {
 }
 const clamp=n=>Math.max(0,Math.min(100,n));
 export function ensureNeeds(r,i=0) {
+  i%=5;
   if(!r.needs)r.needs={hunger:76+i*3,bladder:82-i*5,bowels:88-i*3,hygiene:90-i*2,social:78+i*3,fun:82-i*2};
   r.needs.hydration??=100;
   return r.needs;

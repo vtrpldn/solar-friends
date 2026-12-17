@@ -1,7 +1,9 @@
+import {newcomers} from '../residents/newcomers.js';
 import { equipmentSummary } from './equipment.js';
 export const CRAFT_SKILLS = {woodworking:'Woodworking',basketry:'Basketry',repair:'Equipment repair'};
 const thresholds=[0,2400,14400,48000];
 const starting={iara:{basketry:14400},bento:{woodworking:14400,repair:14400},luz:{basketry:2400},caua:{repair:14400,woodworking:2400},nina:{woodworking:2400,repair:2400}};
+for(const [id,n] of Object.entries(newcomers))starting[id]={[n.craft]:2400};
 export function craftSkills(resident) {
  if(!resident.craftSkills)resident.craftSkills=Object.fromEntries(Object.keys(CRAFT_SKILLS).map(id=>[id,starting[resident.id]?.[id]||0]));
  if(!resident.craftSkillVersion) {

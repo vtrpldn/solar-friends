@@ -161,6 +161,7 @@ const CAPACITY = {
   "wash-station": [8, 0, 24, 0],
 };
 export function ensureInfrastructure(s) {
+  const count=s.foundingCount??5, kits=Math.ceil(count/5);
   s.infrastructure ??= {
     nodes: {},
     links: [],
@@ -170,7 +171,7 @@ export function ensureInfrastructure(s) {
       generated: 0,
       consumed: 0,
       curtailed: 0,
-      waterReceived: 40,
+      waterReceived: 8*count,
       waterUsed: 0,
       waterLost: 0,
     },
@@ -184,8 +185,8 @@ export function ensureInfrastructure(s) {
     kind: "camp",
     x: s.stock.x,
     z: s.stock.z,
-    capacity: [100, 0, 120, 8],
-    water: [40, 0, 0, 0],
+    capacity: [100*kits, 0, 120*kits, 8*kits],
+    water: [8*count, 0, 0, 0],
     charge: 0,
     battery: 0,
     enabled: true,

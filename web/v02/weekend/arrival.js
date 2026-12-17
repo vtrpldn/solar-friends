@@ -6,6 +6,7 @@ export const ARRIVAL_SPOTS = [
   [31.7, 24.6],
   [32.6, 25.3],
   [33.3, 24.5],
+  ...Array.from({length:15},(_,i)=>[30+i%5*.85,26.4+Math.floor(i/5)*.86]),
 ].map(([x, z]) => [x, z - ROAD_SHIFT / 2]);
 export const ARRIVAL_DURATION = 17;
 export const PARK_TIME = 6;
@@ -24,6 +25,12 @@ export function vehiclePose(elapsed, index) {
   };
 }
 export function arrivalPose(elapsed, index) {
+  if(index>=5){
+    const [x,z]=ARRIVAL_SPOTS[index],row=Math.floor((index-5)/5);
+    const progress=Math.min(1,Math.max(0,(elapsed-4-(index-5)*.39)/6));
+    return {visible:progress>0,walking:progress<1,x:(x-32)*2+(1-progress)*(index%2?6:-6),
+      z:(z-32)*2-(1-progress)*(9+row),y:0,yaw:Math.atan2(index%2?-6:6,9+row)};
+  }
   const vehicle = index < 3 ? 0 : 1,
     seat = index < 3 ? index : index - 3;
   const car = vehiclePose(elapsed, vehicle);

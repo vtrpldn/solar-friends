@@ -4,7 +4,7 @@ import {finishConversation} from '../web/v02/weekend/resident-mind.js';
 import {decayNeeds} from '../web/v02/weekend/resident-needs.js';
 import {createWeekend,save,restore} from '../web/v02/weekend/simulation.js';
 const s=createWeekend();
-assert.equal(Object.keys(PROFILES).length,5);
+assert.equal(Object.keys(PROFILES).length,20);
 const [iara,bento,luz]=s.people;
 for(const r of s.people){for(const k in r.needs)r.needs[k]=90;decayNeeds(s,r,0,10);}
 assert(luz.needs.social<bento.needs.social,'sociable residents need more conversation');

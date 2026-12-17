@@ -1,6 +1,7 @@
+import {rhythm} from '../residents/roster.js';
 import {onFoot} from './resident-control.js';
 import {dialogueBeat} from './resident-motion.js';
-import {voice,needVoice,cast} from './resident-dialogue.js';
+import {voice,needVoice} from './resident-dialogue.js';
 import {residentProject,projectLabel} from './project-ui.js';
 import {profileFor} from './resident-personality.js';
 import {calendar} from './weather.js';
@@ -103,7 +104,7 @@ export function smallTalk(s,previous){
     const sameJob=(a.job!=null && a.job===b.job) || (a.operation!=null && a.operation===b.operation);
     const kind=a.unpack||b.unpack||s.unpack?.delivered.length===0?'unpack':
       sameJob?'work':a.downtime?.arrived && b.downtime?.arrived?'break':'passing';
-    return {pair:[a,b],start:s.time,until:s.time+23,lines:greetings[kind][cast.indexOf(a.id)]};
+    return {pair:[a,b],start:s.time,until:s.time+23,lines:greetings[kind][rhythm(a.id)]};
   }
   return {until:s.time+1};
 }

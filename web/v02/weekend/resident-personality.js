@@ -1,3 +1,4 @@
+import {newcomers} from '../residents/newcomers.js';
 import {hydrationWorkFactor} from './hydration.js';
 // Authored characters: biography explains their preferences, not a diagnosis.
 export const PROFILES = {
@@ -102,6 +103,39 @@ export const PROFILES = {
     reflection: 'A pause is part of the plan, even when the list is not finished.',
   },
 };
+
+// Social threshold, receptiveness, break threshold, bedtime, personal reflection.
+const rhythms={
+  joana:[41,74,46,21.2,'Even a well-tended seed needs time alone.'],
+  davi:[46,70,44,20.5,'The herd can graze without me watching every bite.'],
+  marina:[44,73,47,22.1,'I can listen before I start measuring.'],
+  rafael:[58,87,40,22.6,'One wall at a time. There’s no hurry.'],
+  teresa:[42,73,43,21,'I can leave a little room in the recipe.'],
+  miguel:[35,61,39,20.7,'A second pair of hands makes a long net shorter.'],
+  camila:[63,96,57,22.2,'I wonder what I’ll learn if I let someone else explain.'],
+  antonio:[36,63,41,21.1,'I think that surface is smooth enough now.'],
+  yara:[40,68,48,21.3,'It feels good to let someone hear my side.'],
+  gabriel:[55,84,53,22.4,'A little patience saves a lot of rewiring.'],
+  helena:[60,93,51,22,'Sometimes a decision can wait until everyone has eaten.'],
+  pedro:[51,82,44,21.6,'Next time I’ll ask for a hand before I crack a joke.'],
+  rosa:[64,97,56,22.3,'There was a plate waiting for me today.'],
+  mateus:[39,65,44,21.4,'Even one new leaf is worth celebrating.'],
+  beatriz:[61,94,58,22.9,'Music needs a rest between the notes.'],
+};
+for(const [id,n] of Object.entries(newcomers)){
+  const [socialAt,acceptsAt,breakAt,bedtime,reflection]=rhythms[id];
+  const social=socialAt/50,fun=breakAt/50;
+  const hobby=n.favorite.replaceAll('-',' ');
+  PROFILES[id]={
+    ...n,bio:n.letter,backstory:n.history,desire:n.wish,motivation:n.letter,
+    fear:n.flaw,boundary:socialAt<45?'Needs quiet after a long day in company.':'Enjoys a shared break with room to set the pace.',
+    growth:reflection,reflection,hobby:'Time at the '+hobby,
+    favorites:[...new Set([n.favorite,'square','garden-bench'])],
+    rates:{social,fun},effect:social>1?'Seeks out company more frequently.':'Comfortable with longer stretches of quiet work.',
+    aspiration:{key:n.strengths[0],label:n.course,reason:n.wish},
+    temperament:{socialAt,acceptsAt,breakAt,bedtime,downtime:socialAt<45?'breathe':'stretch'},
+  };
+}
 export const profileFor=r=>PROFILES[r.id]||PROFILES.iara;
 export function workMultiplier(r,key){return hydrationWorkFactor(r)*(profileFor(r).strengths.includes(key)?1.25:1)*(1+Math.min(.15,Math.max(0,r.work||0)/10000));}
 export function friendshipLabel(score){return score>=64?'Close friends':score>=24?'Growing closer':'Getting to know each other';}

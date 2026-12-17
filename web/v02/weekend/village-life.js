@@ -1,3 +1,4 @@
+import {newcomers} from '../residents/newcomers.js';
 import {calendar, DAY, HOUR} from './weather.js';
 import {transact} from './finances.js';
 import {foodChange, eatMeal} from './food-storage.js';
@@ -17,6 +18,7 @@ export const EVENT_KINDS = {
   roda: {name: 'Roda', from: 18, to: 19.5, weekend: true},
 };
 export const COURSES = {
+  ...Object.fromEntries(Object.entries(newcomers).map(([id,n])=>[id,n.course])),
   iara: 'Agroecological gardening',
   bento: 'Timber joinery and repairs',
   luz: 'Cooking from the garden',
@@ -302,7 +304,7 @@ function finish(s, e, defs, say) {
     const present = s.people.filter(r => e.present?.[r.id] > HOUR / 6);
     const said = present.map(r => ({id: r.id, text: sharedConcern(s, r)})).filter(v => v.text);
     c.minutes = {day: e.day, present: present.map(r => r.id), said};
-    text = present.length < 2 ? 'The roda did not happen this week: the friends were at work, away or asleep.'
+    text = said.length>6 ? `Roda: ${present.length} friends attended. ${said.length} concerns are recorded in the minutes.` : present.length < 2 ? 'The roda did not happen this week: the friends were at work, away or asleep.'
       : `Roda: ${present.length} friends sat together. ${said.length ? said.map(v => `${s.people.find(r => r.id === v.id).name}: “${v.text}”`).join(' ') : 'Nobody had a worry to raise.'}`;
   }
   e.phase = 'done'; delete e.centre; delete e.here; delete e.present;

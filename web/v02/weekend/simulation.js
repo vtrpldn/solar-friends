@@ -1507,7 +1507,15 @@ export function requiredLoads(key) {
     0,
   );
 }
-export const NAMES = ["Iara", "Bento", "Luz", "Cauã", "Nina"];
+import {FOUNDERS,names,validRoster,rhythm,recognize} from '../residents/roster.js';
+export const NAMES = FOUNDERS.map(id=>names[id]);
+
+export function createResidentState(id,x,z){
+  if(!Object.hasOwn(names,id))throw Error('Unknown resident');
+  const i=rhythm(id);
+  return {name:names[id],id,x,z,energy:85+i*3,needs:ensureNeeds({},i),
+    action:'idle',job:null,cargo:false,target:null,walk:[],work:0};
+}
 export function beginArrival(s) {
   s.arrivalAnimating=true;
   s.arrivalElapsed=0;
@@ -1521,7 +1529,10 @@ export function skipArrival(s) {
   s.arrivalAnimating = false;
   return true;
 }
-export function createWeekend(landSeed = 0) {
+export function createWeekend(landSeed = 0, ids=FOUNDERS) {
+  if(!validRoster(ids))throw Error('Select the five founders and up to fifteen different newcomers.');
+  const people=ids.map((id,i)=>createResidentState(id,...ARRIVAL_SPOTS[i]));
+  recognize(people);
   return {
     version: 2,
     autonomy: 1,
@@ -1548,8 +1559,8 @@ export function createWeekend(landSeed = 0) {
           .map((k) => [k, 0]),
       ),
       tools: 4,
-      meals: 20,
-      food: 12,
+      meals: people.length*4,
+      food: Math.ceil(people.length*12/5),
       hardware: 7,
       roofing: 8,
       tarp: 1,
@@ -1559,33 +1570,21 @@ export function createWeekend(landSeed = 0) {
     },
     stock: { x: 32, z: 23 - ROAD_SHIFT / 2 },
     projects: [],
-    people: NAMES.map((name, i) => ({
-      name,
-      id: ["iara", "bento", "luz", "caua", "nina"][i],
-      x: ARRIVAL_SPOTS[i][0],
-      z: ARRIVAL_SPOTS[i][1],
-      energy: 85 + i * 3,
-      needs: ensureNeeds({},i),
-      action: "idle",
-      job: null,
-      cargo: false,
-      target: null,
-      walk: [],
-      work: 0,
-    })),
+    people,
+    foundingCount:people.length,
     trip: null,
     rain: false,
     rainSeen: false,
     rainResolved: false,
     meal: false,
     log: [
-      "Five friends, one plot of land. Let’s make somewhere we can stay together.",
+      (people.length===5?"Five":people.length)+" friends, one plot of land. Let’s make somewhere we can stay together.",
     ],
     nextId: 1,
   };
 }
-export function createSandbox(landSeed = 0) {
-  const s = createWeekend(landSeed);
+export function createSandbox(landSeed = 0, ids=FOUNDERS) {
+  const s = createWeekend(landSeed,ids);
   delete s.opening;
   s.mode = "sandbox";
   s.instantBuild = true;
@@ -3700,7 +3699,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
           desiredSpeed =
             (r.cargo ? 0.72 : 0.95) *
             (r.cargo ? carryToolBonus(s,r,dt) : 1) *
-            (0.92 + i * 0.035) *
+            (0.92 + rhythm(r.id) * 0.035) *
             (r.energy < 35 ? 0.8 : 1),
           braking = r.walk.length === 1 ? Math.max(0.25, Math.min(1, d * 2)) : 1;
         r.moveSpeed = Math.min(
@@ -4016,11 +4015,12 @@ function restoreState(text, fail) {
       s.version !== 2 ||
       !["arrival", "playing", "evening"].includes(s.stage) ||
       !Array.isArray(s.people) ||
-      s.people.length !== 5 ||
+      !validRoster(s.people.map(r=>r?.id)) ||
+      (s.foundingCount!==undefined && (!Number.isInteger(s.foundingCount) || s.foundingCount<5 || s.foundingCount>s.people.length)) ||
       !Array.isArray(s.projects) ||
       s.projects.length > 128 * 128
     )
-      return fail('shape: version, stage, five residents or project count');
+      return fail('shape: version, stage, resident roster or project count');
     restoreWildNodes(s, PROJECTS);
     for(const r of s.people)if(r?.removalJob!==undefined&&!s.projects.some(p=>p?.id===r.removalJob))delete r.removalJob;
     if(Array.isArray(s.operations)&&s.infrastructure?.nodes){
@@ -4119,7 +4119,7 @@ function restoreState(text, fail) {
       if(p.desalination!==undefined && (typeof p.desalination!=='boolean'||p.key!=='water-pump'))return fail('desalination');
       if(p.key==='wild-shellfish' && (!p.natural || !coastAt(p.x+.5,p.z,4,s.landSeed) || coastAt(p.x+.5,p.z,-1,s.landSeed)))return fail('shellfish bed');
     }
-    const fresh = createWeekend();
+    s.foundingCount??=s.people.length;
     s.arrivalElapsed ??= ARRIVAL_DURATION;
     if (
       !Number.isFinite(s.arrivalElapsed) ||
@@ -4264,10 +4264,8 @@ function restoreState(text, fail) {
          p.inviteUntil<0 || p.inviteUntil>s.time+HOUR))return fail('leisure invitation');
       ensureAnimalCare(s,p,PROJECTS[p.key].kind);
     }
-    for (let i = 0; i < 5; i++) {
-      const r = s.people[i];
+    for (const [i,r] of s.people.entries()) {
       if (
-        r.id !== fresh.people[i].id ||
         !["x", "z", "energy", "work"].every((k) => Number.isFinite(r[k])) ||
         r.x < CELL_MIN ||
         r.x > CELL_MAX ||
@@ -4283,8 +4281,8 @@ function restoreState(text, fail) {
           return fail('resident wash/toilet times');
       if (r.lastMealAt!==undefined && (!Number.isFinite(r.lastMealAt) || r.lastMealAt<0 || r.lastMealAt>s.time)) return fail('resident lastMealAt');
       if (!validDecisions(r,s.time)) return fail('resident decisions');
-      if (!validNeeds(r)) return fail('resident needs'); if (!validCraftSkills(r)) return fail('resident craft skills'); if (!validMind(r,fresh.people,s.time)) return fail('resident mind');
-      if(r.friendships!==undefined && (!r.friendships || typeof r.friendships!=='object' || Array.isArray(r.friendships) || Object.entries(r.friendships).some(([id,value])=>id===r.id || !fresh.people.some(p=>p.id===id) || !Number.isFinite(value) || value<0 || value>100))) return fail('resident friendships');
+      if (!validNeeds(r)) return fail('resident needs'); if (!validCraftSkills(r)) return fail('resident craft skills'); if (!validMind(r,s.people,s.time)) return fail('resident mind');
+      if(r.friendships!==undefined && (!r.friendships || typeof r.friendships!=='object' || Array.isArray(r.friendships) || Object.entries(r.friendships).some(([id,value])=>id===r.id || !s.people.some(p=>p.id===id) || !Number.isFinite(value) || value<0 || value>100))) return fail('resident friendships');
       ensureNeeds(r,i);
       if (r.cargo && r.haulStage === 'site' && r.haulLoads && r.job) {
         const project=s.projects.find(p=>p.id===r.job);
@@ -4342,7 +4340,7 @@ function restoreState(text, fail) {
       r.toiletTime = 0;
       r.action =
         activeTrips(s).some(t=>t.person===r.id) ? "town" : r.tentPhase ? "rest" : r.canoe ? "produce" : carryingCatch ? "carry" : "idle";
-      r.name = fresh.people[i].name;
+      r.name = names[r.id];
     }
     if(s.secondTrip&&(!s.trip||(s.secondTrip.person!==null && s.secondTrip.person===s.trip.person)||s.secondTrip.vehicle===s.trip.vehicle))return fail('second trip');
     if (s.nextTripVehicle !== undefined && ![0, 1].includes(s.nextTripVehicle)) return fail('nextTripVehicle');
