@@ -4,6 +4,7 @@ import {financeTime} from './finances.js';
 
 // Small ink drawings for the index and its matching dock menu.
 const marks = {
+  journal:'M12 21C1 21 2 13 7 12Q12 6 17 12C22 13 23 21 12 21M4 6a2 3 0 1 0 .1 0M11 2a2 3 0 1 0 .1 0M18 4a2 3 0 1 0 .1 0',
   overview: 'M2 16h20M4 12h2m12 0h2M12 3v3M5 5l2 2m12-2-2 2M8 16a4 4 0 1 1 8 0M5 20q3-2 7 0t7 0',
   directory: 'M2 10l8-7 8 7M5 8v12h10V8M9 20v-6h3v6M16 12h4l2 3h-7m5 0v5h-5',
   finances: 'M4 17v-5m14 5v-5M4 12a7 3 0 1 0 14 0 7 3 0 1 0-14 0M4 17a7 3 0 0 0 14 0M7 8V6a7 3 0 1 1 14 0v5l-1 1M7 6q6 6 14 0',
@@ -48,6 +49,7 @@ const topics = [
   ['water','Water connections','pipes network supply','connections']
 ];
 const keywords = {
+  journal:'nature animal wildlife fauna habitats biodiversity naturalist journal population pollination birds fish ecology sightings migration',
   overview:'shortages alerts needs attention warnings problems trends',
   directory:'compare buildings construction locate find on map residents',
   finances:'money spend funds savings costs',

@@ -1,3 +1,4 @@
+import {showJournal} from './naturalist.js';
 import {fishSummary,fishingAction} from './marine.js';
 import {seaIntake,tideAt} from './coast-layout.js';
 import {storagePanel} from './storage-ui.js';
@@ -58,6 +59,7 @@ export const SCREENS = {
   overview: {title: "Village overview", intro: "Check today’s reserves and choose what to tackle next."},
   directory: {title: "Building directory", intro: "Compare buildings or find them on the map."},
   finances: {title: "Finances", intro: "Track the village’s money, plan paid work and set spending limits."},
+  journal: {title:"Naturalist’s Journal",intro:"Discover local wildlife, track visits and see how the village affects habitats."},
   neighbours: {title: "Neighbours", intro: "Plan a work party, teach a course or invite the neighbours to a festa."},
   food: {title: "Food", intro: "Check what’s ready to eat, set reserves and plan the next batch."},
   resources: {title: "Resources", intro: "Check stock, manage storage and arrange supplies from town."},
@@ -72,6 +74,7 @@ export function createManagement({
   state,
   trends = () => null,
   renderVillageScreen,
+  watchWildlife,
   persist = () => {},
   refresh,
   inspect,
@@ -152,6 +155,7 @@ export function createManagement({
     .forEach((b) => (b.onclick = () => open(b.dataset.manage)));
   $("close-management").onclick = () => dialog.close();
   dialog.addEventListener("close", () => {
+    delete $('journal-screen').dataset.slot;
     releasePause(wasPaused);
   });
   $('resource-search').oninput = () => {
@@ -349,6 +353,8 @@ export function createManagement({
     if (inventoryView) trade.render();
     $("network-screen").hidden = view !== "power" && view !== "water";
     $("finance-screen").hidden = view !== "finances";
+    $('journal-screen').hidden=view!=='journal';
+    if(view!=='journal')delete $('journal-screen').dataset.slot;
     $("neighbours-screen").hidden = view !== "neighbours";
     if (view === "neighbours") renderNeighbours(s, $("neighbours-screen"), PROJECTS, {notify, refresh, say, ready: p => p.delivered >= requiredLoads(p)});
     $('crafting-screen').hidden = view !== 'crafting';
@@ -383,7 +389,10 @@ export function createManagement({
         : "Sources, tanks & treatment";
     const forecast = view === 'food' ? pantryForecast(s) : null;
     let stats;
-    if (view === "neighbours") stats = neighbourStats(s);
+    if(view==='journal')stats=showJournal($('journal-screen'),s,(visit,live)=>{
+      dialog.close();watchWildlife(visit,live);
+    });
+    else if (view === "neighbours") stats = neighbourStats(s);
     else if(view === "finances") {
       stats=renderFinances(s,$("finance-screen"),{
         open,refresh,persist,

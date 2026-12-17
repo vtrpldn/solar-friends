@@ -75,7 +75,8 @@ import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureS
 import {createFoliageWind} from './foliage-wind.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog} from "./save-dialog.js";
-import {createCapybaraVisitors} from "./capybaras.js";
+import {fauna} from './fauna.js';
+import {fieldWildlife} from "./field-wildlife.js";
 import { constructionProgress } from "./construction-logistics.js";
 import { createPlannedSites } from "./planned-sites.js";
 import { BUILD_CATEGORIES, buildingCategory, inBuildCategory, isBuildOption } from "./build-categories.js";
@@ -1029,6 +1030,40 @@ function previewAccess(key,x,z,rotation){
   }
 }
 
+let followingFauna=null;
+const obstructing=new Set(),sightline=new THREE.Ray(),towardsCamera=new THREE.Vector3();
+function releaseAnimal(){
+  if(!followingFauna)return;
+  followingFauna=null;
+  $('wild-watch').hidden=true;
+  for(const model of obstructing)model.visible=true;
+  obstructing.clear();
+  requestSceneRender();
+}
+function trackAnimal(){
+  if(!followingFauna)return;
+  const point=wildlifeSurvey.position(followingFauna.id);
+  if(!point||s.nature.slot!==followingFauna.slot){releaseAnimal();return;}
+  const offset=towardsCamera.subVectors(camera.position,controls.target);
+  camera.position.copy(point).add(offset);controls.target.copy(point);
+  camera.updateMatrixWorld();
+  sightline.set(point,offset.normalize());
+  // Only suppress intervening tree crowns, and only while observing.
+  // The visitor can move underneath new branches during the observation.
+  for(const entry of buildings.values()){
+    const model=entry.root;
+    if(!entry.standingTree||!model.visible||model.position.distanceToSquared(point)>260)continue;
+    const height=point.y-model.position.y;
+    if(height>12)continue;
+    const box=entry.sightBounds??=new THREE.Box3().setFromObject(model);
+    if(sightline.intersectsBox(box)){
+      obstructing.add(model);model.visible=false;
+    }
+  }
+}
+controls.addEventListener('start',releaseAnimal);
+$('wild-watch').onclick=releaseAnimal;
+
 let followingCanoe=null;
 function stopFollowingCanoe(){
   followingCanoe=null;
@@ -1036,6 +1071,7 @@ function stopFollowingCanoe(){
 }
 controls.addEventListener('start',stopFollowingCanoe);
 function watchCanoe(r){
+  releaseAnimal();
   followingCanoe=r.id;
   $('follow-canoe').textContent='Stop following';
   const point=world(r.x,r.z);
@@ -1065,7 +1101,7 @@ function trackCanoe(visual,dt){
   camera.position.add(delta);
 }
 function focus(c) {
-  stopFollowingCanoe();
+  releaseAnimal();stopFollowingCanoe();
   const target = c ? world(c.x, c.z) : world(s.stock.x, s.stock.z + 2);
   controls.target.copy(target);
   camera.position.copy(target).add(new THREE.Vector3(32, 35, 32));
@@ -1862,6 +1898,7 @@ const shortcutActions = {
   overview: () => toggleScreen('overview'),
   directory: () => toggleScreen('directory'),
   finances: () => toggleScreen('finances'),
+  journal: () => toggleScreen('journal'),
   neighbours: () => toggleScreen('neighbours'),
   items: () => toggleScreen('items'),
   crafting: () => toggleScreen('crafting'),
@@ -2346,7 +2383,7 @@ function renderUtilityUI() {
   if(p && PROJECTS[p.key].kind==='wild-tree' && !op && !p.felled){
     const z=(p.z-32)*2;
     const metres=Math.abs((p.x-32)*2-riverCenter(z,s.landSeed))-riverWidth(z,s.landSeed);
-    $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling this tree permanently removes its canopy.';
+    $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling removes the canopy. Dispersed seeds may return to a clear gap.';
   }else if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent.trim();$("building-service").textContent=`${status.state}: ${status.reason}${rest?` · ${rest}`:''}`;}
   const recipe=PROCESSES[$("production").value];
   if(p?.key==='fishing-pier')$('building-service').textContent=fishSummary(s)+(batchBlocker&&!activity?' · '+batchBlocker:'');
@@ -3155,7 +3192,21 @@ const villageScreens=createVillageScreens({
 management = createManagement({
   persist,
   build: (key) => { setPanel(null); document.querySelector(".view-menu").open = false; startPlacement(key); },
-  beforeOpen: () => { if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
+  beforeOpen: () => { releaseAnimal();if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
+  watchWildlife(visit,live){
+    setPanel(null);selected=null;
+    focus(visit);
+    if(live){
+      wildlifeSurvey.update(0);
+      followingFauna={id:visit.id,slot:s.nature.slot};
+      $('wild-watch').textContent=fauna[visit.id].name+' · Stop watching ×';
+      $('wild-watch').hidden=false;
+      trackAnimal();
+    }
+    camera.zoom=live?6:2.4;camera.updateProjectionMatrix();controls.update();
+    requestSceneRender();
+    refreshUI();
+  },
   trends: () => lastResourceTrends,
   renderVillageScreen: (view,options) => villageScreens.render(view,s,lastResourceTrends,options),
   state: () => s,
@@ -3229,7 +3280,7 @@ renderUI();
 if (!menuPreview) $("world").focus({preventScroll: true});
 if (s.stage !== "arrival") message(s.log[0] || "Welcome back to your camp.");
 const recordPerformance = performanceReadout(renderer);
-const capybaras = createCapybaraVisitors(scene,s);
+const wildlifeSurvey=fieldWildlife(scene,s,buildings,plants,PROJECTS);
 const wildlife = createWildlife(scene,s,wildlifePreview ? {random:()=>.75} : {nearbyFlower:plants?.nearbyFlower});
 if(wildlifePreview) for(let i=0;i<270;i++) wildlife.update(.1);
 let animalTime = 0;
@@ -3384,7 +3435,7 @@ function frame(now) {
   const cameraChanged = controls.update();
   if (cameraChanged && placing) positionQuote();
   if (keyboardMoved) {
-    stopFollowingCanoe();
+    releaseAnimal();stopFollowingCanoe();
     setKeyboardAim(true);
     const point = aimPoint(shiftPlacement);
     if (farmingUI.placingField()) farmingUI.previewCorner(point);
@@ -3405,10 +3456,11 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  wildlife.update(!paused && !document.hidden ? dt : 0);
-  capybaras.update(!paused && !document.hidden ? dt : 0);
+  if(s.nature)wildlifeSurvey.update(!paused&&!document.hidden?dt:0);
+  else wildlife.update(!paused&&!document.hidden?dt:0);
   const visual = interpolateMotion(previousMotion, s, previewCycle ? 1 : accumulator / 0.1);
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
+  if(followingFauna)trackAnimal();
   const arrivalTime=visual.arrivalElapsed;
   drawCamp();
   // Most frames interpolate between two simulation ticks. Pointer and

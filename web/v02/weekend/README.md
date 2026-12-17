@@ -88,6 +88,10 @@ When no work or urgent need calls, residents choose a short activity rather than
 
 Nature look: wild trees grow as groves (`natural-resources.js`): clumps of close-standing trees with open meadow between, about four times the earlier tree count on new land; saved villages keep the trees they have. `natural-look.js` turns and nudges each tree off the grid, sizes it by its place in the grove, bends its trunk and reshapes its crown, gathers undergrowth, saplings and deadwood around groves, leaves stumps after felling, and builds stone outcrops and earth deposits as seeded models that show how far they have been worked. `/v2/?nature-preview` is an unsaved scene with every deposit stage; `/v2/?nature-preview=grove` shows a part-felled grove; `&nature=plain` on any game URL falls back to the earlier catalog models.
 
+## Naturalist’s Journal
+
+Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations include time advanced. Turn the model to inspect field marks, try the field question and choose **Watch on map** for a live visitor. The [field notes](../../../docs/naturalist-journal.md) explain habitat effects, game estimates and experiments.
+
 ## Neighbours
 
 **Neighbours** (O) is where the friends call a Saturday mutirão, offer a weekend course or hold a festa. The neighbours' goodwill decides how many people come; help received is repaid with a day of a resident's work. On Sundays the friends sit down for a roda. Rules, numbers and limits are in [village life](../../../docs/village-life.md); check with `node scripts/verify-v02-village-life.mjs`.
