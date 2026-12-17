@@ -15,6 +15,7 @@ import {COLD_STORAGE} from './cold-storage.js';
 import {spendableMoney} from './procurement-budget.js';
 import {transact} from './finances.js';
 import {waterFactor} from './world-settings.js';
+import {pickSites} from './wild-land.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
 // v2 port of v1 electricity and water ownership rules. No renderer dependency.
 // A residential single-phase meter bills the greater of imports and a minimum.
@@ -320,11 +321,12 @@ export function retireUntreatedWater(s) {
   sys.waterVersion = 2;
 }
 const syncedLands = new WeakMap(), syncedNodes = new WeakMap();
+const hasNode = (def, p) => p.key !== 'road';
 export function syncInfrastructure(s, defs) {
   const sys = ensureInfrastructure(s);
   // Wild trees are synced once; after that only a change to the project list brings them back.
   const land = landIndex(s, defs), settled = syncedLands.get(sys.nodes) === land;
-  for (const p of settled ? land.tended : s.projects) syncProjectNode(sys, p, defs);
+  for (const p of settled ? pickSites(land, defs, hasNode) : s.projects) syncProjectNode(sys, p, defs);
   if (!settled) syncedLands.set(sys.nodes, land);
   // Old saves may contain a passive structure disabled by the former blanket
   // switch. Restore its availability now that it no longer has such a control.

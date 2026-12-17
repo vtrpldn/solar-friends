@@ -71,6 +71,9 @@ export function beginBiology(s,op,r){
  r.operation=null;r.cargo=false;r.action='idle';r.target=null;r.walk=[];return true;
 }
 export const CROP_CARE={quintal_harvest:{kind:'quintal',area:100,liters:80},wood:{kind:"supply-0",area:36,liters:36},bamboo:{kind:"supply-1",area:16,liters:24},baby_greens:{kind:"garden",area:8,liters:24},vegetables:{kind:"garden",area:16,liters:48},greenhouse:{kind:"greenhouse",area:24,liters:48},fruit:{kind:"orchard",area:64,liters:32},bananas:{kind:"grove",area:32,liters:48},coffee:{kind:"coffee",area:144,liters:72}};
+const cropKinds=new Set(Object.values(CROP_CARE).map(c=>c.kind));
+// For sitesWhere: the only sites a crop or a compost job ever gives a soil fertility.
+export const hasSoil=def=>cropKinds.has(def?.kind);
 // `projects` lets the caller leave out sites that never hold soil (see wild-land.js).
 export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
  const active=new Set((s.operations||[]).filter(o=>!o.done&&o.phase==='growing'&&CROP_CARE[o.recipe]).map(o=>o.site));

@@ -15,7 +15,7 @@ import {survey,validNature} from './ecology.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
-import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
+import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,hasBeds,validCultivation} from './cultivation.js';
 import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
@@ -29,7 +29,8 @@ import {foodPortions,countPortions,FOOD_SERVINGS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
 import {supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
-import {roomFor,storeDestinations,receivingStock,stockJob,transferable,validStores} from './stores.js';
+import {roomFor,hasRoom,storeDestinations,receivingStock,stockJob,transferable,validStores} from './stores.js';
+import {sitesWhere} from './wild-land.js';
 import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from './car-unloading.js';
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
@@ -37,9 +38,9 @@ import {dispatchReady,validLogisticsPolicy} from './logistics-policy.js';
 import {removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
 import {orderDelivery,deliveryStep,validDelivery} from "./deliveries.js";
 import {activeTrips,uncollectedProjects,purchaseQuantity,returnedFoodQuantity} from "./trip-state.js";
-import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceParts,ANIMAL_CARE} from "./asset-upkeep.js";
+import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceParts,keepsAnimals,ANIMAL_CARE} from "./asset-upkeep.js";
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
-import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
+import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,hasSoil,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
 import {communityStep, validCommunity, eventSiteError} from "./village-life.js";
 import {coolStoredFood} from './cold-storage.js';
@@ -270,7 +271,7 @@ function bridgeEnds(p) {
 const sandboxCapacity = Object.keys(MATERIALS).length * 10000 + 100000;
 export function storageCapacity(s) {
   if (s.mode === "sandbox") return sandboxCapacity;
-  return 600 + tendedProjects(s,PROJECTS).reduce((n,p)=>{
+  return 600 + sitesWhere(s,PROJECTS,hasRoom).reduce((n,p)=>{
     const room=roomFor(p,PROJECTS);
     // A tarp shelters the existing receiving crates.
     return room&&!room.shared?n+room.capacity:n;
@@ -989,7 +990,7 @@ export function maintainWater(s) {
     if(availableWater(sys,n)>=recipe.water)continue;
     if(n.capacity[0])queueWater(s,waterSource(sys,n),n.id);
   }
-  for(const p of tendedProjects(s,PROJECTS)){
+  for(const p of sitesWhere(s,PROJECTS,hasSoil)){
     const n=sys.nodes[p.id];if(!n||!n.enabled||!n.capacity[0]||availableWater(sys,n)>=Math.min(12,n.capacity[0]*.5)||s.operations?.some(o=>!o.done&&o.water&&o.site===p.id))continue;
     const growing=(s.mode!=='sandbox'&&p.cultivation?.beds.some(b=>b.irrigation&&['growing','harvestable'].includes(b.stage)&&!harvestExpired(b,s.time)))||s.operations?.some(o=>!o.done&&o.site===p.id&&CROP_CARE[o.recipe]&&!(o.droughtDamage>=1)&&['growing','process'].includes(o.phase)&&p.irrigationPolicy!=='rainfed');
     if(growing)queueWater(s,waterSource(sys,n),p.id);
@@ -3621,7 +3622,7 @@ function upkeepTickStep(s, ctx) {
   const {dt} = ctx;
   const sys = ctx.sys = autoConnectUtilities(s, PROJECTS);
   const herds=[];
-  for(const p of tendedProjects(s,PROJECTS))if(p.animalCare)herds.push([p,p.animalHealth??100]);
+  for(const p of sitesWhere(s,PROJECTS,keepsAnimals))if(p.animalCare)herds.push([p,p.animalHealth??100]);
   upkeepStep(s, PROJECTS, dt, project => syncProjectNode(sys, project, PROJECTS));
   communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p)});
   // Animals going without feed or water are easy to miss; say so as it happens.
@@ -3641,9 +3642,9 @@ function infrastructureTickStep(s, ctx) {
 // Biological cycles and fields, with a message when a field's condition changes.
 function cropStep(s, ctx) {
   const {dt} = ctx;
-  biologicalStep(s,dt,useWater,tendedProjects(s,PROJECTS));
+  biologicalStep(s,dt,useWater,sitesWhere(s,PROJECTS,hasSoil));
   cultivationStep(s,dt,useWater,PROJECTS);
-  for(const p of tendedProjects(s,PROJECTS)){
+  for(const p of sitesWhere(s,PROJECTS,hasBeds)){
     const beds=p.cultivation?.beds;
     if(!beds)continue;
     const warning=beds.some(b=>b.stage==='failed')?'failed':beds.some(b=>harvestExpired(b,s.time))?'expired':beds.some(b=>['growing','harvestable'].includes(b.stage)&&(b.droughtDamage||0)>0)?'damaged':beds.some(b=>['growing','harvestable'].includes(b.stage)&&b.moisture<.2)?'wilting':'healthy';

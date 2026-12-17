@@ -1,4 +1,4 @@
-import {tendedProjects} from './wild-land.js';
+import {sitesWhere} from './wild-land.js';
 import {rainfallRate} from './weather.js';
 import {cropStress,validCropStress} from './crop-stress.js';
 import {materialMass} from './material-measures.js';
@@ -45,6 +45,8 @@ function nextPlanting(b,edibleKg){
 }
 export const FARM_ACTIONS=['prepare','plant','harvest','clear','amend','collect'];
 export const CULTIVATION_KEYS=['field','garden','greenhouse'];
+// For sitesWhere: the only sites that ever have beds.
+export const hasBeds=(def,p)=>CULTIVATION_KEYS.includes(p.key);
 export const fieldSizeValid=size=>Array.isArray(size)&&size.length===2&&size.every(n=>Number.isInteger(n)&&n>=2&&n<=32);
 export function bedLayout(p){
  if(p.key==='garden')return [-1.5,1.5].flatMap(x=>[-2.6,2.6].map(z=>({x,z,w:1.2,d:4})));
@@ -132,7 +134,7 @@ export function finishFarmJob(s,p,op){
  op.harvestOutput=output;
 }
 export function cultivationStep(s,dt,useWater,defs){
- for(const p of tendedProjects(s,defs)){
+ for(const p of sitesWhere(s,defs,hasBeds)){
   if(p.work<(defs[p.key]?.work||0))continue;
   const farm=ensureCultivation(s,p);if(!farm)continue;
   // Bounded steps make evaporation and decomposition stable across fast-forward.
