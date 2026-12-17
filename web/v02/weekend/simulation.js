@@ -3647,7 +3647,17 @@ function cropStep(s, ctx) {
   for(const p of sitesWhere(s,PROJECTS,hasBeds)){
     const beds=p.cultivation?.beds;
     if(!beds)continue;
-    const warning=beds.some(b=>b.stage==='failed')?'failed':beds.some(b=>harvestExpired(b,s.time))?'expired':beds.some(b=>['growing','harvestable'].includes(b.stage)&&(b.droughtDamage||0)>0)?'damaged':beds.some(b=>['growing','harvestable'].includes(b.stage)&&b.moisture<.2)?'wilting':'healthy';
+    // The worst bed names the warning for the whole site.
+    let failed=false,expired=false,damaged=false,wilting=false;
+    for(const b of beds){
+      if(b.stage==='failed'){failed=true;break;}
+      const ripe=b.stage==='harvestable';
+      if(!ripe&&b.stage!=='growing')continue;
+      if(ripe&&harvestExpired(b,s.time))expired=true;
+      if(b.droughtDamage>0)damaged=true;
+      else if(b.moisture<.2)wilting=true;
+    }
+    const warning=failed?'failed':expired?'expired':damaged?'damaged':wilting?'wilting':'healthy';
     if(warning!==p.cropWarning){
       if(warning!=='healthy')say(s,`${projectLabel(p,PROJECTS)}: crops ${warning}. ${warning==='failed'||warning==='expired'?'Residents will clear these beds and follow the planting plan.':'Check the irrigation supply.'}`,`crop-condition-${p.id}-${warning}`);
       p.cropWarning=warning;

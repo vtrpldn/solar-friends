@@ -145,9 +145,13 @@ export function cultivationStep(s,dt,useWater,defs){
    const rainRate=rainfallRate(s),season=growthRate(s,'vegetables');
    for(const b of farm.beds){
     const area=b.w*b.d;
-    const decay=b.residueKg*decayRate,amend=b.amendmentKg*amendRate;
-    b.residueKg-=decay;b.amendmentKg-=amend;b.decomposed+=decay+amend;
-    b.soilOrganicKg+=(decay+amend)*.2;b.decomposedGasKg+=(decay+amend)*.8;b.organic=Math.min(1,b.soilOrganicKg/(area*2));b.fertility=Math.min(1,b.fertility+(decay+amend)/(area*8));b.cover=Math.min(1,b.residueKg/(area*.5));
+    // Most beds have nothing left to rot down.
+    if(b.residueKg||b.amendmentKg){
+     const decay=b.residueKg*decayRate,amend=b.amendmentKg*amendRate;
+     b.residueKg-=decay;b.amendmentKg-=amend;b.decomposed+=decay+amend;
+     b.soilOrganicKg+=(decay+amend)*.2;b.decomposedGasKg+=(decay+amend)*.8;b.fertility=Math.min(1,b.fertility+(decay+amend)/(area*8));
+    }
+    b.organic=Math.min(1,b.soilOrganicKg/(area*2));b.cover=Math.min(1,b.residueKg/(area*.5));
     if(s.mode==='sandbox')continue;
     const growing=b.stage==='growing',standing=growing||b.stage==='harvestable',crop=CROPS[b.crop],capacity=area*16;
     // Hot air dries soil faster: about 5% more water per degree above 22 °C.
