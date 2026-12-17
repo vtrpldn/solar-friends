@@ -3412,8 +3412,12 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
   const look=turnResident(g,yaw,seconds,initial);
   if(action==='walk'||action==='carry-walk'||action==='duck-walk') {
     const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ);
-    time=strideTime(g.rig,action,initial || distance>Math.max(.6,seconds*4) ? 0 : distance);
-  }
+    const rise=g.position.y-(g.rig.pathHeight ?? g.position.y);
+    const jump=initial || distance>Math.max(.6,seconds*4);
+    if(jump)g.rig.grade=0;
+    time=strideTime(g.rig,action,jump?0:distance,rise);
+  } else g.rig.grade=0;
+  g.rig.pathHeight=g.position.y;
   animateResident(g.rig,action,time,initial ? 1 : seconds,look,clock);
 }
 

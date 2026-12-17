@@ -47,6 +47,25 @@ for(const id of RESIDENT_IDS) {
     for(let i=1;i<=12;i++)animateResident(rig,action,i/60,1/60);
   }
 }
+// On ramps, compare the actual tread vertices to the inclined surface.
+for(const grade of [-.18,.15]) {
+  const actor=createResident('iara');
+  for(let n=0;n<150;n++) {
+    const time=strideTime(actor.rig,'walk',.02,.02*grade);
+    poseResident(actor.rig,'walk',time);
+    const slope=actor.rig.grade;
+    let low=Infinity;
+    for(const {shoe} of actor.rig.legs) {
+      const vertices=shoe.geometry.getAttribute('position');
+      for(let i=0;i<vertices.count;i++) {
+        point.fromBufferAttribute(vertices,i).applyMatrix4(shoe.matrixWorld);
+        low=Math.min(low,point.y-slope*point.z);
+      }
+    }
+    assert(Math.abs(low)<1e-5,'the planted heel or toe meets the ramp');
+  }
+  assert(Math.abs(actor.rig.grade-grade)<1e-5);
+}
 for(const fps of [30,60,120]) {
   const actor=new THREE.Group();
   actor.rotation.y=Math.PI-.1;

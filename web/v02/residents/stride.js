@@ -18,8 +18,14 @@ const strides = {
 
 // A whole cycle is two footfalls. Keep the phase across pace and load changes.
 // Only actual motion advances the stride, including braking and short steps.
-export function strideTime(rig,action,metres) {
+export function strideTime(rig,action,metres,rise=0) {
   const gait=strides[action];
+  // Estimate the grade along the path from successive ground samples.
+  // Ease it over a shoe length to avoid snapping at terrain triangle edges.
+  if(metres>.00001) {
+    const grade=THREE.MathUtils.clamp(rise/metres,-.24,.24);
+    rig.grade=THREE.MathUtils.lerp(rig.grade||0,grade,1-Math.exp(-metres*6));
+  }
   rig.stride=((rig.stride ?? 0)+metres/gait.length)%1;
   return rig.stride*gait.seconds;
 }
@@ -60,7 +66,7 @@ export function plantFeet(rig,targets) {
 // Roll from the heel to the toe. Each sole stays fixed relative to the
 // road through stance. The swing returns it one stride forward with zero
 // relative velocity and acceleration at the two points of contact.
-function step(leg,foot,side,phase,gait) {
+function step(leg,foot,side,phase,gait,grade) {
   const swing=THREE.MathUtils.clamp((phase-.56)/.44,0,1);
   const travel=THREE.MathUtils.smootherstep(swing,0,1);
   const lift=Math.sin(Math.PI*swing)**2;
@@ -70,25 +76,27 @@ function step(leg,foot,side,phase,gait) {
   if(!leg.shoe.geometry.boundingBox)leg.shoe.geometry.computeBoundingBox();
   const box=leg.shoe.geometry.boundingBox;
   const edge=(roll>0?box.max.z:box.min.z)*leg.shoe.scale.z;
-  const y=.065*Math.cos(roll)+edge*Math.sin(roll)+lift*gait.lift;
-  foot.set(side*(.097+.018*lift),y,.03+gait.length*(.28-phase+travel));
-  return roll;
+  const z=.03+gait.length*(.28-phase+travel);
+  const clearance=.065*Math.cos(roll)+edge*Math.sin(roll)+lift*gait.lift;
+  const y=grade*z+clearance*Math.sqrt(1+grade*grade);
+  foot.set(side*(.097+.018*lift),y,z);
+  return roll-Math.atan(grade);
 }
 
 export function poseStride(rig,action,time) {
   const gait=strides[action];
   if(!gait)return;
-  const {hips,head,legs,arms}=rig;
+  const {hips,head,legs,arms,grade=0}=rig;
   const cycle=THREE.MathUtils.euclideanModulo(time/gait.seconds,1), phase=cycle*tau;
   const loaded=action==='carry-walk', low=action==='duck-walk';
   const sway=Math.sin(phase-.22), swing=Math.cos(phase-.26);
   hips.position.set(-(loaded ? .027:.037)*sway,gait.height+gait.bounce*Math.sin(phase)**2,0);
-  hips.rotation.set((low ? .37:loaded ? .092:.048)+.012*Math.sin(2*phase-.4),
+  hips.rotation.set((low ? .37:loaded ? .092:.048)+.012*Math.sin(2*phase-.4)+.30*grade,
     (loaded ? .037:.108)*swing, (loaded ? .019:.035)*sway);
   head.rotation.set(-hips.rotation.x*.72+.018*Math.sin(2*phase-.92),
     -hips.rotation.y*.83, -hips.rotation.z*.79);
-  const left=step(legs[0],feet[0],-1,cycle,gait);
-  const right=step(legs[1],feet[1],1,(cycle+.5)%1,gait);
+  const left=step(legs[0],feet[0],-1,cycle,gait,grade);
+  const right=step(legs[1],feet[1],1,(cycle+.5)%1,gait,grade);
   placeLegs(rig,left,right);
   if(!loaded) {
     for(let i=0;i<2;i++) {
