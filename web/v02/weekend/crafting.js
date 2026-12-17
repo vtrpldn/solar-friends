@@ -97,3 +97,12 @@ export function nextCraftLevel(resident,skill){
   const level=skillLevel(resident,skill);
   return level===3 ? 'Mastered' : Math.ceil((thresholds[level+1]-craftSkills(resident)[skill])*.45/60)+' h to level '+(level+1);
 }
+
+// A broken saw can strand a partially assembled item at the only bench.
+// Set it aside for a hand-packed repair kit and the tool repair itself.
+export function stalledForTools(s,op,recipes){
+  if(op.phase==='return'||recipes[op.recipe]?.craft?.tool!=='carpentry-tools')return false;
+  const tools=equipmentSummary(s,'carpentry-tools');
+  return tools.owned>0 && tools.broken>=tools.owned;
+}
+export const restoresTools=id=>id==='craft_repair_supplies'||id==='repair_carpentry-tools';

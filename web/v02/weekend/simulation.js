@@ -54,7 +54,7 @@ import {footfallBefore,recordFootfall,recordStride,repairFootfall,trodden} from 
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
 import { standsOnRoad, accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
 import {dispatchCraftOrders,validCraftOrders,nextCraftBatch} from './craft-orders.js';
-import { craftingBlocker, craftStage, practiceCraft, validCraftSkills } from './crafting.js';
+import { stalledForTools,restoresTools,craftingBlocker, craftStage, practiceCraft, validCraftSkills } from './crafting.js';
 import { equipmentState, equipmentSummary, protectedEquipment, releaseEquipment, useEquipment, productionEquipment, repairEquipment, validEquipment } from './equipment.js';
 import { migrateItemProjects } from "./items.js";
 import {economyPolicies,workGroup,salePreview,validatePolicies} from './economy-policies.js';
@@ -510,7 +510,8 @@ export function productionBlocker(s, site, recipe) {
   if(def.equipmentRepair && equipmentSummary(s,def.equipmentRepair).borrowers.length>0)return 'Return borrowed equipment before repairing it.';
   if(def.equipmentRepair && equipmentSummary(s,def.equipmentRepair).wear<=0)return 'This equipment does not need repair.';
   if(recipe==='solar_upgrade' && p.solarUpgrade)return 'Rooftop solar is already installed.';
-  if ((s.operations || []).some((o) => o.site === p.id && !o.done && !o.water))
+  if ((s.operations || []).some((o) => o.site === p.id && !o.done && !o.water &&
+    !(restoresTools(recipe) && stalledForTools(s,o,PROCESSES))))
     return "This site already has a job.";
   if ((p.noAccessUntil || 0) > s.time)
     return "Nobody can reach this site on foot. Residents will look again tomorrow.";
@@ -543,7 +544,15 @@ function walkFromStores(s,p){
   walkCache.set(p,{until:s.time+600,x:s.stock.x,z:s.stock.z,length});
   return length;
 }
-const autonomyApi={blocker:productionBlocker,queue:(s,site,recipe)=>{const error=queueProduction(s,site,recipe);if(!error)s.operations.at(-1).auto=true;return error;},stored:storedMaterials,capacity:storageCapacity,count:materialCount,walk:walkFromStores};
+const autonomyApi={blocker:productionBlocker,queue:(s,site,recipe,why)=>{
+  const error=queueProduction(s,site,recipe);
+  if(!error){
+    const op=s.operations.at(-1);
+    op.auto=true;
+    if(why)op.craftReason=why;
+  }
+  return error;
+},stored:storedMaterials,capacity:storageCapacity,count:materialCount,walk:walkFromStores};
 export function setBuildingTarget(s,id,policy){
   const p=s.projects.find(p=>p.id===id);
   if(!p || p.removal || s.stage!=='playing')return 'This building is unavailable.';
@@ -603,11 +612,13 @@ export function queueProduction(s, site, recipe) {
   return "";
 }
 // Derived from live simulation state; never persisted as a second source of truth.
-export function buildingOperatingStatus(s,p) {
+export function buildingOperatingStatus(s,p,selectedJob=null) {
   const def=PROJECTS[p.key],node=s.infrastructure?.nodes[p.id];
   const result=(state,reason)=>({state,reason});
   if(p.work<def.work)return result('Under construction',`${Math.floor(100*p.work/def.work)}% built. Residents must finish construction before use.`);
-  const op=s.operations?.find(o=>o.site===p.id&&!o.done);
+  // The bench can hold a paused workpiece alongside its emergency repair.
+  const op=selectedJob || s.operations?.find(o=>o.site===p.id&&!o.done&&restoresTools(o.recipe)) ||
+    s.operations?.find(o=>o.site===p.id&&!o.done);
   if(op && isFishing(op.recipe)){
     const crew=s.people.find(r=>r.canoe?.site===p.id);
     if(crew)return result(voyageLabel(crew.canoe),crew.name+' · '+PROCESSES[op.recipe].name);
@@ -4764,7 +4775,7 @@ function restoreState(text, fail) {
     refreshSandboxFood(s);
     for (const [name, valid] of [
       ['Local stores', () => validStores(s,PROJECTS,MATERIALS)],
-      ['Craft orders',()=>validCraftOrders(s,PROCESSES)],
+      ['Craft orders',()=>validCraftOrders(s,PROCESSES) && (s.autoCraft===undefined||typeof s.autoCraft==='boolean')],
       ['Seed loans', () => validSeedLoans(s)],
       ['FoodPolicy', () => validFoodPolicy(s)],
       ['AnimalCare', () => validAnimalCare(s,PROJECTS)],
