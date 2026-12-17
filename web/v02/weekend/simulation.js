@@ -1,3 +1,4 @@
+import {pathRoutes, pathId} from './path-work.js';
 import {onFoot,setOnFoot} from './resident-control.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {designBill,runOrders,validIndustry,restFactor} from './production-plan.js';
@@ -2183,7 +2184,16 @@ function dispatchPlannedMaterials(s,sites) {
 }
 export function planRoadLine(s, from, to) {
   const cells = roadLine(from, to);
-  if (!cells) return "Extend roads in a straight row or column.";
+  return planRoadStroke(s, cells, true);
+}
+export function planRoadStroke(s, cells, extend = false) {
+  if (!Array.isArray(cells) || !cells.length || cells.length > 128 ||
+      cells.some((c,i)=>!Number.isInteger(c?.x)||!Number.isInteger(c?.z)||
+        (i && Math.abs(c.x-cells[i-1].x)+Math.abs(c.z-cells[i-1].z)!==1)))
+    return "Paint a connected path of up to 128 cells.";
+  const anchor = extend && s.projects.find(p=>p.key==='road' && p.x===cells[0].x && p.z===cells[0].z);
+  const previous = anchor && pathRoutes(s.projects, PROJECTS.road.work).get(pathId(anchor));
+  const stroke = previous?.head && previous.tail===anchor ? pathId(anchor) : s.nextId;
   const draft = structuredClone(s);
   let added = 0;
   for (const c of cells) {
@@ -2194,6 +2204,7 @@ export function planRoadLine(s, from, to) {
     // A single stroke is one order. Dispatch once, after all tiles pass validation.
     const error = planSite(draft, "road", c.x, c.z, 0, true);
     if (error) return `Road not placed: ${error}`;
+    draft.projects.at(-1).pathId = stroke;
     added++;
   }
   if (!added) return "These road tiles are already planned.";
@@ -2202,12 +2213,13 @@ export function planRoadLine(s, from, to) {
   Object.assign(s, draft);
   say(
     s,
-    `${added} road tiles planned. ${quote.cost ? quoteText(quote) : 'Shift-click along the same row or column to extend.'}`,
+    `${added*2} m of path planned. ${quote.cost ? quoteText(quote) : 'Drag a new route or Shift-click to extend.'}`,
   );
   return "";
 }
 export function removeProject(s,id,mode){return requestRemoval(s,id,mode,PROJECTS);}
 export function moveProject(s, id, x, z, rotation = undefined) {
+  if(s.projects.find(p=>p.id===id)?.key==='road')return 'Lift the surface and paint a new path.';
   if(s.projects.find(p=>p.id===id)?.natural)return 'Natural resources cannot be moved.';
   const p = s.projects.find((p) => p.id === id);
   if (!p || p.removal || s.stage !== "playing") return "Cannot move that now.";
@@ -2248,7 +2260,17 @@ export function cancelProjectError(s, id) {
   return '';
 }
 
-export function cancelProject(s, id) {
+export function cancelPath(s, tile) {
+  const unused = s.projects.filter(p=>p.key==='road' && pathId(p)===pathId(tile) && !p.work && !p.removal);
+  for (const p of unused) {
+    const error = cancelProjectError(s,p.id);
+    if (error) return error;
+  }
+  for (const p of unused) cancelProject(s,p.id,true);
+  say(s, `${unused.length*2} m of path cancelled. Reserved supplies returned.`);
+  return '';
+}
+export function cancelProject(s, id, silent=false) {
   const error = cancelProjectError(s, id);
   if (error) return error;
   const p = s.projects.find(p => p.id === id);
@@ -2291,11 +2313,16 @@ export function cancelProject(s, id) {
     }
   }
   invalidateNavigation(s);
-  say(s, `${projectLabel(p,PROJECTS)} plan cancelled. Reserved supplies returned${p.pendingMaterials ? ' and pending purchases refunded' : ''}.`);
+  if(!silent) say(s, `${projectLabel(p,PROJECTS)} plan cancelled. Reserved supplies returned${p.pendingMaterials ? ' and pending purchases refunded' : ''}.`);
   return '';
 }
 
 export function prioritize(s, id) {
+  const tile = s.projects.find(p=>p.id===id);
+  if(tile?.key==='road'){
+    id = pathRoutes(s.projects,PROJECTS.road.work).get(pathId(tile))?.head?.id;
+    if(id==null)return;
+  }
   const i = s.projects.findIndex((p) => p.id === id);
   if (i < 0) return;
   for(const project of s.projects)project.prioritized=project.id===id;
@@ -3310,6 +3337,7 @@ function supplySpot(s, r, i) {
   return { x: s.stock.x - 2, z: s.stock.z + 1 };
 }
 function workSpot(s, r, p) {
+  if(p.key==='road' && !occupied(s,p.x,p.z) && route(s,r,p,true)) return {x:p.x,z:p.z};
   const reserved = s.people
     .filter((other) => other !== r && other.job === p.id && other.workSpot)
     .map((other) => other.workSpot);
@@ -3361,14 +3389,17 @@ function roomOnCrew(s, r, p) {
     // Reserve a load on the outward walk too. A loaded cart can have several.
     claimed+=carriedLoads(other)||1;
   }
-  if(hands>=crewLimit(PROJECTS[p.key]))return false;
+  if(hands>=(p.key==="road"?1:crewLimit(PROJECTS[p.key])))return false;
   const missing=requiredLoads(p)-p.delivered;
   return missing<=0 || claimed<missing;
 }
 function availableProject(s, r) {
   let forecast;
   const score=p=>assignmentScore(s,r,p,null,null,forecast??=shiftForecast(s));
-  return tendedProjects(s,PROJECTS).filter(p=>!p.removal && !p.pendingMaterials && p.work<PROJECTS[p.key].work)
+  const sites = tendedProjects(s,PROJECTS);
+  let paths;
+  return sites.filter(p=>!p.removal && !p.pendingMaterials && p.work<PROJECTS[p.key].work &&
+    (p.key!=='road' || (paths??=pathRoutes(sites,PROJECTS.road.work)).get(pathId(p)).head===p))
     .sort((a,b)=>Number(!!b.prioritized)-Number(!!a.prioritized) ||
       score(b)-score(a))
     .find(p=>roomOnCrew(s,r,p) && workSpot(s,r,p));
@@ -4202,6 +4233,17 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
       r.energy = Math.max(0, r.energy - dt * 0.16);
       if (before < PROJECTS[p.key].work && p.work >= PROJECTS[p.key].work) {
         invalidateNavigation(s);
+        if(p.key==='road'){
+          const path = pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p));
+          if(path.head && p.prioritized) path.head.prioritized=true;
+          delete p.prioritized;
+          r.job=path.head && !path.head.pendingMaterials ? path.head.id : null;
+          r.workSpot=null;
+          r.supplyGoal=null;
+          r.target=null;
+          if(!path.head) say(s,`${path.count*2} m of village path ready.`);
+          continue;
+        }
         if (s.opening && !s.opening.complete) {
           const progress = openingProgress(s, PROJECTS);
           for (const [key, line] of Object.entries({
@@ -4252,6 +4294,7 @@ function restoreState(text, fail) {
       s.projects.length > 128 * 128
     )
       return fail('shape: version, stage, resident roster or project count');
+    if(s.projects.some(p=>p?.pathId!==undefined && (p.key!=='road'||!Number.isInteger(p.pathId)||p.pathId<1||p.pathId>p.id)))return fail('path route');
     restoreWildNodes(s, PROJECTS);
     for(const r of s.people)if(r?.removalJob!==undefined&&!s.projects.some(p=>p?.id===r.removalJob))delete r.removalJob;
     if(Array.isArray(s.operations)&&s.infrastructure?.nodes){

@@ -245,7 +245,7 @@ export function createPlannedSites({ world, footprint, definitions, loads, hasSt
     // finished model from the moment they are planned.
     hidesModel(project, definition) {
       return project.work === 0 && !definition.natural && !project.natural && definition.work > 0 &&
-        project.key !== "field" && !hasStages(definition.asset);
+        project.key !== "field" && (project.key === "road" || !hasStages(definition.asset));
     },
     // Cheap enough to call every frame: geometry is rebuilt only when a site changes.
     sync(s, night = 0) {

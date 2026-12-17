@@ -212,6 +212,7 @@ export function ensureInfrastructure(s) {
   return sys;
 }
 export function syncProjectNode(sys, p, defs) {
+  if (p.key === "road") return;
   const def = defs[p.key];
   if (p.work < def.work) return;
   const kind = def.kind || p.key;

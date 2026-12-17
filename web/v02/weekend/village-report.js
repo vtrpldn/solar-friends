@@ -19,7 +19,7 @@ export function buildingRows(s) {
   const jobs=siteJobs(s), rows=[];
   for (const site of s.projects) {
     const def=PROJECTS[site.key];
-    if (site.natural || def.natural || site.felled) continue;
+    if (site.key === "road" || site.natural || def.natural || site.felled) continue;
     const name=projectLabel(site,PROJECTS,s);
     const node=s.infrastructure?.nodes[site.id], room=roomFor(site,PROJECTS);
     const tasks=jobs.get(site.id)||[], blocked=tasks.find(t=>t.state==='blocked');
