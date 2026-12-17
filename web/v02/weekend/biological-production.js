@@ -95,7 +95,10 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
    if(cropStress(op,site.soilMoisture,dt,op.recipe==='wood'?{graceDays:14,lossDays:60}:native?.dry)==='failed'){op.growthRemaining=0;op.phase='process';op.ripeAt??=s.time;op.status='Crop failed · resident clearing work remains';continue;}
   }
   if(op.phase!=='growing')continue;
-  const growth=dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility;
+  // Pollinator visits improve fruit set, represented by more frequent
+  // harvests after establishment. Each load still respects hauling capacity.
+  const fruitSet=op.recipe==='fruit'&&op.growthRemaining<=BIOLOGY.fruit.days*GAME_DAY?1+.1*(s.nature?.pollen||0):1;
+  const growth=dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility*fruitSet;
   op.growthRemaining=Math.max(0,op.growthRemaining-growth);
   if(site&&op.establishmentDays&&!site.orchardEstablished){
    site.establishmentGrowth=(site.establishmentGrowth||0)+growth;

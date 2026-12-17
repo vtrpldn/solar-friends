@@ -1,0 +1,194 @@
+import {fauna,speciesFor,inSeason} from './fauna.js';
+import {HOUR,calendar} from './weather.js';
+import {riverCenter,riverWidth} from './river-layout.js';
+import {isCoastal,shoreZ} from './coast-layout.js';
+import {landRandom} from './land-layout.js';
+import {settingsFor} from './world-settings.js';
+import {accessRoadAt} from './road-layout.js';
+import {FLOWERING_TREES} from '../library/tree-species.js';
+
+// One survey per game hour in play and Advance days. Visits are simulated
+// records, independent of camera position, frame rate and animation detail.
+const clamp=n=>Math.max(0,Math.min(1,n));
+const metres=n=>(n-32)*2;
+const near=(a,b,r)=>Math.abs(a.x-b.x)<=r&&Math.abs(a.z-b.z)<=r&&(a.x-b.x)**2+(a.z-b.z)**2<=r*r;
+export function bankGap(p,seed){
+ const z=metres(p.z);
+ return Math.abs(metres(p.x)-riverCenter(z,seed))-riverWidth(z,seed);
+}
+// Flood-fill occupied 12 m squares. A belt of connected canopy offers
+// more cover than the same stems scattered among isolated patches.
+export function canopyNetwork(trees){
+ const cells=new Map();
+ for(const t of trees){
+  const key=Math.floor((t.x+32)/6)+32*Math.floor((t.z+32)/6);
+  if(!cells.has(key))cells.set(key,[]);
+  cells.get(key).push(t);
+ }
+ let largest=[];
+ for(const [start,group] of cells){
+  const queue=[start],patch=[...group];cells.delete(start);
+  for(const id of queue)for(const step of [-32,32,-1,1]){
+   const next=cells.get(id+step);
+   if(next){cells.delete(id+step);queue.push(id+step);patch.push(...next);}
+  }
+  if(patch.length>largest.length)largest=patch;
+ }
+ return largest;
+}
+export function activePeriod(period,hour,rain,recent){
+ switch(period){
+ case 'day':return hour>=6&&hour<18;
+ case 'sun':return !rain&&hour>=7&&hour<17;
+ case 'twilight':return hour>=5&&hour<8||hour>=16&&hour<19;
+ case 'night':return hour>=19||hour<5;
+ case 'rain':return recent;
+ default:return true;
+ }
+}
+const blank=()=>({slot:-1,lastRain:-10,quality:1,visits:[],records:{},history:[],seeds:[],lost:0,raids:0,pollen:0,cover:0,corridor:0});
+export function survey(s,defs,footprint,camp){
+ const slot=Math.floor(s.time/HOUR);
+ if(s.nature?.slot===slot||!s.landSeed)return;
+ const n=s.nature??=blank();
+ const {month,absoluteDay:day}=calendar(slot*HOUR+.01),hour=(slot+9)%24;
+ const nextDay=n.slot<0||day!==Math.floor((n.slot+9)/24);
+ n.slot=slot;
+ if(s.rain)n.lastRain=slot;
+ const seed=s.landSeed,world=settingsFor(seed),coast=isCoastal(seed);
+ const random=landRandom(seed^Math.imul(slot+1,0x61c88647));
+ const pick=list=>list[Math.floor(random()*list.length)];
+ const trees=[],flowers=[],plots=[],homes=[],fields=[],stumps=[],groves=[];
+ let load=0,shoreTrees=0;
+ for(const p of s.projects){
+  const def=defs[p.key];
+  if(def.kind==='wild-tree'){
+   if(p.felled){stumps.push(p);continue;}
+   trees.push(p);
+   if(FLOWERING_TREES[def.asset])flowers.push(p);
+   if(bankGap(p,seed)<20)shoreTrees++;
+   continue;
+  }
+  const [w,d]=footprint(p);
+  plots.push({x:p.x,z:p.z,w,d});
+  if(p.natural)continue;
+  if(def.kind==='home'&&p.work>=def.work)homes.push(p);
+  if(p.cultivation&&p.key!=='greenhouse')fields.push(p);
+  if(p.work>=def.work){
+   // Fruit trees serve as stepping stones across otherwise open land.
+   if(['orchard','quintal','grove'].includes(p.key)){
+    const centre={x:p.x+(w-1)/2,z:p.z+(d-1)/2,planted:true};
+    groves.push(centre);flowers.push(centre);
+   }else if(p.cultivation?.beds.some(b=>b.stage==='growing'&&b.growth>.38&&b.growth<.91&&
+     ['pumpkin','beans','cowpea'].includes(b.crop))&&p.key!=='greenhouse')flowers.push(p);
+  }
+  // Runoff risk from accumulated manure, highest on exposed wet banks.
+  // Contained sewage in sealed tanks is not a river discharge.
+  if(p.animalCare)load+=p.animalCare.manureKg*Math.exp(-Math.max(0,bankGap(p,seed))/28);
+ }
+ const clear=(p,r=1)=>!(camp&&near(p,camp,6))&&!near(p,s.stock,4)&&
+  !plots.some(b=>p.x>=b.x-r&&p.x<b.x+b.w+r&&p.z>=b.z-r&&p.z<b.z+b.d+r);
+ // Seedlings remain permeable habitat. After two years a young tree
+ // counts toward connectivity, without turning a footpath into an obstacle.
+ n.seeds=n.seeds.filter(k=>stumps.some(p=>p.id===k.site&&clear(p)));
+ const recruits=n.seeds.filter(k=>day-k.day>=730).map(k=>stumps.find(p=>p.id===k.site));
+ const patch=canopyNetwork(trees.concat(recruits,groves)).filter(t=>!t.planted);
+ const canopy=patch.filter(t=>!t.felled);
+ n.cover=trees.length+recruits.length;
+ n.corridor=patch.length;
+ const link=clamp(patch.length/40),waterBuffer=clamp(shoreTrees/36);
+ n.quality=clamp(n.quality+(1-n.quality)*.048-load*(s.rain?.004:.00032)*(1-.67*waterBuffer));
+ const pollinators=Object.keys(n.records).filter(id=>fauna[id].role==='Pollinator'&&slot-n.records[id].last<48).length;
+ n.pollen=clamp(flowers.length/12+link*.25+trees.length/1600)*(.4+.2*pollinators);
+ const woodland=clamp(patch.length/30)*clamp(trees.length/125);
+ const open=clamp(1-trees.length/900-plots.length/360);
+ const populations={plain:open,wood:woodland,crown:woodland,nest:clamp(trees.length/30),flower:n.pollen,
+  river:n.quality,bank:n.quality*(.6+.4*waterBuffer),sea:1,air:.45+.55*woodland,crop:.7};
+ const species=speciesFor(world.biome,world.coast);
+ if(nextDay){
+  const prev=n.history.at(-1)?.index||{},index={};
+  for(const f of species){
+   const k=populations[f.habitat]*(inSeason(f.id,month)?100:0);
+   index[f.id]=Math.round((prev[f.id]??k)*.75+k*.25);
+  }
+  n.history.push({day,index});
+  if(n.history.length>15)n.history.shift();
+ }
+ function locate(f){
+  const h=f.habitat;
+  if(h==='nest'||h==='crown'){
+   const tree=pick(h==='nest'?trees:canopy);
+   return tree&&{x:tree.x,z:tree.z,tree:tree.id};
+  }
+  if(h==='flower'&&flowers.length){
+   const p=pick(flowers);return {x:p.x,z:p.z,tree:!p.planted&&defs[p.key].kind==='wild-tree'?p.id:0};
+  }
+  for(let attempt=0;attempt<24;attempt++){
+   const z=-111+random()*222,side=random()<.5?-1:1;
+   let x=-110+random()*220,wz=z;
+   if(h==='sea'){
+    wz=shoreZ(x,seed)-2;
+    if(Math.abs(x-riverCenter(wz,seed))<riverWidth(wz,seed)+8)continue;
+   }else if(h==='river'||h==='bank'){
+    const width=riverWidth(z,seed);
+    if(f.id==='boto'&&width<4)continue;
+    x=riverCenter(z,seed)+side*(h==='river'?width*.22:width+3);
+   }else if(h==='wood'){
+    const tree=pick(patch);if(!tree)return null;
+    x=metres(tree.x)+3;wz=metres(tree.z)+2;
+   }else if(h==='crop'&&fields.length){
+    const field=pick(fields);x=metres(field.x)-3;wz=metres(field.z);
+   }
+   const p={x:32+x/2,z:32+wz/2};
+   if(Math.max(Math.abs(x),Math.abs(wz))>122||!clear(p,h==='plain'?3:.5))continue;
+   if(coast&&h!=='sea'&&wz>shoreZ(x,seed)-8)continue;
+   if(h!=='river'&&bankGap(p,seed)<(h==='plain'?5:2))continue;
+   if(h==='plain'&&(accessRoadAt(p.x,p.z,3)||trees.some(t=>near(p,t,2.6))))continue;
+   return p;
+  }
+ }
+ n.visits=[];
+ const candidates=[];
+ for(const f of species){
+  if(!inSeason(f.id,month)||!activePeriod(f.period,hour,s.rain,slot-n.lastRain<=4))continue;
+  const suitability=populations[f.habitat];
+  if(!suitability||f.rare&&(suitability<.35||random()>.12))continue;
+  if(f.id==='firefly'&&slot-n.lastRain>24&&random()>.28)continue;
+  if(['river','bank'].includes(f.habitat)&&random()>suitability)continue;
+  const score=random()*suitability*(.5+n.history.at(-1).index[f.id]/200)*(n.records[f.id]?1:1.55);
+  candidates.push({f,score});
+ }
+ candidates.sort((a,b)=>b.score-a.score);
+ for(const {f} of candidates){
+  const pos=locate(f);if(!pos)continue;
+  const record=n.records[f.id]??={first:slot,count:0};
+  record.count++;record.last=slot;record.x=pos.x;record.z=pos.z;
+  n.visits.push({id:f.id,...pos});
+  if(n.visits.length===4)break;
+ }
+ if(n.visits.some(v=>fauna[v.id].role==='Seed disperser')&&stumps.length&&n.seeds.length<40){
+  const stump=pick(stumps);
+  if(clear(stump)&&trees.some(t=>near(stump,t,12))&&!n.seeds.some(k=>k.site===stump.id)&&random()<.12)
+   n.seeds.push({site:stump.id,day});
+ }
+ // One small browsing event per day at most, only at an exposed, ripe bed.
+ if(s.mode!=='sandbox'&&day!==n.lastRaid&&random()<.04){
+  const visitor=n.visits.find(v=>['coati','deer','rhea','cavy','ant','capybara'].includes(v.id)&&fields.some(p=>near(v,p,9)));
+  const field=visitor&&fields.find(p=>near(p,visitor,9)&&!homes.some(b=>near(b,p,7)));
+  const bed=field?.cultivation.beds.find(b=>b.stage==='harvestable'&&!b.browsed&&['greens','corn','pumpkin','beans','cowpea'].includes(b.crop));
+  if(bed){bed.browsed=true;n.lastRaid=day;n.raids++;n.raider=visitor.id;}
+ }
+}
+export function validNature(s){
+ const n=s.nature;if(n===undefined)return true;
+ const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&p.x>=-32&&p.x<=96&&p.z>=-32&&p.z<=96;
+ const known=id=>typeof id==='string'&&Object.hasOwn(fauna,id);
+ return n&&Number.isSafeInteger(n.slot)&&n.slot>=0&&n.slot<=Math.floor(s.time/HOUR)&&
+  ['quality','pollen'].every(k=>Number.isFinite(n[k])&&n[k]>=0&&n[k]<=1)&&
+  ['cover','corridor','raids','lastRain'].every(k=>Number.isSafeInteger(n[k]))&&Number.isFinite(n.lost)&&n.lost>=0&&
+  (n.raider===undefined||known(n.raider))&&Array.isArray(n.visits)&&n.visits.length<=4&&
+  n.visits.every(v=>point(v)&&known(v.id)&&(v.tree===undefined||Number.isSafeInteger(v.tree)))&&
+  n.records&&typeof n.records==='object'&&!Array.isArray(n.records)&&Object.entries(n.records).every(([id,r])=>known(id)&&point(r)&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isInteger(r.first)&&Number.isInteger(r.last)&&r.first>=0&&r.first<=r.last&&r.last<=n.slot)&&
+  n.visits.every(v=>n.records[v.id]?.last===n.slot)&&Array.isArray(n.history)&&n.history.length>0&&n.history.length<=15&&n.history.every(h=>Number.isInteger(h.day)&&h.index&&Object.entries(h.index).every(([id,value])=>known(id)&&Number.isInteger(value)&&value>=0&&value<=100))&&
+  Array.isArray(n.seeds)&&n.seeds.length<=40&&n.seeds.every(k=>Number.isInteger(k.site)&&Number.isInteger(k.day)&&k.day>=0);
+}

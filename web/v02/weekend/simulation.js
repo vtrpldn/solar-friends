@@ -6,6 +6,7 @@ import { brl } from "./money.js";
 import {ensureAnimalCare,animalAvailable,collectAnimal,validAnimalCare,animalWaitText} from './animal-care.js';
 import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {riverPowerPreview} from './river-power.js';
+import {survey,validNature} from './ecology.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
@@ -3070,6 +3071,7 @@ const TICK_STEPS = [
   ['clock', clockStep],
   ['upkeep', upkeepTickStep, SLOW],
   ['infrastructure', infrastructureTickStep, SLOW],
+  ['wildlife', s=>survey(s,PROJECTS,footprint,campLocation(s)), SLOW],
   ['crops', cropStep, SLOW],
   ['food storage', foodStoreStep, SLOW],
   ['delivery', deliveryTickStep],
@@ -4214,6 +4216,7 @@ function restoreState(text, fail) {
       ['Seed loans', () => validSeedLoans(s)],
       ['FoodPolicy', () => validFoodPolicy(s)],
       ['AnimalCare', () => validAnimalCare(s,PROJECTS)],
+      ['Naturalist journal', () => validNature(s)],
       ['Hydrology', () => validHydrology(s)],
       ['Weather', () => validWeather(s)],
       ['Cultivation', () => validCultivation(s)],

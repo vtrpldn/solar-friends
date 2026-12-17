@@ -71,7 +71,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
    return;
   }
   const primary={expired:['clear','Clear expired crop'],failed:['clear','Clear failed crop'],unprepared:['prepare','Prepare soil'],prepared:['plant','Plant bed'],harvestable:['harvest','Harvest crop'],harvested:['prepare','Prepare next planting']}[stage];
-  const conditionText=expired||!standing?[]:[cropCondition(b),b.moisture<.4?'Dry soil is slowing growth.':'',b.fertility<.5?'Low fertility is limiting growth.':'',b.density>1?'Dense spacing increases competition.':'',condition<.8?'Earlier stress has reduced this crop’s yield.':''].filter(Boolean);
+  const conditionText=expired||!standing?[]:[cropCondition(b),b.browsed?'Wild visitors ate 8% of the available harvest.':b.pollination?'Pollinator visits added '+(b.pollination*100).toFixed(1)+'% to pumpkin yield.':'',b.moisture<.4?'Dry soil is slowing growth.':'',b.fertility<.5?'Low fertility is limiting growth.':'',b.density>1?'Dense spacing increases competition.':'',condition<.8?'Earlier stress has reduced this crop’s yield.':''].filter(Boolean);
   const metric=(label,value)=>`<div class="farm-metric"><span>${label}</span><strong>${Math.round(value*100)}%</strong><meter min="0" max="1" value="${value}" aria-label="${label}"></meter></div>`;
   const details=(id,title,body)=>`<details class="farm-details" data-section="${id}" ${openSections.has(id)?'open':''}><summary>${title}</summary>${body}</details>`;
   const row=(label,value,unit='kg')=>`<div><dt>${label}</dt><dd>${value.toFixed(1)} <span>${unit}</span></dd></div>`;
