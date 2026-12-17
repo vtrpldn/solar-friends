@@ -1,3 +1,4 @@
+import {applyLocalFinishes} from "../library/local-finishes.js";
 import {voyageLabel} from './canoe.js';
 import {equipGenerator,equipPier} from './marine-models.js';
 import {fishStock,fishSummary,isTidalGenerator,fishingAction,netWindow,pierRow,tidalPower} from './marine.js';
@@ -481,9 +482,10 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production} = {}) {
+function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes} = {}) {
   const model=tidalStage!==null ? createTidalStation(tidalStage) :
     createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed), production);
+  if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
   paintVillageModel(model);
@@ -897,7 +899,7 @@ function syncBuildings() {
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
-        0, {desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
+        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
           tidalStage:isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null},
       );
       if (p.key === "road" && !finishedRoad) {
@@ -2483,7 +2485,7 @@ function renderUI() {
     openPanel,
     s.stage,
     s.opening,
-    s.autoBuy, s.unpack?.delivered.length,
+    s.autoBuy, s.industry, s.unpack?.delivered.length,
     s.instantBuild,
     s.arrivalElapsed < ARRIVAL_DURATION,
     s.camp,

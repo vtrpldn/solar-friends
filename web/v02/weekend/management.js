@@ -501,7 +501,7 @@ export function createManagement({
       const site = active.closest('.production-site')?.dataset.productionId;
       const search = searchText(), committed = committedMaterials(s);
       $("resource-grid").replaceChildren();
-      $("local-production").hidden=view!=="resources"||!!search||s.mode==="sandbox";
+      $("local-production").hidden=view!=="resources"||!!search;
       if(!$("local-production").hidden)localPanel(s,$("local-production"),refresh);
       if (view === 'resources' && !search) {
         if (s.mode !== 'sandbox') $('resource-grid').append(purchaseDefaults(s, refresh));
