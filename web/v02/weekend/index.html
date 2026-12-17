@@ -238,6 +238,7 @@
         <button></button>
       </div>
       <div id="road-edit" hidden>
+        <div id="path-surface">
         <label>Resurface <select id="road-scope">
           <option value="tile">This tile</option>
           <option value="row">Matching east–west run</option>
@@ -245,6 +246,10 @@
         </select></label>
         <div class="road-finishes" id="road-edit-options" role="group" aria-label="Change road surface"></div>
         <p class="hint">Free cosmetic change. Runs stop at gaps or a different surface.</p>
+        </div>
+        <button id="path-priority">Prioritize route</button>
+        <button id="path-cancel">Cancel unstarted sections</button>
+        <button id="path-lift">Lift this section</button>
       </div>
       <div id="construction-summary" hidden>
         <strong id="construction-detail"></strong>

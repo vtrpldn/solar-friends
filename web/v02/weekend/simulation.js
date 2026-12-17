@@ -3389,7 +3389,7 @@ function roomOnCrew(s, r, p) {
     // Reserve a load on the outward walk too. A loaded cart can have several.
     claimed+=carriedLoads(other)||1;
   }
-  if(hands>=(p.key==="road"?1:crewLimit(PROJECTS[p.key])))return false;
+  if(hands>=crewLimit(PROJECTS[p.key]))return false;
   const missing=requiredLoads(p)-p.delivered;
   return missing<=0 || claimed<missing;
 }

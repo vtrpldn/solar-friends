@@ -40,7 +40,7 @@ export const BINDINGS = [
   {id: 'lenses', group: 'Camera', label: 'L', text: 'Map lenses', key: ['l'], hint: '#lens-toggle'},
 
   {id: 'activate', group: 'Map', label: 'Enter', text: 'Select, place or shape at the center reticle', code: ['Enter', 'NumpadEnter']},
-  {id: 'activate-repeat', group: 'Map', label: 'Shift + Enter', text: 'Place and keep building / extend a straight road', code: ['Enter', 'NumpadEnter'], shift: true},
+  {id: 'activate-repeat', group: 'Map', label: 'Shift + Enter', text: 'Repeat placement or extend a path', code: ['Enter', 'NumpadEnter'], shift: true},
   {id: 'rotate', group: 'Map', label: 'R', text: 'Rotate the building being placed', key: ['r'], hint: '#rotate-placement'},
   {id: 'rotate-back', group: 'Map', label: 'Shift + R', text: 'Rotate it the other way', key: ['r'], shift: true},
   {id: 'find', group: 'Map', label: 'F', text: 'Find the selected building, or the camp', key: ['f'], hint: '#focus-selection'},
@@ -87,7 +87,8 @@ export const BINDINGS = [
   {id: 'mouse-pan', group: 'Mouse', label: 'Drag', text: 'Move across the land', note: true},
   {id: 'mouse-orbit', group: 'Mouse', label: 'Right-drag', text: 'Turn and tilt the view', note: true},
   {id: 'mouse-zoom', group: 'Mouse', label: 'Scroll', text: 'Zoom', note: true},
-  {id: 'mouse-repeat', group: 'Mouse', label: 'Shift-click', text: 'Place and keep building / extend a straight road', note: true},
+  {id: 'mouse-path', group: 'Mouse', label: 'Drag with Village road', text: 'Paint a path or trace back to shorten it', note: true},
+  {id: 'mouse-repeat', group: 'Mouse', label: 'Shift-click', text: 'Repeat placement or extend a path', note: true},
 ];
 
 const byId = Object.fromEntries(BINDINGS.map(binding => [binding.id, binding]));

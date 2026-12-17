@@ -1,3 +1,4 @@
+import {pathRoutes,pathId} from './path-work.js';
 import {applyLocalFinishes} from "../library/local-finishes.js";
 import {voyageLabel} from './canoe.js';
 import {equipGenerator,equipPier} from './marine-models.js';
@@ -188,7 +189,7 @@ import {
   campLocation,
   campPlacementError,
   plan,
-  planRoadLine,
+  planRoadLine, planRoadStroke, cancelPath, removeProject,
   moveProject,
   prioritize,
   cancelProject, cancelProjectError,
@@ -946,7 +947,7 @@ function syncBuildings() {
         wheel: id === "hydro" && root.getObjectByName("waterwheel"),
         groundKey,
       };
-      if (fraction >= 1 && !def.natural)
+      if (fraction >= 1 && !def.natural && p.key!=="road")
         entry.houseLighting = prepareHouseLighting(root);
       buildings.set(p.id, entry);
     }
@@ -1243,7 +1244,7 @@ const showRoadEdit = roadPicker($("road-edit-options"), id => {
   message(`${ROAD_FINISHES[id]} · ${count} road ${count === 1 ? "tile" : "tiles"} updated`);
   persist();
 });
-let roadWasPaused = null, roadHistory = [], roadsExpanded = false;
+let roadWasPaused = null, roadHistory = [], painting = null;
 let placementRotation = 0,
   wireframe = null;
 const entranceMarker = new THREE.Mesh(new THREE.RingGeometry(.5,.9,32), new THREE.MeshBasicMaterial({color: '#d83b23', side: THREE.DoubleSide, depthTest:false}));
@@ -1254,7 +1255,7 @@ scene.add(entranceMarker);
 const rotateButton = $("rotate-placement");
 function rotatePlacement(direction = 1) {
   if (farmingUI.placingField()) return farmingUI.rotate();
-  if (!placing || placing==='fishing-pier') return;
+  if (!placing || placing==='road' || placing==='fishing-pier') return;
   placementRotation = (placementRotation + direction + 4) % 4;
   rotateButton.textContent = `Rotate · ${placementRotation * 90}°`;
   updatePlacementPreview();
@@ -1263,6 +1264,7 @@ rotateButton.onclick = () => rotatePlacement();
 function cancel() {
   $("placement-quote").hidden=true;
   placementInfo=null;
+  painting = null;
   const wasRoad = placing === 'road';
   placing = null;
   moving = null;
@@ -1279,7 +1281,7 @@ function cancel() {
   grid.visible = false;
   if(intakeGuide)intakeGuide.visible=false;
   if(tidalGuide)tidalGuide.visible=false;
-  message(wasRoad ? 'Road planning finished. Planned tiles kept.' : '');
+  message(wasRoad ? 'Path planning finished. Routes kept.' : '');
   renderUI();
 }
 function placementModel(key,id,tidal=false) {
@@ -1290,6 +1292,7 @@ function placementModel(key,id,tidal=false) {
       o.material?.dispose();
     });
   }
+  if(key==="road"){wireframe=null;return;}
   wireframe = new THREE.Group();
   wireframe.userData.tidal=tidal;
   const model = compactModel(tidal?createTidalStation():createAsset(PROJECTS[key].asset));
@@ -1353,7 +1356,7 @@ function startPlacement(key, id = null) {
       : key === "bridge"
       ? `Span the river with both ends on dry land. ${keyLabel('rotate')} rotates. ${keyLabel('back')} cancels.`
       : key === "road"
-        ? `Road planning paused · Shift-click or ${keyLabel('activate-repeat')} extends · Undo removes the last stroke · ${keyLabel('back')} keeps the plan.`
+        ? `Drag to paint a path · Shift-click or ${keyLabel('activate-repeat')} extends · Undo removes the last stroke · ${keyLabel('back')} keeps the plan.`
         : `Choose a building site. ${keyLabel('rotate')} rotates. Shift-click or ${keyLabel('activate-repeat')} repeats. Ground levels automatically. ${keyLabel('back')} cancels.`,
   );
   renderUI();
@@ -1423,10 +1426,13 @@ function aimAtReticle() {
 }
 let down = null,
   cell = null;
-const roadPreview = new THREE.Line(
-  new THREE.BufferGeometry(),
-  new THREE.LineBasicMaterial({ color: "#e8d796", depthTest: false }),
+const roadPreview = new THREE.InstancedMesh(
+  new THREE.PlaneGeometry(1.94,1.94).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({color:"#ffe8a4",transparent:true,opacity:.49,depthWrite:false,depthTest:false}),
+  128,
 );
+roadPreview.frustumCulled=false;
+roadPreview.renderOrder=10;
 roadPreview.visible = false;
 scene.add(roadPreview);
 function hit(e) {
@@ -1455,6 +1461,59 @@ campUI = installCampUI({state:()=>s,scene,campGroup,actors,world,hit,camera,mess
   finish: finishStatic,
   placing:()=>!!placing||!!openPanel||farmingUI.placingField(),
   refresh:()=>{refreshUI();},
+});
+// Claim primary drags before OrbitControls. A reversal retraces the
+// unfinished stroke, and sparse pointer samples still leave no gaps.
+function tracePath(e) {
+  const point=hit(e);
+  if(!point)return;
+  const end=placementCell(point);
+  const cells=painting.cells;
+  const segment=roadLine(cells.at(-1),end);
+  if(!segment){painting.tooLong=true;return;}
+  for(const c of segment.slice(1)){
+    const index=cells.findIndex(a=>a.x===c.x && a.z===c.z);
+    if(index>=0)cells.length=index+1;
+    else if(cells.length<128)cells.push(c);
+    else {painting.tooLong=true;return;}
+  }
+  painting.tooLong=false;
+}
+$("world").addEventListener("pointerdown", e=>{
+  if(placing!=="road" || e.button!==0 || painting)return;
+  e.stopImmediatePropagation();
+  down=null;
+  const point=hit(e);
+  if(!point)return;
+  const anchor=e.shiftKey && lastRoad;
+  painting={pointer:e.pointerId,cells:[anchor || placementCell(point)],extend:!!anchor};
+  e.currentTarget.setPointerCapture(e.pointerId);
+  tracePath(e);
+  cell=null;
+  previewMapAction(e);
+},true);
+$("world").addEventListener("pointermove",e=>{
+  if(painting?.pointer===e.pointerId)tracePath(e);
+},true);
+$("world").addEventListener("pointerup",e=>{
+  if(painting?.pointer!==e.pointerId)return;
+  e.stopImmediatePropagation();
+  tracePath(e);
+  if(painting.tooLong)message("Path too long. Paint up to 128 cells per stroke.");
+  else activateMap(e);
+  painting=null;
+  roadPreview.visible=false;
+  $("placement-quote").hidden=true;
+  placementInfo=null;
+  cell=null;
+},true);
+for(const event of ["pointercancel","lostpointercapture"])$("world").addEventListener(event,e=>{
+  if(painting?.pointer!==e.pointerId)return;
+  painting=null;
+  roadPreview.visible=false;
+  $("placement-quote").hidden=true;
+  placementInfo=null;
+  cell=null;
 });
 $("world").addEventListener("pointerdown", (e) => {
   down = { x: e.clientX, y: e.clientY };
@@ -1493,7 +1552,7 @@ function previewMapAction(e) {
     return;
   }
   const nextCell=placementCell(p);
-  if(cell?.x===nextCell.x&&cell?.z===nextCell.z&&shiftPlacement===e.shiftKey&&(ghost.visible||wireframe?.visible))return;
+  if(cell?.x===nextCell.x&&cell?.z===nextCell.z&&shiftPlacement===e.shiftKey&&(ghost.visible||wireframe?.visible||roadPreview.visible))return;
   shiftPlacement = e.shiftKey;
   cell = nextCell;
   if(!placementPreviewPending){placementPreviewPending=true;requestAnimationFrame(()=>{placementPreviewPending=false;updatePlacementPreview();});}
@@ -1547,7 +1606,7 @@ function updatePlacementPreview() {
     if (pad) ghost.position.y = pad.height;
   }
   ghost.position.y += coastAt(cell.x,cell.z,BEACH,s.landSeed) ? .12 : .04;
-  ghost.visible = true;
+  ghost.visible = placing!=="road";
   const placementDetails = {};
   previewAccess(placing,cell.x,cell.z,placementRotation);
   const error = pitching
@@ -1567,20 +1626,28 @@ function updatePlacementPreview() {
     else if(!error && placing==='hydro')hint=riverPowerPreview(s,cell,moving);
     if(!error && placing==='water-pump' && seaIntake(cell.x,cell.z,s.landSeed))
       hint='Sea intake · Fit the seawater filter after construction. '+hint;
-    if (placing === "road" && shiftPlacement && lastRoad) {
-      const line = roadLine(lastRoad, cell);
-      if (!line) siteIssue = hint = "Choose a shorter road route (up to 128 cells).";
+    if (placing === "road") {
+      entranceMarker.visible=false;
+      const line = painting ? (painting.tooLong ? null : painting.cells)
+        : shiftPlacement && lastRoad ? roadLine(lastRoad, cell) : [cell];
+      if (!line) siteIssue = hint = "Choose a shorter path (up to 128 cells).";
       else {
-        roadPreview.geometry.dispose();
-        roadPreview.geometry = new THREE.BufferGeometry().setFromPoints(
-          line.map((c) => world(c.x, c.z).add(new THREE.Vector3(0, 0.08, 0))),
-        );
-        roadPreview.visible = true;
-        const count = line.filter((c) => !s.projects.some((p) => p.key === "road" && p.x === c.x && p.z === c.z)).length;
-        quoteCount=count;
-        quoteName = count+' road section'+(count===1?'':'s');
-        if (!count) siteIssue="These road tiles are already planned.";
-        hint = siteIssue || quoteName+" · Shift-click to plan";
+        const existing=new Set(s.projects.filter(p=>p.key==="road").map(p=>p.x+","+p.z));
+        const fresh=line.filter(c=>!existing.has(c.x+","+c.z));
+        siteIssue=fresh.length ? "" : "This path is already here.";
+        for(const c of fresh){
+          siteIssue=placementError(s,"road",c.x,c.z);
+          if(siteIssue)break;
+        }
+        roadPreview.count=line.length;
+        const matrix=new THREE.Matrix4();
+        line.forEach((c,i)=>roadPreview.setMatrixAt(i,matrix.makeTranslation(world(c.x,c.z))));
+        roadPreview.instanceMatrix.needsUpdate=true;
+        roadPreview.material.color.set(siteIssue?"#ff7557":"#ffe8a4");
+        roadPreview.visible=true;
+        quoteCount=fresh.length;
+        quoteName=quoteCount*2+" m of path";
+        hint=siteIssue || quoteName+(painting?" · Release to plan · Trace back to shorten":" · Drag to paint · Shift-click to extend");
       }
     }
     if (!moving && !PROJECTS[placing].fixedSite) {
@@ -1653,6 +1720,7 @@ function activateMap(e) {
     const roadBefore = placing === 'road' && !moving ? {before: structuredClone(s), lastRoad} : null;
     const error = moving
       ? moveProject(s, moving, x, z, placementRotation)
+      : painting ? planRoadStroke(s,painting.cells,painting.extend)
       : placing === "road" && e.shiftKey && lastRoad
         ? planRoadLine(s, lastRoad, { x, z })
         : plan(s, placing, x, z, placementRotation);
@@ -2774,25 +2842,15 @@ function renderProjectLists() {
   $("tasks").replaceChildren();
   $("completed-tasks").replaceChildren();
   const builtCount = s.projects.filter(
-    (p) => !p.natural && p.work >= PROJECTS[p.key].work,
+    (p) => !p.natural && p.key!=="road" && p.work >= PROJECTS[p.key].work,
   ).length;
   $("completed-panel").hidden = builtCount === 0;
   $("completed-title").textContent = `Around the village · ${builtCount} built`;
-  const roads = s.projects.filter(p => p.key === "road");
-  let roadGroup;
-  if (roads.length) {
-    roadGroup = document.createElement("details");
-    roadGroup.className = "road-project-group";
-    roadGroup.open = roadsExpanded;
-    roadGroup.ontoggle = () => { if (roadGroup.isConnected) roadsExpanded = roadGroup.open; };
-    const ready = roads.filter(p => p.work >= PROJECTS.road.work).length;
-    const summary = document.createElement("summary");
-    summary.textContent = `Roads · ${roads.length} tiles · ${ready} ready`;
-    roadGroup.append(summary);
-    $(ready === roads.length ? "completed-tasks" : "tasks").append(roadGroup);
-  }
+  const paths = pathRoutes(s.projects,PROJECTS.road.work);
   for (const p of s.projects) {
     if(p.natural)continue;
+    const path=p.key==="road" && paths.get(pathId(p));
+    if(p.key==="road" && path?.head!==p)continue;
     const d = PROJECTS[p.key],
       div = document.createElement("div");
     div.className = "task";
@@ -2802,6 +2860,10 @@ function renderProjectLists() {
     const construction = constructionProgress(s, p, d, requiredLoads(p));
     b.innerHTML = `<img alt=""/><span>${projectLabel(p, PROJECTS,s)}</span><em>${done ? "✓" : construction.phase}</em>`;
     illustrate(b.querySelector("img"), d.asset);
+    if(path){
+      b.querySelector("span").textContent="Village path";
+      b.querySelector("em").textContent=path.laid*2+" / "+path.count*2+" m";
+    }
     b.dataset.project=p.id;
     b.onclick = () => {
       inspectionOrigin={view:"projects-panel", site:p.id,scroll:$("projects-panel").scrollTop};
@@ -2811,14 +2873,23 @@ function renderProjectLists() {
       $("selection").focus({preventScroll:true});
     };
     div.append(b);
-    if (!done) {
+    if(path){
+      const progress=document.createElement("progress");
+      progress.max=path.count;
+      progress.value=path.laid+p.work/d.work;
+      progress.setAttribute("aria-label","Path laid");
+      const status=document.createElement("small");
+      status.className="task-work-status";
+      status.textContent=construction.phase+" · "+construction.workers;
+      div.append(progress,status);
+    }else if (!done) {
       div.append(constructionMeters(p, d, requiredLoads(p)));
       const workStatus = document.createElement("small");
       workStatus.className = "task-work-status";
       workStatus.textContent = `${construction.detail} · ${construction.workers}`;
       div.append(workStatus);
     }
-    (p.key === "road" ? roadGroup : $(done ? "completed-tasks" : "tasks")).append(div);
+    $(done ? "completed-tasks" : "tasks").append(div);
   }
 }
 
@@ -3134,6 +3205,12 @@ function renderBuildCatalog() {
       s.mode !== "sandbox" &&
       !PROJECTS[key].repeatable &&
       s.projects.some((p) => p.key === key);
+    if(key==='road'){
+      b.querySelector('.build-cost').textContent='Drag to paint · 2 m per cell';
+      b.title='Drag a path. Residents lay it in order using '+recipeText(key,s)+' per cell.';
+      b.setAttribute('aria-label',PROJECTS.road.name+'. '+b.title);
+      continue;
+    }
     if (key==='field') {
       b.querySelector('.build-cost').textContent='Draw size · Choose crops';
       b.title='Mark two corners and choose the crops. Residents prepare the ground and tend the field.';
@@ -3169,12 +3246,42 @@ function renderScreens() {
 }
 
 // The selected building panel.
+function renderPath(p){
+  const path=pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p));
+  $("selected-name").textContent="Village path";
+  $("selected-state").textContent=p.removal ? "Lifting surface · "+p.removal.status
+    : path.head ? path.laid*2+" / "+path.count*2+" m laid · "+constructionProgress(s,path.head,PROJECTS.road,requiredLoads(path.head)).phase
+    : path.count*2+" m · Open for walking";
+  if ($("road-edit").dataset.tile !== String(p.id)) $("road-scope").value = "tile";
+  $("road-edit").dataset.tile = p.id;
+  showRoadEdit(roadFinish(p));
+  $("path-surface").hidden=!!p.removal;
+  $("path-priority").hidden=!!p.removal || !path?.head || !!path.head.prioritized;
+  $("path-cancel").hidden=!!p.removal || !path?.head || path.count-path.laid===1 && path.head.work>0;
+  $("path-lift").hidden=p.removal ? p.removal.work>0 : p.work<PROJECTS.road.work;
+  $("path-lift").textContent=p.removal?"Keep this section":"Lift this section";
+  $("path-priority").onclick=()=>{prioritize(s,p.id);message(s.log[0]);persist();refreshUI();};
+  $("path-cancel").onclick=()=>{
+    const error=cancelPath(s,p);
+    if(error)return message(error);
+    selected=null;
+    message(s.log[0]);syncBuildings();persist();refreshUI();
+  };
+  $("path-lift").onclick=()=>{
+    const error=p.removal?undoRemoval(s,p.id):removeProject(s,p.id,"salvage");
+    message(error || (p.removal?"Residents will lift this section.":"Section kept."));
+    persist();refreshUI();
+  };
+}
 function renderSelection() {
   const p = s.projects.find((p) => p.id === selected);
   $("selection").hidden = !p || s.stage === "evening";
   if (p) {
     $("back-to-list").hidden = inspectionOrigin?.site!==p.id;
     $("back-to-list").textContent = inspectionOrigin?.view==="directory" ? "← Buildings" : "← Projects";
+    $("selection").classList.toggle("path-mode",p.key==="road");
+    $("road-edit").hidden=p.key!=="road" || !!placing;
+    if(p.key==="road")return renderPath(p);
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
     const changed=text=>{message(text);persist();refreshUI();};
     renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
@@ -3182,12 +3289,6 @@ function renderSelection() {
     renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,(screen,options)=>management.open(screen,options));
     renderHusbandry($('husbandry'),s,p,PROJECTS[p.key].kind,changed);
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
-    $("road-edit").hidden = p.key !== "road" || !!p.removal || !!placing;
-    if (!$("road-edit").hidden) {
-      if ($("road-edit").dataset.tile !== String(p.id)) $("road-scope").value = "tile";
-      $("road-edit").dataset.tile = p.id;
-      showRoadEdit(roadFinish(p));
-    }
     $("move").hidden=!!PROJECTS[p.key].natural||!!PROJECTS[p.key].fixedSite;
     $("remove-building").hidden = !!PROJECTS[p.key].natural || !!p.removal || p.work===0;
     $("undo-removal").hidden = !p.removal || p.removal.mode==="move" || p.removal.work>0;

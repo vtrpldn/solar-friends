@@ -1687,8 +1687,9 @@ header > .time { grid-column: 3; justify-self: end; }
 #management .economy-controls label{font-size:12px;margin:0;}
 #management .economy-controls input{flex:0 0 90px;width:90px;margin:0;}
 
-.road-project-group { margin: 8px 0; padding: 10px; border: 1px solid var(--edge); border-radius: 12px; }
-.road-project-group > summary { cursor: pointer; font-weight: 600; }
+#selection.path-mode > :not(#selected-name,#selected-state,#back-to-list,#focus-selection,#close-selection,#road-edit) { display:none !important; }
+.task progress { width:100%; accent-color:#53764b; }
+
 #undo-road { background: var(--paper); }
 
 #controls-dialog { width: 760px; max-width: calc(100vw - 80px); max-height: calc(100vh - 80px); overflow-y: auto; }
