@@ -65,6 +65,13 @@ const batch=(n,days)=>[n,[{n,expires:days*DAY}]];
   assert.deepEqual(forecast(village({sandbox:true}).s),{});
 }
 {
+  const {s}=village({food:{eggs:batch(6,.4),milk:batch(3,.4)}});
+  assert.deepEqual(forecast(s),{eggs:2,milk:1},'leave a full serving of each at home');
+  const lean=village({zero:true,food:{eggs:batch(6,.4),milk:batch(3,.4)}}).s;
+  assert.deepEqual(forecast(lean),{},'keep livestock output when food is short');
+}
+
+{
   // No explicit cooking or selling orders. Residents can cook three full
   // batches and take the last three kilos to the market while still fresh.
   const {s}=village({seed:0,camp:'clearing',buildings:['kitchen'],emergencyFood:false,food:{beans:batch(15,2)}});

@@ -25,6 +25,13 @@ export function farmSurplus(s,projects,recipes) {
   const excess=foodSurplus(s), sell={}, crops=[];
   const expires=id=>s.foodStorage.lots[id][0].expires;
   let edible=foodPortions(s);
+  // Milk and eggs can only be eaten in complete portions. Give new
+  // production time to finish a portion, then offer the odd units while
+  // they can still share a journey with other produce.
+  for(const id of ['milk','eggs']){
+    const loose=s.materials[id]%FOOD_SERVINGS[id];
+    if(loose && expires(id)<=s.time+DAY/2)excess[id]=Math.max(loose,excess[id]||0);
+  }
   for(const [id,n] of Object.entries(excess)) {
     const serving=FOOD_SERVINGS[id];
     if(!serving){crops.push(id);continue;}
@@ -33,7 +40,7 @@ export function farmSurplus(s,projects,recipes) {
     const available=stock-Math.ceil((stock-n)/serving)*serving;
     if(available<=0)continue;
     if(available<s.people.length*serving){
-      if((id!=='milk'&&id!=='eggs')||expires(id)>s.time+DAY/2||edible-Math.ceil(available/serving)<s.people.length*3)continue;
+      if((id!=='milk'&&id!=='eggs')||expires(id)>s.time+DAY/2||edible-Math.floor(available/serving)<s.people.length*3)continue;
     }
     sell[id]=available;
     edible-=Math.floor(available/serving);
