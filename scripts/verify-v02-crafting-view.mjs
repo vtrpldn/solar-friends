@@ -31,7 +31,7 @@ s.infrastructure.nodes[sites[0].id].enabled=true;
 assert.equal(queueProduction(s,sites[0].id,'craft_garden-tools'),'');
 assert.equal(chosenWorkspace(s,recipe)?.id,sites[1].id,'prefer idle workspace over busy');
 assert.equal(craftEntries(s,'repair')[0].recipe.equipmentRepair,'garden-tools');
-assert.equal(craftEntries(s,'make').length,4);
+assert.equal(craftEntries(s,'make').length,15);
 assert.equal(craftEntries(s,'jobs').length,1);
 s.operations[0].phase='return';
 assert.equal(craftJobStatus(s,s.operations[0]).state,'Delivering');

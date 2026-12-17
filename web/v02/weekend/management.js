@@ -66,7 +66,7 @@ export const SCREENS = {
   food: {title: "Food", intro: "Check what’s ready to eat, set reserves and plan the next batch."},
   resources: {title: "Resources", intro: "Check stock, manage storage and arrange supplies from town."},
   items: {title: "Items & equipment", intro: "Buy shared tools here or make and repair them in Crafting."},
-  crafting: {title: "Crafting & repairs", intro: "Choose a recipe or a repair to see materials, skills and available workspaces."},
+  crafting: {title: "Crafting & repairs", intro: "Order batches, prepare missing parts or repair shared equipment. Jobs shows active work and waiting orders."},
   water: {title: "Water & sanitation", intro: "Drinking reserves count active sites with at least 0.5 L, excluding livestock tanks. Residents need a path to reach them."},
   power: {title: "Power", intro: "Local power and batteries supply buildings first. Batteries store 90% of the energy used to charge them."},
 };
@@ -406,7 +406,7 @@ export function createManagement({
       });
     }
     else if (view === 'crafting')
-      stats=[['Craft jobs',s.operations?.filter(o=>!o.done&&PROCESSES[o.recipe]?.craft).length||0],['Residents',s.people.length]];
+      stats=[['Craft jobs',(s.operations?.filter(o=>!o.done&&PROCESSES[o.recipe]?.craft).length||0)+(s.craftOrders?.length||0)],['Residents',s.people.length]];
     else if (view === 'items')
       stats = [
         ['Shared savings', s.mode==='sandbox'?'Unlimited':brl(s.money)],

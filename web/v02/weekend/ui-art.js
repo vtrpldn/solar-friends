@@ -1,3 +1,4 @@
+import {craftIcon} from './craft-art.js';
 import {CAST} from "../residents/roster.js";
 import * as THREE from "three";
 import { createAsset, compactModel, disposeModel } from "../library/catalog.js";
@@ -26,7 +27,7 @@ function render(id) {
     scene.add(sun);
     camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   }
-  const model = createAsset(id),
+  const model = id.startsWith('craft-icon-') ? craftIcon(id.slice(11)) : createAsset(id),
     hidden = [];
   model.traverse((node) => {
     if (!node.visible) hidden.push(node);

@@ -141,6 +141,12 @@ Open **Resources → Sources & methods** with **I** to explore six topics, compa
 
 Open **Resources → Local production** to order materials, prepare a regional house design or plan an irrigated garden. The [local production guide](../../../docs/local-production.md) walks through an adobe batch, supply options and workshop dependencies.
 
+### Crafting and repairs
+
+Press **C** to make equipment or choose **Parts & building** for individual components and building supplies. Choose a workspace and 1–20 batches. **Make missing parts** lets a timber workbench prepare planks from salvaged boards, handles from offcuts, strips from bamboo and rope from fibre. Raw supplies still come from stores. Prepare repair packs by hand if your last carpentry set breaks.
+
+**Jobs** lists active batches and waiting orders. Residents take the first feasible batch, reserve its inputs and deliver the output before the next batch at that bench. Waiting orders survive saves and can be moved to the front, transferred or cancelled without spending stock. A separate control returns an unassigned batch’s reservation. Once assigned, the batch can move to another free workspace until delivery.
+
 ### Managing buildings
 
 Press **Z** to open Buildings. Choose **Manage** to prioritize construction, switch power, pause stocking, queue a batch or change a target without leaving the list. **Find on map** opens the inspector. Overview shows the current state. Operations contains production and specialist controls. Storage shows shelf contents and stocking controls. Maintenance shows service needs, building notes, relocation and removal. Only relevant sections appear.
