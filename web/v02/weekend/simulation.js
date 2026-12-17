@@ -67,7 +67,7 @@ import { STORAGE_KINDS, crewLimit, carriedLoads, crewEfficiency, depotLoadCount 
 import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} from './world-settings.js';
 import {depositCapacity} from './land-layout.js';
 import {idleActivity,clearDowntime,downtimeInvalid} from './resident-downtime.js';
-import {workMultiplier,profileFor} from './resident-personality.js';
+import {workMultiplier,profileFor,isHopedFor} from './resident-personality.js';
 import {assignmentScore,discipline,level,practise,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
 import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed } from "./resident-needs.js";
@@ -3717,10 +3717,11 @@ function planningStep(s, ctx) {
 function residentNeedsStep(s, ctx) {
   const {dt} = ctx;
   ctx.sites=tendedProjects(s,PROJECTS);
+  const hopes=sitesWhere(s,PROJECTS,isHopedFor);
   for (const [i,r] of s.people.entries()) {
     if(atTownJob(r))continue;
     decayNeeds(s,r,i,dt);
-    noticeAspiration(s,r,PROJECTS,ctx.sites);
+    noticeAspiration(s,r,PROJECTS,hopes);
     // Being awake is tiring even when no construction is underway.
     if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*.035);
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;

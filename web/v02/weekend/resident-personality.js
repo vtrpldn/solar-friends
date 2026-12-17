@@ -137,5 +137,8 @@ for(const [id,n] of Object.entries(newcomers)){
   };
 }
 export const profileFor=r=>PROFILES[r.id]||PROFILES.iara;
+// For sitesWhere: the buildings somebody in the cast dreams of.
+const hopedFor=new Set(Object.values(PROFILES).map(p=>p.aspiration.key));
+export const isHopedFor=(def,p)=>hopedFor.has(p.key);
 export function workMultiplier(r,key){return hydrationWorkFactor(r)*(profileFor(r).strengths.includes(key)?1.25:1)*(1+Math.min(.15,Math.max(0,r.work||0)/10000));}
 export function friendshipLabel(score){return score>=64?'Close friends':score>=24?'Growing closer':'Getting to know each other';}
