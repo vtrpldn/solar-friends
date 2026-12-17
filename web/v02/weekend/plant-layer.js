@@ -196,5 +196,19 @@ export function createPlantLayer(items, wind) {
       mesh.instanceMatrix.needsUpdate=true;
     }
   }
-  return {root,update,frame};
+  // Look up flowering patches only when a visitor arrives. The existing
+  // occupancy mask already excludes paths, buildings and trampled plants.
+  const nectar={heliconia:1.18,spires:.84,daisies:.48,everlasting:.75,anthurium:1.13,canela:1.15,aguape:.55,arrowhead:1.26};
+  const flowers=items.filter(p=>nectar[p.kind]);
+  function nearbyFlower(x,z){
+    let best=null,distance=16**2;
+    for(const p of flowers){
+      if(!p.visible)continue;
+      const d=((p.x-32)*2-x)**2+((p.z-32)*2-z)**2;
+      if(d<distance){distance=d;best=p;}
+    }
+    if(!best)return null;
+    return {x:(best.x-32)*2,z:(best.z-32)*2,h:nectar[best.kind]*best.scale,plant:best};
+  }
+  return {root,update,frame,nearbyFlower};
 }

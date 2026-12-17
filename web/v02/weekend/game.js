@@ -68,6 +68,7 @@ import { buildingOperatingStatus } from './simulation.js';
 import { disabledReason, installDisabledInfo } from './disabled-info.js';
 import { protectedEquipment } from './equipment.js';
 import {loadVillage} from './load-village.js';
+import {fieldNote} from './tree-field-notes.js';
 import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
 import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
@@ -131,7 +132,7 @@ import {
   arrivalLaneAt,
 } from "./arrival.js";
 import { createRiver } from "./river.js";
-import { riverBankAt, riverAccess, riverCenter } from "./river-layout.js";
+import { riverBankAt, riverAccess, riverCenter, riverWidth } from "./river-layout.js";
 import { installCampUI } from "./camp-ui.js";
 import { installDock, constructionMeters, searchBuildings } from './desktop-ui.js';
 import { campFacing, CAMP_LOADS } from "./camp.js";
@@ -2342,7 +2343,11 @@ function renderUtilityUI() {
           " · ",
         )} ${op ? op.status || "Resident job queued" : p.productionStatus || (p.readyAt > s.time ? `Growing: about ${Math.ceil((p.readyAt - s.time) * .45)} game minutes left` : "")}`
     : "";
-  if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent.trim();$("building-service").textContent=`${status.state}: ${status.reason}${rest?` · ${rest}`:''}`;}
+  if(p && PROJECTS[p.key].kind==='wild-tree' && !op && !p.felled){
+    const z=(p.z-32)*2;
+    const metres=Math.abs((p.x-32)*2-riverCenter(z,s.landSeed))-riverWidth(z,s.landSeed);
+    $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling this tree permanently removes its canopy.';
+  }else if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent.trim();$("building-service").textContent=`${status.state}: ${status.reason}${rest?` · ${rest}`:''}`;}
   const recipe=PROCESSES[$("production").value];
   if(p?.key==='fishing-pier')$('building-service').textContent=fishSummary(s)+(batchBlocker&&!activity?' · '+batchBlocker:'');
   if(p?.key==='wild-shellfish')$('building-service').textContent=p.readyAt>s.time ?
@@ -3080,6 +3085,10 @@ function renderSelection() {
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
     if(isTidalGenerator(s,p))$('selected-benefit').textContent='Tidal current · '+tidalPower(s.time).toFixed(2)+' kW available now. Peaks at 1.2 kW between tides. The built-in battery covers slack water.';
     if(p.key==='fishing-pier')$('selected-benefit').textContent='Residents take this canoe offshore and bring the catch home. Line fishing yields 2 kg anytime. Nets yield 5 kg around high tide.';
+    if(PROJECTS[p.key].kind==='wild-tree'&&!p.felled){
+      $('selected-benefit').textContent=fieldNote(s,p,PROJECTS);
+      if(!productionActivity(s,p,PROCESSES))$('selected-state').textContent='Wild tree';
+    }
     if(p.key==='wild-shellfish')$('selected-benefit').textContent=PROJECTS[p.key].description;
     if(p.key==='water-pump')$('selected-benefit').textContent=seaIntake(p.x,p.z,s.landSeed)
       ? p.desalination?'Sea intake · Up to 24 L/h of fresh water at 0.18 kW.':'Sea intake · Needs a filter before use. Supply 1 pump, 2 plumbing packs and 1 electrical pack.'
@@ -3221,7 +3230,7 @@ if (!menuPreview) $("world").focus({preventScroll: true});
 if (s.stage !== "arrival") message(s.log[0] || "Welcome back to your camp.");
 const recordPerformance = performanceReadout(renderer);
 const capybaras = createCapybaraVisitors(scene,s);
-const wildlife = createWildlife(scene,s,wildlifePreview ? {random:()=>.75} : {});
+const wildlife = createWildlife(scene,s,wildlifePreview ? {random:()=>.75} : {nearbyFlower:plants?.nearbyFlower});
 if(wildlifePreview) for(let i=0;i<270;i++) wildlife.update(.1);
 let animalTime = 0;
 let previous = performance.now(),

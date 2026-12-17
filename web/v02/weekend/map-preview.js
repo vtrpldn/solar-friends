@@ -68,6 +68,7 @@ export function drawMap(canvas,seed,settings,village,center){
   const version=++request;
   if(village)return;
   const stats=document.getElementById('land-stats');
+  stats.removeAttribute('title');
   stats.textContent='256 × 256 m  ·  Peak '+peak.toFixed(1)+' m';
   timer=setTimeout(()=>{
     worker??=new Worker(new URL('./map-groves.js',import.meta.url),{type:'module'});
@@ -81,7 +82,10 @@ export function drawMap(canvas,seed,settings,village,center){
         }
       }
       pin();ctx.restore();
-      stats.textContent+='  ·  '+data.trees.length+' trees';
+      const counts=new Map();
+      for(const [,,name] of data.trees)counts.set(name,(counts.get(name)||0)+1);
+      stats.textContent+='  ·  '+data.trees.length+' trees  ·  '+counts.size+' species';
+      stats.title=[...counts].sort((a,b)=>b[1]-a[1]).map(([name,n])=>name+' × '+n).join('\n');
     };
     worker.postMessage({seed,settings,version});
   },160);

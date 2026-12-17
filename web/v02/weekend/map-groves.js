@@ -6,6 +6,6 @@ self.onmessage=({data:{seed,settings,version}})=>{
   registerWorld(seed,settings);
   const state=createWeekend(seed);
   ensureNaturalLand(state,PROJECTS);
-  const trees=state.projects.filter(p=>PROJECTS[p.key].kind==='wild-tree').map(p=>[p.x,p.z]);
+  const trees=state.projects.filter(p=>PROJECTS[p.key].kind==='wild-tree').map(p=>[p.x,p.z,PROJECTS[p.key].name]);
   self.postMessage({version,trees});
 };
