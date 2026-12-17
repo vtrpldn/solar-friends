@@ -57,9 +57,11 @@ export function nodeIndex(sys) {
 // the tended projects that pass a test, in the same order, worked out once per land.
 // So a test may only read what a project keeps for life: its key (and with it the catalog entry)
 // and its bill of materials. Whether it is finished, switched off or coming down is for the loop
-// to check. Make each test once, at module level: the list is kept under the function itself.
+// to check. With the shortcuts off this is every project, so a loop checks the kind as well.
+// Make each test once, at module level: the list is kept under the function itself.
 const picked = new WeakMap();
 export function pickSites(land, defs, test) {
+  if (!shortcuts) return land.all;
   let lists = picked.get(land);
   if (!lists) picked.set(land, lists = new Map());
   let sites = lists.get(test);

@@ -84,7 +84,7 @@ const isKitchen=def=>KITCHEN_KINDS.includes(def?.kind);
 export function manageKitchens(s,defs,recipes,api){
  if(s.mode==='sandbox'||!foodPolicy(s).automatic)return;
  for(const p of sitesWhere(s,defs,isKitchen)){
-  if(p.work<defs[p.key].work||p.removal)continue;
+  if(!isKitchen(defs[p.key])||p.work<defs[p.key].work||p.removal)continue;
   const plan=kitchenPlan(s,p,recipes,api,defs[p.key].kind);
   if(plan.recipe)p.productionStatus=api.queue(s,p.id,plan.recipe);
  }

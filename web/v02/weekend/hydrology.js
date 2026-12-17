@@ -58,7 +58,7 @@ const hasRoof=def=>roofKinds.includes(def?.kind);
 export function rainCatchments(s, defs, candidates = Object.values(s.infrastructure.nodes)){
  const result=new Map(),nodes=candidates.filter(n=>n.enabled&&['well','rain-barrel','calcadao'].includes(n.kind)).sort((a,b)=>a.id-b.id),claimed=new Set();
  if(!nodes.length)return result;
- const roofs=sitesWhere(s,defs,hasRoof).filter(p=>p.work>=defs[p.key].work);
+ const roofs=sitesWhere(s,defs,hasRoof).filter(p=>p.work>=defs[p.key].work&&hasRoof(defs[p.key]));
  for(const n of nodes){
   // An apron is a dedicated catchment. It never claims a neighbouring roof.
   if(n.kind==='calcadao'){result.set(n.id,CALCADAO.area);continue;}

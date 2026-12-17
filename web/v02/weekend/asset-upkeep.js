@@ -20,7 +20,8 @@ const upkeepKind=kind=>{
  if(known===undefined)upkeepKinds.set(kind,known=!!(INTERVALS[kind]||REPLACEMENT_YEARS[kind]||cropByKind.has(kind)||ANIMAL_RATIONS[kind]));
  return known;
 };
-// Loose natural resources and plain structures need no upkeep at all. Only homes gain rooftop solar.
+// Loose natural resources and plain structures need no upkeep at all. Only a home can gain solar
+// panels later, and homes are always on the list.
 const needsUpkeep=(d,p)=>upkeepKind(d?.kind)||p.solarUpgrade||(p.billOfMaterials||d?.materials)?.batteries>0;
 const isCarport=d=>d?.kind==='carport';
 export const keepsAnimals=d=>!!ANIMAL_RATIONS[d?.kind];
@@ -68,7 +69,7 @@ export function serviceFactor(p){return Math.max(0,Math.min(1,assetCondition(p)/
 // Engineering assumption: sun and rain cost a car parked in the open one service a
 // year; a roof over it cuts that weathering to a third.
 export const VEHICLE_WEATHER_DAYS={open:365,sheltered:1095};
-export function carsSheltered(s,defs){return sitesWhere(s,defs,isCarport).some(p=>!p.removal&&p.work>=defs[p.key].work);}
+export function carsSheltered(s,defs){return sitesWhere(s,defs,isCarport).some(p=>isCarport(defs[p.key])&&!p.removal&&p.work>=defs[p.key].work);}
 export function recordVehicleDistance(s,index,km){const v=upkeep(s).vehicles[index];v.km+=km;v.condition=Math.max(0,v.condition-km*30/5000);}
 export function upkeepStep(s, defs, dt, refreshAsset) {
  if(s.mode==='sandbox')return;const u=upkeep(s),day=Math.floor((540+s.time*.45)/1440);
