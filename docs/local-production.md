@@ -8,7 +8,7 @@ Open **Resources → Local production** with **I**. The village pauses while you
 2. Order **Screen building earth**. Eight earth packs give eight prepared packs. The inventory displays raw earth in kilograms, so this uses 160 kg.
 3. For local fibre, enable **Keep collected bed residues as stalks** and collect residues from a bed. Dry six units on a covered rack to obtain three fibre. Leaving the residues in the bed instead helps protect the soil. Fibre is also sold in town.
 4. Mould six wet adobe packs with six prepared packs, two fibre and 20 L of water. Residents carry water if there is no pipe.
-5. Dry the six packs. An open yard takes three equivalent dry days. A covered rack takes four and continues at 60% speed during rain. Residents leave during drying and return for unloading. Each workplace handles one batch at a time.
+5. Dry the six packs. An open yard takes 21 equivalent dry days. A covered rack takes 24 and continues at 55% of the current weather-adjusted rate during rain. Residents leave during drying and return for unloading. Each workplace handles one batch at a time.
 
 For a smaller building project, prepare a garden. A weaving shelter can split two bamboo poles and make the trellis. Supply the irrigation pots and pipe from town or fire them locally. The fitted garden uses 20% less water per bed under the same conditions.
 
@@ -27,7 +27,7 @@ Targets count stock units. A full batch can take stock above the target. One rul
 
 Choose a home, garden or warehouse. For homes, select the foundation, structure, walls, roof, finish and fittings. **Use regional design** suggests woven walls with bamboo framing in Mata Atlântica, rammed earth in Cerrado and adobe in Caatinga. Every choice is available everywhere.
 
-Expand the bill and batch list to see missing materials, work sites, active labour and process water. Estimates count pending outputs and reusable formwork. They exclude walking, seasons, drying waits, water for growing crops and final construction labour. **Apply to next build** affects one placement of the matching building. Choose its location in Build. Other blueprints retain their usual bills.
+Expand the bill and batch list to see missing materials, work sites, active labour and process water. Estimates count pending outputs and reusable formwork. Each process lists its passive wait across all batches at one site. Two batches of adobe take 42 equivalent dry days on one yard or 21 on two yards loaded together. Estimates exclude walking, seasonal delays, water for growing crops and final construction labour. The plan lists assembly hours separately. **Apply to next build** affects one placement of the matching building. Choose its location in Build. Other blueprints retain their usual bills.
 
 - **Buy missing supplies** uses stock first and quotes the remaining purchases at placement.
 - **Make what we can** starts production on compatible sites. Place the blueprint when you are ready to pay for the remaining shortages.
@@ -39,12 +39,12 @@ A requested mutirão books two neighbours for the next eligible weekend when the
 
 ## Materials and tradeoffs
 
-- The manual press cures blocks for two days. Blocks speed assembly by 12%. Rammed earth uses reusable formwork and reduces assembly speed by 22%.
-- Treat poles in a bamboo tank and season them on a covered rack. Split untreated poles for basketry, trellises and panels. A carpenter can make frames, openings, furniture and handles. Only untreated cuttings enter fuel and compost recipes.
+- The manual press uses 120 kg of prepared earth, 6 kg of cement and 12 L of water per batch. Blocks cure for 28 days. Pressed wall assembly takes an estimated 2.1 person-hours/m². Rammed earth uses reusable formwork and takes 3.8 person-hours/m².
+- Soak poles for seven days in a bamboo tank and season them on a covered rack for 56 equivalent dry days. Split untreated poles for basketry, trellises and panels. A carpenter can make frames, openings, furniture and handles. Only untreated cuttings enter fuel and compost recipes.
 - A powered workshop mills logs into timber, offcuts and sawdust. The timber workbench still works without electricity.
-- Separate clay from building earth, shape blanks and air-dry them. A community kiln uses two dry fuel bundles for either two or eight tile packs. It can also fire bricks, drainage pipes, jars and porous irrigation pots. Eight jars add 64 warehouse spaces.
-- A biodigester can convert eight organic residue units into 1.2 biogas units and five digestate. Mature digestate with two stalks at the recovery yard for four compost. Village kitchens use biogas when power is unavailable. Camp kitchens can burn dry fuel.
+- Separate clay from building earth, shape blanks and air-dry them. A community kiln uses six dry fuel bundles for two tile packs and fourteen for eight packs. Each firing includes 16 hours of heating and 20 hours of cooling. It can also fire bricks, drainage pipes, jars and porous irrigation pots. Eight jars add 64 warehouse spaces.
+- A biodigester can convert eight organic residue units into 1.2 biogas units and five digestate over 30 days. Mature digestate with two stalks at the recovery yard for four compost. Village kitchens use biogas when power is unavailable. Camp kitchens can burn dry fuel.
 - Dismantling returns different shares of different materials. Recovery yards turn broken ceramics into aggregate, salvaged boards into planks and old adobe into earth. Check the removal preview for actual yields.
-- Drying speed varies with climate. The multipliers are 0.8 in Mata Atlântica, 1 in Cerrado and 1.25 in Caatinga. Plaster slows rain wear on exposed local houses. Furniture improves rest. Ventilation, lining and climate-suited walls help in hot weather.
+- Drying speed varies with climate. Warmer, clearer weather helps. Rain stops exposed drying. Plaster slows rain wear on exposed local houses. Furniture improves rest. Ventilation, lining and climate-suited walls help in hot weather.
 
-The quantities, work speeds and recovery rates are game balance estimates. They are unsuitable for real building design or construction.
+Open **Resources → Sources & methods** for worked examples, external publications and the assumptions behind each calculation. See the [physical calibration standard](physical-calibration.md) for units and limits. The model cannot establish structural safety or local construction requirements.

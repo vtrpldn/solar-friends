@@ -14,7 +14,7 @@ import {
   blueprintQuote,
   quoteText,
 } from './simulation.js';
-import { biologyText, seasonAt } from './biological-production.js';
+import { BIOLOGY, biologyText, seasonAt } from './biological-production.js';
 
 const titles = {
   foundation: 'Foundation',
@@ -290,12 +290,28 @@ export function industryPanel() {
           Math.ceil((forecast.work * 0.45) / 60) +
           ' hours of work',
       );
+      if (steps.some(([id]) => BIOLOGY[id]?.days))
+        el(
+          more,
+          'p',
+          'Waits assume one site per process at reference conditions. More sites can work in parallel. Weather and growing conditions change the dates.',
+        );
       for (const [id, n] of steps) {
+        const days = BIOLOGY[id]?.days;
+        const wait = days
+          ? ' · ' + Number((n * days).toFixed(2)) + ' days waiting across ' + n + (n === 1 ? ' batch' : ' batches')
+          : '';
         const job = PROCESSES[id];
         el(
           more,
           'p',
-          n + ' × ' + job.name + ' · ' + (forecast.sites.has(job.kind) ? '' : 'Need ') + PROJECTS[job.kind].name,
+          n +
+            ' × ' +
+            job.name +
+            ' · ' +
+            (forecast.sites.has(job.kind) ? '' : 'Need ') +
+            PROJECTS[job.kind].name +
+            wait,
         );
       }
       el(

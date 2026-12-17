@@ -43,6 +43,10 @@ try {
   await panel.locator(':scope > summary').click();
   await panel.getByRole('button', { name: 'Add order' }).click();
   await panel.getByRole('button', { name: 'Replace order' }).waitFor();
+  await panel.getByLabel('Supply plan').selectOption('local');
+  await panel.getByLabel('Walls', { exact: true }).selectOption('adobe_bricks');
+  await panel.locator('summary').filter({ hasText: 'batches' }).click();
+  assert.match(await panel.innerText(), /Sun-dry adobe.*days waiting/);
   await panel.getByLabel('Walls', { exact: true }).selectOption('rammed');
   await panel.getByRole('button', { name: 'Apply to next build' }).click();
   await panel.getByRole('button', { name: 'Clear plan' }).waitFor();
