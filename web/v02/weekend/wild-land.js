@@ -70,7 +70,7 @@ export function projectById(s, defs, id) {
   if (!land.ids) { land.ids = new Map(); for (const p of land.all) if (!land.ids.has(p.id)) land.ids.set(p.id, p); }
   return land.ids.get(id);
 }
-// Whether every one of these ids is still a project's.
+// Whether a project still has this id.
 export const projectExists = (s, defs, id) => projectById(s, defs, id) !== undefined;
 
 const nodeIndexes = new WeakMap();

@@ -5,9 +5,9 @@ import * as THREE from 'three';
 // vertices so meshes that move together are drawn together. The picture does not change.
 
 // What two materials must share, colour aside, to be drawn as one mesh; null for one that
-// cannot be merged at all.
+// cannot be merged at all (glass, lamps and window panes are found again by their material).
 const finish = m => m && !Array.isArray(m) && m.isMeshStandardMaterial && !m.transparent && !m.vertexColors && !m.map &&
-  m.emissive.getHex() === 0 && !m.userData.windowPane
+  m.emissive.getHex() === 0 && Object.keys(m.userData).every(key => key === 'preserveColor')
   ? [m.roughness, m.metalness, m.flatShading, m.side, m.customProgramCacheKey()].join('|') : null;
 const identity = new THREE.Matrix4();
 const plain = mesh => mesh.isMesh && !mesh.isInstancedMesh && !mesh.isSkinnedMesh && mesh.visible && !mesh.name && !mesh.children.length &&
