@@ -251,8 +251,10 @@ function bridgeEnds(p) {
         { x: p.x + w, z: p.z + (d - 1) / 2 },
       ];
 }
+// Allow headroom for returning batches above the 9,999 of every stock item.
+const sandboxCapacity = Object.keys(MATERIALS).length * 10000 + 100000;
 export function storageCapacity(s) {
-  if (s.mode === "sandbox") return 1000000;
+  if (s.mode === "sandbox") return sandboxCapacity;
   return 600 + tendedProjects(s,PROJECTS).reduce((n,p)=>{
     const room=roomFor(p,PROJECTS);
     // A tarp shelters the existing receiving crates.

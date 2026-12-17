@@ -1,3 +1,5 @@
+import { applyLocalFinishes } from '../web/v02/library/local-finishes.js';
+import { functionalHome } from '../web/v02/library/functional-homes.js';
 import assert from 'node:assert/strict';
 import { village, advanceUntil, DAY } from './fixtures.mjs';
 import {
@@ -10,6 +12,8 @@ import {
   planMaterials,
   queueProduction,
   requiredLoads,
+  storedMaterials,
+  storageCapacity,
   plan,
   placementError,
 } from '../web/v02/weekend/simulation.js';
@@ -85,6 +89,7 @@ advanceUntil(t, () => t.materials.wet_adobe === 6, { seconds: 500, dt: 0.25, mes
 assert(t.productionAccounting.batches.mould === 1);
 reload(t);
 const { s: u } = village({ sandbox: true });
+assert(storedMaterials(u) < storageCapacity(u), "Sandbox needs room to return every production batch");
 u.industry = { key: 'home-family', design: regionalDesign('cerrado'), active: false, route: 'buy', orders: {} };
 let placed = false;
 for (let x = 10; x < 50 && !placed; x++)
@@ -132,8 +137,6 @@ g.industry.orders = { split: { mode: 'surplus', target: -1, season: 'Spring' } }
 assert.equal(restoreWithReason(save(g)).state, null);
 console.log('Planned garden, automatic dependencies, mutirão and order validation passed.');
 
-import { applyLocalFinishes } from '../web/v02/library/local-finishes.js';
-import { functionalHome } from '../web/v02/library/functional-homes.js';
 const finishes = new Set();
 for (const roof of ['thatch', 'roofing']) {
   const home = functionalHome('home-family');
@@ -144,3 +147,14 @@ for (const roof of ['thatch', 'roofing']) {
   });
 }
 assert.equal(finishes.size, 2);
+
+// Exercise the actual resident/return path for every workshop. Sandbox
+// replenishes inputs between jobs and skips multi-day passive waits.
+for (const [key, r] of Object.entries(localProcesses)) {
+  const { s, sites: [site] } = village({ sandbox: true, buildings: [r.kind] });
+  assert.equal(queueProduction(s, site.id, key), '', key);
+  const op = s.operations.at(-1);
+  advanceUntil(s, () => op.done, { seconds: DAY, dt: 0.5, message: key });
+  reload(s);
+}
+console.log('Residents completed every local recipe in Sandbox.');
