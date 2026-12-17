@@ -25,6 +25,16 @@ try {
  await seedSave(page,s,{mute:false});
  await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`,{timeout:120000});
  console.log('Loaded resident profile fixture');
+ // Reopen before the previous close event is dispatched on the next frame.
+ await page.evaluate(()=>{
+   const pressN=()=>window.document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'n',code:'KeyN',bubbles:true}));
+   pressN();
+   document.getElementById('people').close();
+   pressN();
+ });
+ await page.waitForFunction(()=>document.getElementById('people').open);
+ await page.keyboard.press('n');
+ await page.locator('#people').waitFor({state:'hidden'});
  await page.locator('[data-panel-toggle="people"]').click();
  const detail=page.locator('#resident-detail');
  await page.waitForFunction(()=>[...document.querySelectorAll('#roster img')].every(img=>img.complete && img.naturalWidth>0),null,{timeout:180000});

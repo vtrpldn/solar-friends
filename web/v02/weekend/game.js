@@ -1856,7 +1856,9 @@ function activateAtReticle(e) {
 }
 function togglePanel(panel) {
   if (s.stage !== 'playing') return;
-  setPanel(openPanel === panel ? null : panel);
+  // Escape closes a native dialog before its queued close event runs.
+  const open = panel === 'people' ? $("people").open : openPanel === panel;
+  setPanel(open ? null : panel);
 }
 function toggleScreen(screen) {
   if (s.stage !== 'playing') return;
@@ -2538,7 +2540,7 @@ document
   .forEach((button) => (button.onclick = () => setPanel(null)));
 $("people").addEventListener('close',()=>{
   releasePause(residentsWasPaused);
-  if(openPanel==='people')openPanel=null;
+  if(openPanel==='people' && !$('people').open)openPanel=null;
   refreshUI();
 });
 $("toggle-build-list").onclick = () => setPanel(null);
