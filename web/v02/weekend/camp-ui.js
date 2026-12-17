@@ -102,6 +102,12 @@ export function installCampUI({
       rising[i].item.scale.y = 0.05 + 0.95 * t * t * (3 - 2 * t);
       if (t >= 1) rising.splice(i, 1);
     }
+    if(s.gear&&s.unpack)for(const r of s.people){
+      const job=r.unpack;
+      if(job?.phase!=='fetch'||!job.wait||!s.gear[job.load].dismantle)continue;
+      const model=campGroup.children.find(g=>g.userData.load===job.load);
+      if(model)model.scale.y=1-.94*THREE.MathUtils.smoothstep(job.wait,0,3);
+    }
     return rising.length > 0;
   }
   // --- What is still in the cars, and what is in someone's arms -------------
@@ -246,7 +252,7 @@ export function installCampUI({
     tray.hidden=!s.gear||arriving()||placing();
     if(tray.hidden)return;
     if(!tray.open&&!editing&&gearSignature)return;
-    const labels=s.gear.map(g=>g.name+' · '+(g.packed?'stored':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?'ready':'marked'));
+    const labels=s.gear.map(g=>g.name+' · '+(g.packed?'stored':g.destination?'moving':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?'ready':'marked'));
     const signature=labels.join('|');
     if(signature!==gearSignature){
       const old=selector.selectedIndex;
@@ -257,8 +263,8 @@ export function installCampUI({
       if(next<0&&chosenGear().site)editing=false;
     }
     const g=chosenGear();
-    pitch.disabled=!!g.site;
-    pitch.textContent=editing?'Cancel':'Place';
+    pitch.disabled=!!g.site&&(!pitched(s,g)||!!g.dismantle);
+    pitch.textContent=editing?'Cancel':g.site?'Move':'Place';
     auto.disabled=!s.gear.some(g=>!g.site&&!g.packed);
     pack.disabled=!pitched(s,g)||!!g.dismantle;
     tray.querySelector('small').textContent=editing?'Click dry ground to place · R to turn':'Pack unused gear to store it for another site.';
@@ -267,7 +273,7 @@ export function installCampUI({
   function pitching() {
     const s = state();
     if (s.arrivalAnimating || placing()) return false;
-    if(s.gear)return editing&&tray.open&&!chosenGear()?.site;
+    if(s.gear)return editing&&tray.open&&!pitch.disabled;
     if (s.stage === "arrival") return true;
     if (moving && !canRepitchCamp(s)) stopMoving("The first load is down. The camp stays where it is.");
     return moving;
@@ -319,7 +325,7 @@ export function installCampUI({
     shown = key;
     const s = state(),
       error = s.gear?gearError(s,Number(selector.value),site):campPlacementError(s, site.x, site.z, site.rotation),
-      facts = campSiteFacts(s, site.x, site.z, site.rotation),
+      facts = campSiteFacts(s, site.x, site.z, site.rotation,chosenGear()),
       rect = s.gear?gearRect(chosenGear(),site):campRect(site);
     if(s.gear)ghostCamp.children.forEach((g,i)=>g.visible=i===selector.selectedIndex);
     const colour = error ? BAD : OK;
@@ -360,7 +366,7 @@ export function installCampUI({
     const metres = (n) => (n === null ? "no path" : `${n} m on foot`);
     card.className = error ? "blocked" : "";
     card.innerHTML =
-      `<strong>${error ? "Cannot pitch here" : "Camp site"}</strong>` +
+      `<strong>${error ? "Cannot pitch here" : chosenGear()?.name||"Camp site"}</strong>` +
       (error ? `<p>${error}</p>` : facts.carsMetres>80?"<p>Long walk from supplies</p>":"") +
       `<dl>${row("Cars and supplies", metres(facts.carsMetres))}${row("River", metres(facts.riverMetres))}` +
       `${row("Ground", facts.fallMetres < 0.15 ? "level" : `falls ${facts.fallMetres.toFixed(1)} m across the site`)}` +
@@ -413,10 +419,11 @@ export function installCampUI({
     }
     if(s.gear){
       if(pitchGear(s,Number(selector.value),chosen)){
+        if(chosenGear().dismantle)editing=false;
         hide();controlsForGear();
         if(!editing)tray.open=false;
         persist();refresh();
-      }
+      }else message(s.log[0]);
       return true;
     }
     const pitched = s.stage === "arrival"

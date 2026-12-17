@@ -27,14 +27,14 @@ export function pitched(s,item){
   return !!item?.site&&!item.packed&&(!s.unpack||s.unpack.delivered.includes(s.gear.indexOf(item))||!!item.dismantle);
 }
 export function serviceAt(s,id){
-  return s.gear?.find(g=>g.id===id&&pitched(s,g))?.site;
+  return s.gear?.find(g=>g.id===id&&!g.dismantle&&pitched(s,g))?.site;
 }
 export function tentAt(s,i){
   if(!s.gear)return;
   const waiting=s.people.filter(p=>p.home==null);
   let index=waiting.indexOf(s.people[i]);
   if(index<0)index=i;
-  for(const g of s.gear)if(g.beds&&pitched(s,g)){
+  for(const g of s.gear)if(g.beds&&!g.dismantle&&pitched(s,g)){
     if(index<g.beds)return g.site;
     index-=g.beds;
   }
@@ -45,8 +45,11 @@ export function validKit(s,min,max){
   return Array.isArray(s.gear)&&s.gear.length===expected.length&&s.gear.every((item,i)=>{
     if(!item||['id','name','beds','car'].some(k=>item[k]!==expected[i][k]))return false;
     const c=item.site;
-    if(c&&!([c.x,c.z].every(v=>Number.isInteger(v)&&v>=min&&v<=max)&&[0,1,2,3].includes(c.rotation)))return false;
-    if(item.pad&&!['left','right','top','bottom','height'].every(k=>Number.isFinite(item.pad[k])))return false;
+    for(const key of ['packed','stored','dismantle'])if(item[key]!==undefined&&item[key]!==true)return false;
+    if(item.destination&&(!item.dismantle||!item.nextPad))return false;
+    for(const site of [c,item.destination])if(site!==undefined&&(!site||
+      ![site.x,site.z].every(v=>Number.isInteger(v)&&v>=min&&v<=max)||![0,1,2,3].includes(site.rotation)))return false;
+    for(const pad of [item.pad,item.nextPad])if(pad&&!['left','right','top','bottom','height'].every(k=>Number.isFinite(pad[k])))return false;
     return c?!!s.camp&&!item.packed:!item.dismantle&&(item.packed||s.stage==='arrival'||!!s.unpack&&!s.unpack.delivered.includes(i));
   });
 }

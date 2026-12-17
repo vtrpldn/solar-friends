@@ -102,6 +102,13 @@ for(const mode of ['story','sandbox']){
   assert.equal(s.unpack.delivered.length,s.gear.length-1);
   advance(s,{seconds:100});
   assert(!s.unpack&&pitched(s,item));
+  const moved=Array.from({length:15},(_,k)=>({...site,x:site.x+1+k,z:site.z+6})).find(c=>!gearError(s,i,c));
+  assert(pitchGear(s,i,moved));
+  assert(restoreWithReason(save(s)).state);
+  advance(s,{seconds:120});
+  assert(!s.unpack&&pitched(s,item));
+  assert.deepEqual(item.site,moved);
+  assert.equal(s.terrainPads.length,before);
   const result=restoreWithReason(save(s));
   assert(result.state,result.reason);
 }

@@ -2639,7 +2639,7 @@ function renderArrivalMessages() {
   if (active && arrivalMessageShown) message("");
   arrivalMessageShown = !active;
   if(s.arrivalAnimating) message("Our friends are arriving…");
-  else if(s.stage === "arrival") message("Move over the land to try a camp site. R turns it; click to pitch the tents.");
+  else if(s.stage === "arrival") message(s.gear?"Choose Camp gear to place items or use Auto-layout. R turns the preview.":"Move over the land to try a camp site. R turns it; click to pitch the tents.");
 }
 
 // Auto-buy and sandbox toggles, dock buttons and which side panel is open.
