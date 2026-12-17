@@ -44,6 +44,7 @@ import {returnPickup,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
+import {marketJourney} from './market-activity.js';
 import {riverPowerPreview} from './river-power.js';
 import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
@@ -2795,11 +2796,17 @@ function renderResidents() {
     const care=residentCareJob(s,r);
     if(care)status.textContent=care.status||'Caring for animals';
     else if(r.action==='service')status.textContent='Servicing village equipment';
+    if (r.action==='town') {
+      const trip=activeTrips(s).find(t=>t.person===r.id);
+      status.textContent=marketJourney(s,trip,MATERIALS)||status.textContent;
+    }
     if (r.outsideWork) status.textContent = {
       outbound: 'Leaving for work in town',
       away: 'Working in town',
       inbound: 'Returning from work',
     }[r.outsideWork.phase];
+    const basket=marketJourney(s,r.outsideWork,MATERIALS,true);
+    if(basket)status.textContent=r.outsideWork.tradeSettled?status.textContent+' · '+basket:basket;
     const jobProject = residentProject(s, r);
     if (jobProject) status.textContent += ` · ${projectLabel(jobProject, PROJECTS,s)}`;
     if(r.needBlocked && !r.needTask) status.textContent += ` · ${r.needBlocked}`;
@@ -2967,9 +2974,16 @@ function renderTownAndTrade() {
   const journeys=activeTrips(s).map(trip=>{
     const person=s.people.find(r=>r.id===trip.person);
     if(!person)return `Car ${trip.vehicle+1} parked · ${trip.spaceNeeded ? 'Free '+trip.spaceNeeded+' storage '+(trip.spaceNeeded===1?'space':'spaces')+' to unload' : 'Waiting for a carrier'}`;
+    const market=marketJourney(s,trip,MATERIALS);
+    if(market)return person.name+' · '+market;
     const unloading=trip.toCar?'returning for the next load':trip.barrow?'unloading by wheelbarrow':'unloading supplies';
     return `${person.name} · ${{boarding:"walking to the car",outbound:"driving to town",away:"trading in town",inbound:"driving home",unloading}[trip.phase]}`;
   });
+  for(const r of s.people){
+    if(!r.outsideWork?.exports||r.outsideWork.tradeSettled)continue;
+    const basket=marketJourney(s,r.outsideWork,MATERIALS,true);
+    if(basket)journeys.push(r.name+' · '+basket);
+  }
   if(s.delivery)journeys.push(s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
   $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${Math.round(storedMaterials(s))}/${storageCapacity(s)} units. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
   $("rain").hidden = !s.rainSeen || s.rainResolved;

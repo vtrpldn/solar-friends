@@ -146,6 +146,31 @@
   color: #8e3d27;
   border-color: #b55d35;
 }
+#management #trip { color: #564c33; font-size: 13px; line-height: 1.45; }
+#management .food-market {
+  color: #574723;
+  border-block: 1px solid #d8ccaa;
+  padding: 9px 12px;
+  background: #faf0d4;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#management :is(.food-market, .market-order) > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+#management .food-market > div span { color: #36583f; font-weight: 600; }
+#management .food-market dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0,1fr);
+  gap: 4px 14px;
+  margin: 5px 0 0;
+}
+#management .food-market dd { margin: 0; }
+#management .market-order { border-top: 1px solid #d8ccaa; padding-top: 9px; }
+#management .market-order button { margin: 6px 6px 0 0; padding: 6px 10px; }
 #management .food-management .food-stock-table {
   font-size: 13px;
   font-variant-numeric: tabular-nums;

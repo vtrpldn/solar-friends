@@ -4,6 +4,7 @@ import {ensureFoodStorage,FOOD_DAYS,FOOD_SERVINGS} from './food-storage.js';
 import {coolingStatus,coolingText} from './cold-storage.js';
 import {inventoryOwnership} from './economy-inventory.js';
 import {quantityText} from './material-measures.js';
+import {foodMarket} from './market-activity.js';
 import {productionBlocker, queueProduction, PROCESSES} from './simulation.js';
 import {canSwitchBuilding, switchBuilding} from './infrastructure.js';
 
@@ -64,6 +65,7 @@ export function foodPlanText(s, forecast = pantryForecast(s)) {
 }
 
 export function foodControls(root,s,projects,recipes,materials,refresh,forecast=pantryForecast(s)){
+ const ownership=inventoryOwnership(s,projects,recipes,materials).rows;
  const policy=foodPolicy(s),storage=ensureFoodStorage(s),panel=document.createElement('section');panel.className='food-management';
  const make=(parent,tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
  if(s.mode!=='sandbox') {
@@ -75,6 +77,20 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
    status.append(`${forecast.served} of ${forecast.target} planned portions can be eaten before expiry over the next ${horizon} ${horizon===1?'day':'days'}.`);
    if(forecast.shortfall)status.append(' '+reserveTip(horizon));
   } else status.textContent='No food reserve planned. Open Reserves to set a target.';
+  const {rows,sales}=foodMarket(s,materials,ownership);
+  if(rows.length){
+   const market=make(panel,'section');
+   market.className='food-market';
+   market.setAttribute('aria-label','Food sales in town');
+   const title=make(market,'div');
+   make(title,'strong','Town market');
+   if(sales)make(title,'span',sales+' gross today');
+   const list=make(market,'dl');
+   for(const [stage,cargo] of rows){
+    make(list,'dt',stage);
+    make(list,'dd',cargo);
+   }
+  }
  }
  const controls=make(panel,'fieldset');controls.className='food-policy-controls';make(controls,'legend','Kitchen policy');
  const toggle=make(controls,'button',policy.automatic?'Automatic food management: on':'Automatic food management: off');toggle.dataset.action='food-policy';toggle.setAttribute('aria-pressed',String(policy.automatic));toggle.disabled=s.mode==='sandbox';toggle.dataset.disabledReason='Food automation is inactive in sandbox, where food is unlimited.';toggle.onclick=()=>{policy.automatic=!policy.automatic;refresh();};
@@ -82,7 +98,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   const field=make(controls,'label',label),input=make(field,'input');input.setAttribute('aria-label',label);input.type='number';input.min=0;input.max=7;input.step=.5;input.value=policy[key];input.disabled=s.mode==='sandbox';input.dataset.disabledReason='Food reserve targets are inactive in sandbox, where food is unlimited.';
   input.onchange=()=>{policy[key]=Math.max(0,Math.min(7,Number(input.value)||0));refresh();};
  }
- make(controls,'p',s.mode==='sandbox'?'Food automation and spoilage forecasts are inactive in sandbox.':'Plan for three portions per resident each day. Kitchens finish one batch before starting another and keep one day of food in reserve. Residents also offer surplus food for sale before it spoils.');
+ make(controls,'p',s.mode==='sandbox'?'Food automation and spoilage forecasts are inactive in sandbox.':'Plan for three portions per resident each day and a day in reserve. With automation on, residents sell surplus at the market. Commuters take small baskets. Drivers can bring back needed ingredients.');
  const cooling=make(panel,'fieldset');make(cooling,'legend','Refrigeration');
  const label=make(cooling,'label','Chill first'),select=make(label,'select');
  for(const [value,text]of [['expiry','Earliest expiry'],['meals','Prepared meals'],['ingredients','Ingredients']])select.add(new Option(text,value));select.value=policy.coolingPriority;
@@ -104,14 +120,13 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   if(s.mode!=='sandbox'&&days<=1)deadline.className='expires-soon';
   make(row,'td',preserved?'Not needed':quantityText(id,lots.filter(l=>l.chilled).reduce((a,l)=>a+l.n,0)));
  }
- make(panel,'h3','Committed & on the way');
- const ownership=inventoryOwnership(s,projects,recipes,materials).rows;
  let found=false;
  for(const id of Object.keys(FOOD_DAYS)){
-  const row=ownership[id];if(!row||!row.reserved&&!row.processing&&!row.transit)continue;found=true;
+  const row=ownership[id];if(!row||!row.reserved&&!row.processing&&!row.transit)continue;
+  if(!found)make(panel,'h3','Committed & on the way');
+  found=true;
   make(panel,'p',`${materials[id].name}: ${quantityText(id,row.reserved)} reserved · ${quantityText(id,row.processing)} being processed · ${quantityText(id,row.transit)} in transit`);
  }
- if(!found)make(panel,'p','No food committed or in transit.');
  make(panel,'p','The rough supply counts whole portions before spoilage. The reserve forecast accounts for expiry and food moving between village stores. It excludes town orders, future harvests and unfinished batches.');
  root.append(panel);
 }
