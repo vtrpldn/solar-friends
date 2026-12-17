@@ -382,7 +382,7 @@ export function createPaintedView(renderer) {
         } else if (edition==2) gl_FragColor.rgb=countryside(gl_FragColor.rgb,grain-.5);
         else if (!gouache) {
           if (centerDepth < .99999) gl_FragColor.rgb = printVillage(gl_FragColor.rgb,contour,grain-.5);
-          else gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.93,.868,.706),.80);
+          else if(perspectiveNear==0.) gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.93,.868,.706),.80);
         }
         gl_FragColor.rgb += (grain-.5)*.026;
       }`,
