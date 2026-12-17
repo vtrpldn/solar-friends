@@ -142,14 +142,15 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     if (!c.minutes.said.length) el('p', 'Nobody had a worry to raise.', roda);
     for(const line of c.minutes.followUp||[]){
       const who=s.people.find(r=>r.id===line.id);
+      if(!who)continue;
       el('p',(line.open?'Still open':'No longer raised')+' · '+who.name+' · '+line.text,roda);
     }
     for(const line of c.minutes.said){
       const who=s.people.find(r=>r.id===line.id);
       el('p',who.name+' · “'+line.text+'”',roda);
-      const [view,label]=/pantry/.test(line.text)?['food','Check food reserves']:
-        /water|washing/.test(line.text)?['water','Review water and sanitation']:
-        /worn out/.test(line.text)?['finances','Review work schedules']:['directory','Find leisure spaces'];
+      const [view,label]=line.topic==='food'?['food','Check food reserves']:
+        ['water','wash'].includes(line.topic)?['water','Review water and sanitation']:
+        line.topic==='rest'?['finances','Review work schedules']:['directory','Find leisure spaces'];
       if(open)el('button',label,roda).onclick=()=>open(view);
     }
   }

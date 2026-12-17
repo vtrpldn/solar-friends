@@ -181,7 +181,7 @@ function preservationJob(s,defs,sites,protectedCount,runs){
       const n=Math.min(lot.n,free,fits,16,transferable(s,id,protectedCount));
       if(n<1)continue;
       const amount=productionLoad({[id]:n})[id];
-      if(amount)return {from:lot.site||0,to:p.id,id,n:amount,picked:false};
+      if(amount)return {from:lot.site||0,to:p.id,id,n:amount,picked:false,cooling:true};
     }
   }
 }

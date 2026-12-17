@@ -2,7 +2,7 @@ import {newcomers} from '../residents/newcomers.js';
 import {calendar, DAY, HOUR} from './weather.js';
 import {transact} from './finances.js';
 import {foodChange, eatMeal} from './food-storage.js';
-import {sharedConcern, rememberShared} from './resident-mind.js';
+import {meetingConcern, rememberShared} from './resident-mind.js';
 import {profileFor} from './resident-personality.js';
 import {brl} from './money.js';
 
@@ -311,10 +311,10 @@ function finish(s, e, defs, say) {
   }
   if (e.kind === 'roda') {
     const present = s.people.filter(r => e.present?.[r.id] > HOUR / 6);
-    const said = present.map(r => ({id: r.id, text: sharedConcern(s, r)})).filter(v => v.text);
+    const said = present.map(r => ({id:r.id,...meetingConcern(s,r)})).filter(v => v.text);
     const followUp=(c.minutes?.said||[]).map(line=>{
       const resident=s.people.find(r=>r.id===line.id);
-      return {...line,open:resident&&sharedConcern(s,resident)===line.text};
+      return {...line,open:!!(resident&&meetingConcern(s,resident,line.topic))};
     });
     c.minutes = {day:e.day,present:present.map(r=>r.id),said,followUp};
     text = said.length>6 ? `Roda: ${present.length} friends attended. ${said.length} concerns are recorded in the minutes.` : present.length < 2 ? 'The roda did not happen this week: the friends were at work, away or asleep.'

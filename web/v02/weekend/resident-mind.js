@@ -54,14 +54,18 @@ export function concern(s, r) {
   return sharedConcern(s, r);
 }
 // What a friend would say to the others: about the village and how they are, not a passing bodily need.
-export function sharedConcern(s, r) {
-  if (r.energy < 35) return 'I am worn out. I need the pace to ease for a while.';
-  if (r.id === 'iara' && foodPortions(s) < s.people.length)
-    return 'The pantry is getting low. I want us to have enough to share.';
-  if (r.id === 'caua' && s.infrastructure?.thirst) return 'We need reliable drinking water. I want to help sort it out.';
-  if (r.id === 'nina' && r.needs?.hygiene < 40) return 'I would feel better after washing up.';
-  if (r.needs?.social < 35) return r.id === 'luz' ? 'I miss sitting down with someone without rushing.' : 'I would like a little company.';
-  if (r.needs?.fun < profileFor(r).temperament.breakAt) return 'I need a little time for something I enjoy.';
+export function sharedConcern(s,r){
+  return meetingConcern(s,r)?.text??null;
+}
+export function meetingConcern(s,r,topic){
+  const wants=key=>!topic||key===topic;
+
+  if(wants('rest')&&(r.energy < 35))return {topic:'rest',text:'I am worn out. I need the pace to ease for a while.'};
+  if(wants('food')&&(r.id === 'iara' && foodPortions(s) < s.people.length))return {topic:'food',text:'The pantry is getting low. I want us to have enough to share.'};
+  if(wants('water')&&(r.id === 'caua' && s.infrastructure?.thirst))return {topic:'water',text:'We need reliable drinking water. I want to help sort it out.'};
+  if(wants('wash')&&(r.id === 'nina' && r.needs?.hygiene < 40))return {topic:'wash',text:'I would feel better after washing up.'};
+  if(wants('social')&&(r.needs?.social < 35))return {topic:'social',text:r.id === 'luz' ? 'I miss sitting down with someone without rushing.' : 'I would like a little company.'};
+  if(wants('fun')&&(r.needs?.fun < profileFor(r).temperament.breakAt))return {topic:'fun',text:'I need a little time for something I enjoy.'};
   return null;
 }
 

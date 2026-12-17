@@ -49,7 +49,8 @@ export function foodChange(s,id,n,lots,reason='transfer',request){
   const preferred=request?.preferred;
   const batches=f.lots[id];
   const order=preferred===undefined?batches:[...batches].sort((a,b)=>
-    Number((b.site||0)===preferred)-Number((a.site||0)===preferred));
+    Number((b.site||0)===preferred)-Number((a.site||0)===preferred)||
+    (request.cooling?Number(!!(a.chilled||a.preserved))-Number(!!(b.chilled||b.preserved)):0));
   let left=-n;
   for(const lot of order){
    if(left<=0)break;

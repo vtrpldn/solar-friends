@@ -58,7 +58,7 @@ export function survey(s,defs,footprint,camp){
  const seed=s.landSeed,world=settingsFor(seed),coast=isCoastal(seed);
  const random=landRandom(seed^Math.imul(slot+1,0x61c88647));
  const pick=list=>list[Math.floor(random()*list.length)];
- const hives=[],trees=[],flowers=[],plots=[],homes=[],fields=[],stumps=[],groves=[];
+ const beneficiaries=[],hives=[],trees=[],flowers=[],plots=[],homes=[],fields=[],stumps=[],groves=[];
  let load=0,shoreTrees=0;
  for(const p of s.projects){
   const def=defs[p.key];
@@ -74,6 +74,7 @@ export function survey(s,defs,footprint,camp){
   if(p.natural)continue;
   if(def.kind==='home'&&p.work>=def.work)homes.push(p);
   if(p.cultivation&&p.key!=='greenhouse')fields.push(p);
+  if(p.key==='orchard'||p.cultivation)beneficiaries.push(p);
   if(p.work>=def.work){
    if(def.kind==='apiary'&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false)hives.push(p);
    // Fruit trees serve as stepping stones across otherwise open land.
@@ -106,7 +107,7 @@ export function survey(s,defs,footprint,camp){
   const forage=flowers.filter(f=>near(hive,f,12));
   hive.forage=Math.min(1,forage.length/4);
  }
- for(const p of s.projects)if(p.key==='orchard'||p.cultivation){
+ for(const p of beneficiaries){
   p.hiveSupport=0;
   for(const hive of hives)if(near(hive,p,12))p.hiveSupport=Math.max(p.hiveSupport,hive.forage);
  }

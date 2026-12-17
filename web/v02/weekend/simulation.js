@@ -366,6 +366,7 @@ export function committedMaterials(s) {
 }
 export function pausePlanting(s,p,b){
   const job=s.operations?.find(o=>!o.done&&o.site===p.id&&o.farm?.bed===b.id);
+  if(!p?.cultivation?.beds.includes(b)||b.stage!=='prepared')return;
   if(job&&(!job.waitingSeeds||job.work||job.farm.action!=='plant'))return;
   if(job)s.operations=s.operations.filter(o=>o!==job);
   b.plantingPaused=!b.plantingPaused;
@@ -3461,7 +3462,7 @@ function stockRunStep(s,r,i){
     if(!go(s,r,source.point))return;
     job.n=Math.min(available,job.n,transferable(s,job.id,protectedEquipment));
     if(job.n<1){delete r.stockRun;r.action='idle';return;}
-    job.lots=changeMaterial(s,job.id,-job.n,undefined,'shelf pickup',{preferred:job.from});
+    job.lots=changeMaterial(s,job.id,-job.n,undefined,'shelf pickup',{preferred:job.from,cooling:job.cooling});
     job.picked=true;
     r.cargo=true;r.action='carry';
     return;
@@ -4073,7 +4074,12 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         if(!n.enabled||n.water[0]<.5||['coop','goat_pasture','wetland'].includes(n.kind))return false;
         const spot=utilitySpot(s,n,r);return spot&&route(s,r,spot);
       });
-      const urgent=Math.min(r.needs.bladder,r.needs.bowels)<10 || canDrink || (r.needs.hunger<15 && foodPortions(s)>=1);
+      // A full tank cannot be used. Let tired residents recover enough
+      // to service it instead of waking them on every tick.
+      const toiletUrgent=Math.min(r.needs.bladder,r.needs.bowels)<10 &&
+        nodeIndex(s.infrastructure).live.some(n=>n.enabled&&['camp','home','eco_toilet'].includes(n.kind)&&
+          n.capacity[3]-n.water[3]>=(r.needs.bladder<10?.5:1.5));
+      const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && foodPortions(s)>=1);
       if((r.sleepUntil || r.tentPhase==='inside') && urgent) {
         if(r.sleepUntil)r.resumeSleepUntil=r.sleepUntil;
         r.sleepUntil=null;
@@ -4225,6 +4231,9 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         }
         continue;
       }
+      if(operationsPending&&!r.cargo&&!r.job&&!r.outsideWork&&
+        s.infrastructure.nodes[0].capacity[3]-s.infrastructure.nodes[0].water[3]<1.5&&
+        operationalWork(s,r,i,dt,false,'sanitation'))continue;
       if (s.unpack && unpackStep(s, r, dt)) continue;
       if (
         r.operation &&
@@ -4865,6 +4874,7 @@ function restoreState(text, fail) {
       ['Removals', () => validRemovals(s,PROJECTS,MATERIALS)],
       ['Delivery', () => validDelivery(s,MATERIALS)],
       ['Upkeep', () => validUpkeep(s)],
+      ['field plans',()=>s.projects.every(p=>validFieldPlan(p.plantingPlan))],
       ['Local production', () => validIndustry(s,PROJECTS)],
       ['Biology', () => validBiology(s,PROCESSES)],
       ['OutsideWork', () => validOutsideWork(s)],
