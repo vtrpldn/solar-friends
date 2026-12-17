@@ -29,11 +29,11 @@ assert.equal(camp.opening.townTrips,0);
 assert.equal(camp.upkeep?.vehicles[0].km||0,0);
 assert.ok(restore(save(camp)));
 
-const fridge={time:0,materials:{eggs:801},infrastructure:{nodes:{1:{coldStorage:true,enabled:true,power:1}}}};
+const fridge={time:0,projects:[{id:1,stores:{meals:41}}],materials:{meals:41},infrastructure:{nodes:{1:{id:1,coldStorage:true,enabled:true,power:1}}}};
 ensureFoodStorage(fridge);
 for(let i=0;i<1000;i++){fridge.time+=.1;coolStoredFood(fridge,.1);}
-assert.equal(fridge.foodStorage.lots.eggs.length,2,'overflow keeps a stable cold allocation');
-assert.equal(fridge.foodStorage.lots.eggs.find(l=>l.chilled).n,800);
+assert.equal(fridge.foodStorage.lots.meals.length,2,'overflow keeps a stable cold allocation');
+assert.equal(fridge.foodStorage.lots.meals.find(l=>l.chilled).n,40);
 
 const sanitation=await fixture('starved-catalog');
 enableFastNavigation(sanitation);

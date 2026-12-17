@@ -1,0 +1,186 @@
+import {financeSummary,financeTime,financeForecast} from './finances.js';
+import {gridBill} from './infrastructure.js';
+import {foodPurchaseLimit,transportCost} from './physical-trade.js';
+import {brl} from './money.js';
+import {materialLedger,materialReconciliation} from './material-ledger.js';
+import {inventoryOwnership} from './economy-inventory.js';
+import {upkeep,upkeepText,serviceParts,carsSheltered} from './asset-upkeep.js';
+import {quantityText} from './material-measures.js';
+import {tripEstimateText, STARTING_ENDOWMENT} from './economy-reference.js';
+import {COMMUTE_FARE,OUTSIDE_JOBS} from './outside-work.js';
+import {dayShiftControls} from './day-shift-ui.js';
+import {projectLabel} from './project-names.js';
+import {MATERIALS,PROJECTS,PROCESSES} from './simulation.js';
+import {pageSections} from './almanac-sections.js';
+
+function add(parent,tag,text,css) {
+  const el=document.createElement(tag);
+  if(text)el.textContent=text;
+  if(css)el.className=css;
+  parent.append(el);
+  return el;
+}
+function reading(parent,label,value) {
+  const row=add(parent,'div','','finance-line');
+  add(row,'span',label);
+  add(row,'strong',value);
+}
+function action(parent,text,onclick) {
+  const button=add(parent,'button',text);
+  button.type='button';
+  button.onclick=onclick;
+  return button;
+}
+function amount(parent,title,help,accessible,model,key) {
+  const label=add(parent,'label','','finance-limit');
+  const body=add(label,'div');
+  add(body,'strong',title+' (R$)');
+  add(body,'p',help);
+  const input=add(label,'input');
+  input.type='number';
+  input.min=0;
+  input.max=100000;
+  input.step=.01;
+  input.value=model[key]??0;
+  input.setAttribute('aria-label',accessible);
+  input.oninput=()=>{
+    if(input.value!=='')model[key]=Math.min(100000,Math.max(0,Math.round(input.valueAsNumber*100)/100));
+  };
+  input.onchange=()=>{input.value=model[key]??0;};
+}
+
+function cashPage(page,s,f,{refresh,open,choose,resident}) {
+  const layout=add(page,'div','','finance-columns');
+  const cash=add(layout,'div');
+  const sandbox=s.mode==='sandbox';
+  add(cash,'h3',sandbox?'Unlimited funds':'Available to spend');
+  if(sandbox) {
+    add(cash,'p','Sandbox supplies and funds are unlimited. Purchases do not affect savings.');
+  } else {
+    add(cash,'strong',brl(f.available),'finance-balance');
+    reading(cash,'Held for collection trips',brl(f.committed));
+    add(cash,'p','Trip costs come out of savings when each vehicle leaves.');
+    add(cash,'h3','Seven-day outlook');
+    const forecast=financeForecast(s);
+    if(forecast.days) {
+      add(cash,'strong',brl(forecast.low)+' – '+brl(forecast.high),'finance-range');
+      add(cash,'p',`Average operating change of ${brl(forecast.mean)} per day. The range repeats the lowest and highest daily change from the last ${forecast.days} complete ${forecast.days===1?'day':'days'}, excluding new construction.`);
+    } else add(cash,'p','The first forecast appears after a full day of records. Future harvests and unpaid exports are excluded.');
+    const shifts=s.people.filter(person=>person.outsideJobEnabled);
+    const weekly=shifts.reduce((sum,person)=>sum+5*(OUTSIDE_JOBS[person.id].pay-COMMUTE_FARE),0);
+    const packs=Math.ceil(s.people.length*3*7/MATERIALS.food.quantity);
+    const grocery=packs*(MATERIALS.food.price+transportCost(s));
+    reading(cash,'Five weekday shifts per scheduled worker · after bus',brl(weekly));
+    reading(cash,`Seven days of groceries · ${packs} separate orders`,brl(grocery));
+    add(cash,'p','Assumes all scheduled workers attend and every portion comes from town. Weekend meals still cost money. Harvests, shared trips and extra shifts can close a gap.');
+    layout.append(dayShiftControls(s,resident,refresh,choose));
+  }
+  add(page,'h3','Ongoing costs');
+  const row=add(page,'div','','finance-line');
+  add(row,'span',`Grid power · ${brl(f.gridRate)}/hour at current demand`);
+  action(row,'Manage grid power',()=>open('power'));
+  if(!sandbox){
+    const grid=s.infrastructure?.grid,bill=gridBill(grid);
+    if(bill.unpaid>0)reading(page,'Grid bill overdue',brl(bill.unpaid));
+    if(grid?.enabled || bill.minimum>0)reading(page,`Grid minimum shortfall so far · cycle ends in ${bill.daysLeft} ${bill.daysLeft===1?'day':'days'}`,brl(bill.topUp));
+    const food=MATERIALS.food,daily=s.people.length*3;
+    reading(page,`Buying all ${daily} daily portions · before transport`,brl(daily*food.price/food.quantity));
+    const policy=add(page,'div','','finance-line');
+    add(policy,'span',`Ingredients · ${brl(food.price+transportCost(s))} per ${food.quantity} portions with transport · ${s.emergencyFood===false?'auto-buy off':brl(foodPurchaseLimit(s,food))+' daily limit'}`);
+    action(policy,'Food budget',()=>open('food',{budget:true}));
+  }
+  const queued=(s.trade?.orders||[]).filter(o=>['queued','loaded'].includes(o.status));
+  reading(page,`Exports awaiting payment · ${queued.length} batches`,brl(queued.reduce((n,o)=>n+o.cents/100,0))+' gross');
+  add(page,'p','Resident export trip · '+tripEstimateText(s.worldSettings?.town));
+}
+function budgets(page,s,{open,inspect,persist}) {
+  const service=upkeep(s);
+  add(page,'h3','Protect everyday supplies');
+  amount(page,'Cash reserve','Automatic building orders leave this much for everyday expenses. Bills and manual purchases can still use it.',
+    'Cash to keep before buying building materials',s,'expansionReserve');
+  const line=add(page,'div','','finance-line');
+  add(line,'h3','Asset upkeep');
+  const toggle=action(line,'',()=>{
+    service.automatic=!service.automatic;
+    sync();
+    persist();
+  });
+  function sync() {
+    toggle.textContent='Automatic upkeep: '+(service.automatic?'on':'off');
+    toggle.setAttribute('aria-pressed',String(service.automatic));
+  }
+  sync();
+  amount(page,'Daily materials allowance',`${brl(service.used)} used today. Limits the value of materials used for maintenance and repairs.`,
+    'Daily upkeep materials allowance in reais',service,'dailyBudget');
+  amount(page,'Daily feed and repair shopping',`${brl(service.restockSpent??0)} spent today. Includes transport. Set above zero to buy supplies for queued jobs after using stores and local fodder.`,
+    'Daily feed and repair shopping budget including transport (R$)',service,'restockBudget');
+  const jobs=add(page,'details');
+  add(jobs,'summary',`Service jobs · ${service.jobs.length} · Vehicles & maintenance`);
+  const jobSummary=add(jobs,'p',upkeepText(s));
+  // Save committed field edits without replacing the next control as it gains focus.
+  page.onchange=()=>{
+    jobSummary.textContent=upkeepText(s);
+    persist();
+  };
+  add(jobs,'p',service.vehicles.map((v,i)=>`Car ${i+1} at ${Math.round(v.condition)}%`).join(' · ')+
+    (carsSheltered(s,PROJECTS)?'. Sheltered cars weather three times more slowly.':'. Cars parked outside lose about one service interval per year to weather. A shelter cuts that loss to a third.'));
+  for(const job of service.jobs) {
+    const site=s.projects.find(p=>p.id===job.target),row=add(jobs,'article');
+    add(row,'strong',site?projectLabel(site,PROJECTS):`Car ${(job.vehicle??0)+1}`);
+    add(row,'p',job.status||'Waiting for an available resident');
+    const parts=Object.entries(serviceParts(job)).map(([id,n])=>quantityText(id,n)+' '+MATERIALS[id].name);
+    add(row,'p',(job.partsPaid?'Reserved':'Required')+' · '+parts.join(' · '));
+    if(site)action(row,'Find in village',()=>inspect(site.id));
+  }
+  action(jobs,'Manage service supplies',()=>open('resources'));
+}
+function transactions(page,f) {
+  add(page,'h3','Recent transactions');
+  add(page,'p',`Savings were ${brl(f.opening)} when records began on ${financeTime(f.since)}.`);
+  const categories={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity'};
+  const totals=add(page,'details');
+  add(totals,'summary','Totals by category');
+  for(const [key,label] of Object.entries(categories))reading(totals,label,brl(Math.abs(f.categories[key]||0)));
+  if(!f.entries.length) {
+    add(page,'p','No transactions recorded yet.');
+    return;
+  }
+  const table=add(page,'table','','finance-ledger'),head=table.createTHead().insertRow();
+  for(const title of ['When','Transaction','Amount'])add(head,'th',title).scope='col';
+  const body=table.createTBody();
+  for(const entry of f.entries) {
+    const row=body.insertRow();
+    add(row,'td',financeTime(entry.time));
+    add(row,'td',entry.description);
+    add(row,'td',(entry.amount>0?'+':'−')+brl(Math.abs(entry.amount)),entry.amount>0?'credit':'debit');
+  }
+}
+function assetsPage(page,s,f) {
+  const assets=inventoryOwnership(s,PROJECTS,PROCESSES,MATERIALS).values;
+  const layout=add(page,'div','','finance-columns'),left=add(layout,'div'),right=add(layout,'div');
+  add(left,'h3','Supply replacement costs');
+  for(const [key,title] of Object.entries({available:'In stores',reserved:'Reserved for projects or sales',processing:'In production',transit:'In transit',installed:'Installed materials'}))reading(left,title,brl(assets[key]));
+  add(left,'p','Estimates exclude land, cars, labour and depreciation. Resale prices may differ.');
+  add(right,'h3','Village investment');
+  reading(right,'Construction paid',brl(Math.abs(f.categories.construction||0)));
+  reading(right,'Other spending',brl(Math.max(0,f.expenses-Math.abs(f.categories.construction||0))));
+  add(right,'p',`The village already owned the land and ${STARTING_ENDOWMENT.vehicles} cars, estimated at ${brl(STARTING_ENDOWMENT.bookValuePerVehicle)} each. Only cash savings can be spent.`);
+  add(page,'h3','Store movements');
+  const ledger=materialLedger(s),differences=materialReconciliation(s);
+  add(page,'p',Object.keys(differences).length?'Some changes fall outside the movement record. Use the current stock count.':'Recorded arrivals, transfers and use match the stock in stores.');
+  for(const entry of ledger.entries.slice(-8).reverse())reading(page,financeTime(entry.time)+' · '+entry.reason,
+    (entry.quantity>0?'+':'')+quantityText(entry.id,entry.quantity)+' '+MATERIALS[entry.id].name);
+}
+
+export function renderFinances(s,screen,actions) {
+  const f=financeSummary(s);
+  screen.replaceChildren();
+  const pages=[['cash','Cash & work'],['budgets','Budgets & upkeep'],['ledger','Transactions'],['assets','Assets & stock']];
+  for(const row of pages)row.push(add(screen,'section'));
+  cashPage(pages[0][2],s,f,actions);
+  budgets(pages[1][2],s,actions);
+  transactions(pages[2][2],f);
+  assetsPage(pages[3][2],s,f);
+  pageSections(screen,'Finance sections',pages);
+  return [['Shared savings',s.mode==='sandbox'?'Unlimited':brl(f.balance)],['Income recorded',brl(f.income)],['Expenses recorded',brl(f.expenses)],['Net change',(f.net>=0?'+':'−')+brl(Math.abs(f.net))]];
+}

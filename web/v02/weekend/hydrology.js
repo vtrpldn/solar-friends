@@ -11,19 +11,30 @@ export function watershedYield(s){
  const p=CLIMATE_PROFILES[s.worldSettings?.biome]||CLIMATE_PROFILES['mata-atlantica'];
  return Math.max(.25,Math.min(1,p.rainMm.reduce((a,b)=>a+b,0)/1500));
 }
+export const REFERENCE_FLOW = 8000;
+const CATCHMENT_AREA = 4000;
+// Monthly inflow estimate for the placement preview. Long-run rainfall
+// contributes both surface runoff and water slowly returned by the aquifer.
+export function monthlyRiverFlow(s, month) {
+ const p=CLIMATE_PROFILES[s.worldSettings?.biome]||CLIMATE_PROFILES['mata-atlantica'];
+ const scale=waterFactor(s.worldSettings?.water)*watershedYield(s);
+ const season=p.rainMm[month]/Math.max(...p.rainMm);
+ return {upstream:REFERENCE_FLOW*scale*(.15+.85*season),
+   runoff:p.rainMm[month]*CATCHMENT_AREA*scale/(365/12)};
+}
 export function ensureHydrology(s){
  if(s.hydrology)return s.hydrology;
  const f=waterFactor(s.worldSettings?.water),p=CLIMATE_PROFILES[s.worldSettings?.biome]||CLIMATE_PROFILES['mata-atlantica'];
  const season=p.rainMm[calendar(s.time).month]/Math.max(...p.rainMm),capacity=120000*f;
  const land=watershedYield(s);
- const groundwater=capacity*(.35+.4*season)*(.5+.5*land),river=8000*f*land*(.15+.85*season);
+ const groundwater=capacity*(.35+.4*season)*(.5+.5*land),river=REFERENCE_FLOW*f*land*(.15+.85*season);
  return s.hydrology={version:1,capacity,groundwater,river,runoff:0,flowLitersPerDay:river,account:{initial:groundwater+river,rain:0,upstream:0,recharged:0,baseflow:0,groundwaterExtracted:0,riverExtracted:0,outflow:0,catchmentRain:0,captured:0,catchmentOverflow:0}};
 }
 export function hydrologyStep(s,dt){
  const h=ensureHydrology(s),f=waterFactor(s.worldSettings?.water),p=CLIMATE_PROFILES[s.worldSettings?.biome]||CLIMATE_PROFILES['mata-atlantica'];
  const season=p.rainMm[calendar(s.time).month]/Math.max(...p.rainMm),land=watershedYield(s);
  for(let left=dt;left>1e-8;){const step=Math.min(left,DAY/24),days=step/DAY;left-=step;
-  const rain=rainfallRate(s)*24*days*4000*land,upstream=8000*f*land*(.15+.85*season)*days;
+  const rain=rainfallRate(s)*24*days*CATCHMENT_AREA*land,upstream=REFERENCE_FLOW*f*land*(.15+.85*season)*days;
   h.account.rain+=rain;h.account.upstream+=upstream;h.runoff+=rain;
   const released=h.runoff*(1-Math.exp(-days/2));h.runoff-=released;
   const recharge=Math.min(h.capacity-h.groundwater,released*.6);h.groundwater+=recharge;h.account.recharged+=recharge;
@@ -37,7 +48,7 @@ export function extractWater(s,source,liters){
  const h=ensureHydrology(s),n=Math.max(0,Math.min(liters,h[source]));h[source]-=n;
  h.account[source==='river'?'riverExtracted':'groundwaterExtracted']+=n;return n;
 }
-export function hydroFactor(s){return Math.min(1,ensureHydrology(s).flowLitersPerDay/8000);}
+export function hydroFactor(s){return Math.min(1,ensureHydrology(s).flowLitersPerDay/REFERENCE_FLOW);}
 // ASA's Cisterna Calçadão: a 200 m² apron fills 52 m³ in 300 mm of rain.
 // https://asabrasil.org.br/projeto/p12/ · The local watering radius is game tuning.
 export const CALCADAO = {area:200, capacity:52000, radius:12};

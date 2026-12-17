@@ -1,6 +1,7 @@
 import {MAP_METRES} from '../land/layout.js';
 const NAV_HALF=MAP_METRES/2;
 import { poseResident, animateResident } from "./rig.js";
+import { strideTime } from "./stride.js";
 import {
   INTERACTIONS,
   interactionSlots,
@@ -28,6 +29,7 @@ export class ResidentDirector {
       a.position.copy(home.position);
       a.rotation.y = home.rotation;
       delete a.rig.motion;
+      a.rig.stride=0;
       poseResident(a.rig, "idle", 0);
     }
     this.task = null;
@@ -90,7 +92,6 @@ export class ResidentDirector {
       phase: "walk",
       elapsed: 0,
       speed: 0,
-      gait: 0,
     };
     this.status(`Walking to ${target.label || target.asset}…`);
   }
@@ -134,13 +135,8 @@ export class ResidentDirector {
         travelled += step;
         if (step === len) task.path.shift();
       }
-      task.gait += travelled / 1.25;
-      animateResident(
-        a.rig,
-        task.phase === "return" ? "carry-walk" : "walk",
-        task.gait,
-        dt,
-      );
+      const gait = task.phase === "return" ? "carry-walk" : "walk";
+      animateResident(a.rig,gait,strideTime(a.rig,gait,travelled),dt,0,this.time);
       if (!task.path.length) {
         if (task.phase === "return") {
           task.phase = "holding";

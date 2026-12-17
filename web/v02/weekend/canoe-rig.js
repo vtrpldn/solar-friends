@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {plantFeet} from '../residents/stride.js';
+import {cargoGrip} from '../residents/work-motion.js';
 import {applyMatteFinish} from './painted-village.js';
 
 const {lerp, smoothstep, clamp} = THREE.MathUtils;
@@ -56,11 +58,16 @@ function rigBoat(boat) {
   return rig;
 }
 
+// A quicker drive under load followed by a longer recovery. Use the
+// same changing phase for the blade, ripples and torso.
+const strokePhase = stroke => stroke-.14*Math.cos(stroke);
+
 // Facing the bow, the rower pushes both handles away while the blades
 // sweep aft. Lift them clear and feather the broad faces on the return.
 // Lift the stowed oars over the rails before swinging them into the pins.
 function oarPoint(side,stroke,rowing,radius,out,oar) {
   const swing = smoothstep(rowing,.28,.87), dip = smoothstep(rowing,.66,1);
+  stroke = strokePhase(stroke);
   const drive = Math.sin(stroke);
   const tilt = -Math.asin(dip*(.135+.066*drive)/grip);
   const yaw = lerp(-Math.PI/2,Math.asin(.164*Math.cos(stroke)/(grip*Math.cos(tilt))),swing);
@@ -70,7 +77,7 @@ function oarPoint(side,stroke,rowing,radius,out,oar) {
   out.set(side*(lerp(.405,.655,swing)+.079*arc),.313+lift,lerp(-.06,.276,swing));
   if (oar) {
     oar.position.copy(out);
-    const feather = 1-dip*smoothstep(drive,-.62,.07);
+    const feather = 1-dip*smoothstep(drive,-.88,.12);
     oar.rotation.set(side*feather*Math.PI/2,side>0?-yaw:Math.PI+yaw,tilt,'YZX');
   }
   out.x += radius*side*Math.cos(tilt)*Math.cos(yaw);
@@ -104,24 +111,47 @@ function reach({shoulder,elbow},side,target,weight) {
   elbow.quaternion.slerp(rotation,weight);
 }
 
-// With the pelvis on the .278 m thwart, plant both soles on the .061 m
-// floorboards. Counter the torso pitch so the feet stay put through a pull.
-const shin = Math.hypot(.455,.055), thigh = .38;
-const seatedY = .396;
-function bendLeg({hip,knee,shoe},side,seat,step,pitch,stride) {
-  // Step off the middle bench one foot at a time. The sole must clear
-  // the front edge before it can descend to the bottom of the hull.
-  const forward = lerp(.055,.573,smoothstep(seat,.012,.86));
-  const plant = smoothstep(seat,.49+side*.054,.944+side*.054);
-  const drop = lerp(.835,seatedY-.343,seat)+.217*plant-.051*Math.sin(Math.PI*seat);
-  const d = Math.hypot(drop,forward);
-  const bend = Math.acos((d*d-thigh*thigh-shin*shin)/(2*thigh*shin));
-  const raise = Math.atan2(forward,drop)+Math.acos((d*d+thigh*thigh-shin*shin)/(2*thigh*d));
-  const sit = smoothstep(seat,0,.07);
-  const lift = step*(side>0?.58:.21)+.37*Math.max(0,stride*side);
-  hip.rotation.x = lerp(hip.rotation.x,-raise,sit)-pitch-lift;
-  knee.rotation.x = lerp(knee.rotation.x,bend+Math.atan2(.055,.455),sit)+lift*1.54;
-  shoe.rotation.x = -pitch-hip.rotation.x-knee.rotation.x;
+// The resident and canoe are siblings in separate scene layers. Keep
+// a foot planted on the pier until the other can step over the gunwale.
+// All coordinates below are in metres relative to the pier or the hull.
+const feet = [new THREE.Vector3(),new THREE.Vector3()];
+const inverseRoot = new THREE.Quaternion(), landing = new THREE.Vector3();
+function deckStep(foot,t,start,end,x,z) {
+  const travel = smoothstep(t,start,end);
+  foot.x = lerp(foot.x,x,travel);
+  foot.z = lerp(foot.z,z,travel);
+  foot.y += .092*Math.sin(Math.PI*travel);
+}
+
+function footing(g,boat,t,seat) {
+  const [left,right]=feet;
+  if (seat===1) {
+    // Seated on the middle thwart. Both soles rest against the floorboards
+    // throughout each stroke, regardless of how far the shoulders turn.
+    left.set(-.125,.126,.573);
+    right.set(.125,.126,.573);
+  } else {
+    left.set(-.125,.315,3.055);
+    right.set(.125,.315,3.055);
+    deckStep(left,t,0,.11,.219,3.503);
+    deckStep(right,t,.11,.212,.682,3.733);
+    deckStep(left,t,.212,.297,.779,4.03);
+    inverseRoot.copy(g.quaternion).invert();
+    for (let i=0;i<2;i++) {
+      const foot=feet[i];
+      const over = i ? smoothstep(t,.297,.463) : smoothstep(t,.463,.67);
+      // Lower the forward foot first, then settle the other one beside it.
+      const forward = i ? smoothstep(seat,0,.68) : smoothstep(seat,.16,.94);
+      const down = smoothstep(forward,.46,1);
+      landing.set(lerp(i ? .058 : -.19, i ? .125 : -.125,forward),
+        .343+.086*Math.sin(Math.PI*forward)-.217*down,lerp(-.04,.533,forward));
+      landing.applyQuaternion(boat.quaternion).add(boat.position);
+      foot.lerp(landing,over);
+      foot.y += .274*Math.sin(Math.PI*over);
+      foot.add(boat.parent.position).sub(g.position).applyQuaternion(inverseRoot);
+    }
+  }
+  plantFeet(g.rig,feet);
 }
 
 const hipSpace = new THREE.Matrix4(), hand = new THREE.Vector3();
@@ -136,23 +166,42 @@ export function poseCanoeResident(g,boat,pose={}) {
   oarPoint(-1,stroke,row,-grip,mount.left,mount.oars[0]);
   oarPoint(1,stroke,row,-grip,mount.right,mount.oars[1]);
   if (!g) return;
-  const {hips,head,legs,arms} = g.rig;
+  const {hips,head,arms,cargo} = g.rig;
   const balance = Math.max(boarding,seat);
   const step = Math.sin(Math.PI*(pose.across ?? boarding))*(1-seat);
   const stride = Math.sin(boarding*Math.PI*2)*(1-seat);
   const hold = smoothstep(row,0,.17), drive = smoothstep(row,.31,.88);
   const windup = Math.sin(Math.PI*cast);
   const sway = Math.sin(time*2.26);
-  const lean = lerp(.075+.19*hold,.072-.193*Math.cos(stroke),drive)
-    + fishing*(.14*cast-.16*windup+.037*sway-.066*bite);
-  hips.position.y = lerp(hips.position.y,seatedY,seat);
+  const pull = strokePhase(stroke);
+  const hauling = pose.stage==='haul' ? Math.sin(Math.PI*pose.u) : 0;
+  const gather = pose.stage==='land' && pose.caught ? smoothstep(pose.u,.06,.36) : 0;
+  const scan = (pose.stage==='turn' || pose.stage==='align') ? Math.sin(Math.PI*pose.u) : 0;
+  // Lead with the shoulders just ahead of the handles. Keep the gaze
+  // level on a stroke, check the approaching pier before stepping off.
+  const lean = lerp(.075+.19*hold,.072-.193*Math.cos(pull+.13),drive)
+    + .102*step + fishing*(.14*cast-.16*windup+.037*sway-.066*bite);
+  hips.position.x *= 1-balance;
+  hips.position.z *= 1-balance;
+  const crouch = .054*boarding+.061*Math.sin(Math.PI*boarding)+.093*step+.083*step**4;
+  hips.position.y = lerp(hips.position.y-crouch,.396,seat);
   hips.rotation.x = lerp(hips.rotation.x,lean,balance);
-  hips.rotation.z = .13*step;
-  hips.rotation.y = fishing*(net?.10*sway:.095+.12*windup);
-  head.rotation.x = lerp(head.rotation.x,.095-.7*lean+.13*fishing*cast,balance);
-  head.rotation.y = lerp(head.rotation.y,.038*Math.sin(time*.84)+.084*fishing,balance);
+  hips.rotation.z = lerp(hips.rotation.z,.082*step-.02*drive*Math.sin(pull),balance);
+  hips.rotation.y = lerp(hips.rotation.y,.047*scan+fishing*(net ? .10*sway : .095+.12*windup),balance);
+  const gaze=.105-.75*lean+.145*fishing*cast+.082*bite+.17*step+.075*hauling;
+  head.rotation.x = lerp(head.rotation.x,gaze,balance);
+  head.rotation.y = lerp(head.rotation.y,.038*Math.sin(time*.84)+.27*scan-.105*fishing*cast,balance);
   head.rotation.z *= 1-.77*balance;
-  for (let i=0; i<2; i++) bendLeg(legs[i],i?1:-1,seat,step,hips.rotation.x,stride);
+  footing(g,boat,pose.step??1,seat);
+
+  // Gather the landed catch into the same crate and side grips used
+  // on shore. Keep it in the resident's hands all the way off the boat.
+  if (gather>0) {
+    cargo.position.set(0,.14,.42);
+    cargo.quaternion.copy(hips.quaternion).invert();
+    cargo.scale.setScalar(smoothstep(gather,.26,.95));
+    cargo.visible=cargo.scale.x>0;
+  }
 
   boat.updateWorldMatrix(true,false);
   hips.updateWorldMatrix(true,false);
@@ -165,11 +214,20 @@ export function poseCanoeResident(g,boat,pose={}) {
     if (fishing) {
       // Gather net cord hand over hand, or raise and flick the rod while
       // the other hand stays near the reel.
-      if (net) target.set(side*(.177+.171*windup+.062*cast),
-        .678+.192*windup+side*.062*sway,.296+.11*cast+side*.081*sway);
-      else if (i) target.set(.205,.693+.262*windup+.054*cast+.019*sway,
-        .258-.11*windup+.182*cast);
-      else target.set(-.116,.629+.086*windup+.021*sway,.223+.112*cast);
+      if (net) {
+        const loop = time*2.26;
+        const draw = .031+.056*hauling;
+        target.set(side*(.177+.171*windup+.062*cast),
+          .678+.192*windup+side*draw*Math.cos(loop),
+          .296+.11*cast+side*draw*Math.sin(loop));
+      } else if (i) {
+        target.set(.205,.693+.262*windup+.054*cast+.019*sway,
+          .258-.11*windup+.182*cast);
+      } else {
+        const reel = time*6.87;
+        target.set(.048,.654+.112*windup+.042*hauling*Math.cos(reel),
+          .249+.087*cast+.042*hauling*Math.sin(reel));
+      }
       // A tug on the float lifts the wrists and draws the elbows back.
       target.y += .042*bite;
       target.z -= .034*bite;
@@ -182,7 +240,8 @@ export function poseCanoeResident(g,boat,pose={}) {
     hand.x = lerp(side*(.355+.305*step),hand.x,sit);
     hand.y = lerp(-.104+.208*step,hand.y,sit);
     hand.z = lerp(.188+stride*side*.119,hand.z,sit);
-    reach(arms[i],side,hand,balance);
+    if (gather>0) hand.lerp(cargoGrip(cargo,side,target),gather);
+    reach(arms[i],side,hand,Math.max(balance,gather));
   }
   hipSpace.invert();
   for (let i=0; i<2; i++) {
@@ -192,5 +251,6 @@ export function poseCanoeResident(g,boat,pose={}) {
       .applyQuaternion(shoulder.quaternion).add(shoulder.position)
       .applyMatrix4(hipSpace);
   }
+  mount.gather=gather;
   return mount;
 }

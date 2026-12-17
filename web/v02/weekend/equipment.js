@@ -11,8 +11,19 @@ export function equipmentSummary(s, id) {
   const wear=e.wear[id]||0, broken=Math.min(owned,Math.floor(wear/EQUIPMENT_LIFE));
   const repairing=(s.operations||[]).filter(o=>!o.done&&o.recipe===`repair_${id}`).length;
   const borrowers=Object.entries(e.loans).filter(([,loan])=>loan.item===id).map(([person])=>s.people.find(r=>r.id===person)?.name || person);
+  if(id==='bicycle') for(const r of s.people)if(r.outsideWork?.bicycle)borrowers.push(r.name);
+  if(id==='wheelbarrow') for(const t of [s.trip,s.secondTrip])if(t?.barrow)borrowers.push(s.people.find(r=>r.id===t.person)?.name||'Unloading');
   return {owned,broken,repairing,borrowers,available:Math.max(0,owned-Math.max(broken,repairing)-borrowers.length),wear};
 }
+// Travel tools are checked out for a whole journey. Charge wear on return,
+// so a wheel cannot break halfway through a load or strand a commuter.
+function travelWear(s,id,seconds) {
+  if(s.mode==='sandbox')return;
+  const e=equipmentState(s);
+  e.wear[id]=Math.min((s.materials[id]||0)*EQUIPMENT_LIFE,(e.wear[id]||0)+seconds);
+}
+export function finishBikeRide(s,seconds) {travelWear(s,'bicycle',seconds);}
+export function finishBarrowLoad(s,seconds) {travelWear(s,'wheelbarrow',seconds);}
 export function protectedEquipment(s,id) {
   if (!ITEMS[id]?.durable) return 0;
   const status=equipmentSummary(s,id);

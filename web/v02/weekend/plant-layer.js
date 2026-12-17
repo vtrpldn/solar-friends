@@ -13,15 +13,19 @@ import {campRect} from './camp.js';
 import {trodden} from './footfall.js';
 import {applyMatteFinish} from './painted-village.js';
 
+export const aquatic=kind=>['lilies','vitoria','aguape'].includes(kind);
 const habitats = {
+  amazonia:{shade:['maranta','fern','maranta','heliconia'],open:['spires','heliconia','maranta'],bank:['arrowhead','fern','heliconia']},
+  pantanal:{shade:['fern','arrowhead'],open:['plume','spires','plume'],bank:['arrowhead','fern','arrowhead']},
+  pampa:{shade:['caraguata','daisies'],open:['caraguata','plume','daisies','everlasting','cortaderia'],bank:['cortaderia','spires']},
   'mata-atlantica': {
-    shade: ['fern','fern','heliconia'], open: ['daisies','spires','plume'], bank: ['heliconia','fern'],
+    shade: ['xaxim','fern','anthurium','heliconia'], open: ['daisies','spires','plume'], bank: ['heliconia','fern','anthurium'],
   },
   cerrado: {
-    shade: ['everlasting','plume','plume'], open: ['plume','everlasting','plume','spires'], bank: ['fern','plume'],
+    shade: ['everlasting','plume','plume'], open: ['plume','everlasting','canela','spires'], bank: ['fern','capim-dourado','capim-dourado'],
   },
   caatinga: {
-    shade: ['rosette','prickly','rosette'], open: ['plume','prickly','rosette','everlasting'], bank: ['plume','rosette'],
+    shade: ['rosette','prickly','melon'], open: ['plume','prickly','rosette','everlasting','xique','melon'], bank: ['plume','rosette'],
   },
 };
 const pick = (items, random) => items[Math.floor(random()*items.length)];
@@ -33,6 +37,9 @@ export function plantColonies(s, defs, biome) {
     if (x < CELL_MIN+1 || z < CELL_MIN+1 || x > CELL_MAX-1 || z > CELL_MAX-1 ||
         coastAt(x,z,8,seed) || accessRoadAt(x,z,1.4) || Math.hypot(x-s.stock.x,z-s.stock.z)<3.5 ||
         (!bank && riverBankAt(x,z,.8,seed))) return;
+    // Large specimens punctuate a patch. Keep the smaller plants around them.
+    if(kind==='xaxim'&&terrainNoise(x,z,seed^0x729)>.32)kind='fern';
+    if(kind==='cortaderia'&&terrainNoise(x,z,seed^0x729)>.48)kind='plume';
     items.push({kind, x, z, scale, rotation:random()*Math.PI*2, variant:random()<.5?0:1});
   }
   function cluster(kind, x, z, count, spread, size) {
@@ -64,15 +71,34 @@ export function plantColonies(s, defs, biome) {
   // the waterline. Keep the centre of the channel clear.
   for(const side of [-1,1]){
     for(let start=CELL_MIN+2;start<CELL_MAX-2;start+=2.3+random()*(dry?8:5)){
-      const fringe=pick(habitat.bank,random), pads=random()<(dry?.19:.5);
+      const fringe=pick(habitat.bank,random), pads=random()<(dry?.19:biome==='pantanal'?.81:.5);
+      const sheltered=terrainNoise(start/9,side,seed^0x5437)>.42;
       for(let j=0;j<5;j++){
         const z=start+random()*2.9, wz=(z-32)*2;
         const width=riverWidth(wz,seed), bank=32+(riverCenter(wz,seed)+side*width)/2;
         put('cattail',bank+side*(.08+random()*.41),z,.63+random()*.6,true);
         if(j<3)put(fringe,bank+side*(1.15+random()*1.4),z,.84+random()*.63,true);
-        if(j<2&&pads&&width>1.95)put('lilies',bank-side*(.46+random()*.19),z,.79+random()*.54,true);
+        if(j<2&&pads&&width>1.95){
+          const giant=biome==='amazonia'&&sheltered&&width>3.5;
+          const kind=giant?'vitoria':biome==='pantanal'&&sheltered?'aguape':'lilies';
+          put(kind,bank-side*(.46+random()*.19),z,giant?.9+random()*.14:.79+random()*.54,true);
+        }
       }
     }
+  }
+  // Fine grass follows broad moisture bands, with gaps between runs.
+  // A separate stream leaves all other colonies intact.
+  const meadow=landRandom(seed^0x9762);
+  const attempts={pampa:3900,pantanal:2400,cerrado:1800,caatinga:600}[biome]||0;
+  for(let i=0;i<attempts;i++){
+    const x=CELL_MIN+meadow()*MAP_CELLS,z=CELL_MIN+meadow()*MAP_CELLS;
+    const patch=terrainNoise(x/7,z/6,seed^0xfa12);
+    if(patch<.32)continue;
+    const wz=(z-32)*2;
+    const distance=Math.abs((x-32)*2-riverCenter(wz,seed))-riverWidth(wz,seed);
+    const moist=distance<12||biome==='pantanal'&&patch>.6;
+    const grass=moist?'sedge':biome==='pampa'?'campo-fino':'flecha';
+    put(grass,x,z,(.66+patch*.65)*(.78+meadow()*.45));
   }
   return items;
 }
@@ -119,7 +145,7 @@ export function createPlantLayer(items, wind) {
     mesh.name=key;
     mesh.frustumCulled=false; // individual instances culled in frame()
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.castShadow=kind!=='lilies';
+    mesh.castShadow=!aquatic(kind)&&!['campo-fino','sedge','flecha'].includes(kind);
     mesh.receiveShadow=true;
     mesh.customDepthMaterial=sway;
     root.add(mesh);
@@ -137,7 +163,7 @@ export function createPlantLayer(items, wind) {
         p.clear=clear(p.x,p.z);
         if(p.clear){
           transform.position.copy(world(p.x,p.z));
-          if(p.kind==='lilies')transform.position.y=.078;
+          if(aquatic(p.kind))transform.position.y=.078;
           if(p.kind==='cattail')transform.position.y=.03;
           transform.rotation.y=p.rotation;
           transform.scale.setScalar(p.scale);
@@ -170,5 +196,19 @@ export function createPlantLayer(items, wind) {
       mesh.instanceMatrix.needsUpdate=true;
     }
   }
-  return {root,update,frame};
+  // Look up flowering patches only when a visitor arrives. The existing
+  // occupancy mask already excludes paths, buildings and trampled plants.
+  const nectar={heliconia:1.18,spires:.84,daisies:.48,everlasting:.75,anthurium:1.13,canela:1.15,aguape:.55,arrowhead:1.26};
+  const flowers=items.filter(p=>nectar[p.kind]);
+  function nearbyFlower(x,z){
+    let best=null,distance=16**2;
+    for(const p of flowers){
+      if(!p.visible)continue;
+      const d=((p.x-32)*2-x)**2+((p.z-32)*2-z)**2;
+      if(d<distance){distance=d;best=p;}
+    }
+    if(!best)return null;
+    return {x:(best.x-32)*2,z:(best.z-32)*2,h:nectar[best.kind]*best.scale,plant:best};
+  }
+  return {root,update,frame,nearbyFlower};
 }

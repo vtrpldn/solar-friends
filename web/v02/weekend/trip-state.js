@@ -4,7 +4,7 @@ export const activeTrips=s=>[s.trip,s.secondTrip].filter(Boolean);
 export function purchaseQuantity(trip,materials){
  if(!trip||trip.saleOnly||trip.project||trip.shipments)return 0;
  if(trip.foodLots)return trip.foodLots.reduce((n,lot)=>n+lot.n,0);
- return trip.foodSpoiled?0:(materials[trip.material]?.quantity??trip.quantity??0);
+ return trip.foodSpoiled?0:(trip.remaining??materials[trip.material]?.quantity??trip.quantity??0);
 }
 export function returnedFoodQuantity(s,trip){
  if(!trip?.exports?.length)return 0;

@@ -21,7 +21,7 @@ export const harvestExpired=(b,time)=>b.stage==='harvestable'&&harvestFactor(b,t
 export const harvestYield=(b,time)=>Math.floor(edibleYield(b,time));
 function edibleYield(b,time){
  const health=b.stage==='failed'?0:Math.min(b.elapsed?Math.max(0,1-b.stress/b.elapsed):1,1-(b.droughtDamage||0));
- return b.w*b.d*CROPS[b.crop].yieldKg*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)*health*harvestFactor(b,time);
+ return b.w*b.d*CROPS[b.crop].yieldKg*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)*health*harvestFactor(b,time)*(1+(b.pollination||0))*(b.browsed?.92:1);
 }
 // Per-site switch for seed and compost orders. Unset follows the village Auto-buy setting.
 export const farmAutoBuy=(s,p)=>p?.autoBuyInputs??s.autoBuy!==false;
@@ -97,6 +97,7 @@ export function finishFarmJob(s,p,op){
  case 'plant':
   if(b.legumeCredit&&!crop.legume)b.fertility=Math.min(1,b.fertility+b.legumeCredit);
   delete b.legumeCredit;
+  delete b.browsed;delete b.pollination;
   Object.assign(b,{stage:s.mode==='sandbox'?'harvestable':'growing',growth:s.mode==='sandbox'?1:0,stress:0,elapsed:0,drySeconds:0,droughtDamage:0,plantedAt:s.time});
   {const seeds=materialMass(op.input),grown=s.mode==='sandbox'?potentialBiomass(b):0;b.sownSeedKg+=seeds;b.grownBiomassKg+=grown;b.standingBiomassKg=seeds+grown;}
   if(s.mode==='sandbox')b.ripeAt=s.time;else delete b.ripeAt;
@@ -106,6 +107,7 @@ export function finishFarmJob(s,p,op){
  case 'clear':case 'harvest':{
   const health=Math.min(b.elapsed?Math.max(0,1-b.stress/b.elapsed):1,1-(b.droughtDamage||0));
   const edible=op.farm.action==='harvest'?edibleYield(b,s.time):0;
+  if(b.browsed&&s.nature)s.nature.lost+=edible*.08/.92;
   const carry=p.harvestRemainder??={};
   const combined=edible+(carry[b.crop]||0);
   const kg=Math.floor(combined);
@@ -158,7 +160,9 @@ export function cultivationStep(s,dt,useWater,defs){
     if(!growing)continue;
     const before=b.growth;
     b.growth=Math.min(1,b.growth+days/crop.days*condition*bedSeason(p,crop,season));
-    const biomass=(b.growth-before)*potentialBiomass(b);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
+    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*(s.nature?.pollen||0):0;
+    if(extra)b.pollination=Math.min(.12,(b.pollination||0)+extra);
+    const biomass=(b.growth-before)*potentialBiomass(b)+extra*(potentialBiomass(b)-area*crop.residue);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
     if(b.growth>=1){b.stage='harvestable';b.ripeAt=s.time;}
    }
   }
@@ -174,6 +178,7 @@ export function validCultivation(s){
   if(!CULTIVATION_KEYS.includes(p.key)||f.version!==1||!Array.isArray(f.beds)||f.beds.length!==layout.length)return false;
   for(const [i,b]of f.beds.entries()){
    if(!validCropStress(b))return false;
+   if(b.browsed!==undefined&&typeof b.browsed!=='boolean'||b.pollination!==undefined&&(!Number.isFinite(b.pollination)||b.pollination<0||b.pollination>.12))return false;
    if(b.id!==i||['x','z','w','d'].some(k=>b[k]!==layout[i][k])||!cropId(b.crop)||![.5,1,1.5].includes(b.density)||typeof b.irrigation!=='boolean'||!['leave','collect'].includes(b.residues))return false;
    if(b.rotation!==undefined&&b.rotation!=='rest'&&!cropId(b.rotation))return false;
    if(b.legumeCredit!==undefined&&(!Number.isFinite(b.legumeCredit)||b.legumeCredit<=0||b.legumeCredit>LEGUME_CREDIT||!['harvested','prepared','planted'].includes(b.stage)))return false;

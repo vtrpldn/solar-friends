@@ -5,6 +5,9 @@ const definitions = new Map(ASSETS.map(a=>[a.id,a]));
 import { placementPosition, MAP_CELLS, MAP_METRES } from './layout.js';
 const HALF=MAP_METRES/2;
 export const BIOMES = {
+  amazonia:{name:'Amazônia',colors:['#285f41','#568451','#98b468']},
+  pantanal:{name:'Pantanal',colors:['#548976','#9db767','#bda461']},
+  pampa:{name:'Pampa',colors:['#92a866','#bfd27d','#b29d67']},
   flat: { name: 'Flat art gallery', colors: ['#a9b983','#a9b983','#a9b983'] },
   'mata-atlantica': { name: 'Mata Atlântica', colors: ['#486d3c','#708c50','#8b7953'] },
   cerrado: { name: 'Cerrado', colors: ['#b3ad68','#b58951','#95613f'] },
@@ -18,6 +21,9 @@ export function baseHeight(id,x,z) {
   // A broad, gently graded central clearing keeps a useful settlement area.
   const clearing = ease((Math.hypot(x,z)-12)/24);
   if (id === 'mata-atlantica') return clearing*(4.5+rolling*4+detail*1.1);
+  if(id==='amazonia')return clearing*(4+rolling*3+detail*.8);
+  if(id==='pantanal')return clearing*(1.15+rolling+detail*.3+3.6*ease((Math.abs(x)-60)/32));
+  if(id==='pampa')return clearing*(2.5+rolling*2.1+detail*.22);
   if (id === 'cerrado') return clearing*(3+rolling*2.5+Math.sin(z*.055)*1.2);
   if (id === 'caatinga') return clearing*(2.5+Math.abs(rolling)*5+detail*.7);
   throw Error(`Unknown biome: ${id}`);
@@ -86,13 +92,16 @@ export function buildTerrain(id,records=[]) {
 
 export function biomeLandscape(id) {
   const species = {
+    amazonia:['castanheira','acai','embauba','castanheira'],
+    pantanal:['caranda','cambara','campo','bunchgrass'],
+    pampa:['espinilho','butia','bunchgrass','campo','campo'],
     'mata-atlantica':['jequitiba','jucara','embauba','pau_brasil','landscape-0','landscape-1'],
     cerrado:['pequi','barbatimao','bunchgrass','campo','landscape-2','landscape-6'],
     caatinga:['umbuzeiro','jurema','mandacaru','macambira','landscape-3','landscape-4'],
   }[id];
   if(!species)return [];
   const records=[];
-  const spacing=id==='mata-atlantica'?4:id==='cerrado'?5:6;
+  const spacing=['mata-atlantica','amazonia'].includes(id)?4:id==='cerrado'?5:6;
   for(let row=3;row<MAP_CELLS-4;row+=spacing)for(let column=3;column<MAP_CELLS-4;column+=spacing){
     const n=((Math.imul(column+713,374761393)^Math.imul(row+151,668265263))>>>0)%1009;
     if(n%4===0 || Math.hypot(column-(MAP_CELLS/2-1),row-(MAP_CELLS/2-1))<10)continue;

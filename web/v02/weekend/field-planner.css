@@ -1,0 +1,63 @@
+/* Field notebook. Keep confirmation visible while editing a plan. */
+#cultivation-panel.farm-placement {
+  width: 374px;
+  bottom: auto;
+  height: fit-content;
+  top: 134px;
+  max-height: min(646px, calc(100vh - 228px));
+}
+#cultivation-panel.farm-placement .farm-heading {padding: 12px 17px 11px;}
+#cultivation-panel.farm-placement #farm-content {
+  display: flex; flex-direction: column; min-height: 0; padding: 0;
+  overflow: hidden; scrollbar-gutter: auto;
+}
+.field-tools {padding: 13px 17px 12px; overflow-y: auto; min-height: 0;}
+.field-geometry, .field-buy {display: flex; align-items: center; justify-content: space-between; gap: 8px;}
+#cultivation-panel #field-summary {padding: 0; font-weight: 600; font-size: 16px; line-height: 26px;}
+#cultivation-panel #field-reset {font-size: 11px; padding: 3px 9px; min-height: 25px;}
+#cultivation-panel #field-help {min-height: 32px; margin: 2px 0 9px; color: #596444;}
+#cultivation-panel #field-help.field-error {color: #963f26; font-weight: 600;}
+.field-presets {display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; margin-bottom: 12px;}
+#cultivation-panel [data-field-preset] {
+  padding: 6px 2px 8px; line-height: 1.2; font-size: 12px; font-weight: 550;
+  border: 1px solid #cbbd97; background: #fffbed;
+}
+#cultivation-panel [data-field-preset]:hover {background: #f5f2d3; border-color: #91a16c;}
+#cultivation-panel [data-field-preset][aria-pressed=true] {
+  background: #e5edca; border-color: #546d44; box-shadow: inset 0 0 0 1px #546d44;
+}
+.field-presets svg {display:block; margin:auto auto 3px;}
+.field-chip {display: inline-block; width: 10px; height: 10px; margin-right: 5px; border: 1px solid #354b3788; border-radius: 50%;}
+#cultivation-panel .field-tools select {margin-top: 4px; padding: 7px 5px;}
+#cultivation-panel .field-buy {margin-top: 9px; font-size: 12px;}
+#cultivation-panel #field-purchases {width: auto; margin: 0;}
+.field-estimates {
+  display: grid; grid-template-columns: repeat(3,1fr); text-align: center;
+  border-block: 1px solid #d2c59f; margin: 13px 0 8px; padding: 9px 0;
+}
+.field-estimates div+div {border-left: 1px solid #d2c59f;}
+.field-estimates span {display:block; font-size:11px; color: #596444;}
+.field-estimates strong {display:block; font-size:15px; font-weight:600;}
+.field-footer {flex-shrink:0; border-top: 1px solid #d4c9a7; padding: 10px 17px 14px; background: #f7edcf;}
+#cultivation-panel #field-cost {margin-bottom: 7px; font-weight: 550; text-align:center;}
+#cultivation-panel #confirm-field:not(:disabled):hover {background: #526c45;}
+
+
+/* Keep the seed budget and daily water estimate together on shorter desktops. */
+@media (max-height: 850px) {
+  #cultivation-panel.farm-placement {top:124px; max-height:min(646px, calc(100vh - 208px));}
+  #cultivation-panel.farm-placement .farm-heading {padding:7px 14px;}
+  #cultivation-panel.farm-placement .farm-heading small {display:none;}
+  #cultivation-panel.farm-placement h2 {margin:0;}
+  .field-tools {padding:8px 15px;}
+  #cultivation-panel #field-help {min-height:18px; margin:0 0 6px;}
+  .field-presets {margin-bottom:7px;}
+  #cultivation-panel [data-field-preset] {padding:3px 2px 5px;}
+  .field-presets svg {height:31px; width:auto; margin-bottom:0;}
+  .field-tools .farm-control-pair {gap:6px 10px;}
+  #cultivation-panel .field-tools select {padding:5px; margin-top:2px;}
+  .field-estimates {margin:8px 0 5px; padding:4px 0;}
+  #cultivation-panel .field-buy {margin-top:5px;}
+  .field-footer {padding:6px 16px 9px;}
+  #cultivation-panel #field-cost {margin-bottom:4px;}
+}

@@ -69,7 +69,8 @@ for(const b of BINDINGS.filter(b=>b.panel&&trays[b.id])){
 }
 const modals=[...BINDINGS.filter(b=>b.screen).map(b=>[b,'management']),[BINDINGS.find(b=>b.id==='residents'),'people'],[BINDINGS.find(b=>b.id==='advance-days'),'time-skip-dialog']];
 for(const [b,id] of modals){
-  await press(b.key[0]);assert.equal(await openDialog(),id,`${b.label} opens ${b.text}`);
+  const shortcut=(b.shift===true?'Shift+':'')+b.key[0];
+  await press(shortcut);assert.equal(await openDialog(),id,`${b.label} opens ${b.text}`);
   if(b.screen)assert.equal(await page.locator(`.management-tabs [data-manage="${b.screen}"]`).getAttribute('aria-pressed'),'true');
   assert(await page.evaluate(id=>{const a=document.activeElement;return document.getElementById(id).contains(a)&&a.id!==id;},id),`${b.text} opens with a control focused`);
   // Tab wraps at both ends of the dialog instead of leaving for the browser toolbar.
@@ -79,7 +80,7 @@ for(const [b,id] of modals){
   await press('b');assert.equal(await openDialog(),id,'other shortcuts wait behind a modal');assert(!await visible('#build'));
   await press('Escape');assert.equal(await openDialog(),null,`Esc closes ${b.text}`);
   assert.equal(await paused(),true,`${b.text} leaves a paused village paused`);
-  if(b.modal){await press(b.key[0]);await page.locator(`#${id} button`).first().focus();await press(b.key[0]);assert.equal(await openDialog(),null,`${b.label} also closes ${b.text}`);}
+  if(b.modal){await press(shortcut);await page.locator(`#${id} button`).first().focus();await press(shortcut);assert.equal(await openDialog(),null,`${b.label} also closes ${b.text}`);}
   await page.locator('#world').focus();
 }
 // Slash reaches whichever search is visible in the current screen.

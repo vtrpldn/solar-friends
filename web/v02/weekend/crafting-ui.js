@@ -1,3 +1,4 @@
+import {EQUIPMENT_IDS} from './resource-groups.js';
 import { CRAFT_SKILLS, skillLevel, craftStage } from './crafting.js';
 import { MATERIALS, materialCount, queueProduction, moveCraftJob } from './simulation.js';
 import { equipmentSummary, EQUIPMENT_LIFE } from './equipment.js';
@@ -28,7 +29,7 @@ function button(parent, text, key, action) {
   return el;
 }
 
-export function renderCrafting(s, root, notify, refresh) {
+export function renderCrafting(s, root, notify, refresh, open, planBuilding) {
   if (!views.has(s)) views.set(s, {section: 'make', selected: {}, sites: new Map(), scroll: {}, expanded: new Set(), message: ''});
   const ui = views.get(s), sameVillage = roots.get(root) === s;
   const oldSection = root.dataset.section;
@@ -37,7 +38,7 @@ export function renderCrafting(s, root, notify, refresh) {
   roots.set(root, s);
   root.replaceChildren();
   root.dataset.section = ui.section;
-  const redraw = () => renderCrafting(s, root, notify, refresh);
+  const redraw = () => renderCrafting(s, root, notify, refresh, open, planBuilding);
   const announce = message => {ui.message = message; notify(message);};
   const nav = add(root, 'nav', '', 'craft-tabs');
   nav.setAttribute('aria-label', 'Crafting activities');
@@ -72,7 +73,11 @@ export function renderCrafting(s, root, notify, refresh) {
     else if (ui.section === 'repair') {
       const equipment = equipmentSummary(s, recipe.equipmentRepair);
       status = equipment.repairing ? 'Repair in progress' : equipment.wear > 0 ? `${equipment.broken ? 'Broken · ' : ''}Needs repair` : 'Good condition';
-    } else status = recipeStatus(s, entry.recipeId, chosenWorkspace(s, recipe, ui.sites.get(id))) ? 'Requirements needed' : 'Ready to make';
+    } else {
+      const missing=recipeStatus(s, entry.recipeId, chosenWorkspace(s, recipe, ui.sites.get(id)));
+      status = missing || 'Ready to make';
+      row.classList.toggle('craft-ready',!missing);
+    }
     add(text, 'small', status);
   }
   const detail = add(layout, 'section', '', 'craft-detail');
@@ -126,8 +131,12 @@ export function renderCrafting(s, root, notify, refresh) {
       add(body, 'h4', 'Materials');
       const materials = add(body, 'dl', '', 'craft-materials');
       for (const [key, n] of Object.entries(recipe.input)) {
-        add(materials, 'dt', MATERIALS[key].name.charAt(0).toUpperCase() + MATERIALS[key].name.slice(1));
-        const have = materialCount(s, key);
+        const title=MATERIALS[key].name, label=title.charAt(0).toUpperCase() + title.slice(1);
+        const have=materialCount(s,key), term=add(materials,'dt');
+        if(have<n && open) {
+          const link=button(term,label+' ↗','supply-'+key,()=>open(EQUIPMENT_IDS.has(key)?'items':'resources',{stock:title}));
+          link.title='Find '+title+' in village stores';
+        } else term.textContent=label;
         add(materials, 'dd', `${quantityText(key, n)} needed · ${quantityText(key, have)} available`, have < n ? 'craft-shortage' : '');
       }
       const sites = craftWorkspaces(s, recipe), site = chosenWorkspace(s, recipe, ui.sites.get(id));
@@ -150,6 +159,15 @@ export function renderCrafting(s, root, notify, refresh) {
       const blocker = recipeStatus(s, recipeId, site);
       const reason = add(footer, 'p', blocker || 'Materials will be reserved when you start this job.', 'craft-readiness');
       reason.id = 'craft-readiness';
+      if(!sites.length && planBuilding) {
+        const siteName=recipe.kind==='supply-5'?'timber workbench':'workshop';
+        const planned=s.projects.find(p=>p.key===recipe.kind && !p.removal);
+        reason.textContent=planned?'The '+siteName+' is still under construction.':'This recipe needs a '+siteName+'.';
+        const plan=planned
+          ? button(footer,'View construction','workspace-project',()=>open('directory',{query:workspaceName(planned)}))
+          : button(footer,'Place '+siteName+' on map','workspace-project',()=>planBuilding(recipe.kind));
+        plan.className='craft-plan';
+      }
       const start = button(footer, recipe.equipmentRepair ? 'Start repair' : 'Make this item', 'start-job', () => {
         const error = queueProduction(s, site?.id, recipeId);
         if (error) {announce(error); redraw(); return;}

@@ -148,7 +148,9 @@ export function chooseNeed(s,r,i,api) {
    const waste=kind==='bowels'?1.5:.5;
    const facility=choose(node=>['eco_toilet','home'].includes(node.kind) && node.capacity[3]-node.water[3]>=waste);
    if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:true,label:kind==='bowels'?'Using the toilet':'Taking a pee break',animation:kind==='bowels'?'toilet':'pee',waste});return;}
-   // A discreet land-side camp latrine fallback; never use the river as a toilet.
+   // The fallback has its own private spot, but shares the camp's sealed waste tank.
+   const camp=s.infrastructure.nodes[0];
+   if(!camp?.enabled || camp.capacity[3]-camp.water[3]<waste)continue;
    const spot=api.groundSpot(r,api.camp(),i+8,true);
    if(spot) {assign(s,r,kind,spot,{label:'Using the temporary camp latrine',animation:kind==='bowels'?'toilet':'pee',waste});return;}
   }
@@ -172,7 +174,7 @@ export function chooseNeed(s,r,i,api) {
    }
   }
  }
- r.needBlocked=pending.includes("hydration") ? "Needs reachable clean water; carry some to a tank" : pending.includes("hunger") && !(foodPortions(s)>0) ? "Hungry: no food in stores" : pending[0]==="social" ? "Waiting for a friend to have a break" : "Looking for somewhere to meet this need";
+ r.needBlocked=['bladder','bowels'].includes(pending[0]) ? 'Waiting for a toilet or camp latrine service' : pending.includes("hydration") ? "Needs reachable clean water; carry some to a tank" : pending.includes("hunger") && !(foodPortions(s)>0) ? "Hungry: no food in stores" : pending[0]==="social" ? "Waiting for a friend to have a break" : "Looking for somewhere to meet this need";
  r.needRetryAt=s.time+12;
 }
 // Both needed and spontaneous conversations share the same consent, travel,
@@ -241,11 +243,10 @@ export function advanceNeed(s,r,dt,api) {
   }else if(!node||!canWash(s,node)||!useWater(s,node.id,1))return retry('Washing needs fresh water and space for greywater.');
   n.hygiene=task.river?78:95;r.cleanedAtWork=r.work;
  } else if(task.kind==='bladder'||task.kind==='bowels') {
-  if(node) {
-   if(node.capacity[3]-node.water[3]<task.waste){release(r);return true;}
-   node.water[3]+=task.waste;s.infrastructure.account.waterReceived+=task.waste;
-  }
-  else s.latrineWaste=(s.latrineWaste||0)+task.waste;
+  const tank=node||s.infrastructure.nodes[0];
+  if(!tank?.enabled || tank.capacity[3]-tank.water[3]<task.waste)return retry('Waiting for space in a toilet tank.');
+  tank.water[3]+=task.waste;
+  s.infrastructure.account.waterReceived+=task.waste;
   n[task.kind]=95;n.hygiene=clamp(n.hygiene-8);r.toiletAt=s.time;
  } else if(task.kind==='social') {
   n.social=95;n.fun=clamp(n.fun+15);

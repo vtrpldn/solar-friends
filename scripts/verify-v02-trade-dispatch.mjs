@@ -11,14 +11,14 @@ import {dayShiftOffer,requestDayShift} from '../web/v02/weekend/outside-work.js'
 
 // A partial batch straddles the produce stall's price change at 40 kg.
 const {s:market}=village({food:{cassava:37}});
-assert.equal(buyerQuote('cassava',MATERIALS.cassava).cents,2250);
+assert.equal(buyerQuote('cassava',MATERIALS.cassava).cents,1740);
 for(let i=0;i<4;i++)assert(sellMaterial(market,'cassava'));
 foodChange(market,'cassava',10);
 economyPolicies(market).sales.cassava={enabled:true,keep:0,above:0,daily:0};
 const preview=salePreview(market,'cassava',MATERIALS,PROCESSES,materialCount);
-assert.equal(preview.revenue,19.35); // 3 kg at R$2.25 and 7 kg at R$1.80
+assert.equal(preview.revenue,14.96); // 3 kg at R$1.74, 7 kg at 80%, floor once to cents
 automaticSales(market);
-assert.equal(market.trade.orders.at(-1).cents,1935);
+assert.equal(market.trade.orders.at(-1).cents,1496);
 assert(restore(save(market)));
 
 // 140 kg coming back and 192 kg going out are never a 332 kg load.

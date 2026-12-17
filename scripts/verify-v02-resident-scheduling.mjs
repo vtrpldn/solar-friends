@@ -158,7 +158,7 @@ console.log('PASS interrupted production pauses and resumes after outages and fu
 
 {
   const {s,sites:[plot,kitchen]}=setup({time:11*HOUR,buildings:['quintal','camp-kitchen'],
-    materials:{food:0,meals:0,cowpea_seed:2,greens:8}});
+    materials:{food:0,meals:0,cowpea_seed:2,greens:8,logs:2}});
   const hungry=s.people[0];
   hungry.needs.hunger=4;
   tick(s,.1);

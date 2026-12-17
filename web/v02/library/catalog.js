@@ -1,4 +1,5 @@
-import {FLOWERING_TREES} from './tree-species.js';
+import {FLOWERING_TREES,REGIONAL_TREES} from './tree-species.js';
+import {regionalTree} from './regional-trees.js';
 import {floweringTree} from './flowering-trees.js';
 import {FORAGING_ASSETS} from './foraging.js';
 import {beachPalms, shellfishBed, createFishingPier} from './seashore.js';
@@ -309,9 +310,11 @@ function limb(g, a, b, base, tip, hex = "#936039") {
 }
 function tree(kind, variant = 0) {
   if (FLOWERING_TREES[kind]) return floweringTree(kind,variant);
+  if (REGIONAL_TREES[kind]) return regionalTree(kind,variant);
   const g = group();
   const speciesSeed = [...kind].reduce((n,c) => n+c.charCodeAt(0),0)*.17;
   if (kind === "jucara") {
+    const fronds=9,segments=6;
     limb(g, [0, 0, 0], [0.12, 4.5, 0], 0.15, 0.095, "#9d9974");
     for (let y = 0.3; y < 4; y += 0.35)
       color(
@@ -329,13 +332,13 @@ function tree(kind, variant = 0) {
         "#bbb391",
       );
     limb(g, [0.1, 3.8, 0], [0.12, 4.65, 0], 0.13, 0.09, "#54834b");
-    for (let i = 0; i < 9; i++) {
-      const a = (i * Math.PI * 2) / 9 + variant * .37,
+    for (let i = 0; i < fronds; i++) {
+      const a = (i * Math.PI * 2) / fronds + variant * .37,
         len = 1.9 + (i % 2) * 0.2 - variant * .12;
       const direction = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
       let previous = [0.12, 4.6, 0];
-      for (let j = 1; j <= 6; j++) {
-        const t = j / 6,
+      for (let j = 1; j <= segments; j++) {
+        const t = j / segments,
           y = 4.6 + Math.sin(t * Math.PI) * 0.4 - t * 0.55;
         const point = [0.12 + direction.x * t * len, y, direction.z * t * len];
         limb(g, previous, point, 0.025, 0.015, "#526f38");
@@ -1294,7 +1297,8 @@ for (const a of ASSETS)
   if (descriptions[a.id]) a.description = descriptions[a.id];
 for (const [id,name] of Object.entries(FLOWERING_TREES))
   add(id,name,'Vegetation',[2,2],()=>tree(id));
-const nativeTrees = [...Object.keys(FLOWERING_TREES),"jequitiba","jucara","embauba","pau_brasil","pequi","barbatimao","umbuzeiro","jurema","mandacaru"];
+for(const [id,name] of Object.entries(REGIONAL_TREES))add(id,name,'Vegetation',[2,2],()=>tree(id));
+const nativeTrees = [...Object.keys(REGIONAL_TREES),...Object.keys(FLOWERING_TREES),"jequitiba","jucara","embauba","pau_brasil","pequi","barbatimao","umbuzeiro","jurema","mandacaru"];
 for (const id of nativeTrees) {
   const original=ASSETS.find(a=>a.id===id);
   for (const variant of [1,2]) {
@@ -1316,7 +1320,7 @@ for (const id of nativeTrees) {
       cylinder(g,stage?.06:.025,stage?.11:.04,h,'timber',0,h/2,0,6);
       for(let n=0;n<(stage?5:3);n++){
         const a=n*2.4,y=h*(.65+(n%2)*.13),r=stage?.55:.22;
-        if(id==='jucara') {
+        if(['jucara','acai','caranda','butia','licuri','buriti','acuri'].includes(id)) {
           for(let j=1;j<=3;j++)for(const side of [-1,1])
             leaf(g,Math.sin(a)*r*j/3,h+Math.sin(j)*r*.2,Math.cos(a)*r*j/3,a+side*.9,r*.65,'#4c7d42');
         } else if(id==='embauba') {
@@ -1465,7 +1469,7 @@ export function compactModel(root) {
   if (transparent.length) result.add(...transparent);
   for (const [material, groups] of batches) for (const {parts,castShadow,receiveShadow} of groups.values()) {
     const geo = new THREE.BufferGeometry();
-    for (const name of ["position", "normal", "uv"]) {
+    for (const name of ["position", "normal", "uv", "color"]) {
       if (!parts.every((p) => p.getAttribute(name))) continue;
       const size = parts[0].getAttribute(name).itemSize;
       const array = new Float32Array(
