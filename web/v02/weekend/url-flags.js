@@ -15,3 +15,4 @@ export const PREVIEWS = [
   'nature-preview',    // groves, deposits and natural land (=deposits|grove|flora|coast, &biome, &land-seed=N, &ocean-reach=8..40, &harbor[=line], &look=x,z, &nature=plain)
 ];
 // Other flags: mode=story|sandbox, performance, load-error (menu), land-seed, look.
+// Menu studies on menu.html: menu=sunset|river|villages.

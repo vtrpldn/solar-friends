@@ -1,3 +1,4 @@
+import { query } from "./url-flags.js";
 import { brl, brlWhole } from "./money.js";
 import "./keyboard-focus.js";
 import {renderDevTools} from './dev-tools.js';
@@ -176,7 +177,7 @@ $('setup-start').onclick=()=>{
  else start(pending);
 };
 
-if(new URLSearchParams(location.search).has('load-error')) $('menu-status').textContent='Your village could not be loaded. Its save has been preserved. Open Load village to export it or try the previous save; no fresh village has overwritten it.';
+if(query.has('load-error')) $('menu-status').textContent='Your village could not be loaded. Its save has been preserved. Open Load village to export it or try the previous save; no fresh village has overwritten it.';
 
 installDisabledInfo();
 renderDevTools(document.getElementById('dev-tools'));
@@ -217,4 +218,10 @@ for (const village of ECOVILLAGES) {
   button.append(biome);
   button.onclick = () => chooseStart(village);
   $("village-list").append(button);
+}
+
+if (query.has("menu")) {
+  import("./menu-studies.js").then(({ showStudy }) =>
+    showStudy(query.get("menu"), ECOVILLAGES, chooseStart)
+  );
 }
