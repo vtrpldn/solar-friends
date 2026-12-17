@@ -1,5 +1,50 @@
-// Inserted only in the gallery, after the same lighting, tone mapping and
-// depth pass used by the game's six styles. Colours here are display RGB.
+// Stable preference keys and shader branches shared by play and the gallery.
+export const treatments = {
+  bordado: {edition:3, name:'Bordado brasileiro', note:'Warm thread colours, raised seams and delicate gold edging.'},
+  terracotta: {edition:4, name:'Barro e terracota', note:'Warm fired clay, burnished edges and cool glazed water.'},
+  botanical: {edition:5, name:'Botanical expedition', note:'Sepia outlines and translucent leaf colours on ivory.'},
+  modernism: {edition:6, name:'Tropical modernism', note:'Flat emerald, coral, gold and cobalt shapes with deep graphic shadows.'},
+  vitral: {edition:7, name:'Vitral tropical', note:'Jewel-toned glass with dark lead seams around the village silhouettes.'},
+  pastel: {edition:8, name:'Serra pastel', note:'Peach sunlight, lavender shadows and mint foliage in soft pastel.'},
+  cyanotype: {edition:9, name:'Cianotipia', note:'A photographic negative in Prussian blue with luminous ivory outlines.'},
+  marquetry: {edition:10, name:'Marchetaria', note:'Fitted pieces of honey, walnut and rosewood with bevelled edges.'},
+  saojoao: {edition:11, name:'Noite de São João', note:'Indigo twilight and amber light spilling from the brightest surfaces.'},
+  neon: {edition:12, name:'Fliperama neon', note:'Electric cyan and hot pink trace the village like an arcade cabinet after dark.'},
+  sugar: {edition:13, name:'Vila de açúcar', note:'Strawberry roofs, pistachio lawns and thick vanilla icing on every ridge.'},
+  samba: {edition:14, name:'Samba gráfico', note:'Black ink leaps off the page, leaving a trail of red and yellow prints.'},
+  mercury: {edition:15, name:'Mercúrio mágico', note:'Pools of liquid chrome catch shifting bands of violet, lime and gold.'},
+  kaleidoscope: {edition:16, name:'Caleidoscópio', note:'Six mirrored slices turn the farm into a flower of repeating rooftops.'},
+};
+
+// Map a screen point back through the same sector fold as edition 16.
+export function unfoldPointer(mouse, aspect) {
+  const x=mouse.x*aspect, y=mouse.y;
+  const sector=Math.PI/3;
+  const turns=Math.atan2(y,x)/sector;
+  const angle=Math.abs(turns-Math.round(turns))*sector+.52;
+  const radius=Math.hypot(x,y)*.70;
+  mouse.set(Math.min(1,-.42+Math.cos(angle)*radius/aspect),Math.min(1,-.14+Math.sin(angle)*radius));
+}
+
+// Label one reflected copy, preferring the one nearest the pointer (or
+// the horizontal centre line for speech). Outside the source wedge there
+// is no visible copy to label.
+export function foldLabel(point,aspect,pointer) {
+  const x=(point.x+.42)*aspect, y=point.y+.14;
+  const radius=Math.hypot(x,y)/.70;
+  const offset=Math.atan2(y,x)-.52;
+  if(radius && (offset<0 || offset>Math.PI/6))return false;
+  let best=Infinity;
+  for(let i=0;i<12;i++){
+    const angle=Math.floor(i/2)*Math.PI/3+(i%2?-offset:offset);
+    const u=radius*Math.cos(angle)/aspect,v=radius*Math.sin(angle);
+    if(Math.abs(u)>1 || Math.abs(v)>1)continue;
+    const distance=pointer?Math.hypot((u-pointer.x)*aspect,v-pointer.y):Math.abs(v);
+    if(distance<best){point.x=u;point.y=v;best=distance;}
+  }
+  return best<Infinity;
+}
+
 export const shader = `
 if(edition>=3){
   vec3 rgb=gl_FragColor.rgb;

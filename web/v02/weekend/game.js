@@ -17,6 +17,7 @@ import {receivingStock} from './stores.js';
 import { brl } from "./money.js";
 import {query} from './url-flags.js';
 import { DREAM_LIGHTS, lightingAt } from "./dream-lighting.js";
+import {unfoldPointer,foldLabel} from "./art-study-shader.js";
 import {ART_STYLES, createPaintedView, paintVillageModel, villageClouds} from "./painted-village.js";
 import {updateGroundLights,lampGlints} from './ground-lights.js';
 import {createGroundWear} from './ground-wear.js';
@@ -341,7 +342,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 // Both playable cameras share the selected art treatment.
-const renderPaintedView = menuPreview ? null : createPaintedView(renderer,artStudy?.shader);
+const renderPaintedView = menuPreview ? null : createPaintedView(renderer);
 const camera = menuPreview
   ? new THREE.PerspectiveCamera(44, innerWidth / innerHeight, .25, 180)
   : new THREE.OrthographicCamera(-26, 26, 20, -20, 0.1, 300);
@@ -1463,11 +1464,20 @@ roadPreview.frustumCulled=false;
 roadPreview.renderOrder=10;
 roadPreview.visible = false;
 scene.add(roadPreview);
+// Flat infrastructure lenses need a one-to-one map under their canvas.
+function mirroredView(){
+  return atmosphere.artStyle==="kaleidoscope" && !document.body.dataset.lens;
+}
+const mirrorPointer=new THREE.Vector2();
 function hit(e) {
   mouse.set(
     (e.clientX / innerWidth) * 2 - 1,
     1 - (e.clientY / innerHeight) * 2,
   );
+  if(mirroredView()){
+    mirrorPointer.copy(mouse);
+    unfoldPointer(mouse,innerWidth/innerHeight);
+  }
   ray.setFromCamera(mouse, camera);
   return ray.intersectObject(ground)[0]?.point;
 }
@@ -1610,6 +1620,7 @@ function positionQuote() {
   const card=$("placement-quote");
   if (card.hidden) return;
   const point=ghost.position.clone().project(camera);
+  if(mirroredView() && !foldLabel(point,innerWidth/innerHeight,mirrorPointer))point.set(mirrorPointer.x,mirrorPointer.y,0);
   const x=(point.x+1)*innerWidth/2, y=(1-point.y)*innerHeight/2;
   const left=x+card.offsetWidth+90<innerWidth?x+76:x-76-card.offsetWidth;
   card.style.left=Math.max(12,Math.min(left,innerWidth-card.offsetWidth-12))+"px";
@@ -3815,9 +3826,10 @@ function frame(now) {
     plants?.frame(view);
     if (menuPreview) renderer.render(scene, camera);
     else {
-      renderPaintedView(scene, view, atmosphere,artStudy?.edition);
+      const flatLens=atmosphere.artStyle==="kaleidoscope" && !mirroredView();
+      renderPaintedView(scene, view, flatLens ? {...atmosphere,artStyle:"cordel"} : atmosphere);
       if(artStudy&&artStudy.capture(renderer.domElement))return;
-      drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1);
+      drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1,mirroredView()?foldLabel:null);
     }
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");

@@ -1,3 +1,4 @@
+import {shader, treatments} from './art-study-shader.js';
 import * as THREE from 'three';
 
 const paintedColors = new WeakMap();
@@ -86,14 +87,15 @@ export const ART_STYLES = {
   azulejo: 'Azulejo mural',
   paper: 'Layered paper',
   postcard: '16-bit postcard',
+  ...Object.fromEntries(Object.entries(treatments).map(([key,t])=>[key,t.name])),
 };
 
 // The two study sheets reuse edition numbers. The legacy gouache flag
-// controls a separate tone ramp and stays off for all six styles.
+// controls a separate tone ramp and stays off for all styles.
 const firstSheet = ['cordel', 'miniature', 'gouache'];
 const secondSheet = ['azulejo', 'paper', 'postcard'];
 
-export function createPaintedView(renderer, studyShader = "") {
+export function createPaintedView(renderer) {
   const size = new THREE.Vector2();
   const target = new THREE.WebGLRenderTarget(1, 1, {
     samples: 4,
@@ -315,7 +317,7 @@ export function createPaintedView(renderer, studyShader = "") {
         if (gouache && centerDepth < .99999) {
           gl_FragColor.rgb = gouacheTones(gl_FragColor.rgb);
         }
-        ${studyShader}
+        ${shader}
         if (!studies && edition==1) {
           gl_FragColor.rgb=miniature(gl_FragColor.rgb,occlusion);
           return;
@@ -335,10 +337,10 @@ export function createPaintedView(renderer, studyShader = "") {
   quad.frustumCulled = false;
   scene.add(quad);
 
-  return (village, view, treatment, studyEdition) => {
+  return (village, view, treatment) => {
     const second = secondSheet.includes(treatment.artStyle);
     material.uniforms.studies.value = second;
-    material.uniforms.edition.value = studyEdition ?? (second ? secondSheet : firstSheet).indexOf(treatment.artStyle);
+    material.uniforms.edition.value = treatments[treatment.artStyle]?.edition ?? (second ? secondSheet : firstSheet).indexOf(treatment.artStyle);
     const clearAir = treatment.artStyle === 'miniature' || treatment.artStyle === 'gouache';
     material.uniforms.glow.value = clearAir ? 0 : treatment.bloom ?? 0;
     material.uniforms.focusDepth.value = (treatment.focusDistance - view.near) / (view.far - view.near);

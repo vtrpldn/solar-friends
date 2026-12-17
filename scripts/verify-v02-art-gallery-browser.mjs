@@ -13,7 +13,7 @@ try {
   const ready=()=>page.waitForSelector('.card:enabled',{timeout:65000});
   await ready();
   assert.equal(await page.locator('.card').count(),20);
-  assert.equal(await page.locator('.card.new').count(),14);
+  assert.equal(await page.innerText('output'),'20 in game');
   assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('.card canvas')].map(c=>c.toDataURL())).size),20);
   await page.locator('.card').first().click();
   await page.keyboard.press('ArrowLeft');
@@ -29,10 +29,9 @@ try {
   await page.evaluate(async()=>{
     const T=await import('three');
     const {createPaintedView,ART_STYLES}=await import('./painted-village.js');
-    const {shader}=await import('./art-study-shader.js');
     const renderer=new T.WebGLRenderer();
     renderer.setSize(160,160);
-    const paint=createPaintedView(renderer,shader);
+    const paint=createPaintedView(renderer);
     const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,50);
     camera.position.z=10;
     const plane=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial());
@@ -40,8 +39,8 @@ try {
     const gl=renderer.getContext(),pixels=new Uint8Array(144*144*4);
     for(const color of [0x454545,0x689453,0xe1d6b1]){
       plane.material.color.set(color);
-      for(const style of [...Object.keys(ART_STYLES),...Array.from({length:14},(_,i)=>i+3)]){
-        paint(scene,camera,{artStyle:style,focusDistance:10,shadowTint:new T.Color()},typeof style==='number'?style:undefined);
+      for(const style of Object.keys(ART_STYLES)){
+        paint(scene,camera,{artStyle:style,focusDistance:10,shadowTint:new T.Color()});
         gl.readPixels(8,8,144,144,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
         if(pixels.some((v,i)=>Math.abs(v-pixels[i%4])>1))throw Error('Overlay on flat surface in style '+style);
       }

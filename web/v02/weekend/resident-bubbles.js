@@ -150,7 +150,7 @@ export function installBubbles(actors,catalog,redraw){
       return {text:thought(s,r,catalog,Math.floor(slot/s.people.length)+i),slot};
     });
   }
-  return (s,camera,hide,fast)=>{
+  return (s,camera,hide,fast,projectLabel)=>{
     const hidden=!!(hide || toggle.value==='off' || s.stage!=='playing' || s.arrivalAnimating);
     if(layer.hidden!==hidden)layer.hidden=hidden;
     if(layer.hidden)return;
@@ -164,6 +164,7 @@ export function installBubbles(actors,catalog,redraw){
       point.y+=2.12;
       if(first && point.distanceToSquared(camera.position)>18*18)return;
       point.project(camera);
+      if(projectLabel && !projectLabel(point,innerWidth/innerHeight))return;
       const x=Math.round((point.x+1)*innerWidth/2), y=Math.round((1-point.y)*innerHeight/2);
       if(Math.abs(point.z)>1 || x<16 || x>innerWidth-16 || y<(first?229:219) || y>innerHeight-(first?150:86))return;
       visible.push({i,idea,x,y});
