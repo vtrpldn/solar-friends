@@ -786,7 +786,7 @@ function bedHandsFull(s, r, {removalsPending, constructionPending}) {
 function isIndoorWork(s, op) {
   if (op.water) return false;
   const site = s.projects.find(p => p.id === op.site);
-  return !!site && (site.key === 'greenhouse' || ['kitchen','camp-kitchen','workshop','seed-house'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
+  return !!site && (site.key === 'greenhouse' || ['kitchen','camp-kitchen','workshop','seed-house','carpentry','weaving','drying-rack','earthworks','kiln'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
 }
 // Residents stop taking new work after dusk and while it rains. Arrival is the
 // exception: until the camp has somewhere to sit, a roof and covered stores they keep going.
@@ -1183,6 +1183,7 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
     }
     if(animalCollection)op.harvestOutput=animalCollection.output;
     else if(BIOLOGY[op.recipe]){op.harvestOutput=harvestOutput(s,op,recipe);p.harvestCount=(p.harvestCount||0)+1;}
+    if(recipe.gasYield&&s.mode!=='sandbox')s.infrastructure.biogas+=recipe.gasYield;
     recordProduction(s,op.recipe,recipe);
     op.foodOutput=Object.fromEntries(Object.entries(op.harvestOutput||recipe.output).filter(([id,n])=>FOOD_DAYS[id]&&n>0).map(([id,n])=>[id,freshLots(s,id,n,recipe)]));
     if(animalCollection)op.foodOutput[op.recipe]=animalCollection.lots;
@@ -3647,7 +3648,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         PROJECTS[p.key].work,
         p.work +
           dt *
-            workMultiplier(r,p.key) * (p.billOfMaterials?.rammed?.78:p.billOfMaterials?.blocks?1.12:1) *
+            workMultiplier(r,p.key) * (p.billOfMaterials?.rammed ? .78 : p.billOfMaterials?.blocks?1.12:1) *
             crewEfficiency(s.people.filter(other=>other.job===p.id&&other.action==='build').length) *
             useEquipment(s,r,"carpentry-tools",`job:${p.id}`,dt,PROJECTS[p.key].work) *
             (s.opening &&

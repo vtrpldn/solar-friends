@@ -1,6 +1,7 @@
 // Stock packs: display name, kg, cargo litres and town price per pack.
 // Intermediate wet or unfinished goods have no town supplier.
 const goods = {
+  stalks:['Collected crop stalks',1,10,2], digestate:['Digestate',1,1,0],
   sifted:['Prepared earth',20,15,0], fibre:['Plant fibre',1,8,6],
   wet_adobe:['Wet adobe',22,18,0], adobe_bricks:['Adobe bricks',19,16,16],
   blocks:['Pressed earth blocks',19,15,22], plaster:['Natural plaster',15,12,13],
@@ -41,7 +42,7 @@ job('adobe-yard','sun_adobe','Sun-dry adobe',{wet_adobe:6},{adobe_bricks:6},30,0
 job('drying-rack','roof_adobe','Shelter adobe under cover',{wet_adobe:6},{adobe_bricks:6},30,0,4);
 job('bamboo-tank','preserve_poles','Treat bamboo',{bamboo:6,treatment:1},{treated:6},60,24,2,'Soaking');
 job('drying-rack','season','Season treated poles',{treated:6},{seasoned:6},40,0,7,'Seasoning');
-job('drying-rack','fibres','Dry and comb crop residues',{scraps:6},{fibre:3},35,0,1);
+job('drying-rack','fibres','Dry and comb crop residues',{stalks:6},{fibre:3},35,0,1);
 job('drying-rack','biomass','Dry untreated offcuts',{offcuts:5},{fuel:2},20,0,2);
 const weave=(...args)=>job('weaving',...args);
 weave('split','Split bamboo',{bamboo:2},{strips:6,offcuts:1},35);
@@ -76,3 +77,11 @@ fire('brick_load','Fire masonry bricks',6,{bricks:6});
 fire('drains','Fire drainpipes',2,{pipes:6});
 fire('pottery','Fire storage jars',2,{pots:8});
 fire('irrigators','Fire porous irrigation pots',2,{ollas:8});
+job('biodigester','digest','Digest organic residues for biogas',{scraps:8},{digestate:5},45,0,21,'Digesting');
+localProcesses.digest.gasYield=1.2;
+job('sorting','mature','Mature digestate with plant fibre',{digestate:5,stalks:2},{compost:4},35,0,45,'Composting');
+job('sorting','mulch','Shred clean bamboo offcuts for mulch',{offcuts:4},{compost:2},35,0,30,'Composting');
+job('drying-rack','briquettes','Dry and bind stalks for fuel',{stalks:8},{fuel:2},40,0,3);
+job('camp-kitchen','fuel_meals','Cook with dry fuel',{food:4,fuel:1},{meals:4,scraps:1},65);
+job('carpentry','bamboo_bed','Build bamboo furniture',{seasoned:4,rope:1},{furniture:1},105);
+job('weaving','screen','Weave a bamboo fence section',{strips:6,rope:1},{lattice:2},42);

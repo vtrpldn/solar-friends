@@ -464,7 +464,7 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
   if(rule) {recipe.craft=rule;recipe.kind=rule.kind;recipe.work=rule.work;}
 }
 
-for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Preparing a bed',plant:'Planting a bed',harvest:'Harvesting a bed',clear:'Clearing a bed',amend:'Working compost into a bed',collect:'Collecting crop residues'}[action],bedAction:action,kind:'cultivation',input:{compost:100,...Object.fromEntries(Object.keys(CROPS).map(id=>[seedId(id),100]))},output:{...Object.fromEntries(Object.keys(CROPS).map(id=>[id,100])),scraps:1000000},work:1};
+for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Preparing a bed',plant:'Planting a bed',harvest:'Harvesting a bed',clear:'Clearing a bed',amend:'Working compost into a bed',collect:'Collecting crop residues'}[action],bedAction:action,kind:'cultivation',input:{compost:100,...Object.fromEntries(Object.keys(CROPS).map(id=>[seedId(id),100]))},output:{...Object.fromEntries(Object.keys(CROPS).map(id=>[id,100])),scraps:1000000,stalks:1000000},work:1};
 for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()}`,kind:'kitchen',input:{[id]:4},output:{meals:4},work:40,water:2};
 // A camp stove cooks what the beds give, one pot at a time and on firewood.
 // It dries nothing and keeps nothing cold: that is what the kitchen is for.

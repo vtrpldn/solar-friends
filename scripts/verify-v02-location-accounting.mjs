@@ -17,7 +17,7 @@ assert.equal(p.work,PROJECTS.gathering.work);assert.equal(wood().reserved,0);ass
 assert.equal(removeProject(s,p.id,'salvage'),'');
 advance(s,{seconds:9600,until:()=>!s.projects.some(x=>x.id===p.id)});
 assert(!s.projects.some(x=>x.id===p.id));
-const recovered=Math.floor(p.billOfMaterials.wood*.5)*4;
+const recovered=Math.floor(p.billOfMaterials.wood*.65)*4;
 assert.equal(wood().installed,0);assert.equal(total(wood()),total(opening)-mass+recovered,'salvage loss is explicit, with no duplicate installed stock');
 assert(restore(save(s)));
 console.log('PASS kg ownership reconciles available → reserved → installed → salvaged through normal construction, resident work and reload');

@@ -1,3 +1,4 @@
+import {industryPanel} from "./industry-ui.js";
 import {fishSummary,fishingAction} from './marine.js';
 import {seaIntake,tideAt} from './coast-layout.js';
 import {storagePanel} from './storage-ui.js';
@@ -94,6 +95,7 @@ export function createManagement({
   let purchaseSettingsOpen = false, storesOpen = false;
   let dayShiftResidentId;
   const recipeChoices = new Map();
+  const localPanel=industryPanel();
   const dialog = $("management");
   let view = "resources",
     wasPaused = false;
@@ -499,6 +501,8 @@ export function createManagement({
       const site = active.closest('.production-site')?.dataset.productionId;
       const search = searchText(), committed = committedMaterials(s);
       $("resource-grid").replaceChildren();
+      $("local-production").hidden=view!=="resources"||!!search||s.mode==="sandbox";
+      if(!$("local-production").hidden)localPanel(s,$("local-production"),refresh);
       if (view === 'resources' && !search) {
         if (s.mode !== 'sandbox') $('resource-grid').append(purchaseDefaults(s, refresh));
         $("resource-grid").append(storagePanel(s,PROJECTS,MATERIALS,id=>{dialog.close();inspect(id);},storesOpen,value=>storesOpen=value,storageCapacity(s)));
@@ -564,7 +568,7 @@ export function createManagement({
       $('production-sites').hidden=view==='items';
       $("production-sites").replaceChildren();
       const account=productionSummary(s,PROCESSES),accountNote=document.createElement('p');
-      accountNote.textContent=s.mode==='sandbox'?'Processing records are disabled in sandbox. Recipe estimates below show the normal production balance.':`Processing record: ${account.batches} batches · approximately ${account.inputKg.toFixed(1)} kg input, ${account.outputKg.toFixed(1)} kg usable output and ${account.lossKg.toFixed(1)} kg process losses. Includes water used in cooking; excludes farming, animals and construction. Output may still be in transit. Earlier batches are not reconstructed.`;
+      accountNote.textContent=s.mode==='sandbox'?'Processing records are disabled in sandbox. Recipe estimates below show the normal production balance.':`Processing record: ${account.batches} batches · approximately ${account.inputKg.toFixed(1)} kg input, ${account.outputKg.toFixed(1)} kg usable output and ${account.lossKg.toFixed(1)} kg process losses. Includes process water and local material preparation. Excludes farming, livestock and building assembly. Output may still be in transit. Earlier batches are not reconstructed.`;
       $("production-sites").append(accountNote);
       const freshnessNote=document.createElement('p');freshnessNote.textContent=[foodStorageText(s),coolingText(s),foodSafeText(s)].filter(Boolean).join(' ');$("production-sites").append(freshnessNote);
       for (const p of s.projects) {

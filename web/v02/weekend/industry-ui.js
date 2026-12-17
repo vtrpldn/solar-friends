@@ -1,0 +1,113 @@
+import {localProcesses} from '../library/local-industry.js';
+import {choices,designBill,forecastBill,modes,regionalDesign,routes,seasons} from './production-plan.js';
+import {PROJECTS,PROCESSES,materialCount,materialText,productionBlocker,storageCapacity,blueprintQuote,quoteText} from './simulation.js';
+import {biologyText,seasonAt} from './biological-production.js';
+
+const titles={foundation:'Foundation',frame:'Structure',wall:'Walls',roof:'Roof',finish:'Finish',fittings:'Fittings'};
+const buildings=Object.fromEntries(Object.entries(PROJECTS).filter(([id,d])=>id!=='field'&&['home','garden','warehouse'].includes(d.kind)).map(([k,d])=>[k,d.name]));
+const processes=Object.fromEntries(Object.entries(localProcesses).map(([id,r])=>[id,r.name]));
+const describe=items=>Object.entries(items).map(([id,n])=>materialText(id,n)).join(' · ');
+function el(parent,tag,text='',className=''){
+  const node=document.createElement(tag);
+  node.textContent=text;node.className=className;parent.append(node);return node;
+}
+function select(row,label,values,value,update){
+  const control=el(el(row,'label',label),'select');
+  control.setAttribute('aria-label',label);
+  for(const [id,name] of Object.entries(values))control.add(new Option(name,id));
+  control.value=value;
+  control.onchange=()=>update(control.value);
+}
+function button(row,text,action,primary=false){
+  const b=el(row,'button',text,primary?'industry-primary':'');b.type='button';b.onclick=action;return b;
+}
+export function industryPanel(){
+  let recipe='mould',key='home-family',design,mode='once',target=12,season='Summer',route='hybrid',mutirao=false,owner;
+  return function render(s,root,refresh){
+    const plan=s.industry;
+    if(owner!==s){
+      owner=s;key=plan?.key||'home-family';design={...(plan?.design||regionalDesign(s.worldSettings?.biome))};
+      route=plan?.route||'hybrid';mutirao=!!plan?.mutirao;
+    }
+    const update=()=>render(s,root,refresh);
+    const settings=()=>s.industry??={key:null,design:{},route:'hybrid',orders:{},active:false};
+    root.replaceChildren();
+    const orders=Object.entries(plan?.orders||{});
+    el(root,'summary','Local production'+(plan?.key?' · '+buildings[plan.key]:'')+(orders.length?' · '+orders.length+(orders.length===1?' order':' orders'):''));
+    const wrap=el(root,'div','','industry-body');
+    const row=parent=>el(parent,'div','','industry-row');
+    const actions=parent=>el(parent,'div','','industry-actions');
+    const heading=el(wrap,'h3','Workshop orders');
+    el(heading,'small',seasonAt(s.time));
+    const separate=el(wrap,'label'),toggle=el(separate,'input');
+    toggle.type='checkbox';toggle.checked=!!plan?.separate;
+    toggle.onchange=()=>{settings().separate=toggle.checked;refresh();};
+    separate.append(' Keep collected bed residues as stalks for fibre and fuel');
+    const line=row(wrap);
+    select(line,'Process',processes,recipe,v=>{recipe=v;update();});
+    select(line,'Order',modes,mode,v=>{mode=v;update();});
+    if(mode!=='once'){
+      const n=el(el(line,'label','Target in stock units'),'input');
+      n.type='number';n.min=1;n.max=10000;n.value=target;
+      n.onchange=()=>{target=Math.max(1,Math.min(10000,Math.floor(+n.value)||1));n.value=target;};
+    }
+    if(mode==='season')select(line,'Season',Object.fromEntries(seasons.map(k=>[k,k])),season,v=>{season=v;});
+    const r=localProcesses[recipe],sites=s.projects.filter(p=>PROJECTS[p.key].kind===r.kind&&p.work>=PROJECTS[p.key].work&&!p.removal);
+    el(wrap,'strong',PROJECTS[r.kind].name);
+    el(wrap,'p',describe(r.input)+(r.water?' · '+r.water+' L water':'')+' → '+describe(r.output)+(r.gasYield?' + '+r.gasYield+' biogas':'')+biologyText(recipe,s));
+    const blocker=sites.map(p=>s.infrastructure.nodes[p.id]?.enabled===false?'Switched off':productionBlocker(s,p.id,recipe));
+    el(wrap,'p',sites.length?(blocker.includes('')?'Ready to queue':blocker[0]):'Build a '+PROJECTS[r.kind].name+' first. Orders wait for a free site.','industry-note');
+    if(mode==='surplus')el(wrap,'p','Leaves at least one input batch and respects trade reserves.');
+    const queue=actions(wrap);
+    button(queue,plan?.orders[recipe]?'Replace order':'Add order',()=>{
+      settings().orders[recipe]={mode,target,season};refresh();
+    },true);
+    for(const [id,o] of orders)button(queue,processes[id]+' · '+(o.mode==='once'?'once':modes[o.mode]+' '+o.target+(o.mode==='season'?' · '+o.season:''))+' ×',()=>{
+      delete plan.orders[id];refresh();
+    }).title='Stop future batches';
+    el(wrap,'hr');
+    el(wrap,'h3','Prepare a building');
+    const build=row(wrap);
+    select(build,'Next blueprint',buildings,key,v=>{key=v;update();});
+    select(build,'Supply plan',routes,route,v=>{route=v;update();});
+    if(PROJECTS[key].kind==='home'){
+      const options=row(wrap);
+      for(const [k,list] of Object.entries(choices))select(options,titles[k],list,design[k]||'standard',v=>{design[k]=v;update();});
+      const presets=actions(wrap);
+      button(presets,'Use regional design',()=>{design=regionalDesign(s.worldSettings?.biome);update();});
+      button(presets,'Original materials',()=>{design={};update();});
+      el(wrap,'p','Plaster slows rain damage. Pressed blocks speed assembly. Furniture and passive cooling help residents rest.');
+    }else el(wrap,'p',key==='warehouse'?'Eight storage jars add 64 spaces.':'Porous irrigation pots reduce bed water demand by 20%.');
+    const bill=designBill(PROJECTS[key],design),forecast=forecastBill(s,bill,PROJECTS,PROCESSES);
+    const units=Object.values(bill).reduce((a,b)=>a+b,0);
+    const detail=el(wrap,'details');
+    el(detail,'summary','Bill of materials · '+units+' stock units');
+    for(const [id,n] of Object.entries(bill)){
+      const have=materialCount(s,id);
+      el(detail,'p',materialText(id,n)+' · '+(have>=n?'in stock':materialText(id,n-have)+' short'));
+    }
+    if(route!=='buy'){
+      const steps=Object.entries(forecast.steps);
+      const more=el(wrap,'details');
+      el(more,'summary',steps.reduce((n,[,q])=>n+q,0)+' batches · '+forecast.water+' L · '+Math.ceil(forecast.work*.45/60)+' hours of work');
+      for(const [id,n] of steps){
+        const job=PROCESSES[id];
+        el(more,'p',n+' × '+job.name+' · '+(forecast.sites.has(job.kind)?'':'Need ')+PROJECTS[job.kind].name);
+      }
+      el(wrap,'p',describe(forecast.missing)?'Still needed from gathering or trade · '+describe(forecast.missing):'All inputs accounted for.');
+    }
+    if(units>storageCapacity(s)&&route==='local')el(wrap,'p','Expand storage before reserving this entire bill.','industry-note');
+    const event=el(wrap,'label'),box=el(event,'input');
+    box.type='checkbox';box.checked=mutirao;box.onchange=()=>mutirao=box.checked;
+    event.append(' Request a weekend mutirão with two neighbours when placed');
+    el(wrap,'p','Apply, then place this building from Build. Materials are reserved when each batch starts and when you place the blueprint. Town purchases follow Auto-buy.');
+    const buttons=actions(wrap);
+    button(buttons,'Apply to next build',()=>{
+      Object.assign(settings(),{key,design:{...design},route,active:route!=='buy',mutirao});refresh();
+    },true);
+    if(plan?.key){
+      button(buttons,'Clear plan',()=>{plan.key=null;plan.active=false;refresh();});
+      el(wrap,'p',buildings[plan.key]+' · '+routes[plan.route]+' · '+quoteText(blueprintQuote(s,plan.key)),'industry-note');
+    }
+  };
+}

@@ -57,9 +57,9 @@ export function restFactor(s,r){
   if(!house?.localDesign)return 1;
   const b=house.billOfMaterials;
   const heat=(s.weather?.temperatureC??20)>26;
-  const comfort=b.furniture?.12:0;
+  const comfort=b.furniture ? .12 : 0;
   const cooling=b.joinery||b.mats||b.thatch||(s.worldSettings?.biome==='mata-atlantica'?b.lattice:b.rammed||b.adobe_bricks);
-  return 1+(comfort+(heat&&cooling?.15:0))*(house.condition??100)/100;
+  return 1+(comfort+(heat&&cooling ? .15 : 0))*(house.condition??100)/100;
 }
 
 const sources={};
@@ -68,7 +68,7 @@ for(const [id,r] of Object.entries(localProcesses)){
   const first=Object.keys(r.output)[0];
   (sources[first]??=[]).push(id);
 }
-Object.assign(sources,{planks:['saw_planks','reclaim'],wood:['saw_timber','sawmill'],frames:['frames'],walls:['walls'],tiles:['tile_load','tiles'],offcuts:['split','beam'],dust:['beam']});
+Object.assign(sources,{earth:['earth'],stone:['stone'],bamboo:['bamboo'],logs:['wood'],planks:['saw_planks','reclaim'],wood:['saw_timber','sawmill'],frames:['frames'],walls:['walls'],tiles:['tile_load','tiles'],offcuts:['split','beam'],dust:['beam']});
 
 // Allocate each unit only once, including returns already on their way home.
 // Reusable moulds are borrowed for one batch and returned before the next.
@@ -85,7 +85,10 @@ export function forecastBill(s,bill,defs,recipes){
     n-=use;
     if(!n)return;
     const options=sources[id]||[];
-    const key=options.find(k=>sites.has(recipes[k].kind))||options[0];
+    const available=options.filter(k=>sites.has(recipes[k].kind));
+    // Use supplies we can actually process before planning more intermediate goods.
+    const ready=available.find(k=>Object.entries(recipes[k].input).every(([item,q])=>stock[item]>=q));
+    const key=ready||available[0]||options[0];
     if(!key){missing[id]=(missing[id]||0)+n;return;}
     const r=recipes[key],batches=Math.ceil(n/r.output[id]);
     for(const [item,q] of Object.entries(r.input))need(item,q*(item==='formwork'?1:batches));
@@ -100,14 +103,24 @@ export function forecastBill(s,bill,defs,recipes){
 }
 export function runOrders(s,defs,recipes,count,queue,room){
   const plan=s.industry;
-  if(!plan||s.mode==='sandbox'||room<=0)return;
+  if(!plan||s.mode==='sandbox'||(!plan.active&&!Object.keys(plan.orders).length))return;
+  for(const op of s.operations||[]){
+    if(op.done||op.water||op.farm)continue;
+    const output=op.haulRemaining||op.returnItems||op.harvestOutput||recipes[op.recipe].output;
+    for(const [id,n] of Object.entries(output))if(id!=='scraps')room-=n;
+  }
   const sites=tendedProjects(s,defs).filter(p=>!p.removal&&p.work>=defs[p.key].work&&s.infrastructure.nodes[p.id]?.enabled!==false);
   function start(key){
     const r=recipes[key];
-    if(Object.values(r.output).reduce((a,b)=>a+b,0)>room)return false;
-    const site=sites.find(p=>defs[p.key].kind===r.kind&&!queue(s,p.id,key));
-    if(site)room-=Object.values(r.output).reduce((a,b)=>a+b,0);
-    return !!site;
+    const volume=items=>Object.entries(items).reduce((sum,[id,n])=>sum+(id==='scraps'?0:n),0);
+    const growth=volume(r.output)-volume(r.input);
+    if(growth>room)return false;
+    for(const p of sites){
+      if(defs[p.key].kind!==r.kind||queue(s,p.id,key))continue;
+      room-=growth;
+      return true;
+    }
+    return false;
   }
   for(const [key,order] of Object.entries(plan.orders)){
     const r=recipes[key],id=Object.keys(r.output)[0];
@@ -121,14 +134,15 @@ export function runOrders(s,defs,recipes,count,queue,room){
     const bill=designBill(defs[plan.key],plan.design);
     if(Object.entries(bill).every(([id,q])=>count(s,id)>=q)){plan.active=false;return;}
     const {steps}=forecastBill(s,bill,defs,recipes);
-    for(const key of Object.keys(steps))start(key);
+    // Free up intermediates before starting another upstream batch.
+    for(const key of Object.keys(steps).reverse())start(key);
   }
 }
 export function validIndustry(s,defs){
   const p=s.industry;
   if(p===undefined)return true;
-  return p&&typeof p.active==='boolean'&&Object.hasOwn(routes,p.route)&&
+  return p&&['mutirao','separate'].every(k=>p[k]===undefined||typeof p[k]==='boolean')&&typeof p.active==='boolean'&&Object.hasOwn(routes,p.route)&&
     (p.key===null||Object.hasOwn(defs,p.key)&&['home','garden','warehouse'].includes(defs[p.key].kind)&&p.key!=='field')&&
-    p.design&&typeof p.design==='object'&&Object.entries(p.design).every(([k,v])=>Object.hasOwn(choices,k)&&Object.hasOwn(choices[k],v))&&
-    p.orders&&typeof p.orders==='object'&&Object.entries(p.orders).every(([k,v])=>Object.hasOwn(localProcesses,k)&&v&&Object.hasOwn(modes,v.mode)&&Number.isInteger(v.target)&&v.target>0&&v.target<=10000&&seasons.includes(v.season));
+    p.design&&!Array.isArray(p.design)&&typeof p.design==='object'&&Object.entries(p.design).every(([k,v])=>Object.hasOwn(choices,k)&&Object.hasOwn(choices[k],v))&&
+    p.orders&&!Array.isArray(p.orders)&&typeof p.orders==='object'&&Object.entries(p.orders).every(([k,v])=>Object.hasOwn(localProcesses,k)&&v&&Object.hasOwn(modes,v.mode)&&Number.isInteger(v.target)&&v.target>0&&v.target<=10000&&seasons.includes(v.season));
 }

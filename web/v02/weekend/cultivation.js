@@ -123,6 +123,10 @@ export function finishFarmJob(s,p,op){
  }
  }
  b.cover=Math.min(1,b.residueKg/(area*.5));
+ // Only separated plant material can become construction fibre.
+ if(s.industry?.separate&&output.scraps){
+   output.stalks=output.scraps;delete output.scraps;
+ }
  op.harvestOutput=output;
 }
 export function cultivationStep(s,dt,useWater,defs){
@@ -143,7 +147,7 @@ export function cultivationStep(s,dt,useWater,defs){
     if(s.mode==='sandbox')continue;
     const growing=b.stage==='growing',standing=growing||b.stage==='harvestable',crop=CROPS[b.crop],capacity=area*16;
     // Hot air dries soil faster: about 5% more water per degree above 22 °C.
-    const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days*(p.billOfMaterials?.ollas?.8:1);
+    const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days*(p.billOfMaterials?.ollas ? .8 : 1);
     const rain=p.key!=='greenhouse'?area*rainRate*24*days:0;
     const refill=Math.max(0,demand-rain)+area*2*days;
     const irrigate=standing&&!harvestExpired(b,s.time)&&b.irrigation&&s.infrastructure?.nodes[p.id]?.enabled!==false&&b.moisture<.75&&rain<demand&&useWater(s,p.id,refill,true)?refill:0;
@@ -192,7 +196,7 @@ export function validCultivation(s){
   if(o.waitingSeeds!==undefined&&(o.waitingSeeds!==true||o.done||!['plant','amend'].includes(o.farm.action)||o.phase!=='pickup'||o.work!==0))return false;
   if(!o.input||Object.entries(o.input).some(([id,n])=>!['compost',...SEED_IDS].includes(id)||!Number.isInteger(n)||n<0||n>100))return false;
   // A small bed can complete a kilo with the fractional harvest from other beds.
-  if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'?1000000:Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg))))return false;
+  if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps','stalks'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'||id==='stalks'?1000000:Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg))))return false;
  }
  return true;
 }

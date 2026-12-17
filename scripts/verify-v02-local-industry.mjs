@@ -61,3 +61,23 @@ assert(house.billOfMaterials.rammed);
 assert.equal(house.delivered,requiredLoads(house));
 reload(u);
 console.log('Local industry, water, drying, hauling, plans and saves passed.');
+
+// A placed blueprint consumes the prepared stock and keeps the selected bill
+// after the one-shot preference has cleared.
+const {s:g}=village({materials:{earth:8,seedlings:8,ollas:2,pipes:1,bamboo:2},buildings:['weaving']});
+g.industry={key:'garden',route:'local',active:true,orders:{},design:{},mutirao:true};
+advanceUntil(g,()=>g.materials.trellis===1,{seconds:800,dt:.25,message:'split bamboo and lash a trellis from the garden plan'});
+assert.equal(g.materials.strips,2);
+assert.equal(g.materials.bamboo,0);
+let placedGarden=false;
+for(let x=10;x<50&&!placedGarden;x++)for(let z=10;z<50;z++)if(!placementError(g,'garden',x,z)){
+ assert.equal(plan(g,'garden',x,z),'');placedGarden=true;break;
+}
+assert(placedGarden);
+assert.equal(g.industry.key,null);
+assert.equal(g.materials.ollas,0);
+assert.equal(g.community.events.find(e=>e.kind==='mutirao').site,g.projects.at(-1).id);
+assert.equal(reload(g).projects.at(-1).billOfMaterials.trellis,1);
+g.industry.orders={split:{mode:'surplus',target:-1,season:'Spring'}};
+assert.equal(restoreWithReason(save(g)).state,null);
+console.log('Planned garden, automatic dependencies, mutirão and order validation passed.');
