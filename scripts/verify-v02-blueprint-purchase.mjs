@@ -25,7 +25,9 @@ assert.equal(s.trip,null);assert(s.projects.every(p=>!p.pendingMaterials));
 assert.equal(s.money,Math.round((paid-remainingFares)*100)/100,'remaining pickups charge only their quoted fuel');
 for(const phase of ['boarding','outbound','away','inbound','unloading'])assert(phases.has(phase));
 assert.equal(s.wood,0,'purchases remain reserved, not available for another blueprint');
-advance(s,{seconds:2000,until:()=>!s.projects.some(p=>p.work<PROJECTS[p.key].work)});
+// Hauling and camp sanitation can take the crew into their first night.
+// Allow the next working morning as well, with the same completion checks.
+advance(s,{seconds:4000,until:()=>!s.projects.some(p=>p.work<PROJECTS[p.key].work)});
 assert(s.projects.every(p=>p.work===PROJECTS[p.key].work),'construction finishes after delivery');
 advance(loaded,{seconds:1200,until:()=>!loaded.projects[0].pendingMaterials});
 assert(!loaded.projects[0].pendingMaterials);assert.equal(loaded.money,Math.round((before-quote.cost-transportCost(loaded))*100)/100);
@@ -52,9 +54,14 @@ while(batch.trip?.phase==='boarding')tick(batch,.1);
 const departedIds=[...batch.trip.projects];
 assert.equal(plan(batch,'covered-stores',45,39),'');
 assert.deepEqual(batch.trip.projects,departedIds,'departed car cannot collect a later order');
+assert.deepEqual(batch.secondTrip?.projects,[batch.projects[2].id],'a separate car collects the later order');
+assert(batch.projects[2].pendingMaterials,'the new order is still pending at dispatch');
 while(batch.projects[0].pendingMaterials)tick(batch,.1);
 assert.equal(!batch.projects[1].pendingMaterials,departedIds.includes(batch.projects[1].id),'only projects on the manifest arrive with the first trip');
-assert(batch.projects[2].pendingMaterials,'later order waits for the next pickup');
+// A smaller order can finish unloading before the first car's larger manifest.
+advance(batch,{seconds:1200,until:()=>!batch.projects[2].pendingMaterials});
+assert(!batch.projects[2].pendingMaterials,'the separate shipment arrives');
+assert(!batch.trip && !batch.secondTrip,'both cars are available again');
 assert(batch.money<batchMoney);
 console.log('PASS: batching before departure, later-order queue and saved manifest validation.');
 

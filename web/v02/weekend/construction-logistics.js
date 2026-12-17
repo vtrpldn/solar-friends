@@ -1,4 +1,26 @@
 import {projectFreight} from './physical-trade.js';
+import {materialMeasure} from './material-measures.js';
+import {HAND_LOAD} from './production-hauling.js';
+
+// Adjacent small bundles can share one walk to or from a depot. Keep
+// individual oversize units (e.g. a rolled tank) on their own trip.
+export function depotLoadCount(bill,materials,offset,maximum) {
+  if(maximum<=1)return maximum;
+  let kg=0,m3=0,count=0;
+  for(const [id,n] of Object.entries(bill)){
+    const batch=materials[id].batch, bundles=Math.ceil(n/batch);
+    if(offset>=bundles){offset-=bundles;continue;}
+    const unit=materialMeasure(id);
+    for(let j=offset;j<bundles;j++){
+      const quantity=Math.min(batch,n-j*batch);
+      kg+=unit.kg*quantity;m3+=unit.m3*quantity;
+      if(kg>HAND_LOAD.kg+1e-8 || m3>HAND_LOAD.m3+1e-8)return count||1;
+      if(++count===maximum)return count;
+    }
+    offset=0;
+  }
+  return count||1;
+}
 export const STORAGE_KINDS = ['warehouse', 'covered-storage', 'supply-5'];
 export function crewLimit(definition) {
   return Math.max(2, Math.min(3, Math.max(Math.ceil(definition.work / 350), Math.ceil(definition.size[0] * definition.size[1] / 2))));
