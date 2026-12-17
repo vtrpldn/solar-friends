@@ -67,7 +67,7 @@ import { protectedEquipment } from './equipment.js';
 import {loadVillage} from './load-village.js';
 import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
 import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
-import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
+import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,mergeTreeColours,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog} from "./save-dialog.js";
@@ -488,7 +488,7 @@ function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, p
   if(solar)installRoofSolar(model);
   paintVillageModel(model);
   const g = compactModel(model);
-  if(TREE_SPECIES[id])foliageWind.apply(g);
+  if(TREE_SPECIES[id])foliageWind.apply(mergeTreeColours(g));
   g.position.copy(world(x, z));
   g.rotation.y = rotation;
   scene.add(g);
