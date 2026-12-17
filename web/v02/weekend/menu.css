@@ -295,3 +295,19 @@ body {
  #world-setup select {padding:6px}
  #world-setup #setup-summary {margin:6px 0}
 }
+
+#plot-frame {position:relative;width:min(100%,418px,46vh);margin:auto}
+#world-setup #river-guide {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:16px}
+#river-meter {position:absolute;right:9px;top:9px;padding:5px 9px;border-radius:8px;background:#103f43eb;color:#fff9da;font-size:13px;pointer-events:none}
+#river-tools {margin:8px 0;padding:3px 16px 11px;border-radius:14px;background:#dfede4;color:#1b5655}
+#world-setup #river-tools label {display:flex;justify-content:space-between;margin:4px 0 1px;color:inherit}
+#world-setup #river-tools input {accent-color:#287773;height:16px;border:none;background:transparent;padding:0;margin:0;cursor:pointer}
+#river-buttons {display:flex;gap:7px;margin:6px 0 2px}
+#world-setup #river-buttons button {flex:1;padding:6px 3px;min-width:0;color:#205555;border-color:#93b6a8;background:#ffffef;font-size:13px;box-shadow:0 2px #93b6a8}
+#world-setup #river-buttons button[aria-pressed=true] {background:#176461;color:#fffbe0;border-color:#154e4a;box-shadow:0 2px #154e4a}
+#world-setup #river-buttons button:hover {border-color:#176461}
+#river-sliders {display:grid;grid-template-columns:1fr 1fr;gap:22px}
+#world-setup #river-sliders input {width:100%;min-width:0}
+#world-setup #land-caption {min-height:34px}
+#world-setup #shape-tools {margin-top:8px;padding-bottom:7px}
+#world-setup #land-caption {font-size:13px;line-height:1.3}

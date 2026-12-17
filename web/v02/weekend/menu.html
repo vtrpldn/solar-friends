@@ -94,8 +94,20 @@
             <input type="range" min="0" max="100" value="50" id="land-forest">
             <label for="land-slope">Steepness<output id="slope-value" for="land-slope"></output></label>
             <input type="range" min="0" max="100" value="50" id="land-slope">
-            <label for="land-channel">River width<output id="channel-value" for="land-channel"></output></label>
-            <input type="range" min="0" max="100" value="50" id="land-channel">
+          </div>
+          <div id="river-tools">
+            <div id="river-sliders"><div><label for="land-channel">River width<output id="channel-value" for="land-channel"></output></label>
+            <input type="range" min="0" max="100" value="50" id="land-channel"></div>
+              <div><label for="reach-radius">Brush radius<output id="radius-label" for="reach-radius">44 m</output></label>
+              <input type="range" min="24" max="80" step="4" value="44" id="reach-radius"></div>
+            </div>
+            <div id="river-buttons" role="group" aria-label="River tools">
+              <button data-brush="2" aria-pressed="false">Bend</button>
+              <button data-brush="3" aria-pressed="false">Widen</button>
+              <button data-brush="4" aria-pressed="false">Narrow</button>
+              <button data-brush="5" aria-pressed="false">Restore</button>
+            </div>
+
           </div>
           <p id="setup-summary" aria-live="polite"></p>
           <details id="setup-details">
@@ -114,12 +126,14 @@
         </div>
         <div class="land-picture">
           <div id="land-stats"></div>
-          <canvas id="land-preview" width="640" height="640" role="img" aria-label="Terrain and river preview"></canvas>
+          <div id="plot-frame"><canvas id="land-preview" width="640" height="640" role="img" aria-label="Terrain and river preview" aria-describedby="land-caption"></canvas>
+            <canvas id="river-guide" width="640" height="640" aria-hidden="true" hidden></canvas>
+            <output id="river-meter" hidden></output>
+          </div>
           <p id="land-caption">Top-down land preview · darker ground is higher</p>
           <div id="map-tools">
             <button data-brush="1" aria-pressed="true">Raise</button><button data-brush="-1" aria-pressed="false">Lower</button>
-            <button data-brush="2" aria-pressed="false">Bend</button><button data-brush="3" aria-pressed="false">Pool</button>
-            <button id="undo-land">Undo</button><button id="reset-land">Reset</button>
+            <button id="undo-land">Undo</button><button id="redo-land">Redo</button><button id="reset-land">Reset</button>
             <button id="reroll-land">New plot ↻</button>
           </div>
         </div>
