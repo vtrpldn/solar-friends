@@ -1,10 +1,11 @@
 import { brl } from "./money.js";
 import {foodReserve} from './food-storage.js';
+import {drinkingLitres} from './basic-needs.js';
 const HOUR=60/.45;
 export function resourceSnapshot(s){return {
  money:s.money,wood:s.wood,meals:foodReserve(s),
  power:Object.values(s.infrastructure?.nodes||{}).reduce((sum,n)=>sum+(n.charge||0),0),
- water:Object.values(s.infrastructure?.nodes||{}).reduce((sum,n)=>sum+(n.water[0]||0),0),
+ water:drinkingLitres(s),
 };}
 // Observed stock change, not a forecast. Keep one sample before the window
 // boundary so an irregular UI update can interpolate the baseline accurately.

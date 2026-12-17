@@ -1,7 +1,15 @@
-/* Reuse the counters' existing third line; add no overlay or new HUD row. */
-#supplies .need-status { letter-spacing:0; font-size:10px; font-weight:500; }
-#supplies [data-status="good"] .need-status { color:#527044; }
-#supplies [data-status="watch"] .need-status { color:#91652d; }
-#supplies [data-status="alert"] .need-status { color:#a2442d; font-weight:700; }
-#supplies [data-status="neutral"] .need-status { color:#817355; }
-#tank-attention { display:none; }
+#supplies .resource { white-space:nowrap; padding-inline:10px; }
+#supplies .need-status { letter-spacing:0; font-size:11px; font-weight:600; }
+#supplies [data-status="good"] .need-status { color:#496739; }
+#supplies [data-status="watch"] .need-status { color:#835b22; }
+#supplies [data-status="alert"] .need-status { color:#96371f; font-weight:700; }
+#supplies [data-status="neutral"] .need-status { color:#756749; }
+#supplies [data-status="alert"] { border-color:#b9694c; }
+@media (max-width: 1280px) {
+ #supplies { gap:5px; }
+ #supplies .resource { padding-inline:7px; column-gap:4px; }
+}
+@media (max-width: 1100px) {
+ #supplies .resource { grid-template-columns:0 auto; column-gap:0; }
+ #supplies .resource-icon { visibility:hidden; }
+}
