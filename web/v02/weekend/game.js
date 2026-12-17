@@ -78,6 +78,7 @@ import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
 import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
+import {createStaticBatches,COPIED_LAYER} from './static-batches.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog} from "./save-dialog.js";
 import {fauna} from './fauna.js';
@@ -785,6 +786,14 @@ function updateUtilityLighting() {
   }
 }
 const buildings = new Map();
+// What stands still is drawn from shared meshes; each entry's root stays for clicks and measuring.
+const staticBatches = createStaticBatches(scene, foliageWind);
+function discardBuilding(id, {root}) {
+  staticBatches.discard(root);
+  root.removeFromParent();
+  disposeModel(root);
+  buildings.delete(id);
+}
 let selectedFieldEdge=null;
 const selectionOutline = new THREE.BoxHelper(new THREE.Object3D(), '#3b6545');
 selectionOutline.material.depthTest = false;
@@ -808,11 +817,7 @@ function syncTerrain() {
   scene.add(accessRoad);
   for (const p of s.projects.filter((p) => p.key === "road")) {
     const entry = buildings.get(p.id);
-    if (entry) {
-      scene.remove(entry.root);
-      disposeModel(entry.root);
-      buildings.delete(p.id);
-    }
+    if (entry) discardBuilding(p.id, entry);
   }
   const points = grid.geometry.attributes.position;
   for (let i = 0; i < points.count; i++)
@@ -866,11 +871,7 @@ function syncBuildings() {
   const connections = roadConnections(s.projects, PROJECTS.road.work);
   const coveredRoads = coveredRoadCells(s.projects, footprint);
   const ids = new Set(s.projects.map(p => p.id));
-  for (const [id, entry] of buildings) if (!ids.has(id)) {
-    scene.remove(entry.root);
-    disposeModel(entry.root);
-    buildings.delete(id);
-  }
+  for (const [id, entry] of buildings) if (!ids.has(id)) discardBuilding(id, entry);
   syncTerrain();
   ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
     p => treeLook(s, PROJECTS, p));
@@ -918,10 +919,7 @@ function syncBuildings() {
       entry.farmSignature !== farmSignature ||
       entry.groundKey !== groundKey
     ) {
-      if (entry) {
-        scene.remove(entry.root);
-        disposeModel(entry.root);
-      }
+      if (entry) discardBuilding(p.id, entry);
       const root = finishedRoad ? villageRoad(world(p.x,p.z),mask,s.elevationSeed,s.terrainPads,finish)
         : cultivation ? createCultivationModel(p,s) : depositKind || stump ? natureModel(p, def, depositKind) : prop(
         id,
@@ -939,7 +937,9 @@ function syncBuildings() {
           previous.dispose();
         });
       }
-      if(cultivation || finishedRoad)scene.add(cultivation ? paintVillageModel(root) : root);
+      if(cultivation)scene.add(paintVillageModel(root));
+      // Nothing ever joins a standing tree or a finished road, so the scene can do without them.
+      if(def.kind==='wild-tree' && !p.felled)root.removeFromParent();
       root.userData.projectId = p.id;
       entry = {
         root,
@@ -1014,6 +1014,7 @@ function syncBuildings() {
     }
     if(fraction>=1 && p.key==='hydro' && isTidalGenerator(s,p) && !entry.marine)
       entry.marine=equipGenerator(entry.root,p,s.landSeed);
+    staticBatches.place(entry.root,entry.deck);
   }
   plannedSites.sync(s, atmosphere.lamps);
 }
@@ -1432,6 +1433,7 @@ for (const [key, d] of Object.entries(PROJECTS).sort(([, a], [, b]) => buildOrde
 }
 const ray = new THREE.Raycaster(),
   mouse = new THREE.Vector2();
+ray.layers.enable(COPIED_LAYER);
 const reticle = $("map-reticle");
 let terrainStroke = null;
 function setKeyboardAim(active) {
@@ -3802,6 +3804,7 @@ function frame(now) {
     updateUtilityLighting();
     const view=walk.resident ? walk.camera : camera;
     plants?.frame(view);
+    staticBatches.sync();
     if (menuPreview) renderer.render(scene, camera);
     else {
       renderPaintedView(scene, view, atmosphere);

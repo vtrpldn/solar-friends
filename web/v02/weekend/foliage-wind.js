@@ -1,14 +1,21 @@
 import * as THREE from 'three';
 
+// How far a crown has swung along its own two level axes, in metres.
+const SWING=`
+ uniform float windTime;
+ vec2 crownSwing(float phase){
+  float gust=.65+.35*sin(windTime*.37+phase*.6);
+  float sway=sin(windTime*1.25+phase)*.10+sin(windTime*2.1+phase*1.7)*.025;
+  return vec2(sway,sin(windTime*1.05+phase+.8)*.055)*gust;
+ }`;
+// Trunks stand still and the movement grows up the crown. Neighbours sway out of step.
+export const crownWeight=y=>THREE.MathUtils.smoothstep(y,.6,4.5);
+export const windPhase=(x,z)=>x*.14+z*.09;
 const displacement=`
  float heightWeight=smoothstep(.6,4.5,position.y);
- vec3 windOrigin=modelMatrix[3].xyz;
- float phase=dot(windOrigin.xz,vec2(.14,.09));
- float gust=.65+.35*sin(windTime*.37+phase*.6);
- float sway=sin(windTime*1.25+phase)*.10+sin(windTime*2.1+phase*1.7)*.025;
- transformed.x+=heightWeight*sway*gust;
- transformed.z+=heightWeight*sin(windTime*1.05+phase+.8)*.055*gust;
+ transformed.xz+=heightWeight*crownSwing(dot(modelMatrix[3].xz,vec2(.14,.09)));
 `;
+const TREE_WIND='|solar-tree-wind';
 export function createFoliageWind(){
  const time={value:0};
  return {
@@ -36,6 +43,30 @@ export function createFoliageWind(){
    }
    return depth;
   },
+  // The program key apply() gives a material, for telling swaying pieces from still ones.
+  keyFor:key=>key+TREE_WIND,
+  // For trees that share one mesh, see static-batches.js. Each vertex brings the level axes of
+  // its own tree, already shortened by its crown weight, and the tree's phase.
+  shared(material){
+   const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+   for(const pass of [material,depth]){
+    const compile=pass.onBeforeCompile,key=pass.customProgramCacheKey();
+    pass.customProgramCacheKey=()=>key+'|shared-tree-wind';
+    pass.onBeforeCompile=function(shader,renderer){
+     compile.call(this,shader,renderer);
+     shader.uniforms.windTime=time;
+     shader.vertexShader=shader.vertexShader
+      .replace('#include <common>',`#include <common>
+       attribute vec4 crownAcross;
+       attribute vec3 crownAlong;
+       ${SWING}`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+       vec2 swing=crownSwing(crownAcross.w);
+       transformed+=crownAcross.xyz*swing.x+crownAlong*swing.y;`);
+    };
+   }
+   return depth;
+  },
   apply(root){
    root.traverse(mesh=>{
     if(!mesh.isMesh)return;
@@ -46,11 +77,11 @@ export function createFoliageWind(){
     for(const target of [material,depth]){
      const source=target===material?original:depth;
      const compile=source.onBeforeCompile,key=source.customProgramCacheKey();
-     target.customProgramCacheKey=()=> key+'|solar-tree-wind';
+     target.customProgramCacheKey=()=> key+TREE_WIND;
      target.onBeforeCompile=(shader,renderer)=>{
       compile.call(target,shader,renderer);
       shader.uniforms.windTime=time;
-      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float windTime;')
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+SWING)
        .replace('#include <begin_vertex>','#include <begin_vertex>\n'+displacement);
      };
     }

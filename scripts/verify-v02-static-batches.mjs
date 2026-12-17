@@ -1,0 +1,152 @@
+// Trees, buildings and roads are drawn from shared meshes (static-batches.js). Every copied piece
+// must land exactly where its own model stands, with its own colour, and follow the model when it
+// moves, hides or goes away. Pieces that change or move by themselves must stay out.
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {createStaticBatches,COPIED_LAYER} from '../web/v02/weekend/static-batches.js';
+import {createFoliageWind} from '../web/v02/weekend/foliage-wind.js';
+import {paintVillageModel} from '../web/v02/weekend/painted-village.js';
+import {villageRoad} from '../web/v02/weekend/village-road.js';
+import {TREE_SPECIES} from '../web/v02/weekend/natural-resources.js';
+import {PROJECTS} from '../web/v02/weekend/simulation.js';
+import {createAsset,compactModel} from '../web/v02/library/catalog.js';
+
+const scene=new THREE.Scene(),wind=createFoliageWind(),batches=createStaticBatches(scene,wind);
+const {fromHalfFloat}=THREE.DataUtils;
+const build=(asset,x,z,turn=0)=>{
+  const root=compactModel(paintVillageModel(createAsset(asset)));
+  if(TREE_SPECIES[asset])wind.apply(root);
+  root.position.set(x,1.25,z);root.rotation.y=turn;root.scale.set(1.1,.9,1.1);
+  return root;
+};
+const pieces=root=>root.isMesh?[root]:root.children.filter(o=>o.isMesh);
+const copied=mesh=>mesh.layers.mask===1<<COPIED_LAYER;
+const drawn=()=>{
+  let triangles=0;
+  for(const {mesh,slots,capacity,used} of batches.sheets.values()){
+    const p=mesh.geometry.attributes.position?.array;if(!p)continue;
+    assert(used<=capacity);assert.equal(mesh.geometry.drawRange.count,used);
+    assert.equal(mesh.visible,slots.size>0,'an empty square is not drawn');
+    for(let i=0;i<used*3;i+=9)if(p[i]!==p[i+3]||p[i+1]!==p[i+4]||p[i+2]!==p[i+5]||p[i]!==p[i+6]||p[i+1]!==p[i+7]||p[i+2]!==p[i+8])triangles++;
+  }
+  return triangles;
+};
+const solid=root=>pieces(root).filter(copied).reduce((n,{geometry:{attributes:{position:{array:p}}}})=>{
+  for(let i=0;i<p.length;i+=9)if(p[i]!==p[i+3]||p[i+1]!==p[i+4]||p[i+2]!==p[i+5]||p[i]!==p[i+6]||p[i+1]!==p[i+7]||p[i+2]!==p[i+8])n++;
+  return n;
+},0);
+// Compares every vertex of a model with its copy.
+function matches(root,label){
+  const point=new THREE.Vector3(),sphere=new THREE.Sphere();let seen=0;
+  for(const {mesh,slots,finish} of batches.sheets.values())for(const slot of slots){
+    if(!slot.meshes.some(m=>m===root||m.parent===root||m.parent?.parent===root))continue;
+    const {position,normal,color,uv}=mesh.geometry.attributes;let at=slot.start;
+    sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrix);
+    for(const source of slot.meshes){
+      const from=source.geometry.attributes,tint=source.material.color,facing=new THREE.Matrix3().getNormalMatrix(source.matrixWorld);
+      for(let i=0;i<from.position.count;i++,at++,seen++){
+        point.fromBufferAttribute(from.position,i).applyMatrix4(source.matrixWorld);
+        assert(sphere.distanceToPoint(point)<1e-3,label+' is inside the sphere that decides whether it is drawn');
+        const x=position.getX(at)+mesh.position.x,y=position.getY(at)+mesh.position.y,z=position.getZ(at)+mesh.position.z;
+        assert(Math.hypot(x-point.x,y-point.y,z-point.z)<1e-4,`${label} vertex ${i} stands where its model does`);
+        const own=source.material.vertexColors?from.color:null;
+        for(const [k,part] of ['r','g','b'].entries()){
+          const want=tint[part]*(own?own.array[i*own.itemSize+k]:1);
+          assert(Math.abs(fromHalfFloat(color.array[at*4+k])-want)<=want*.001+1e-6,label+' keeps its colour');
+        }
+        const last=fromHalfFloat(color.array[at*4+3]),want=finish.road?from.color.array[i*4+3]:source.material.roughness;
+        assert(Math.abs(last-want)<.001,label+(finish.road?' fades at the verge':' keeps its roughness'));
+        if(uv)assert(uv.getX(at)===from.uv.getX(i)&&uv.getY(at)===from.uv.getY(i),label+' keeps its paving');
+        point.fromBufferAttribute(from.normal,i).applyMatrix3(facing).normalize();
+        if(point.lengthSq()>.5)assert(point.x*normal.getX(at)+point.y*normal.getY(at)+point.z*normal.getZ(at)>.98,label+' faces the same way');
+      }
+    }
+  }
+  return seen;
+}
+
+// Every model the game can build, spread over the whole plot so that squares are shared and crossed.
+const assets=[...new Set(Object.values(PROJECTS).map(d=>d.asset))].filter(Boolean),roots=new Map();
+let share=0,all=0;
+assets.forEach((asset,i)=>{
+  const root=build(asset,(i*37)%240-120,(i*71)%240-120,i*.7);
+  roots.set(asset,root);scene.add(root);batches.place(root);
+});
+for(const finish of ['earth','cobble'])for(let i=0;i<6;i++){
+  const origin=new THREE.Vector3(i*2-1,0,40),root=villageRoad(origin,i,1,[],finish);
+  root.position.copy(origin);roots.set(`${finish} road ${i}`,root);batches.place(root);
+}
+batches.sync();
+for(const [asset,root] of roots){
+  const vertices=matches(root,asset),expected=pieces(root).filter(copied).reduce((n,m)=>n+m.geometry.attributes.position.count,0);
+  assert.equal(vertices,expected,asset+' is copied once, whole');
+  for(const mesh of pieces(root)){
+    all++;if(copied(mesh))share++;
+    if(copied(mesh))assert(!mesh.material.userData.windowPane && mesh.material.emissive.getHex()===0,asset+': lit windows change through the day and draw themselves');
+  }
+  root.traverse(o=>{if(o.animalRig||o.penRig||o.name==='waterwheel')o.traverse(m=>assert(!m.isMesh||!copied(m),asset+': moving parts draw themselves'));});
+}
+assert(share/all>.7,`${share} of ${all} pieces share a mesh`);
+const total=()=>[...roots.values()].reduce((n,root)=>n+(root.visible?solid(root):0),0);
+assert.equal(drawn(),total());
+
+// Moving within a square, to another one and back, hiding, showing and leaving.
+const house=roots.get('home-lane'),tree=roots.get(Object.keys(TREE_SPECIES).find(id=>roots.has(id))),road=roots.get('earth road 2');
+assert(house&&tree&&road);
+for(const root of [house,tree,road]){
+  for(const [x,z] of [[3,4],[-70,90],[3.5,4]]){
+    root.position.set(x,2,z);batches.place(root);batches.sync();
+    assert(matches(root,'a moved model')>0);assert.equal(drawn(),total(),'nothing is left behind');
+  }
+  root.visible=false;batches.sync();assert.equal(drawn(),total(),'a hidden model is not drawn');
+  root.position.x+=1;batches.place(root);batches.sync();assert.equal(drawn(),total(),'a model moved while hidden stays hidden');
+  root.visible=true;batches.sync();assert(matches(root,'a model shown again')>0);assert.equal(drawn(),total());
+}
+// A village that keeps rebuilding the same house must not keep growing its meshes.
+const room=()=>[...batches.sheets.values()].reduce((n,s)=>n+s.capacity,0);
+let before;
+for(let i=0;i<40;i++){
+  const again=build('home-lane',12,12);batches.place(again);batches.sync();
+  assert(matches(again,'a rebuilt house')>0);
+  batches.discard(again);assert.equal(drawn(),total());
+  if(i===5)before=room();
+}
+assert.equal(room(),before,'the space of a removed house is used again');
+batches.discard(house);roots.delete('home-lane');batches.sync();assert.equal(drawn(),total());
+batches.discard(house);
+
+// An unusual finish keeps drawing itself, and so does whatever joins a model later.
+const odd=build('home-lane',0,0),first=pieces(odd).find(m=>!m.material.userData.windowPane&&!m.material.transparent);
+first.material=first.material.clone();first.material.polygonOffset=true;
+batches.place(odd);batches.sync();
+assert(!copied(first));assert(pieces(odd).some(copied));
+const late=new THREE.Mesh(new THREE.BoxGeometry(),first.material);odd.add(late);
+odd.position.x+=1;batches.place(odd);batches.sync();assert(!copied(late));
+
+// The shared trees must sway exactly as a tree with its own material does, in the picture and in
+// the shadow. One shift of the crown in the tree's own axes equals the same shift in the world's.
+const sheet=[...batches.sheets.values()].find(s=>s.finish.sways&&[...s.slots].some(slot=>slot.meshes.some(m=>m.parent===tree)));
+const slot=[...sheet.slots].find(slot=>slot.meshes.some(m=>m.parent===tree)),swing=[.11,-.04];
+const {position,crownAcross,crownAlong}=sheet.mesh.geometry.attributes;let at=slot.start,moved=0;
+for(const {geometry,matrixWorld} of slot.meshes)for(let i=0;i<geometry.attributes.position.count;i++,at++){
+  const own=new THREE.Vector3().fromBufferAttribute(geometry.attributes.position,i),weight=THREE.MathUtils.smoothstep(own.y,.6,4.5);
+  own.x+=weight*swing[0];own.z+=weight*swing[1];own.applyMatrix4(matrixWorld);
+  const shared=new THREE.Vector3(...[0,1,2].map(k=>position.array[at*3+k]+sheet.mesh.position.getComponent(k)+
+    fromHalfFloat(crownAcross.array[at*4+k])*swing[0]+fromHalfFloat(crownAlong.array[at*4+k])*swing[1]));
+  assert(own.distanceTo(shared)<2e-4,'the crown bends the same way');if(weight>.5)moved++;
+  const phase=matrixWorld.elements[12]*.14+matrixWorld.elements[14]*.09;
+  assert(Math.abs(fromHalfFloat(crownAcross.array[at*4+3])-phase)<.01,'and at the same moment');
+}
+assert(moved>0);
+const compile=(material,lib)=>{const shader={uniforms:{},vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader};material.onBeforeCompile(shader);return shader;};
+for(const {mesh,finish} of batches.sheets.values()){
+  if(finish.road)continue;
+  const shown=compile(mesh.material,THREE.ShaderLib.standard);
+  assert(shown.fragmentShader.includes('roughnessFactor = vColor.a;')&&shown.fragmentShader.includes('cloudLight(paintWorld.xz)'),'the village finish is kept');
+  assert.equal(!!mesh.customDepthMaterial,finish.sways);
+  if(!finish.sways)continue;
+  const shadow=compile(mesh.customDepthMaterial,THREE.ShaderLib.depth),bend=s=>s.slice(s.indexOf('vec2 swing='),s.indexOf('#include <morphtarget_vertex>')).trim();
+  assert(bend(shown.vertexShader).includes('transformed+=')&&bend(shown.vertexShader)===bend(shadow.vertexShader),'the shadow sways with its tree');
+  assert.equal(shown.uniforms.windTime,shadow.uniforms.windTime);
+}
+console.log(`PASS ${share} of ${all} painted pieces from ${roots.size} models are drawn from ${[...batches.sheets.values()].filter(s=>s.slots.size).length} shared meshes, in place, and follow their model when it moves, hides or leaves.`);
