@@ -67,14 +67,13 @@ export function equipPier(root,id) {
     if(!p)return;
     const crossing=Math.sin(pi*p.across);
     const turn=THREE.MathUtils.smoothstep(p.step,0,.25)*(1-p.across);
-    const step=.055*Math.sin(pi*Math.min(1,p.step/.28))+.205*crossing;
     // The soles clear the gunwale before the hips settle on the thwart.
     feet.set(0,.278*(1-p.seat),-.04).applyQuaternion(boat.quaternion).add(boat.position);
     g.position.set(p.personX+(feet.x-p.x+.04*Math.sin(p.yaw))*p.across,
-      mix(.25,feet.y,p.across)+step,
+      mix(.25,feet.y,p.across),
       p.personZ+(feet.z-p.z+.04*Math.cos(p.yaw))*p.across).add(root.position);
-    g.rotation.set(boat.rotation.x*p.seat,boat.rotation.y*p.across+turn*1.32,
-      boat.rotation.z*p.seat-.072*crossing,'YXZ');
+    g.rotation.set(boat.rotation.x*p.across,boat.rotation.y*p.across+turn*1.32,
+      boat.rotation.z*p.across-.072*crossing,'YXZ');
     const hands=poseCanoeResident(g,boat,p);
     gear(p,hands);
   };
@@ -137,14 +136,17 @@ function createTackle(boat){
     if(p.caught){
       catchBox.visible=true;
       const pull=p.stage==='haul'?smooth(p.u,.28,.93):1;
-      const unload=p.stage==='land'?smooth(p.u,.19,.76):0;
+      const unload=hands.gather;
+      mid.lerpVectors(hands.left,hands.right,.5);
       for(const [i,b] of fish.entries()){
         b.visible=usingNet||i===0;
         const lift=Math.sin(pi*pull);
         const side=(i-1)*.175;
-        b.position.set(mix(usingNet?side*3:-.45,side,pull)-.38*unload,
-          mix(.04,.24+unload*.44,pull)+lift*(.83+.15*i)+.026*Math.sin(time*10+i),
+        b.position.set(mix(usingNet?side*3:-.45,side,pull),
+          mix(.04,.24,pull)+lift*(.83+.15*i)+.026*Math.sin(time*10+i),
           mix(usingNet?Math.min(2.85,p.range):p.range,-.55,pull)+i*.052);
+        b.position.lerp(mid,unload);
+        b.position.x-=.46*Math.sin(pi*unload);
         b.rotation.set(lift*(.38*Math.cos(time*10)+.74),i*.35-.4,.06*Math.sin(time*8+i));
         b.scale.set(.72,.62,1.68).multiplyScalar((1-unload)*smooth(pull,0,.1));
       }
@@ -153,8 +155,11 @@ function createTackle(boat){
     if(!usingNet){
       rod.visible=true;
       const hand=hands.right,windup=Math.sin(pi*cast);
-      tip.set(.27+.11*Math.sin(.83*time),1.16+windup*.85-.18*bite+.06*Math.cos(time*2),
-        .38+cast*1.62-.48*windup).multiplyScalar(fishing).add(hand);
+      // A fixed-length cane pivots from the wrist. The short back swing
+      // precedes the flick, and a bite pulls the tip towards the water.
+      const angle=.41-.53*windup+.657*cast+.112*bite+.027*Math.sin(time*2);
+      tip.set(.134+.042*Math.sin(.83*time),Math.cos(angle),Math.sin(angle))
+        .setLength(2.28*fishing).add(hand);
       mid.subVectors(tip,hand);
       cane.scale.y=mid.length();
       cane.quaternion.setFromUnitVectors(up,mid.normalize());
