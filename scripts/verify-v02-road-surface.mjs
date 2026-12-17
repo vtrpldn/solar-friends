@@ -69,6 +69,26 @@ for(let i=-9;i<=9;i++){
   assert(Math.abs(a-b)<.0001,'crack at junction');
 }
 assert(clearance(roads[1],62,60)>clearance(roads[1],62,60.5),'raised centre between ruts');
+// A cobbled branch meets packed earth at the T. Blend only the exposed
+// shoulders, including the inside corners, never the shared centre line.
+function opacity(mesh,x,z){
+  const {position,color}=mesh.geometry.attributes;
+  assert(mesh.material.transparent && color.itemSize===4);
+  for(let i=0;i<position.count;i++){
+    if(Math.abs(position.getX(i)-x)<1e-5 && Math.abs(position.getZ(i)-z)<1e-5)
+      return color.getW(i);
+  }
+  assert.fail('missing road sample');
+}
+const branch=villageRoad(roads[1].position,mask(1,0),42,edited,'cobble');
+assert.equal(opacity(branch,0,-1),0);
+assert.equal(opacity(branch,0,0),1);
+assert.equal(opacity(branch,-1,0),1);
+const shoulder=opacity(branch,0,-2/3);
+assert(shoulder>0 && shoulder<1);
+for(let i=-6;i<=6;i++)
+  assert.equal(opacity(roads[0],1,i/6),opacity(branch,-1,i/6));
+branch.geometry.dispose();
 for(const mesh of roads)mesh.geometry.dispose();
 // Construction props use the same draping path and must remain finite.
 for(const id of ['road-construction-0','road-construction-1']) {

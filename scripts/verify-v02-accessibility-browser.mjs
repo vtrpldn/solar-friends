@@ -71,6 +71,8 @@ try {
   await page.keyboard.press('Escape');
   for(const [width,height] of [[1280,720],[1440,900],[1600,900]]){
     await page.setViewportSize({width,height});
+    // setViewportSize can resolve before the game's resize event updates Three.js.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
     await shot('village-'+width);
     assert(await page.evaluate(()=>{
       const nodes=Array.from(document.querySelectorAll('#supplies .resource-trend,#clock'));

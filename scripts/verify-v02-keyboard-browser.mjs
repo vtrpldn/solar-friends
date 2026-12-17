@@ -139,6 +139,7 @@ assert.equal(await focused(),'build-garden-bench','Down steps from the search in
 await press('Enter');
 assert(await visible('#cancel'),'Enter on a card starts placement');assert.equal(await focused(),'world');
 assert(await visible('#map-reticle'),'keyboard placement shows the reticle before anything is placed');
+await page.locator('#placement-quote').waitFor({state:'visible'}); // Rendered on the next animation frame.
 assert(await visible('#placement-quote'),'the site quote appears with the keyboard preview');
 assert.match(await page.locator('#rotate-placement').textContent(),/0°/);
 await press('r');assert.match(await page.locator('#rotate-placement').textContent(),/90°/);
@@ -179,7 +180,10 @@ assert.equal(await openDialog(),'reset-dialog');assert.equal(await focused(),'ke
 // Space toggles the clock, and dialogs put it back the way they found it.
 await page.locator('#world').focus();
 await press('Space');assert.equal(await paused(),false,'Space resumes');
-await press('?');assert.equal(await paused(),true,'help pauses');await press('Escape');assert.equal(await paused(),false,'and resumes on close');
+await press('?');assert.equal(await paused(),true,'help pauses');await press('Escape');
+// The native dialog queues its close event, which restores the previous pause state.
+await page.waitForFunction(()=>document.querySelector('#pause').getAttribute('aria-label')!=='Resume simulation');
+assert.equal(await paused(),false,'and resumes on close');
 await press('Space');assert.equal(await paused(),true,'Space pauses');
 assert.deepEqual(errors,[]);
 } finally { await browser.close();server.close(); }

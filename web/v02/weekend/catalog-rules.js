@@ -1,3 +1,4 @@
+import {industryStock,localProcesses,workshopHeat} from "../library/local-industry.js";
 import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
 import {DRYER_RECIPES} from './solar-drying.js';
@@ -110,6 +111,7 @@ const recipes = {
   },
 };
 const extraMaterials = {
+  ...industryStock,
   cooling:["Refrigeration kit",1,1,600],
   tool_heads:['Garden tool heads',1,1,65],
   repair_supplies:['Repair supplies',1,1,15],
@@ -295,10 +297,11 @@ export const PROCESSES = {
   },
   tiles: {
     name: "Fire roof tiles",
-    input: { earth: 2, wood: 1 },
+    input: { earth: 2, wood: workshopHeat.packs },
+    heat: workshopHeat,
     output: { tiles: 2 },
     kind: "workshop",
-    work: 40,
+    work: 3 * 60 / .45,
   },
   meals: {
     name: "Cook a meal batch",
@@ -307,6 +310,16 @@ export const PROCESSES = {
     kind: "kitchen",
     work: 25,
     water: 2,
+  },
+  preserve_greens: {
+    name: "Dry leafy greens for provisions",
+    input: {greens:6},
+    output: {meals:4,scraps:2},
+    kind: "kitchen",
+    work: 75,
+    water: 2,
+    preservedDays: {meals:10},
+    biogas: .6,
   },
   preserve_meals: {
     name: "Prepare dried provisions",
@@ -463,9 +476,10 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
   if(rule) {recipe.craft=rule;recipe.kind=rule.kind;recipe.work=rule.work;}
 }
 
-for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Preparing a bed',plant:'Planting a bed',harvest:'Harvesting a bed',clear:'Clearing a bed',amend:'Working compost into a bed',collect:'Collecting crop residues'}[action],bedAction:action,kind:'cultivation',input:{compost:100,...Object.fromEntries(Object.keys(CROPS).map(id=>[seedId(id),100]))},output:{...Object.fromEntries(Object.keys(CROPS).map(id=>[id,100])),scraps:1000000},work:1};
+for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Preparing a bed',plant:'Planting a bed',harvest:'Harvesting a bed',clear:'Clearing a bed',amend:'Working compost into a bed',collect:'Collecting crop residues'}[action],bedAction:action,kind:'cultivation',input:{compost:100,...Object.fromEntries(Object.keys(CROPS).map(id=>[seedId(id),100]))},output:{...Object.fromEntries(Object.keys(CROPS).map(id=>[id,100])),scraps:1000000,stalks:1000000},work:1};
 for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()}`,kind:'kitchen',input:{[id]:4},output:{meals:4},work:40,water:2};
 // A camp stove cooks what the beds give, one pot at a time and on firewood.
 // It dries nothing and keeps nothing cold: that is what the kitchen is for.
 for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,logs:1},output:{meals:4},work:70};
 PROCESSES.corn_feed={name:'Prepare corn feed supplement',kind:'supply-5',input:{corn:4},output:{fodder:1,scraps:1},work:30};
+Object.assign(PROCESSES,localProcesses);

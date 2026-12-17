@@ -1,3 +1,4 @@
+import {applyLocalFinishes} from "../library/local-finishes.js";
 import {voyageLabel} from './canoe.js';
 import {equipGenerator,equipPier} from './marine-models.js';
 import {fishStock,fishSummary,isTidalGenerator,fishingAction,netWindow,pierRow,tidalPower} from './marine.js';
@@ -48,6 +49,7 @@ import {marketJourney} from './market-activity.js';
 import {riverPowerPreview} from './river-power.js';
 import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
+import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
 import {spendableMoney} from './procurement-budget.js';
 import {tradeQuote,transportCost,pendingExports} from './physical-trade.js';
@@ -57,7 +59,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import { availableHomes, homeResidents, assignHome } from './simulation.js';
-import { dressMenuVillage, menuHills } from "./menu-landscape.js";
+import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
@@ -91,11 +93,12 @@ import {profileFor,friendshipLabel} from './resident-personality.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
+import {residentPlan,disciplines,level} from './resident-decisions.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
-import { roadConnections, villageRoad } from "./village-road.js";
+import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
 import { terraform } from "./terraform.js";
 import { roadLine } from "./placement-helpers.js";
@@ -171,7 +174,7 @@ import {
   restingDoor,
   MATERIALS,
   materialText,
-  recipeText,
+  recipeText, planMaterials,
   materialCount,
   missingMaterials,
   blueprintQuote, quoteText,
@@ -193,6 +196,7 @@ import {
   save,
   restore,
   placementError,
+  usesPaving,
 } from "./simulation.js";
 const $ = (id) => document.getElementById(id),
   SAVE = saveKey(query.get("mode"));
@@ -227,7 +231,7 @@ const arrivalPreview =
   utilitiesPreview ||
   restPreview ||
   query.has("arrival-preview");
-let s = menuPreview ? createEcovillage(ECOVILLAGES.find(v => v.id === "livros")) : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
+let s = menuPreview ? createEcovillage(ECOVILLAGES[0], "sandbox") : naturePreview ? createSandbox(Number(query.get("land-seed")) >>> 0 || 7) : scalePreview ? createScalePreview(false,query.get("scale-preview"),query.get("biome")) : utilitiesPreview
   ? createUtilitiesPreview(
       query.has("interactions"),
       Number(query.get("land-seed")) >>> 0,
@@ -494,9 +498,10 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production} = {}) {
+function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes} = {}) {
   const model=tidalStage!==null ? createTidalStation(tidalStage) :
     createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed), production);
+  if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
   paintVillageModel(model);
@@ -526,8 +531,7 @@ for(let i=0;i<100&&!natureLook;i++){
   scenery.add(prop(groundPlants[Math.floor(undergrowthRandom()*groundPlants.length)],x,z,undergrowthRandom()*Math.PI*2));
 }
 if (menuPreview) {
-  dressMenuVillage(scenery, prop, s.stock, undergrowthRandom);
-  scene.add(menuHills(world(s.stock.x, s.stock.z - 4), new THREE.Color("#9daea1")));
+  scene.add(menuHills(world(s.stock.x, s.stock.z + 1), new THREE.Color("#9daea1")));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
 scenery.add(prop("garden-bench", s.stock.x - 2, s.stock.z + 1));
@@ -851,6 +855,7 @@ function syncBuildings() {
   lastBuildingState=s;
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
   const connections = roadConnections(s.projects, PROJECTS.road.work);
+  const coveredRoads = coveredRoadCells(s.projects, footprint);
   const ids = new Set(s.projects.map(p => p.id));
   for (const [id, entry] of buildings) if (!ids.has(id)) {
     scene.remove(entry.root);
@@ -912,7 +917,7 @@ function syncBuildings() {
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
-        0, {desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
+        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
           tidalStage:isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null},
       );
       if (p.key === "road" && !finishedRoad) {
@@ -947,7 +952,8 @@ function syncBuildings() {
     );
     entry.root.scale.z = bridgeWidthScale(p);
     entry.root.rotation.y = finishedRoad ? 0 : ((p.rotation || 0) * Math.PI) / 2;
-    entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def);
+    entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def) &&
+      !(finishedRoad && coveredRoads.has(p.x+","+p.z));
     if(def.kind==='wild-tree'){
       entry.standingTree=p.felled?null:p;
       entry.terrainRevision=terrainRevision;
@@ -1380,7 +1386,7 @@ for (const [key, d] of Object.entries(PROJECTS).sort(([, a], [, b]) => buildOrde
   b.innerHTML = `<span class="material-warning" aria-hidden="true">!</span><img class="build-art" alt=""/><strong>${d.name}</strong><span class="build-cost">${s.mode === "sandbox" ? "Free" : `${count} materials`} <i>· ${d.size.join("×")}</i></span>`;
   const buildName=ocean && key==='hydro'?'River or tidal generator':d.name;
   b.querySelector('strong').textContent=buildName;
-  b.setAttribute("aria-label", `${buildName}. ${recipeText(key)}`);
+  b.setAttribute("aria-label", `${buildName}. ${recipeText(key,s)}`);
   b.title = `${d.description} ${constructionSpecText(d)}`;
   if(ocean && key==='water-pump')b.title+=' On the coast, install a seawater filter to desalinate up to 24 L/h.';
   buildMaterialTooltip.attach(b);
@@ -1592,7 +1598,7 @@ function updatePlacementPreview() {
     ghost.visible = true;
     wireframe.visible = true;
     wireframe.position.copy(ghost.position);
-    const pad = foundationPad(
+    const pad = !usesPaving(s,placing,cell.x,cell.z,size) && foundationPad(
       cell.x,
       cell.z,
       size[0],
@@ -1684,14 +1690,18 @@ function activateMap(e) {
       return;
     }
     inspectionOrigin=null;
-    selected = picked?.userData.projectId ||
+    // The ground under a blueprint can be the first mesh hit. Prefer the
+    // object on that tile, while still letting a direct model hit win.
+    const hitId = picked?.userData.projectId;
+    const hitRoad = hitId && s.projects.find(p=>p.id===hitId)?.key==="road";
+    selected = (!hitRoad && hitId) ||
       s.projects.find(
         (p) =>
-          !p.felled && x >= p.x &&
+          !p.felled && p.key !== "road" && x >= p.x &&
           x < p.x + footprint(p)[0] &&
           z >= p.z &&
           z < p.z + footprint(p)[1],
-      )?.id || null;
+      )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id || null;
     if (!selected && coastAt(x,z,0,s.landSeed))message(tideText(s.time)+' · Click the tide beside the clock to visit the shore.');
     if (selected && lenses.active && openPanel) setPanel(null);
     renderUI();
@@ -1862,7 +1872,9 @@ function activateAtReticle(e) {
 }
 function togglePanel(panel) {
   if (s.stage !== 'playing') return;
-  setPanel(openPanel === panel ? null : panel);
+  // Escape closes a native dialog before its queued close event runs.
+  const open = panel === 'people' ? $("people").open : openPanel === panel;
+  setPanel(open ? null : panel);
 }
 function toggleScreen(screen) {
   if (s.stage !== 'playing') return;
@@ -2544,7 +2556,7 @@ document
   .forEach((button) => (button.onclick = () => setPanel(null)));
 $("people").addEventListener('close',()=>{
   releasePause(residentsWasPaused);
-  if(openPanel==='people')openPanel=null;
+  if(openPanel==='people' && !$('people').open)openPanel=null;
   refreshUI();
 });
 $("toggle-build-list").onclick = () => setPanel(null);
@@ -2558,7 +2570,7 @@ function renderUI() {
     openPanel,
     s.stage,
     s.opening,
-    s.autoBuy, s.unpack?.delivered.length,
+    s.autoBuy, s.industry, s.unpack?.delivered.length,
     s.instantBuild,
     s.arrivalElapsed < ARRIVAL_DURATION,
     s.camp,
@@ -2926,6 +2938,20 @@ function renderResidents() {
         paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3');
         paragraph('Full bars mean needs are met.','small');
         detail.append(needs);
+        const plan=residentPlan(s,r,PROJECTS,PROCESSES);
+        const choices=document.createElement('dl');
+        choices.className='resident-plan';
+        for(const [label,text] of [['Why',plan.why],['Up next',plan.next],['Suggestion',plan.suggestion]]){
+          const term=document.createElement('dt'),value=document.createElement('dd');
+          term.textContent=label;
+          value.textContent=text;
+          choices.append(term,value);
+        }
+        const follow=document.createElement('button');
+        follow.textContent='Open '+({food:'Food',water:'Water',finances:'Finances',resources:'Resources',directory:'Building directory'})[plan.screen];
+        follow.onclick=()=>{setPanel(null);management.open(plan.screen);};
+        choices.lastElementChild.append(document.createElement('br'),follow);
+        detail.append(choices);
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
         const wish=aspirationStatus(s,r,PROJECTS);
         paragraph('A personal hope','h3');paragraph(`${wish.label} · ${wish.status}`);paragraph(wish.reason);
@@ -2985,6 +3011,18 @@ function renderResidents() {
         paragraph('Learning by doing','h3');paragraph(`+${Math.floor(bonus)}% speed on all work`);
         const progress=document.createElement('progress');progress.max=15;progress.value=bonus;progress.setAttribute('aria-label','Experience bonus');detail.append(progress);
         paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus.');
+        paragraph('Practical skills','h3');
+        paragraph('Trading helps decide who drives to town. Each level in other skills adds 2% work speed. Building alongside a more experienced friend speeds up learning.');
+        const skills=document.createElement('div');
+        skills.className='resident-practice';
+        for(const [field,title] of Object.entries(disciplines)){
+          const row=document.createElement('label'),meter=document.createElement('progress');
+          const value=r.practice?.[field]||0;
+          row.textContent=title+' · '+level(r,field)+'/5';
+          meter.max=1500;meter.value=value;meter.setAttribute('aria-label',title+' practice');
+          row.append(meter);skills.append(row);
+        }
+        detail.append(skills);
       } else {
         paragraph('Growing together','h3');paragraph('Residents make time for willing friends, shared interests, and listening. Sleep, urgent needs, and quiet time come first.');
         for(const friend of s.people.filter(p=>p!==r)){
@@ -3081,7 +3119,7 @@ function renderBuildCatalog() {
     }
     const missing = missingMaterials(s, key);
     const purchase = blueprintQuote(s, key);
-    b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key])} Materials: ${recipeText(key)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
+    b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key],s.industry?.key===key?planMaterials(s,key):null)} Materials: ${recipeText(key,s)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
     // The badge marks only plans that cannot start yet; an affordable purchase is just a price.
     const blocked = s.mode !== "sandbox" && missing.length > 0 && !!purchase.error;
     const footprint = PROJECTS[key].size.join("×");
@@ -3094,7 +3132,7 @@ function renderBuildCatalog() {
       : blocked && shortfall > 0 ? `${brl(total)} · ${brl(shortfall)} short · ${footprint}`
       : blocked ? `${brl(total)} · supplies unavailable · ${footprint}`
       : `${brl(total)} total · ${purchase.method} · ${footprint}`;
-    b.setAttribute('aria-label',`${b.querySelector('strong').textContent}. ${b.querySelector('.build-cost').textContent}. ${recipeText(key)}`);
+    b.setAttribute('aria-label',`${b.querySelector('strong').textContent}. ${b.querySelector('.build-cost').textContent}. ${recipeText(key,s)}`);
     buildMaterialTooltip.update(b, missing, blocked ? purchase.error : "");
     b.classList.toggle("active", placing === key);
     b.classList.toggle("needs-materials", blocked);
@@ -3162,8 +3200,9 @@ function renderSelection() {
           : p.key === "goat-pasture-empty"
             ? " Housing: 0 goats / 2 places."
             : "";
+    const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
-      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key])}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work * 0.45)}/${Math.round(PROJECTS[p.key].work * 0.45)} person-minutes.`;
+      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
     disabledReason($("priority"), "Construction is complete; this building no longer needs construction priority.");
     $("priority").disabled = p.work >= PROJECTS[p.key].work;
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;
@@ -3488,9 +3527,9 @@ function frame(now) {
       return;
     }
     orbitAngle += Math.min(100, now - previous) * .000036;
-    controls.target.copy(world(s.stock.x, s.stock.z - 4));
+    controls.target.copy(world(s.stock.x, s.stock.z + 1));
     controls.target.y += 2;
-    camera.position.set(31 * Math.sin(orbitAngle), 11, 31 * Math.cos(orbitAngle)).add(controls.target);
+    camera.position.set(43 * Math.sin(orbitAngle), 23, 43 * Math.cos(orbitAngle)).add(controls.target);
   }
   if (skippingTime) { previous = now; requestAnimationFrame(frame); return; }
   // Camera and effects use a clamped step. The simulation is owed the whole interval.

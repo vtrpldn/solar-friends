@@ -1,6 +1,8 @@
+import {industryStock} from './local-industry.js';
 import * as THREE from "three";
 import { box, cylinder, ball, beam } from "../workshop/models.js";
 export const RESOURCE_IDS = [
+  ...Object.keys(industryStock),
   "wood", "logs", "planks",
   "hardware",
   "roofing",
@@ -61,6 +63,18 @@ export function resourceModel(id, asset) {
     a(0.22, "leaf", x - 0.13, y + 0.37, z, [1.1, 0.4, 0.65]);
     a(0.22, "leafLight", x + 0.14, y + 0.55, z, [1.1, 0.4, 0.65]);
   };
+  if(industryStock[id]){
+    if(['pots','ollas'].includes(id)){pot();return g;}
+    if(['bricks','blocks','adobe_bricks','wet_adobe','rammed','blanks','greenware'].includes(id)){
+      for(let i=0;i<3;i++)for(let j=-1;j<=1;j++)
+        b(.44,.18,.54,id==='bricks'?'tile':i%2?'earth':'timberLight',j*.47,.1+.19*i,0);
+      return g;
+    }
+    id=({cement:'earth',sifted:'earth',clay:'earth',plaster:'walls',fibre:'fodder',thatch:'fodder',
+      dust:'earth',treatment:'plumbing',strips:'bamboo',treated:'bamboo',seasoned:'bamboo',
+      cane_frame:'frames',lattice:'frames',trellis:'frames',aggregate:'stone',shards:'tiles',
+      fuel:'logs',pipes:'plumbing',rope:'hardware',mats:'tarp',handles:'tools'})[id]||'planks';
+  }
   switch (id) {
     case "logs":
       for(let i=0;i<3;i++){

@@ -1,3 +1,5 @@
+import {airRate} from '../library/physical-calibration.js';
+import {cycles} from "../library/local-industry.js";
 import {DRYING,DRYER_CYCLES,dryingRate,dryingStatus} from './solar-drying.js';
 import {rainfallRate} from './weather.js';
 import {cropStress,validCropStress} from './crop-stress.js';
@@ -6,6 +8,7 @@ import {cropStress,validCropStress} from './crop-stress.js';
 export const GAME_DAY=1440/.45;
 export const BIOLOGY={
  ...DRYER_CYCLES,
+ ...cycles,
  quintal_harvest:{days:70,window:7,seasonal:true},
  baby_greens:{days:21,window:3,seasonal:true},
  vegetables:{days:45,window:7,seasonal:true},greenhouse:{days:40,window:7,seasonal:false},
@@ -34,6 +37,7 @@ export function seasonAt(time){
  return ['Summer','Autumn','Winter','Spring'][Math.floor(((day+31)%365)/91.25)];
 }
 export function growthRate(s,recipe){
+ if(cycles[recipe]&&['Drying','Seasoning'].includes(cycles[recipe].stage))return airRate(s.weather,recipe==='sun_adobe',rainfallRate(s));
  if(!BIOLOGY[recipe]?.seasonal)return 1;
  const season=seasonAt(s.time),biome=s.worldSettings?.biome||'mata-atlantica';
  const factors=biome==='amazonia'?{Summer:1,Autumn:1,Winter:.87,Spring:.9}:biome==='pantanal'?{Summer:.9,Autumn:1,Winter:.58,Spring:.82}:biome==='pampa'?{Summer:1,Autumn:.78,Winter:.42,Spring:.93}:biome==='caatinga'?{Summer:1,Autumn:.8,Winter:.3,Spring:.45}:biome==='cerrado'?{Summer:1,Autumn:.8,Winter:.45,Spring:.8}:{Summer:1,Autumn:.9,Winter:.7,Spring:1};
@@ -49,7 +53,7 @@ export const NATIVE_ORCHARDS={
 };
 export const orchardPlanting=s=>NATIVE_ORCHARDS[s?.worldSettings?.biome]||null;
 const nativeFor=(s,recipe)=>recipe==='fruit'?orchardPlanting(s):null;
-export function biologyLabel(recipe){if(DRYING[recipe])return 'Solar drying';return ['eggs','milk','honey'].includes(recipe)?'Next collection':recipe==='compost'?'Composting':recipe==='saplings'?'Growing on':'Growing';}
+export function biologyLabel(recipe){if(cycles[recipe])return cycles[recipe].stage;if(DRYING[recipe])return 'Solar drying';return ['eggs','milk','honey'].includes(recipe)?'Next collection':recipe==='compost'?'Composting':recipe==='saplings'?'Growing on':'Growing';}
 export const IRRIGATION_POLICIES={balanced:'Balanced · maintain 75% soil moisture',conserve:'Conserve water · maintain 40% soil moisture',rainfed:'Rain-fed · no stored water'};
 export function beginBiology(s,op,r){
  if(['eggs','milk'].includes(op.recipe)&&s.mode!=='sandbox')return false;
@@ -73,6 +77,14 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
  for(const p of projects)if(!p.cultivation&&p.soilFertility!==undefined&&!active.has(p.id))p.soilFertility=Math.min(1,p.soilFertility+dt/(180*GAME_DAY));
  for(const op of s.operations||[]){
   if(op.done||op.droughtDamage>=1||!(op.phase==='growing'||op.phase==='process'&&op.ripeAt!==undefined))continue;
+  if(cycles[op.recipe]){
+   if(op.phase!=='growing')continue;
+   const stage=cycles[op.recipe].stage,rate=growthRate(s,op.recipe);
+   op.growthRemaining=Math.max(0,op.growthRemaining-dt*rate);
+   op.status=rate?stage+' · '+(op.growthRemaining/GAME_DAY).toFixed(2)+' equivalent days left':'Waiting for dry weather';
+   if(!op.growthRemaining){op.phase='process';op.ripeAt=s.time;op.status='Ready for unloading';}
+   continue;
+  }
   if(DRYING[op.recipe]){
    if(op.phase!=='growing')continue;
    op.growthRemaining=Math.max(0,op.growthRemaining-dt*dryingRate(s));
@@ -123,6 +135,7 @@ export function harvestOutput(s,op,recipe){
  return output;
 }
 export function biologyText(recipe,s){
+ if(cycles[recipe])return ' · '+biologyLabel(recipe)+' · '+cycles[recipe].days+' base days without a worker'+(recipe==='sun_adobe'?' · Rain pauses drying':'');
  if(DRYING[recipe])return ` · ${DRYING[recipe].sunHours} full-sun hours on the trays. Clouds slow drying. Rain and darkness pause it.`;
  if(recipe==='quintal_harvest')return ' · 70 favourable days. Collect within 7 days. Mulched plots keep the 4 kg of residues on the soil.';
  const b=BIOLOGY[recipe],native=nativeFor(s,recipe);if(native)return `${biologyText(recipe)} · On this land the orchard is planted with ${native.fruit.toLowerCase()}, a native tree that needs ${Math.round(native.water*100)}% of the usual irrigation, survives two dry weeks and keeps growing through the dry season`;if(recipe==='wood')return ' · Four trees on 36 m²; six favorable growing years, longer in dry or cool conditions · 288 kg raw logs at full health, requiring processing before construction · Four replacement seedlings per later rotation · Planting, felling and hauling require resident work';return b?` · ${b.days} game days ${['eggs','milk','honey'].includes(recipe)?'between collections':'of growth/curing'}, separate from resident work${b.seasonal?'; slower in unfavorable seasons':''}${Number.isFinite(b.window)?`; ${['eggs','milk','honey'].includes(recipe)?'collect':'harvest'} within ${b.window} days before gradual ${['eggs','milk','honey'].includes(recipe)?'uncollected output':'field'} losses`:''}`:'';}

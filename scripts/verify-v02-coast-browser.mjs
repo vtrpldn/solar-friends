@@ -61,9 +61,11 @@ try {
   assert.match(await preview.getAttribute('aria-label'),/Inland/);
   await type.selectOption('ocean');
   await page.locator('#established').click();
-  assert.equal(await reach.getAttribute('max'),'22');
-  assert.equal(await reach.inputValue(),'22');
-  assert.match(await page.locator('#village-preview').getAttribute('aria-label'),/22% ocean/);
+  assert.equal(await page.locator('#village-name').innerText(),'Paraty');
+  await page.locator('#village-photo').evaluate(img=>img.decode());
+  assert.equal(await reach.getAttribute('max'),'32');
+  assert.equal(await reach.inputValue(),'32');
+  assert.match(await page.locator('#village-preview').getAttribute('aria-label'),/32% ocean/);
   await page.locator('#fresh-land').click();
   assert.equal(await reach.inputValue(),'40','the village limit preserves the fresh plot choice');
   await page.locator('#established').click();
@@ -76,7 +78,7 @@ try {
   const tide=page.locator('#ocean-view');
   await tide.click();
   const extent=page.locator('#coast-extent');
-  assert.match(await extent.innerText(),/22%/);
+  assert.match(await extent.innerText(),/32%/);
   await page.locator('#locate-bed').click();
   assert.match(await page.locator('#selected-name').innerText(),/Shellfish bed/);
   const action=page.locator('#queue-production');
@@ -90,7 +92,7 @@ try {
     ['#site-pump', /highlighted squares reach the sea/i, true],
   ]){
     await tide.click();
-    assert.match(await extent.innerText(),/22%/,'ocean reach survives reload');
+    assert.match(await extent.innerText(),/32%/,'ocean reach survives reload');
     await page.locator(button).click();
     await page.locator('#message').filter({hasText:hint}).waitFor();
     assert(await page.locator('#coast-info').isHidden());

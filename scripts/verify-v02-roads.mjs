@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   plan,
+  moveProject,
   route,
   placementError,
   save,
@@ -10,7 +11,7 @@ import {
   crossingAt,
   tick,
 } from "../web/v02/weekend/simulation.js";
-import { village } from "./fixtures.mjs";
+import { village, advanceUntil } from "./fixtures.mjs";
 const s = village({ sandbox: true, fast: false }).s;
 let site;
 for (let z = 10; z < 65 && !site; z += 2)
@@ -84,3 +85,32 @@ assert.equal(storyRoad.projects[0].delivered,2);
 assert.equal(storyRoad.projects[0].work,PROJECTS.road.work);
 assert(restore(save(storyRoad)));
 console.log('PASS: residents deliver stone and earth, build roads in story and sandbox, and road benefits wait for completion.');
+
+// A working path stays in the save under a new project. Other projects
+// and active construction still reserve their space.
+const lane = village({sandbox:true,buildings:[
+  {key:'road',x:50,z:50},{key:'road',x:51,z:50},
+  {key:'road',x:55,z:50},{key:'road',x:60,z:50,built:false},
+]}).s;
+lane.projects[0].roadFinish='cobble';
+const originalPads=JSON.stringify(lane.terrainPads);
+assert.ok(placementError(lane,'road',50,50));
+assert.ok(placementError(lane,'garden-bench',60,50));
+assert.equal(plan(lane,'garden-bench',50,50),'');
+assert.equal(JSON.stringify(lane.terrainPads),originalPads);
+assert.ok(placementError(lane,'streetlight',50,50));
+assert.equal(plan(lane,'house',53,49,1),'');
+const reopened=restore(save(lane));
+assert.ok(reopened);
+assert.equal(reopened.projects[0].roadFinish,'cobble');
+assert(!walkSegmentClear(lane,{x:52,z:50},{x:58,z:50}));
+const bench=lane.projects.find(p=>p.key==='garden-bench');
+assert.equal(moveProject(lane,bench.id,51,50),'');
+assert.ok(placementError(lane,'streetlight',51,50));
+advanceUntil(lane,()=>!bench.removal,{seconds:1600,dt:.5,message:'bench relocation'});
+assert.equal(bench.x,51);
+assert.equal(placementError(lane,'streetlight',50,50),'');
+assert.equal(lane.projects[0].roadFinish,'cobble');
+assert.ok(restore(save(lane)));
+assert.equal(placementError(storyRoad,'streetlight',40,35),'');
+console.log('PASS furniture and buildings over finished paths, collision, grading and save reload');

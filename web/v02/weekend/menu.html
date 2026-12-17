@@ -48,7 +48,7 @@
       <div class="start-options">
         <div class="start-kind" role="group" aria-label="Starting point">
           <button id="fresh-land" aria-pressed="true">Fresh land</button>
-          <button id="established" aria-pressed="false">Established ecovillages</button>
+          <button id="established" aria-pressed="false">Paraty</button>
         </div>
         <div class="map-controls">
           <div id="map-type"></div>
@@ -61,16 +61,16 @@
         </div>
       </div>
       <section id="villages" hidden aria-label="Established ecovillages">
-        <div id="village-list" role="group" aria-label="Choose a village"></div>
+        <div class="village-picture">
+          <img id="village-photo" alt="Paraty’s waterfront square and bridge across the river">
+          <canvas id="village-preview" width="240" height="240" role="img" aria-label="Village and coastline" hidden></canvas>
+        </div>
         <div aria-live="polite">
-          <div class="village-picture">
-            <img id="village-photo" alt="">
-            <canvas id="village-preview" width="240" height="240" role="img" aria-label="Village and coastline" hidden></canvas>
-          </div>
+          <small>Mata Atlântica</small>
           <h3 id="village-name"></h3>
           <p id="village-description"></p>
+          <p id="village-terms"></p>
         </div>
-        <p id="village-terms"></p>
       </section>
       <div class="setup-layout">
         <div>

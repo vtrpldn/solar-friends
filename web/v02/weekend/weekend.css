@@ -1885,3 +1885,24 @@ footer:has(.view-menu[open]) { z-index: 6; }
 
 /* The title screen embeds just the rendered world. */
 body[data-panorama] > :not(#world) { display: none !important; }
+
+.resident-plan {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 16px;
+  border-block: 1px solid #81995e66;
+  padding-block: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.resident-plan dt { font-weight: 700; }
+.resident-plan dd { margin: 0; }
+.resident-plan button { margin-top: 6px; }
+.resident-practice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 14px 24px;
+  font-size: 14px;
+  margin-block: 16px;
+}
+.resident-practice progress { display: block; margin-top: 5px; }

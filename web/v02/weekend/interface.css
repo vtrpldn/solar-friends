@@ -102,3 +102,36 @@ footer:has(#almanac-menu[open]) { z-index:6; }
 #village-actions .controls :is(#rotate-left, #rotate-right, #zoom-in, #zoom-out) {font-size:18px; white-space:nowrap; padding:2px;}
 #supplies .need-status {font-size:12px;}
 @media (max-width:1199px) { #supplies .need-status { font-size:11px; } }
+
+#local-production {
+  margin:0 0 12px; background:#fbf5df; border:1px solid #c7bb91;
+  border-radius:13px; color:#304838; font-size:13px;
+}
+#local-production summary { cursor:pointer; font-weight:700; padding:10px 12px }
+#local-production[open] > summary { background:#37573f; color:#fff8dc; border-radius:12px 12px 0 0 }
+.industry-body { padding:12px 16px; line-height:1.45 }
+#management .industry-body h3 { display:flex; justify-content:space-between; margin:0 0 8px }
+.industry-body small { color:#795436; font-size:12px }
+.industry-body p { margin:5px 0; font-size:13px }
+.industry-body hr { margin:16px 0; border:0; border-top:1px solid #c7bb91 }
+.industry-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr)); gap:8px }
+.industry-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0 }
+#management .industry-row :is(select,input) { box-sizing:border-box; width:100%; min-width:0; padding:7px; margin:3px 0 8px; border-radius:8px; border:1px solid #b7a478; color:#304838; background:#fffdf3 }
+#management .industry-primary { background:#37573f; color:#fff8dc; border-color:#324837 }
+#local-production .industry-note { color:#814728; font-weight:600 }
+#local-production details { margin:6px 0; padding:0 8px; background:#f0e7c9; border-radius:8px }
+#local-production details summary { padding:7px 0 }
+#local-production details[open] { padding-bottom:5px }
+
+#source-guide { margin:0 0 8px; border:1px solid #c7bb91; border-radius:13px; background:#fbf5df; color:#304838; font-size:13px }
+#source-guide summary { cursor:pointer; font-weight:700; padding:10px 12px }
+#source-guide[open] summary { color:#fff8dc; background:#37573f; border-radius:12px 12px 0 0 }
+.field-notes { padding:10px 16px 16px; line-height:1.45 }
+.field-notes p { margin:5px 0 10px }
+.field-fact { display:block; font-size:17px }
+.field-notes table { width:100%; background:#efe5c6; border-radius:8px; text-align:left; font-variant-numeric:tabular-nums }
+.field-notes :is(td,th) { padding:4px 6px; font-size:12px }
+.source-entry { border-top:1px solid #c7bb91; padding-top:9px }
+.source-entry small { display:block; font-weight:bold; color:#844527 }
+.source-entry a { color:#26513b; font-weight:bold; text-decoration:underline; text-underline-offset:2px }
+#local-production details a { display:block; color:#26513b; text-decoration:underline; padding-bottom:6px }

@@ -1,5 +1,7 @@
+import {INDUSTRY} from "./industry-defs.js";
 // Shared game and model catalogue. Each site cell measures 2 × 2 metres.
 export const BRAZILIAN_FACILITIES = {
+  ...INDUSTRY,
   calcadao: {
     name: 'Cisterna-calçadão', size: [9, 6], category: 'Water',
     materials: {stone: 36, earth: 16, walls: 12, plumbing: 6, hardware: 4, covering: 2},

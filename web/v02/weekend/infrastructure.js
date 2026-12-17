@@ -136,6 +136,7 @@ export function switchBuilding(sys, id) {
 const isTrough = n => n.kind === 'goat_pasture' || n.kind === 'coop';
 const emptyPens = new WeakMap();
 const CAPACITY = {
+  earthworks:[40,0,0,0], press:[20,0,0,0], "bamboo-tank":[40,0,0,0],
   "supply-0": [120,0,0,0], "supply-1": [60,0,0,0],
   'groundwater-well':[40,0,0,0],
   'water-pump':[12,0,0,0],

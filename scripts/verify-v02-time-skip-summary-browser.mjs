@@ -7,7 +7,7 @@ import {STORY_SAVE} from '../web/v02/weekend/modes.js';
 import {village} from './fixtures.mjs';
 // Optional: pass a path to keep a 1280×720 screenshot of the recap.
 const screenshot=process.argv[2];
-const {s:state}=village({fast:false});state.view={paused:true};
+const {s:state}=village({fast:false});state.view={paused:true,speed:1,position:[20,35,20],target:[1,2,3],zoom:1};
 const server=await serve(),browser=await launchBrowser();
 try{
  const page=await browser.newPage({viewport:{width:1280,height:720}}),errors=[];page.on('pageerror',e=>errors.push(e.message));

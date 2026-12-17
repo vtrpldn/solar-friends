@@ -71,14 +71,15 @@ const batch=(n,days)=>[n,[{n,expires:days*DAY}]];
   assert.deepEqual(forecast(lean),{},'keep livestock output when food is short');
 }
 
-{
-  // No explicit cooking or selling orders. Residents can cook three full
-  // batches and take the last three kilos to the market while still fresh.
+// With one day's target and early meals deferred, the last four-kilo
+// batch no longer fits before expiry. A two-day target fits all three.
+for(const [freshDays,batches] of [[1,2],[2,3]]){
   const {s}=village({seed:0,camp:'clearing',buildings:['kitchen'],emergencyFood:false,food:{beans:batch(15,2)}});
+  foodPolicy(s).freshDays=freshDays;
   advance(s,{seconds:2*DAY+200,dt:1});
   const sold=s.trade.orders.filter(o=>o.material==='beans'&&o.surplus&&o.status==='sold');
-  assert.equal(sold.reduce((n,o)=>n+o.quantity,0),3);
-  assert.equal(s.productionAccounting.batches.cook_beans,3);
+  assert.equal(sold.reduce((n,o)=>n+o.quantity,0),15-4*batches);
+  assert.equal(s.productionAccounting.batches.cook_beans,batches);
   assert.equal(s.foodStorage.spoiled.beans||0,0);
   assert.equal(s.materials.beans,0);
   const {state,reason}=restoreWithReason(save(s));

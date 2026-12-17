@@ -108,6 +108,7 @@ export function functionalHome(id,stage=2) {
   }
   const wall=id.startsWith('adobe')||id==='home-shared'?'earth':'plaster';
   const wallMaterial=new THREE.MeshStandardMaterial({color:character.wall,roughness:1,flatShading:true});
+  wallMaterial.userData.houseWall=true;
   function masonry(width,height,depth,x,y,z){const m=box(body,width,height,depth,wall,x,y,z);m.material=wallMaterial;m.userData.ownedMaterial=true;return m;}
   for(const x of [-w/2+.1,w/2-.1])masonry(.2,2.7,d,x,1.51,0);
   masonry(w-.4,2.7,.2,0,1.51,-d/2+.1);
