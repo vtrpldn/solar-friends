@@ -1,0 +1,163 @@
+// A condition can last hours. Read the current problem, independently of the
+// action log and without running a planner or modifying the save.
+import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
+import {waterReserve, basicNeeds} from './basic-needs.js';
+import {foodReserve} from './food-storage.js';
+import {farmAlerts} from './farm-alerts.js';
+import {nodeIndex, tendedProjects} from './wild-land.js';
+import {wasteWarnings} from './session-ui.js';
+import {spendableMoney} from './procurement-budget.js';
+import {activeTrips, purchaseQuantity} from './trip-state.js';
+import {equipmentSummary} from './equipment.js';
+import {projectLabel} from './project-names.js';
+import {clock} from './village-life.js';
+import {HOUR} from './weather.js';
+
+const names = residents => residents.map(r => r.name).join(', ');
+
+function storageProblem(s, sites) {
+  const free = storageCapacity(s) - storedMaterials(s);
+  const waiting = activeTrips(s).filter(t => t.spaceNeeded > 0)
+    .map(t => ({name: 'car ' + (t.vehicle + 1), spaces: t.spaceNeeded}));
+  if (s.delivery?.status === 'Delivery waiting: storage full') {
+    const spaces = Math.ceil(purchaseQuantity(s.delivery, MATERIALS) - free);
+    if (spaces > 0) waiting.push({name: 'the supplier truck', spaces});
+  }
+  if (waiting.length) {
+    const {name, spaces} = waiting.sort((a, b) => a.spaces - b.spaces)[0];
+    return {title: 'Delivery waiting for space', urgent: true,
+      detail: 'Free ' + spaces + ' storage space' + (spaces === 1 ? '' : 's') + ' to unload ' + name + '. The cargo is still on board.'};
+  }
+  const blocked = s.operations?.some(o => !o.done && o.status?.startsWith('Storage full')) ||
+    sites.some(p => p.removal?.status?.startsWith('Make storage space'));
+  if (blocked || free <= 0) return {title: blocked ? 'Storage is blocking work' : 'Stores are full', urgent: !!blocked,
+    detail: 'Use or sell supplies, or build more storage for harvests and deliveries.'};
+}
+
+export function villageAlerts(s, needs) {
+  if (s.stage !== 'playing' || s.arrivalAnimating || !s.infrastructure?.nodes) return [];
+  const alerts = [];
+  const add = (id, urgent, title, detail, action, screen, options, delay = 0) => {
+    alerts.push({id, severity: urgent ? 'urgent' : 'warning', title, detail, action, screen, options, delay});
+  };
+  const nodes = nodeIndex(s.infrastructure).live;
+  const sites = tendedProjects(s, PROJECTS);
+  const findSite = id => sites.find(p => p.id === id);
+  const label = id => {
+    const p = findSite(id);
+    return p ? projectLabel(p, PROJECTS, s) : id === 0 ? 'Camp' : 'River';
+  };
+  const story = s.mode !== 'sandbox';
+  const {low, empty, thirsty, litres} = waterReserve(s, nodes);
+  if (low || thirsty.length) {
+    const problem = empty ? 'No drinking water' : thirsty.length ? 'Residents are thirsty' : 'Low drinking water';
+    const amount = empty ? 'No tank has a usable drink.' : low ? litres.toFixed(1) + ' L left, under six hours at current use.' : '';
+    const who = thirsty.length ? 'Thirsty · ' + names(thirsty) + '.' : '';
+    add('water', empty || thirsty.length, problem, [who, amount,
+      low ? 'Carry water to a tank or check the pumps.' : 'Check the path to a stocked tank.'].filter(Boolean).join(' '),
+      'Review water', 'water', {filter: low ? 'attention' : 'all'});
+  }
+  needs ??= basicNeeds(s);
+  const status = id => needs.find(n => n.id === id).status;
+  if (story && s.people.length) {
+    const portions = foodReserve(s);
+    const hungry = s.people.filter(r => r.outsideWork?.phase !== 'away' && r.needs?.hunger < 15 && r.needTask?.kind !== 'hunger');
+    if (!portions || hungry.length || status('food') === 'watch') {
+      const problem = !portions ? 'No ready food' : hungry.length ? 'Residents are hungry' : 'Less than a day of food';
+      const amount = portions + ' ready portion' + (portions === 1 ? '' : 's') + '.';
+      const hint = hungry.length && portions ? 'Check access to food stores.' : 'Cook a batch or order food from town.';
+      add('food', !portions || hungry.length, problem, (hungry.length ? 'Hungry · ' + names(hungry) + '. ' : '') + amount + ' ' + hint,
+        'Review food', 'food');
+    }
+  }
+  // A working camp latrine and residents briefly waiting their turn are normal.
+  const service = new Set(s.operations?.filter(o => !o.done && o.water?.service).map(o => o.site));
+  const tanks = nodes.filter(n => wasteWarnings(n).length || n.id === 0 && n.capacity[3] && n.capacity[3] - n.water[3] < 1.5);
+  const tank = tanks.find(n => !service.has(n.id));
+  const blocked = status('sanitation') === 'alert';
+  if (tank || blocked) {
+    const site = tank || tanks[0];
+    const text = site && (wasteWarnings(site).join(' · ') || 'Latrine needs service');
+    const hint = tank ? 'Queue waste collection.' : site ? 'Check the queued collection.' : 'Check toilet access and wash water.';
+    add('sanitation', blocked, blocked ? 'Sanitation blocked' : 'Waste tank filling',
+      (site ? label(site.id) + ' · ' + text + '. ' : 'Residents are waiting for care. ') + hint,
+      'Review sanitation', 'water', {siteId: site?.id, filter: site ? 'attention' : 'all'}, tank ? 0 : 30);
+  }
+  if (status('power') === 'alert') {
+    const short = nodes.filter(n => n.enabled !== false && n.demand > 0 && !(n.power >= .99));
+    const site = short.sort((a,b) => a.power - b.power)[0];
+    add('power', true, 'Power shortage', label(site.id) + ' receives ' + Math.round((site.power || 0) * 100) +
+      '% of demand.' + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + ' Check cables and supply.',
+      'Check power', 'power', {siteId: site.id, filter: 'attention'});
+  }
+  if (story) {
+    const storage = storageProblem(s, sites);
+    if (storage) add('storage', storage.urgent, storage.title, storage.detail, 'Review stores', 'resources');
+    alerts.push(...farmAlerts(s));
+    if (spendableMoney(s) === 0)
+      add('funds', false, 'No spending money', 'No uncommitted savings remain. Book a town shift or sell surplus stock.',
+        'See finances', 'finances', {section: 'cash'});
+    const cars = s.upkeep?.vehicles.filter(v => v.condition <= 10).length;
+    if (cars && !s.deliveryOnly)
+      add('cars', cars === 2, cars === 2 ? 'Both cars are out of service' : 'A car is out of service',
+        'Check the maintenance budget and spare parts to restore town pickups.', 'Review upkeep', 'finances', {section: 'budgets'});
+    const broken = Object.keys(s.equipment?.wear || {}).filter(id => {
+      const {owned, broken, repairing} = equipmentSummary(s, id);
+      return owned && owned === broken && !repairing;
+    });
+    if (broken.length) add('equipment', false, 'Equipment needs repair',
+      broken.map(id => MATERIALS[id].name).join(', ') + ' · No working spares left. Queue a repair at a workshop.',
+      'Review repairs', 'crafting', {section: 'repair'});
+  }
+  const stranded = sites.filter(p => p.noAccessUntil > s.time && !p.removal && !p.natural && !PROJECTS[p.key].natural);
+  if (stranded.length) {
+    const p = stranded[0];
+    add('access', false, stranded.length === 1 ? 'Work site out of reach' : stranded.length + ' work sites out of reach',
+      label(p.id) + ' · Residents will retry tomorrow. Check the path and leave space beside the building.',
+      'Inspect site', 'inspect', {siteId: p.id});
+  }
+  const gathering = s.community?.events.find(e => {
+    if (e.kind !== 'mutirao' || e.phase !== 'planned') return false;
+    const p = findSite(e.site);
+    return !p || p.work >= PROJECTS[p.key].work;
+  });
+  if (gathering) add('mutirao', false, 'Mutirão has no work left',
+    'The planned build no longer needs help. ' + (clock(s.time).absoluteDay < gathering.day
+      ? 'Cancel before the day to protect goodwill.' : 'The neighbours have already set out.'),
+    'Review event', 'neighbours', {section: 'mutirao'});
+  return alerts;
+}
+
+// One incident per cause, even as counts, text and affected sites change.
+// A brief return to normal can otherwise announce the same tank every minute.
+// Only the banner has a cooldown. The list always reflects current conditions.
+export function watchAlerts() {
+  let active = [], resolved = [];
+  const pending = new Map(), announced = new Map();
+  return (observed, time) => {
+    const previous = new Map(active.map(a => [a.id, a]));
+    const current = new Set(observed.map(a => a.id));
+    for (const id of pending.keys()) if (!current.has(id)) pending.delete(id);
+    for (const a of active) if (!current.has(a.id)) {
+      resolved.unshift({title: a.title, time, id: a.id});
+      resolved.length = Math.min(resolved.length, 12);
+    }
+    const fresh = new Set();
+    active = [];
+    for (const a of observed) {
+      const old = previous.get(a.id);
+      if (!pending.has(a.id)) pending.set(a.id, time);
+      if (!old && a.delay && time - pending.get(a.id) < a.delay) continue;
+      const since = old?.since ?? time;
+      active.push({...a, since});
+      const last = announced.get(a.id);
+      const escalation = a.severity === 'urgent' && last?.severity === 'warning';
+      if (escalation || (!old && (!last || time - last.time >= HOUR))) {
+        fresh.add(a.id);
+        announced.set(a.id, {time, severity: a.severity});
+      }
+    }
+    active.sort((a,b) => Number(b.severity === 'urgent') - Number(a.severity === 'urgent') || a.since - b.since);
+    return {active, resolved: [...resolved], fresh: active.filter(a => fresh.has(a.id))};
+  };
+}
