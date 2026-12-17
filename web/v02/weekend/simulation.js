@@ -8,6 +8,7 @@ import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {riverPowerPreview} from './river-power.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
+import {fieldPlanting,validFieldPlan} from './field-plan.js';
 import {restingBed,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
@@ -174,7 +175,7 @@ export const PROJECTS = {
 expandMaterials(MATERIALS);
 expandProjects(PROJECTS);
 registerNaturalProjects(PROJECTS);
-PROJECTS.field={name:'Cultivated field',asset:'field',kind:'garden',size:[2,2],materials:{},work:1,repeatable:true,description:'Cultivate ground in beds with working aisles. Each bed requires resident preparation and planting.'};
+PROJECTS.field={name:'Cultivated field',asset:'field',kind:'garden',size:[2,2],materials:{},work:1,repeatable:true,description:'Draw a field and choose crops. Residents prepare beds, plant, water, harvest and replant as supplies allow.'};
 registerGathering(PROJECTS,PROCESSES);
 Object.assign(PROJECTS, OPENING_PROJECTS);
 PROJECTS.well.materials={...PROJECTS.well.materials,tank:4};
@@ -397,6 +398,7 @@ function arrangePlantingSeeds(s) {
  for(const op of s.operations||[]) {
   if(op.done||!op.waitingSeeds)continue;
   const [id,n]=Object.entries(op.input)[0];
+  if(s.infrastructure?.nodes[op.site]?.enabled===false){op.status='Planting area switched off';continue;}
   if((materialCount(s,id)||0)>=n){
    const stops={};
    changeMaterial(s,id,-n,undefined,'cultivation input',{stops});delete op.waitingSeeds;
@@ -437,11 +439,27 @@ export function fieldPlacementError(s,x,z,size,rotation=0,ignore=null){
   if(!fieldSizeValid(size))return 'Fields must be 2–32 cells on each side.';
   return placementError(s,'field',x,z,ignore,rotation,{fieldSize:size});
 }
-export function planField(s,x,z,size,rotation=0){
+export function planField(s,x,z,size,rotation=0,plan=undefined){
   if(s.stage!=='playing')return 'Choose a campsite first.';
+  if(!validFieldPlan(plan))return 'Choose a valid planting plan.';
   const error=fieldPlacementError(s,x,z,size,rotation);if(error)return error;
   const p={id:s.nextId++,key:'field',x,z,rotation,fieldSize:[...size],work:1,delivered:0,billOfMaterials:{}};
-  numberProject(s,p,PROJECTS);s.projects.push(p);ensureCultivation(s,p);syncInfrastructure(s,PROJECTS);invalidateNavigation(s);return '';
+  const farm=ensureCultivation(s,p);
+  if(plan){
+    if(plan.autoBuy!==undefined)p.autoBuyInputs=plan.autoBuy;
+    for(const b of farm.beds){
+      Object.assign(b,fieldPlanting(b.id,plan,size));
+      if(plan.irrigation!==undefined)b.irrigation=plan.irrigation;
+    }
+  }
+  numberProject(s,p,PROJECTS);
+  s.projects.push(p);
+  syncInfrastructure(s,PROJECTS);
+  invalidateNavigation(s);
+  // Leave the beds editable while paused. On the next tick, run the supply
+  // planners immediately so residents can take the first jobs.
+  s.nextFoodCheck=0;
+  return '';
 }
 export function resizeField(s,id,size){
   const p=s.projects.find(p=>p.id===id&&p.key==='field');if(!p)return 'Choose a field.';
@@ -682,6 +700,10 @@ export function nearestRiverAccess(s,origin) {
 // is used: residents leave ripe beds alone while the stores hold a kitchen batch.
 export const IN_GROUND_WINDOW = 30, IN_GROUND_STOCK = 8, IN_GROUND_MARGIN = 7;
 export function holdInGround(s,b) {
+  // Sandbox beds ripen as soon as a resident plants them. Let players see
+  // the standing crop before harvest, including roots in unlimited stores.
+  // This only affects automatic picking. A manual order can start at once.
+  if (s.mode === 'sandbox') return s.time-b.ripeAt < 6*HOUR;
   const crop = CROPS[b.crop];
   return crop.window >= IN_GROUND_WINDOW && crop.shelf < crop.window && materialCount(s,b.crop) >= IN_GROUND_STOCK &&
     (s.time - b.ripeAt) / GAME_DAY < crop.window - IN_GROUND_MARGIN;
@@ -697,9 +719,19 @@ function scheduleFarmWork(s) {
       materialCount(s,'fodder') < serviceParts(job).fodder);
   const sites = tendedProjects(s,PROJECTS);
   const bedJobs = [];
+  const busyBeds = new Map(), pendingInputs = new Set();
+  let bedSlots = s.people.length;
+  for (const op of pending) {
+    // A switched-off field keeps its jobs, without tying up the other fields.
+    if (!op.farm || s.infrastructure.nodes[op.site]?.enabled===false) continue;
+    if (!busyBeds.has(op.site)) busyBeds.set(op.site,new Set());
+    busyBeds.get(op.site).add(op.farm.bed);
+    if (op.waitingSeeds) {
+      if (farmAutoBuy(s,sites.find(p=>p.id===op.site))) pendingInputs.add(Object.keys(op.input)[0]);
+    } else if (!op.accessRetryAt && op.phase !== 'return') bedSlots--;
+  }
   // A pen is cleaned once a load can start a batch. Food collection takes precedence.
   const composting = sites.some(p=>p.key==='compost' && !p.removal && p.work>=PROJECTS.compost.work && s.infrastructure.nodes[p.id]?.enabled!==false);
-  let bedSlots = s.people.length - pending.filter(op => op.farm && !op.waitingSeeds && !op.accessRetryAt && op.phase !== 'return').length;
   for (const p of sites) {
     const def = PROJECTS[p.key];
     if (p.removal || p.work < def.work || s.infrastructure.nodes[p.id]?.enabled === false) continue;
@@ -715,34 +747,49 @@ function scheduleFarmWork(s) {
     }
     if (!p.cultivation || bedSlots <= 0) continue;
     for (const b of p.cultivation.beds) {
-      if (restingBed(b) || pending.some(op => op.site === p.id && op.farm?.bed === b.id)) continue;
+      if (restingBed(b) || busyBeds.get(p.id)?.has(b.id)) continue;
       let action;
       if (b.stage === 'harvestable') action = harvestExpired(b,s.time) ? 'clear' : holdInGround(s,b) ? null : 'harvest';
       else if (b.stage === 'failed') action = 'clear';
       else if (b.stage === 'unprepared' || b.stage === 'harvested') action = 'prepare';
       else if (b.stage === 'prepared') action = 'plant';
-      // Exponential decay leaves traces indefinitely. A bed can need compost
-      // again once at least three quarters of its last dose have broken down.
-      else if (b.stage==='growing' && b.fertility < .7 && materialCount(s,'compost')>0) {
+      // Soil care normally happens during growth. Instant sandbox crops
+      // skip growth, so dress their beds between harvest and preparation.
+      if (b.fertility < .7 && (b.stage==='growing' || (s.mode==='sandbox' && b.stage==='harvested'))) {
         const dose=farmJobSpec(b,'amend').input.compost;
-        if(b.amendmentKg<=dose*.25 && materialCount(s,'compost')>=dose)action='amend';
+        if(b.amendmentKg<=dose*.25)action='amend';
       }
-      if (action) bedJobs.push({site:p.id, autoBuy:farmAutoBuy(s,p), bed:b, action});
+      if (action) bedJobs.push({site:p, bed:b, action});
     }
   }
-  const priority = {harvest:0, plant:1, clear:2, prepare:3, amend:4};
-  // Within a harvest, dispatch the beds closest to losing their crop first.
+  const priority = {harvest:0, plant:1, clear:2, prepare:3, amend:5};
+  // On large plots reach every new row before reworking harvested ground.
+  const rank = job => job.action==='prepare' && job.bed.stage==='harvested' ? 4 : priority[job.action];
   const expires = b => b.ripeAt + 2 * CROPS[b.crop].window * GAME_DAY;
-  bedJobs.sort((a,b) => priority[a.action] - priority[b.action] ||
+  bedJobs.sort((a,b) => rank(a)-rank(b) ||
     (a.action==='harvest' ? expires(a.bed)-expires(b.bed) : 0));
-  let seedOrderPending = pending.some(op => op.waitingSeeds);
-  for (const job of bedJobs) {
-    const needsSeeds = job.action === 'plant' && !Object.entries(farmJobSpec(job.bed,'plant').input)
-        .every(([id,n]) => materialCount(s,id) >= n);
-    if (needsSeeds && (s.mode === 'sandbox' || !job.autoBuy || seedOrderPending)) continue;
-    if (queueBedJob(s,job.site,job.bed.id,job.action)) continue;
-    if (needsSeeds) seedOrderPending = true;
-    else if (--bedSlots <= 0) break;
+  for (const {site,bed,action} of bedJobs) {
+    if (action==='plant' || action==='amend') {
+      const [id,n] = Object.entries(farmJobSpec(bed,action).input)[0];
+      if (materialCount(s,id)<n) {
+        // One request per missing input. A delayed seed order must not
+        // hold up the other crop in a mixed field.
+        if (s.mode==='sandbox' || !farmAutoBuy(s,site) || pendingInputs.has(id)) continue;
+        if (action==='amend') {
+          if (site.key!=='field' || pendingInputs.size) continue; // Fund sowing before optional soil care.
+          // Restock a pack without locking a growing bed in a waiting job.
+          // Harvest can still go ahead if the compost arrives too late.
+          pendingInputs.add(id);
+          if (!incomingSeeds(s,id) && !plantingPurchase(s,bed,site,action).error) supplyRun(s,id);
+        } else {
+          // Retry a declined quote next round, not for every bed in the row.
+          pendingInputs.add(id);
+          queueBedJob(s,site.id,bed.id,action);
+        }
+        continue;
+      }
+    }
+    if (!queueBedJob(s,site.id,bed.id,action) && --bedSlots <= 0) break;
   }
 }
 
@@ -872,7 +919,7 @@ export function maintainWater(s) {
   }
   for(const p of tendedProjects(s,PROJECTS)){
     const n=sys.nodes[p.id];if(!n||!n.enabled||!n.capacity[0]||availableWater(sys,n)>=Math.min(12,n.capacity[0]*.5)||s.operations?.some(o=>!o.done&&o.water&&o.site===p.id))continue;
-    const growing=p.cultivation?.beds.some(b=>b.irrigation&&['growing','harvestable'].includes(b.stage)&&!harvestExpired(b,s.time))||s.operations?.some(o=>!o.done&&o.site===p.id&&CROP_CARE[o.recipe]&&!(o.droughtDamage>=1)&&['growing','process'].includes(o.phase)&&p.irrigationPolicy!=='rainfed');
+    const growing=(s.mode!=='sandbox'&&p.cultivation?.beds.some(b=>b.irrigation&&['growing','harvestable'].includes(b.stage)&&!harvestExpired(b,s.time)))||s.operations?.some(o=>!o.done&&o.site===p.id&&CROP_CARE[o.recipe]&&!(o.droughtDamage>=1)&&['growing','process'].includes(o.phase)&&p.irrigationPolicy!=='rainfed');
     if(growing)queueWater(s,waterSource(sys,n),p.id);
   }
   for(const job of s.upkeep?.jobs||[]){const care=ANIMAL_CARE[job.care],n=sys.nodes[job.target];if(!care||job.done||!n||n.water[0]>=care.water||s.operations?.some(o=>!o.done&&o.water&&o.site===n.id))continue;
@@ -3092,7 +3139,7 @@ function cropStep(s, ctx) {
     if(!beds)continue;
     const warning=beds.some(b=>b.stage==='failed')?'failed':beds.some(b=>harvestExpired(b,s.time))?'expired':beds.some(b=>['growing','harvestable'].includes(b.stage)&&(b.droughtDamage||0)>0)?'damaged':beds.some(b=>['growing','harvestable'].includes(b.stage)&&b.moisture<.2)?'wilting':'healthy';
     if(warning!==p.cropWarning){
-      if(warning!=='healthy')say(s,`${projectLabel(p,PROJECTS)}: crops ${warning}. ${warning==='failed'?'Clear failed beds before replanting.':warning==='expired'?'The harvest window has closed. Clear expired crops before replanting.':'Restore irrigation; earlier damage cannot be reversed.'}`,`crop-condition-${p.id}-${warning}`);
+      if(warning!=='healthy')say(s,`${projectLabel(p,PROJECTS)}: crops ${warning}. ${warning==='failed'||warning==='expired'?'Residents will clear these beds and follow the planting plan.':'Check the irrigation supply.'}`,`crop-condition-${p.id}-${warning}`);
       p.cropWarning=warning;
     }
   }
