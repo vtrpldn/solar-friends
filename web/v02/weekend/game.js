@@ -79,6 +79,7 @@ import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
 import {createStaticBatches,isShown} from './static-batches.js';
+import {watchLayout} from './layout-watch.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog} from "./save-dialog.js";
 import {fauna} from './fauna.js';
@@ -568,12 +569,12 @@ if (natureLook) {
     natureItems.push({...item, model});
   }
 }
-function syncNatureScatter() {
+function syncNatureScatter(moved) {
   if (!natureLook) return;
-  const built = s.projects.filter(p => !p.natural && !PROJECTS[p.key].natural && !p.felled);
-  const camp=campLocation(s);
-  const signature = built.map(p => `${p.id}:${p.x}:${p.z}:${p.rotation || 0}:${p.fieldSize || ''}`).join('|') +
-    `|${s.terrainPads?.length || 0}|${camp?.x}:${camp?.z}:${camp?.rotation}`;
+  const camp=campLocation(s), ground=`|${s.terrainPads?.length || 0}|${camp?.x}:${camp?.z}:${camp?.rotation}`;
+  const signature = !moved && natureSignature?.endsWith(ground) ? natureSignature :
+    s.projects.filter(p => !p.natural && !PROJECTS[p.key].natural && !p.felled)
+      .map(p => `${p.id}:${p.x}:${p.z}:${p.rotation || 0}:${p.fieldSize || ''}`).join('|') + ground;
   if (signature === natureSignature) {
     if(s.time>=pathCheckAt){plants.update(s,world);pathCheckAt=s.time+120;}
     return;
@@ -862,21 +863,29 @@ function natureModel(p, def, depositKind) {
 function firstMealTable(){
   return s.projects.find(p => p.key==="gathering" && p.work>=PROJECTS.gathering.work);
 }
-let lastBuildingTime, lastBuildingState;
+let lastBuildingTime, lastBuildingState, connections, coveredRoads, standing = 0;
+const layoutMoved = watchLayout(PROJECTS);
 function syncBuildings() {
   lastBuildingTime=s.time;
   emitters.clear();
   lastBuildingState=s;
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
-  const connections = roadConnections(s.projects, PROJECTS.road.work);
-  const coveredRoads = coveredRoadCells(s.projects, footprint);
-  const ids = new Set(s.projects.map(p => p.id));
-  for (const [id, entry] of buildings) if (!ids.has(id)) discardBuilding(id, entry);
+  const moved = layoutMoved(s), terrain = terrainRevision;
+  if (moved) {
+    connections = roadConnections(s.projects, PROJECTS.road.work);
+    coveredRoads = coveredRoadCells(s.projects, footprint);
+    const ids = new Set(s.projects.map(p => p.id));
+    for (const [id, entry] of buildings) if (!ids.has(id)) discardBuilding(id, entry);
+  }
   syncTerrain();
-  ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
-    p => treeLook(s, PROJECTS, p));
-  syncNatureScatter();
-  groundWear?.settle(s.projects,PROJECTS,footprint);
+  // Finished roads and stumps stay as they are until the layout or the land under them changes.
+  if (moved || terrain !== terrainRevision) standing++;
+  if (moved) {
+    ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
+      p => treeLook(s, PROJECTS, p));
+    groundWear?.settle(s.projects,PROJECTS,footprint);
+  }
+  syncNatureScatter(moved);
   autoConnectUtilities(s, PROJECTS);
   const mealTable = s.meal && firstMealTable();
   for (const p of s.projects) {
@@ -886,6 +895,7 @@ function syncBuildings() {
     // and use the normal replacement path as soon as it becomes a stump.
     if(def.kind==='wild-tree' && !p.felled && entry?.standingTree===p &&
        entry.terrainRevision===terrainRevision)continue;
+    if(entry?.standing===standing && (!p.felled || entry.fresh===stumpIsFresh(s,p)))continue;
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
     const harvest=fraction>=1&&(p.key==='quintal'||p.key==='solar-dryer');
@@ -1015,6 +1025,8 @@ function syncBuildings() {
     if(fraction>=1 && p.key==='hydro' && isTidalGenerator(s,p) && !entry.marine)
       entry.marine=equipGenerator(entry.root,p,s.landSeed);
     staticBatches.place(entry.root,entry.deck);
+    if(stump)entry.fresh=stumpIsFresh(s,p);
+    if(finishedRoad||stump)entry.standing=standing;
   }
   plannedSites.sync(s, atmosphere.lamps);
 }
