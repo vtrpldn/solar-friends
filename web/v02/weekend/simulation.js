@@ -1,3 +1,5 @@
+import {designBill,runOrders,validIndustry,restFactor} from './production-plan.js';
+import {planEvent,eventDays} from './village-life.js';
 import {canoeTurn,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
 import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
 import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
@@ -1356,11 +1358,11 @@ export function materialText(id, n) {
 // What a newly planned project will draw from the stores. An orchard is planted
 // with nursery-raised saplings when the village has enough of them.
 export function planMaterials(s, key) {
-  const bill = PROJECTS[key].materials;
+  const bill = s?.industry?.key===key ? designBill(PROJECTS[key],s.industry.design) : PROJECTS[key].materials;
   return s?.mode === "sandbox" ? bill : nurseryBill(bill, PROJECTS[key].kind, materialCount(s, "saplings"));
 }
-export function recipeText(key) {
-  return Object.entries(PROJECTS[key].materials)
+export function recipeText(key,s) {
+  return Object.entries(s?planMaterials(s,key):PROJECTS[key].materials)
     .map(([id, n]) => materialText(id, n))
     .join(" · ");
 }
@@ -1379,6 +1381,7 @@ export function blueprintPurchase(s, key, count = 1) {
   if (s.mode !== "sandbox") for (const [id, required] of Object.entries(planMaterials(s, key))) {
     const missing = Math.max(0, required * count - materialCount(s, id));
     if (!missing) continue;
+    if(s.industry?.key===key&&s.industry.route==='local')return {items:{},cost:0,error:'Local build · waiting for '+materialText(id,missing)+'. See Resources → Local production.'};
     if(s.autoBuy===false)return {items:{},cost:0,error:'Auto-buy is off. Gather or purchase the missing materials first.'};
     const item = MATERIALS[id];
     if (!item.quantity || !Number.isFinite(item.price)) return {items, cost: 0, error: `Produce ${item.name} locally first.`};
@@ -1968,12 +1971,26 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
     ...(loadOrigins.some(Boolean)?{loadOrigins}:{}),
     billOfMaterials:{...bill},
     work: instant ? def.work : 0,
-    delivered: s.mode === "sandbox" ? requiredLoads(key) : 0,
+    delivered: s.mode === "sandbox" ? requiredLoads({billOfMaterials:bill}) : 0,
+    ...(s.industry?.key===key?{localDesign:true}:{}),
     ...(Object.keys(purchase.items).length ? {pendingMaterials: purchase.items,supplierDay:Math.floor((540+s.time*.45)/1440)} : {}),
   });
   for (const r of s.people) {
     r.walk = [];
     r.target = null;
+  }
+  if(s.industry?.key===key){
+    s.industry.active=false;
+    if(s.industry.mutirao&&!instant){
+      const site=s.projects.at(-1).id;
+      let error;
+      for(const day of eventDays(s,'mutirao',12)){
+        error=planEvent(s,'mutirao',{site,day,guests:2},PROJECTS);
+        if(!error)break;
+      }
+      say(s,error||'Mutirão booked with two neighbours. Check Neighbours for the date.');
+    }
+    s.industry.key=null;
   }
   if (inRoadStroke) return "";
   dispatchPlannedMaterials(s);
@@ -3114,6 +3131,7 @@ function planningStep(s, ctx) {
   if (checkSupplies) restockUpkeep(s);
   maintainWater(s);
   manageKitchens(s,PROJECTS,PROCESSES,{blocker:productionBlocker,queue:queueProduction,stored:storedMaterials,capacity:storageCapacity});
+  if(checkSupplies&&s.industry)runOrders(s,PROJECTS,PROCESSES,materialCount,queueProduction,storageCapacity(s)-storedMaterials(s));
   if (checkSupplies) startAutonomousWork(s,PROCESSES,PROJECTS,autonomyApi);
 }
 
@@ -3321,7 +3339,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         if (r.tentPhase === "enter" && s.time - r.tentAt >= 1.5)
           r.tentPhase = "inside";
         if (r.tentPhase === "inside") {
-          r.energy = Math.min(100, r.energy + dt * (r.sleepUntil ? .13 : .45));
+          r.energy = Math.min(100, r.energy + dt * (r.sleepUntil ? .13 : .45) * restFactor(s,r));
           const recovered = recoveryEnergy(s, r, constructionPending);
           if ((r.sleepUntil ? s.time >= r.sleepUntil : r.energy >= recovered) || s.stage === "evening") {
             r.sleepUntil=null;
@@ -3629,7 +3647,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         PROJECTS[p.key].work,
         p.work +
           dt *
-            workMultiplier(r,p.key) *
+            workMultiplier(r,p.key) * (p.billOfMaterials?.rammed?.78:p.billOfMaterials?.blocks?1.12:1) *
             crewEfficiency(s.people.filter(other=>other.job===p.id&&other.action==='build').length) *
             useEquipment(s,r,"carpentry-tools",`job:${p.id}`,dt,PROJECTS[p.key].work) *
             (s.opening &&
@@ -4063,6 +4081,7 @@ function restoreState(text, fail) {
       ['Removals', () => validRemovals(s,PROJECTS,MATERIALS)],
       ['Delivery', () => validDelivery(s,MATERIALS)],
       ['Upkeep', () => validUpkeep(s)],
+      ['Local production', () => validIndustry(s,PROJECTS)],
       ['Biology', () => validBiology(s,PROCESSES)],
       ['OutsideWork', () => validOutsideWork(s)],
       ['Community', () => validCommunity(s,PROJECTS)],

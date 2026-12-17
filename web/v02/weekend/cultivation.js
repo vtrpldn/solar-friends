@@ -143,7 +143,7 @@ export function cultivationStep(s,dt,useWater,defs){
     if(s.mode==='sandbox')continue;
     const growing=b.stage==='growing',standing=growing||b.stage==='harvestable',crop=CROPS[b.crop],capacity=area*16;
     // Hot air dries soil faster: about 5% more water per degree above 22 °C.
-    const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days;
+    const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days*(p.billOfMaterials?.ollas?.8:1);
     const rain=p.key!=='greenhouse'?area*rainRate*24*days:0;
     const refill=Math.max(0,demand-rain)+area*2*days;
     const irrigate=standing&&!harvestExpired(b,s.time)&&b.irrigation&&s.infrastructure?.nodes[p.id]?.enabled!==false&&b.moisture<.75&&rain<demand&&useWater(s,p.id,refill,true)?refill:0;

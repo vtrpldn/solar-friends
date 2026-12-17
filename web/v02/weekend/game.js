@@ -1326,7 +1326,7 @@ for (const [key, d] of Object.entries(PROJECTS).sort(([, a], [, b]) => buildOrde
   b.innerHTML = `<span class="material-warning" aria-hidden="true">!</span><img class="build-art" alt=""/><strong>${d.name}</strong><span class="build-cost">${s.mode === "sandbox" ? "Free" : `${count} materials`} <i>· ${d.size.join("×")}</i></span>`;
   const buildName=ocean && key==='hydro'?'River or tidal generator':d.name;
   b.querySelector('strong').textContent=buildName;
-  b.setAttribute("aria-label", `${buildName}. ${recipeText(key)}`);
+  b.setAttribute("aria-label", `${buildName}. ${recipeText(key,s)}`);
   b.title = `${d.description} ${constructionSpecText(d)}`;
   if(ocean && key==='water-pump')b.title+=' On the coast, install a seawater filter to desalinate up to 24 L/h.';
   buildMaterialTooltip.attach(b);
@@ -2968,7 +2968,7 @@ function renderBuildCatalog() {
       s.projects.some((p) => p.key === key);
     const missing = missingMaterials(s, key);
     const purchase = blueprintQuote(s, key);
-    b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key])} Materials: ${recipeText(key)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
+    b.title = `${["coop","goat_pasture"].includes(key) ? "Animals require daily fodder and drinking water; purchase feed before they arrive. " : ""}${PROJECTS[key].description} ${constructionSpecText(PROJECTS[key])} Materials: ${recipeText(key,s)}. ${missing.length ? quoteText(purchase) : "All materials available."}`;
     // The badge marks only plans that cannot start yet; an affordable purchase is just a price.
     const blocked = s.mode !== "sandbox" && missing.length > 0 && !!purchase.error;
     const footprint = PROJECTS[key].size.join("×");
@@ -2981,7 +2981,7 @@ function renderBuildCatalog() {
       : blocked && shortfall > 0 ? `${brl(total)} · ${brl(shortfall)} short · ${footprint}`
       : blocked ? `${brl(total)} · supplies unavailable · ${footprint}`
       : `${brl(total)} total · ${purchase.method} · ${footprint}`;
-    b.setAttribute('aria-label',`${b.querySelector('strong').textContent}. ${b.querySelector('.build-cost').textContent}. ${recipeText(key)}`);
+    b.setAttribute('aria-label',`${b.querySelector('strong').textContent}. ${b.querySelector('.build-cost').textContent}. ${recipeText(key,s)}`);
     buildMaterialTooltip.update(b, missing, blocked ? purchase.error : "");
     b.classList.toggle("active", placing === key);
     b.classList.toggle("needs-materials", blocked);

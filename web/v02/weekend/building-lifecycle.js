@@ -8,8 +8,15 @@ export function removalYield(p,defs,recipes,mode){
  const recovered={},lost={};
  for(const [id,n]of Object.entries(items)){
   const living=['goats','hens','bees'].includes(id);
-  const factor=living||p.work===0?1:mode==='salvage'?.5:0;
+  const rates={stone:.9,earth:.85,adobe_bricks:.85,tiles:.75,hardware:.7,wood:.65,planks:.65,bamboo:.45,seasoned:.45,bricks:.3,walls:.3};
+  const factor=living||p.work===0?1:mode==='salvage'?(rates[id]??.5):0;
   recovered[id]=Math.floor(n*factor);lost[id]=n-recovered[id];
+ }
+ if(mode==='salvage'&&p.work>0){
+  if(recovered.planks){recovered.reclaimed=(recovered.reclaimed||0)+recovered.planks;delete recovered.planks;}
+  for(const id of ['bricks','walls'])if(recovered[id]){
+   recovered.aggregate=(recovered.aggregate||0)+recovered[id];delete recovered[id];
+  }
  }
  return {recovered,lost};
 }

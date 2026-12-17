@@ -57,7 +57,7 @@ export function migrateConstructionLabor(s,projects){
   // completion when its captured paid bill predates the new catalog.
   for(const p of s.projects){const d=projects[p.key],node=s.infrastructure?.nodes?.[p.id];
    if(!d) return false;
-   const oldBill=p.billOfMaterials&&Object.keys({...p.billOfMaterials,...d.materials}).some(id=>(p.billOfMaterials[id]||0)!==(d.materials[id]||0));
+   const oldBill=!p.localDesign&&p.billOfMaterials&&Object.keys({...p.billOfMaterials,...d.materials}).some(id=>(p.billOfMaterials[id]||0)!==(d.materials[id]||0));
    if(d.construction?.version===2&&oldBill&&node?.kind===d.kind&&Number.isFinite(p.work)&&p.work>0&&p.work<d.work)p.work=d.work;
   }
   return true;

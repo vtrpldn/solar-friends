@@ -1,4 +1,4 @@
-import {localProcesses} from "./local-industry.js";
+import {localProcesses} from "../library/local-industry.js";
 import {materialMass} from './material-measures.js';
 import {CROPS} from './crops.js';
 import {SEED_SINKS} from './seed-house.js';

@@ -1,4 +1,4 @@
-import {industryStock} from '../weekend/local-industry.js';
+import {industryStock} from './local-industry.js';
 import * as THREE from "three";
 import { box, cylinder, ball, beam } from "../workshop/models.js";
 export const RESOURCE_IDS = [

@@ -1,4 +1,4 @@
-import {cycles} from "./local-industry.js";
+import {cycles} from "../library/local-industry.js";
 import {DRYING,DRYER_CYCLES,dryingRate,dryingStatus} from './solar-drying.js';
 import {rainfallRate} from './weather.js';
 import {cropStress,validCropStress} from './crop-stress.js';

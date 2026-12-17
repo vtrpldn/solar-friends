@@ -1,4 +1,4 @@
-import {industryStock,localProcesses} from "./local-industry.js";
+import {industryStock,localProcesses} from "../library/local-industry.js";
 import {FISHING} from './marine.js';
 import {CROPS,FARM_ACTIONS} from './cultivation.js';
 import {DRYER_RECIPES} from './solar-drying.js';

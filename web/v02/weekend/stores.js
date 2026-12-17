@@ -9,6 +9,7 @@ const ingredients=[...Object.keys(CROPS),'honey','coffee'];
 const tools=['garden-tools','carpentry-tools','harvest-basket','watering-can','tool_heads','tools'];
 const parts=[...tools,'hardware','repair_supplies','planks','wood','electrical','plumbing','bamboo','logs','wheel_kit'];
 const rooms={
+  sorting:{name:'Recovery yard',capacity:160,items:['reclaimed','shards','aggregate','offcuts','adobe_bricks','dust']},
   'seed-house':{name:'Seed shelves',capacity:40,items:SEED_IDS},
   home:{name:'Home pantry',capacity:12,items:pantry},
   kitchen:{name:'Kitchen stores',capacity:80,items:[...ingredients,...pantry]},
@@ -21,7 +22,7 @@ const rooms={
   'camp-storage':{name:'Camp stores',capacity:80,shared:true},
   'supply-5':{name:'Timber rack',capacity:40,items:['logs','wood','planks']},
 };
-export const roomFor=(p,defs)=>p && p.work>=defs[p.key]?.work ? rooms[defs[p.key].kind] : undefined;
+export const roomFor=(p,defs)=>p && p.work>=defs[p.key]?.work ? (p.billOfMaterials?.pots&&defs[p.key].kind==='warehouse'?{...rooms.warehouse,capacity:rooms.warehouse.capacity+8*p.billOfMaterials.pots}:rooms[defs[p.key].kind]) : undefined;
 export const used=p=>Object.values(p.stores||{}).reduce((a,b)=>a+b,0);
 const count=(s,id)=>id==='wood'?s.wood:s.materials[id]||0;
 const accepts=(room,id)=>room && !['scraps','goats','bees','hens'].includes(id) && (!room.items||room.items.includes(id));

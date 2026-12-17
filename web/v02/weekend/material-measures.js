@@ -1,4 +1,4 @@
-import {industryUnits} from "./local-industry.js";
+import {industryUnits} from "../library/local-industry.js";
 // Existing stock counts remain pieces/packs. Explicit definitions avoid the old
 // silent 2 kg fallback. Except eggs, these remain engineering/game assumptions.
 import {CROPS,seedId} from './crops.js';
