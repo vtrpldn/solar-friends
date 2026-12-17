@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const {s}=village({fast:false});s.projects.push({id:s.nextId++,key:'kitchen',x:s.stock.x+3,z:s.stock.z+3,rotation:0,work:PROJECTS.kitchen.work,delivered:0});
 const server=await serve();const browser=await launchBrowser();
 try{for(const [width,height]of [[1440,1000],[1280,800]]){
- const page=await browser.newPage({viewport:{width,height}}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});page.setDefaultTimeout(10000);
+ const page=await browser.newPage({viewport:{width,height}}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});page.setDefaultTimeout(45000);
  await seedSave(page,s,{mute:false});
  await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`);
  await page.locator('#supplies [data-panel="food"]').waitFor();

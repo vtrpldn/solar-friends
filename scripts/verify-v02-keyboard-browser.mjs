@@ -139,6 +139,7 @@ assert.equal(await focused(),'build-garden-bench','Down steps from the search in
 await press('Enter');
 assert(await visible('#cancel'),'Enter on a card starts placement');assert.equal(await focused(),'world');
 assert(await visible('#map-reticle'),'keyboard placement shows the reticle before anything is placed');
+await page.locator('#placement-quote').waitFor({state:'visible'}); // Rendered on the next animation frame.
 assert(await visible('#placement-quote'),'the site quote appears with the keyboard preview');
 assert.match(await page.locator('#rotate-placement').textContent(),/0°/);
 await press('r');assert.match(await page.locator('#rotate-placement').textContent(),/90°/);
