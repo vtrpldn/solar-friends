@@ -1,3 +1,4 @@
+import {onFoot,setOnFoot} from './resident-control.js';
 import {canoeTurn,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
 import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
 import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
@@ -2216,7 +2217,7 @@ function startSupplyRun(s,material,project,saleOnly,item) {
     return false;
   const vehicles=[s.nextTripVehicle||0,1-(s.nextTripVehicle||0)].filter(i=>s.secondTrip?.vehicle!==i&&(s.upkeep?.vehicles[i]?.condition??100)>10);
   const drivers = s.people
-    .filter((r) => !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !r.cargo && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
+    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !r.cargo && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
     .sort((a, b) => b.energy - a.energy);
   let vehicle,r;
   for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate)));if(driver){vehicle=candidate;r=driver;break;}}
@@ -2385,6 +2386,54 @@ export function walkSegmentClear(s, from, to) {
     }
   }
   return true;
+}
+
+// Manual and scheduled walkers share the swept shoulder clearance, including
+// the exceptions for completed bridges and piers.
+export function walkUnavailable(s,r) {
+  if(s.stage!=="playing" || s.arrivalAnimating) return "Wait until camp is ready.";
+  if(r.canoe || r.outsideWork || r.action==="town") return "Wait for their return to the village.";
+  if(r.tentPhase || r.sleepUntil || r.energy<5) return "Wait until they are rested and outside.";
+  if(r.needTask?.private && r.needTask.elapsed>0) return "Let them finish their break.";
+  if(!walkSegmentClear(s,r,r)) return "Wait until they reach open ground.";
+  return "";
+}
+
+export function beginWalk(s,r) {
+  if(walkUnavailable(s,r))return false;
+  if(r.needTask)cancelNeed(s,r);
+  clearDowntime(r);
+  // Keep the load and job. An old path would pull the resident straight
+  // through obstacles on the way back to its first waypoint.
+  r.walk=[]; r.target=null; r.moveSpeed=0; r.lookAt=null;
+  r.action=r.cargo?"carry":"idle";
+  delete r.handling;
+  setOnFoot(r,true);
+  return true;
+}
+
+export function endWalk(r) {
+  setOnFoot(r,false);
+}
+
+export function walkBy(s,r,dx,dz) {
+  if(!onFoot(r) || !Number.isFinite(dx+dz) || (!dx && !dz))return false;
+  const previous=activeNavigation;
+  activeNavigation=prepareNavigation(s);
+  try {
+    const attempt=(x,z)=>{
+      if(x<CELL_MIN+1 || x>CELL_MAX-2 || z<CELL_MIN+1 || z>CELL_MAX-2 ||
+        !walkSegmentClear(s,r,{x,z}))return false;
+      r.x=x; r.z=z;
+      return true;
+    };
+    if(attempt(r.x+dx,r.z+dz))return true;
+    // Slide along a wall rather than catching on it at a shallow angle.
+    if(!dx || !dz)return false;
+    return Math.abs(dx)>Math.abs(dz)
+      ? attempt(r.x+dx,r.z) || attempt(r.x,r.z+dz)
+      : attempt(r.x,r.z+dz) || attempt(r.x+dx,r.z);
+  } finally {activeNavigation=previous;}
 }
 
 function naturalPath(s, from, path) {
@@ -3236,7 +3285,7 @@ function unloadingTarget(s,trip) {
     if(!r){
       if(s.time<trip.retryAt)return null;
       // Never pull a resident away from a load, a meal or another commitment.
-      r=s.people.find(p=>!p.cargo && !p.job && !p.linkJob && !p.operation && !p.stockRun && !p.canoe &&
+      r=s.people.find(p=>!onFoot(p) && !p.cargo && !p.job && !p.linkJob && !p.operation && !p.stockRun && !p.canoe &&
         !p.sleepUntil && !p.tentPhase && !p.needTask && !p.outsideWork && !p.removalJob &&
         p.action!=='service' && p.action!=='town' && !dayShiftDue(s,p) && readyForUnload(p) && route(s,p,door));
       if(!r){trip.retryAt=s.time+3;return null;}
@@ -3425,6 +3474,7 @@ function residentsStep(s, ctx) {
     !nodeIndex(s.infrastructure).live.some(n=>n.enabled && ['camp','well','water-storage'].includes(n.kind) && n.water[0]>=.5);
   const pending = {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending, mealShortage, waterShortage, offDuty: offDuty(s)};
   for (const [i,r] of s.people.entries()){
+    if(onFoot(r))continue;
     if(r.handling && s.time-r.handling.start<1.15 && r.action!=='town')continue;
     delete r.handling;
     const carrying=r.cargo,run=r.stockRun;

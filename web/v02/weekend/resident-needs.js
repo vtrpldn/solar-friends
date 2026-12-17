@@ -1,3 +1,4 @@
+import {onFoot} from './resident-control.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
 import {reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
 import {hydrationStep,drinkWater} from './hydration.js';
@@ -162,6 +163,7 @@ export function chooseNeed(s,r,i,api) {
 export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=false}={}) {
  if(r.canoe || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.action==='town' || r.outsideWork || r.energy<35 || (r.mind?.quietUntil||0)>s.time)return false;
  for(const partner of conversationPartners(s,r)) {
+  if(onFoot(partner))continue;
   if(idleOnly && (committed(partner) || (partner.walk.length && !partner.downtime)))continue;
   if(near && Math.hypot(partner.x-near.x,partner.z-near.z)>4)continue;
   // Meet on nearby open ground. Distant friends use camp as a landmark.
