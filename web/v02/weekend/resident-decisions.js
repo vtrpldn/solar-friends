@@ -29,7 +29,17 @@ export function practise(s,r,field,dt){
       p.action===r.action && !p.walk.length && Math.hypot(p.x-r.x,p.z-r.z)<=4 &&
       (p.job!=null && p.job===r.job || p.operation!=null && p.operation===r.operation));
     r.practice??={};
-    r.practice[field]=Math.min(1500,(r.practice[field]||0)+dt*(teacher?1.5:1));
+    let practice=r.practice[field]||0, time=dt*(teacher?1.5:1);
+    // Frequent field work earns the first level normally. Each later level
+    // takes twice as much hands-on time. Apply the new rate at each boundary.
+    if(field==='farming'){
+      for(let i=rank;i<5 && time>0;i++){
+        const cost=2**i, remaining=(i+1)*300-practice;
+        practice+=Math.min(remaining,time/cost);
+        time-=remaining*cost;
+      }
+      r.practice[field]=practice;
+    }else r.practice[field]=Math.min(1500,practice+time);
   }
   return 1+rank*.02;
 }

@@ -38,6 +38,21 @@ import {stockJob,putAway} from '../web/v02/weekend/stores.js';
 }
 {
   const {s}=village();
+  const [farmer,helper]=s.people;
+  practise(s,farmer,'farming',4500);
+  assert.equal(level(farmer,'farming'),4);
+  practise(s,farmer,'farming',4799);
+  assert.equal(level(farmer,'farming'),4);
+  const loadedFarmer=restore(save(s)).people[0];
+  practise(s,loadedFarmer,'farming',1);
+  assert.equal(level(loadedFarmer,'farming'),5);
+  for(let i=0;i<9299;i++)practise(s,helper,'farming',1);
+  assert.equal(helper.practice.farming,farmer.practice.farming);
+  practise(s,helper,'farming',100);
+  assert.equal(helper.practice.farming,1500);
+}
+{
+  const {s}=village();
   const [r,b,c]=s.people;
   r.practice={cooking:400};r.operation=3;rememberAssignment(s,r);r.operation=null;
   const loaded=restore(save(s));assert(loaded);
