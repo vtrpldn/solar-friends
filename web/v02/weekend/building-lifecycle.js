@@ -13,7 +13,7 @@ export function removalYield(p,defs,recipes,mode){
  }
  return {recovered,lost};
 }
-export function requestRemoval(s,id,mode,defs,recipes){
+export function removalError(s,id,mode,defs){
  const p=s.projects.find(p=>p.id===id);
  if(!p||defs[p.key].natural||!['salvage','demolish'].includes(mode))return 'Choose a constructed building.';
  if(p.cultivation?.beds.some(b=>['planted','growing','harvestable'].includes(b.stage)))return 'Clear or harvest the standing crops before removing this site.';
@@ -24,7 +24,29 @@ export function requestRemoval(s,id,mode,defs,recipes){
  if(s.operations?.some(o=>!o.done&&o.site===id))return 'Finish the active batch or water job first.';
  if(s.people.some(r=>r.restSite===id&&r.tentPhase))return 'Wait until everyone has left this building.';
  if(s.people.some(r=>r.job===id&&r.cargo))return 'Wait for the current material delivery to finish.';
- p.removal={mode,work:0,required:Math.max(30,defs[p.key].work*(mode==='salvage'?.3:.1)),status:'Waiting for a resident'};
+ return '';
+}
+export function removalLabor(definition,mode){
+ return Math.max(30,definition.work*(mode==='salvage'?.3:.1));
+}
+export function undoRemoval(s,id){
+ const p=s.projects.find(p=>p.id===id);
+ if(!p?.removal || p.removal.mode==='move')return 'No dismantling is queued.';
+ if(p.removal.work>0)return 'Dismantling has already started.';
+ delete p.removal;
+ for(const r of s.people)if(r.removalJob===id){
+  delete r.removalJob;
+  if(r.action==='build' && !r.job && !r.needTask && !r.operation){
+   r.action='idle';r.walk=[];r.target=null;
+  }
+ }
+ return '';
+}
+export function requestRemoval(s,id,mode,defs){
+ const error=removalError(s,id,mode,defs);
+ if(error)return error;
+ const p=s.projects.find(p=>p.id===id);
+ p.removal={mode,work:0,required:removalLabor(defs[p.key],mode),status:'Waiting for a resident'};
  delete p.repeat;
  for(const r of s.people)if(r.job===id){r.job=null;r.workSpot=null;r.target=null;r.walk=[];}
  return '';
@@ -69,6 +91,6 @@ export function removalStep(s,r,dt,api){
  api.invalidate(s);api.say(s,`${api.defs[p.key].name} removed. Recovered materials are back in stores.`);return true;
 }
 export function validRemovals(s,defs,materials){
- return s.projects.every(p=>!p.removal||(['salvage','demolish','move'].includes(p.removal.mode)&&!defs[p.key].natural&&(p.removal.mode!=='move'||(p.removal.target&&Number.isInteger(p.removal.target.x)&&Number.isInteger(p.removal.target.z)&&[p.removal.target.x,p.removal.target.z].every(n=>n>=-30&&n<=93)&&[0,1,2,3].includes(p.removal.target.rotation)))&&Number.isFinite(p.removal.work)&&p.removal.work>=0&&p.removal.work<=p.removal.required&&p.removal.required===Math.max(30,defs[p.key].work*(p.removal.mode==='move'?.2:p.removal.mode==='salvage'?.3:.1))))&&
+ return s.projects.every(p=>!p.removal||(['salvage','demolish','move'].includes(p.removal.mode)&&!defs[p.key].natural&&(p.removal.mode!=='move'||(p.removal.target&&Number.isInteger(p.removal.target.x)&&Number.isInteger(p.removal.target.z)&&[p.removal.target.x,p.removal.target.z].every(n=>n>=-30&&n<=93)&&[0,1,2,3].includes(p.removal.target.rotation)))&&Number.isFinite(p.removal.work)&&p.removal.work>=0&&p.removal.work<=p.removal.required&&p.removal.required===(p.removal.mode==='move'?Math.max(30,defs[p.key].work*.2):removalLabor(defs[p.key],p.removal.mode))))&&
  (s.buildingHistory===undefined||(Array.isArray(s.buildingHistory)&&s.buildingHistory.length<=64&&s.buildingHistory.every(e=>defs[e.key]&&['salvage','demolish'].includes(e.mode)&&Number.isFinite(e.time)&&e.time>=0&&e.time<=s.time&&[e.recovered,e.lost].every(a=>a&&Object.entries(a).every(([id,n])=>materials[id]&&Number.isInteger(n)&&n>=0)))))&&s.people.every(r=>r.removalJob===undefined||s.projects.some(p=>p.id===r.removalJob&&p.removal));
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {PROJECTS,PROCESSES,plan,removeProject,save,restore,materialCount,placementError,moveProject} from '../web/v02/weekend/simulation.js';
-import {removalYield} from '../web/v02/weekend/building-lifecycle.js';
+import {removalYield, removalError, removalLabor, undoRemoval} from '../web/v02/weekend/building-lifecycle.js';
 import {village,advance} from './fixtures.mjs';
 function place(s){for(let z=s.stock.z-8;z<s.stock.z+8;z++)for(let x=s.stock.x-8;x<s.stock.x+8;x++)if(!placementError(s,'gathering',x,z))return plan(s,'gathering',x,z);return 'No site';}
 for(const mode of ['demolish','salvage']){
@@ -10,7 +10,21 @@ for(const mode of ['demolish','salvage']){
  assert.equal(p.work,PROJECTS.gathering.work);
  const initial=Object.fromEntries(Object.keys(PROJECTS.gathering.materials).map(id=>[id,materialCount(s,id)]));
  assert.equal(removeProject(s,p.id,mode),'');assert.notEqual(removeProject(s,p.id,mode),'','duplicate command cannot duplicate work');
+ assert.equal(p.removal.required,removalLabor(PROJECTS.gathering,mode));
  const expected=removalYield(p,PROJECTS,PROCESSES,mode).recovered;
+ assert.match(removalError(s,p.id,mode,PROJECTS),/already queued/);
+ const copy=structuredClone(s),resident=copy.people[0];
+ resident.removalJob=p.id;
+ resident.action='build';
+ resident.walk=[{x:p.x,z:p.z}];
+ assert.equal(undoRemoval(copy,p.id),'');
+ assert.equal(copy.projects.find(site=>site.id===p.id).removal,undefined);
+ assert.equal(resident.removalJob,undefined);
+ assert.equal(resident.walk.length,0);
+ assert(restore(save(copy)),'undo while walking is a valid save');
+ assert.equal(removeProject(copy,p.id,mode),'');
+ copy.projects.find(site=>site.id===p.id).removal.work=.1;
+ assert.match(undoRemoval(copy,p.id),/already started/);
  assert(restore(save(s)),'queued removal restores');
  advance(s,{seconds:1600,until:()=>!s.projects.includes(p)});
  assert(!s.projects.includes(p),'resident completes dismantling');

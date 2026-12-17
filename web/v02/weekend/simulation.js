@@ -1389,7 +1389,23 @@ export function blueprintPurchase(s, key, count = 1) {
   if(supplierIssue)return {items,cost,transport:0,error:supplierIssue};
   cost = Math.ceil(cost * 100) / 100;
   const budget=collectionBudget(s,items), transport=budget.cost, reserve=s.expansionReserve??0;
-  return {items, cost, transport, error: cost > 0 && cost + transport + reserve > s.money ? `Not enough savings: the missing materials cost ${brl(cost)}, plus ${brl(transport)} for ${budget.truck?'supplier truck delivery':`${budget.trips} ${budget.trips===1?'trip':'trips'} to collect them`}${reserve?`, and ${brl(reserve)} is kept in reserve`:''}.` : ""};
+  return {items, cost, transport, truck:!!budget.truck, error: cost > 0 && cost + transport + reserve > s.money ? `Not enough savings: the missing materials cost ${brl(cost)}, plus ${brl(transport)} for ${budget.truck?'supplier truck delivery':`${budget.trips} ${budget.trips===1?'trip':'trips'} to collect them`}${reserve?`, and ${brl(reserve)} is kept in reserve`:''}.` : ""};
+}
+// collectionBudget includes earlier orders. Only the increase belongs to this plan.
+// Compare against spendable savings so a fare is counted once whether paid or held.
+export function blueprintQuote(s,key,count=1) {
+  const purchase=blueprintPurchase(s,key,count);
+  const prior=collectionBudget(s).cost;
+  const freight=purchase.cost && purchase.transport ? Math.round((purchase.transport-prior)*100)/100 : 0;
+  const total=Math.round((purchase.cost+freight)*100)/100;
+  const method=purchase.truck ? (freight?'Supplier truck':'Shared truck') : (freight?'Resident pickup':'Shared pickup');
+  const remaining=Math.round((s.money-prior-total)*100)/100;
+  return {...purchase,freight,total,method,remaining};
+}
+export function quoteText(quote) {
+  if(quote.error)return quote.error;
+  if(!quote.cost)return 'Materials in stock';
+  return `${brl(quote.total)} total · Materials ${brl(quote.cost)} · ${quote.method} ${brl(quote.freight)} · ${brl(quote.remaining)} available after`;
 }
 function dispatchBlueprintPickup(s,sites) {
   let pending=uncollectedProjects(s,null,sites);
@@ -1888,6 +1904,9 @@ function gradeFoundation(s, key, x, z, rotation = 0) {
     s.terrainPads.push(pad);
 }
 export function plan(s, key, x, z, rotation = 0) {
+  return planSite(s,key,x,z,rotation,false);
+}
+function planSite(s,key,x,z,rotation,inRoadStroke) {
   if(key==='field')return planField(s,x,z,[2,2],rotation);
   if(PROJECTS[key]?.natural)return 'Natural resources are found on the land, not built.';
   if (s.stage !== "playing") return "Choose your campsite first.";
@@ -1902,7 +1921,7 @@ export function plan(s, key, x, z, rotation = 0) {
   const error = placementError(s, key, x, z, null, rotation);
   if (error) return error;
   const bill = planMaterials(s, key);
-  const purchase = blueprintPurchase(s, key);
+  const purchase = blueprintQuote(s, key);
   if (purchase.error) return purchase.error;
   if(!reserveSupplier(s,purchase.items,MATERIALS))return supplierError(s,purchase.items,MATERIALS);
   for (const r of s.people)
@@ -1935,7 +1954,7 @@ export function plan(s, key, x, z, rotation = 0) {
     for(let j=offset;j<n;j++)if(j%MATERIALS[id].batch===0)loadOrigins.push(0);
   }
   const name=projectName({key,x,z},PROJECTS,s);
-  transact(s,-purchase.cost,"construction",`Materials for ${name}`);
+  transact(s,-purchase.cost,"construction",`Materials for ${name}${purchase.cost && !inRoadStroke ? ' · '+quoteText(purchase) : ''}`);
   gradeFoundation(s, key, x, z, rotation);
   const instant = key !== "road" && s.mode === "sandbox" && s.instantBuild !== false;
   s.projects.push({
@@ -1956,17 +1975,21 @@ export function plan(s, key, x, z, rotation = 0) {
     r.walk = [];
     r.target = null;
   }
+  if (inRoadStroke) return "";
+  dispatchPlannedMaterials(s);
   say(
     s,
     s.mode === "sandbox"
       ? `${name} ${instant ? "built" : "queued for resident construction"}. No materials spent.`
-      : purchase.cost ? `${name} planned. Missing materials purchased for ${brl(purchase.cost)}; pickup ${s.trip ? "queued after the current trip" : "being arranged"}.`
+      : purchase.cost ? `${name} planned · ${quoteText(purchase)}`
       : `${name} planned. Materials reserved; friends will bring them over.`,
   );
+  return "";
+}
+function dispatchPlannedMaterials(s) {
   dispatchBlueprintPickup(s);
   for(const trip of activeTrips(s))if(trip.phase==='boarding')loadExports(s,trip);
   if(activeTrips(s).length<2 && pendingExports(s).some(o=>!o.holdForPickup) && dispatchReady(s,true) && s.time>=(s.trade?.dispatchAt||0)) supplyRun(s,pendingExports(s)[0].material,null,true);
-  return "";
 }
 export function planRoadLine(s, from, to) {
   const cells = roadLine(from, to);
@@ -1978,19 +2001,22 @@ export function planRoadLine(s, from, to) {
       draft.projects.some((p) => p.key === "road" && p.x === c.x && p.z === c.z)
     )
       continue;
-    const error = plan(draft, "road", c.x, c.z);
+    // A single stroke is one order. Dispatch once, after all tiles pass validation.
+    const error = planSite(draft, "road", c.x, c.z, 0, true);
     if (error) return `Road not placed: ${error}`;
     added++;
   }
   if (!added) return "These road tiles are already planned.";
+  const quote = blueprintQuote(s,"road",added);
+  dispatchPlannedMaterials(draft);
   Object.assign(s, draft);
   say(
     s,
-    `${added} road tiles planned. Shift-click along the same row or column to extend.`,
+    `${added} road tiles planned. ${quote.cost ? quoteText(quote) : 'Shift-click along the same row or column to extend.'}`,
   );
   return "";
 }
-export function removeProject(s,id,mode){return requestRemoval(s,id,mode,PROJECTS,PROCESSES);}
+export function removeProject(s,id,mode){return requestRemoval(s,id,mode,PROJECTS);}
 export function moveProject(s, id, x, z, rotation = undefined) {
   if(s.projects.find(p=>p.id===id)?.natural)return 'Natural resources cannot be moved.';
   const p = s.projects.find((p) => p.id === id);
