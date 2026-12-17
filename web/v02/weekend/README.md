@@ -80,6 +80,8 @@ Completed applicable buildings connect automatically. Grid power costs money; so
 
 ## Production and surplus policies
 
+Open **Resources → Local production** to order materials, prepare a regional house design or plan an irrigated garden. The [local production guide](../../../docs/local-production.md) walks through an adobe batch, supply options and workshop dependencies.
+
 Resources → **Village work & trade** provides:
 
 - Work priorities for food/water, maintenance, production and construction, plus worker reservations. Available residents fill these roles; their own needs take precedence. Assigned batches normally finish before category reassignment.
