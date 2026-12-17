@@ -81,15 +81,26 @@ export function cropPlanControl(beds,changed){
  return control;
 }
 
-// The same switch appears in the whole-site and single-bed views; it always covers the whole site.
+// Both views change one whole-site override. Absence means live inheritance.
 export function autoBuyToggle(s,p,changed,bedView=false){
- const on=farmAutoBuy(s,p),button=document.createElement('button'),note=document.createElement('p');
- button.id='farm-auto-buy';button.className='farm-auto-buy';button.setAttribute('aria-pressed',String(on));
- button.textContent=`Auto-buy seeds & compost: ${on?'on':'off'}`;
+ const on=farmAutoBuy(s,p),label=document.createElement('label'),note=document.createElement('p');
+ const select=document.createElement('select');
+ select.id='farm-auto-buy';
+ label.className='farm-auto-buy';
+ label.append('Seeds, cuttings & compost',select);
+ select.add(new Option(`Follow village (${s.autoBuy===false?'off':'on'})`,'inherit'));
+ select.add(new Option('Always buy','always'));
+ select.add(new Option('Never buy','never'));
+ select.value=p.autoBuyInputs===undefined?'inherit':on?'always':'never';
+ select.onchange=()=>{
+  if(select.value==='inherit')delete p.autoBuyInputs;
+  else p.autoBuyInputs=select.value==='always';
+  changed();
+  document.getElementById('farm-auto-buy')?.focus({preventScroll:true});
+ };
  note.className='farm-care-note';
  note.textContent=(on?'Residents order missing seeds, cuttings and compost when savings cover them and collection. Work starts after they arrive.':'Planting and compost work need stock in stores. Buy seeds, cuttings and compost in Resources.')+(bedView?' Applies to every bed here.':'');
- button.onclick=()=>{p.autoBuyInputs=!on;changed();};
- return [button,note];
+ return [label,note];
 }
 export function renderCultivationOverview({content,s,p,changed,message,inspect,feedback}){
  const beds=p.cultivation.beds;
