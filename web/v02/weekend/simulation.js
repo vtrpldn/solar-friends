@@ -3001,6 +3001,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       const nx = x + dx*step,
         nz = z + dz*step,
         k = key(nx, nz);
+      // No step costs less than one along a road. Half the neighbours are already reached for no
+      // more than that, and need neither the collision checks nor the state of their ground.
+      if (costs.get(k) <= cost + step*0.65) continue;
       if (
         nx < CELL_MIN + 1 ||
         nx > CELL_MAX - 2 ||
