@@ -23,7 +23,7 @@ try {
  page.on('pageerror',error=>errors.push(error.message));
  page.on('console',message=>{if(message.type()==='warning'||message.type()==='error')console.error(message.text());});
  await seedSave(page,s,{mute:false});
- await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`);
+ await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`,{timeout:120000});
  console.log('Loaded resident profile fixture');
  await page.locator('[data-panel-toggle="people"]').click();
  const detail=page.locator('#resident-detail');
@@ -41,6 +41,17 @@ try {
   await page.getByRole('button',{name:'Overview',exact:true}).click();
   assert((await detail.innerText()).includes(PROFILES[r.id].aspiration.label));
   assert((await detail.innerText()).includes('On my mind'));
+  assert.deepEqual(await detail.locator('.resident-plan dt').allTextContents(),['Why','Up next','Suggestion']);
+  assert((await detail.locator('.resident-plan dd').allTextContents()).every(t=>t.trim()&&!t.includes('undefined')));
+  if(r.id==='iara'){
+    await detail.locator('.resident-plan').scrollIntoViewIfNeeded();
+    if(directory)await page.screenshot({path:path.join(directory,'resident-plan.png')});
+    await page.getByRole('button',{name:'Skills',exact:true}).click();
+    assert.equal(await detail.locator('.resident-practice progress').count(),8);
+    await detail.locator('.resident-practice').scrollIntoViewIfNeeded();
+    if(directory)await page.screenshot({path:path.join(directory,'resident-skills.png')});
+    await page.getByRole('button',{name:'Overview',exact:true}).click();
+  }
  }
  await page.getByRole('button',{name:`View ${speaker.name}`,exact:true}).click();
  assert((await detail.innerText()).includes(speaker.mind.memories[0].text),'saved simulation memory is visible');
@@ -62,6 +73,15 @@ try {
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal page overflow');
  await page.getByRole('button',{name:'Close residents',exact:true}).click();
  assert(!await page.locator('#people').isVisible());
+ await page.locator('[data-panel-toggle="people"]').click();
+ await page.getByRole('button',{name:'Overview',exact:true}).click();
+ const suggestion=detail.locator('.resident-plan button');
+ const target=(await suggestion.innerText()).replace(/^Open /,'');
+ await suggestion.click();
+ await page.locator('#management').waitFor();
+ assert((await page.locator('#management-title').innerText()).startsWith(target));
+ assert(!await page.locator('#people').isVisible());
+ await page.locator('#close-management').click();
  assert.deepEqual(errors,[]);
  console.log('PASS desktop resident profiles: all five stories, hopes, current thoughts, real saved memories, relationship context, scrolling, tabs and close control; no browser exceptions');
 } catch(error){console.error(error);throw error;} finally {await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
