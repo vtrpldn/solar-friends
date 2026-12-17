@@ -726,14 +726,15 @@ scene.add(border);
 const diagnostics=createDiagnostics();
 addEventListener('error',event=>diagnostics.error('error',event.error??event.message));
 addEventListener('unhandledrejection',event=>diagnostics.error('unhandledrejection',event.reason));
-const actors = s.people.map((r,index) => {
+function makeActor(r,index){
   const root = paintVillageModel(createResident(r.id));
   root.userData.residentId = r.id;
   // Offset the leading foot without changing the distance travelled per step.
   root.rig.stride=(.23+index*.43)%1;
   scene.add(root);
   return root;
-});
+}
+const actors=s.people.map(makeActor);
 const visitors = createVisitors(scene, { world, finish: paintVillageModel });
 const utilityLights = [], emitters = new Map();
 scene.add(lampGlints);
@@ -3690,6 +3691,7 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
 
 // Residents: position, pose, carried items and labels, from the interpolated state.
 function animateResidents(seconds, visual, arrivalTime) {
+  while(actors.length<s.people.length)actors.push(makeActor(s.people[actors.length],actors.length));
   const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
     const g=actors[i], fromX=g.position.x, fromZ=g.position.z;

@@ -8,6 +8,11 @@ import {calendar} from './weather.js';
 import {foodPortions} from './food-storage.js';
 
 export function speech(s,r,fast=false){
+  if(r.welcome?.phase==='break'){
+    const guest=r.id===r.welcome.guest;
+    if(guest===(s.time-r.welcome.since>=4))return guest?'Thanks for walking with me.':'This is your place. Take a breather!';
+    return;
+  }
   const task=r.needTask;
   if(task?.kind==='social'){
     const friend=s.people.find(p=>p.id===task.partner);
@@ -119,12 +124,13 @@ export function installBubbles(actors,catalog,redraw){
     redraw();
   };
   const point=actors[0].position.clone();
-  const cards=actors.map(()=>{
+  function makeCard(){
     const card=document.createElement('div');
     card.hidden=true;
     layer.append(card);
     return card;
-  });
+  }
+  const cards=actors.map(makeCard);
   let lastState,lastFast,lastTime=-1,ideas=[],aside;
   function ideasAt(s,fast){
     if(s===lastState && lastTime===s.time && lastFast===fast)return ideas;
@@ -150,6 +156,7 @@ export function installBubbles(actors,catalog,redraw){
     const hidden=!!(hide || toggle.value==='off' || s.stage!=='playing' || s.arrivalAnimating);
     if(layer.hidden!==hidden)layer.hidden=hidden;
     if(layer.hidden)return;
+    while(cards.length<actors.length)cards.push(makeCard());
     const first=camera.isPerspectiveCamera;
     const visible=[];
     ideasAt(s,fast).forEach((idea,i)=>{

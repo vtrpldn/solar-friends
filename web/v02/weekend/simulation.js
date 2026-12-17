@@ -1,7 +1,7 @@
 import {onFoot,setOnFoot} from './resident-control.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {designBill,runOrders,validIndustry,restFactor} from './production-plan.js';
-import {planEvent,eventDays} from './village-life.js';
+import {clock,planEvent,eventDays} from './village-life.js';
 import {canoeTurn,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
 import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
 import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
@@ -1507,7 +1507,7 @@ export function requiredLoads(key) {
     0,
   );
 }
-import {FOUNDERS,names,validRoster,rhythm,recognize} from '../residents/roster.js';
+import {CAST,connections,FOUNDERS,names,validRoster,rhythm,recognize} from '../residents/roster.js';
 export const NAMES = FOUNDERS.map(id=>names[id]);
 
 export function createResidentState(id,x,z){
@@ -2849,6 +2849,109 @@ export function availableHomes(s) {
 export function homeResidents(s, id) {
   return s.people.filter(r => r.home === id);
 }
+// Reconstruct Monday's pool including this week's successful applicants.
+// Accepting a letter consumes its slot until the next Monday.
+export function applicants(s){
+  const week=Math.floor(clock(s.time).absoluteDay/7);
+  const members=new Map(s.people.map(r=>[r.id,r]));
+  const pool=CAST.filter(id=>!members.has(id)||members.get(id).joinedWeek===week);
+  if(s.mode==='sandbox')return pool.filter(id=>!members.has(id));
+  if(!pool.length)return [];
+  return Array.from({length:Math.min(3,pool.length)},(_,i)=>pool[(week*3+i)%pool.length])
+    .filter(id=>!members.has(id));
+}
+export function welcomeHomes(s,id){
+  const bedtime=profileFor({id}).temperament.bedtime;
+  return availableHomes(s).flatMap(home=>{
+    const mates=homeResidents(s,home.id);
+    const free=(PROJECTS[home.key].beds||2)-mates.length;
+    if(free<=0||s.infrastructure?.nodes[home.id]?.enabled===false)return [];
+    const door=buildingFront(home);
+    if(!door||!route(s,s.stock,door,true))return [];
+    const score=mates.reduce((sum,m)=>{
+      const familiar=connections.some(([a,b])=>a===id&&b===m.id||b===id&&a===m.id);
+      return sum+(familiar?4:0)+1-Math.abs(bedtime-profileFor(m).temperament.bedtime);
+    },0)/Math.max(1,mates.length);
+    return [{home,mates,free,score}];
+  }).sort((a,b)=>b.score-a.score||a.home.id-b.home.id);
+}
+export function welcomeResident(s,id,homeId){
+  if(s.stage!=='playing'||s.people.length>=CAST.length||!applicants(s).includes(id))
+    return 'This invitation is no longer available.';
+  const place=welcomeHomes(s,id).find(p=>p.home.id===homeId);
+  if(!place)return 'Choose a reachable, open home with a free bed.';
+  const r=createResidentState(id,s.stock.x,s.stock.z);
+  r.joinedWeek=Math.floor(clock(s.time).absoluteDay/7);
+  r.home=homeId;
+  s.people.push(r);
+  recognize(s.people);
+  beginWelcome(s,r,place.home);
+  return '';
+}
+function freeToGreet(r){
+  return !onFoot(r)&&!r.welcome&&!r.needTask&&!r.job&&!r.operation&&!r.linkJob&&!r.handling&&
+    !r.dayShiftBooked&&!r.favourBooked&&!r.outsideWork&&!r.cargo&&!r.stockRun&&!r.unpack&&
+    !r.sleepUntil&&!r.tentPhase&&!r.canoe&&r.energy>30&&
+    ['idle','relax','breathe','look','stroll','stretch'].includes(r.action);
+}
+function beginWelcome(s,guest,home){
+  const guide=s.people.filter(p=>p!==guest&&freeToGreet(p))
+    .sort((a,b)=>(guest.friendships?.[b.id]||0)-(guest.friendships?.[a.id]||0))
+    .find(p=>route(s,p,s.stock,true));
+  const end=s.time+180;
+  guest.welcome={guest:guest.id,guide:guide?.id,home:home.id,end,phase:guide?'meet':'walk'};
+  if(guide){
+    clearDowntime(guide);
+    guide.walk=[];guide.target=null;
+    guide.welcome={...guest.welcome};
+  }
+}
+// The ordinary walking step still owns speed, route changes and collisions.
+function welcomeTurn(s,r,urgent){
+  const w=r.welcome;
+  const guest=s.people.find(p=>p.id===w.guest),guide=s.people.find(p=>p.id===w.guide);
+  const pair=guide?[guest,guide]:[guest];
+  const home=s.projects.find(p=>p.id===w.home&&!p.removal);
+  const cancel=()=>{
+    for(const p of pair)if(p?.welcome?.guest===w.guest){
+      delete p.welcome;
+      if(!onFoot(p)&&!p.needTask){p.walk=[];p.target=null;p.action='idle';}
+    }
+  };
+  if(!home||!guest||s.time>w.end||urgent||guest?.home!==w.home||pair.some(p=>!p?.welcome||p.welcome.guest!==w.guest||
+    onFoot(p)||p.needTask||p.job||p.operation||p.cargo||p.outsideWork||p.dayShiftBooked||p.favourBooked||p.energy<25)){
+    cancel();return false;
+  }
+  const target=w.phase==='meet'?s.stock:buildingFront(home);
+  const radius=p=>p===guide ? .78 : .12;
+
+  if(w.phase!=='break'){
+    if(Math.hypot(r.x-target.x,r.z-target.z)>radius(r)){
+      r.action='stroll';
+      if(!r.walk.length)go(s,r,target);
+      if(!r.walk.length)cancel();
+      return false;
+    }
+    r.action='look';r.walk=[];r.target=null;
+    if(pair.some(p=>Math.hypot(p.x-target.x,p.z-target.z)>radius(p)))return true;
+    if(!guide){cancel();return false;}
+    const next=w.phase==='meet'?'walk':'break';
+    for(const p of pair){
+      p.welcome.phase=next;
+      p.welcome.since=s.time;
+    }
+    return true;
+  }
+  r.action='chat';
+  if(s.time-w.since<8)return true;
+  for(const p of pair){
+    const friend=p===guest?guide:guest;
+    (p.friendships??={})[friend.id]=Math.min(100,(p.friendships[friend.id]||0)+5);
+    p.needs.social=Math.min(100,p.needs.social+10);
+  }
+  cancel();return false;
+}
+
 export function assignHome(s, residentId, homeId) {
   const r = s.people.find(r => r.id === residentId);
   if (!r || s.stage !== 'playing') return 'Cannot assign a home now.';
@@ -3664,6 +3767,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         delete r.removalJob;
         if (!r.cargo && !r.needTask && !r.outsideWork && !r.downtime && r.action !== 'service' && !r.dayShiftBooked && !r.favourBooked) { r.walk = []; r.target = null; }
       }
+      if(r.welcome&&welcomeTurn(s,r,urgent))continue;
       // Leisure is interruptible: a newly available task beats finishing a stroll.
       if (
         s.stage === "playing" &&
@@ -4265,6 +4369,15 @@ function restoreState(text, fail) {
       ensureAnimalCare(s,p,PROJECTS[p.key].kind);
     }
     for (const [i,r] of s.people.entries()) {
+      if(r.joinedWeek!==undefined&&(!Number.isInteger(r.joinedWeek)||r.joinedWeek<0||
+        r.joinedWeek>Math.floor(clock(s.time).absoluteDay/7)))return fail('joining week');
+      if(r.welcome){
+        const w=r.welcome;
+        if(!Number.isFinite(w.end)||w.end>s.time+180||!['meet','walk','break'].includes(w.phase)||
+          (w.phase==='break'&&!Number.isFinite(w.since))||![w.guest,w.guide].includes(r.id)||
+          !s.people.some(p=>p.id===w.guest)||w.guide===w.guest||
+          (w.guide!==undefined&&!s.people.some(p=>p.id===w.guide)))return fail('welcome');
+      }
       if (
         !["x", "z", "energy", "work"].every((k) => Number.isFinite(r[k])) ||
         r.x < CELL_MIN ||

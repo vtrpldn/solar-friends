@@ -36,3 +36,37 @@ for(const create of [createWeekend,createSandbox])for(let n=5;n<=20;n++){
   assert(!restoreWithReason(save(s)).state);
 }
 console.log('PASS all roster sizes in both modes, full village ticks, 380 speaker orders and save validation');
+import {village,advance,DAY} from './fixtures.mjs';
+import {welcomeHomes,welcomeResident,applicants,assignHome} from '../web/v02/weekend/simulation.js';
+{
+  const {s,sites:[home]}=village({buildings:['home-shared']});
+  assert.deepEqual(applicants(s),['joana','davi','marina']);
+  assert(welcomeResident(s,'mateus',home.id));
+  assert(welcomeResident(s,'joana',-1));
+  assert.equal(welcomeResident(s,'joana',home.id),'');
+  assert.deepEqual(applicants(s),['davi','marina']);
+  assert(welcomeResident(s,'joana',home.id));
+  const guest=s.people.at(-1);
+  assert.equal(guest.welcome.guide,'iara');
+  advance(s,{seconds:10});
+  const loaded=restoreWithReason(save(s));
+  assert(loaded.state,loaded.reason);
+  advance(loaded.state,{seconds:45});
+  assert(!loaded.state.people.at(-1).welcome);
+  assert.equal(loaded.state.people.at(-1).friendships.iara,37);
+  s.time=DAY*7;
+  assert.deepEqual(applicants(s),['teresa','miguel','camila']);
+}
+{
+  const {s,sites:[home]}=village({buildings:['home-studio']});
+  s.mode='sandbox';
+  assert.equal(applicants(s).length,15);
+  s.infrastructure.nodes[home.id].enabled=false;
+  assert(welcomeResident(s,'beatriz',home.id));
+  s.infrastructure.nodes[home.id].enabled=true;
+  assert.equal(welcomeResident(s,'beatriz',home.id),'');
+  for(const r of s.people.slice(0,5))assignHome(s,r.id,home.id);
+  assert.equal(welcomeHomes(s,'joana').length,0);
+  assert(welcomeResident(s,'joana',home.id));
+}
+console.log('PASS weekly letters, bed capacity, Sandbox invitations and familiar guide after save and reload');
