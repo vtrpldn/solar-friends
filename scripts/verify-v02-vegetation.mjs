@@ -6,7 +6,7 @@ import {FLOWERING_TREES} from '../web/v02/library/tree-species.js';
 import {PROJECTS,footprint,queueProduction,save,restore,campLocation} from '../web/v02/weekend/simulation.js';
 import {BIOMES,DEFAULT_SETTINGS,applySettings} from '../web/v02/weekend/world-settings.js';
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
-import {plantColonies,plantingSpace,createPlantLayer} from '../web/v02/weekend/plant-layer.js';
+import {aquatic,plantColonies,plantingSpace,createPlantLayer} from '../web/v02/weekend/plant-layer.js';
 import {createFoliageWind} from '../web/v02/weekend/foliage-wind.js';
 import {footfallSquare} from '../web/v02/weekend/footfall.js';
 import {riverCenter,riverWidth} from '../web/v02/weekend/river-layout.js';
@@ -28,6 +28,12 @@ for(const [biome,land] of Object.entries(BIOMES)){
   const items=plantColonies(s,PROJECTS,biome);
   assert.deepEqual(plantColonies(after,PROJECTS,biome),items,'restoring the plot preserves colonies');
   const kinds=new Set(items.map(p=>p.kind));
+  const signature={amazonia:['maranta','vitoria'],pantanal:['aguape','arrowhead'],pampa:['caraguata','cortaderia'],'mata-atlantica':['anthurium','xaxim'],cerrado:['capim-dourado','canela'],caatinga:['xique','melon']};
+  for(const [region,plants] of Object.entries(signature))for(const kind of plants){
+    if(kind==='arrowhead'&&biome==='amazonia')continue;
+    assert.equal(kinds.has(kind),biome===region,biome+' habitat for '+kind);
+  }
+  for(const id of [...land.riparian,...land.upland])assert(trees.includes(id),biome+' missing '+id);
   assert(kinds.has('cattail') && kinds.has('lilies'));
   assert.equal(kinds.has('prickly'),biome==='caatinga');
   assert.equal(kinds.has('heliconia'),['mata-atlantica','amazonia'].includes(biome));
@@ -35,7 +41,7 @@ for(const [biome,land] of Object.entries(BIOMES)){
   for(const p of items){
     assert(!accessRoadAt(p.x,p.z,1.4));
     const z=(p.z-32)*2, gap=Math.abs((p.x-32)*2-riverCenter(z,s.landSeed))-riverWidth(z,s.landSeed);
-    if(p.kind==='lilies')assert(gap<0 && gap>-1.4);
+    if(aquatic(p.kind))assert(gap<0 && gap>-1.4);
     else assert(gap>0);
   }
   const layer=createPlantLayer(items,createFoliageWind());

@@ -59,7 +59,94 @@ export function understory(kind, seed) {
     }
   }
 
-  if (kind === 'heliconia') {
+  if(kind==='campo-fino'||kind==='flecha'||kind==='sedge'){
+    const dry=kind==='flecha',wet=kind==='sedge';
+    const low=dry?0x8c6835:wet?0x335d39:0x637343;
+    const high=dry?0xe7ba61:wet?0xa2b84f:0xb6c47b;
+    // Narrow blades in three tufts, with their tips raked by the same breeze.
+    for(let i=0;i<12;i++){
+      const a=spin+(i%3)*2.1,r=i%3?.59:0;
+      const p=axis(a+i*.4,[Math.sin(a)*r,0,Math.cos(a)*r]);
+      const h=(wet?.86:dry?.61:.38)*(.61+random()*.81);
+      face(p(0,-.045,-.07),p(0,-.045,.07),p(random()*.47,h,.14),low,high);
+    }
+  }else if(kind==='vitoria'){
+    // Raised, pleated lip and radial ribs of a giant water lily.
+    for(let i=0;i<22;i++){
+      const edge=(k,r,h)=>axis(spin+k*Math.PI/11)(r,h);
+      const a=edge(i,.88,.024),b=edge(i+1,.88,.024),c=edge(i,.9,.12),d=edge(i+1,.9,.12);
+      face([0,.018,0],a,b,i%2?0x599945:0x70a747,0x87b647);
+      face(a,b,c,0x854936,0xa77637);face(b,c,d,0xa77637,0x6b9834);
+    }
+    for(let i=0;i<14;i++){
+      const p=axis(spin+i*GOLDEN_ANGLE,[.53,.04,.26]);
+      const tip=p(i<8?.24:.13,i<8?.18:.26);
+      for(const side of [-1,1])face(p(0,0),p(.11,.08,.083*side),tip,0xffdfa2,0xfffaf0);
+    }
+  }else if(kind==='aguape'||kind==='maranta'||kind==='anthurium'||kind==='arrowhead'){
+    const floating=kind==='aguape',arrow=kind==='arrowhead';
+    for(let i=0;i<9;i++){
+      const p=direction(i),h=(.47+random()*.59)*(floating?.38:1),r=.14+random()*.36;
+      const length=floating?.23:.42,width=arrow?.16:length*.54;
+      const base=p(r,h),tip=p(r+length,h+(arrow?.45:.09));
+      stem(p,r,h,.017,0x59813c);
+      if(floating)spike(p,r*.57,h*.44,r*.42,h*.64,.063,0x518232,0x96ba49);
+      const mid=p(r+length*.46,h+(arrow?.23:.13));
+      for(const side of [-1,1]){
+        const ear=p(r+(arrow?-.12:.12),h+(arrow?-.14:.035),width*side);
+        const shade=kind==='maranta'?0x224639:floating?0x438843:0x215c47;
+        face(base,ear,mid,shade,0x8cba59);face(mid,ear,tip,shade,0x589650);
+        if(kind==='maranta')face(base,p(r+length*.32,h+.075,.19*side),mid,0x87ab71,0xd4d779);
+      }
+    }
+    if(kind==='anthurium'){
+      const p=direction(13);
+      stem(p,.18,1.06,.016,0x739441);
+      for(const side of [-1,1])face(p(.18,1.06),p(.22,1.12,side*.13),p(.46,1.31),0x992127,0xef5a3f);
+      spike(p,.18,1.06,.025,.22,.03,0xffbe67,0xfff2aa);
+    }
+    if(floating||arrow){
+      const p=direction(11),h=floating?.42:1.23;
+      stem(p,.15,h+.15,.016,0x679448);
+      for(let i=0;i<6;i++)spike(p,.15,h+i*.04,i%2?.1:-.1,.08,.052,floating?0x7854aa:0xffd85e,floating?0xe2c1ff:0xfffdd9);
+    }
+  }else if(kind==='xique'||kind==='melon'){
+    const barrel=kind==='melon';
+    for(let i=0;i<(barrel?1:7);i++){
+      const p=direction(i),d=i?.24+random()*.45:0,h=barrel?.45:.69+random()*.82,r=barrel?.33:.095;
+      const ring=(j,t)=>p(d*Math.min(t*4,1)+(j%2?.84:1)*r*Math.cos(j*Math.PI/8),h*t,r*Math.sin(j*Math.PI/8));
+      for(let j=0;j<16;j++){
+        const a=ring(j,.32),b=ring(j+1,.32),c=ring(j,.81),e=ring(j+1,.81);
+        const shade=j%2?0x286249:0x619453;
+        face(p(0,-.04),a,b,0x315736,shade);
+        face(a,b,c,shade);face(b,c,e,shade);face(c,e,p(d,h),shade,0xb7c16e);
+        if(j%4===0)face(c,p(d,h*.7),p(d+r*1.5*Math.cos(j*Math.PI/8),h*.89,r*1.5*Math.sin(j*Math.PI/8)),0xe0c385);
+      }
+      if(barrel)spike(p,0,h*.82,0,.19,.14,0xae472a,0xef8779);
+    }
+  }else if(kind==='caraguata'||kind==='canela'||kind==='capim-dourado'||kind==='cortaderia'||kind==='xaxim'){
+    const tall=kind==='xaxim',tuft=kind==='cortaderia',gold=kind==='capim-dourado',woody=kind==='canela';
+    const rise=tall?1.46:woody?.47:0;
+    if(rise)for(let i=0;i<4;i++)stem(axis(i*.8),0,rise,.106,0x66472d);
+    for(let i=0;i<(tall?9:18);i++){
+      const p=axis(spin+i*GOLDEN_ANGLE,[0,rise,0]),reach=(.55+random()*.5)*(tall?1.38:gold?.46:1);
+      const h=tall?.12:tuft?.35+random()*.83:gold?.19:.12+random()*.39;
+      if(tall){
+        const arc=t=>.5*Math.sin(t*Math.PI)+h*t;
+        for(let j=0;j<6;j++){
+          const t=j/6;
+          for(const side of [-1,1])face(p(reach*t,arc(t)),p(reach*(t+.175),arc(t+.175)),p(reach*(t+.15),arc(t+.15)-.09,side*(.25-.16*t)),0x29563c,0x8eb951);
+        }
+      }else blade(p,reach,h,tuft?h*.6+.51:h*.85+.09,gold?.026:tuft?.055:.087,woody?0x5e6823:0x42614a,tuft?0x99ae80:0xabbd4b);
+    }
+    if(!tall)for(let i=0;i<(gold?11:tuft?6:2);i++){
+      const p=direction(i+22),h=tuft?1.31+random()*.62:gold?.58+random()*.32:1.01,r=random()*.52;
+      stem(p,r,h,.012,gold?0xe1a32c:0x728254);
+      if(tuft){
+        for(let j=0;j<5;j++)spike(p,r+j*.03,h+j*.077,.16,.31,.104,0xc7a47c,0xfff8da);
+      }else spike(p,r,h,.03,gold?.085:.17,woody?.12:.064,gold?0xe2a22b:woody?0x7348a5:0x567850,gold?0xffeb8b:woody?0xe2baff:0x95b69b);
+    }
+  }else if (kind === 'heliconia') {
     for (let i = 0; i < 8; i++) {
       const reach = i < 5 ? .72 + random() * .32 : .28 + random() * .31;
       const h = i < 5 ? .26 + random() * .29 : .88 + random() * .27;
