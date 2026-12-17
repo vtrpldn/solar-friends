@@ -44,9 +44,10 @@ export function gestureTime(r,motion,clock,lag,index) {
   const task=r.needTask, rest=r.downtime;
   const elapsed=Math.max(0,(task?.elapsed ?? rest?.elapsed ?? 0)-lag);
   const slot=task?.slot ?? rest?.slot ?? 0;
+  if(rest?.local && rest.arrived && !r.walk.length)return rest.sharedTime?Math.max(0,rest.sharedTime-lag):elapsed;
   switch(motion) {
     // The partners' steps, drum responses and tabletop turns share a clock.
-    case 'ginga': case 'embaixadinhas': case 'cafe': case 'terere': case 'chimarrao': return elapsed;
+    case 'rede': case 'ginga': case 'embaixadinhas': case 'cafe': case 'terere': case 'chimarrao': return elapsed;
     case 'violao': case 'dance': return clock;
     case 'dominoes': return clock+slot*3;
     case 'drum': return clock+slot*.15;
@@ -76,6 +77,8 @@ const fieldwork=new Set(['coop','goat_pasture','compost','apiary']);
 export function residentAction(r,upkeep,batch,recipe,downtime,seated) {
   if(r.handling)return r.handling.lifting?'pickup':'put-down';
   const hauling=r.cargo || r.unpack?.phase==='carry' || (upkeep?.partsPaid && !upkeep.work && !upkeep.waterPaid);
+  if(r.walk.length && !hauling && r.downtime?.kind==='bringCoffee')return 'trayWalk';
+  if(r.walk.length && !hauling && r.downtime?.kind==='hang')return 'washWalk';
   if(r.walk.length)return hauling?'carry-walk':'walk';
   if(r.unpack?.wait>0)return r.unpack.phase==='carry'?'put-down':'pickup';
   if(r.cargo)return 'carry';

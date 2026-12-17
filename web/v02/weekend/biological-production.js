@@ -133,6 +133,7 @@ export function harvestOutput(s,op,recipe){
  const health=1;
  const factor=(Number.isFinite(b.window)?Math.max(0,1-Math.max(0,elapsed-b.window)/b.window):1)*health*(1-(op.droughtDamage||0));
  for(const id of Object.keys(output))if(output[id])output[id]=Math.floor(output[id]*factor+1e-8);
+ if(op.recipe==='fruit' && op.sampled)output.food=Math.max(0,output.food-1);
  return output;
 }
 export function biologyText(recipe,s){

@@ -89,6 +89,7 @@ import { BUILD_CATEGORIES, buildingCategory, inBuildCategory, isBuildOption } fr
 import {createResourceTrends,resourceSnapshot,formatTrend} from './resource-trends.js';
 import {materialTooltip} from './material-tooltip.js';
 import {createWildlife} from './wildlife.js';
+import {createStreetLife,activityOffset} from './neighbourhood-scene.js';
 import {installAudio} from './audio.js';
 import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_REACH} from './world-settings.js';
 import {beginArrival} from './simulation.js';
@@ -514,7 +515,7 @@ function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, p
   if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
-  const g = finishStatic(model);
+  const g = id==='clothesline'||id==='hammock'?paintVillageModel(model):finishStatic(model);
   if(TREE_SPECIES[id])foliageWind.apply(mergeTreeColours(g));
   g.position.copy(world(x, z));
   g.rotation.y = rotation;
@@ -961,6 +962,10 @@ function syncBuildings() {
       world(p.x + (footprint(p)[0] - 1) / 2, p.z + (footprint(p)[1] - 1) / 2),
     );
     entry.root.scale.z = bridgeWidthScale(p);
+    if(p.key==='clothesline'){
+      const laundry=entry.root.getObjectByName('washing');
+      if(laundry)laundry.visible=p.hungAt!=null;
+    }
     entry.root.rotation.y = finishedRoad ? 0 : ((p.rotation || 0) * Math.PI) / 2;
     entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def) &&
       !(finishedRoad && coveredRoads.has(p.x+","+p.z));
@@ -3795,6 +3800,7 @@ function frame(now) {
   const residentSeconds=paused || document.hidden ? 0
     : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
   animateResidents(residentSeconds, visual, arrivalTime);
+  if(!scalePreview && !menuPreview)streetLife(s,actors,visual,residentSeconds,whistle,walk.resident?walk.camera.position:controls.target);
   visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
   foliageWind.update(ambientMotion ? dt : 0);
@@ -3847,6 +3853,10 @@ function animateBuildings(dt,visual) {
   for (const [id, entry] of buildings){
     if (entry.animals.length)
       animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, ANIMAL_RATIONS[entry.asset], PASTURE_CAPACITY);
+    if(entry.asset==='hammock'){
+      const fabric=entry.root.getObjectByName('rede');
+      if(fabric){fabric.rotation.x=0;fabric.position.set(0,0,0);}
+    }
     if (entry.fire) animateFire(entry.fire, animalTime + id * 2.73);
     if (entry.wheel) turnWaterwheel(entry.wheel, s.infrastructure?.nodes[id], elapsed);
     if (entry.marine) entry.marine(s,riverTime,elapsed,visual);
@@ -3879,7 +3889,7 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
     const x=g.position.x+1.52*Math.sin(g.rotation.y), z=g.position.z+1.52*Math.cos(g.rotation.y);
     g.rig.axleRise=THREE.MathUtils.clamp(elevationAt(x,z,s.elevationSeed,s.terrainPads)-g.position.y,-.34,.34);
   }
-  if(action==='walk'||action==='carry-walk'||action==='duck-walk') {
+  if(action==='walk'||action==='trayWalk'||action==='washWalk'||action==='carry-walk'||action==='duck-walk') {
     const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ);
     const rise=g.position.y-(g.rig.pathHeight ?? g.position.y);
     const jump=initial || distance>Math.max(.6,seconds*4);
@@ -4047,16 +4057,22 @@ function animateResidents(seconds, visual, arrivalTime) {
         )
         .sub(target);
     }
+    if(visit?.animation==='rede' && visitTime>0 && !r.walk.length)
+      desiredYaw=activityOffset({...visit,kind:'rede'},buildings.get(visit.site),offset,target,lag,desiredYaw);
+    if(downtime && r.downtime.local)
+      desiredYaw=activityOffset(r.downtime,buildings.get(r.downtime.site),offset,target,lag,desiredYaw);
     g.userData.serviceOffset ??= new THREE.Vector3();
     g.userData.serviceOffset.lerp(offset,initial ? 1 : 1-Math.exp(-seconds*5));
     g.position.copy(target).add(g.userData.serviceOffset);
     if(walk.resident && Math.hypot(g.position.x-walk.camera.position.x,g.position.z-walk.camera.position.z)<.49)g.visible=false;
     const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];
-    const motion=trip?.barrow ? (r.walk.length?'carry-walk':'carry')
+    const accepting=r.coffeeUntil>visual.time && !r.walk.length && !r.needTask && !r.cargo &&
+      ['build','produce','install'].includes(r.action);
+    const motion=accepting?'cafe':trip?.barrow ? (r.walk.length?'carry-walk':'carry')
       : s.gear&&r.action==='rest'&&!r.restSite&&!r.walk.length?'ground-relax'
       : residentAction(r,upkeep,batch,production,downtime,seated);
-    const time=motion==='water' && batch ? Math.max(0,batch.work-lag)
+    const time=accepting?visual.time+5-r.coffeeUntil:motion==='water' && batch ? Math.max(0,batch.work-lag)
       : gestureTime(r,motion,visual.time,lag,i);
     moveResident(g,motion,desiredYaw,seconds,clock,time,fromX,fromZ,initial);
   }
@@ -4107,6 +4123,7 @@ $("selection").setAttribute('aria-labelledby', 'selected-name');
 addEventListener("pagehide", persist);
 requestAnimationFrame(frame);
 
-installAudio();
+const whistle=installAudio();
+const streetLife=createStreetLife(scene,world);
 
 installDisabledInfo();

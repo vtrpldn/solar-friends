@@ -1,3 +1,4 @@
+import {neighbourhoodSpeech} from './neighbourhood.js';
 import {everydayLine} from './everyday-life.js';
 import {rhythm} from '../residents/roster.js';
 import {onFoot} from './resident-control.js';
@@ -25,6 +26,8 @@ export function speech(s,r,fast=false){
     return;
   }
   if(fast)return;
+  if(r.coffeeUntil>s.time && !r.walk.length && ['build','produce','install'].includes(r.action))return 'Ah, café! Just what I needed.';
+  if(r.downtime?.local)return neighbourhoodSpeech(r);
   if(task?.kind==='gather' && task.elapsed>0){
     const event=s.community?.events.find(e=>e.id===task.gathering && e.phase==='running');
     const present=s.people.filter(p=>p.needTask?.gathering===task.gathering && p.needTask.elapsed>0);
@@ -92,7 +95,7 @@ const greetings={
 };
 export function smallTalk(s,previous){
   const available=r=>!r.needTask && !r.sleepUntil && !r.tentPhase && !r.outsideWork &&
-    !r.canoe && !r.downtime?.companion && r.downtime?.kind!=='footwork' && !onFoot(r) && r.action!=='town' &&
+    !r.canoe && !r.downtime?.local && !r.downtime?.companion && r.downtime?.kind!=='footwork' && !onFoot(r) && r.action!=='town' &&
     r.action!=='rest' && r.energy>=35 && !(r.mind?.quietUntil>s.time);
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   if(previous && s.time<previous.until){
@@ -147,7 +150,7 @@ export function installBubbles(actors,catalog,redraw){
       const text=speech(s,r,fast);
       if(text)return {text,talk:true};
       if(aside?.pair?.includes(r))return aside.pair[turn]===r?{talk:true,text:aside.lines[turn]}:undefined;
-      if(fast || r.needTask?.partner || r.needTask?.gathering || r.downtime?.companion || r.needTask?.companion)return;
+      if(fast || r.downtime?.circle || r.needTask?.partner || r.needTask?.gathering || r.downtime?.companion || r.needTask?.companion)return;
       if(slot%s.people.length!==i || s.time%9>4.8)return;
       // Freeze a thought for its brief appearance, even if a job changes.
       if(ideas[i]?.slot===slot)return ideas[i];

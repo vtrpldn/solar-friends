@@ -1029,6 +1029,16 @@ export function maintainWater(s) {
   const sys=ensureInfrastructure(s);
   for(const op of [...(s.operations||[])]) {
     const recipe=PROCESSES[op.recipe],n=sys.nodes[op.site];
+    // A pen can fill through a pipe while the runner is still on the way.
+    // Release only empty pickups. Loaded carriers still own their delivery.
+    if(!op.done && op.phase==='pickup' && op.water?.kind==='fresh' &&
+       n && ANIMAL_CARE[n.kind] && n.water[0]>=n.capacity[0]){
+      op.done=true;op.status='No transfer needed';
+      for(const person of s.people)if(person.operation===op.id && !person.cargo){
+        person.operation=null;
+        if(person.action==='fetch-water'){person.action='idle';person.walk=[];person.target=null;}
+      }
+    }
     if(op.done||op.droughtDamage>=1||(op.waterPaid&&op.phase!=="growing")||!recipe?.water||!n||s.operations.some(o=>!o.done&&o.water&&o.site===n.id))continue;
     if(availableWater(sys,n)>=recipe.water)continue;
     if(n.capacity[0])queueWater(s,waterSource(sys,n),n.id);
@@ -4132,12 +4142,13 @@ function residentsStep(s, ctx) {
     mealPlace: (r)=>tendedProjects(s,PROJECTS).filter(p=>['table-canopy','camp-kitchen'].includes(p.key)&&p.work>=PROJECTS[p.key].work&&!p.removal)
       .sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z)||a.id-b.id)[0]||null,
     river: (r)=>nearestRiverAccess(s,r),
-    groundSpot: (r,center,index,privateBreak=false)=>{
+    groundSpot: (r,center,index,privateBreak=false,reserveBreaks=false)=>{
       const radius=privateBreak?6:1;
       for(let ring=radius;ring<=radius+2;ring++)for(let j=0;j<12;j++) {
         const angle=(j+index)*Math.PI/6;
         const point={x:Math.round(center.x+Math.cos(angle)*ring),z:Math.round(center.z+Math.sin(angle)*ring)};
         if(point.x<CELL_MIN+2 || point.x>CELL_MAX-2 || point.z<CELL_MIN+2 || point.z>CELL_MAX-2 || occupied(s,point.x,point.z))continue;
+        if(reserveBreaks && s.people.some(p=>p!==r && p.downtime && Math.hypot(p.downtime.target.x-point.x,p.downtime.target.z-point.z)<.8))continue;
         if(privateBreak && (riverBankAt(point.x,point.z,5,s.landSeed) || Math.hypot(point.x-s.stock.x,point.z-s.stock.z)<5))continue;
         if(s.people.some(p=>p!==r && !atTownJob(p) && ((p.needTask && Math.hypot(p.needTask.target.x-point.x,p.needTask.target.z-point.z)<.8) || Math.hypot(p.x-point.x,p.z-point.z)<.7)))continue;
         if(route(s,r,point))return point;
@@ -4289,7 +4300,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
           dz = next.z - r.z,
           d = Math.hypot(dx, dz),
           desiredSpeed =
-            (r.cargo ? 0.72 : 0.95) / surfaceCost(s,Math.round(r.x),Math.round(r.z)) *
+            (r.cargo ? 0.72 : r.downtime?.kind==="shelter" ? 1.38 : 0.95) / surfaceCost(s,Math.round(r.x),Math.round(r.z)) *
             (r.cargo ? carryToolBonus(s,r,dt) : 1) *
             (0.92 + rhythm(r.id) * 0.035) *
             (r.energy < 35 ? 0.8 : 1),
@@ -4458,6 +4469,8 @@ function residentTurn(s, r, i, dt, needApi, pending) {
 function relax(s, r, i, dt, needApi) {
   idleActivity(s, r, i, dt, {
     ...needApi,catalog:PROJECTS,
+    openPatch:(a,b)=>[a,b].every(q=>q.x>CELL_MIN+1 && q.x<CELL_MAX-1 && q.z>CELL_MIN+1 && q.z<CELL_MAX-1) && walkSegmentClear(s,a,b),
+    wash:id=>useWater(s,id,4),
     projectSpot:(p,resident)=>leisureSpot(s,resident,p),
     center:p=>({x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2}),
     sheltered:kind=>['shed','rain-shelter'].includes(kind)||!!COMMUNITY[kind]?.sheltered,

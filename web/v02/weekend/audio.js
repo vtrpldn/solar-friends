@@ -81,4 +81,10 @@ export function installAudio(){
    }
   });
  }
+ // Brief nearby work whistles use the effects level and never start music.
+ return index=>{
+  if(!settings.effects || !ctx || ctx.state!=='running' || document.hidden)return;
+  const notes=index%2?[76,79,81,79]:[81,79,76,74];
+  notes.forEach((n,i)=>tone(effects,n,ctx.currentTime+i*.18,i===3?.32:.15,.033));
+ };
 }

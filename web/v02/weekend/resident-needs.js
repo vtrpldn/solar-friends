@@ -78,6 +78,7 @@ function urgentNeed(s,n){
 // repeated sleep/exit loops while the uncollected goods remain safely at site.
 export function chooseNeed(s,r,i,api) {
  const physical=['hunger','bladder','bowels','hydration'];
+ if(r.needTask?.animation==='rede' && (s.rain || !s.infrastructure.nodes[r.needTask.site]?.enabled))cancelNeed(s,r);
  if(r.needTask?.slot!=null){
    const p=(api.sites||s.projects).find(p=>p.id===r.needTask.site);
    if(leisureClosed(s,p)||sitePosition(p)!==r.needTask.sitePosition)cancelNeed(s,r);
@@ -113,7 +114,7 @@ export function chooseNeed(s,r,i,api) {
  }
  if(!pending.length){r.needBlocked=null;return;}
  const nodes=nodeIndex(s.infrastructure).live;
- const free=node=>!s.people.some(p=>p!==r && p.needTask?.site===node.id);
+ const free=node=>!s.people.some(p=>p!==r && (p.needTask?.site===node.id || node.kind==='hammock' && p.downtime?.site===node.id));
  const choose=(predicate,leisure=false)=>{
    const venue=node=>leisure&&COMMUNITY[node.kind]?.leisure;
    const site=node=>(api.sites||s.projects).find(p=>p.id===node.id);
@@ -188,7 +189,10 @@ export function chooseNeed(s,r,i,api) {
    if(inviteConversation(s,r,i,api))return;
   }
   if(kind==='fun') {
-   const facility=choose(node=>LEISURE_KINDS.includes(node.kind),true);
+   const facility=choose(node=>LEISURE_KINDS.includes(node.kind)&&!(s.rain&&node.kind==='hammock'),true);
+   if(facility?.node.kind==='hammock' && !s.rain){
+    assign(s,r,kind,facility.spot,{site:facility.node.id,label:'Reading in the rede',animation:'rede'});return;
+   }
    if(facility?.visit){assign(s,r,kind,facility.spot,facility.visit);return;}
    const spot=facility?.spot || api.groundSpot(r,api.camp(),i+3);
    if(spot){

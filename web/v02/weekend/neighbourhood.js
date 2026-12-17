@@ -1,0 +1,347 @@
+// Informal invitations live on the host's downtime. Losing a host, a site
+// or a safe route never leaves a reservation on a building or another job.
+import {calendar,HOUR,weatherAt} from './weather.js';
+import {rememberLeisure} from './resident-mind.js';
+import {profileFor} from './resident-personality.js';
+import {eatMeal,foodPortions} from './food-storage.js';
+import {harvestOutput} from './biological-production.js';
+import {riverCenter,riverWidth} from './river-layout.js';
+import {sitePosition} from './leisure.js';
+
+const circles={
+  chairs:['Pulling up a chair','Come sit a minute?','I’ll bring my chair.','caught up outside.',5],
+  sunset:['Watching the sunset','Look at that sky!','Save me a spot on the varanda.','watched the sun go down.',4],
+  football:['Playing futebol','Bora jogar? I’ve got the ball!','I’ll take goal first!','played a little futebol.',4],
+  capoeira:['Joining a roda de capoeira','Who’s coming into the roda?','Let me hear the berimbau first!','kept the beat in the roda.',6],
+  samba:['Making a roda de samba','Can you give me a beat?','Only if you sing the chorus!','played samba together.',6],
+  truco:['Playing truco','Up for a hand of truco?','Deal me in!','played truco until we lost count.',4],
+  fireSong:['Singing by the fire','Remember that old tune?','Start it. I know the chorus.','sang around the fire.',5],
+  grill:['Sharing a churrasco','Who wants a skewer?','Save me the crispy bits!','shared a weekend churrasco.',5],
+  banho:['Cooling off by the river','Coming for a dip?','Wait for me on the bank!','cooled off at the river.',3],
+};
+const active=(s,key)=>s.people.filter(p=>p.downtime?.circle===key);
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const session=(kind,label,animation,duration,score,building)=>({
+  kind,animation,label,duration,score,building,key:kind,site:building?.id
+});
+const occupied=(s,p)=>s.people.some(a=>a.downtime?.site===p.id||a.needTask?.site===p.id);
+const social=(s,r)=>!(r.mind?.quietUntil>s.time) && r.energy>=38;
+const sport=type=>type==='football'||type==='capoeira';
+
+export function socialChoices(s,r,i,api,cycle,penalty){
+  const {hour,absoluteDay:day}=calendar(s.time);
+  const choices=[], free=social(s,r), fav=profileFor(r).favorites;
+  const mild=!s.rain && s.weather?.temperatureC<33;
+  const sites=(api.sites||s.projects).filter(p=>!p.removal && p.work>=api.catalog[p.key].work &&
+    s.infrastructure?.nodes[p.id]?.enabled!==false);
+  const find=key=>sites.find(p=>p.key===key && !occupied(s,p));
+  const home=sites.find(p=>api.catalog[p.key].kind==='home'&&!occupied(s,p));
+  const add=(choice,extra={})=>choices.push({...choice,...extra,score:choice.score-penalty(choice.key)});
+  const invite=(type,score,building,extra={})=>{
+    if(!free || s.rain || (sport(type) && (!mild || r.energy<60)))return;
+    if(s.people.some(a=>a.downtime?.kind===type))return;
+    add(session(type,circles[type][0],'wave',55,score,building),{
+      circle:r.id+'@'+s.time,host:r.id,place:0,...extra
+    });
+  };
+  if(free && !s.rain)for(const friend of s.people){
+    const a=friend.downtime;
+    if(!a?.circle || a.host!==friend.id || a.elapsed>29 || distance(r,a.target)>21 ||
+      (sport(a.kind) && (!mild || r.energy<56)))continue;
+    const members=active(s,a.circle);
+    const place=Array.from({length:circles[a.kind][4]},(_,j)=>j).find(j=>!members.some(p=>p.downtime.place===j));
+    if(place==null)continue;
+    const affinity=Math.min(4,(r.friendships?.[friend.id]||0)/14);
+    const preference=fav.includes(a.kind==='football'?'exercise-garden':a.kind==='truco'?'domino-pavilion':'music-gazebo');
+    const score=(a.kind==='fireSong'?15:6)+affinity+Number(preference)*2+(100-r.needs.social)/26-distance(r,a.target)/10;
+    add(session(a.kind,'Joining '+friend.name+' · '+circles[a.kind][0],'wave',60,score),
+      {circle:a.circle,host:a.host,place,anchor:a.anchor,site:a.site,bank:a.bank});
+  }
+  if(s.rain){
+    const roof=sites.find(p=>api.sheltered(api.catalog[p.key].kind));
+    if(roof && !r.leisureRecent?.includes('shelter'))add(session('shelter','Taking cover from rain','breathe',21,5,roof),{sheltered:true});
+  }
+  const line=find('clothesline');
+  if(line){
+    const wash=find('wash-station');
+    if(line.hungAt!=null){
+      const threat=s.rain || weatherAt(s,s.time+HOUR*.5).rainMmPerHour>.05;
+      if(threat || s.time-line.hungAt>=HOUR || hour>=17)
+        add(session('collectWash','Taking in the washing','unpeg',14,threat?19:9,line),{sheltered:true});
+    }else if(!s.rain && hour>=7 && hour<15 && wash && line.washDay!==day &&
+      s.infrastructure.nodes[wash.id]?.water[0]>=4 && weatherAt(s,s.time+HOUR*.5).rainMmPerHour<=.05)
+      add(session('laundry','Washing clothes','scrub',12,8,wash),{line:line.id});
+  }
+  if(s.rain || hour<6 || hour>22)return choices;
+  const rede=find('hammock');
+  if(rede)add(session('rede','Reading in the rede','rede',46,(r.energy<60?9:4)+Number(fav.includes('hammock'))*3,rede));
+  if(home && hour<10 && home.sweptDay!==day)
+    add(session('sweep','Sweeping the doorstep','sweep',14,6,home));
+  if(hour<11 || (hour>=14 && hour<17)){
+    const worker=free && s.people.find(p=>p!==r && !p.walk.length && ['build','produce','install'].includes(p.action) &&
+      !p.cargo && !p.canoe && p.coffeeDay!==day && distance(p,r)<10 && !s.people.some(a=>a.downtime?.recipient===p.id));
+    if(worker && r.deliveryDay!==day)add(session('bringCoffee','Bringing coffee to '+worker.name,'offer',9,8),{recipient:worker.id,anchor:{x:worker.x,z:worker.z}});
+  }
+  if(r.needs.hunger<90){
+    const orchard=find('orchard');
+    const fruit=orchard && s.operations?.find(o=>o.site===orchard.id && o.recipe==='fruit' && !o.done && o.phase==='process' && o.ripeAt!=null);
+    if(fruit && !fruit.sampled)add(session('fruit','Picking a ripe fruit','pluck',10,8,orchard));
+  }
+  if(hour>=17 && hour<19 && home)invite('sunset',9,home);
+  // Someone hoping for a quiet chat starts with the normal fireside visit.
+  if(hour>=18 && r.needs.social>=profileFor(r).temperament.acceptsAt && profileFor(r).temperament.acceptsAt>=70 && find('fire-circle') && s.people.some(p=>p!==r && !p.sleepUntil && distance(p,r)<12))
+    invite('fireSong',profileFor(r).favorites.includes('music-gazebo')?14:11,find('fire-circle'));
+  if(day%7>=5 && hour>=11 && hour<15 && foodPortions(s)>s.people.length*2 && s.lastGrill!==day){
+    const fire=find('fire-circle');
+    if(fire)invite('grill',10,fire);
+  }
+  if(hour>=10 && hour<17 && s.weather?.temperatureC>=28 && api.river && (cycle+i)%4===0){
+    const bank=api.river(r);
+    if(bank && distance(r,bank)<18)invite('banho',8,null,{bank});
+  }
+  if(hour>=8 && hour<20 && (cycle+i)%3===2){
+    const type=['chairs','football','capoeira','truco','samba'][Math.floor((cycle+i+day*3)/3)%5];
+    if(!sport(type)||hour<18)invite(type,5.6,type==='chairs'?home:null);
+  }
+  return choices;
+}
+
+export function socialTarget(s,r,i,c,api){
+  if(c.bank){
+    const target=c.place?api.river({x:c.bank.x,z:c.bank.z+(c.place===1?1:-1)}):c.bank;
+    return target && distance(target,c.bank)<2.5 && api.route(r,target)?target:null;
+  }
+  if(c.kind==='bringCoffee'){
+    const point=api.groundSpot(r,c.anchor,i);
+    return point && distance(point,c.anchor)<1.65?point:null;
+  }
+  if(c.circle){
+    // Opposite seats fill first. Check the playing surface as well as
+    // each destination so a fence cannot split a pitch or a card table.
+    if(api.openPatch && c.site==null){
+      const radius=c.kind==='football'?1.8:c.kind==='truco'?.61:1.14;
+      const angle=[0,Math.PI,Math.PI/2,-Math.PI/2,Math.PI/4,-3*Math.PI/4][c.place];
+      const slot=(center,angle)=>({x:center.x+radius*Math.sin(angle),z:center.z+radius*Math.cos(angle)});
+      for(let j=0;j<(c.anchor?1:16);j++){
+        const center=c.anchor||{x:Math.round(r.x+3*Math.cos(j*2.4)),z:Math.round(r.z+3*Math.sin(j*2.4))};
+        if(!c.anchor && c.kind==='football'){
+          // A clear centre line alone can leave a goal inside a tree.
+          const clear=[-2.5,-2,-1,0,1,2,2.5].every(x=>
+            api.openPatch({x:center.x+x,z:center.z-2.5},{x:center.x+x,z:center.z+2.5}));
+          if(!clear)continue;
+        }
+        const target=slot(center,angle);
+        if(!api.openPatch(center,target) || !c.place && !api.openPatch(center,slot(center,Math.PI)))continue;
+        if(s.people.some(p=>p!==r && (distance(p,target)<.7 || p.downtime && distance(p.downtime.target,target)<.8)))continue;
+        if(!api.route(r,target))continue;
+        c.anchor=center;
+        return target;
+      }
+      return;
+    }
+    const center=c.anchor || (c.building?api.center(c.building):api.camp());
+    const target=c.building?api.projectSpot(c.building,r):api.groundSpot(r,center,i+3*(c.place||0),false,true);
+    if(!target)return;
+    if(c.place && distance(target,center)>3.4)return;
+    return target;
+  }
+  return c.building && api.projectSpot(c.building,r);
+}
+export function circleEnded(s,a){
+  return a.circle && !s.people.some(p=>p.id===a.host && p.downtime?.circle===a.circle);
+}
+// Three tricks per hand, with one card turned up to set the manilha.
+// Rank order is 4 5 6 7 Q J K A 2 3. Only manilhas break ties by suit.
+function deal(people,seed){
+  const deck=Array.from({length:40},(_,i)=>i);
+  for(let i=39;i>0;i--){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const j=seed%(i+1);
+    [deck[j],deck[i]]=[deck[i],deck[j]];
+  }
+  const manilha=(deck.pop()%10+1)%10;
+  const rank=card=>card%10===manilha?10+Math.floor(card/10):card%10;
+  const hands=people.map(()=>[rank(deck.pop()),rank(deck.pop()),rank(deck.pop())]);
+  const wins=people.map(()=>0);
+  // A player with a weak hand occasionally bluffs.
+  const raised=hands.some(cards=>cards.filter(v=>v>=8).length>=2) || seed%7===0;
+  for(let trick=0;trick<3;trick++){
+    const ranks=hands.map(cards=>cards[trick]);
+    const high=Math.max(...ranks),best=ranks.indexOf(high);
+    if(ranks.lastIndexOf(high)===best)wins[best]++;
+  }
+  const best=wins.indexOf(Math.max(...wins));
+  const winner=wins.lastIndexOf(wins[best])===best?people[best]:null;
+  return {winner:winner?.id,raised};
+}
+export function footballBeat(t){
+  const phase=t%12;
+  return {phase,pass:Math.min(3,Math.floor(phase/2)),flight:(phase%2)/2,goal:phase>=8};
+}
+function gather(s,r,a,dt){
+  const people=active(s,a.circle).filter(p=>p.downtime.arrived&&!p.walk.length)
+    .sort((x,y)=>x.downtime.place-y.downtime.place);
+  const leader=people.find(p=>p.id===a.host);
+  a.label=circles[a.kind][0];
+  a.animation='wave';
+  if(!leader || people.length<2){
+    if(a.elapsed>20 && !a.attending)a.duration=a.elapsed;
+    a.label='Calling friends over';
+    if(a.elapsed>5)a.animation='look';
+    if(a.kind==='banho')a.animation='fire-sit';
+    if(a.kind==='football' && a.elapsed>5)a.animation='embaixadinhas';
+    a.sharedTime=0;delete a.part;
+    return;
+  }
+  const host=leader.downtime;
+  if(leader===r)host.beat=(host.beat||0)+dt;
+  const t=a.sharedTime=host.beat||0;
+  const index=people.indexOf(r), peer=people[(index+1)%people.length];
+  a.remaining=host.duration-host.elapsed;
+  a.part=index;a.count=people.length;
+  a.facing=a.kind==='truco'?a.anchor:people.length===2?peer.downtime.target:a.anchor;
+  a.attending=(a.attending||0)+dt;
+  r.needs.social=Math.min(100,r.needs.social+.24*dt);
+  if(index && a.attending>=10 && !a.bonded){
+    a.bonded=true;
+    rememberLeisure(s,leader,r,circles[a.kind][3]);
+  }
+  switch(a.kind){
+    case 'football': {
+      const {goal,pass,phase}=footballBeat(t);
+      const kicker=pass%people.length, receiver=(kicker+1)%people.length;
+      a.facing=people[index===kicker?receiver:kicker].downtime.target;
+      a.animation=goal?(index===kicker?'goal':'protest'):index===kicker?'kick':'guard';
+      a.label=goal?'Debating the goal':phase>=6?'Shooting at goal':'Playing a pass';
+      break;
+    }
+    case 'capoeira': {
+      const turn=(index+people.length-Math.floor(t/9)%people.length)%people.length;
+      a.animation=turn===0?'meiaLua':turn===1?'esquiva':turn===2?'berimbau':'clap';
+      if(turn<2)a.facing=people[(index+(turn?people.length-1:1))%people.length].downtime.target;
+      break;
+    }
+    case 'samba':a.animation=['pandeiro','violao','dance','drum','clap','dance'][index];break;
+    case 'fireSong':a.animation=index===0?'violao':index%2?'sing':'clap';break;
+    case 'truco':{
+      const hand=Math.floor(t/7);
+      const player=hand%people.length;
+      a.animation=index===player?'slam':'cards';
+      if(index===0 && host.hand!==hand){
+        host.hand=hand;
+        host.deal=deal(people,Math.floor(s.time*10)+hand);
+        delete host.winner;
+      }
+      a.raised=host.deal?.raised;
+      if(!index && t%7>=4 && !host.winner){
+        const winner=people.find(p=>p.id===host.deal?.winner);
+        host.winner=winner?.name||'Tie';
+        if(winner)winner.downtime.points=(winner.downtime.points||0)+(a.raised?3:1);
+      }
+      a.label='Truco · '+(a.points||0)+' pts';
+      break;
+    }
+    case 'banho':{
+      const z=(a.target.z-32)*2;
+      const mid=riverCenter(z,s.landSeed);
+      const side=Math.sign((a.target.x-32)*2-mid);
+      a.waterX=32+(mid+side*Math.max(.3,riverWidth(z,s.landSeed)-1.4))/2;
+      a.facing={x:a.waterX,z:a.target.z};
+      a.animation=t<3||a.remaining<4?'walk':t<7?'wade':'swim';
+      break;
+    }
+    case 'grill':
+      if(!index)s.lastGrill=calendar(s.time).absoluteDay;
+      if(t>12 && !a.served && r.needs.hunger<92 && foodPortions(s)>s.people.length && eatMeal(s)){
+        a.served=true;r.needs.hunger=Math.min(100,r.needs.hunger+28);
+      }
+      a.animation=a.served?'eat':index===0?'grill':'chat';
+      break;
+    default:a.animation=index%2?'chairListen':'chairTalk';
+  }
+}
+
+export function neighbourhoodStep(s,r,a,dt,api){
+  if(a.circle){gather(s,r,a,dt);return true;}
+  const t=a.elapsed, day=calendar(s.time).absoluteDay;
+  const site=()=>api.sites.find(p=>p.id===a.site);
+  switch(a.kind){
+    case 'rede':
+      a.animation=t<24?'rede':'redeNap';
+      if(t>24){a.label='Dozing with a book';r.energy=Math.min(100,r.energy+dt*.18);}
+      break;
+    case 'sweep':if(t>8)site().sweptDay=day;break;
+    case 'bringCoffee':{
+      const friend=s.people.find(p=>p.id===a.recipient);
+      if(!friend || distance(r,friend)>1.8 || friend.walk.length || friend.tentPhase || friend.cargo || friend.action==='town'){a.duration=0;break;}
+      a.facing={x:friend.x,z:friend.z};
+      if(t>=4 && !a.given){
+        a.given=true;r.deliveryDay=friend.coffeeDay=day;
+        friend.coffeeUntil=s.time+5;
+        a.animation='cafe';
+        rememberLeisure(s,r,friend,'took a coffee break at work.');
+        friend.needs.social=Math.min(100,friend.needs.social+3);
+      }
+      break;
+    }
+    case 'laundry':{
+      const line=api.sites.find(p=>p.id===a.line && !p.removal);
+      if(!line || line.hungAt!=null){a.duration=0;break;}
+      if(!a.washed){
+        if(!api.wash(a.site)){a.duration=0;break;}
+        a.washed=true;
+      }
+      if(t>=10){
+        const target=api.projectSpot(line,r);
+        if(!target){a.duration=0;break;}
+        Object.assign(a,{kind:'hang',site:line.id,sitePosition:sitePosition(line),target,arrived:false,
+          elapsed:0,label:'Hanging the washing',animation:'peg',facing:api.center(line)});
+        r.target=null;r.idleGoal=target;api.go(r,target);
+      }
+      break;
+    }
+    case 'hang':if(t>=8){site().hungAt=s.time;site().washDay=day;a.duration=0;}break;
+    case 'collectWash':
+      if(t>=6){delete site().hungAt;a.label='Folding the washing';a.animation='fold';}
+      break;
+    case 'fruit':{
+      const op=s.operations.find(o=>o.site===a.site && o.recipe==='fruit'&&!o.done&&o.phase==='process');
+      if(!op || op.sampled && !a.picked){a.duration=0;break;}
+      if(t>=4&&!a.picked && harvestOutput(s,op,{output:{food:12}}).food>0){
+        op.sampled=a.picked=true;
+        r.needs.hunger=Math.min(100,r.needs.hunger+12);
+      }
+      break;
+    }
+    default:return false;
+  }
+  return true;
+}
+
+export function neighbourhoodSpeech(r){
+  const a=r.downtime;
+  if(!a?.arrived || r.walk.length)return;
+  if(a.kind==='bringCoffee'&&a.elapsed<4)return 'Trouxe café! A little break?';
+  if(a.kind==='collectWash'&&a.elapsed<3)return 'Quick, the washing!';
+  if(!a.circle)return;
+  const t=a.sharedTime||0, lead=a.place===0;
+  if(!t)return lead&&a.elapsed<5?circles[a.kind][1]:undefined;
+  if(t<3 && a.part===1)return circles[a.kind][2];
+  if(a.kind==='football' && t%12>=8){
+    const scorer=3%a.count;
+    if(t%12<10)return a.part===scorer?'Gooooool!':undefined;
+    if(a.part===(scorer+1)%a.count)return 'That was over the bar!';
+  }
+  if(a.kind==='truco'){
+    if(t%7<2 && a.animation==='slam')return a.raised?'TRUCO!':'Your turn!';
+    if(lead && t%7>4 && a.winner)return a.winner==='Tie'?'Empatou! Deal again.':a.winner+' takes the hand!';
+  }
+  if(t%16<3 && t>4 && lead)return ({
+    samba:'Ô, deixa o samba correr!',fireSong:'Everybody on the chorus!',chairs:'Did you hear about the feira?',
+    sunset:'Look at the last patch of gold.',capoeira:'Iê! Troca!',banho:'The water’s perfect!',grill:'Who wants another skewer?'
+  })[a.kind];
+  if(t%16>=3 && t%16<6 && a.part===1)return ({
+    samba:'Lá lá laiá!',fireSong:'I only know the last two words!',chairs:'I heard three different versions.',
+    sunset:'Stay until the first star?',capoeira:'My turn!',banho:'Just my feet for now!',grill:'A little more, por favor.'
+  })[a.kind];
+}
