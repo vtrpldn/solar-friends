@@ -47,7 +47,7 @@ import { migrateItemProjects } from "./items.js";
 import {economyPolicies,workGroup,salePreview,validatePolicies} from './economy-policies.js';
 import {ensureFinances,recordMoney,transact,validFinances} from './finances.js';
 import {registerNaturalProjects,ensureNaturalLand} from './natural-resources.js';
-import {landIndex,tendedProjects,wildShortcuts,WILD_KIND,savedNodes,restoreWildNodes} from './wild-land.js';
+import {landIndex,tendedProjects,savedNodes,restoreWildNodes} from './wild-land.js';
 import { STORAGE_KINDS, crewLimit, carriedLoads, crewEfficiency } from "./construction-logistics.js";
 import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} from './world-settings.js';
 import {depositCapacity} from './land-layout.js';
@@ -2239,16 +2239,18 @@ export function enableFastNavigation(s){fastNavigationStates.add(s);}
 function prepareNavigation(s){
   const campSignature=JSON.stringify([s.landSeed,s.worldSettings,s.camp,s.campSite]);
   let cache=navigationCaches.get(s);
-  let same=cache?.campSignature===campSignature&&cache.projects.length===s.projects.length;
-  // The same land means the same project objects as last time, and a wild tree can only have been felled.
-  const land=landIndex(s,PROJECTS),known=same&&cache.land===land;
-  if(same)for(let i=0;i<s.projects.length;i++){
-    const p=s.projects[i],old=cache.projects[i];
-    if(known&&old.wild&&old.work===p.work&&old.felled===p.felled)continue;
+  const land=landIndex(s,PROJECTS);
+  // landIndex checks project identity and order. Only felling changes a wild
+  // tree's footprint, so keep just that flag for the forest.
+  let same=cache?.land.tended===land.tended && cache.projects.length===land.tended.length && cache.campSignature===campSignature;
+  if(same)for(let i=0;i<cache.trees.length;i++){
+    if(cache.trees[i].felled!==cache.felled[i]){same=false;break;}
+  }
+  if(same)for(let i=0;i<land.tended.length;i++){
+    const p=land.tended[i],old=cache.projects[i];
     const size=projectSiteSize(p);
     if(old.id!==p.id||old.key!==p.key||old.x!==p.x||old.z!==p.z||old.rotation!==p.rotation||old.felled!==p.felled||old.cultivated!==!!p.cultivation||old.complete!==(p.work>=PROJECTS[p.key].work)||old.w!==size[0]||old.d!==size[1]){same=false;break;}
   }
-  if(same)cache.land=land;
   if(!same){
     const obstacles=new Map();
     for(const p of s.projects){
@@ -2260,7 +2262,9 @@ function prepareNavigation(s){
           }
       }
     }
-    cache={campSignature,land,piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:s.projects.map(p=>{const [w,d]=projectSiteSize(p);return {wild:wildShortcuts()&&PROJECTS[p.key].kind===WILD_KIND,work:p.work,id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:new Map(),terrain:new Map(),routes:new Map(),roads:new Map(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
+    const tended=new Set(land.tended);
+    const trees=s.projects.filter(p=>!tended.has(p));
+    cache={campSignature,land,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:new Map(),terrain:new Map(),routes:new Map(),roads:new Map(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
   }
   return cache;
 }

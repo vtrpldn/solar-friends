@@ -26,12 +26,15 @@ export function needMeters(r) {
  const n=ensureNeeds(r);
  return [['Energy',r.energy],['Hydration',n.hydration],['Fullness',n.hunger],['Toilet comfort',Math.min(n.bladder,n.bowels)],['Hygiene',n.hygiene],['Social',n.social],['Fun',n.fun]];
 }
-const DECAYING_NEEDS=NEED_KEYS.filter(k=>k!=='hydration');
+const REST_RATES={hunger:.055,bladder:.12,bowels:.047,hygiene:.018,social:.035,fun:.025};
+const WORK_RATES={...REST_RATES,hygiene:.075,fun:.055};
+const DECAYING_NEEDS=Object.keys(REST_RATES);
 export function decayNeeds(s,r,i,dt) {
  const n=ensureNeeds(r,i), working=['build','produce','install','carry','collect'].includes(r.action);
- const rates={hunger:.055,bladder:.12,bowels:.047,hygiene:working?.075:.018,social:.035,fun:working?.055:.025};
+ const rates=working?WORK_RATES:REST_RATES, personal=profileFor(r).rates;
+ const factor=r.tentPhase==='inside'?.35:1;
  hydrationStep(s,r,dt);
- for(const key of DECAYING_NEEDS)n[key]=clamp(n[key]-rates[key]*dt*(r.tentPhase==='inside'?.35:1)*(profileFor(r).rates[key]||1));
+ for(const key of DECAYING_NEEDS)n[key]=clamp(n[key]-rates[key]*dt*factor*(personal[key]||1));
  if(r.tentPhase==='inside') {n.fun=clamp(n.fun+dt*.04);return;}
 }
 const ACTION={hydration:'drink',hunger:'eat',bladder:'toilet',bowels:'toilet',hygiene:'wash',social:'chat',fun:'play',gather:'chat'};
