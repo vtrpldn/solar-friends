@@ -41,6 +41,18 @@ for(const [i,style] of styles.entries()){
 
 // Use a single paused, unsaved scale preview. Copy each pass synchronously
 // before WebGL clears its drawing buffer, then release the entire renderer.
+// Background tabs can suspend requestAnimationFrame indefinitely.
+function watchProgress(){
+  clearTimeout(timeout);
+  if(!frame||document.hidden)return;
+  timeout=setTimeout(()=>{
+    frame.remove();
+    frame=null;
+    status.textContent='Scene could not render. Check WebGL and retry.';
+    retry.hidden=false;
+  },60000);
+}
+document.addEventListener('visibilitychange',watchProgress);
 function render(){
   clearTimeout(timeout);
   frame?.remove();
@@ -65,7 +77,7 @@ function render(){
       const {canvas}=styles[index++];
       canvas.getContext('2d').drawImage(world,0,0,canvas.width,canvas.height);
       status.textContent='Rendering '+index+' / '+styles.length;
-      if(index<styles.length)return false;
+      if(index<styles.length){watchProgress();return false;}
       clearTimeout(timeout);
       status.textContent=styles.length+' in game';
       styles.forEach(({button})=>button.disabled=false);
@@ -74,12 +86,7 @@ function render(){
       return true;
     }
   };
-  timeout=setTimeout(()=>{
-    source.remove();
-    frame=null;
-    status.textContent='Scene could not render. Check WebGL and retry.';
-    retry.hidden=false;
-  },60000);
+  watchProgress();
   source.src='./?scale-preview='+get('#scene').value+'&lighting-hour='+get('#hour').value;
   document.body.append(source);
 }
