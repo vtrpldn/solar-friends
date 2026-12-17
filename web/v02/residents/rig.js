@@ -236,12 +236,12 @@ export function createResident(id = "resident") {
   const expression=portrait(head,id);
   const shortHair = look.hair === "short" && !look.hat;
   const {cheek}=portraits[id] || portraits.resident;
-  if(shortHair || look.hat || look.glasses){
+  if(shortHair || look.hat || look.glasses || look.hair==="braid"){
     const hair=carve(head,'hair',[[.078,cheek+.013,.18,.18],
     [.174,cheek+.018,.18,.188],[shortHair ? .293 : .235,cheek*.6,.09,.09,shortHair?-.067:0]]);
     hair.rotation.z=shortHair ? .19 : -.045;
     if(look.hat)hair.scale.y=.82;
-    if(look.glasses)hair.scale.y=.89;
+    if(look.glasses)hair.scale.y=look.hair==="braid" ? .96 : .89;
   }
   ball(head,.19,'hair',0,.023,-.09,[1.03,.95,.76],0);
   const hairstyle = joint(head, "hairstyle");

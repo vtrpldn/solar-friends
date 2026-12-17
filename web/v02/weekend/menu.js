@@ -18,6 +18,8 @@ import { saveKey } from "./modes.js";
 import { ECOVILLAGES, createEcovillage, ecovillageSettings, VILLAGE_MAX_REACH, VILLAGE_ORIGIN } from "./ecovillages.js";
 const $ = (id) => document.getElementById(id);
 let pending = null, selectedVillage = null, pendingSave = null;
+import {setupRoster} from './starting-group.js';
+const startingGroup=setupRoster($("starting-group"));
 const reachSlider = $("setup-ocean-reach");
 // Visiting a fixed village must not erase a deeper choice for fresh land.
 let preferredReach = OCEAN_REACH.default, villageReach = VILLAGE_MAX_REACH;
@@ -61,7 +63,7 @@ function start(mode, decision) {
     const state = selectedVillage
       ? createEcovillage(selectedVillage,mode,settings.coast,settings.oceanReach)
       : beginArrival(applySettings(mode === "sandbox"
-          ? createSandbox(seed) : createWeekend(seed), settings));
+          ? createSandbox(seed,startingGroup()) : createWeekend(seed,startingGroup()), settings));
     const data = save(state);
     menuSaves.start(mode, data, {decision, expected: pendingSave});
     enter(mode);
@@ -349,6 +351,7 @@ document.querySelector('.menu-actions .primary:not([hidden])')?.focus();
 
 function chooseStart(village) {
   selectedVillage = village;
+  $("starting-group").hidden=!!village;
   $("fresh-land").setAttribute("aria-pressed", !village);
   $("established").setAttribute("aria-pressed", !!village);
   document.querySelector(".setup-layout").hidden = !!village;
