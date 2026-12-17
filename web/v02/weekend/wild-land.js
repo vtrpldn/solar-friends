@@ -17,11 +17,25 @@ export const WILD_KIND = 'wild-tree';
 // checked once in a tick is good for the rest of it. Outside a tick anything may have happened
 // (the player, a check poking at the state), so every call compares the whole list.
 let ticking = false, trustedLand = null, trustedLength = 0, trustedNodes = null;
-let serial = 0;
-export function beginTick() { const outer = ticking; ticking = true; if (!outer) serial++; return outer; }
+let serial = 0, carried = null;
+// `follows`: the caller ran the last tick on this same state and has touched nothing since, so
+// what that tick had checked by its end is still good.
+export function beginTick(follows = false) {
+  const outer = ticking;
+  if (!outer) {
+    serial++;
+    if (follows && carried) [trustedLand, trustedLength, trustedNodes] = carried;
+    carried = null;
+  }
+  ticking = true;
+  return outer;
+}
+export function endTick(outer) {
+  ticking = outer;
+  if (!outer) { carried = [trustedLand, trustedLength, trustedNodes]; trustedLand = trustedNodes = null; }
+}
 // A number for the tick now running, 0 outside one: what was checked under it still holds.
 export const tickSerial = () => ticking ? serial : 0;
-export function endTick(outer) { ticking = outer; if (!outer) trustedLand = trustedNodes = null; }
 // A utility node was added to or taken out of these nodes.
 export function nodesChanged(nodes) { if (trustedNodes === nodes) trustedNodes = null; }
 

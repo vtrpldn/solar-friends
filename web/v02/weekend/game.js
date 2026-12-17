@@ -3281,15 +3281,17 @@ function frame(now) {
     requestSceneRender();
   }
   if (!previewCycle && !paused && !document.hidden) {
+    // Only reads of the village come between the ticks of one frame, which tick() can make use of.
+    let frameTicks = 0;
     if (catchUpSeconds > 0) {
-      const result = catchUpFrame(catchUpSeconds, accumulator, () => simulationSpeed(s,speed), step => tick(s,step));
+      const result = catchUpFrame(catchUpSeconds, accumulator, () => simulationSpeed(s,speed), step => tick(s, step, step, frameTicks++ > 0));
       catchUpSeconds = result.seconds;
       accumulator = result.accumulator;
       previousMotion = captureMotion(s);
     }
     accumulator = simulationFrame(accumulator, wall, () => simulationSpeed(s, speed), step => {
       previousMotion = captureMotion(s);
-      tick(s, step);
+      tick(s, step, step, frameTicks++ > 0);
     }, undefined, pace);
   } else resetPace(pace);
   diagnostics.observe(s);

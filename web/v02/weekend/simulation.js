@@ -2257,14 +2257,14 @@ let activeNavigation=null;
 export function enableFastNavigation(s){fastNavigationStates.add(s);}
 function prepareNavigation(s){
   let cache=navigationCaches.get(s);
-  // Checked in full earlier this tick: since then a tick can only have finished or cultivated a
+  // Checked in full earlier this tick (or in the tick this one follows): since then a tick can only have finished or cultivated a
   // tended site (the camp, the world's settings and where things stand are the player's to change),
   // and it throws the cache away itself when it fells a tree or adds a site.
   const tick=tickSerial();
-  if(tick&&cache?.tick===tick&&cache.land===landIndex(s,PROJECTS)){
+  if(tick&&cache&&(cache.tick===tick||(tickFollows&&cache.tick===tick-1))&&cache.land===landIndex(s,PROJECTS)){
     let same=true;
     for(const [p,old] of cache.tended)if(old.cultivated!==!!p.cultivation||old.complete!==(p.work>=PROJECTS[p.key].work)){same=false;break;}
-    if(same)return cache;
+    if(same){cache.tick=tick;return cache;}
   }
   const campSignature=JSON.stringify([s.landSeed,s.worldSettings,s.camp,s.campSite]);
   let same=cache?.campSignature===campSignature&&cache.projects.length===s.projects.length;
@@ -3070,10 +3070,15 @@ export function endWeekend(s) {
 // advances by dt. Advance days passes 0 on most ticks and a whole game second on every tenth:
 // residents keep their short steps while upkeep, utilities, crops, stores and planners catch up
 // once a second.
-export function tick(s,dt,slowDt=dt){
+// `follows` is a promise from a caller stepping many ticks in a row: the last tick() call was for
+// this state and nothing has touched it since, so the checks for changes made between ticks (a
+// player's edit, a moved site) can be skipped.
+let lastTicked=null,tickFollows=false;
+export function tick(s,dt,slowDt=dt,follows=false){
   // Nobody has set foot on the land until the arrival is over.
   const before=s.stage==='arrival'||s.arrivalAnimating?null:footfallBefore(s);
-  const outer=beginTick();
+  tickFollows=follows===true&&lastTicked===s;lastTicked=s;
+  const outer=beginTick(tickFollows);
   try { return tickWithNavigation(s,dt,slowDt); } finally { endTick(outer); releaseEquipment(s); if(before&&dt>0)recordFootfall(s,before,dt); }
 }
 function tickWithNavigation(s,dt,slowDt){

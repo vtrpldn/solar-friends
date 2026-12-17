@@ -44,9 +44,12 @@ export async function skipDays(state, days, {
       if (cancelled()) break;
       const started = now();
       // A paced batch ends on a whole game second, so stopping leaves no slow time owed.
+      // Nothing else runs between the ticks of a batch, which tick() can make use of.
+      let follows = false;
       do {
-        if (paced) tick(state, stepSeconds, (steps + 1) % SLOW_EVERY ? 0 : 1);
-        else tick(state, stepSeconds);
+        if (paced) tick(state, stepSeconds, (steps + 1) % SLOW_EVERY ? 0 : 1, follows);
+        else tick(state, stepSeconds, stepSeconds, follows);
+        follows = true;
         steps++;
       } while (steps < total && (now() - started < 12 || (paced && steps % SLOW_EVERY)));
       progress(steps / total);
