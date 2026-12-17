@@ -3,7 +3,7 @@
 // played twice, shortcuts on and off, and the saves must match.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PROJECTS, enableFastNavigation, moveProject, plan, planField, placementError, queueProduction, removeProject, restore, save, tick} from '../web/v02/weekend/simulation.js';
+import {PROJECTS, enableFastNavigation, moveProject, plan, planField, placementError, queueProduction, removeProject, restore, save, storageCapacity, tick} from '../web/v02/weekend/simulation.js';
 import {ECOVILLAGES, createEcovillage} from '../web/v02/weekend/ecovillages.js';
 import {setWildShortcuts, landIndex, WILD_KIND} from '../web/v02/weekend/wild-land.js';
 import {village, DAY} from './fixtures.mjs';
@@ -17,6 +17,16 @@ function disturb(s, step, did, name) {
     assert.equal(moveProject(s, did.move.id, did.move.x, did.move.z), '');
     assert.equal(planField(s, 16, 20, [3, 3]), '');
     did.field = s.projects.at(-1).id;
+    // Tired soil: a resident brings compost to a grove, and an idle quintal mends on its own.
+    for (const p of s.projects) {
+      if (PROJECTS[p.key].kind === 'grove') p.soilFertility = .65;
+      if (PROJECTS[p.key].kind === 'quintal') p.soilFertility = .8;
+    }
+  }
+  // Hens about to go hungry: the village says so in the tick it happens.
+  if (name === 'built village' && step === 200) for (const p of s.projects) if (p.animalCare) {
+    p.animalHealth = 50.004;
+    p.animalCare.feed = p.animalCare.water = 0;
   }
   // Nothing wears in a sandbox, so only the switch itself tells the network about it.
   if (name === 'established sandbox' && step === 200) s.projects.find(p => p.coldStorage).coolingEnabled = false;
@@ -51,7 +61,8 @@ function play(name, shortcuts) {
       tick(s, 1);
       // Compare right after a move as well: the next new site has every node written again.
       const {move} = did, moved = move && !move.done && s.projects.find(p => p.id === move.id).x === move.x;
-      if (step % 400 === 399 || step === move?.done + 1) saves.push(save(s));
+      // The room in the stores only shows in a save once they are full, so it is compared too.
+      if (step % 400 === 399 || step === move?.done + 1) saves.push(save(s) + storageCapacity(s));
       if (moved) move.done = step;
     }
     return {s, saves, did};
