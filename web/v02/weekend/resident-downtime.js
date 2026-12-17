@@ -1,4 +1,5 @@
 import {socialChoices,socialTarget,neighbourhoodStep,circleEnded} from './neighbourhood.js';
+import {HOUR} from './weather.js';
 import {thermosBreak,shareThermos} from './everyday-life.js';
 import {routine,routineBonus} from './resident-decisions.js';
 import {COMMUNITY} from '../library/community-defs.js';
@@ -92,8 +93,8 @@ export function idleActivity(s,r,i,dt,api) {
   const hour=(9+s.time*.45/60)%24;
   const penalty=key=>{const index=(r.leisureRecent||[]).indexOf(key);return index<0?0:10-index*3;};
   const candidates=socialChoices(s,r,i,api,cycle,penalty).map(c=>({...c,local:true}));
-  const drink=thermosBreak(s,r,i);
-  const breakPartner=drink && s.people.find(a=>a!==r && a.downtime?.kind==='thermos' && !a.downtime.companion);
+  const drink=thermosBreak(s,r);
+  const breakPartner=drink && s.people.find(a=>a!==r && a.downtime?.kind==='thermos' && !a.downtime.companion && Math.hypot(a.x-r.x,a.z-r.z)<4);
   if(drink && !s.rain)candidates.push({...drink,key:'thermos',score:5+(breakPartner?2:0)});
   for(const site of api.sites||s.projects) {
     const def=api.catalog[site.key],kind=def.kind,venue=COMMUNITY[kind]?.leisure;
@@ -115,8 +116,9 @@ export function idleActivity(s,r,i,dt,api) {
   if(r.energy<50 && !s.rain)candidates.push({kind:'breather',animation:'breathe',label:'Taking a breather',duration:12,key:'breather',score:7-penalty('breather')});
   if(!s.rain){
     // Leave space for footwork. No ball practice during rain, heat or fatigue.
-    if(hour>=7 && hour<18 && r.energy>=60 && !(s.weather?.temperatureC>=32) && (cycle+i)%3===1){
-      const football=(Math.floor((cycle+i)/3)+i)%2===0;
+    if(!(r.practiceAfter>s.time) && (profile.favorites.includes('exercise-garden') || profile.favorites.includes('volleyball-court')) &&
+       hour>=7 && hour<18 && r.energy>=60 && !(s.weather?.temperatureC>=32) && (cycle+i)%3===1){
+      const football=!profile.favorites.includes('exercise-garden') || (Math.floor((cycle+i)/3)+i)%2===0;
       const animation=football?'embaixadinhas':'ginga';
       candidates.push({kind:'footwork',animation,key:animation,duration:24,
         label:football?'Doing embaixadinhas':'Practising capoeira ginga',
@@ -150,10 +152,13 @@ export function idleActivity(s,r,i,dt,api) {
     }
     if(candidate.kind==='footwork' && s.people.some(p=>p!==r && Math.hypot(p.x-target.x,p.z-target.z)<1))continue;
     const facing=candidate.building && (candidate.local || ['fire','table'].includes(candidate.kind))?api.center(candidate.building):null;
+    if(candidate.kind==='footwork')r.practiceAfter=s.time+2*HOUR;
     if(candidate.circle && !candidate.place)candidate.anchor??=candidate.building?api.center(candidate.building):target;
     const {building,score,...chosen}=candidate;
     const site=building || (candidate.site!=null && api.sites.find(p=>p.id===candidate.site));
     if(candidate.site!=null && !site)continue;
+    if(candidate.kind==='footwork')r.practiceAfter=s.time+2*HOUR;
+    if(candidate.circle && !candidate.place)r.inviteAfter=s.time+60;
     r.downtime={...chosen,target,next,facing,sitePosition:site?sitePosition(site):null,...visit,created:s.time,elapsed:0,arrived:false};
     r.leisureRecent=[candidate.key,...(r.leisureRecent||[]).filter(key=>key!==candidate.key)].slice(0,3);
     r.idleGoal=target;r.action='relax';r.target=null;r.leisureKind=building?api.catalog[building.key].kind:null;

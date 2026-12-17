@@ -26,7 +26,7 @@ export function speech(s,r,fast=false){
     return;
   }
   if(fast)return;
-  if(r.coffeeUntil>s.time && !r.walk.length && ['build','produce','install'].includes(r.action))return 'Ah, café! Just what I needed.';
+  if(r.coffeeUntil>s.time && !r.walk.length && ['build','produce','install'].includes(r.action))return 'Aceito, sim.';
   if(r.downtime?.local)return neighbourhoodSpeech(r);
   if(task?.kind==='gather' && task.elapsed>0){
     const event=s.community?.events.find(e=>e.id===task.gathering && e.phase==='running');
@@ -40,10 +40,7 @@ export function speech(s,r,fast=false){
 }
 
 export function thought(s,r,catalog,cycle){
-  if(r.downtime?.arrived){
-    if(r.downtime.animation==='embaixadinhas')return 'Left, right… can I get to twenty?';
-    if(r.downtime.animation==='ginga')return 'Soft knees. Keep the rhythm.';
-  }
+  if(r.downtime?.arrived && (r.downtime.circle || r.downtime.kind==='footwork'))return;
   const need=needVoice(r);
   if(need)return voice(r,need);
   if(r.cargo)return voice(r,'carry');

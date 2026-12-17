@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {village} from './fixtures.mjs';
+import {DAY,HOUR,village} from './fixtures.mjs';
 import {PROJECTS,save,restoreWithReason,tick,nearestRiverAccess,createWeekend,chooseCamp,enableFastNavigation} from '../web/v02/weekend/simulation.js';
 import {CAST} from '../web/v02/residents/roster.js';
 import {neighbourhoodSpeech,neighbourhoodStep,socialChoices,circleEnded,footballBeat} from '../web/v02/weekend/neighbourhood.js';
@@ -40,6 +40,8 @@ function watch(s,seconds){
 for(const [time,keys,duration] of [[400,[],180],[740,[],400],[740,['hammock','wash-station','clothesline'],320],[1280,['fire-circle'],60],[16400,['fire-circle'],400]]){
   const {s,sites,sys}=village({time,buildings:keys.map((key,i)=>({key,x:34+i*4,z:25}))});
   stock(s);
+  // Keep the last founder off the fire itself.
+  if(keys.includes('fire-circle'))for(const r of s.people)r.z=27;
   if(keys.includes('wash-station'))sys.nodes[sites[1].id].water[0]=8;
   watch(s,duration);
   if(keys.includes('clothesline')){
@@ -48,7 +50,7 @@ for(const [time,keys,duration] of [[400,[],180],[740,[],400],[740,['hammock','wa
     assert(observed.has('washWater'));
   }
 }
-for(const key of ['chairs','football','capoeira','truco','samba','rede','laundry','hang','collectWash','grill','fireSong'])
+for(const key of ['truco','rede','laundry','hang','collectWash','grill','fireSong'])
   assert(observed.has(key),'missing activity '+key);
 {
   const {s}=village({time:420});
@@ -59,6 +61,10 @@ for(const key of ['chairs','football','capoeira','truco','samba','rede','laundry
   const api={sites:[],catalog:PROJECTS,river:a=>nearestRiverAccess(s,a)};
   s.weather={temperatureC:31};s.rain=false;
   const select=()=>socialChoices(s,r,0,api,0,()=>0);
+  for(const p of s.people.slice(1))p.sleepUntil=s.time+100;
+  assert(!select().some(c=>c.circle));
+  delete peer.sleepUntil;
+  Object.assign(peer,{x:r.x+1,z:r.z});
   const host=select().find(a=>a.kind==='banho');
   assert(host);
   r.downtime={...host,target:bank,anchor:bank,arrived:true,elapsed:11};
@@ -78,27 +84,53 @@ for(const key of ['chairs','football','capoeira','truco','samba','rede','laundry
   chooseCamp(s,'entrance');enableFastNavigation(s);s.time=740;stock(s);
   watch(s,55);
 }
-// Start each resident at the corresponding point in their leisure rotation.
-// Invitations, navigation and partner choices still run through the scheduler.
-for(const [cycle,kind] of [[17,'peteca'],[20,'frevo'],[23,'repente'],[26,'peDeSerra']]){
-  const {s}=village({time:740});
+// Stock the same group for different free periods. Nobody is assigned a pastime.
+for(const [day,hour,kind,z=25] of [
+  [0,16,'chairs'],[13,10,'football',30],[12,9,'peteca',31],[12,10,'capoeira',31],[68,9,'frevo'],
+  [12,14,'repente'],[5,14,'samba'],[5,18,'peDeSerra']
+]){
+  const {s}=village({time:day*DAY+(hour-9)*HOUR+5});
   stock(s);
-  for(const [i,r] of s.people.entries()){
-    r.idleCycle=cycle-i;
-    r.thermosRound=1;
+  for(const r of s.people){
+    r.z=z;
+    r.idleCycle=r.id==='caua'?2:0;
+    r.thermosRound=2*day+Number(hour>=10);
   }
-  const singers=new Set();
-  for(let frame=0;frame<340;frame++){
+  const singers=new Set(),lines=new Set();
+  let attended=false;
+  for(let frame=0;frame<480;frame++){
     tick(s,.1);
     for(const r of s.people){
       const a=r.downtime;
       if(a?.kind!==kind || !(a.sharedTime>3))continue;
-      observed.add(kind);
-      if(kind==='repente' && neighbourhoodSpeech(r))singers.add(r.id);
+      attended=true;
+      if(kind==='repente' && a.sharedTime>=6 && neighbourhoodSpeech(r))singers.add(r.id);
+      if(kind==='chairs' && neighbourhoodSpeech(r))lines.add(neighbourhoodSpeech(r));
+      assert(r.inviteAfter>s.time);
     }
   }
-  assert(observed.has(kind),kind);
+  assert(attended,kind);
   if(kind==='repente')assert.equal(singers.size,2);
+  if(kind==='chairs')assert(lines.size<=3);
+}
+{
+  const {s}=village({time:740});
+  stock(s);
+  s.rain=false;s.weather={temperatureC:24};
+  const choices=(i,cycle)=>socialChoices(s,s.people[i],i,{sites:[],catalog:PROJECTS},cycle,()=>0);
+  const stage=new Set(['frevo','peDeSerra','repente','samba','capoeira']);
+  for(let i=0;i<s.people.length;i++)for(let cycle=0;cycle<30;cycle++)
+    assert(!choices(i,cycle).some(c=>stage.has(c.kind)));
+  s.time=68*DAY+5;
+  assert(choices(2,0).some(c=>c.kind==='frevo'));
+  s.weather.temperatureC=35;
+  assert(!choices(2,0).some(c=>c.kind==='frevo'));
+  s.weather.temperatureC=24;
+  s.people[0].musicBreakUntil=s.time+100;
+  assert(!choices(2,0).some(c=>stage.has(c.kind)));
+  delete s.people[0].musicBreakUntil;
+  s.community={events:[{phase:'running',kind:'course'}]};
+  assert(!choices(2,0).some(c=>c.circle));
 }
 for(const id of CAST){
   const {rig}=createResident(id);

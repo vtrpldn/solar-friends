@@ -6,6 +6,8 @@ import {createResident,poseResident,RESIDENT_IDS} from '../web/v02/residents/rig
 
 const hot={time:5*HOUR,weather:{temperatureC:32}};
 assert.equal(thermosBreak(hot,{id:'iara'},0).animation,'terere');
+assert.equal(thermosBreak(hot,{id:'bento'}).animation,'cafe');
+assert.equal(thermosBreak(hot,{id:'mateus'}).animation,'terere');
 assert.equal(thermosBreak({...hot,time:11*HOUR},{id:'iara'},0),undefined);
 assert.equal(thermosBreak({...hot,time:0,weather:{temperatureC:17}},{id:'pedro'},0).animation,'chimarrao');
 
