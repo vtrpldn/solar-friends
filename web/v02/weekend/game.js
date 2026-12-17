@@ -61,7 +61,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import {renderCommunity,suggestBed} from './community-overview.js';
-import { availableHomes, homeResidents, assignHome } from './simulation.js';
+import { homeReachable, availableHomes, homeResidents, assignHome } from './simulation.js';
 import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
@@ -3117,7 +3117,9 @@ function renderResidents() {
         for(const home of availableHomes(s)) {
           const option=document.createElement('option'), occupants=homeResidents(s,home.id), beds=PROJECTS[home.key].beds||2;
           option.value=String(home.id);option.textContent=`${PROJECTS[home.key].name} · (${home.x}, ${home.z}) · ${occupants.length}/${beds} beds`;
-          option.disabled=home.id!==r.home && (occupants.length>=beds || s.infrastructure.nodes[home.id]?.enabled===false);
+          const accessible=homeReachable(s,home,r);
+          if(!accessible)option.textContent+=' · No walking route';
+          option.disabled=home.id!==r.home && (occupants.length>=beds || !accessible);
           homePicker.append(option);
         }
         homePicker.value=r.home==null?'':String(r.home);homePicker.disabled=s.stage!=='playing';
@@ -3334,7 +3336,7 @@ function renderSelection() {
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("move").hidden=!!PROJECTS[p.key].natural||!!PROJECTS[p.key].fixedSite;
     $("remove-building").hidden = !!PROJECTS[p.key].natural || !!p.removal || p.work===0;
-    $("undo-removal").hidden = !p.removal || p.removal.mode==="move" || p.removal.work>0;
+    $("undo-removal").hidden = !p.removal || p.removal.mode==="move" || (p.removal.work>0&&!p.removal.blocked);
     $("move").disabled=!!p.removal;
     $("copy-building").hidden = PROJECTS[p.key].natural || PROJECTS[p.key].fixedSite ||
       s.mode !== "sandbox" && !PROJECTS[p.key].repeatable;

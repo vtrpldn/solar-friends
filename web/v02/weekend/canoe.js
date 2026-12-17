@@ -85,6 +85,12 @@ export function canoePose(c,time) {
     fishing,cast,net:c.net,bite:tug*cast,range:c.castRange,caught:!!c.caught,stage,u};
 }
 
+export function netTripPossible(s,p){
+  const lane=fishingLane(s,p);
+  if(!lane)return false;
+  const travel=['board','out','cast'].reduce((t,stage)=>t+duration({...lane,stage}),0);
+  return netOpen(s.time)&&netOpen(s.time+travel+1);
+}
 export function launchCanoe(s,r,p,op){
   const lane=fishingLane(s,p);
   if(!lane)return false;

@@ -164,7 +164,7 @@ export function cultivationStep(s,dt,useWater,defs){
     if(!growing)continue;
     const before=b.growth;
     b.growth=Math.min(1,b.growth+days/crop.days*condition*bedSeason(p,crop,season));
-    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*(s.nature?.pollen||0):0;
+    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*Math.min(1,(s.nature?.pollen||0)+.25*(p.hiveSupport||0)):0;
     if(extra)b.pollination=Math.min(.12,(b.pollination||0)+extra);
     const biomass=(b.growth-before)*potentialBiomass(b)+extra*(potentialBiomass(b)-area*crop.residue);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
     if(b.growth>=1){b.stage='harvestable';b.ripeAt=s.time;}

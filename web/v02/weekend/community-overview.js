@@ -1,4 +1,4 @@
-import {applicants,availableHomes,homeResidents,welcomeHomes,PROJECTS} from './simulation.js';
+import {applicants,welcomeHomes} from './simulation.js';
 import {needMeters} from './resident-needs.js';
 import {profileFor} from './resident-personality.js';
 import {clock} from './village-life.js';

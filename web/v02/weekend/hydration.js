@@ -5,7 +5,7 @@ export function hydrationDemand(s,r){
  return 2.5*Math.min(2,1+(working?.5:0)+heat);
 }
 export function drinkWater(s,nodeId,liters){
- const node=s.infrastructure?.nodes[nodeId];if(!node?.enabled||node.water[0]+1e-8<liters)return false;
+ const node=s.infrastructure?.nodes[nodeId];if(!node?.enabled||node.kind==="wetland"||node.water[0]+1e-8<liters)return false;
  node.water[0]=Math.max(0,node.water[0]-liters);s.infrastructure.account.waterUsed+=liters;return true;
 }
 export function hydrationStep(s,r,dt){

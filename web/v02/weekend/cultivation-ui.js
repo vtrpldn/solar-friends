@@ -4,7 +4,7 @@ import {renderCultivationOverview,autoBuyToggle,cropPlanControl,stages,bedStage}
 import {fieldPlanner} from './field-planner.js';
 import {harvestExpired,harvestYield,daysToHarvest,CROPS,ensureCultivation,farmAutoBuy,farmJobError,farmJobSpec} from './cultivation.js';
 import {cropLabel,cropFacts} from './crops.js';
-import {queueBedJob,configureBed,resizeField,plantingPurchase,PROJECTS} from './simulation.js';
+import {pausePlanting,queueBedJob,configureBed,resizeField,plantingPurchase,PROJECTS} from './simulation.js';
 function harvestTime(s,p,b){
  const days=daysToHarvest(s,p,b);
  if(!Number.isFinite(days))return 'Growth paused until the soil gets water.';
@@ -98,6 +98,12 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   content.querySelector('#farm-whole-site').onclick=()=>{wholeSite=true;lastRender=null;refresh();content.scrollTop=0;};
   content.querySelector('#farm-bed').onchange=e=>{bedId=Number(e.target.value);e.target.blur();refresh();};
   for(const [id,key]of [['farm-crop','crop'],['farm-density','density'],['farm-irrigation','irrigation'],['farm-residues','residues']])content.querySelector('#'+id).onchange=e=>{const value=key==='irrigation'?e.target.checked:key==='density'?Number(e.target.value):e.target.value;message(configureBed(s,p.id,bedId,{[key]:value})||'Bed settings updated.');e.target.blur();changed();};
+  if((job?.waitingSeeds&&job.farm.action==='plant')||b.plantingPaused){
+   const toggle=document.createElement('button');
+   toggle.textContent=b.plantingPaused?'Resume automatic planting':'Cancel seed wait and pause planting';
+   toggle.onclick=()=>{pausePlanting(s,p,b);lastRender=null;changed();refresh();};
+   content.querySelector('.farm-settings').append(toggle);
+  }
   const actions=[...(primary?[primary]:[]),['amend','Apply compost'],['collect','Collect residues'],...(['growing','harvestable'].includes(b.stage)&&primary?.[0]!=='clear'?[['clear','Clear crop']]:[])];
   for(const [action,label]of actions){
    const button=document.createElement('button');button.textContent=label;button.dataset.farmAction=action;

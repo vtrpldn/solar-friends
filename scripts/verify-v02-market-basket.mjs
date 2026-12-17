@@ -38,7 +38,7 @@ for(const bicycle of [0,1]) {
   reject(s,x=>work(x).tradeSettled=true);
   reject(s,x=>work(x).exports.push(id));
   reject(s,x=>delete x.trade);
-  reject(s,x=>x.trade.orders[0].manualDispatch=true);
+  assert(restore(save({...s,trade:{...s.trade,orders:s.trade.orders.map(o=>({...o,manualDispatch:true}))}})),'Shared-trip preference survives reload');
   reject(s,x=>x.trade.orders[0].surplus='yes');
   reject(s,x=>x.trade.orders[0].holdForPickup=1);
   reject(s,x=>x.trade.orders[0].cancelledDay=0);
@@ -78,6 +78,7 @@ function reserve(s,id) {
     orders[id]=reserve(s,id);
   }
   orders.beans.manualDispatch=true;
+  orders.beans.holdForPickup=false;
   depart(s);
   // Four kg of greens need 16 L. Corn and pumpkin reach 5 kg together.
   assert.deepEqual(work(s).exports,[orders.corn.id,orders.pumpkin.id]);

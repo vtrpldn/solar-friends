@@ -33,7 +33,7 @@ function mealRecipes(recipes,kind){
   groups=new Map();
   for(const entry of Object.entries(recipes)){
    const recipe=entry[1];
-   if(recipe.requested||!KITCHEN_KINDS.includes(recipe.kind)||!recipe.output.meals)continue;
+   if(!KITCHEN_KINDS.includes(recipe.kind)||!recipe.output.meals)continue;
    if(!groups.has(recipe.kind))groups.set(recipe.kind,{fresh:[],preserved:[]});
    groups.get(recipe.kind)[recipe.preservedDays?.meals?'preserved':'fresh'].push(entry);
   }
@@ -62,7 +62,7 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
   const expiry=r=>Math.min(...Object.keys(r.input).map(id=>storage.lots[id]?.[0]?.expires??Infinity));
   // Keep greens for the more efficient fresh recipe while other provisions
   // are available. Dry only a surplus, after checking fresh meals first.
-  const candidates=group.slice().sort((a,b)=>Number(a[0]==='preserve_greens')-Number(b[0]==='preserve_greens')||
+  const candidates=group.slice().sort((a,b)=>Number(!!a[1].requested)-Number(!!b[1].requested)||Number(a[0]==='preserve_greens')-Number(b[0]==='preserve_greens')||
     expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
   for(const [id,r]of candidates){
    if(stocked+r.output.meals>target){reason='Waiting for room within the meal target for a whole batch.';continue;}

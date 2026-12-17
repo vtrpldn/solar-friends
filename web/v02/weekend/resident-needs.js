@@ -138,7 +138,7 @@ export function chooseNeed(s,r,i,api) {
  };
  for(const kind of pending) {
   if(kind==='hydration'){
-   const facility=choose(node=>node.water[0]>=.5&&!['coop','goat_pasture'].includes(node.kind));
+   const facility=choose(node=>node.water[0]>=.5&&!['coop','goat_pasture','wetland'].includes(node.kind));
    if(facility){assign(s,r,kind,facility.spot,{site:facility.node.id,label:'Drinking water',animation:'eat'});return;}
    continue;
   }

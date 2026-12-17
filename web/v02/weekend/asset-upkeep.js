@@ -114,7 +114,7 @@ export function serviceParts(job){
  if(job.care)return {fodder:ANIMAL_CARE[job.care].fodder-(job.graze?1:0)};
  return job.replacementParts||(job.soil?{compost:job.compost}:job.battery?{batteries:1,electrical:1}:{tools:1,hardware:1});
 }
-const serviceCost=(parts,materials)=>Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
+export const serviceCost=(parts,materials)=>Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
 export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWater,workSpot,careOnly=false,serviceShelf){
  const u=upkeep(s);if(r.cargo||r.removalJob||r.outsideWork||(r.operation&&r.action!=='service'))return false;
  const job=u.jobs.find(j=>{
@@ -127,6 +127,9 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
   if(j.done||!(u.automatic||j.requested||j.care||j.soil)||(j.person&&j.person!==r.id&&s.people.some(p=>p.id===j.person&&(p.action==='service'||(p.action==='collect'&&!p.operation&&!p.job&&!p.stockRun))))||(j.vehicle!==undefined&&activeTrips(s).some(t=>t.vehicle===j.vehicle)))return false;
   if(j.partsPaid)return true;
   const care=ANIMAL_CARE[j.care],parts=serviceParts(j);
+  if(!care&&!j.soil&&serviceCost(parts,materials)>u.dailyBudget){
+   j.status='Needs a daily materials allowance of '+brl(serviceCost(parts,materials));return false;
+  }
   const unavailable=Object.entries(parts).some(([id,n])=>(id==='wood'?s.wood:(s.materials[id]||0))<n);
   if(unavailable||(!care&&!j.soil&&u.used+serviceCost(parts,materials)>u.dailyBudget)){
    j.status=care?'Needs animal fodder':j.soil?'Needs mature compost for soil care':j.replacementParts?'Needs replacement equipment or roof materials, or a higher service budget':j.battery?'Needs a replacement battery, electrical supplies or a higher service budget':'Needs tools, fasteners or a higher daily service budget';

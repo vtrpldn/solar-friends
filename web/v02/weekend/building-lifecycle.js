@@ -1,3 +1,4 @@
+import {shelterGoats} from './animal-care.js';
 import {recoveryRate} from '../library/physical-calibration.js';
 import {eventSiteError} from './village-life.js';
 import {installedProjectMaterials} from './project-materials.js';
@@ -85,6 +86,7 @@ export function removalStep(s,r,dt,api){
  const {recovered,lost}=removalYield(p,api.defs,api.recipes,job.mode);
  const remaining={...s,projects:s.projects.filter(a=>a.id!==p.id)};
  if(api.stored(s)+Object.values(recovered).reduce((a,b)=>a+b,0)>api.capacity(remaining)){job.blocked=true;job.status='Make storage space for recovered materials before removal';return true;}
+ if(recovered.goats>=2&&s.mode!=="sandbox")shelterGoats(s,p);
  for(const [id,n]of Object.entries(recovered))if(n)api.change(s,id,n);
  const sys=s.infrastructure,node=sys?.nodes[p.id];
  if(node){sys.account.waterLost+=node.water.reduce((a,b)=>a+b,0);sys.account.curtailed+=node.charge;delete sys.nodes[p.id];sys.links=sys.links.filter(l=>l.from!==p.id&&l.to!==p.id);}

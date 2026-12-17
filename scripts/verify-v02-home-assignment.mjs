@@ -36,5 +36,5 @@ visitor.needs={hunger:100,bladder:100,bowels:100,hygiene:100,social:100,fun:100}
 advance(reserved,{seconds:.5,until:()=>visitor.restSite});
 assert.notEqual(visitor.restSite,cottage.id,'An absent owner reserves their bed');
 reserved.infrastructure.nodes[cottage.id].enabled=false;
-assert.match(assignHome(reserved,reserved.people[2].id,cottage.id),/Reopen/);
+assert.match(assignHome(reserved,reserved.people[2].id,cottage.id),/no free beds/);
 console.log('PASS: home capacity, reassignment, invalid targets, legacy saves, corrupt assignments and actual rest routing.');
