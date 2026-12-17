@@ -83,7 +83,8 @@ import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_R
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
 import {profileFor,friendshipLabel} from './resident-personality.js';
-import {conversationMotion} from './resident-motion.js';
+import {residentAction,gestureTime,turnResident} from './resident-motion.js';
+import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
@@ -711,9 +712,11 @@ scene.add(border);
 const diagnostics=createDiagnostics();
 addEventListener('error',event=>diagnostics.error('error',event.error??event.message));
 addEventListener('unhandledrejection',event=>diagnostics.error('unhandledrejection',event.reason));
-const actors = s.people.map((r) => {
+const actors = s.people.map((r,index) => {
   const root = createResident(r.id);
   root.userData.residentId = r.id;
+  // Offset the leading foot without changing the distance travelled per step.
+  root.rig.stride=(.23+index*.43)%1;
   scene.add(root);
   return root;
 });
@@ -3323,7 +3326,7 @@ function frame(now) {
   capybaras.update(!paused && !document.hidden ? dt : 0);
   const visual = interpolateMotion(previousMotion, s, previewCycle ? 1 : accumulator / 0.1);
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
-  const arrivalTime=Math.max(0,s.arrivalElapsed-(paused?0:0.1)+accumulator);
+  const arrivalTime=visual.arrivalElapsed;
   drawCamp();
   // Most frames interpolate between two simulation ticks. Pointer and
   // keyboard edits also request a sync, including when the game is paused.
@@ -3336,8 +3339,10 @@ function frame(now) {
   if (selectionOutline.visible) { selectedModel.updateWorldMatrix(true, true); selectionOutline.setFromObject(buildings.get(selected).deck||selectedModel); }
   animateBuildings(dt,visual);
   placeVehicles(dt, visual, arrivalTime);
-  animateResidents(dt, visual, arrivalTime);
-  visitors.update(s, visual.time, paused ? 0 : dt * speed);
+  const residentSeconds=paused || document.hidden ? 0
+    : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
+  animateResidents(residentSeconds, visual, arrivalTime);
+  visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
   foliageWind.update(ambientMotion ? dt : 0);
   riverTime += ambientMotion ? dt : 0;
@@ -3401,59 +3406,59 @@ function placeVehicles(dt, visual, arrivalTime) {
   updateTruck(s.time - visual.time, dt);
 }
 
+// Use the displayed path length in metres, after positioning at the door,
+// bridge or work surface. The actor may have just reappeared from town.
+function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
+  const look=turnResident(g,yaw,seconds,initial);
+  if(action==='walk'||action==='carry-walk'||action==='duck-walk') {
+    const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ);
+    time=strideTime(g.rig,action,initial || distance>Math.max(.6,seconds*4) ? 0 : distance);
+  }
+  animateResident(g.rig,action,time,initial ? 1 : seconds,look,clock);
+}
+
 // Residents: position, pose, carried items and labels, from the interpolated state.
-function animateResidents(dt, visual, arrivalTime) {
+function animateResidents(seconds, visual, arrivalTime) {
+  const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
-    const g = actors[i];
-    if(s.arrivalAnimating){
+    const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
+    const initial=!g.rig.motion || !g.visible;
+    const clock=visual.time+i*.7;
+    if(s.arrivalAnimating) {
       const pose=arrivalPose(arrivalTime,i);
-      g.visible=pose.visible;g.position.set(pose.x,pose.y+elevationAt(pose.x,pose.z,s.elevationSeed,s.terrainPads),pose.z);g.rotation.y=pose.yaw;
-      animateResident(g.rig,pose.walking?'walk':'idle',arrivalTime+i*.7,paused?0:dt*speed);
+      g.visible=pose.visible;
+      if(!g.visible)continue;
+      g.position.set(pose.x,pose.y+elevationAt(pose.x,pose.z,s.elevationSeed,s.terrainPads),pose.z);
+      moveResident(g,pose.walking?'walk':'idle',pose.yaw,seconds,arrivalTime+i*.7,arrivalTime+i*.7,fromX,fromZ,initial);
       continue;
     }
+    const visit=r.needTask;
+    const visitTime=Math.max(0,(visit?.elapsed||0)-lag);
     g.visible = r.outsideWork?.phase!=='away' &&
       (r.action !== "town" ||
         ["boarding", "unloading"].includes(activeTrips(s).find(t=>t.person===r.id)?.phase)) &&
       r.tentPhase !== "inside" &&
-      !(r.needTask?.private && r.needTask.elapsed > 1 && r.needTask.elapsed < r.needTask.duration-1);
+      !(visit?.private && visitTime>1 && visitTime<visit.duration-1);
+    if(!g.visible)continue;
     if (r.tentPhase) {
-      const door = restingDoor(s, i),
-        t = Math.max(0, Math.min(1, (visual.time - r.tentAt) / 1.5));
-      const inward =
-        r.tentPhase === "exit" ? 1 - t : r.tentPhase === "inside" ? 1 : t;
-      const restingBuilding = s.projects.find((p) => p.id === r.restSite);
-      const isHome =
-        restingBuilding && PROJECTS[restingBuilding.key].kind === "home";
-      const recessed = isHome && /veranda|courtyard/.test(restingBuilding.key);
-      const travel = isHome ? (recessed ? 1.15 : 0.75) : 1.35;
-      // Enter at the authored door, including recessed house verandas.
-      g.visible = inward < (isHome ? 0.82 : 0.64);
-      const facing = restingBuilding ? ((restingBuilding.rotation || 0) * Math.PI) / 2 : campFacing(campLocation(s));
-      g.position.copy(
-        world(
-          door.x - Math.sin(facing) * inward * travel,
-          door.z - Math.cos(facing) * inward * travel,
-        ),
-      );
-      // Duck beneath the ridge while passing through the open tent door.
-      // Keep the entrance animation on the actual foundation elevation.
-      g.rotation.y = facing + (r.tentPhase === "exit" ? 0 : Math.PI);
-      animateResident(
-        g.rig,
-        r.restSite &&
-          PROJECTS[s.projects.find((p) => p.id === r.restSite)?.key]?.kind ===
-            "home"
-          ? "walk"
-          : "duck-walk",
-        visual.time + i * 0.7,
-        paused ? 0 : dt * speed,
-      );
+      const door=restingDoor(s,i);
+      const t=THREE.MathUtils.smoothstep(visual.time-r.tentAt,0,1.5);
+      const inward=r.tentPhase==='exit' ? 1-t : t;
+      const home=s.projects.find(p=>p.id===r.restSite);
+      const isHome=home && PROJECTS[home.key].kind==='home';
+      const travel=isHome ? (/veranda|courtyard/.test(home.key)?1.15:.75) : 1.35;
+      g.visible=inward<(isHome ? .82 : .64);
+      if(!g.visible)continue;
+      const facing=home ? (home.rotation||0)*Math.PI/2 : campFacing(campLocation(s));
+      g.position.copy(world(door.x-Math.sin(facing)*inward*travel,door.z-Math.cos(facing)*inward*travel));
+      const heading=facing+(r.tentPhase==='exit'?0:Math.PI);
+      moveResident(g,isHome?'walk':'duck-walk',heading,seconds,clock,clock,fromX,fromZ,initial);
       continue;
     }
-    if(r.canoe){
+    if(r.canoe) {
       const attach=buildings.get(r.canoe.site)?.marine?.seatResident;
       if(attach){
-        animateResident(g.rig,'idle',visual.time,paused?0:dt*speed);
+        animateResident(g.rig,'idle',clock,initial ? 1 : seconds);
         attach(g);
         continue;
       }
@@ -3474,55 +3479,54 @@ function animateResidents(dt, visual, arrivalTime) {
           crossing.z + (footprint(crossing)[1] - 1) / 2,
         ).y +
         bridgeDeckHeight(crossing, visual.people[i].x, visual.people[i].z);
-    if (r.walk.length && Math.hypot(dx, dz) < 1)
-      g.userData.walkTime =
-        (g.userData.walkTime || 0) + Math.hypot(dx, dz) / 1.9;
-    let desiredYaw = g.rotation.y;
-    if (Math.hypot(dx, dz) > 0.001) desiredYaw = Math.atan2(dx, dz);
-    else if (r.lookAt) {
-      const friend = s.people.find((p) => p.id === r.lookAt);
-      if (friend) desiredYaw = Math.atan2(friend.x - r.x, friend.z - r.z);
+    let desiredYaw=g.rotation.y;
+    if(r.walk.length) {
+      // Look into the next segment as the current waypoint approaches.
+      const here=visual.people[i], next=r.walk[0], after=r.walk[1];
+      let aheadX=next.x-here.x,aheadZ=next.z-here.z;
+      if(after) {
+        const lead=.28*(1-THREE.MathUtils.smoothstep(Math.hypot(aheadX,aheadZ),0,.4));
+        const x=after.x-next.x,z=after.z-next.z;
+        const weight=lead/Math.max(.001,Math.hypot(x,z));
+        aheadX+=x*weight;
+        aheadZ+=z*weight;
+      }
+      if(Math.hypot(aheadX,aheadZ)>.001)desiredYaw=Math.atan2(aheadX,aheadZ);
+      else if(Math.hypot(dx,dz)>.001)desiredYaw=Math.atan2(dx,dz);
+    } else if (r.lookAt) {
+      const friend=s.people.find(p=>p.id===r.lookAt);
+      if(friend)desiredYaw=Math.atan2(friend.x-r.x,friend.z-r.z);
     }
-    const leisureFacing=downtimeMotion(r)?r.downtime.facing:r.needTask?.elapsed>0&&!r.walk.length?r.needTask.facing:null;
-    if(leisureFacing)desiredYaw=Math.atan2(leisureFacing.x-r.x,leisureFacing.z-r.z);
-    const initialVisit=paused && !g.rig.motion && leisureFacing;
-    if(initialVisit)g.rotation.y=desiredYaw;
-    const facing=r.handling?.facing;
+    const downtime=downtimeMotion(r);
+    const facing=r.handling?.facing || (downtime ? r.downtime.facing : visitTime>0 && !r.walk.length ? visit?.facing : null);
     if(facing)desiredYaw=Math.atan2(facing.x-r.x,facing.z-r.z);
-    const turn = Math.atan2(
-      Math.sin(desiredYaw - g.rotation.y),
-      Math.cos(desiredYaw - g.rotation.y),
-    );
-    g.rotation.y += turn * (1 - Math.exp(-dt * 9));
-    const gathering = r.action==="meal" && firstMealTable();
-    let seated = false;
-    if (r.action === "meal" && !r.walk.length && gathering) {
-      const table = buildings.get(gathering.id).root;
-      const seat = table.localToWorld(new THREE.Vector3(((i % 3) - 1) * .65, 0, i < 3 ? .85 : -.85));
-      g.position.lerp(seat, 1 - Math.exp(-dt * 3));
-      seated = g.position.distanceTo(seat) < 0.15;
-      g.rotation.y = table.rotation.y + (i < 3 ? Math.PI : 0);
-    } else g.position.copy(target);
-    const care=r.action==='service' && residentCareJob(s,r);
+    const gathering=r.action==='meal' && !r.walk.length && firstMealTable();
+    const offset=new THREE.Vector3();
+    if(gathering) {
+      const table=buildings.get(gathering.id).root;
+      offset.set(((i%3)-1)*.65,0,i<3 ? .85 : -.85);
+      table.localToWorld(offset).sub(target);
+      desiredYaw=table.rotation.y+(i<3 ? Math.PI : 0);
+    }
+    const upkeep=r.action==='service' && s.upkeep?.jobs.find(j=>!j.done && j.person===r.id);
     const batch=r.action==='produce' && s.operations.find(o=>o.id===r.operation);
-    if ((care || ["build", "produce", "install", "wash"].includes(r.action)) && !r.walk.length) {
+    if ((upkeep || ["build", "produce", "install", "wash"].includes(r.action)) && !r.walk.length) {
       const site =
         r.action === "build"
-          ? r.job
+          ? r.removalJob ?? r.job
           : r.action === "wash"
             ? r.washSite
             : r.action === "install"
               ? s.infrastructure.links.find((l) => l.id === r.linkJob)?.from
-              : care ? care.target : batch?.site;
+              : upkeep ? upkeep.target : batch?.site;
       const p = s.projects.find((p) => p.id === site);
       if (p && !r.handling) {
         // Turn toward the actual row, including on rotated and very long fields.
         const bed=batch?.farm && p.cultivation?.beds[batch.farm.bed];
-        const pen=care || ANIMAL_RATIONS[PROJECTS[p.key].kind];
+        const pen=upkeep || ANIMAL_RATIONS[PROJECTS[p.key].kind];
         const point=bed ? bedWorld(p,bed,footprint(p)) : pen ?
           {x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2} : {x:p.x+.5,z:p.z+.5};
-        const face=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
-        g.rotation.y+=Math.atan2(Math.sin(face-g.rotation.y),Math.cos(face-g.rotation.y))*(1-Math.exp(-dt*10));
+        desiredYaw=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
       }
     }
     const serviceId =
@@ -3537,9 +3541,8 @@ function animateResidents(dt, visual, arrivalTime) {
         kitchen: [-1.55, 1.87],
         "wash-station": [0, 0.52],
       }[PROJECTS[service.key].kind];
-    const offset = new THREE.Vector3();
     if (
-      anchor && !r.handling &&
+      anchor && !r.handling && !gathering &&
       !r.walk.length &&
       Math.hypot(
         r.x - buildingFront(service).x,
@@ -3561,66 +3564,14 @@ function animateResidents(dt, visual, arrivalTime) {
         .sub(target);
     }
     g.userData.serviceOffset ??= new THREE.Vector3();
-    g.userData.serviceOffset.lerp(offset, paused ? 0 : 1 - Math.exp(-dt * 5));
-    if (!seated) g.position.add(g.userData.serviceOffset);
+    g.userData.serviceOffset.lerp(offset,initial ? 1 : 1-Math.exp(-seconds*5));
+    g.position.copy(target).add(g.userData.serviceOffset);
+    const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];
-    const tending = care || batch?.farm ||
-      production && (production.gathering ||
-      [
-        "garden",
-        "greenhouse",
-        "orchard",
-        "quintal",
-        "grove",
-        "coffee",
-        "coop",
-        "goat_pasture",
-        "compost",
-        "apiary",
-      ].includes(production.kind));
-    const visit=r.needTask;
-    if(visit?.private && visit.elapsed>0 && !r.walk.length) {
-      const site=s.projects.find(p=>p.id===visit.site);
-      if(site) {
-        const center=world(site.x+(footprint(site)[0]-1)/2,site.z+(footprint(site)[1]-1)/2);
-        const amount=Math.min(1,visit.elapsed,visit.duration-visit.elapsed);
-        g.position.lerp(center,Math.max(0,amount));
-      }
-    }
-    const handoff=r.handling;
-    const motion = handoff ? (handoff.lifting?'pickup':'put-down') : r.walk.length
-      ? r.cargo || (care?.partsPaid && !care.waterPaid) || r.unpack?.phase === "carry"
-        ? "carry-walk"
-        : "walk"
-      : r.cargo ? "carry" : visit?.animation
-        ? (visit.private ? "duck-walk" : conversationMotion(r) || visit.animation)
-      : downtimeMotion(r)
-        ? downtimeMotion(r)
-      : seated
-        ? "sit"
-        : r.action === "wash"
-          ? "wash"
-          : production?.kind === "wild-tree"
-            ? "chop"
-          : tending
-            ? "tend"
-            : ["build", "produce", "install"].includes(r.action)
-              ? "work"
-              : r.action === "rest"
-                ? "idle"
-                : ["look", "stretch", "chat", "breathe"].includes(r.action)
-                  ? r.action
-                  : "idle";
-    // Partners share the beat. Opposite domino players take turns six
-    // seconds per round, and a second drum answers a fraction later.
-    const slot=visit?.slot??r.downtime?.slot??0;
-    const phase=motion==='dance'?0:motion==='dominoes'?slot*3:motion==='drum'?slot*.15:i*.7;
-    animateResident(
-      g.rig,
-      motion,
-      handoff ? (visual.time-handoff.start)/1.15 : (r.walk.length ? g.userData.walkTime || 0 : visual.time) + phase,
-      initialVisit ? .45 : paused ? 0 : dt * speed,
-    );
+    const motion=residentAction(r,upkeep,batch,production,downtime,seated);
+    const time=motion==='water' && batch ? Math.max(0,batch.work-lag)
+      : gestureTime(r,motion,visual.time,lag,i);
+    moveResident(g,motion,desiredYaw,seconds,clock,time,fromX,fromZ,initial);
   }
 }
 
