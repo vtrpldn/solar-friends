@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
-import {createResident, poseResident, RESIDENT_IDS} from '../web/v02/residents/rig.js';
+import {createResident, poseResident, animateResident, RESIDENT_IDS} from '../web/v02/residents/rig.js';
 
 const point=(node,x,y,z)=>node.localToWorld(new Vector3(x,y,z));
 const hand=(rig,i)=>point(rig.arms[i].elbow,0,-.25,0);
@@ -55,3 +55,43 @@ for(const id of RESIDENT_IDS) {
   assert(!rig.can.visible&&!rig.cargo.visible&&!rig.bowl.visible);
 }
 console.log('PASS planted work poses, crate grips, garden reach, vertical watering, seated reading and food and drink contacts');
+
+{
+  const {rig}=createResident('iara');
+  rig.carryTool='wheelbarrow';
+  rig.rollDistance=.295*.04;
+  let frames=0;
+  for(const rise of [-.34,-.17,0,.17,.34]){
+    rig.axleRise=rise;
+    rig.grade=rise/1.52;
+    for(let i=0;i<48;i++){
+      animateResident(rig,'carry-walk',.84*i/48,frames++ ? 1/60 : 1);
+      assert(rig.barrow.visible && !rig.cargo.visible);
+      assert(Math.abs(rig.barrow.position.y-.295-rise)<1e-6,'tyre at ground level');
+      assert(Math.abs(rig.barrowWheel.rotation.x-(frames*.04)%(2*Math.PI))<1e-6,'wheel tracks distance');
+      for(let j=0;j<2;j++)
+        near(hand(rig,j),point(rig.barrowFrame,j ? .32 : -.32,.35,-1.35),'handle grip');
+    }
+  }
+  assert(rig.barrowCargo.visible);
+  rig.emptyBarrow=true;
+  animateResident(rig,'carry-walk',0,1/60);
+  assert(rig.barrow.visible && !rig.barrowCargo.visible && !rig.cargo.visible,'push an empty barrow back to the car');
+  rig.emptyBarrow=false;
+  rig.rollDistance=0;
+  const angle=rig.barrowWheel.rotation.x;
+  animateResident(rig,'carry',0,1);
+  assert.equal(rig.barrowWheel.rotation.x,angle,'stationary wheel');
+  assert(rig.barrowCargo.visible,'next load is visible');
+  for(const tool of ['watering-can','produce-crates',null]) {
+    rig.carryTool=tool;
+    animateResident(rig,'carry-walk',.21,1);
+    assert(!rig.barrow.visible && rig.cargo.visible);
+    assert(rig.loads[tool||'parcel'].visible);
+    assert.equal(Object.values(rig.loads).filter(item=>item.visible).length,1);
+    rig.carryTool=null;
+    animateResident(rig,'idle',.5,1);
+    assert(!rig.cargo.visible && !rig.barrow.visible && rig.loads.parcel.visible,'reset load for other activities');
+  }
+}
+console.log('PASS wheel rotation, grip on slopes and equipment changes');

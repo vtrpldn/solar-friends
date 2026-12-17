@@ -1,6 +1,7 @@
 // Poses use metres relative to the hips. Time is in seconds except for the
 // normalized shelf handoff. All curves can be sampled at any time, even paused.
 import * as THREE from 'three';
+import {pushBarrow,showLoad} from './haul-motion.js';
 import {plantFeet} from './stride.js';
 
 const {euclideanModulo:cycle, smoothstep:ease} = THREE.MathUtils;
@@ -130,6 +131,8 @@ function carry(rig,action,time,reach) {
     head.rotation.y=.137*Math.sin(time*.93);
     head.rotation.x=.09+.1*pulse(cycle(time,5.7),2.4,3,3.35,4);
   }
+  if(rig.carryTool==='wheelbarrow')return pushBarrow(rig,reach);
+  showLoad(rig,action);
   cargo.position.set(0,.14+.046*bend,.42+.095*bend);
   cargo.quaternion.copy(hips.quaternion).invert();
   for(let i=0;i<2;i++) {

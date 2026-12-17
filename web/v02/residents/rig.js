@@ -3,6 +3,7 @@ import { poseLeisure } from "./leisure-motion.js";
 import { plantFeet, poseStride, soleHeight } from "./stride.js";
 import { poseSocial } from "./social-motion.js";
 import { poseWork } from "./work-motion.js";
+import { showLoad } from "./haul-motion.js";
 import { box, cylinder, ball, beam, mesh } from "../workshop/models.js";
 export const RESIDENT_IDS = [
   "resident",
@@ -389,7 +390,7 @@ function reach(arm, y, z, x = arm.shoulder.position.x) {
       ),
     );
 }
-const propKeys=['cargo','axe','can','book','bowl','drum','palette','brush','domino'];
+const propKeys=['cargo','barrow','axe','can','book','bowl','drum','palette','brush','domino'];
 const onGround = action => action==='ground-read' || action==='ground-relax' || action==='fire-sit';
 const walking = action => action==='walk' || action==='carry-walk' || action==='duck-walk';
 const seated = action => action==='sit' || action==='toilet' || action==='dominoes';
@@ -399,6 +400,7 @@ function samplePose(rig,action,time,propScale,turn) {
   const {hips,legs,cargo,head}=rig;
   hips.position.set(0,.9,0);
   for (const joint of rig.joints) joint.rotation.set(0,0,0);
+  if(rig.barrow)rig.barrow.visible=false;
   cargo.visible=action==='carry' || action==='carry-walk';
   rig.can.visible=action==='water';
   rig.axe.visible=action==='chop';
@@ -523,5 +525,7 @@ export function animateResident(rig,action,time,dt,turn=0,clock=time) {
     rig.hips.position.y+=floor-soleHeight(rig);
     blendProps(rig,motion,t,weight);
   }
+  // Other activities, including landing a canoe, reuse the plain cargo prop.
+  if(!rig.cargo.visible && rig.loads && !rig.carryTool)showLoad(rig,action);
   rig.root.updateMatrixWorld(true);
 }
