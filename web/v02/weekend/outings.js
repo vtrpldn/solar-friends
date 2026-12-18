@@ -41,7 +41,7 @@ export function outingPose(s,r,a,t,index){
       a.animation=t<9?'look':index?'crossSit':'photo';
       a.facing=a.destination;break;
     case 'shore':
-      a.animation=t<7?'pickup':t<15?'look':t<23?'sandDraw':s.weather.temperatureC>=27?'swim':'crossSit';
+      a.animation=t<7?'shell':t<15?'look':t<23?'sandDraw':s.weather.temperatureC>=27?'swim':'crossSit';
       a.facing={x:a.target.x,z:a.target.z+3};
       a.waterZ=32+shoreZ((a.target.x-32)*2,s.landSeed)/2+.9;break;
   }

@@ -1,9 +1,16 @@
 import {poseJoy} from './joy-motion.js';
 import {MathUtils} from 'three';
-import {beam,box,cylinder} from '../workshop/models.js';
+import {beam,box,cylinder,ball} from '../workshop/models.js';
 import {plantFeet} from './stride.js';
 
 export const hobbyProps={
+  bat(g){
+    beam(g,[0,-.05,0],[0,.25,0],.045,'timber');
+    cylinder(g,.158,.158,.033,'timberLight',0,.269,0,10).rotation.x=Math.PI/2;
+    cylinder(g,.126,.126,.037,'teal',0,.269,0,10).rotation.x=Math.PI/2;
+  },
+  reel(g){cylinder(g,.065,.065,.14,'timberLight').rotation.z=1.57;},
+  shell(g){ball(g,.065,'plaster',0,0,0,[1,.55,.89]);},
   notebook(g){
     box(g,.32,.021,.22,'teal');
     box(g,.302,.018,.208,'plaster',0,.019,0);
@@ -28,7 +35,50 @@ export function poseHobby(rig,action,t,reach,show){
   const {hips,head,arms}=rig;
   const phase=t%8;
   const hold=(a,b,c,d)=>MathUtils.smoothstep(phase,a,b)-MathUtils.smoothstep(phase,c,d);
-  if(action==='showPage'){
+  if(action==='bat'||action==='batBack'){
+    const u=t*Math.PI/.84+(action==='bat'?0:Math.PI);
+    const stroke=Math.cos(u),z=.29+.15*stroke,y=.19+.068*Math.sin(u);
+    const bat=show('bat',.24,y,z);
+    bat.rotation.x=.28+.68*Math.sin(u);
+    hips.rotation.y=-.26*Math.sin(u);
+    reach(arms[1],y,z,.24);reach(arms[0],.08,.21,-.42);
+  }else if(action==='turnRope'||action==='jumpRope'){
+    const u=t*5.4;
+    if(action==='jumpRope'){
+      const h=.27*Math.max(0,Math.cos(u))**2;
+      hips.position.y=.824+h;
+      for(const [i,leg] of legs.entries()){
+        leg.hip.rotation.x=-.38+.27*h;
+        leg.knee.rotation.x=.76-.5*h;
+        arms[i].shoulder.rotation.z=(i?1:-1)*.48;
+      }
+      return;
+    }
+    reach(arms[1],.15-.14*Math.cos(u),.34,.1+.13*Math.sin(u));
+  }else if(action==='flyKite'){
+    const pull=Math.sin(3*t);
+    show('reel',-.12,.14,.31);
+    reach(arms[0],.14,.31,-.12);reach(arms[1],.46+pull*.07,.37,.13);
+    head.rotation.x=-.5+.06*pull;hips.rotation.x=-.08;
+  }else if(action==='counting'){
+    for(const [i,arm] of arms.entries())reach(arm,.55,.216,i?.085:-.085);
+    head.rotation.x=.16;
+  }else if(action==='splash'){
+    poseSocial(rig,'swim',t,reach,0);
+    for(const [i,arm] of arms.entries())reach(arm,.11-.25*Math.cos(t*6),.35,i?.18:-.18);
+    hips.position.y=.73;
+  }else if(action==='skipStone'||action==='launchPlane'){
+    const u=action==='skipStone'?t%7:t%14-3;
+    const wind=MathUtils.smoothstep(u,0,.77)-MathUtils.smoothstep(u,.8,1.27);
+    const flick=MathUtils.smoothstep(u,.78,1.12)-MathUtils.smoothstep(u,1.38,2.4);
+    hips.rotation.y=.55*wind-.4*flick;
+    reach(arms[1],.15+wind*.28+flick*.2,.13+.34*flick,.25+.2*wind-.21*flick);
+  }else if(action==='sandDraw'||action==='shell'){
+    const draw=action==='sandDraw';
+    hips.position.y=.55;hips.rotation.x=.69;
+    reach(arms[1],-.21,.23,.21*Math.sin(3*t));
+    if(!draw)show('shell',.21*Math.sin(3*t),-.21,.23);
+  }else if(action==='showPage'){
     const lift=MathUtils.smoothstep(t,1.6,2.8)-MathUtils.smoothstep(t,9.8,11);
     const y=.18+.127*lift,z=.295+.098*lift;
     const book=show('notebook',0,y,z);

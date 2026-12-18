@@ -1,3 +1,4 @@
+import {playScene} from './play-scene.js';
 import * as THREE from 'three';
 import {ball,beam,box,cylinder} from '../workshop/models.js';
 import {footballBeat} from './neighbourhood.js';
@@ -192,6 +193,7 @@ function cardTable(scene){
 
 export function createStreetLife(scene,world){
   const {dog,follow}=caramelo();dog.visible=false;scene.add(dog);
+  const play=playScene(scene);
   const football=matchBall(scene);
   const peteca=makePeteca(scene);
   const table=cardTable(scene);
@@ -248,7 +250,8 @@ export function createStreetLife(scene,world){
         arm.shoulder.updateMatrixWorld(true);
       }
     }
-    peteca(pair,rally);
+    play(s,actors,visual.time);
+    peteca(rally>=11&&rally<15||rally>=28&&rally<30?[]:pair,rally);
     football(players.filter(Boolean),Math.max(0,clock));
     table(anchor && world(anchor.x,anchor.z),cards.filter(Boolean),handTime);
     follow(favourite,dt,visual.time);

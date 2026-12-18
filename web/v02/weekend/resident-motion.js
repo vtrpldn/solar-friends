@@ -46,6 +46,7 @@ export function gestureTime(r,motion,clock,lag,index) {
   const task=r.needTask, rest=r.downtime;
   const elapsed=Math.max(0,(task?.elapsed ?? rest?.elapsed ?? 0)-lag);
   const slot=task?.slot ?? rest?.slot ?? 0;
+  if(motion==='highFive')return Math.max(0,rest.sharedTime-lag-12);
   if(motion==='pat')return Math.max(0,rest.sharedTime-lag-11);
   if(rest?.local && rest.arrived && !r.walk.length)return rest.sharedTime?Math.max(0,rest.sharedTime-lag):elapsed;
   switch(motion) {

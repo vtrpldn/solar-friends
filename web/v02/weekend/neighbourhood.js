@@ -1,5 +1,6 @@
 // Informal invitations live on the host's downtime. Losing a host, a site
 // or a safe route never leaves a reservation on a building or another job.
+import {games,playChoices,playTurn} from './playtime.js';
 import {paddle} from './canoe.js';
 import {outings,outingChoices,outingPose} from './outings.js';
 import {tradition} from './traditions.js';
@@ -17,7 +18,7 @@ const mimes=[
   ['mimeFish','Swimming?','A fish!'],
 ];
 const circles={
-  ...outings,
+  ...outings,...games,
   charades:['Playing charades','Guess what I am.','No sound effects!','played charades.',5],
   peteca:['Playing peteca','Bora bater peteca?','Let’s see how long we can keep it up!','kept the peteca in the air.',2],
   frevo:['Dancing frevo','Can you show me that step again?','Slowly first?','danced frevo with spinning umbrellas.',5],
@@ -40,7 +41,7 @@ const session=(kind,label,animation,duration,score,building)=>({
 });
 const occupied=(s,p)=>s.people.some(a=>a.downtime?.site===p.id||a.needTask?.site===p.id);
 const social=(s,r)=>!(r.mind?.quietUntil>s.time) && r.energy>=38;
-const sport=type=>['football','capoeira','peteca','frevo'].includes(type);
+const sport=type=>['rope','frescobol','hiding','football','capoeira','peteca','frevo'].includes(type);
 const interest={
   football:'exercise-garden',peteca:'volleyball-court',capoeira:'exercise-garden',
   frevo:'dance-courtyard',truco:'domino-pavilion',repente:'reading-room',
@@ -108,7 +109,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     const preference=fav.includes(interest[a.kind]);
     const score=(tradition(s,r,a.kind,friend.id)?5:0)+(a.kind==='fireSong'?15:6)+affinity+Number(preference)*2+(100-r.needs.social)/26-distance(r,a.target)/10;
     add(session(a.kind,'Joining '+friend.name+' · '+circles[a.kind][0],'wave',60,score),
-      {circle:a.circle,host:a.host,place,anchor:a.anchor,site:a.site,bank:a.bank,destination:a.destination,beach:a.beach});
+      {circle:a.circle,host:a.host,place,anchor:a.anchor,site:a.site,bank:a.bank,destination:a.destination,beach:a.beach,cover:a.cover});
   }
   if(s.rain){
     // The table has its own sheltered seats for reading, resting and drinks.
@@ -128,6 +129,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
   }
   if(s.rain || hour<6 || hour>22)return choices;
   if(free && !(r.inviteAfter>s.time))outingChoices(s,r,i,api,sites,hour,day,cycle,invite,add,foodPortions);
+  if(free && !(r.inviteAfter>s.time))playChoices(s,r,i,api,sites,hour,day,cycle,invite);
   const rede=find('hammock');
   if(rede)add(session('rede','Reading in the rede','rede',46,(r.energy<60?9:4)+Number(fav.includes('hammock'))*3,rede));
   if(home && hour<10 && home.sweptDay!==day)
@@ -205,7 +207,7 @@ export function socialTarget(s,r,i,c,api){
       const slot=(center,angle)=>({x:center.x+radius*Math.sin(angle),z:center.z+radius*Math.cos(angle)});
       for(let j=0;j<(c.anchor?1:16);j++){
         const center=c.anchor||(!j && c.preferred && distance(r,c.preferred)<7?c.preferred:null)||{x:Math.round(r.x+3*Math.cos(j*2.4)),z:Math.round(r.z+3*Math.sin(j*2.4))};
-        if(!c.anchor && ['peteca','frevo','repente','peDeSerra'].includes(c.kind)){
+        if(!c.anchor && ['kite','rope','planes','peteca','frevo','repente','peDeSerra'].includes(c.kind)){
           // Leave room around the players for umbrellas and instruments.
           if(![-1.4,-.7,0,.7,1.4].every(x=>api.openPatch({x:center.x+x,z:center.z-1.5},{x:center.x+x,z:center.z+1.5})))continue;
         }
@@ -215,7 +217,7 @@ export function socialTarget(s,r,i,c,api){
             api.openPatch({x:center.x+x,z:center.z-2.5},{x:center.x+x,z:center.z+2.5}));
           if(!clear)continue;
         }
-        const target=slot(center,angle);
+        const target=c.kind==='rope' && c.place===2?center:slot(center,angle);
         if(!api.openPatch(center,target) || !c.place && !api.openPatch(center,slot(center,Math.PI)))continue;
         if(s.people.some(p=>p!==r && (distance(p,target)<.7 || p.downtime && distance(p.downtime.target,target)<.8)))continue;
         if(!api.route(r,target))continue;
@@ -263,13 +265,20 @@ export function footballBeat(t){
   const phase=t%12;
   return {phase,pass:Math.min(3,Math.floor(phase/2)),flight:(phase%2)/2,goal:phase>=8};
 }
-function gather(s,r,a,dt){
+function gather(s,r,a,dt,api){
   const people=active(s,a.circle).filter(p=>p.downtime.arrived&&!p.walk.length)
     .sort((x,y)=>x.downtime.place-y.downtime.place);
   const leader=people.find(p=>p.id===a.host);
   a.label=circles[a.kind][0];
   a.animation='look';
   if(!leader || people.length<2){
+    if(a.attending && ['hiding','planes'].includes(a.kind) && active(s,a.circle).length>1){
+      if(a.kind==='hiding' && !a.place && !a.trip){
+        a.animation='counting';a.beat+=dt;
+        if(a.beat>11)playTurn(s,r,a,[r],0,a.beat,api);
+      }
+      return;
+    }
     if(a.attending){a.sharedTime=0;a.duration=a.elapsed;return;}
     if(a.elapsed>20 && !a.attending)a.duration=a.elapsed;
     a.label='Calling friends over';
@@ -301,6 +310,7 @@ function gather(s,r,a,dt){
   if(a.kind==='charades' && people.length===2 && t>11 && t<13.4){
     a.animation=index?'grin':'pat';return;
   }
+  if(games[a.kind])return playTurn(s,r,a,people,index,t,api);
   switch(a.kind){
     case 'charades':{
       const turn=Math.floor(t/14),phase=t%14,actor=turn%people.length;
@@ -313,8 +323,9 @@ function gather(s,r,a,dt){
       break;
     }
     case 'peteca':
-      a.animation=index?'volleyBack':'volley';
-      a.label='Peteca · '+(Math.floor(t/1.4)+1)+' hits';
+      a.animation=t>=12&&t<14.4?'highFive':t>=28&&t<30?(index?'pickup':'miss'):index?'volleyBack':'volley';
+      if(t>=28)a.label='Peteca · next rally';
+      if(t<28)a.label='Peteca · '+(Math.floor(t/1.4)+1)+' hits';
       break;
     case 'frevo':
       a.animation=index%2?'frevoLeft':'frevo';
@@ -369,7 +380,7 @@ function gather(s,r,a,dt){
       const side=Math.sign((a.target.x-32)*2-mid);
       a.waterX=32+(mid+side*Math.max(.3,riverWidth(z,s.landSeed)-1.4))/2;
       a.facing={x:a.waterX,z:a.target.z};
-      a.animation=t<3||a.remaining<4?'walk':t<7?'wade':'swim';
+      a.animation=t>12&&t<24&&Math.floor(t/3)%2===index?'splash':t<3||a.remaining<4?'walk':t<7?'wade':'swim';
       break;
     }
     case 'riverside':case 'grill':
@@ -385,7 +396,7 @@ function gather(s,r,a,dt){
 }
 
 export function neighbourhoodStep(s,r,a,dt,api){
-  if(a.circle){gather(s,r,a,dt);return true;}
+  if(a.circle){gather(s,r,a,dt,api);return true;}
   const t=a.elapsed, day=calendar(s.time).absoluteDay;
   const site=()=>api.sites.find(p=>p.id===a.site);
   switch(a.kind){
