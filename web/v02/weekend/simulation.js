@@ -18,7 +18,7 @@ import {fieldPlanting,validFieldPlan} from './field-plan.js';
 import {restingBed,sandboxPickAt,harvestWindowStart,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
-import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
+import {startAutonomousWork,autonomousWorkPlan,MAX_WALK} from './autonomous-work.js';
 import {pantryForecast} from './food-planning.js';
 import {farmSurplus} from './farm-surplus.js';
 import {marketOpen,packSurplus,planSurplusTrip,saleCancelledToday} from './surplus-trade.js';
@@ -50,7 +50,7 @@ import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSI
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
 import {returnPickup,pickupFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
 import {recordEvent} from './event-history.js';
-import {footfallBefore,recordFootfall,recordStride,repairFootfall,trodden} from './footfall.js';
+import {footfallBefore,recordFootfall,recordStride,repairFootfall,tracksNow,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
 import { standsOnRoad, accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
 import {shopForCrafts,validCraftBudget} from './craft-shopping.js';
@@ -262,15 +262,28 @@ function surfaceCost(s,x,z,planning=false){
   return troddenAt(s,x,z) ? .8 : 1;
 }
 function roadAtUncached(s, x, z) {
-  return (
-    accessRoadAt(x, z) ||
-    s.projects.some(
-      (p) =>
-        ["road", "bridge"].includes(p.key) &&
-        p.work >= PROJECTS[p.key].work &&
-        covers(p, x, z),
-    )
-  );
+  if (accessRoadAt(x, z)) return true;
+  if (activeNavigation?.state !== s) return s.projects.some((p) => finishedWay(p) && covers(p, x, z));
+  // A search asks about thousands of points, so look only at what is laid nearby. Finishing,
+  // moving or removing a road starts a new navigation cache, and this index goes with the old one.
+  activeNavigation.ways ??= waysByCell(s);
+  return !!activeNavigation.ways.get(`${Math.floor(x)},${Math.floor(z)}`)?.some((p) => covers(p, x, z));
+}
+const finishedWay = (p) => ["road", "bridge"].includes(p.key) && p.work >= PROJECTS[p.key].work;
+// Finished roads and bridges under every whole cell that a point they cover can round down to.
+function waysByCell(s) {
+  const ways = new Map();
+  for (const p of s.projects) {
+    if (!finishedWay(p)) continue;
+    const [w, d] = footprint(p);
+    for (let x = Math.floor(p.x - 0.5); x <= p.x + w - 0.5; x++)
+      for (let z = Math.floor(p.z - 0.5); z <= p.z + d - 0.5; z++) {
+        const key = `${x},${z}`;
+        if (!ways.has(key)) ways.set(key, []);
+        ways.get(key).push(p);
+      }
+  }
+  return ways;
 }
 export function bridgeDeckHeight(p, x, z) {
   const [w, d] = footprint(p),
@@ -578,11 +591,25 @@ function walkFromStores(s,p){
   if(cached&&cached.until>s.time&&cached.x===s.stock.x&&cached.z===s.stock.z)return cached.length;
   const resident=s.people.find(r=>r.action!=='town'&&!atTownJob(r))||s.people[0];
   const start=supplySpot(s,resident,0)||s.stock,from={...resident,x:start.x,z:start.z,needTask:null},node=ensureInfrastructure(s).nodes[p.id];
-  const spot=node&&utilitySpot(s,node,from),path=spot&&route(s,from,spot);
-  let length=Infinity;
-  if(path){length=0;let a=from;for(const b of path){length+=Math.hypot(b.x-a.x,b.z-a.z);a=b;}}
+  let length=tooFarInSight(p,from);
+  if(length){if(node)utilitySpot(s,node,from,spot=>routeLater(s,from,spot));}
+  else{
+    const spot=node&&utilitySpot(s,node,from),path=spot&&route(s,from,spot);
+    length=Infinity;
+    if(path){length=0;let a=from;for(const b of path){length+=Math.hypot(b.x-a.x,b.z-a.z);a=b;}}
+  }
   walkCache.set(p,{until:s.time+600,x:s.stock.x,z:s.stock.z,length});
   return length;
+}
+// The straight line to a site when that alone is farther than residents walk to start work, or 0.
+// It spares a search across half the map that could only say "too far" as well. Wild food still
+// needs the search, because maintainFood asks whether anyone can get there at all, and so does a
+// site with several work positions, where it also chooses between them.
+function tooFarInSight(p,from){
+  if(PROCESSES[foodRecipesByKind.get(PROJECTS[p.key].kind)]?.gathering)return 0;
+  const spots=accessGeometry(p,PROJECTS[p.key],footprint(p)).work;
+  const line=spots.length===1?Math.hypot(spots[0].x-from.x,spots[0].z-from.z):0;
+  return line>MAX_WALK+.01?line:0;
 }
 const autonomyApi={blocker:productionBlocker,queue:(s,site,recipe,why)=>{
   const error=queueProduction(s,site,recipe);
@@ -1062,7 +1089,7 @@ export function maintainWater(s) {
     if(n.maintainSanitation && [2,3].some(i=>n.capacity[i]>0 && n.water[i]>=n.capacity[i]*.5))queueSanitation(s,n.id);
   }
 }
-export function utilitySpot(s, node, r) {
+export function utilitySpot(s, node, r, reached=spot=>route(s,r,spot)) {
   if(node.id===0&&serviceAt(s,'water'))return serviceAt(s,'water');
   if (node.id === -1) return { x: node.x, z: node.z };
   const p = projectById(s,PROJECTS,node.id);
@@ -1078,7 +1105,7 @@ export function utilitySpot(s, node, r) {
   return spots.find(spot=>!occupied(s,spot.x,spot.z)&&!s.people.some(other=>other!==r&&!atTownJob(other)&&!other.needTask&&!other.tentPhase&&(
     Math.hypot(other.x-spot.x,other.z-spot.z)<.55 ||
     (other.target&&Math.hypot(other.target.x-spot.x,other.target.z-spot.z)<.55)
-  ))&&route(s,r,spot));
+  ))&&reached(spot));
 }
 function nearestOpenGround(s, p, r) {
   const spots=[];
@@ -2992,24 +3019,47 @@ function greenhouseExit(s,from,to,reachOnly){
 }
 // The grid finds a safe corridor; residents follow continuous shortcuts and bends.
 export function route(s,from,to,reachOnly=false){
-  const find=()=>routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly)||greenhouseExit(s,from,to,reachOnly);
-  if(!fastNavigationStates.has(s))return find();
+  const find=s=>routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly)||greenhouseExit(s,from,to,reachOnly);
+  if(!fastNavigationStates.has(s))return find(s);
   const previous=activeNavigation;
   // Legacy fields can acquire physical beds after a tick begins. Verify
   // the geometry again before routing, even if the site count is unchanged.
   activeNavigation=prepareNavigation(s);
   try{
-    const cache=activeNavigation.routes,key=`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
-    if(cache.has(key)){const result=cache.get(key);return result?.map(p=>({...p}))??null;}
-    const result=find();
+    const cache=activeNavigation.routes,key=routeKey(from,to,reachOnly),known=cache.get(key),putOff=known?.tracks;
+    if(known!==undefined&&!putOff)return known?.map(p=>({...p}))??null;
+    // A search put off by routeLater() goes by the tracks there were at the time.
+    const then=putOff?{...s,footfall:putOff}:s;
+    if(putOff)activeNavigation={...activeNavigation,state:then};
+    const result=find(then);
     // Walk queues consume their arrays, so cached paths must never be shared.
     cache.set(key,result?.map(p=>({...p}))??null);
     if(cache.size>512)cache.delete(cache.keys().next().value);
     return result;
   }finally{activeNavigation=previous;}
 }
+const routeKey=(from,to,reachOnly)=>`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
+// Stands in for a route() whose answer nobody needs yet. Whoever makes the same walk later gets
+// the path from this cache as it was when first asked for, even if residents have worn new tracks
+// since. So a search put off keeps its place among the cached paths, and the tracks of today.
+function routeLater(s,from,to){
+  if(!fastNavigationStates.has(s))return true;
+  const cache=prepareNavigation(s).routes,key=routeKey(from,to,false);
+  if(!cache.has(key)){
+    cache.set(key,{tracks:tracksNow(s)});
+    if(cache.size>512)cache.delete(cache.keys().next().value);
+  }
+  return true;
+}
+// Half steps can land between two blocked squares of ground, as they do inside the camp. Shoulders
+// do not fit there, and a walker who starts clear of those squares never gets in.
+function wedged(s, x, z) {
+  const cache = activeNavigation?.state === s ? activeNavigation : undefined;
+  return [Math.floor(x), Math.ceil(x)].some((cx) =>
+    [Math.floor(z), Math.ceil(z)].some((cz) => terrainBlocked(s, cx, cz, cache)));
+}
 // Search from the destination only after a long forward search. This check
-// ignores swept-body collisions, so exhausting its open cells proves that
+// ignores most swept-body collisions, so exhausting its open cells proves that
 // even a point-sized walker cannot reach the start from this pocket.
 function isolatedDestination(s, start, end, step) {
   const queue = [end];
@@ -3023,6 +3073,7 @@ function isolatedDestination(s, start, end, step) {
       if (nx < CELL_MIN + 1 || nx > CELL_MAX - 2 || nz < CELL_MIN + 1 || nz > CELL_MAX - 2) continue;
       const key = `${nx},${nz}`;
       if (seen.has(key) || occupied(s, nx, nz)) continue;
+      if (step < 1 && wedged(s, nx, nz)) continue;
       seen.add(key);
       queue.push([nx, nz]);
       if (queue.length >= 64) return false;
@@ -3079,8 +3130,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   // A* cannot enter a blocked destination cell. Reject it before searching
   // the entire connected bank, especially for repeatedly checked work/need spots.
   if(occupied(s,end[0],end[1])||end[0]<CELL_MIN+1||end[0]>CELL_MAX-2||end[1]<CELL_MIN+1||end[1]>CELL_MAX-2)return null;
-  if(reachOnly&&step===1&&activeNavigation?.state===s){
+  if(reachOnly&&step===1&&from===s.stock&&activeNavigation?.state===s){
     // All placement targets share one flood from stores; stop as soon as this target is found.
+    // A resident asks about one or two places: heading for them below looks at far fewer cells.
     const origin=`${from.x},${from.z}`;
     activeNavigation.reach ??= new Map();
     let flood=activeNavigation.reach.get(origin);
@@ -3100,6 +3152,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   if (activeNavigation?.state === s && activeNavigation.pockets) {
     const possibleStarts = activeNavigation.pockets.get(`${step}:${key(...end)}`);
     if (possibleStarts && !possibleStarts.has(key(...start))) return null;
+    // A way out of a pocket would also be a way in.
+    const around = activeNavigation.pockets.get(`${step}:${key(...start)}`);
+    if (around && !around.has(key(...end))) return null;
   }
   // Costs and the way back are kept per half-cell in arrays reused by every search; a cell's
   // entries count only while its stamp is this search's. A walker standing off the map starts
@@ -3180,6 +3235,10 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
     for (let side = 0; side < 4; side++) {
       const nx = x + STEP_X[side]*step,
         nz = z + STEP_Z[side]*step;
+      const known = (nx-CELL_MIN)*2 + (nz-CELL_MIN)*2*HALF_CELLS;
+      // No step costs less than one along the best surface. Half the neighbours are already reached
+      // for no more than that, and need neither the collision checks nor the state of their ground.
+      if (searchSeen[known] === search && searchCost[known] <= cost + step*pavingCost) continue;
       if (
         nx < CELL_MIN + 1 ||
         nx > CELL_MAX - 2 ||
@@ -3199,6 +3258,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       enqueue(k,nextCost,nextCost + pavingCost * (Math.abs(nx - end[0]) + Math.abs(nz - end[1])));
     }
   }
+  // If the way is shut right round the start, remember that pocket too: someone shut in asks for
+  // hundreds of places in one tick, and the rest of them need no search.
+  if (activeNavigation?.state === s) isolatedDestination(s, end, start, step);
   return null;
 }
 const entryAt=[],entryCost=[],entryPriority=[],heap=[];
