@@ -17,7 +17,6 @@ import {ASSETS,createAsset,compactModel} from '../web/v02/library/catalog.js';
 import {village} from './fixtures.mjs';
 
 const scene=new THREE.Scene(),wind=createFoliageWind(),shared=createStaticBatches(scene,wind);
-const {fromHalfFloat}=THREE.DataUtils;
 // A stand-in for the graphics card. It is sent what Three sends when it draws a mesh
 // (WebGLAttributes): a new buffer whole, after that only the ranges listed for upload, or the whole
 // buffer again when a change lists none. Whatever changed in a sheet has to have reached it.
@@ -70,6 +69,8 @@ function matches(root,label){
   for(const {mesh,slots,finish} of batches.sheets.values())for(const slot of slots){
     if(!slot.meshes.some(m=>mine.includes(m)))continue;
     const {position,normal,color,uv,glow}=mesh.geometry.attributes;let at=slot.start;
+    // Nothing is rounded on the way: a colour at half precision moved one pixel in twenty by a level.
+    for(const [name,{array}] of Object.entries(mesh.geometry.attributes))assert(array instanceof Float32Array,`${label} keeps its ${name} in full precision`);
     sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrix);
     for(const axis of ['x','z'])assert.equal(mesh.position[axis],(Math.floor(root.position[axis]/32)+.5)*32,label+' is drawn with the square it stands on');
     for(const source of slot.meshes){
@@ -88,19 +89,20 @@ function matches(root,label){
         assert(Math.hypot(x-point.x,y-point.y,z-point.z)<1e-4,`${label} vertex ${i} stands where its model does`);
         const own=source.material.vertexColors?from.color:null;
         for(const [k,part] of ['r','g','b'].entries()){
-          const want=tint[part]*(own?own.array[i*own.itemSize+k]:1);
-          assert(Math.abs(fromHalfFloat(color.array[at*4+k])-want)<=want*.001+1e-6,label+' keeps its colour');
+          // What the card works out for a piece of its own: both numbers in single precision, and their product.
+          const want=Math.fround(Math.fround(tint[part])*(own?own.array[i*own.itemSize+k]:1));
+          assert.equal(color.array[at*4+k],want,label+' keeps its colour');
         }
-        const road=finish.kind==='road',last=fromHalfFloat(color.array[at*4+3]),want=road?from.color.array[i*4+3]:source.material.roughness;
-        assert(Math.abs(last-want)<.001,label+(road?' fades at the verge':' keeps its roughness'));
+        const road=finish.kind==='road',last=color.array[at*4+3],want=Math.fround(road?from.color.array[i*4+3]:source.material.roughness);
+        assert.equal(last,want,label+(road?' fades at the verge':' keeps its roughness'));
         assert.equal(!!glow,!!source.material.userData.windowPane);
         for(const [k,part] of ['r','g','b'].entries())if(glow){
           const light=source.material.emissive[part]*source.material.emissiveIntensity;
-          assert(Math.abs(fromHalfFloat(glow.array[at*4+k])-light)<=light*.001+1e-6,label+' glows as its own window does');
+          assert.equal(glow.array[at*3+k],Math.fround(light),label+' glows as its own window does');
         }
         if(uv)assert(uv.getX(at)===from.uv.getX(i)&&uv.getY(at)===from.uv.getY(i),label+' keeps its paving');
         point.fromBufferAttribute(from.normal,i).applyMatrix3(facing).normalize();
-        if(point.lengthSq()>.5)assert(point.x*normal.getX(at)+point.y*normal.getY(at)+point.z*normal.getZ(at)>.98,label+' faces the same way');
+        if(point.lengthSq()>.5)assert(Math.hypot(point.x-normal.getX(at),point.y-normal.getY(at),point.z-normal.getZ(at))<1e-6,label+' faces the same way');
       }
     }
   }
@@ -245,7 +247,7 @@ assert(updateHouseLighting(lighting,1));batches.relight(house);batches.relight(h
 for(const {mesh,slots} of lamps){
   const slot=[...slots].find(slot=>slot.meshes.some(m=>pieces(house).includes(m))),{color,glow,position}=mesh.geometry.attributes;
   for(const a of [color,glow]){
-    assert.deepEqual(a.updateRanges,[{start:slot.start*4,count:slot.count*4}],'a window relit after an upload is sent again, once');
+    assert.deepEqual(a.updateRanges,[{start:slot.start*a.itemSize,count:slot.count*a.itemSize}],'a window relit after an upload is sent again, once');
     assert(a.version>sent.get(a),'and the card is told to fetch it');
   }
   assert.equal(position.updateRanges.length,0,'and nothing else is');
@@ -284,10 +286,10 @@ for(const {geometry,matrixWorld} of slot.meshes)for(let i=0;i<geometry.attribute
   const own=new THREE.Vector3().fromBufferAttribute(geometry.attributes.position,i),weight=THREE.MathUtils.smoothstep(own.y,.6,4.5);
   own.x+=weight*swing[0];own.z+=weight*swing[1];own.applyMatrix4(matrixWorld);
   const shared=new THREE.Vector3(...[0,1,2].map(k=>position.array[at*3+k]+sheet.mesh.position.getComponent(k)+
-    fromHalfFloat(crownAcross.array[at*4+k])*swing[0]+fromHalfFloat(crownAlong.array[at*4+k])*swing[1]));
-  assert(own.distanceTo(shared)<2e-4,'the crown bends the same way');if(weight>.5)moved++;
+    crownAcross.array[at*4+k]*swing[0]+crownAlong.array[at*3+k]*swing[1]));
+  assert(own.distanceTo(shared)<2e-5,'the crown bends the same way');if(weight>.5)moved++;
   const phase=matrixWorld.elements[12]*.14+matrixWorld.elements[14]*.09;
-  assert(Math.abs(fromHalfFloat(crownAcross.array[at*4+3])-phase)<.01,'and at the same moment');
+  assert.equal(crownAcross.array[at*4+3],Math.fround(phase),'and at the same moment');
 }
 assert(moved>0);
 const compile=(material,lib)=>{const shader={uniforms:{},vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader};material.onBeforeCompile(shader);return shader;};

@@ -44,7 +44,6 @@ export function isShown(object) {
   return true;
 }
 
-const {toHalfFloat} = THREE.DataUtils;
 const standard = options => new THREE.MeshStandardMaterial({vertexColors: true, flatShading: true, roughness: 1, ...options});
 const reference = standard(), glazed = reference.customProgramCacheKey();
 applyMatteFinish(reference);
@@ -105,15 +104,16 @@ export function createStaticBatches(scene, foliageWind) {
   }
 
   function attributesFor({kind, material}, count) {
-    const half = size => new THREE.Float16BufferAttribute(new Uint16Array(count * size), size), road = kind === 'road';
+    // Everything is kept as exactly as the models keep it. Smaller numbers would be lighter, but
+    // a colour rounded to half precision already moves one pixel in twenty by a level.
+    const floats = size => new THREE.BufferAttribute(new Float32Array(count * size), size);
     const attributes = {
-      position: new THREE.BufferAttribute(new Float32Array(count * 3), 3),
-      // A flat facet only needs its normal to nudge the shadow lookup; a road is shaded by it.
-      normal: road ? new THREE.BufferAttribute(new Int16Array(count * 4), 4, true) : new THREE.BufferAttribute(new Int8Array(count * 4), 4, true),
-      color: half(4),
-      ...(road && material.map && {uv: new THREE.BufferAttribute(new Float32Array(count * 2), 2)}),
-      ...(kind === 'crown' && {crownAcross: half(4), crownAlong: half(4)}),
-      ...(kind === 'pane' && {glow: half(4)}),
+      position: floats(3),
+      normal: floats(3),
+      color: floats(4),
+      ...(kind === 'road' && material.map && {uv: floats(2)}),
+      ...(kind === 'crown' && {crownAcross: floats(4), crownAlong: floats(3)}),
+      ...(kind === 'pane' && {glow: floats(3)}),
     };
     // Three sends a new buffer whole and leaves its list as it was: without this the first change
     // to a sheet would send every place on it a second time.
@@ -195,13 +195,13 @@ export function createStaticBatches(scene, foliageWind) {
     const {sheet, box} = slot, {kind} = sheet.finish, {attributes} = sheet.mesh.geometry;
     const positions = attributes.position.array, normals = attributes.normal.array;
     const uvs = attributes.uv?.array, across = attributes.crownAcross?.array, along = attributes.crownAlong?.array;
-    const unit = kind === 'road' ? 32767 : 127, {x: ox, z: oz} = sheet.mesh.position;
+    const {x: ox, z: oz} = sheet.mesh.position;
     let at = slot.start;
     box.makeEmpty();
     for (const {geometry, matrixWorld} of slot.meshes) {
       const {position, normal, uv} = geometry.attributes, p = position.array, n = normal.array;
       const m = matrixWorld.elements, q = normalMatrix.getNormalMatrix(matrixWorld).elements;
-      const phase = across && toHalfFloat(windPhase(m[12], m[14]));
+      const phase = across && windPhase(m[12], m[14]);
       for (let i = 0; i < position.count; i++, at++) {
         const i3 = i * 3, at3 = at * 3, at4 = at * 4, x = p[i3], y = p[i3 + 1], z = p[i3 + 2];
         const wx = m[0] * x + m[4] * y + m[8] * z + m[12] - ox, wy = m[1] * x + m[5] * y + m[9] * z + m[13], wz = m[2] * x + m[6] * y + m[10] * z + m[14] - oz;
@@ -211,14 +211,14 @@ export function createStaticBatches(scene, foliageWind) {
         if (wz < box.min.z) box.min.z = wz; if (wz > box.max.z) box.max.z = wz;
         const nx = n[i3], ny = n[i3 + 1], nz = n[i3 + 2];
         const ax = q[0] * nx + q[3] * ny + q[6] * nz, ay = q[1] * nx + q[4] * ny + q[7] * nz, az = q[2] * nx + q[5] * ny + q[8] * nz;
-        const scale = unit / (Math.hypot(ax, ay, az) || 1);
-        normals[at4] = Math.round(ax * scale); normals[at4 + 1] = Math.round(ay * scale); normals[at4 + 2] = Math.round(az * scale);
+        const scale = 1 / (Math.hypot(ax, ay, az) || 1);
+        normals[at3] = ax * scale; normals[at3 + 1] = ay * scale; normals[at3 + 2] = az * scale;
         if (uvs) { uvs[at * 2] = uv.array[i * 2]; uvs[at * 2 + 1] = uv.array[i * 2 + 1]; }
         if (across) {
           const weight = crownWeight(y);
           for (let axis = 0; axis < 3; axis++) {
-            across[at4 + axis] = toHalfFloat(m[axis] * weight);
-            along[at4 + axis] = toHalfFloat(m[8 + axis] * weight);
+            across[at4 + axis] = m[axis] * weight;
+            along[at3 + axis] = m[8 + axis] * weight;
           }
           across[at4 + 3] = phase;
         }
@@ -229,19 +229,18 @@ export function createStaticBatches(scene, foliageWind) {
   }
   function paint({sheet, meshes, start}) {
     const {attributes} = sheet.mesh.geometry, colors = attributes.color.array, glows = attributes.glow?.array;
-    let at = start * 4;
+    let at = start * 4, lit = start * 3;
     for (const {geometry, material} of meshes) {
-      const {position, color} = geometry.attributes, {r, g, b} = material.color;
-      const red = toHalfFloat(r), green = toHalfFloat(g), blue = toHalfFloat(b), rough = toHalfFloat(material.roughness);
+      // The card is sent a material's colour in single precision, and multiplies by that.
+      const {position, color} = geometry.attributes, r = Math.fround(material.color.r), g = Math.fround(material.color.g), b = Math.fround(material.color.b);
       const c = material.vertexColors ? color.array : null, size = c && color.itemSize, road = sheet.finish.kind === 'road';
       if (glows) glow.copy(material.emissive).multiplyScalar(material.emissiveIntensity);
-      const glowRed = glows && toHalfFloat(glow.r), glowGreen = glows && toHalfFloat(glow.g), glowBlue = glows && toHalfFloat(glow.b);
-      for (let i = 0; i < position.count; i++, at += 4) {
+      for (let i = 0; i < position.count; i++, at += 4, lit += 3) {
         if (c) {
-          colors[at] = toHalfFloat(r * c[i * size]); colors[at + 1] = toHalfFloat(g * c[i * size + 1]); colors[at + 2] = toHalfFloat(b * c[i * size + 2]);
-        } else { colors[at] = red; colors[at + 1] = green; colors[at + 2] = blue; }
-        colors[at + 3] = road ? toHalfFloat(c[i * size + 3]) : rough;
-        if (glows) { glows[at] = glowRed; glows[at + 1] = glowGreen; glows[at + 2] = glowBlue; }
+          colors[at] = r * c[i * size]; colors[at + 1] = g * c[i * size + 1]; colors[at + 2] = b * c[i * size + 2];
+        } else { colors[at] = r; colors[at + 1] = g; colors[at + 2] = b; }
+        colors[at + 3] = road ? c[i * size + 3] : material.roughness;
+        if (glows) { glows[lit] = glow.r; glows[lit + 1] = glow.g; glows[lit + 2] = glow.b; }
       }
     }
   }
