@@ -5,12 +5,17 @@ import assert from 'node:assert/strict';
 import {launchBrowser} from './browser.mjs';
 import {serve} from './serve.mjs';
 import {ASSETS} from '../web/v02/library/catalog.js';
+import {CAST} from '../web/v02/residents/roster.js';
 
 const server=await serve(),browser=await launchBrowser();
 const root='http://127.0.0.1:'+server.address().port+'/v2/';
 const errors=[];
-// More than one sheet's worth, of every kind of picture but portraits, which the menu draws itself.
-const ids=[...ASSETS.map(a=>a.id).filter((_,i)=>i%8===0),'resource-water','resource-seasoned','craft-icon-hoe'];
+// More than one sheet's worth, of every kind of picture.
+const ids=[...ASSETS.map(a=>a.id).filter((_,i)=>i%8===0),...CAST.slice(0,3),'resource-water','resource-seasoned','craft-icon-hoe'];
+// An empty page that can load the game's modules, with the import map the game itself is served.
+// The menu and the game both draw a village, and under software rendering every read from the
+// graphics card would wait minutes for that.
+const importMap=(await (await fetch(root)).text()).match(/<script type="importmap">[\s\S]*?<\/script>/)[0];
 const few=ids.slice(0,10),lostLater=ids.slice(10,18),lostAtOnce=ids.slice(18,26),crowd=ids.slice(26);
 assert(crowd.length>48,'the crowd of pictures should need more than one sheet');
 
@@ -47,16 +52,9 @@ async function open(){
         await new Promise(resolve=>setTimeout(resolve,1));
       }
     };
-    // The menu's own pictures are done when nothing has been copied to a sheet for a while.
-    watch.quiet=async()=>{
-      for(let seen=-1,since=performance.now();performance.now()-since<500;){
-        if(seen!==watch.copies){seen=watch.copies;since=performance.now();}
-        await new Promise(resolve=>setTimeout(resolve,20));
-      }
-    };
   });
-  await page.goto(root+'menu.html');
-  await page.evaluate(()=>window.__art.quiet());
+  await page.route('**/v2/pictures-only.html',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><title>Pictures</title>${importMap}<body></body>`}));
+  await page.goto(root+'pictures-only.html');
   return page;
 }
 
