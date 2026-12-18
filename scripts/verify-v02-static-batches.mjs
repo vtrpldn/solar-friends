@@ -172,6 +172,28 @@ for(const [i,{finish}] of [...batches.sheets.values()].entries())for(const k of 
 assert(lit>0);
 updateHouseLighting(lighting,.4);house.position.x+=2;batches.place(house);batches.relight(house);batches.sync();matches(house,'a house moved at dusk');
 updateHouseLighting(lighting,0);house.position.x-=2;batches.place(house);batches.sync();batches.relight(house);matches(house,'a house moved back by day');
+// Nothing draws these sheets here, as nothing draws a square out of sight, and only drawing empties
+// the list of what to send to the card. A window relit on every frame of dusk is listed once.
+const listed=()=>[...batches.sheets.values()].reduce((n,{mesh})=>n+Object.values(mesh.geometry.attributes).reduce((m,a)=>m+a.updateRanges.length,0),0);
+const waiting=listed();
+for(let i=0;i<60;i++){assert(updateHouseLighting(lighting,i%2?.3:.7));batches.relight(house);}
+assert.equal(listed(),waiting,'relighting a window does not lengthen the list of uploads');
+// Drawing sends the list and empties it (WebGLAttributes.updateBuffer): the next change is listed again.
+const lamps=[...batches.sheets.values()].filter(({finish,slots})=>finish.kind==='pane'&&[...slots].some(slot=>slot.meshes.some(m=>pieces(house).includes(m))));
+assert(lamps.length>0);
+const sent=new Map();
+for(const {mesh} of lamps)for(const a of Object.values(mesh.geometry.attributes)){a.clearUpdateRanges();sent.set(a,a.version);}
+assert(updateHouseLighting(lighting,1));batches.relight(house);batches.relight(house);matches(house,'a house lit after its sheet was drawn');
+for(const {mesh,slots} of lamps){
+  const slot=[...slots].find(slot=>slot.meshes.some(m=>pieces(house).includes(m))),{color,glow,position}=mesh.geometry.attributes;
+  for(const a of [color,glow]){
+    assert.deepEqual(a.updateRanges,[{start:slot.start*4,count:slot.count*4}],'a window relit after an upload is sent again, once');
+    assert(a.version>sent.get(a),'and the card is told to fetch it');
+  }
+  assert.equal(position.updateRanges.length,0,'and nothing else is');
+  assert.equal(position.version,sent.get(position));
+}
+updateHouseLighting(lighting,0);batches.relight(house);
 // A village that keeps rebuilding the same house must not keep growing its meshes.
 const room=()=>[...batches.sheets.values()].reduce((n,s)=>n+s.capacity,0);
 let before;

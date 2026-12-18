@@ -55,7 +55,7 @@ const settings = Object.entries(reference).filter(([name, value]) =>
   !CHOICES.has(name) && (value === null || !['object', 'function'].includes(typeof value)));
 
 export function createStaticBatches(scene, foliageWind) {
-  const finishes = new Map(), sheets = new Map(), placed = new Map(), changed = new Set();
+  const finishes = new Map(), sheets = new Map(), placed = new Map(), changed = new Set(), waiting = new WeakMap();
   const normalMatrix = new THREE.Matrix3(), glow = new THREE.Color();
   const swaying = foliageWind.keyFor(painted);
 
@@ -149,8 +149,17 @@ export function createStaticBatches(scene, foliageWind) {
     before.dispose();
     sheet.mesh.geometry = geometry;
   }
-  function touch(attribute, {start, count}) {
-    attribute.addUpdateRange(start * attribute.itemSize, count * attribute.itemSize);
+  // Three sends the listed ranges to the card when it next draws the sheet, and only then empties
+  // the list. A square out of sight is not drawn, so each place is listed once however often it is
+  // repainted: a lit window is, on every frame of dusk and dawn.
+  function touch(attribute, slot) {
+    let listed = waiting.get(attribute);
+    if (!listed) waiting.set(attribute, listed = new Set());
+    if (!attribute.updateRanges.length) listed.clear();
+    if (!listed.has(slot)) {
+      listed.add(slot);
+      attribute.addUpdateRange(slot.start * attribute.itemSize, slot.count * attribute.itemSize);
+    }
     attribute.needsUpdate = true;
   }
   function claim(slot, stillToCome) {
