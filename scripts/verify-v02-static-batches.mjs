@@ -16,8 +16,27 @@ import {PROJECTS} from '../web/v02/weekend/simulation.js';
 import {ASSETS,createAsset,compactModel} from '../web/v02/library/catalog.js';
 import {village} from './fixtures.mjs';
 
-const scene=new THREE.Scene(),wind=createFoliageWind(),batches=createStaticBatches(scene,wind);
+const scene=new THREE.Scene(),wind=createFoliageWind(),shared=createStaticBatches(scene,wind);
 const {fromHalfFloat}=THREE.DataUtils;
+// A stand-in for the graphics card. It is sent what Three sends when it draws a mesh
+// (WebGLAttributes): a new buffer whole, after that only the ranges listed for upload, or the whole
+// buffer again when a change lists none. Whatever changed in a sheet has to have reached it.
+const card={held:new WeakMap(),away:false,sent:0,send(){
+  if(this.away)return;
+  for(const {mesh,finish} of shared.sheets.values())for(const [name,attribute] of Object.entries(mesh.geometry.attributes)){
+    const held=this.held.get(attribute),{array}=attribute;
+    if(!held){this.held.set(attribute,{array:array.slice(),version:attribute.version});attribute.onUploadCallback();continue;}
+    if(held.version!==attribute.version){
+      if(!attribute.updateRanges.length)held.array.set(array);
+      else for(const {start,count} of attribute.updateRanges){held.array.set(array.subarray(start,start+count),start);this.sent+=count;}
+      attribute.clearUpdateRanges();attribute.onUploadCallback();held.version=attribute.version;
+    }
+    const bytes=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength);
+    assert(bytes(held.array).equals(bytes(array)),`a change to ${name} of a ${finish.kind} sheet was not sent to the graphics card`);
+  }
+}};
+// Every change is followed by a drawing, as in a village in view.
+const batches={...shared,sync(){shared.sync();card.send();},relight(root){shared.relight(root);card.send();},discard(root){shared.discard(root);card.send();}};
 const build=(asset,x,z,turn=0,seed)=>{
   const root=compactModel(paintVillageModel(createAsset(asset,seed)));
   if(TREE_SPECIES[asset])wind.apply(root);
@@ -40,18 +59,30 @@ const solid=root=>pieces(root).filter(copied).reduce((n,{geometry:{attributes:{p
   for(let i=0;i<p.length;i+=9)if(p[i]!==p[i+3]||p[i+1]!==p[i+4]||p[i+2]!==p[i+5]||p[i]!==p[i+6]||p[i+1]!==p[i+7]||p[i+2]!==p[i+8])n++;
   return n;
 },0);
+// Where a piece stands, worked out from the model alone: nothing here draws, so the matrices kept
+// on the pieces are whatever the shared meshes last left there.
+const own=o=>new THREE.Matrix4().compose(o.position,o.quaternion,o.scale);
+const standing=o=>{const m=own(o);for(let p=o.parent;p;p=p.parent)m.premultiply(own(p));return m;};
 // Compares every vertex of a model with its copy.
 function matches(root,label){
-  const point=new THREE.Vector3(),sphere=new THREE.Sphere();let seen=0;
+  const point=new THREE.Vector3(),sphere=new THREE.Sphere(),mine=pieces(root);let seen=0;
   for(const {mesh,slots,finish} of batches.sheets.values())for(const slot of slots){
-    if(!slot.meshes.some(m=>pieces(root).includes(m)))continue;
+    if(!slot.meshes.some(m=>mine.includes(m)))continue;
     const {position,normal,color,uv,glow}=mesh.geometry.attributes;let at=slot.start;
     sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrix);
+    for(const axis of ['x','z'])assert.equal(mesh.position[axis],(Math.floor(root.position[axis]/32)+.5)*32,label+' is drawn with the square it stands on');
     for(const source of slot.meshes){
-      const from=source.geometry.attributes,tint=source.material.color,facing=new THREE.Matrix3().getNormalMatrix(source.matrixWorld);
+      const world=standing(source);
+      assert(world.elements.every((n,i)=>Math.abs(n-source.matrixWorld.elements[i])<1e-9),label+' has its pieces where a click will look for them');
+      assert.equal(mesh.castShadow,source.castShadow,label+' casts a shadow or not as its own piece does');
+      assert.equal(mesh.receiveShadow,source.receiveShadow,label+' takes shadow or not as its own piece does');
+      assert.equal(mesh.material.side,source.material.side,label+' shows the same faces');
+      if(source.castShadow)assert.equal(mesh.material.shadowSide,source.material.shadowSide,label+' casts shadow from the same faces');
+      const from=source.geometry.attributes,tint=source.material.color,facing=new THREE.Matrix3().getNormalMatrix(world);
       for(let i=0;i<from.position.count;i++,at++,seen++){
-        point.fromBufferAttribute(from.position,i).applyMatrix4(source.matrixWorld);
-        assert(sphere.distanceToPoint(point)<1e-3,label+' is inside the sphere that decides whether it is drawn');
+        point.fromBufferAttribute(from.position,i).applyMatrix4(world);
+        // A crown sways up to 20 cm out of place.
+        assert(sphere.distanceToPoint(point)<(finish.kind==='crown'?-.199:1e-3),label+' is inside the sphere that decides whether it is drawn');
         const x=position.getX(at)+mesh.position.x,y=position.getY(at)+mesh.position.y,z=position.getZ(at)+mesh.position.z;
         assert(Math.hypot(x-point.x,y-point.y,z-point.z)<1e-4,`${label} vertex ${i} stands where its model does`);
         const own=source.material.vertexColors?from.color:null;
@@ -74,6 +105,13 @@ function matches(root,label){
   }
   return seen;
 }
+// Every model placed so far is still whole and in place: what shares a sheet with a newcomer too.
+function everything(when){
+  for(const [name,root] of roots){
+    const whole=pieces(root).filter(copied).reduce((n,m)=>n+m.geometry.attributes.position.count,0);
+    assert.equal(matches(root,`${name} ${when}`),root.visible?whole:0,`${name} ${when} is whole`);
+  }
+}
 
 // Every model the game can build, spread over the whole plot so that squares are shared and crossed.
 const assets=[...new Set(Object.values(PROJECTS).map(d=>d.asset))].filter(Boolean),roots=new Map();
@@ -94,6 +132,9 @@ for(const species of Object.keys(TREE_SPECIES))for(const seed of [1,2,3,977,1234
 for(const finish of Object.keys(ROAD_FINISHES))for(const joins of [0,5,15])
   assert(batches.takesAll(villageRoad(new THREE.Vector3(),joins,1,[],finish)),finish+' road is drawn whole from the shared meshes');
 batches.sync();
+// A new buffer goes to the card whole, so nothing on it still waits to be sent.
+const listed=()=>[...batches.sheets.values()].reduce((n,{mesh})=>n+Object.values(mesh.geometry.attributes).reduce((m,a)=>m+a.updateRanges.length,0),0);
+assert.equal(listed(),0,'a sheet sent whole would be sent a second time at its first change');
 for(const [asset,root] of roots){
   const vertices=matches(root,asset),expected=pieces(root).filter(copied).reduce((n,m)=>n+m.geometry.attributes.position.count,0);
   assert.equal(vertices,expected,asset+' is copied once, whole');
@@ -125,6 +166,7 @@ for(const root of [house,tree,road]){
   root.position.x+=1;batches.place(root);batches.sync();assert.equal(drawn(),total(),'a model moved while hidden stays hidden');
   root.visible=true;batches.sync();assert(matches(root,'a model shown again')>0);assert.equal(drawn(),total());
 }
+everything('after its neighbours moved, hid and came back');
 // A road tile laid under a building is hidden from the start and shows once the ground is clear.
 const covered=villageRoad(new THREE.Vector3(9,0,44),3,1,[],'cobble');
 covered.position.set(9,0,44);covered.visible=false;
@@ -144,6 +186,7 @@ for(const biome of OPTIONS.biome)for(const item of natureScatter(land,PROJECTS,b
   if(!wild.has(name)||!wild.get(name))wild.set(name,item);
 }
 assert(wild.size>20,'plants of every biome');
+const settled=new Map([...batches.sheets.values()].filter(sheet=>sheet.slots.size).map(sheet=>[sheet,sheet.mesh.geometry]));
 let hidden=0;
 for(const [name,item] of wild){
   const root=item?.build?compactModel(paintVillageModel(item.build())):build(item?.asset||name,0,0);
@@ -154,6 +197,9 @@ for(const [name,item] of wild){
   roots.set(name,root);batches.place(root);
 }
 batches.sync();assert.equal(drawn(),total(),'a plant that starts out covered is not drawn');
+// Sheets that were full had to move to larger ones, and took what they held with them.
+assert([...settled].some(([sheet,geometry])=>sheet.mesh.geometry!==geometry),'plants arrive on sheets that were full');
+everything('after plants arrived beside it');
 for(const name of wild.keys()){
   const root=roots.get(name);
   if(root.visible)assert.equal(matches(root,name),pieces(root).reduce((n,m)=>n+m.geometry.attributes.position.count,0),name+' is copied whole');
@@ -182,15 +228,18 @@ updateHouseLighting(lighting,.4);house.position.x+=2;batches.place(house);batche
 updateHouseLighting(lighting,0);house.position.x-=2;batches.place(house);batches.sync();batches.relight(house);matches(house,'a house moved back by day');
 // Nothing draws these sheets here, as nothing draws a square out of sight, and only drawing empties
 // the list of what to send to the card. A window relit on every frame of dusk is listed once.
-const listed=()=>[...batches.sheets.values()].reduce((n,{mesh})=>n+Object.values(mesh.geometry.attributes).reduce((m,a)=>m+a.updateRanges.length,0),0);
-const waiting=listed();
+card.away=true;
+assert(updateHouseLighting(lighting,.5));batches.relight(house);
+const waiting=listed();assert(waiting>0,'a window relit out of sight is listed for upload');
 for(let i=0;i<60;i++){assert(updateHouseLighting(lighting,i%2?.3:.7));batches.relight(house);}
 assert.equal(listed(),waiting,'relighting a window does not lengthen the list of uploads');
-// Drawing sends the list and empties it (WebGLAttributes.updateBuffer): the next change is listed again.
+// Drawing sends the list and empties it: the next change is listed again.
 const lamps=[...batches.sheets.values()].filter(({finish,slots})=>finish.kind==='pane'&&[...slots].some(slot=>slot.meshes.some(m=>pieces(house).includes(m))));
 assert(lamps.length>0);
+card.away=false;card.send();assert.equal(listed(),0,'looking at the square again sends everything that waited');
+card.away=true;
 const sent=new Map();
-for(const {mesh} of lamps)for(const a of Object.values(mesh.geometry.attributes)){a.clearUpdateRanges();sent.set(a,a.version);}
+for(const {mesh} of lamps)for(const a of Object.values(mesh.geometry.attributes))sent.set(a,a.version);
 assert(updateHouseLighting(lighting,1));batches.relight(house);batches.relight(house);matches(house,'a house lit after its sheet was drawn');
 for(const {mesh,slots} of lamps){
   const slot=[...slots].find(slot=>slot.meshes.some(m=>pieces(house).includes(m))),{color,glow,position}=mesh.geometry.attributes;
@@ -201,6 +250,7 @@ for(const {mesh,slots} of lamps){
   assert.equal(position.updateRanges.length,0,'and nothing else is');
   assert.equal(position.version,sent.get(position));
 }
+card.away=false;
 updateHouseLighting(lighting,0);batches.relight(house);
 // A village that keeps rebuilding the same house must not keep growing its meshes.
 const room=()=>[...batches.sheets.values()].reduce((n,s)=>n+s.capacity,0);
@@ -212,6 +262,7 @@ for(let i=0;i<40;i++){
   if(i===5)before=room();
 }
 assert.equal(room(),before,'the space of a removed house is used again');
+everything('after a house beside it was rebuilt forty times');
 batches.discard(house);roots.delete('home-lane');batches.sync();assert.equal(drawn(),total());
 batches.discard(house);batches.relight(house);
 
