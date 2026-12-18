@@ -15,6 +15,8 @@ import {COLD_STORAGE} from './cold-storage.js';
 import {spendableMoney} from './procurement-budget.js';
 import {transact} from './finances.js';
 import {waterFactor} from './world-settings.js';
+import {pickSites} from './wild-land.js';
+import {INTERVALS} from './asset-upkeep.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
 // v2 port of v1 electricity and water ownership rules. No renderer dependency.
 // A residential single-phase meter bills the greater of imports and a minimum.
@@ -79,7 +81,8 @@ function meterGrid(s, grid, dt) {
 // Only these three classes can be piped or carried. Slot 1 is reserved for
 // calçadão irrigation, outside the fresh water and sanitation networks.
 export const LIQUIDS = ["fresh", "greywater", "sewage"];
-export const liquidIndex = kind => ({fresh: 0, greywater: 2, sewage: 3})[kind] ?? -1;
+const LIQUID_SLOT = {fresh: 0, greywater: 2, sewage: 3};
+export const liquidIndex = kind => LIQUID_SLOT[kind] ?? -1;
 export const POWER_LOAD = {
   'water-pump': .18, shed: .015, kitchen: .025, workshop: .025,
   greenhouse: .02, square: .025, warehouse: .02,
@@ -322,11 +325,22 @@ export function retireUntreatedWater(s) {
   sys.waterVersion = 2;
 }
 const syncedLands = new WeakMap(), syncedNodes = new WeakMap();
+// Tanks, wear and batteries are put right on every sync. A bench or a lamp has none of them: its
+// node is written whole when the site is finished, and then only differs from it if it is moved.
+const nodeVaries = (def, p) => {
+  const kind = def.kind || p.key;
+  return !!(CAPACITY[kind] || INTERVALS[kind]) || kind === 'supply-6' || (p.billOfMaterials || def.materials)?.batteries > 0;
+};
+const nodeSettles = (def, p) => p.key !== 'road' && !nodeVaries(def, p);
 export function syncInfrastructure(s, defs) {
   const sys = ensureInfrastructure(s);
   // Wild trees are synced once; after that only a change to the project list brings them back.
   const land = landIndex(s, defs), settled = syncedLands.get(sys.nodes) === land;
-  for (const p of settled ? land.tended : s.projects) syncProjectNode(sys, p, defs);
+  for (const p of settled ? pickSites(land, defs, nodeVaries) : s.projects) syncProjectNode(sys, p, defs);
+  if (settled) for (const p of pickSites(land, defs, nodeSettles)) {
+    const node = sys.nodes[p.id];
+    if (!node || node.x !== p.x || node.z !== p.z || p.condition !== undefined) syncProjectNode(sys, p, defs);
+  }
   if (!settled) syncedLands.set(sys.nodes, land);
   // Old saves may contain a passive structure disabled by the former blanket
   // switch. Restore its availability now that it no longer has such a control.
@@ -439,7 +453,8 @@ export function availableWater(sys, node) {
   return total;
 }
 export function useWater(s, node, amount, irrigation = false) {
-  const sys = ensureInfrastructure(s),
+  // Every thirsty bed asks on every step. A site already on the network needs no setting up.
+  const sys = s.infrastructure?.nodes[node] ? s.infrastructure : ensureInfrastructure(s),
     n = sys.nodes[node];
   if (!n || !Number.isFinite(amount) || amount < 0) return false;
   const drinking = ["coop", "goat_pasture"].includes(n.kind), i = 0;
@@ -707,6 +722,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   }
   // Count recipients once per link, rather than scanning every link for each
   // node and liquid. Compute all shares before transfers to preserve ordering.
+  // A key is the source's id and the liquid's slot (0 to 3) as one number: text keys cost more than the water.
   const counts=new Map(),shares=new Map();
   let covered = network.hasApron ? new Set() : null;
   // A failed perennial cannot recover while waiting for clearing.
@@ -735,19 +751,17 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       covered.add(to.id);
       continue;
     }
-    const key=`${l.from}:${l.kind}`;counts.set(key,(counts.get(key)||0)+1);
+    const key=l.from*4+i;counts.set(key,(counts.get(key)||0)+1);
   }
-  for(const [key,count] of counts){
-    const [id,kind]=key.split(':');
-    shares.set(key,sys.nodes[id].water[liquidIndex(kind)]/count);
-  }
+  for(const [key,count] of counts)shares.set(key,sys.nodes[Math.floor(key/4)].water[key&3]/count);
   for (const l of sys.links) {
     if (l.kind === "power" || !l.enabled || l.work < l.required || (l.kind === "fresh" && (covered?.has(l.to) || isTrough(sys.nodes[l.to])))) continue;
     const a = sys.nodes[l.from];
     if (a.enabled && sys.nodes[l.to].enabled) {
       // A river is a manual source. Only a placed pump can extract automatically.
       if(a.kind==='river') continue;
-      transferWater(sys, l.from, l.to, l.kind, Math.min(24 * hours,shares.get(`${l.from}:${l.kind}`)||0));
+      const share=shares.get(l.from*4+liquidIndex(l.kind));
+      if(share)transferWater(sys, l.from, l.to, l.kind, Math.min(24 * hours,share));
     }
   }
   if (troughs) for (const [from, destinations] of troughs) {

@@ -1,4 +1,4 @@
-import {tendedProjects} from './wild-land.js';
+import {sitesWhere} from './wild-land.js';
 import {DAY,rainfallRate,calendar} from './weather.js';
 import {CLIMATE_PROFILES} from './climate-profiles.js';
 import {waterFactor} from './world-settings.js';
@@ -53,10 +53,12 @@ export function hydroFactor(s){return Math.min(1,ensureHydrology(s).flowLitersPe
 // https://asabrasil.org.br/projeto/p12/ · The local watering radius is game tuning.
 export const CALCADAO = {area:200, capacity:52000, radius:12};
 const apronYield = CALCADAO.capacity/(CALCADAO.area*300);
+const roofKinds=['home','shed','warehouse','kitchen','workshop','seed-house'];
+const hasRoof=def=>roofKinds.includes(def?.kind);
 export function rainCatchments(s, defs, candidates = Object.values(s.infrastructure.nodes)){
  const result=new Map(),nodes=candidates.filter(n=>n.enabled&&['well','rain-barrel','calcadao'].includes(n.kind)).sort((a,b)=>a.id-b.id),claimed=new Set();
  if(!nodes.length)return result;
- const roofs=tendedProjects(s,defs).filter(p=>p.work>=defs[p.key].work&&['home','shed','warehouse','kitchen','workshop','seed-house'].includes(defs[p.key].kind));
+ const roofs=sitesWhere(s,defs,hasRoof).filter(p=>p.work>=defs[p.key].work&&hasRoof(defs[p.key]));
  for(const n of nodes){
   // An apron is a dedicated catchment. It never claims a neighbouring roof.
   if(n.kind==='calcadao'){result.set(n.id,CALCADAO.area);continue;}

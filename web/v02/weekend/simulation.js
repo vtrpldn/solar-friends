@@ -30,6 +30,12 @@ import {quantityText} from './material-measures.js';
 import {supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
 import {roomFor,storeDestinations,receivingStock,stockJob,transferable,validStores} from './stores.js';
+import {sitesWhere,anyUnfinished} from './wild-land.js';
+import {keepsAnimals} from './asset-upkeep.js';
+import {hasBeds} from './cultivation.js';
+import {hasRoom} from './stores.js';
+import {hasSoil} from './biological-production.js';
+import {isHopedFor} from './resident-personality.js';
 import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from './car-unloading.js';
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
@@ -307,7 +313,7 @@ function bridgeEnds(p) {
 const sandboxCapacity = Object.keys(MATERIALS).length * 10000 + 100000;
 export function storageCapacity(s) {
   if (s.mode === "sandbox") return sandboxCapacity;
-  return 600 + tendedProjects(s,PROJECTS).reduce((n,p)=>{
+  return 600 + sitesWhere(s,PROJECTS,hasRoom).reduce((n,p)=>{
     const room=roomFor(p,PROJECTS);
     // A tarp shelters the existing receiving crates.
     return room&&!room.shared?n+room.capacity:n;
@@ -1070,7 +1076,7 @@ export function maintainWater(s) {
     if(availableWater(sys,n)>=recipe.water)continue;
     if(n.capacity[0])queueWater(s,waterSource(sys,n),n.id);
   }
-  for(const p of tendedProjects(s,PROJECTS)){
+  for(const p of sitesWhere(s,PROJECTS,hasSoil)){
     const n=sys.nodes[p.id];if(!n||!n.enabled||!n.capacity[0]||availableWater(sys,n)>=Math.min(12,n.capacity[0]*.5)||s.operations?.some(o=>!o.done&&o.water&&o.site===p.id))continue;
     const growing=(s.mode!=='sandbox'&&p.cultivation?.beds.some(b=>b.irrigation&&['growing','harvestable'].includes(b.stage)&&!harvestExpired(b,s.time)))||s.operations?.some(o=>!o.done&&o.site===p.id&&CROP_CARE[o.recipe]&&!(o.droughtDamage>=1)&&['growing','process'].includes(o.phase)&&p.irrigationPolicy!=='rainfed');
     if(growing)queueWater(s,waterSource(sys,n),p.id);
@@ -3912,7 +3918,7 @@ function upkeepTickStep(s, ctx) {
   const {dt} = ctx;
   const sys = ctx.sys = autoConnectUtilities(s, PROJECTS);
   const herds=[];
-  for(const p of tendedProjects(s,PROJECTS))if(p.animalCare)herds.push([p,p.animalHealth??100]);
+  for(const p of sitesWhere(s,PROJECTS,keepsAnimals))if(p.animalCare)herds.push([p,p.animalHealth??100]);
   upkeepStep(s, PROJECTS, dt, project => syncProjectNode(sys, project, PROJECTS));
   communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p)});
   // Animals going without feed or water are easy to miss; say so as it happens.
@@ -3932,12 +3938,23 @@ function infrastructureTickStep(s, ctx) {
 // Biological cycles and fields, with a message when a field's condition changes.
 function cropStep(s, ctx) {
   const {dt} = ctx;
-  biologicalStep(s,dt,useWater,tendedProjects(s,PROJECTS));
-  cultivationStep(s,dt,useWater,PROJECTS);
-  for(const p of tendedProjects(s,PROJECTS)){
+  biologicalStep(s,dt,useWater,sitesWhere(s,PROJECTS,hasSoil));
+  const fields=sitesWhere(s,PROJECTS,hasBeds);
+  cultivationStep(s,dt,useWater,PROJECTS,fields);
+  for(const p of fields){
     const beds=p.cultivation?.beds;
     if(!beds)continue;
-    const warning=beds.some(b=>b.stage==='failed')?'failed':beds.some(b=>harvestExpired(b,s.time))?'expired':beds.some(b=>['growing','harvestable'].includes(b.stage)&&(b.droughtDamage||0)>0)?'damaged':beds.some(b=>['growing','harvestable'].includes(b.stage)&&b.moisture<.2)?'wilting':'healthy';
+    // The worst bed names the warning for the whole site.
+    let failed=false,expired=false,damaged=false,wilting=false;
+    for(const b of beds){
+      if(b.stage==='failed'){failed=true;break;}
+      const ripe=b.stage==='harvestable';
+      if(!ripe&&b.stage!=='growing')continue;
+      if(ripe&&harvestExpired(b,s.time))expired=true;
+      if(b.droughtDamage>0)damaged=true;
+      else if(b.moisture<.2)wilting=true;
+    }
+    const warning=failed?'failed':expired?'expired':damaged?'damaged':wilting?'wilting':'healthy';
     if(warning!==p.cropWarning){
       if(warning!=='healthy')say(s,`${projectLabel(p,PROJECTS)}: crops ${warning}. ${warning==='failed'||warning==='expired'?'Residents will clear these beds and follow the planting plan.':'Check the irrigation supply.'}`,`crop-condition-${p.id}-${warning}`);
       p.cropWarning=warning;
@@ -3997,10 +4014,11 @@ function planningStep(s, ctx) {
 function residentNeedsStep(s, ctx) {
   const {dt} = ctx;
   ctx.sites=tendedProjects(s,PROJECTS);
+  const hopes=sitesWhere(s,PROJECTS,isHopedFor);
   for (const [i,r] of s.people.entries()) {
     if(atTownJob(r))continue;
     decayNeeds(s,r,i,dt);
-    noticeAspiration(s,r,PROJECTS,ctx.sites);
+    noticeAspiration(s,r,PROJECTS,hopes);
     // Being awake is tiring even when no construction is underway.
     if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*.035);
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;
@@ -4235,7 +4253,7 @@ function residentsStep(s, ctx) {
   };
   // Residents can finish orders during this pass. Skip absent categories and recheck live orders before assigning them.
   const removalsPending = ctx.sites.some(p => p.removal);
-  const constructionPending = removalsPending || ctx.sites.some(p => p.work < PROJECTS[p.key].work);
+  const constructionPending = removalsPending || anyUnfinished(ctx.sites, PROJECTS);
   const operationsPending = s.operations?.some(o => !o.done);
   const animalCarePending = s.upkeep?.jobs.some(job => job.care && !job.done);
   const farmJobsPending = operationsPending && s.operations.some(op => !op.done && !op.waitingSeeds && op.phase !== 'growing' && isFarmWork(s,op));

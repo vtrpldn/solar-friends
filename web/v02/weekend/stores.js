@@ -25,6 +25,8 @@ const rooms={
   'supply-5':{name:'Timber rack',capacity:40,items:['logs','wood','planks']},
 };
 export const roomFor=(p,defs)=>p && p.work>=defs[p.key]?.work ? (p.billOfMaterials?.pots&&defs[p.key].kind==='warehouse'?{...rooms.warehouse,capacity:rooms.warehouse.capacity+8*p.billOfMaterials.pots}:rooms[defs[p.key].kind]) : undefined;
+// For sitesWhere: the kinds of site that have shelves of their own.
+export const hasRoom=def=>!!rooms[def?.kind];
 export const used=p=>Object.values(p.stores||{}).reduce((a,b)=>a+b,0);
 const count=(s,id)=>id==='wood'?s.wood:s.materials[id]||0;
 const accepts=(room,id)=>room && !['scraps','goats','bees','hens'].includes(id) && (!room.items||room.items.includes(id));

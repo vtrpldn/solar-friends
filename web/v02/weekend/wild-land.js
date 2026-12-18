@@ -95,6 +95,34 @@ export function nodeIndex(sys) {
   return index;
 }
 
+// Most steps concern a few kinds of site, while an established village is mostly paving. This is
+// the tended projects that pass a test, in the same order, worked out once per land.
+// So a test may only read what a project keeps for life: its key (and with it the catalog entry)
+// and its bill of materials. Whether it is finished, switched off or coming down is for the loop
+// to check. With the shortcuts off this is every project, so a loop checks the kind as well.
+// Make each test once, at module level: the list is kept under the function itself.
+const picked = new WeakMap();
+export function pickSites(land, defs, test) {
+  if (!shortcuts) return land.all;
+  let lists = picked.get(land);
+  if (!lists) picked.set(land, lists = new Map());
+  let sites = lists.get(test);
+  if (!sites) lists.set(test, sites = land.tended.filter(p => test(defs[p.key], p)));
+  return sites;
+}
+export const sitesWhere = (s, defs, test) => pickSites(landIndex(s, defs), defs, test);
+
+// Whether any of the tended projects is still being built. Nearly all are finished, and looking
+// each one up in the catalog took longer than the rest, so the work they need is kept alongside.
+const workNeeded = new WeakMap();
+export function anyUnfinished(tended, defs) {
+  if (!shortcuts) return tended.some(p => p.work < defs[p.key].work);
+  let needed = workNeeded.get(tended);
+  if (!needed) workNeeded.set(tended, needed = tended.map(p => defs[p.key].work));
+  for (let i = 0; i < needed.length; i++) if (tended[i].work < needed[i]) return true;
+  return false;
+}
+
 // A settled wild tree's node says nothing its project does not, and a new plot has hundreds of
 // them: most of a save's size. Saves leave them out and restore puts them back.
 const RESTING = {charge: 0, battery: 0, enabled: true, power: 1, serviceFactor: 1, solarKw: 0, generation: 0, demand: 0, connected: false};
