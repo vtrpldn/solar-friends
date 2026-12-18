@@ -288,8 +288,11 @@ export function installCampUI({
   function controlsForGear(){
     const s=state();
     // Once the last site is marked, leave the map clear even during hauling.
-    tray.hidden=!s.gear||arriving()||placing()||(!tray.open&&!s.gear.some(g=>!g.site&&!g.packed));
-    if(tray.hidden)return;
+    const away=!s.gear||arriving()||placing()||(!tray.open&&!s.gear.some(g=>!g.site&&!g.packed));
+    // This runs every frame, and writing the flag again, even unchanged, has the whole page's
+    // disabled controls measured anew (disabled-info.js watches for it).
+    if(tray.hidden!==away)tray.hidden=away;
+    if(away)return;
     if(!tray.open&&!editing&&gearSignature)return;
     function readyLabel(g,i){
       if(g.beds)return s.people.filter(p=>p.tentPhase&&p.restTent===i).length+'/'+g.beds+' beds in use';
@@ -537,9 +540,9 @@ export function installCampUI({
       controlsForGear();
       const busy = syncCamp(now,lag);
       syncLoads();
-      skip.hidden = !s.arrivalAnimating;
+      if (skip.hidden !== !s.arrivalAnimating) skip.hidden = !s.arrivalAnimating;
       const canMove = !s.arrivalAnimating && !placing() && canRepitchCamp(s);
-      move.hidden = !canMove;
+      if (move.hidden === canMove) move.hidden = !canMove;
       if (!pitching() && preview.visible) hide();
       if (preview.visible) place();
       return busy || preview.visible;
