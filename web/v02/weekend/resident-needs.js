@@ -7,7 +7,7 @@ import {reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
-import {profileFor} from './resident-personality.js';
+import {profileFor,leisureRank} from './resident-personality.js';
 import {enjoyHobby,committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
 import {ensureHydrology,extractWater} from './hydrology.js';
 import {nodeIndex} from './wild-land.js';
@@ -125,7 +125,8 @@ export function chooseNeed(s,r,i,api) {
      if(venue(node)&&invited(s,site(node)))return -2;
      if(venue(node)&&s.people.some(p=>(r.friendships?.[p.id]||0)>=24&&
          (p.needTask?.site===node.id||p.downtime?.site===node.id)))return -1;
-     return favorites.includes(node.kind)?favorites.indexOf(node.kind):favorites.length;
+     const rank=leisureRank(favorites,node.kind);
+     return rank<0?favorites.length:rank;
    };
    const candidates=nodes.filter(a=>a.enabled && predicate(a) && (venue(a)||free(a))).sort((a,b)=>
      rank(a)-rank(b)||Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z));

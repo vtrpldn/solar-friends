@@ -68,6 +68,7 @@ export function idleActivity(s,r,i,dt,api) {
     // go() can report a nearby fallback for an unreachable goal. Never play a
     // destination-specific pose or grant recovery from that fallback.
     if(Math.hypot(r.x-activity.target.x,r.z-activity.target.z)>.15){clearDowntime(r);r.target=null;return;}
+    if(!activity.arrived && activity.communityKind)(r.visitedVenues??={})[activity.communityKind]=true;
     activity.arrived=true;
     if(activity.kind==='walk' && activity.next){
       activity.target=activity.next;activity.next=null;activity.arrived=false;r.idleGoal=activity.target;r.target=null;
@@ -118,9 +119,11 @@ export function idleActivity(s,r,i,dt,api) {
     const key=`site:${site.id}`;
     const invitation=venue && invited(s,site)?8:0;
     const company=venue && visitorsAt(s,site).some(a=>a!==r)?2:0;
-    const score=3+eveningVenue(s,site.key)+familiarCompany(s,r,site.id)+invitation+company+leisurePreference(r,kind)+(choice.kind==='fire'?(hour>=17||hour<7?4:-2):0)
+    const communityKind=COMMUNITY[kind]?kind:null;
+    const curiosity=communityKind && !r.visitedVenues?.[kind]?2.75:0;
+    const score=3+curiosity+eveningVenue(s,site.key)+familiarCompany(s,r,site.id)+invitation+company+leisurePreference(r,kind)+(choice.kind==='fire'?(hour>=17||hour<7?4:-2):0)
       -(Math.hypot(site.x-r.x,site.z-r.z)/30)-penalty(key);
-    candidates.push({...choice,key,site:site.id,sheltered,score,building:site});
+    candidates.push({...choice,communityKind,key,site:site.id,sheltered,score,building:site});
   }
   if(r.energy<50 && !s.rain)candidates.push({kind:'breather',animation:'breathe',label:'Taking a breather',duration:12,key:'breather',score:7-penalty('breather')});
   if(!s.rain){
@@ -138,7 +141,7 @@ export function idleActivity(s,r,i,dt,api) {
     candidates.push({kind:'walk',animation:'stretch',label:'Stretching after a walk',duration:8,key:'walk',score:4-penalty('walk')});
   }
   const period=routine(s,r);
-  for(const c of candidates)c.score+=routineBonus(period,c.kind,profile.favorites.includes(c.building?.key));
+  for(const c of candidates)c.score+=routineBonus(period,c.kind,leisurePreference(r,c.building?.key)>0);
   for(const candidate of candidates.sort((a,b)=>b.score-a.score)){
     const venue=!candidate.local && COMMUNITY[candidate.building?.key]?.leisure;
     const visit=venue && reserveLeisure(s,r,candidate.building,api.route);

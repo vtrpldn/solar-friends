@@ -48,7 +48,7 @@ export function validate(records) {
 export function gallery() {
   const occupied = new Set();
   const placements = new Map();
-  // Pack actual footprints, with a cell of breathing room between exhibits.
+  // Pack actual footprints, keeping aisles around buildings and grouping small props.
   for (const asset of [...ASSETS].sort((a,b)=>b.footprint[1]-a.footprint[1] || b.footprint[0]-a.footprint[0])) {
     const [w,d] = asset.footprint;
     let spot;
@@ -61,8 +61,9 @@ export function gallery() {
       }
     }
     if(!spot) throw Error(`Gallery is full: ${asset.name}`);
-    for(let z=spot.row-1; z<=spot.row+d; z++)
-      for(let x=spot.column-1; x<=spot.column+w; x++) occupied.add(`${x},${z}`);
+    const gap=w*d<=4?0:1;
+    for(let z=spot.row-gap; z<spot.row+d+gap; z++)
+      for(let x=spot.column-gap; x<spot.column+w+gap; x++) occupied.add(`${x},${z}`);
     placements.set(asset.id,{id:`gallery-${asset.id}`,asset:asset.id,...spot,rotation:0,label:asset.name});
   }
   return ASSETS.map(asset=>placements.get(asset.id));

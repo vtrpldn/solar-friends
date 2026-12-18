@@ -3,7 +3,7 @@ import {calendar} from './weather.js';
 import {hobbyFor} from './personal-hobbies.js';
 import {scriptFor} from './resident-dialogue.js';
 import {foodPortions} from './food-storage.js';
-import {profileFor} from './resident-personality.js';
+import {profileFor,leisureRank} from './resident-personality.js';
 
 const PHYSICAL = ['hunger', 'hydration', 'bladder', 'bowels', 'hygiene'];
 const TOPICS = {
@@ -168,7 +168,7 @@ export function workPreference(r, key) {
 
 export function leisurePreference(r, kind) {
   const favorites = profileFor(r).favorites;
-  const rank = favorites.indexOf(kind);
+  const rank = leisureRank(favorites,kind);
   return rank < 0 ? 0 : favorites.length - rank;
 }
 

@@ -139,3 +139,12 @@ for(const [id,n] of Object.entries(newcomers)){
 export const profileFor=r=>PROFILES[r.id]||PROFILES.iara;
 export function workMultiplier(r,key){return hydrationWorkFactor(r)*(profileFor(r).strengths.includes(key)?1.25:1)*(1+Math.min(.15,Math.max(0,r.work||0)/10000));}
 export function friendshipLabel(score){return score>=64?'Close friends':score>=24?'Growing closer':'Getting to know each other';}
+
+const relatedPastime={
+  redario:'hammock','casa-jogos':'domino-pavilion',cineclube:'community-hall',
+  mirante:'garden-bench',coreto:'music-gazebo','campo-varzea':'exercise-garden',
+  'deck-banho':'picnic-table',atelie:'painting-garden',
+};
+export function leisureRank(favorites,kind){
+  return favorites.indexOf(relatedPastime[kind]||kind);
+}

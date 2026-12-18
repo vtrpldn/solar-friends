@@ -418,7 +418,7 @@ function pastime(g,id,stage){
     }
     if(stage===2){
       if(id==='coreto'){
-        cylinder(g,.12,3.47,1.17,'tile',0,3.31,0,8);
+        cylinder(g,.12,2.98,1.17,'tile',0,3.31,0,8);
         ball(g,.16,'shirt',0,3.99,0);
         bunting(g,Math.PI,0);
         g.children.at(-1).position.y=-1.04;
@@ -460,7 +460,7 @@ function pastime(g,id,stage){
     box(g,5,.035,.12,'timber',0,3.1,-2.4);
     if(stage===2){
       for(const [j,x] of [-2.46,-.82,.82,2.46].entries()){
-        tint(box(g,1.21,.047,.93,'tile',x,.087,2),['marigold','rose','blue','jade'][j]);
+        tint(box(g,1.06,.047,.93,'tile',x,.087,2),['marigold','rose','blue','jade'][j]);
         for(const s of sides)box(g,.054,.012,.91,'plaster',x+s*.46,.117,2);
       }
       for(const x of sides){
@@ -517,7 +517,7 @@ function pastime(g,id,stage){
       box(g,5.3,.15,.16,'timber',0,1.1,-2.5);
       cylinder(g,.09,.18,1.23,'stone',0,.69,-.65);
       cylinder(g,.19,.13,1.19,'teal',0,1.41,-.65).rotation.x=1.91;
-    }else{
+    }else if(stage===2){
       for(let i=0;i<16;i++){
         const a=i*Math.PI/8;
         box(g,.18,.12,.13,i%4?'tile':'plaster',-2.55,.76,-.65+.4*Math.cos(a)).position.y+=.4*Math.sin(a);

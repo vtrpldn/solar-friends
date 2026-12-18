@@ -15,6 +15,6 @@ export const freePrograms={},freeVenues={};
 for(const [id,[name,activity,animation,sheltered,materials,description,seats]] of Object.entries(places)){
   freePrograms[id]={site:id==='campo-varzea'?[7,5]:[3,3],shell:null,targetUsableArea:null,
     capacity:{players:seats.length},requirements:description};
-  freeVenues[id]={name,activity,sheltered,materials,description,category:'Recreation',benefit:description,
+  freeVenues[id]={name,recovery:id==='redario'?.055:.035,activity,sheltered,materials,description,category:'Recreation',benefit:description,
     leisure:{animation,seats,duration:55,together:activity,memory:'spent an afternoon at the '+name+'.'}};
 }
