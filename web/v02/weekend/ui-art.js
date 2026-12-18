@@ -3,21 +3,72 @@ import {CAST} from "../residents/roster.js";
 import * as THREE from "three";
 import { createAsset, compactModel, disposeModel } from "../library/catalog.js";
 // Render each catalog illustration once, on demand, outside the game render loop.
+//
+// Reading a finished picture back from the graphics card stops the game until the card has caught
+// up with everything queued there, the village's own frames included: tens of milliseconds each
+// time. So each picture is drawn in an idle moment and copied, still on the card, to its place on
+// one sheet. The sheet is read back once for all that is on it: when it is full, when it holds
+// every picture the player is waiting to see, or a moment after the last picture was asked for.
+// Each picture is then cut out of those pixels in an idle moment, without the card. (Copying the
+// sheet to a canvas would not do: the browser puts the copy off, and every cut-out waits for the
+// card again.)
+const WIDTH = 192,
+  HEIGHT = 144,
+  COLUMNS = 8,
+  ROWS = 6,
+  LULL = 100; // milliseconds without a new request before the sheet is read back
 const cache = new Map(),
-  pending = new Set();
+  pending = new Set(),
+  underway = new Set(), // drawn but not yet shown
+  drawn = [], // on the sheet, not yet read back: [id, column, row]
+  cuts = []; // read back, waiting to be cut out
 let renderer,
   scene,
   camera,
+  sheet,
+  reader,
+  pixels,
+  cut,
+  picture,
+  asked = 0,
+  lull,
   scheduled = false;
+// A graphics context that is lost takes the sheet with it, so what was on the sheet is drawn
+// again, with a new renderer.
+function abandon() {
+  for (const [id] of drawn) {
+    underway.delete(id);
+    pending.add(id);
+  }
+  drawn.length = 0;
+  renderer = null;
+  schedule();
+}
+// Draws one picture and copies it to the next free place on the sheet.
 function render(id) {
   if (!renderer) {
-    renderer = new THREE.WebGLRenderer({
+    const mine = (renderer = new THREE.WebGLRenderer({
       alpha: true,
       antialias: true,
       preserveDrawingBuffer: true,
-    });
-    renderer.setSize(192, 144);
+    }));
+    renderer.setSize(WIDTH, HEIGHT);
     renderer.setPixelRatio(1);
+    renderer.domElement.addEventListener("webglcontextlost", () => {
+      if (renderer === mine) abandon();
+    });
+    const gl = renderer.getContext();
+    sheet = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, sheet);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, WIDTH * COLUMNS, HEIGHT * ROWS);
+    reader = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, reader);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sheet, 0);
+    // The renderer keeps its own note of what is bound, so tell it that the note is out of date.
+    renderer.resetState();
+    cut = Object.assign(document.createElement("canvas"), { width: WIDTH, height: HEIGHT })
+      .getContext("2d", { willReadFrequently: true });
+    picture = cut.createImageData(WIDTH, HEIGHT);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     scene = new THREE.Scene();
@@ -59,32 +110,82 @@ function render(id) {
     );
   camera.lookAt(center);
   camera.updateProjectionMatrix();
-  renderer.render(scene, camera);
-  const src = renderer.domElement.toDataURL("image/png");
-  scene.remove(root);
-  disposeModel(root);
-  return src;
-}
-function drain() {
-  scheduled = false;
-  // Give the open Almanac its illustrations before drawing hidden catalogue entries.
-  const page = document.querySelector('#people[open],#management[open]');
-  const next = page && [...page.querySelectorAll('img[data-art]:not(.ready)')]
-    .find(img=>pending.has(img.dataset.art) && img.getClientRects().length);
-  const id = next?.dataset.art ?? pending.values().next().value;
-  if (!id) return;
-  pending.delete(id);
   try {
-    const src = render(id);
-    cache.set(id, src);
-    document.querySelectorAll(`img[data-art="${id}"]`).forEach((img) => {
-      img.src = src;
-      img.classList.add("ready");
-    });
-  } catch (error) {
-    console.warn(`UI illustration unavailable: ${id}`, error);
+    renderer.render(scene, camera);
+  } finally {
+    scene.remove(root);
+    disposeModel(root);
   }
-  if (pending.size) schedule();
+  const gl = renderer.getContext(), column = drawn.length % COLUMNS, row = Math.floor(drawn.length / COLUMNS);
+  gl.bindTexture(gl.TEXTURE_2D, sheet);
+  gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, column * WIDTH, row * HEIGHT, 0, 0, WIDTH, HEIGHT);
+  renderer.resetState();
+  drawn.push([id, column, row]);
+  underway.add(id);
+}
+function show(id, src) {
+  cache.set(id, src);
+  underway.delete(id);
+  document.querySelectorAll(`img[data-art="${id}"]`).forEach((img) => {
+    img.src = src;
+    img.classList.add("ready");
+  });
+}
+// The card counts rows from the bottom and stores colours already faded by their opacity.
+function cutOut(column, row) {
+  const data = picture.data, across = WIDTH * COLUMNS * 4;
+  for (let y = 0; y < HEIGHT; y++) {
+    let from = (row * HEIGHT + HEIGHT - 1 - y) * across + column * WIDTH * 4, to = y * WIDTH * 4;
+    for (let x = 0; x < WIDTH; x++, from += 4, to += 4) {
+      const opacity = pixels[from + 3];
+      for (let i = 0; i < 3; i++) data[to + i] = opacity && (pixels[from + i] * 255) / opacity;
+      data[to + 3] = opacity;
+    }
+  }
+  cut.putImageData(picture, 0, 0);
+  return cut.canvas.toDataURL("image/png");
+}
+function drain(deadline) {
+  scheduled = false;
+  // An idle moment says how long it lasts. A turn that had to be forced gets a few milliseconds.
+  const until = performance.now() + (deadline && !deadline.didTimeout ? deadline.timeRemaining() - 1 : 6);
+  if (cuts.length) {
+    do {
+      const [id, column, row] = cuts.shift();
+      show(id, cutOut(column, row));
+    } while (cuts.length && performance.now() < until);
+    if (!cuts.length) pixels = null;
+  } else {
+    // What the player is looking at comes before hidden catalogue entries: the open Almanac, or
+    // else whatever has a place on the page.
+    const page = document.querySelector('#people[open],#management[open]') ?? document;
+    const seen = [...page.querySelectorAll('img[data-art]:not(.ready)')]
+      .filter(img=>img.getClientRects().length).map(img=>img.dataset.art);
+    do {
+      const id = seen.find(id=>pending.has(id)) ?? pending.values().next().value;
+      if (!id) break;
+      pending.delete(id);
+      try {
+        render(id);
+      } catch (error) {
+        console.warn(`UI illustration unavailable: ${id}`, error);
+      }
+    } while (drawn.length < COLUMNS * ROWS && performance.now() < until);
+    const eager = seen.some(id=>underway.has(id)) && !seen.some(id=>pending.has(id));
+    const quiet = performance.now() - asked;
+    clearTimeout(lull);
+    // The one wait for the graphics card.
+    if (drawn.length && (drawn.length === COLUMNS * ROWS || eager || (!pending.size && quiet >= LULL))) {
+      const gl = renderer.getContext(), rows = Math.ceil(drawn.length / COLUMNS);
+      pixels = new Uint8Array(WIDTH * COLUMNS * HEIGHT * rows * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, reader);
+      gl.readPixels(0, 0, WIDTH * COLUMNS, HEIGHT * rows, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      renderer.resetState();
+      if (gl.isContextLost()) abandon();
+      else cuts.push(...drawn.splice(0));
+    } else if (drawn.length && !pending.size) lull = setTimeout(schedule, LULL - quiet);
+  }
+  if (pending.size || cuts.length) schedule();
 }
 function schedule() {
   if (scheduled) return;
@@ -102,6 +203,9 @@ export function illustrate(img, id) {
     img.classList.add("ready");
     return;
   }
+  // One on its way will find this frame too when it is shown.
+  if (underway.has(id)) return;
   pending.add(id);
+  asked = performance.now();
   schedule();
 }
