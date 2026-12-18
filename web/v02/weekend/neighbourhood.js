@@ -1,5 +1,7 @@
 // Informal invitations live on the host's downtime. Losing a host, a site
 // or a safe route never leaves a reservation on a building or another job.
+import {paddle} from './canoe.js';
+import {outings,outingChoices,outingPose} from './outings.js';
 import {tradition} from './traditions.js';
 import {calendar,HOUR,weatherAt} from './weather.js';
 import {rememberLeisure} from './resident-mind.js';
@@ -15,6 +17,7 @@ const mimes=[
   ['mimeFish','Swimming?','A fish!'],
 ];
 const circles={
+  ...outings,
   charades:['Playing charades','Guess what I am.','No sound effects!','played charades.',5],
   peteca:['Playing peteca','Bora bater peteca?','Let’s see how long we can keep it up!','kept the peteca in the air.',2],
   frevo:['Dancing frevo','Can you show me that step again?','Slowly first?','danced frevo with spinning umbrellas.',5],
@@ -96,7 +99,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
   };
   if(free && !s.rain && !(r.inviteAfter>s.time))for(const friend of s.people){
     const a=friend.downtime;
-    if(!a?.circle || a.host!==friend.id || a.elapsed>29 || distance(r,a.target)>12 ||
+    if(!a?.circle || a.host!==friend.id || a.elapsed>29 || distance(r,a.destination||a.bank||a.beach?friend:a.target)>12 && distance(r,a.target)>22 ||
       (sport(a.kind) && (!mild || r.energy<56)))continue;
     const members=active(s,a.circle);
     const place=Array.from({length:circles[a.kind][4]},(_,j)=>j).find(j=>!members.some(p=>p.downtime.place===j));
@@ -105,7 +108,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     const preference=fav.includes(interest[a.kind]);
     const score=(tradition(s,r,a.kind,friend.id)?5:0)+(a.kind==='fireSong'?15:6)+affinity+Number(preference)*2+(100-r.needs.social)/26-distance(r,a.target)/10;
     add(session(a.kind,'Joining '+friend.name+' · '+circles[a.kind][0],'wave',60,score),
-      {circle:a.circle,host:a.host,place,anchor:a.anchor,site:a.site,bank:a.bank});
+      {circle:a.circle,host:a.host,place,anchor:a.anchor,site:a.site,bank:a.bank,destination:a.destination,beach:a.beach});
   }
   if(s.rain){
     // The table has its own sheltered seats for reading, resting and drinks.
@@ -124,6 +127,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
       add(session('laundry','Washing clothes','scrub',12,8,wash),{line:line.id});
   }
   if(s.rain || hour<6 || hour>22)return choices;
+  if(free && !(r.inviteAfter>s.time))outingChoices(s,r,i,api,sites,hour,day,cycle,invite,add,foodPortions);
   const rede=find('hammock');
   if(rede)add(session('rede','Reading in the rede','rede',46,(r.energy<60?9:4)+Number(fav.includes('hammock'))*3,rede));
   if(home && hour<10 && home.sweptDay!==day)
@@ -171,6 +175,19 @@ export function socialChoices(s,r,i,api,cycle,penalty){
 }
 
 export function socialTarget(s,r,i,c,api){
+  if(c.kind==='paddle'){
+    const target={x:c.building.x+1,z:c.building.z+4};
+    return api.route(r,target)?target:null;
+  }
+  if(c.destination||c.beach){
+    const center=c.destination||c.beach;
+    const point=api.groundSpot(r,center,i+c.place,false,true);
+    if(point && (!c.beach||Math.abs(point.z-center.z)<=1)){
+      c.anchor=center;
+      return point;
+    }
+    return;
+  }
   if(c.bank){
     const target=c.place?api.river({x:c.bank.x,z:c.bank.z+(c.place===1?1:-1)}):c.bank;
     return target && distance(target,c.bank)<2.5 && api.route(r,target)?target:null;
@@ -355,13 +372,14 @@ function gather(s,r,a,dt){
       a.animation=t<3||a.remaining<4?'walk':t<7?'wade':'swim';
       break;
     }
-    case 'grill':
-      if(!index)s.lastGrill=calendar(s.time).absoluteDay;
+    case 'riverside':case 'grill':
+      if(!index && a.kind==='grill')s.lastGrill=calendar(s.time).absoluteDay;
       if(t>12 && !a.served && r.needs.hunger<92 && foodPortions(s)>s.people.length && eatMeal(s)){
         a.served=true;r.needs.hunger=Math.min(100,r.needs.hunger+28);
       }
-      a.animation=a.served?'eat':index===0?'grill':'chat';
+      a.animation=a.served?'eat':a.kind==='riverside'?'crossSit':index===0?'grill':'chat';
       break;
+    case 'stars':case 'dawn':case 'trail':case 'shore':outingPose(s,r,a,t,index);break;
     default:a.animation=index%2?'chairListen':'chairTalk';
   }
 }
@@ -371,6 +389,7 @@ export function neighbourhoodStep(s,r,a,dt,api){
   const t=a.elapsed, day=calendar(s.time).absoluteDay;
   const site=()=>api.sites.find(p=>p.id===a.site);
   switch(a.kind){
+    case 'paddle':if(t>=1){a.duration=0;paddle(s,r,site());}break;
     case 'rede':
       a.animation=t<24?'rede':'redeNap';
       if(t>24){a.label='Dozing with a book';r.energy=Math.min(100,r.energy+dt*.18);}

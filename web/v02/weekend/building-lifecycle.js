@@ -23,6 +23,7 @@ export function removalYield(p,defs,recipes,mode){
  return {recovered,lost};
 }
 export function removalError(s,id,mode,defs){
+  if(s.people.some(r=>r.canoe?.site===id))return 'Wait for the canoe to return.';
  const p=s.projects.find(p=>p.id===id);
  if(!p||defs[p.key].natural||!['salvage','demolish'].includes(mode))return 'Choose a constructed building.';
  if(p.cultivation?.beds.some(b=>['planted','growing','harvestable'].includes(b.stage)))return 'Clear or harvest the standing crops before removing this site.';

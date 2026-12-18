@@ -33,6 +33,10 @@ export function activityOffset(a,entry,offset,target,lag,yaw){
     entry.root.localToWorld(offset).sub(target).multiplyScalar(ease);
     return entry.root.rotation.y+Math.PI;
   }
+  if(a.kind==='shore' && a.waterZ!=null && a.sharedTime){
+    const u=smooth(a.sharedTime-lag,20,27)*smooth(Math.min(a.duration-t,a.remaining??60),0,6);
+    if(a.animation==='swim'){offset.z=2*(a.waterZ-a.target.z)*u;offset.y=-.78*u;}
+  }
   if(a.kind==='banho' && a.waterX!=null && a.sharedTime){
     const play=a.sharedTime-lag;
     const leave=smooth(Math.min(a.duration-t,a.remaining??60),0,5);

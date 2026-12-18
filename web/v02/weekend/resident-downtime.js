@@ -87,7 +87,7 @@ export function idleActivity(s,r,i,dt,api) {
       const center=activity.facing||activity.target;
       if(inviteConversation(s,r,i,api,{center,near:center,idleOnly:true}))return;
     }
-    if(activity.elapsed<activity.duration)return;
+    if(r.canoe || activity.elapsed<activity.duration)return;
     clearDowntime(r);r.target=null;
   }
 

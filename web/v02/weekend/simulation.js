@@ -1345,6 +1345,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   }
   op.status = recipe.gathering ? "Gathering local resources" : recipe.craft ? craftStage(recipe,op.work) : "Working";
   if (r.energy < 25) { r.action = "idle"; r.operation = null; return true; }
+  if(isFishing(op.recipe) && s.people.some(a=>a.canoe?.site===p.id)){op.status='Waiting for canoe';return true;}
   if(isFishing(op.recipe) && launchCanoe(s,r,p,op))return true;
   return workOnBatch(s,r,dt,op,p,recipe,node,output);
 }

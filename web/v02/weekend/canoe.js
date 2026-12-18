@@ -14,6 +14,7 @@ const names={
 };
 const stages=Object.keys(names);
 export function voyageLabel(c){
+  if(c.leisure)return 'Pleasure paddle · '+names[c.stage];
   if(c.stage==='cast')return c.net?'Setting the net':'Casting a line';
   if(c.stage==='haul' && !c.caught)return c.net?'Retrieving the net':'Reeling in';
   return names[c.stage];
@@ -91,6 +92,17 @@ export function netTripPossible(s,p){
   const travel=['board','out','cast'].reduce((t,stage)=>t+duration({...lane,stage}),0);
   return netOpen(s.time)&&netOpen(s.time+travel+1);
 }
+export function canPaddle(s,r,p){
+  return !s.rain && r.energy>=65 && Math.min(r.needs.hunger,r.needs.hydration,r.needs.bladder,r.needs.bowels)>55 &&
+    !s.people.some(a=>a.canoe?.site===p.id) && !s.operations.some(o=>!o.done&&o.site===p.id) && fishingLane(s,p);
+}
+export function paddle(s,r,p){
+  const lane=canPaddle(s,r,p);
+  if(!lane)return;
+  r.canoe={site:p.id,stage:'board',at:s.time,start:s.time,leisure:true,...lane};
+  r.x=p.x+1;r.z=p.z+4;r.walk=[];r.target=null;r.moveSpeed=0;r.action='produce';
+  r.downtime=null;r.lastPaddle=s.time;
+}
 export function launchCanoe(s,r,p,op){
   const lane=fishingLane(s,p);
   if(!lane)return false;
@@ -119,7 +131,7 @@ export function canoeTurn(s,r,dt,work) {
       c.stage='haul';c.at=s.time;
     }
   }else{
-    r.work+=dt;
+    if(!c.leisure)r.work+=dt;
     r.energy=Math.max(0,r.energy-dt*((c.stage==='out'||c.stage==='home') ? .085 : .032));
     if(s.time-c.at>=seconds){
       if(c.stage==='land'){
@@ -128,17 +140,18 @@ export function canoeTurn(s,r,dt,work) {
         r.cargo=!!c.caught;
         r.action=c.caught?'carry':'idle';
         if(!c.caught)r.operation=null;
+        if(c.leisure){r.needs.fun=Math.min(100,r.needs.fun+18);return;}
         op.status=c.caught?'Carrying catch home':'Waiting to resume fishing';
         return;
       }
       c.at+=seconds;
-      c.stage=stages[stages.indexOf(c.stage)+1];
+      c.stage=c.leisure&&c.stage==='out'?'turn':stages[stages.indexOf(c.stage)+1];
     }
   }
   const pose=canoePose(c,s.time);
   r.x=p.x+1+pose.personX/2;
   r.z=p.z+2.5+pose.personZ/2;
-  op.status=voyageLabel(c);
+  if(!c.leisure)op.status=voyageLabel(c);
 }
 
 // Aboard assignments, unlike ordinary walking routes, must survive a save.
@@ -153,7 +166,9 @@ export function validCanoes(s){
       c.start<0||c.start>c.at||c.at>s.time||s.time-c.at>=duration(c)+1)return false;
     const p=s.projects.find(p=>p.id===c.site);
     const op=s.operations?.find(o=>o.id===r.operation);
-    if(!p||p.key!=='fishing-pier'||p.removal||!op||op.site!==c.site||op.done||
+    if(!p||p.key!=='fishing-pier'||p.removal)return false;
+    if(c.leisure){if(op||c.caught||c.net||['cast','fish','haul'].includes(c.stage))return false;}
+    else if(!op||op.site!==c.site||op.done||
       !isFishing(op.recipe)||c.net!==(op.recipe==='tide_net')||
       op.phase!==(c.caught?'return':'process')||(c.caught&&stages.indexOf(c.stage)<stages.indexOf('haul')))return false;
     const lane=fishingLane(s,p);
