@@ -9,6 +9,8 @@ export function conversationMotion(r) {
  if(task?.kind!=='social')return null;
  if(!task.elapsed)return 'look';
  if(task.elapsed<1.6)return 'wave';
+ if(task.conversation?.album && task.elapsed<11)
+   return task.conversation.lead===r.id?'showPage':'listen';
  const turn=dialogueBeat(task.elapsed)%2;
  const first=task.conversation?.lead ?? (r.id<task.partner?r.id:task.partner);
  const speaking=(r.id===first?0:1)===turn;
@@ -47,6 +49,7 @@ export function gestureTime(r,motion,clock,lag,index) {
   if(rest?.local && rest.arrived && !r.walk.length)return rest.sharedTime?Math.max(0,rest.sharedTime-lag):elapsed;
   switch(motion) {
     // The partners' steps, drum responses and tabletop turns share a clock.
+    case 'showPage': case 'write': case 'photo': case 'sketch': return elapsed;
     case 'rede': case 'ginga': case 'embaixadinhas': case 'cafe': case 'terere': case 'chimarrao': return elapsed;
     case 'violao': case 'dance': return clock;
     case 'dominoes': return clock+slot*3;

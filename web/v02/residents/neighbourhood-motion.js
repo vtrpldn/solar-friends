@@ -1,3 +1,4 @@
+import {poseHobby,hobbyProps} from './hobby-motion.js';
 import {addMonobloc} from './monobloc.js';
 import {festaProps,poseFesta} from './festa-motion.js';
 import * as THREE from 'three';
@@ -11,6 +12,7 @@ const windowed=(t,a,b,c,d)=>smooth(t,a,b)-smooth(t,c,d);
 const feet=[new THREE.Vector3(),new THREE.Vector3()];
 const tools={
   ...festaProps,
+  ...hobbyProps,
   cadeira:addMonobloc,
   pages(g){
     for(const side of [-1,1]){
@@ -90,6 +92,7 @@ export function poseNeighbourhood(rig,a,t,reach){
     item.visible=true;item.position.set(x,y,z);item.rotation.set(0,0,0);
     return item;
   }
+  poseHobby(rig,a,t,reach,show);
   poseFesta(rig,a,t,reach,show);
   if(a==='trayWalk'||a==='washWalk'){
     const tray=a==='trayWalk';

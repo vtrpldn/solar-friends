@@ -8,7 +8,13 @@ import {harvestOutput} from './biological-production.js';
 import {riverCenter,riverWidth} from './river-layout.js';
 import {sitePosition} from './leisure.js';
 
+const mimes=[
+  ['mimeBird','A chicken?','A bird!'],
+  ['mimeTree','A scarecrow?','A tree in the wind!'],
+  ['mimeFish','Swimming?','A fish!'],
+];
 const circles={
+  charades:['Playing charades','Guess what I am.','No sound effects!','played charades.',5],
   peteca:['Playing peteca','Bora bater peteca?','Let’s see how long we can keep it up!','kept the peteca in the air.',2],
   frevo:['Dancing frevo','Can you show me that step again?','Slowly first?','danced frevo with spinning umbrellas.',5],
   repente:['Trading verses of repente','Me dá um mote?','E se for sobre a gente?','traded rhymes until we ran out of breath.',5],
@@ -147,6 +153,9 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     const near=key=>sites.some(p=>p.key===key && distance(r,p)<9);
     const weekend=day%7>=5;
     const options=hobbies(profileFor(r),hour,weekend,near,month);
+    if(hour>=16 && (weekend || hour>=18) && (cycle+i)%5===3 &&
+       profileFor(r).interests.includes('stories') && s.people.some(p=>nearby(p) &&
+         ready(s,p) && (r.friendships?.[p.id]||0)>=15))invite('charades',8);
     if(options.length && (cycle+i)%3===2){
       const type=options[(day+i+Math.floor(hour/2))%options.length];
       invite(type,weekend?8:6);
@@ -269,6 +278,16 @@ function gather(s,r,a,dt){
     rememberLeisure(s,leader,r,circles[a.kind][3]);
   }
   switch(a.kind){
+    case 'charades':{
+      const turn=Math.floor(t/14),phase=t%14,actor=turn%people.length;
+      const guesser=(actor+1)%people.length;
+      const [motion,guess,answer]=mimes[(turn+a.exchange)%mimes.length];
+      a.facing=people[index===actor?guesser:actor].downtime.target;
+      a.animation=phase>=11?(index===actor?'laugh':'clap'):
+        index===actor?motion:index===guesser && phase>=6?'chat':'look';
+      a.guess=index===guesser && phase>=6 && phase<11?(phase<8.5?guess:answer):null;
+      break;
+    }
     case 'peteca':
       a.animation=index?'volleyBack':'volley';
       a.label='Peteca · '+(Math.floor(t/1.4)+1)+' hits';
@@ -419,6 +438,7 @@ export function neighbourhoodSpeech(r){
   if(t<3)return;
   if(t<6 && a.part===1)return circles[a.kind][2];
   if(t<6)return;
+  if(a.kind==='charades')return a.guess;
   if(a.kind==='repente'){
     const line=Math.floor((t-6)/3.4);
     if(line<0 || line%7===6 || a.part!==line%2)return;

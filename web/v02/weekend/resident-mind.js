@@ -1,3 +1,5 @@
+import {calendar} from './weather.js';
+import {hobbyFor} from './personal-hobbies.js';
 import {scriptFor} from './resident-dialogue.js';
 import {foodPortions} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
@@ -70,7 +72,15 @@ export function meetingConcern(s,r,topic){
 }
 
 export function conversationFor(s, a, b) {
-  return scriptFor(s,a,b,conversationTopic(s,a,b));
+  const topic=conversationTopic(s,a,b);
+  if(topic.kind!=='support')for(const [artist,friend] of [[a,b],[b,a]]){
+    const album=artist.mind?.album;
+    if(!album || album.shared || (artist.friendships?.[friend.id]||0)<20)continue;
+    const hobby=hobbyFor(artist);
+    return {kind:'interest',lead:artist.id,topic:hobby.title,subject:hobby.title,album:true,
+      lines:[hobby.question,hobby.reply]};
+  }
+  return scriptFor(s,a,b,topic);
 }
 
 function conversationTopic(s, a, b) {
@@ -86,6 +96,8 @@ function conversationTopic(s, a, b) {
 
 export function finishConversation(s, a, b, conversation) {
   const exchange = conversation || conversationFor(s, a, b);
+  const album=(exchange.lead===a.id?a:b).mind?.album;
+  if(exchange.album && album)album.shared=true;
   for (const [r, other] of [[a, b], [b, a]]) {
     r.friendships ??= {};
     // A common interest and being listened to are meaningful in different ways.
@@ -156,6 +168,8 @@ export function leisurePreference(r, kind) {
 }
 
 export function currentThought(s, r, catalog) {
+  if(r.downtime?.kind==='hobby' || r.needTask?.hobby)return 'I’ve got a little time for '+hobbyFor(r).title+'.';
+  if(r.needTask?.conversation?.album)return r.needTask.conversation.lines[r.needTask.conversation.lead===r.id?0:1];
   if (r.needTask?.kind === 'social') return `Making time to talk about ${r.needTask.conversation?.topic || 'life in the village'}.`;
   if (r.needTask?.kind === 'fun') return profileFor(r).reflection;
   if (r.tentPhase || r.sleepUntil) return 'Time to rest. The village can wait a little.';
@@ -170,6 +184,9 @@ export function currentThought(s, r, catalog) {
 export function validMind(r, people, time) {
   const m = r.mind;
   if (m === undefined) return true; // Existing villages acquire memories as they live.
+  const album=m?.album;
+  if(album!==undefined && (!Number.isSafeInteger(album?.pages) || album.pages<1 ||
+    !Number.isSafeInteger(album.day) || album.day<0 || typeof album.shared!=='boolean' || !hobbyFor(r)))return false;
   return !!m && typeof m === 'object' && !Array.isArray(m) &&
     Number.isFinite(m.quietUntil) && m.quietUntil >= 0 && m.quietUntil <= time + 100 &&
     (m.fulfilled === undefined || m.fulfilled === profileFor(r).aspiration.key) &&
@@ -178,4 +195,19 @@ export function validMind(r, people, time) {
       typeof memory.text === 'string' && memory.text.length > 0 && memory.text.length <= 300 &&
       Number.isFinite(memory.time) && memory.time >= 0 && memory.time <= time &&
       (memory.other === undefined || (memory.other !== r.id && people.some(p => p.id === memory.other))));
+}
+
+// An interrupted attempt leaves no finished page. A friend can hear about
+// the collection once, when the two next have a conversation.
+export function enjoyHobby(s,r,a){
+  if(a.elapsed<Math.min(24,a.duration) || a.finishedPage)return;
+  const day=calendar(s.time).absoluteDay;
+  const mind=ensureMind(r);
+  if(mind.album?.day===day)return;
+  a.finishedPage=true;
+  const pages=(mind.album?.pages||0)+1;
+  mind.album={day,pages,shared:mind.album?.shared||false};
+  r.needs.fun=Math.min(100,r.needs.fun+8);
+  if(pages===1)rememberShared(s,r,hobbyFor(r).memory);
+  else if(pages%5===0)rememberShared(s,r,'I put together another five pages of '+hobbyFor(r).title+'.');
 }

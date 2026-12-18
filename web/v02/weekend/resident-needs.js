@@ -1,3 +1,4 @@
+import {personalVisit} from './personal-hobbies.js';
 import {lunchPlace,shareLunch} from './shared-lunch.js';
 import {onFoot} from './resident-control.js';
 import {rememberAssignment} from './resident-decisions.js';
@@ -7,7 +8,7 @@ import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
-import {committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
+import {enjoyHobby,committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
 import {ensureHydrology,extractWater} from './hydrology.js';
 import {nodeIndex} from './wild-land.js';
 import { useWater } from './infrastructure.js';
@@ -78,6 +79,7 @@ function urgentNeed(s,n){
 // repeated sleep/exit loops while the uncollected goods remain safely at site.
 export function chooseNeed(s,r,i,api) {
  const physical=['hunger','bladder','bowels','hydration'];
+ if(r.needTask?.hobby && s.rain)cancelNeed(s,r);
  if(r.needTask?.animation==='rede' && (s.rain || !s.infrastructure.nodes[r.needTask.site]?.enabled))cancelNeed(s,r);
  if(r.needTask?.slot!=null){
    const p=(api.sites||s.projects).find(p=>p.id===r.needTask.site);
@@ -194,8 +196,13 @@ export function chooseNeed(s,r,i,api) {
     assign(s,r,kind,facility.spot,{site:facility.node.id,label:'Reading in the rede',animation:'rede'});return;
    }
    if(facility?.visit){assign(s,r,kind,facility.spot,facility.visit);return;}
-   const spot=facility?.spot || api.groundSpot(r,api.camp(),i+3);
+   const hobby=!facility && !s.rain && personalVisit(s,r,null);
+   const spot=facility?.spot || (hobby && api.groundSpot(r,r,i+3)) || api.groundSpot(r,api.camp(),i+3);
    if(spot){
+    if(hobby){
+      assign(s,r,kind,spot,{hobby:true,label:hobby.label,animation:hobby.animation});
+      return;
+    }
     const place=facility?.node.kind,fire=place==='fire-circle',reading=['reading-room','outdoor-classroom','community-hall'].includes(place);
     assign(s,r,kind,spot,{site:facility?.node.id,label:fire?'Sitting by the fire':reading?'Reading for a while':'Taking a stretching break',animation:fire?'fire-sit':reading?'read':'stretch',facing:fire?{x:facility.node.x,z:facility.node.z}:null});return;
    }
@@ -262,6 +269,7 @@ export function advanceNeed(s,r,dt,api) {
  // Company and enjoyment build while they are there, not only when they leave.
  if(task.kind==='gather'){r.needs.social=clamp(r.needs.social+dt*.5);r.needs.fun=clamp(r.needs.fun+dt*.4);}
  task.elapsed+=dt;
+ if(task.hobby)enjoyHobby(s,r,task);
  if(task.slot!=null)shareLeisure(s,r,task,dt);
  if(r.action==='toilet')r.toiletTime=task.elapsed;
  if(r.action==='wash')r.washTime=task.elapsed;

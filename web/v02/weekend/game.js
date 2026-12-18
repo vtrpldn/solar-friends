@@ -1,3 +1,4 @@
+import {hobbyFor} from './personal-hobbies.js';
 import {createInspector} from './building-controls.js';
 import {pathRoutes,pathId} from './path-work.js';
 import {applyLocalFinishes} from "../library/local-finishes.js";
@@ -3107,6 +3108,12 @@ function renderResidents() {
         paragraph('A personal hope','h3');paragraph(`${wish.label} · ${wish.status}`);paragraph(wish.reason);
         paragraph('About '+r.name,'h3');paragraph(profile.bio);
         paragraph(profile.effect);paragraph(`Enjoys ${profile.hobby.toLowerCase()}.`);
+        const hobby=hobbyFor(r);
+        if(hobby){
+          paragraph('For fun','h3');
+          const pages=r.mind?.album?.pages||0;
+          paragraph(hobby.title[0].toUpperCase()+hobby.title.slice(1)+(pages?' · '+pages+(pages===1?' page':' pages'):''));
+        }
         paragraph('Recent memories','h3');
         if(!r.mind?.memories.length)paragraph('Memories will appear after conversations, personal time, and meaningful village milestones.');
         else for(const memory of r.mind.memories.slice(0,3))paragraph(memory.text);

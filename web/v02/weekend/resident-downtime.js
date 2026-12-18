@@ -5,7 +5,8 @@ import {routine,routineBonus} from './resident-decisions.js';
 import {COMMUNITY} from '../library/community-defs.js';
 import {reserveLeisure, invited, shareLeisure, sitePosition, visitorsAt} from './leisure.js';
 import {profileFor} from './resident-personality.js';
-import {leisurePreference} from './resident-mind.js';
+import {personalVisit} from './personal-hobbies.js';
+import {leisurePreference,enjoyHobby} from './resident-mind.js';
 import {inviteConversation} from './resident-needs.js';
 
 const ACTIVITIES = {
@@ -75,7 +76,8 @@ export function idleActivity(s,r,i,dt,api) {
     // Company found while relaxing starts a conversation: readily by the fire,
     // now and then wherever two residents happen to be resting close by.
     const fire=activity.kind==='fire'||activity.kind==='table';
-    if(activity.local)neighbourhoodStep(s,r,activity,dt,api);
+    if(activity.kind==='hobby')enjoyHobby(s,r,activity);
+    else if(activity.local)neighbourhoodStep(s,r,activity,dt,api);
     else if(activity.kind==='thermos')shareThermos(s,r,activity,dt);
     else if(activity.slot!=null)shareLeisure(s,r,activity,dt);
     else if(activity.kind!=='walk' && activity.elapsed>6 && r.needs.social<profileFor(r).temperament.acceptsAt &&
@@ -93,6 +95,8 @@ export function idleActivity(s,r,i,dt,api) {
   const hour=(9+s.time*.45/60)%24;
   const penalty=key=>{const index=(r.leisureRecent||[]).indexOf(key);return index<0?0:10-index*3;};
   const candidates=socialChoices(s,r,i,api,cycle,penalty).map(c=>({...c,local:true}));
+  const hobby=personalVisit(s,r,api);
+  if(hobby)candidates.push({...hobby,score:hobby.score-penalty(hobby.key)});
   const drink=thermosBreak(s,r);
   const breakPartner=drink && s.people.find(a=>a!==r && a.downtime?.kind==='thermos' && !a.downtime.companion && Math.hypot(a.x-r.x,a.z-r.z)<4);
   if(drink && !s.rain)candidates.push({...drink,key:'thermos',score:5+(breakPartner?2:0)});
@@ -138,7 +142,7 @@ export function idleActivity(s,r,i,dt,api) {
     else if(venue)target=visit?.target;
     else if(candidate.building)target=api.projectSpot(candidate.building,r);
     else{
-      const center=candidate.kind==='thermos' && breakPartner?breakPartner.downtime.target:api.camp();
+      const center=candidate.kind==='hobby'?r:candidate.kind==='thermos' && breakPartner?breakPartner.downtime.target:api.camp();
       target=api.groundSpot(r,center,i+cycle*2);
     }
     if(!target)continue;
