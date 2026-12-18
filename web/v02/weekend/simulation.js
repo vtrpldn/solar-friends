@@ -2766,9 +2766,12 @@ function prepareNavigation(s){
 function invalidateNavigation(s){navigationCaches.delete(s);if(activeNavigation?.state===s)activeNavigation=null;}
 // The navigation cache remembers a yes or no per half-cell point of the map in a flat array
 // (0 not asked yet, 1 no, 2 yes); any other point falls back to a map keyed by its coordinates.
+// Only the exact points share an entry. The sums below round, so a walker who stopped at
+// -0.49999999999999994 would otherwise pass for the point at -0.5, and where the two differ (one
+// is on the edge of a road, the other a hair off it) both would get whichever was asked first.
 function halfCell(x,z){
   const gx=(x-CELL_MIN)*2,gz=(z-CELL_MIN)*2;
-  return gx>=0&&gz>=0&&gx<HALF_CELLS&&gz<HALF_CELLS&&Number.isInteger(gx)&&Number.isInteger(gz)?gx+gz*HALF_CELLS:-1;
+  return gx>=0&&gz>=0&&gx<HALF_CELLS&&gz<HALF_CELLS&&Number.isInteger(gx)&&Number.isInteger(gz)&&CELL_MIN+gx/2===x&&CELL_MIN+gz/2===z?gx+gz*HALF_CELLS:-1;
 }
 const cellAnswers=()=>({flat:new Int8Array(HALF_CELLS*HALF_CELLS),other:new Map()});
 function occupied(s,x,z){
