@@ -203,6 +203,10 @@ export function illustrate(img, id) {
     img.classList.add("ready");
     return;
   }
+  // A frame that showed something else is waiting again, in view like any new one, and must not
+  // go on showing the other thing under this name.
+  img.classList.remove("ready");
+  img.removeAttribute("src");
   // One on its way will find this frame too when it is shown.
   if (underway.has(id)) return;
   pending.add(id);
