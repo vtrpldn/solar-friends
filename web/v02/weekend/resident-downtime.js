@@ -1,3 +1,4 @@
+import {familiarCompany} from './traditions.js';
 import {socialChoices,socialTarget,neighbourhoodStep,circleEnded} from './neighbourhood.js';
 import {HOUR} from './weather.js';
 import {thermosBreak,shareThermos} from './everyday-life.js';
@@ -113,7 +114,7 @@ export function idleActivity(s,r,i,dt,api) {
     const key=`site:${site.id}`;
     const invitation=venue && invited(s,site)?8:0;
     const company=venue && visitorsAt(s,site).some(a=>a!==r)?2:0;
-    const score=3+invitation+company+leisurePreference(r,kind)+(choice.kind==='fire'?(hour>=17||hour<7?4:-2):0)
+    const score=3+familiarCompany(s,r,site.id)+invitation+company+leisurePreference(r,kind)+(choice.kind==='fire'?(hour>=17||hour<7?4:-2):0)
       -(Math.hypot(site.x-r.x,site.z-r.z)/30)-penalty(key);
     candidates.push({...choice,key,site:site.id,sheltered,score,building:site});
   }

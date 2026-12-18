@@ -3114,6 +3114,11 @@ function renderResidents() {
           const pages=r.mind?.album?.pages||0;
           paragraph(hobby.title[0].toUpperCase()+hobby.title.slice(1)+(pages?' · '+pages+(pages===1?' page':' pages'):''));
         }
+        const traditions=r.rituals?.filter(v=>v.count>=2).slice(0,3);
+        if(traditions?.length){
+          paragraph('Little traditions','h3');
+          for(const v of traditions)paragraph(v.label+' with '+s.people.find(p=>p.id===v.friend)?.name+' · '+v.count+' days together');
+        }
         paragraph('Recent memories','h3');
         if(!r.mind?.memories.length)paragraph('Memories will appear after conversations, personal time, and meaningful village milestones.');
         else for(const memory of r.mind.memories.slice(0,3))paragraph(memory.text);

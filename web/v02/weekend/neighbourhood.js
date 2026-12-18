@@ -1,5 +1,6 @@
 // Informal invitations live on the host's downtime. Losing a host, a site
 // or a safe route never leaves a reservation on a building or another job.
+import {tradition} from './traditions.js';
 import {calendar,HOUR,weatherAt} from './weather.js';
 import {rememberLeisure} from './resident-mind.js';
 import {profileFor} from './resident-personality.js';
@@ -86,7 +87,10 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     if(s.people.some(p=>p.downtime?.circle && nearby(p)))return;
     if(performance(type) && s.people.some(p=>p.musicBreakUntil>s.time || performance(p.downtime?.kind)))return;
     if(choices.some(c=>c.kind===type) || s.people.some(a=>a.downtime?.kind===type))return;
-    add(session(type,circles[type][0],'wave',55,score,building),{
+    const date=tradition(s,r,type,null,building?.id);
+    const expected=date && s.people.find(p=>p.id===date.friend && nearby(p) && ready(s,p));
+    add(session(type,circles[type][0],'wave',55,score+(expected?4:0),building),{
+      preferred:expected && date.anchor,
       circle:r.id+'@'+s.time,host:r.id,place:0,...extra
     });
   };
@@ -99,7 +103,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     if(place==null)continue;
     const affinity=Math.min(4,(r.friendships?.[friend.id]||0)/14);
     const preference=fav.includes(interest[a.kind]);
-    const score=(a.kind==='fireSong'?15:6)+affinity+Number(preference)*2+(100-r.needs.social)/26-distance(r,a.target)/10;
+    const score=(tradition(s,r,a.kind,friend.id)?5:0)+(a.kind==='fireSong'?15:6)+affinity+Number(preference)*2+(100-r.needs.social)/26-distance(r,a.target)/10;
     add(session(a.kind,'Joining '+friend.name+' · '+circles[a.kind][0],'wave',60,score),
       {circle:a.circle,host:a.host,place,anchor:a.anchor,site:a.site,bank:a.bank});
   }
@@ -183,7 +187,7 @@ export function socialTarget(s,r,i,c,api){
       const angle=[0,Math.PI,Math.PI/2,-Math.PI/2,Math.PI/4,-3*Math.PI/4][c.place];
       const slot=(center,angle)=>({x:center.x+radius*Math.sin(angle),z:center.z+radius*Math.cos(angle)});
       for(let j=0;j<(c.anchor?1:16);j++){
-        const center=c.anchor||{x:Math.round(r.x+3*Math.cos(j*2.4)),z:Math.round(r.z+3*Math.sin(j*2.4))};
+        const center=c.anchor||(!j && c.preferred && distance(r,c.preferred)<7?c.preferred:null)||{x:Math.round(r.x+3*Math.cos(j*2.4)),z:Math.round(r.z+3*Math.sin(j*2.4))};
         if(!c.anchor && ['peteca','frevo','repente','peDeSerra'].includes(c.kind)){
           // Leave room around the players for umbrellas and instruments.
           if(![-1.4,-.7,0,.7,1.4].every(x=>api.openPatch({x:center.x+x,z:center.z-1.5},{x:center.x+x,z:center.z+1.5})))continue;

@@ -1,3 +1,4 @@
+import {shareRitual} from './traditions.js';
 import {calendar} from './weather.js';
 import {hobbyFor} from './personal-hobbies.js';
 import {scriptFor} from './resident-dialogue.js';
@@ -129,6 +130,10 @@ export function rememberLeisure(s, a, b, memory) {
   for(const [r,other] of [[a,b],[b,a]]){
     r.friendships??={};
     r.friendships[other.id]=Math.min(100,(r.friendships[other.id]||0)+2);
+    const visit=r.downtime||r.needTask;
+    if(visit?.circle||visit?.slot!=null||visit?.kind==='thermos')
+      shareRitual(s,r,other,visit.circle?visit.kind:visit.kind==='thermos'?'thermos':'venue',
+        visit.label.split(' · ')[0].split(' with ')[0],visit.site,visit.anchor);
     // An especially popular pastime shouldn't crowd out every other memory.
     const text=other.name+' and I '+memory;
     if(!r.mind?.memories.some(m=>m.text===text))remember(s,r,'personal',text,other);
@@ -182,6 +187,10 @@ export function currentThought(s, r, catalog) {
 }
 
 export function validMind(r, people, time) {
+  if(r.rituals!==undefined && (!Array.isArray(r.rituals)||r.rituals.length>10||r.rituals.some(v=>
+    !v || !people.some(p=>p!==r&&p.id===v.friend)||typeof v.label!=='string'||typeof v.kind!=='string'||
+    !Number.isInteger(v.count)||v.count<1||!Number.isInteger(v.day)||!Number.isInteger(v.hour)||
+    (v.anchor && !Number.isFinite(v.anchor.x+v.anchor.z)))))return false;
   const m = r.mind;
   if (m === undefined) return true; // Existing villages acquire memories as they live.
   const album=m?.album;
