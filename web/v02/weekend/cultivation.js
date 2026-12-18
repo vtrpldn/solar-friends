@@ -1,5 +1,5 @@
 import {tendedProjects} from './wild-land.js';
-import {rainfallRate} from './weather.js';
+import {calendar,rainfallRate} from './weather.js';
 import {cropStress,validCropStress} from './crop-stress.js';
 import {materialMass} from './material-measures.js';
 import {GAME_DAY,growthRate} from './biological-production.js';
@@ -117,7 +117,7 @@ export function finishFarmJob(s,p,op){
   const combined=edible+(carry[b.crop]||0);
   const kg=Math.floor(combined);
   carry[b.crop]=combined-kg;
-  if(kg)output[b.crop]=kg;
+  if(kg){output[b.crop]=kg;s.firstCropDay??=calendar(s.time).absoluteDay;}
   const residues=area*crop.residue*b.growth*health;
   b.fieldLossKg+=Math.max(0,b.standingBiomassKg-edible-residues);b.standingBiomassKg=0;
   b.residueKg+=residues;

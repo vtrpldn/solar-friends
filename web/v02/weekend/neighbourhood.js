@@ -1,5 +1,6 @@
 // Informal invitations live on the host's downtime. Losing a host, a site
 // or a safe route never leaves a reservation on a building or another job.
+import {occasions,evening} from './evenings.js';
 import {games,playChoices,playTurn} from './playtime.js';
 import {paddle} from './canoe.js';
 import {outings,outingChoices,outingPose} from './outings.js';
@@ -18,7 +19,7 @@ const mimes=[
   ['mimeFish','Swimming?','A fish!'],
 ];
 const circles={
-  ...outings,...games,
+  ...outings,...games,...occasions,
   charades:['Playing charades','Guess what I am.','No sound effects!','played charades.',5],
   peteca:['Playing peteca','Bora bater peteca?','Let’s see how long we can keep it up!','kept the peteca in the air.',2],
   frevo:['Dancing frevo','Can you show me that step again?','Slowly first?','danced frevo with spinning umbrellas.',5],
@@ -130,6 +131,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
   if(s.rain || hour<6 || hour>22)return choices;
   if(free && !(r.inviteAfter>s.time))outingChoices(s,r,i,api,sites,hour,day,cycle,invite,add,foodPortions);
   if(free && !(r.inviteAfter>s.time))playChoices(s,r,i,api,sites,hour,day,cycle,invite);
+  if(free)evening(s,r,sites,invite,find);
   const rede=find('hammock');
   if(rede)add(session('rede','Reading in the rede','rede',46,(r.energy<60?9:4)+Number(fav.includes('hammock'))*3,rede));
   if(home && hour<10 && home.sweptDay!==day)
@@ -297,6 +299,7 @@ function gather(s,r,a,dt,api){
   a.part=index;a.count=people.length;
   a.facing=a.kind==='truco'?a.anchor:people.length===2?peer.downtime.target:a.anchor;
   if(!a.attending){
+    if(!index && occasions[a.kind])s.eveningDay=calendar(s.time).absoluteDay;
     if(r===leader)(r.lastHosted??={})[a.kind]=calendar(s.time).absoluteDay;
     r.inviteAfter=s.time+HOUR*1.5;
     if(performance(a.kind))r.musicBreakUntil=s.time+HOUR*4;
@@ -383,12 +386,18 @@ function gather(s,r,a,dt,api){
       a.animation=t>12&&t<24&&Math.floor(t/3)%2===index?'splash':t<3||a.remaining<4?'walk':t<7?'wade':'swim';
       break;
     }
+    case 'stories':
+      a.animation=Math.floor(t/14)%people.length===index?'chat':'fire-sit';break;
+    case 'meteors':a.animation='skyWatch';break;
+    case 'concert':a.animation=index===0?'violao':index===1?'pandeiro':index%2?'clap':'sing';break;
+    case 'feast':case 'birthday':case 'supper':
     case 'riverside':case 'grill':
       if(!index && a.kind==='grill')s.lastGrill=calendar(s.time).absoluteDay;
       if(t>12 && !a.served && r.needs.hunger<92 && foodPortions(s)>s.people.length && eatMeal(s)){
+        if(a.kind==='feast')s.harvestFeast=true;
         a.served=true;r.needs.hunger=Math.min(100,r.needs.hunger+28);
       }
-      a.animation=a.served?'eat':a.kind==='riverside'?'crossSit':index===0?'grill':'chat';
+      a.animation=a.served?'eat':a.kind==='grill'&&!index?'grill':a.kind==='birthday'&&index?'clap':'crossSit';
       break;
     case 'stars':case 'dawn':case 'trail':case 'shore':outingPose(s,r,a,t,index);break;
     default:a.animation=index%2?'chairListen':'chairTalk';
@@ -471,6 +480,7 @@ export function neighbourhoodSpeech(r){
   const t=a.sharedTime||0, lead=a.place===0;
   if(!t)return;
   // Once someone actually joins, give them a moment to answer.
+  if(a.kind==='birthday' && t<6)return a.part===1 && t<3?'Happy birthday!':lead&&t>=3?'You remembered!':undefined;
   if(t<3 && lead)return circles[a.kind][1];
   if(t<3)return;
   if(t<6 && a.part===1)return circles[a.kind][2];

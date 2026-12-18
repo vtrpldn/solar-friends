@@ -1,3 +1,4 @@
+import {projectShort} from './screenings.js';
 import {hobbyFor} from './personal-hobbies.js';
 import {createInspector} from './building-controls.js';
 import {pathRoutes,pathId} from './path-work.js';
@@ -3863,6 +3864,7 @@ function animateBuildings(dt,visual) {
   const elapsed = !paused && !document.hidden ? dt : 0;
   animalTime += elapsed * speed;
   for (const [id, entry] of buildings){
+    if(entry.asset==='cineclube')projectShort(entry,id,s,visual.time);
     if (entry.animals.length)
       animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, ANIMAL_RATIONS[entry.asset], PASTURE_CAPACITY);
     if(entry.asset==='hammock'){

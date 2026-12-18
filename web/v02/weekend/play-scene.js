@@ -34,6 +34,12 @@ export function playScene(scene){
       if(!actor?.visible||!a?.arrived||!a.sharedTime||r.walk.length)continue;
       const t=Math.max(0,a.sharedTime-(s.time-time));
       const mate=()=>actors[s.people.findIndex(p=>p.downtime?.circle===a.circle && p.downtime.part===1)];
+      if(a.kind==='meteors'&&!a.part){
+        const u=t%7/7;
+        const g=prop('meteor',g=>beam(g,[0,0,0],[1.4,.6,0],.048,'plaster'));
+        g.position.copy(actor.position).add(from.set(8-18*u,13-6*u,-4));
+        g.scale.setScalar(Math.sin(pi*u));
+      }
       if(a.kind==='kite' && !a.part){
         const g=prop('kite',g=>{
           g.string=ribbon(g,16,0xfce9b2);g.tail=ribbon(g,14,0xe24e27);
