@@ -5,6 +5,11 @@ import {poseSocial} from './social-motion.js';
 const smooth=MathUtils.smoothstep;
 export function poseJoy(rig,a,t,reach){
   const {hips,head,arms,legs}=rig;
+  if(a==='saveVolley'){
+    const u=smooth(t,17,17.8)-smooth(t,18.1,18.7);
+    hips.position.y-=.29*u;hips.rotation.x=.32*u;
+    reach(arms[1],.11,.44,.36);plantFeet(rig);return;
+  }
   if(a==='skyWatch'){
     hips.position.y=.24;
     hips.rotation.x=-1.46;
@@ -20,8 +25,8 @@ export function poseJoy(rig,a,t,reach){
   if(a==='crossSit'){
     poseSocial(rig,'ground-relax',t,reach,0);
     for(const [i,leg] of legs.entries()){
-      leg.hip.rotation.set(-1.8,(i?-1:1)*1.04,0,'YXZ');
-      leg.knee.rotation.set(.24,(i?1:-1)*2.04,0,'YXZ');
+      leg.hip.rotation.set(-1.89,(i?1:-1)*.89,0,'YXZ');
+      leg.knee.rotation.set(.32,(i?-1:1)*2.11,0,'YXZ');
       reach(arms[i],.13,.27,i?.2:-.2);
     }
     return;

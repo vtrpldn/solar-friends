@@ -389,6 +389,12 @@ function pastime(g,id,stage){
   if(pitch){
     box(g,13.6,.04,9.6,'leaf',0,.01,0);
     for(const side of [-1,1]){
+      for(const z of [-4.1,4.1]){
+        cylinder(g,.035,.045,1.16,'timberLight',6*side,.6,z);
+        box(g,.38,.26,.045,side<0?'tile':'shirt',5.8*side,1,z);
+      }
+      for(const z of [-2.7,2.7])box(g,2.1,.018,.056,'plaster',side*4.95,.05,z);
+      box(g,.056,.018,5.4,'plaster',side*3.9,.05,0);
       box(g,12,.02,.065,'plaster',0,.04,4*side);
       box(g,.065,.02,8,'plaster',6*side,.04,0);
       for(const z of [-1.5,1.5])box(g,.12,1.95,.12,'plaster',6*side,1,z);
@@ -414,19 +420,53 @@ function pastime(g,id,stage){
       if(id==='coreto'){
         cylinder(g,.12,3.47,1.17,'tile',0,3.31,0,8);
         ball(g,.16,'shirt',0,3.99,0);
-        bunting(g,0,0);
+        bunting(g,Math.PI,0);
+        g.children.at(-1).position.y=-1.04;
+        for(const x of sides){
+          beam(g,[2.58*x,2.73,2.54],[1.02*x,2.84,2.54],.09,'timber');
+          for(let j=0;j<6;j++)box(g,.09,.83,.08,'teal',x*2.57,.55,-2.22+j*.55);
+          box(g,.13,.12,3.53,'plaster',x*2.57,1,-.87);
+        }
       }else for(const side of [-1,1]){
         const roof=box(g,3.13,.132,5.94,id==='redario'?'leaf':'tile',1.44*side,3.19,0);
         roof.rotation.z=-side*.32;
+        if(id==='atelie'){
+          tint(roof,'jade');
+          for(const z of [-1.25,1.25]){
+            const skylight=group(g,'skylight',side*1.43,3.3,z);
+            skylight.rotation.z=-side*.32;
+            box(skylight,1.84,.078,1.41,'plaster');
+            for(const dx of sides)box(skylight,.81,.06,1.24,'glass',dx*.44,.05);
+          }
+        }
+        if(id==='redario'){
+          for(let j=0;j<6;j++){
+            const fringe=box(g,.46,.07,5.92,j%2?'leaf':'leafLight',side*(.26+j*.49),3.77-j*.16,0);
+            fringe.rotation.z=-side*.32;
+          }
+        }
         for(let i=-7;i<=7;i++)beam(g,[0,3.73,.397*i],[side*2.92,2.77,.397*i],.065,id==='redario'?'leafLight':'tileLight');
       }
     }
   }
   if(!stage)return;
+  if(stage===2 && id!=='deck-banho')for(const x of sides){
+    const z=id==='cineclube'?-1.89:.35;
+    cylinder(g,.31,.22,.41,'tile',x*2.38,.26,z,8);
+    flowers(g,x*2.38,.58,z,.4,x+3);
+  }
   if(id==='cineclube'){
     for(const x of [-2.56,2.56])box(g,.16,3.17,.16,'timber',x,1.59,-2.4);
     box(g,5,.035,.12,'timber',0,3.1,-2.4);
     if(stage===2){
+      for(const [j,x] of [-2.46,-.82,.82,2.46].entries()){
+        tint(box(g,1.21,.047,.93,'tile',x,.087,2),['marigold','rose','blue','jade'][j]);
+        for(const s of sides)box(g,.054,.012,.91,'plaster',x+s*.46,.117,2);
+      }
+      for(const x of sides){
+        box(g,.32,1.48,.18,'tile',x*2.27,1.12,-2.28);
+        for(let j=0;j<5;j++)box(g,.26,.27,.18,'tile',x*2.23,1.91+j*.24,-2.27).scale.x=1+j*.5;
+      }
       box(g,4.88,2.55,.07,'plaster',0,1.74,-2.4);
       box(g,.55,.88,.52,'timber',0,.46,.53);
       box(g,.57,.27,.42,'hair',0,1.02,.55);
@@ -468,10 +508,24 @@ function pastime(g,id,stage){
       box(g,.1,.12,3.6,'timber',side*2.6,1.11,-.75);
     }
     if(id==='mirante'){
+      for(const x of sides){
+        for(let j=0;j<6;j++)box(g,.08,.99,.08,'timber',x*2.59,.55,-2.32+j*.57);
+        box(g,.26,1.1,.26,'stone',x*2.58,.58,-2.53);
+        ball(g,.19,'shirt',x*2.58,1.26,-2.53);
+      }
+      for(let j=-3;j<=3;j++)box(g,.09,1,.08,'timber',j*.61,.56,-2.5);
       box(g,5.3,.15,.16,'timber',0,1.1,-2.5);
       cylinder(g,.09,.18,1.23,'stone',0,.69,-.65);
       cylinder(g,.19,.13,1.19,'teal',0,1.41,-.65).rotation.x=1.91;
     }else{
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8;
+        box(g,.18,.12,.13,i%4?'tile':'plaster',-2.55,.76,-.65+.4*Math.cos(a)).position.y+=.4*Math.sin(a);
+      }
+      for(let j=0;j<9;j++)box(g,.37,.055,.18,j%2?'plaster':'teal',2.59,1.2,-1.38+.17*j);
+      box(g,.08,.71,1.51,'teal',2.45,.85,-.7);
+      box(g,.63,.44,.51,'glass',1.61,.31,-1.89);
+      box(g,.68,.07,.56,'plaster',1.61,.56,-1.89);
       for(let i=0;i<3;i++)box(g,1.8,.13,.4,'timberLight',0,.14+i*.12,-2.55+i*.4);
       for(const x of [-.8,.8])box(g,.07,1.18,.07,'stone',x,.63,-2.52);
     }

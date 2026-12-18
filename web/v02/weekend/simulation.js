@@ -2397,6 +2397,7 @@ export function removeProject(s,id,mode){
   return (p&&removalPreview(s,p,mode))||requestRemoval(s,id,mode,PROJECTS);
 }
 export function moveProject(s, id, x, z, rotation = undefined) {
+  if(s.people.some(r=>r.canoe?.site===id))return 'Wait until the canoe has returned.';
   if(projectById(s,PROJECTS,id)?.key==='road')return 'Lift the surface and paint a new path.';
   if(projectById(s,PROJECTS,id)?.natural)return 'Natural resources cannot be moved.';
   const p = projectById(s,PROJECTS,id);

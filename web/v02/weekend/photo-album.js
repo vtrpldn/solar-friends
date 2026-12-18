@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {fauna} from './fauna.js';
 import {calendar} from './weather.js';
 
 let storage;
@@ -27,11 +28,11 @@ async function photos(id,append){
     tx.onabort=()=>reject(tx.error);
   });
 }
-function portrait(renderer,scene,actor){
+function portrait(renderer,scene,position,scale=1){
   const target=new THREE.WebGLRenderTarget(640,400,{colorSpace:THREE.SRGBColorSpace});
   const camera=new THREE.PerspectiveCamera(37,1.6,.15,120);
-  const center=actor.position.clone();center.y+=.83;
-  camera.position.copy(center).add(new THREE.Vector3(3.8,3.3,6.1));
+  const center=position.clone();center.y+=.83*scale;
+  camera.position.copy(center).addScaledVector(new THREE.Vector3(3.8,3.3,6.1),scale);
   camera.lookAt(center);
   const pixels=new Uint8Array(640*400*4),previous=renderer.getRenderTarget();
   try{
@@ -54,6 +55,7 @@ export function installAlbum(state,hold,release){
   dialog.onkeydown=e=>e.stopPropagation();
   dialog.querySelector('.snapshot').onclick=()=>{manual=true;close();};
   button.onclick=async()=>{
+    button.textContent='Photo album';
     button.closest('details').open=false;
     resume=hold();dialog.showModal();grid.replaceChildren();
     status.textContent='Opening the album…';
@@ -71,7 +73,7 @@ export function installAlbum(state,hold,release){
       }
     }catch{status.textContent='Photo storage is unavailable in this browser.';}
   };
-  return (renderer,scene,actors,time)=>{
+  return (renderer,scene,actors,time,wildlife,buildings)=>{
     const s=state();
     if(owner!==s){owner=s;next=0;}
     if(pending||(!manual && (failed||time<next||s.stage!=='playing')))return;
@@ -94,8 +96,18 @@ export function installAlbum(state,hold,release){
         });
         if(i<0)return;
         const subject=s.people[i],a=subject.downtime||subject.needTask;
-        canvas=portrait(renderer,scene,actors[i]);
-        caption=subject.name+' · '+a.label;
+        const position=actors[i].position;
+        const animal=a.animation==='photo' && wildlife.nearby(position);
+        const landmark=a.site!=null && buildings.get(a.site)?.root;
+        const companion=s.people.find(p=>p!==subject && (p.id===a.companion ||
+          (a.circle && p.downtime?.circle===a.circle && p.downtime.sharedTime)));
+        const buddy=companion && actors[s.people.indexOf(companion)];
+        const focus=animal?wildlife.position(animal):landmark?landmark.position:
+          buddy?position.clone().lerp(buddy.position,.5):position;
+        const scale=animal?.55:landmark?1.9:buddy?Math.max(1,buddy.position.distanceTo(position)/4):1;
+        canvas=portrait(renderer,scene,focus,scale);
+        caption=animal?fauna[animal].local+' · '+subject.name:
+          subject.name+(companion?' & '+companion.name:'')+' · '+a.label;
         s.lastPhotoDay=day;
       }
       const id=s.albumKey??=crypto.randomUUID();

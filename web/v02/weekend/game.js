@@ -3849,7 +3849,7 @@ function frame(now) {
     else {
       const flatLens=atmosphere.artStyle==="kaleidoscope" && !mirroredView();
       renderPaintedView(scene, view, flatLens ? {...atmosphere,artStyle:"cordel"} : atmosphere);
-      if(!artStudy&&!scalePreview&&!naturePreview)photograph(renderer,scene,actors,visual.time);
+      if(!artStudy&&!scalePreview&&!naturePreview)photograph(renderer,scene,actors,visual.time,wildlifeSurvey,buildings);
       if(artStudy&&artStudy.capture(renderer.domElement))return;
       drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1,mirroredView()?foldLabel:null);
     }
@@ -4083,6 +4083,8 @@ function animateResidents(seconds, visual, arrivalTime) {
     g.userData.serviceOffset ??= new THREE.Vector3();
     g.userData.serviceOffset.lerp(offset,initial ? 1 : 1-Math.exp(-seconds*5));
     g.position.copy(target).add(g.userData.serviceOffset);
+    if(['peteca','charades','rope'].includes(r.downtime?.kind))
+      g.position.y=elevationAt(g.position.x,g.position.z,s.elevationSeed,s.terrainPads);
     if(walk.resident && Math.hypot(g.position.x-walk.camera.position.x,g.position.z-walk.camera.position.z)<.49)g.visible=false;
     const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];

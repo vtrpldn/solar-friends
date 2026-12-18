@@ -8,6 +8,16 @@ const forward=new THREE.Vector3(0,0,1);
 export function activityOffset(a,entry,offset,target,lag,yaw){
   const t=Math.max(0,a.elapsed-lag);
   const ease=smooth(t,0,1.65)*smooth(a.duration-t,0,1.65);
+  if(a.kind==='rope' && a.count===3 && a.sharedTime){
+    const t=a.sharedTime-lag;
+    const round=Math.floor((t+1)/16);
+    const f=smooth(t-round*16,-1,1);
+    const lanes=[2.28,-2.28,0];
+    const role=(a.part+round)%3;
+    offset.z=lerp(lanes[(role+2)%3],lanes[role],f)-lanes[a.part];
+    offset.x=(a.part-1)*.9*Math.sin(f*Math.PI);
+    if(!round)offset.set(0,0,0);
+  }
   if(a.count===2 && (a.kind==='charades'||a.kind==='peteca')){
     const u=(a.sharedTime||0)-lag-(a.kind==='charades'?11:12);
     const approach=smooth(u,-1.3,.2)-smooth(u,1.6,2.9);
@@ -125,6 +135,7 @@ export function makePeteca(scene){
     palm(players[hit],from);palm(players[1-hit],to);
     shuttle.position.lerpVectors(from,to,u);
     shuttle.position.y+=4.905*1.4*1.4*u*(1-u);
+    if(t>17 && t<19.4)shuttle.position.y-=.48*Math.sin(Math.PI*(t-17)/2.4);
     shuttle.rotation.set(.27*Math.sin(Math.PI*u),t*5,.14*Math.sin(t*7));
   };
 }

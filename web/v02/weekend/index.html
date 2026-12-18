@@ -46,7 +46,7 @@
   <style>
 #photo-album{width:min(900px,88vw);max-height:80vh;border:3px solid #315943;background:#fcf4dc;color:#234337;border-radius:22px;padding:24px}
 #photo-album::backdrop{background:#172e2bb3}
-#photo-album header{display:flex;align-items:center;gap:12px}
+#photo-album .album-actions{position:sticky;top:0;background:#fcf4dc;display:flex;align-items:center;gap:12px}
 #photo-album h2{margin:0 auto 0 0}
 #photo-album section{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 #photo-album a{background:#fffdf5;color:inherit;text-decoration:none;padding:10px;box-shadow:0 3px 9px #38251322;display:grid;gap:9px}
@@ -615,8 +615,8 @@
     </dialog>
     <script type="module" src="game.js"></script>
   <dialog id="photo-album" aria-labelledby="album-title">
-  <header><h2 id="album-title">Village photo album</h2>
-  <button class="snapshot">Save current view</button><button class="close-album">Close</button></header>
+  <div class="album-actions"><h2 id="album-title">Village photo album</h2>
+  <button class="snapshot">Save current view</button><button class="close-album">Close</button></div>
   <p></p><section></section>
 </dialog>
 </body>

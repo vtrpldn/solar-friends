@@ -36,8 +36,9 @@ export function playTurn(s,r,a,people,index,t,api){
   switch(a.kind){
     case 'kite':a.animation=index?'look':'flyKite';break;
     case 'rope':
-      a.animation=people.length<3?'look':index===2?'jumpRope':'turnRope';
-      if(index<2)a.facing=people[1-index].downtime.target;
+      a.role=(index+Math.floor(t/16))%3;
+      a.animation=t>15 && (t+1)%16<2?'look':a.role===2?'jumpRope':'turnRope';
+      a.facing={x:a.anchor.x,z:a.anchor.z+(a.role===0?-1:1)};
       break;
     case 'stones':
       a.facing={x:32+riverCenter((r.z-32)*2,s.landSeed)/2,z:r.z};
@@ -47,14 +48,15 @@ export function playTurn(s,r,a,people,index,t,api){
       const hide=a.kind==='hiding';
       a.animation=hide?(index?'look':'counting'):cycle<3?'fold':cycle<7?'launchPlane':'look';
       if(!a.trip && t>(hide?(index?3:11):7)){
-        const center=hide?a.cover:{x:r.x+2,z:r.z+1};
-        const point=api.groundSpot(r,center,index+3,false,true);
+        const point=hide?api.groundSpot(r,a.cover,index+3,false,true):a.landing;
         if(point && api.route(r,point)){
           a.trip=true;a.target=point;a.arrived=false;r.target=null;r.idleGoal=point;api.go(r,point);
         }
       }
-      if(a.trip)a.animation=hide?(index?'laugh':'tease'):a.recovered?'look':'pickup';
-      if(a.trip && a.arrived){a.recovered=true;a.facing=people[(index+1)%people.length].downtime.target;}
+      if(a.trip && a.arrived)a.foundAt??=t;
+      if(a.trip)a.animation=hide?(t-a.foundAt<3?(index?'laugh':'tease'):'grin'):t-a.foundAt>1.4?'look':'pickup';
+      if(a.foundAt && t-a.foundAt>5)a.duration=a.elapsed;
+      if(a.trip && a.arrived){a.recovered=t-a.foundAt>1;a.facing=people[(index+1)%people.length].downtime.target;}
       break;
     }
     case 'frescobol':a.animation=index?'batBack':'bat';break;

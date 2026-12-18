@@ -32,7 +32,7 @@ export const hobbyProps={
 };
 
 export function poseHobby(rig,action,t,reach,show){
-  const {hips,head,arms}=rig;
+  const {hips,head,arms,legs}=rig;
   const phase=t%8;
   const hold=(a,b,c,d)=>MathUtils.smoothstep(phase,a,b)-MathUtils.smoothstep(phase,c,d);
   if(action==='bat'||action==='batBack'){
@@ -64,7 +64,7 @@ export function poseHobby(rig,action,t,reach,show){
     for(const [i,arm] of arms.entries())reach(arm,.55,.216,i?.085:-.085);
     head.rotation.x=.16;
   }else if(action==='splash'){
-    poseSocial(rig,'swim',t,reach,0);
+    hips.rotation.x=.32;head.rotation.x=-.21;
     for(const [i,arm] of arms.entries())reach(arm,.11-.25*Math.cos(t*6),.35,i?.18:-.18);
     hips.position.y=.73;
   }else if(action==='skipStone'||action==='launchPlane'){

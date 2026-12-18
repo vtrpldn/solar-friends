@@ -54,13 +54,20 @@ export function playScene(scene){
         const gust=wind(time,r.x,r.z),lift=T.MathUtils.smoothstep(Math.min(t,a.remaining),0,6);
         g.position.copy(actor.localToWorld(from.set(.13,1.36,.37)));
         const x=(3+gust*2)*lift,y=(5+gust*2)*lift+.5,z=1.6*Math.sin(t*.8)*lift;
-        g.wing.position.set(x,y,z);g.wing.rotation.set(-.35,time*.35,.34*Math.sin(t));
+        g.wing.position.set(x,y,z);g.wing.rotation.set(-.35,.42+.43*Math.sin(time*.82),.34*Math.sin(t));
         g.string(u=>[x*u,y*u-.85*lift*u*(1-u),z*u]);
         g.tail(u=>[x+.18*Math.sin(6*u-4*t)*u,y-.68-1.74*u*lift,z+.41*Math.cos(t*3-u*5)*u]);
       }
-      if(a.kind==='rope' && !a.part && a.count===3 && mate()){
+      if(a.kind==='shore' && a.animation==='sandDraw'){
+        const trace=prop('trace'+a.part,g=>g.line=ribbon(g,24,0x9f7046));
+        trace.position.copy(actor.position);trace.rotation.y=actor.rotation.y;
+        trace.line(u=>[.23*Math.sin(u*10),.055,.48+.44*u*Math.min(1,(t-15)/3)]);
+      }
+      if(a.kind==='rope' && a.role===0 && a.count===3 && a.animation==='turnRope'){
+        const turner=actors[s.people.findIndex(p=>p.downtime?.circle===a.circle && p.downtime.role===1)];
+        if(!turner)continue;
         const g=prop('rope',g=>g.line=ribbon(g,26,0xffcc54));
-        from.copy(actor.position);to.copy(mate().position);
+        actor.localToWorld(from.set(.1,0,.34));turner.localToWorld(to.set(.1,0,.34));
         const phase=t*5.4;
         g.line(u=>[T.MathUtils.lerp(from.x,to.x,u)+Math.sin(phase)*Math.sin(pi*u),
           T.MathUtils.lerp(from.y,to.y,u)+1.04-Math.cos(phase)*(.14+.87*Math.sin(pi*u)),
@@ -80,6 +87,10 @@ export function playScene(scene){
         actor.localToWorld(from.set(.16,1.23,.34));
         g.position.copy(from).add(to.set(4*u,1.8*u-3*u*u,2*u));
         g.rotation.set(.52*u,1.1,.21*Math.sin(t*5));
+      }
+      if(a.kind==='planes'&&a.trip&&!a.recovered){
+        const g=objects.get('plane'+a.part);
+        if(g)g.visible=true;
       }
       if(a.animation==='skipStone'||a.animation==='splash'){
         const splash=a.animation==='splash',u=splash?t*6/(2*pi)%1:(t%7-1.1)/2.2;

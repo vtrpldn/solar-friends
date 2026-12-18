@@ -101,7 +101,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
   };
   if(free && !s.rain && !(r.inviteAfter>s.time))for(const friend of s.people){
     const a=friend.downtime;
-    if(!a?.circle || a.host!==friend.id || a.elapsed>29 || distance(r,a.destination||a.bank||a.beach?friend:a.target)>12 && distance(r,a.target)>22 ||
+    if(!a?.circle || a.host!==friend.id || a.elapsed>29 || distance(r,a.target)>(a.destination||a.bank||a.beach?22:12) ||
       (sport(a.kind) && (!mild || r.energy<56)))continue;
     const members=active(s,a.circle);
     const place=Array.from({length:circles[a.kind][4]},(_,j)=>j).find(j=>!members.some(p=>p.downtime.place===j));
@@ -223,6 +223,11 @@ export function socialTarget(s,r,i,c,api){
         if(!api.openPatch(center,target) || !c.place && !api.openPatch(center,slot(center,Math.PI)))continue;
         if(s.people.some(p=>p!==r && (distance(p,target)<.7 || p.downtime && distance(p.downtime.target,target)<.8)))continue;
         if(!api.route(r,target))continue;
+        if(c.kind==='planes'){
+          const goal={x:target.x+2,z:target.z+1};
+          if(!api.openPatch(target,goal)||!api.route(target,goal))continue;
+          c.landing=goal;
+        }
         c.anchor=center;
         return target;
       }
@@ -273,7 +278,7 @@ function gather(s,r,a,dt,api){
   const leader=people.find(p=>p.id===a.host);
   a.label=circles[a.kind][0];
   a.animation='look';
-  if(!leader || people.length<2){
+  if(!leader || people.length<(a.kind==='rope'?3:2)){
     if(a.attending && ['hiding','planes'].includes(a.kind) && active(s,a.circle).length>1){
       if(a.kind==='hiding' && !a.place && !a.trip){
         a.animation='counting';a.beat+=dt;
@@ -310,6 +315,7 @@ function gather(s,r,a,dt,api){
     a.bonded=true;
     rememberLeisure(s,leader,r,circles[a.kind][3]);
   }
+  if(a.kind==='charades')a.guess=null;
   if(a.kind==='charades' && people.length===2 && t>11 && t<13.4){
     a.animation=index?'grin':'pat';return;
   }
@@ -329,6 +335,7 @@ function gather(s,r,a,dt,api){
       a.animation=t>=12&&t<14.4?'highFive':t>=28&&t<30?(index?'pickup':'miss'):index?'volleyBack':'volley';
       if(t>=28)a.label='Peteca · next rally';
       if(t<28)a.label='Peteca · '+(Math.floor(t/1.4)+1)+' hits';
+      if(t>17 && t<18.7 && index)a.animation='saveVolley';
       break;
     case 'frevo':
       a.animation=index%2?'frevoLeft':'frevo';
@@ -492,6 +499,7 @@ export function neighbourhoodSpeech(r){
     return verses[(a.verse+Math.floor(line/7))%verses.length][line%7];
   }
   if(a.kind==='peteca'){
+    if(t>=28&&t<30)return lead?'Almost!':undefined;
     const hit=Math.floor(t/1.4)+1;
     if(hit===10 && a.part===0)return 'Dez!';
     return;

@@ -94,7 +94,7 @@ export function netTripPossible(s,p){
 }
 export function canPaddle(s,r,p){
   return !s.rain && r.energy>=65 && Math.min(r.needs.hunger,r.needs.hydration,r.needs.bladder,r.needs.bowels)>55 &&
-    !s.people.some(a=>a.canoe?.site===p.id) && !s.operations.some(o=>!o.done&&o.site===p.id) && fishingLane(s,p);
+    !s.people.some(a=>a.canoe?.site===p.id) && !s.operations?.some(o=>!o.done&&o.site===p.id) && fishingLane(s,p);
 }
 export function paddle(s,r,p){
   const lane=canPaddle(s,r,p);
@@ -116,7 +116,7 @@ export function launchCanoe(s,r,p,op){
 }
 
 export function canoeTurn(s,r,dt,work) {
-  const c=r.canoe, op=s.operations.find(o=>o.id===r.operation);
+  const c=r.canoe, op=s.operations?.find(o=>o.id===r.operation);
   const p=s.projects.find(p=>p.id===c.site);
   const seconds=duration(c);
   if(c.stage==='fish'){
