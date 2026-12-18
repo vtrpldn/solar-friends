@@ -49,7 +49,7 @@ const interest={
   samba:'music-gazebo',peDeSerra:'music-gazebo',fireSong:'music-gazebo',
   chairs:'garden-bench',sunset:'garden-bench',grill:'picnic-table',
 };
-const performance=kind=>['samba','peDeSerra','frevo','repente','fireSong','capoeira'].includes(kind);
+const performance=kind=>['samba','peDeSerra','frevo','repente','fireSong','capoeira','concert'].includes(kind);
 const ready=(s,p)=>social(s,p) && !p.sleepUntil && !p.outsideWork && !p.cargo && !p.needTask &&
   !p.tentPhase && !p.canoe && p.job==null && p.operation==null && p.linkJob==null &&
   !['town','build','produce','install','service'].includes(p.action);
@@ -158,8 +158,12 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     if(fire)invite('grill',10,fire);
   }
   if(hour>=10 && hour<17 && s.weather?.temperatureC>=28 && api.river && (cycle+i)%4===0){
-    const bank=api.river(r);
-    if(bank && distance(r,bank)<18)invite('banho',8,null,{bank});
+    const deck=sites.find(p=>p.key==='deck-banho' && distance(r,p)<12);
+    const shore=deck && api.projectSpot?.(deck,r);
+    const access=shore && api.river(shore);
+    const useDeck=access && distance(access,deck)<7 && distance(r,access)<18 && api.route(r,access);
+    const bank=useDeck?access:api.river(r);
+    if(bank && distance(r,bank)<18)invite('banho',useDeck?10:8,useDeck?deck:null,{bank});
   }
   if(free && hour>=8 && hour<20 && !(r.inviteAfter>s.time)){
     const near=key=>sites.some(p=>p.key===key && distance(r,p)<9);

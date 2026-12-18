@@ -22,7 +22,8 @@ export function outingChoices(s,r,i,api,sites,hour,day,cycle,invite,add,food){
     const pier=sites.find(p=>p.key==='fishing-pier' && Math.hypot(p.x-r.x,p.z-r.z)<18 && canPaddle(s,r,p));
     if(pier)add({kind:'paddle',key:'paddle',building:pier,site:pier.id,score:8,label:'Taking the canoe out',duration:2,animation:'look'});
   }
-  if(!api.shade||n%5!==0)return;
+  // Stagger invitations so the first free resident does not lead every afternoon.
+  if(!api.shade || n%7!==4)return;
   if(hour<8||hour>=14){
     const tree=api.shade(r)[0];
     if(tree || hour<8)invite(hour<8?'dawn':'trail',7,null,{destination:tree?{x:tree.x,z:tree.z}:{x:r.x+5,z:r.z}});

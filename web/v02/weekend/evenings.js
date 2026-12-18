@@ -23,8 +23,10 @@ export function evening(s,r,sites,invite,find){
   if(day%13===0 && hour>=19 && s.weather?.cloudCover<.4)return invite('meteors',12);
   if(day%7===4 && find('fire-circle'))invite('stories',10,find('fire-circle'));
   if(day%7===5 && dinner && r.needs.hunger<85)invite('supper',10);
-  if(day%7===6 && sites.some(p=>['coreto','music-gazebo'].includes(p.key)&&Math.hypot(p.x-r.x,p.z-r.z)<9))
-    invite('concert',10);
+  if(day%7===6){
+    const stage=sites.find(p=>['coreto','music-gazebo'].includes(p.key) && Math.hypot(p.x-r.x,p.z-r.z)<9);
+    if(stage)invite('concert',10,stage);
+  }
 }
 export function eveningVenue(s,key){
   const {hour,absoluteDay:day}=calendar(s.time);
