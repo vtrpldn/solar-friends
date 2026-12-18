@@ -42,8 +42,9 @@ export function accessGeometry(p,def,size) {
   };
   // The front two metres form the stage or apron. Keep the back garden
   // and furniture solid, but let people walk onto the whole dance floor.
-  if(def.kind!=='dance-courtyard')add(0,-1,6,4);
-  if(def.kind==='domino-pavilion'){
+  if(def.kind==='campo-varzea'){for(const x of [-6,6])add(x,0,.4,3);}
+  else if(def.kind!=='dance-courtyard')add(0,-1,6,4);
+  if(['domino-pavilion','casa-jogos'].includes(def.kind)){
    add(0,2,1.15,.85);
    for(const x of [-2.46,2.46])add(x,2.56,.285,.285);
   }

@@ -4069,8 +4069,10 @@ function animateResidents(seconds, visual, arrivalTime) {
         )
         .sub(target);
     }
-    if(visit?.animation==='rede' && visitTime>0 && !r.walk.length)
+    if(visit?.animation==='rede' && visit?.slot==null && visitTime>0 && !r.walk.length)
       desiredYaw=activityOffset({...visit,kind:'rede'},buildings.get(visit.site),offset,target,lag,desiredYaw);
+    if((visit||r.downtime)?.slot!=null && (visitTime||r.downtime?.elapsed)>0 && !r.walk.length && (visit||r.downtime).animation==='rede')
+      offset.y=.43+.026*Math.sin((visitTime||r.downtime.elapsed)*1.8);
     if(downtime && r.downtime.local)
       desiredYaw=activityOffset(r.downtime,buildings.get(r.downtime.site),offset,target,lag,desiredYaw);
     g.userData.serviceOffset ??= new THREE.Vector3();

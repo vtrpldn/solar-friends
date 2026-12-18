@@ -80,7 +80,10 @@ export function idleActivity(s,r,i,dt,api) {
     if(activity.kind==='hobby')enjoyHobby(s,r,activity);
     else if(activity.local)neighbourhoodStep(s,r,activity,dt,api);
     else if(activity.kind==='thermos')shareThermos(s,r,activity,dt);
-    else if(activity.slot!=null)shareLeisure(s,r,activity,dt);
+    else if(activity.slot!=null){
+      shareLeisure(s,r,activity,dt);
+      if(activity.animation==='sketch'||activity.animation==='photo')enjoyHobby(s,r,activity);
+    }
     else if(activity.kind!=='walk' && activity.elapsed>6 && r.needs.social<profileFor(r).temperament.acceptsAt &&
        s.time>=(activity.nextInvitation||0)) {
       activity.nextInvitation=s.time+(fire?12:30);

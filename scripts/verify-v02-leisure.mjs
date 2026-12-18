@@ -9,7 +9,7 @@ import {buildingCategory} from '../web/v02/weekend/build-categories.js';
 import {weatherAt} from '../web/v02/weekend/weather.js';
 
 const venues=Object.keys(COMMUNITY).filter(key=>COMMUNITY[key].leisure);
-assert.equal(venues.length,4);
+assert.equal(venues.length,12);
 function scene(key,rotation=0,fast=true){
  const {s,sites:[p]}=village({sandbox:true,fast,time:750,buildings:[{key,x:39,z:12,rotation}]});
  for(const [i,r] of s.people.entries()){
@@ -48,7 +48,7 @@ for(const key of venues){
  tick(s,.1);
  assert.equal(s.people[0].needTask.animation,COMMUNITY[key].leisure.animation);
  const here=()=>visitorsAt(s,p);
- assert.equal(here().length,capacity(p));
+ assert.equal(here().length,capacity(p),key);
  assert.equal(new Set(here().map(r=>leisureVisit(r).slot)).size,capacity(p));
  assert(here().some(r=>r.downtime));
  assert(here().every(r=>leisureVisit(r).elapsed===0));

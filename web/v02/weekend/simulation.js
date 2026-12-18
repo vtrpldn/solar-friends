@@ -2046,6 +2046,7 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
   const [w, d] = footprint(candidate);
   // The most seaward row of the rotated footprint must clear the whole
   // beach. A bridge cannot bypass this restriction or span the estuary.
+  if(key==='deck-banho' && !riverBankAt(x+1,z+1,15,s.landSeed))return 'Place the bathing deck beside the river.';
   const pier=key==='fishing-pier';
   if(pier){
     const reason=pierSiteError(s,x,z,rotation);

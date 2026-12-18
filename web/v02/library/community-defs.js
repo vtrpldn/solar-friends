@@ -1,6 +1,8 @@
+import {freeVenues} from './free-time.js';
 import { FUNCTIONAL_PROGRAM } from "./functional-program.js";
 // Shared footprint, construction and activity definitions; safe in the pure simulation.
 export const COMMUNITY = {
+  ...freeVenues,
   "reading-room": {
     name: "Village reading room",
     size: [2, 2],

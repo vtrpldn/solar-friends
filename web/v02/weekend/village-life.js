@@ -31,9 +31,9 @@ export const FESTA_WOOD = 2, FESTA_GAP_DAYS = 14, FESTA_CORN = 4;
 export const HELPER_PACE = .7;
 // Left alone, goodwill settles here; each week it loses this share of what is above it.
 export const GOODWILL_REST = 30, GOODWILL_FADE = .08;
-const GATHERING_PLACES = ['square', 'fire-circle', 'community-hall', 'music-gazebo', 'dance-courtyard'];
+const GATHERING_PLACES = ['coreto','square', 'fire-circle', 'community-hall', 'music-gazebo', 'dance-courtyard'];
 export const FESTA_PLACES_TEXT = 'Hold a festa at a finished gathering place, fire circle, community hall, music gazebo or forró courtyard.';
-export const FESTA_ACTIVITIES = {'music-gazebo':'drum','dance-courtyard':'dance'};
+export const FESTA_ACTIVITIES = {coreto:'sanfona','music-gazebo':'drum','dance-courtyard':'dance'};
 
 export function eventSiteError(s,id){
   const event=s.community?.events.find(e=>e.site===id && e.phase!=='done');
@@ -41,7 +41,7 @@ export function eventSiteError(s,id){
   return event.phase==='planned' ? 'Cancel the planned event in Neighbours first.' : 'Wait until the event here ends.';
 }
 const COURSE_PLACES = ['outdoor-classroom', 'community-hall'];
-const SHELTERED = ['community-hall','music-gazebo'];
+const SHELTERED = ['coreto','community-hall','music-gazebo'];
 // Neighbours on a wet site work at this share of their dry pace.
 export const RAIN_PACE = .5;
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));

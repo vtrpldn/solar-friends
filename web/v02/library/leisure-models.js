@@ -383,7 +383,102 @@ function danceCourtyard(g,stage) {
   }
 }
 
+import {places} from './free-time.js';
+function pastime(g,id,stage){
+  const pitch=id==='campo-varzea',covered=places[id][3];
+  if(pitch){
+    box(g,13.6,.04,9.6,'leaf',0,.01,0);
+    for(const side of [-1,1]){
+      box(g,12,.02,.065,'plaster',0,.04,4*side);
+      box(g,.065,.02,8,'plaster',6*side,.04,0);
+      for(const z of [-1.5,1.5])box(g,.12,1.95,.12,'plaster',6*side,1,z);
+      if(stage){
+        box(g,.12,.12,3.1,'plaster',6*side,2,0);
+        for(let k=-5;k<=5;k++)beam(g,[side*6,2,k*.27],[side*6.73,.05,k*.27],.019,'plaster');
+      }
+    }
+    if(stage===2){
+      box(g,.06,.02,8,'plaster',0,.04,0);
+      for(let j=0;j<16;j++)box(g,.07,.02,.49,'plaster',1.21*Math.cos(j*Math.PI/8),.045,1.21*Math.sin(j*Math.PI/8)).rotation.y=-j*Math.PI/8;
+    }
+    return;
+  }
+  for(let i=-7;i<=7;i++)box(g,5.75,.08,.374,i%2?'timberLight':'timber',0,.018,i*.384);
+  if(covered){
+    for(const x of [-2.57,2.57])for(const z of [-2.53,2.56]){
+      box(g,.18,2.73,.18,'timber',x,1.37,z);
+      box(g,.25,.45,.25,'teal',x,.28,z);
+      if(stage)beam(g,[x,2.05,z],[x*.66,2.71,z],.097,'timberLight');
+    }
+    if(stage===2){
+      if(id==='coreto'){
+        cylinder(g,.12,3.47,1.17,'tile',0,3.31,0,8);
+        ball(g,.16,'shirt',0,3.99,0);
+        bunting(g,0,0);
+      }else for(const side of [-1,1]){
+        const roof=box(g,3.13,.132,5.94,id==='redario'?'leaf':'tile',1.44*side,3.19,0);
+        roof.rotation.z=-side*.32;
+        for(let i=-7;i<=7;i++)beam(g,[0,3.73,.397*i],[side*2.92,2.77,.397*i],.065,id==='redario'?'leafLight':'tileLight');
+      }
+    }
+  }
+  if(!stage)return;
+  if(id==='cineclube'){
+    for(const x of [-2.56,2.56])box(g,.16,3.17,.16,'timber',x,1.59,-2.4);
+    box(g,5,.035,.12,'timber',0,3.1,-2.4);
+    if(stage===2){
+      box(g,4.88,2.55,.07,'plaster',0,1.74,-2.4);
+      box(g,.55,.88,.52,'timber',0,.46,.53);
+      box(g,.57,.27,.42,'hair',0,1.02,.55);
+      cylinder(g,.097,.13,.2,'glass',0,1.04,.27).rotation.x=1.57;
+    }
+  }else if(id==='redario'){
+    for(const x of [-1,1]){
+      for(const sign of [-1,1])box(g,.105,1.55,.105,'timber',x+sign*.885,.8,2);
+      for(let j=-5;j<=5;j++){
+        const cloth=box(g,.19,.048,.76,x<0?'tile':'teal',x+j*.16,.63+j*j*.026,2);
+        cloth.rotation.z=Math.atan(.325*j);
+      }
+    }
+  }else if(id==='casa-jogos'||id==='atelie'){
+    for(const x of [-1.4,1.4]){
+      box(g,1.97,1.9,.47,'timber',x,1,-2.37);
+      if(stage===2)for(let j=0;j<3;j++)for(let k=0;k<8;k++)
+        box(g,.18,.34+.1*Math.sin(k),.22,['teal','tile','shirt'][(j+k)%3],x-.75+.214*k,.52+j*.56,-2.04);
+    }
+    if(id==='casa-jogos'){
+      box(g,1.12,.09,.84,'teal',0,.78,2);
+      box(g,.28,.76,.32,'timber',0,.39,2);
+      box(g,.105,.05,.144,'plaster',0,.85,2);
+    }else for(const x of [-1,1]){
+      beam(g,[x-.41,0,.73],[x,1.84,.7],.09,'timber');
+      beam(g,[x+.41,0,.73],[x,1.84,.7],.09,'timber');
+      box(g,.9,.78,.06,'plaster',x,1.23,.76);
+      ball(g,.24,x<0?'tile':'leaf',x,1.21,.8,[1,1,.12]);
+    }
+  }else if(id==='coreto'){
+    for(let i=-4;i<=4;i++)box(g,.12,1,.12,'teal',i*.55,.55,-2.5);
+    box(g,5.1,.12,.2,'plaster',0,1.06,-2.5);
+    cylinder(g,.47,.44,.57,'tile',-1,.37,-1,10);
+    cylinder(g,.47,.47,.06,'plaster',-1,.68,-1,10);
+  }else{
+    for(const side of [-1,1]){
+      box(g,.14,1.1,.14,'timber',side*2.6,.59,-2.5);
+      box(g,.14,1.1,.14,'timber',side*2.6,.59,1);
+      box(g,.1,.12,3.6,'timber',side*2.6,1.11,-.75);
+    }
+    if(id==='mirante'){
+      box(g,5.3,.15,.16,'timber',0,1.1,-2.5);
+      cylinder(g,.09,.18,1.23,'stone',0,.69,-.65);
+      cylinder(g,.19,.13,1.19,'teal',0,1.41,-.65).rotation.x=1.91;
+    }else{
+      for(let i=0;i<3;i++)box(g,1.8,.13,.4,'timberLight',0,.14+i*.12,-2.55+i*.4);
+      for(const x of [-.8,.8])box(g,.07,1.18,.07,'stone',x,.63,-2.52);
+    }
+  }
+}
 const venues={
+  ...Object.fromEntries(Object.keys(places).map(id=>[id,(g,stage)=>pastime(g,id,stage)])),
   'music-gazebo':musicGazebo,
   'painting-garden':paintingGarden,
   'domino-pavilion':dominoPavilion,

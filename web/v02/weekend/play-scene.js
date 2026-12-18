@@ -21,6 +21,16 @@ export function playScene(scene){
     for(const g of objects.values())g.visible=false;
     for(const [i,r] of s.people.entries()){
       const a=r.downtime,actor=actors[i];
+      const visit=r.needTask||a;
+      if(visit?.slot===0&&visit.animation==='kick'&&visit.companion){
+        const teammate=actors[s.people.findIndex(p=>p.id===visit.companion)];
+        if(teammate){
+          const b=prop('pitch',g=>ball(g,.15,'plaster'));
+          const u=1-Math.abs(time/2%2-1);
+          b.position.lerpVectors(actor.position,teammate.position,u);
+          b.position.y+=.18+1.3*u*(1-u);
+        }
+      }
       if(!actor?.visible||!a?.arrived||!a.sharedTime||r.walk.length)continue;
       const t=Math.max(0,a.sharedTime-(s.time-time));
       const mate=()=>actors[s.people.findIndex(p=>p.downtime?.circle===a.circle && p.downtime.part===1)];

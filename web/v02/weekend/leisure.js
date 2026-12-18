@@ -10,6 +10,7 @@ export function leisurePlaces(p) {
   const def=COMMUNITY[p.key];
   if(!def?.leisure)return [];
   const point=(x,z)=>worldPoint(p,{x,z},def.size);
+  if(def.leisure.seats)return def.leisure.seats.map(([x,z,fx,fz])=>({target:point(x,z),facing:point(fx,fz)}));
   const places=[];
   for(const x of [-1,1]){
     if(p.key==='dance-courtyard'){
@@ -70,6 +71,10 @@ export function shareLeisure(s,r,visit,dt){
   const def=COMMUNITY[s.infrastructure.nodes[visit.site].kind];
   if(def.leisure.animation==='drum' && visit.slot===1)visit.animation='violao';
   visit.label=visit.animation==='violao'?'Strumming a violão':def.activity;
+  if(def.leisure.animation==='embaixadinhas')visit.animation=partner?'kick':'embaixadinhas';
+  if(def.leisure.animation==='sanfona' && visit.slot===1)visit.animation='zabumba';
+  if(def.leisure.animation==='photo' && (s.time/HOUR+9)%24>=18)visit.animation='look';
+  if(def.leisure.animation==='cards')visit.animation=partner && Math.floor(s.time/7)%2===visit.slot?'slam':'cards';
   if(!partner){delete visit.companion;return;}
   if(visit.companion!==partner.id){visit.companion=partner.id;visit.together=0;}
   visit.label=def.leisure.together+' with '+partner.name;
