@@ -1,3 +1,4 @@
+import {installAlbum} from './photo-album.js';
 import {projectShort} from './screenings.js';
 import {hobbyFor} from './personal-hobbies.js';
 import {createInspector} from './building-controls.js';
@@ -1217,6 +1218,7 @@ function releasePause(resume) {
   pauseResume = resume; paused = pauseHolds ? true : resume; updatePauseButton();
 }
 let pauseResume = false;
+const photograph=installAlbum(()=>s,holdPause,releasePause);
 function viewPauseState() {
   if (document.querySelector('.village-saves[open]')) return savesWasPaused;
   if (document.querySelector('.building-decision[open], #accessibility-dialog[open], #village-alerts[open]')) return pauseResume;
@@ -3847,6 +3849,7 @@ function frame(now) {
     else {
       const flatLens=atmosphere.artStyle==="kaleidoscope" && !mirroredView();
       renderPaintedView(scene, view, flatLens ? {...atmosphere,artStyle:"cordel"} : atmosphere);
+      if(!artStudy&&!scalePreview&&!naturePreview)photograph(renderer,scene,actors,visual.time);
       if(artStudy&&artStudy.capture(renderer.domElement))return;
       drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1,mirroredView()?foldLabel:null);
     }
