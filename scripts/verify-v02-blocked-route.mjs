@@ -1,22 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {route, restore, enableFastNavigation, PROJECTS} from '../web/v02/weekend/simulation.js';
-import {PathQueue} from '../web/v02/weekend/path-queue.js';
+import {route, restore, enableFastNavigation, routeSearchSteps, PROJECTS} from '../web/v02/weekend/simulation.js';
 import {village as fixtureVillage} from './fixtures.mjs';
 
 function countExpansions(state, from, to) {
-  let count = 0;
-  const pop = PathQueue.prototype.pop;
-  PathQueue.prototype.pop = function () {
-    count++;
-    return pop.call(this);
-  };
-  try {
-    assert.equal(route(state, from, to), null);
-    return count;
-  } finally {
-    PathQueue.prototype.pop = pop;
-  }
+  const before = routeSearchSteps();
+  assert.equal(route(state, from, to), null);
+  return routeSearchSteps() - before;
 }
 
 const s = fixtureVillage({fast: false}).s;

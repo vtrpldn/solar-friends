@@ -1,6 +1,7 @@
 import {COMMUNITY} from '../library/community-defs.js';
 import {FUNCTIONAL_PROGRAM} from '../library/functional-program.js';
 import {bedWorld as worldPoint} from './cultivation.js';
+import {eveningVenue} from './evenings.js';
 import {HOUR} from './weather.js';
 import {rememberLeisure} from './resident-mind.js';
 
@@ -10,6 +11,7 @@ export function leisurePlaces(p) {
   const def=COMMUNITY[p.key];
   if(!def?.leisure)return [];
   const point=(x,z)=>worldPoint(p,{x,z},def.size);
+  if(def.leisure.seats)return def.leisure.seats.map(([x,z,fx,fz])=>({target:point(x,z),facing:point(fx,fz)}));
   const places=[];
   for(const x of [-1,1]){
     if(p.key==='dance-courtyard'){
@@ -68,12 +70,29 @@ export function shareLeisure(s,r,visit,dt){
     return v?.site===visit.site && v.slot===(visit.slot^1) && v.elapsed>0 && !other.walk.length;
   });
   const def=COMMUNITY[s.infrastructure.nodes[visit.site].kind];
-  visit.label=def.activity;
+  if(def.leisure.animation==='drum' && visit.slot===1)visit.animation='violao';
+  visit.label=visit.animation==='violao'?'Strumming a violão':def.activity;
+  if(def.leisure.animation==='embaixadinhas')visit.animation=partner?'kick':'embaixadinhas';
+  if(def.leisure.animation==='sanfona' && visit.slot===1)visit.animation='zabumba';
+  if(def.leisure.animation==='photo' && (s.time/HOUR+9)%24>=18)visit.animation='look';
+  if(def.leisure.animation==='cards')visit.animation=partner && Math.floor(s.time/7)%2===visit.slot?'slam':'cards';
   if(!partner){delete visit.companion;return;}
   if(visit.companion!==partner.id){visit.companion=partner.id;visit.together=0;}
   visit.label=def.leisure.together+' with '+partner.name;
   r.needs.social=Math.min(100,r.needs.social+dt*.22);
   visit.together+=dt;
+  if(def.leisure.animation==='cards' && eveningVenue(s,'casa-jogos')){
+    const board=s.infrastructure.nodes[visit.site];
+    const round=Math.floor(s.time/9);
+    const day=Math.floor((s.time/HOUR+9)/24);
+    if(board.gameDay!==day){board.gameDay=day;board.scores={};}
+    if(board.lastHand!==round && visit.together>5){
+      board.lastHand=round;
+      const winner=((Math.imul(round,2654435761)>>>28)%2)?partner:r;
+      board.scores[winner.id]=(board.scores[winner.id]||0)+1;
+    }
+    visit.label='Card tournament · '+(board.scores[r.id]||0)+' wins';
+  }
   const other=leisureVisit(partner);
   if(visit.together>=10 && !visit.shared && !other.shared){
     visit.shared=other.shared=true;

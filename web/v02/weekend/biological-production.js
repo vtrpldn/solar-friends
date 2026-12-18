@@ -109,8 +109,9 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
   if(op.phase!=='growing')continue;
   // Pollinator visits improve fruit set, represented by more frequent
   // harvests after establishment. Each load still respects hauling capacity.
-  const fruitSet=op.recipe==='fruit'&&op.growthRemaining<=BIOLOGY.fruit.days*GAME_DAY?1+.1*(s.nature?.pollen||0):1;
-  const growth=dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility*fruitSet;
+  const fruitSet=op.recipe==='fruit'&&op.growthRemaining<=BIOLOGY.fruit.days*GAME_DAY?1+.1*Math.min(1,(s.nature?.pollen||0)+.25*(site?.hiveSupport||0)):1;
+  const forage=op.recipe==='honey'?.5+.5*(site?.forage??1):1;
+  const growth=dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility*fruitSet*forage;
   op.growthRemaining=Math.max(0,op.growthRemaining-growth);
   if(site&&op.establishmentDays&&!site.orchardEstablished){
    site.establishmentGrowth=(site.establishmentGrowth||0)+growth;
@@ -132,6 +133,7 @@ export function harvestOutput(s,op,recipe){
  const health=1;
  const factor=(Number.isFinite(b.window)?Math.max(0,1-Math.max(0,elapsed-b.window)/b.window):1)*health*(1-(op.droughtDamage||0));
  for(const id of Object.keys(output))if(output[id])output[id]=Math.floor(output[id]*factor+1e-8);
+ if(op.recipe==='fruit' && op.sampled)output.food=Math.max(0,output.food-1);
  return output;
 }
 export function biologyText(recipe,s){

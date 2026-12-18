@@ -39,10 +39,10 @@ export function neighbourStats(s) {
   const c = ensureCommunity(s);
   return [['Neighbours’ goodwill', `${Math.round(c.goodwill)} / 100`], ['Days of work owed', c.owed], ['Planned', c.events.filter(e => e.kind !== 'roda').length]];
 }
-export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready = () => true}) {
+export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready = () => true}) {
   const c = ensureCommunity(s), focused = document.activeElement?.dataset?.neighbour;
   screen.replaceChildren();
-  const again = () => { refresh(); renderNeighbours(s, screen, defs, {notify, refresh, say, ready}); };
+  const again = () => { refresh(); renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready}); };
   const card = (title) => { const section = el('section', undefined, screen, 'day-shift neighbour-card'); el('h3', title, section); return section; };
   const picker = (parent, label, key, options) => {
     const wrap = el('label', label, parent), select = el('select', undefined, wrap);
@@ -140,7 +140,19 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, ready =
   if (c.minutes) {
     el('strong', `Last roda · ${c.minutes.present.length} present`, roda);
     if (!c.minutes.said.length) el('p', 'Nobody had a worry to raise.', roda);
-    for (const line of c.minutes.said) el('p', `${s.people.find(r => r.id === line.id)?.name}: “${line.text}”`, roda);
+    for(const line of c.minutes.followUp||[]){
+      const who=s.people.find(r=>r.id===line.id);
+      if(!who)continue;
+      el('p',(line.open?'Still open':'No longer raised')+' · '+who.name+' · '+line.text,roda);
+    }
+    for(const line of c.minutes.said){
+      const who=s.people.find(r=>r.id===line.id);
+      el('p',who.name+' · “'+line.text+'”',roda);
+      const [view,label]=line.topic==='food'?['food','Check food reserves']:
+        ['water','wash'].includes(line.topic)?['water','Review water and sanitation']:
+        line.topic==='rest'?['finances','Review work schedules']:['directory','Find leisure spaces'];
+      if(open)el('button',label,roda).onclick=()=>open(view);
+    }
   }
 
   const invite=card('Welcome a neighbour');

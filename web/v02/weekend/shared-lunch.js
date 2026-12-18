@@ -1,3 +1,4 @@
+import {shareRitual,tradition} from './traditions.js';
 import {bedWorld} from './cultivation.js';
 import {serviceAt} from './portable-camp.js';
 import {campPoint} from './camp.js';
@@ -36,7 +37,12 @@ export function lunchPlace(s,r,i,api){
     const company=diners.filter(p=>p.needTask.lunch.key===g.key);
     g.slot=g.seats.findIndex((_,j)=>!company.some(p=>p.needTask.lunch.slot===j));
     const friend=Math.max(0,...company.map(p=>r.friendships?.[p.id]||0));
-    g.score=g.comfort*5+friend*.25+company.length*.5-Math.hypot(g.center.x-r.x,g.center.z-r.z)*.35;
+    const regular=company.find(p=>tradition(s,r,'lunch',p.id,g.key));
+    if(regular){
+      const beside=regular.needTask.lunch.slot^1;
+      if(g.seats[beside]&&!company.some(p=>p.needTask.lunch.slot===beside))g.slot=beside;
+    }
+    g.score=(regular?6:0)+g.comfort*5+friend*.25+company.length*.5-Math.hypot(g.center.x-r.x,g.center.z-r.z)*.35;
   }
   for(const g of groups.sort((a,b)=>b.score-a.score)){
     if(g.slot<0||g.score< -8||!api.route(r,g.center))continue;
@@ -65,6 +71,7 @@ export function shareLunch(s,r,task,dt){
   if((lunch.together=(lunch.together||0)+dt)>=6&&!lunch.bonded){
     lunch.bonded=true;
     r.friendships??={};
+    for(const p of company)shareRitual(s,r,p,'lunch',lunch.label,lunch.key);
     for(const p of company)r.friendships[p.id]=Math.min(100,(r.friendships[p.id]||0)+1);
   }
 }

@@ -32,27 +32,27 @@ const tree=s.projects.find(p=>PROJECTS[p.key].kind==='wild-tree');tree.felled=tr
 assert(!lensData(s,'resources').marks.some(m=>m.projectId===tree.id));
 assert(lensData(s,'ecology').marks.some(m=>m.projectId===tree.id&&m.tone==='muted'));
 assert.notDeepEqual(lensData(s,'chains',{material:'food'}),lensData(s,'chains',{material:'stone'}));
-const garden=s.projects.find(p=>p.key==='garden');
-s.operations.push({id:999,site:garden.id,recipe:'vegetables',done:false,status:'Waiting for usable water'});
-assert(lensData(s,'food').marks.some(m=>m.projectId===garden.id&&m.tone==='bad'),'stalled food production needs attention');
+const field=s.projects.find(p=>p.key==='field');
+s.operations.push({id:999,site:field.id,recipe:'farm_plant',farm:{bed:0,action:'plant'},done:false,status:'Waiting for usable water'});
+assert(lensData(s,'food').marks.some(m=>m.projectId===field.id&&m.tone==='bad'),'stalled food production needs attention');
 // Work defaults to jobs, including work on natural resources only when queued.
 const busy=lensData(s,'work');
 assert.equal(busy.workCounts.blocked,1);
 assert(!busy.marks.some(m=>m.tone==='muted'||m.detail.includes('No job queued')));
-assert.deepEqual(lensData(s,'work',{work:'blocked'}).marks.map(m=>m.projectId),[garden.id]);
+assert.deepEqual(lensData(s,'work',{work:'blocked'}).marks.map(m=>m.projectId),[field.id]);
 const idle=lensData(s,'work',{work:'idle'}).marks;
 assert(idle.length&&idle.every(m=>m.tone==='muted'&&m.projectId!==build.id&&!PROJECTS[s.projects.find(p=>p.id===m.projectId).key].natural));
 s.operations.at(-1).status='Working';
 Object.assign(s.people[0],{operation:999,action:'produce'});
 const active=lensData(s,'work',{work:'active'});
 assert.equal(active.workCounts.blocked,0);
-assert(active.marks.some(m=>m.projectId===garden.id&&m.detail.includes(s.people[0].name)));
+assert(active.marks.some(m=>m.projectId===field.id&&m.detail.includes(s.people[0].name)));
 assert.equal(lensData(s,'work',{work:'blocked'}).marks.length,0);
 const standing=s.projects.find(p=>PROJECTS[p.key].kind==='wild-tree'&&!p.felled);
 s.operations.push({id:1000,site:standing.id,recipe:'fell_tree'});
 assert(lensData(s,'work',{work:'queued'}).marks.some(m=>m.projectId===standing.id&&m.tone==='info'));
-s.operations.push({id:1001,site:garden.id,water:{},status:'Destination full; sealed water waits beside the reservoir.'});
-assert(lensData(s,'work',{work:'blocked'}).marks.some(m=>m.projectId===garden.id&&m.detail.includes('Destination full')&&!m.detail.includes('Working')),'a blocked water job does not hide active production at the same site');
+s.operations.push({id:1001,site:field.id,water:{},status:'Destination full; sealed water waits beside the reservoir.'});
+assert(lensData(s,'work',{work:'blocked'}).marks.some(m=>m.projectId===field.id&&m.detail.includes('Destination full')&&!m.detail.includes('Working')),'a blocked water job does not hide active production at the same site');
 node.demand=.015;
 assert(lensData(s,'power').marks.some(m=>m.detail.includes('demand 15 W')));
 

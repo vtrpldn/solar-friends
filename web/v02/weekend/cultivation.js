@@ -1,5 +1,5 @@
 import {tendedProjects} from './wild-land.js';
-import {rainfallRate} from './weather.js';
+import {calendar,rainfallRate} from './weather.js';
 import {cropStress,validCropStress} from './crop-stress.js';
 import {materialMass} from './material-measures.js';
 import {GAME_DAY,growthRate} from './biological-production.js';
@@ -13,9 +13,13 @@ export function daysToHarvest(s,p,b){
  return rate>0?(1-b.growth)*crop.days/rate:Infinity;
 }
 // Use the same timing and yield calculation for settlement, care and inspection.
+// Sandbox replants are available for manual picking immediately. Start
+// field losses only when their scheduled harvest comes due.
+export const harvestWindowStart=b=>b.sandboxHarvestAt??b.ripeAt;
+export const sandboxPickAt=b=>b.sandboxHarvestAt??b.ripeAt+GAME_DAY/4;
 export function harvestFactor(b,time){
  const crop=CROPS[b.crop];
- return b.stage==='harvestable'?Math.max(0,1-Math.max(0,(time-b.ripeAt)/GAME_DAY-crop.window)/crop.window):1;
+ return b.stage==='harvestable'?Math.max(0,1-Math.max(0,(time-harvestWindowStart(b))/GAME_DAY-crop.window)/crop.window):1;
 }
 export const harvestExpired=(b,time)=>b.stage==='harvestable'&&harvestFactor(b,time)===0;
 export const harvestYield=(b,time)=>Math.floor(edibleYield(b,time));
@@ -98,6 +102,7 @@ export function finishFarmJob(s,p,op){
   if(b.legumeCredit&&!crop.legume)b.fertility=Math.min(1,b.fertility+b.legumeCredit);
   delete b.legumeCredit;
   delete b.browsed;delete b.pollination;
+  if(s.mode==='sandbox'&&b.plantedAt!=null)b.sandboxHarvestAt=s.time+crop.days*GAME_DAY;
   Object.assign(b,{stage:s.mode==='sandbox'?'harvestable':'growing',growth:s.mode==='sandbox'?1:0,stress:0,elapsed:0,drySeconds:0,droughtDamage:0,plantedAt:s.time});
   {const seeds=materialMass(op.input),grown=s.mode==='sandbox'?potentialBiomass(b):0;b.sownSeedKg+=seeds;b.grownBiomassKg+=grown;b.standingBiomassKg=seeds+grown;}
   if(s.mode==='sandbox')b.ripeAt=s.time;else delete b.ripeAt;
@@ -112,12 +117,12 @@ export function finishFarmJob(s,p,op){
   const combined=edible+(carry[b.crop]||0);
   const kg=Math.floor(combined);
   carry[b.crop]=combined-kg;
-  if(kg)output[b.crop]=kg;
+  if(kg){output[b.crop]=kg;s.firstCropDay??=calendar(s.time).absoluteDay;}
   const residues=area*crop.residue*b.growth*health;
   b.fieldLossKg+=Math.max(0,b.standingBiomassKg-edible-residues);b.standingBiomassKg=0;
   b.residueKg+=residues;
   if(b.residues==='collect'){output.scraps=Math.floor(b.residueKg);b.residueKg-=output.scraps;b.residueExportedKg+=output.scraps;}
-  b.exportedKg+=kg;b.fertility=Math.max(0,b.fertility-kg/(area*20));b.stage='harvested';b.growth=0;delete b.ripeAt;
+  b.exportedKg+=kg;b.fertility=Math.max(0,b.fertility-kg/(area*20));b.stage='harvested';b.growth=0;delete b.ripeAt;delete b.sandboxHarvestAt;
   // Resolve cargo and the site's fractional carry under the original crop.
   // Clearing a failed crop or losing the whole harvest leaves the plan in place.
   if(edible>0)nextPlanting(b,edible);
@@ -164,7 +169,7 @@ export function cultivationStep(s,dt,useWater,defs){
     if(!growing)continue;
     const before=b.growth;
     b.growth=Math.min(1,b.growth+days/crop.days*condition*bedSeason(p,crop,season));
-    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*(s.nature?.pollen||0):0;
+    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*Math.min(1,(s.nature?.pollen||0)+.25*(p.hiveSupport||0)):0;
     if(extra)b.pollination=Math.min(.12,(b.pollination||0)+extra);
     const biomass=(b.growth-before)*potentialBiomass(b)+extra*(potentialBiomass(b)-area*crop.residue);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
     if(b.growth>=1){b.stage='harvestable';b.ripeAt=s.time;}
@@ -174,6 +179,7 @@ export function cultivationStep(s,dt,useWater,defs){
 }
 export function validCultivation(s){
  for(const p of s.projects){
+  if(p.lastSandboxHarvest!==undefined&&(!Number.isFinite(p.lastSandboxHarvest)||p.lastSandboxHarvest<0||p.lastSandboxHarvest>s.time))return false;
   if(p.key==='field'&&!fieldSizeValid(p.fieldSize))return false;
   if(p.autoBuyInputs!==undefined&&(typeof p.autoBuyInputs!=='boolean'||!CULTIVATION_KEYS.includes(p.key)))return false;
   if(p.harvestRemainder && Object.entries(p.harvestRemainder).some(([crop,n])=>!Object.hasOwn(CROPS,crop)||!Number.isFinite(n)||n<0||n>=1))return false;
@@ -181,6 +187,7 @@ export function validCultivation(s){
   const layout=bedLayout(p),f=p.cultivation;
   if(!CULTIVATION_KEYS.includes(p.key)||f.version!==1||!Array.isArray(f.beds)||f.beds.length!==layout.length)return false;
   for(const [i,b]of f.beds.entries()){
+   if(b.plantingPaused!==undefined&&typeof b.plantingPaused!=="boolean")return false;
    if(!validCropStress(b))return false;
    if(b.browsed!==undefined&&typeof b.browsed!=='boolean'||b.pollination!==undefined&&(!Number.isFinite(b.pollination)||b.pollination<0||b.pollination>.12))return false;
    if(b.id!==i||['x','z','w','d'].some(k=>b[k]!==layout[i][k])||!cropId(b.crop)||![.5,1,1.5].includes(b.density)||typeof b.irrigation!=='boolean'||!['leave','collect'].includes(b.residues))return false;
@@ -189,6 +196,8 @@ export function validCultivation(s){
    if(!['unprepared','prepared','planted','growing','harvestable','harvested','failed'].includes(b.stage))return false;
    if(['moisture','fertility','organic','cover','growth'].some(k=>!Number.isFinite(b[k])||b[k]<0||b[k]>1))return false;
    if(['residueKg','amendmentKg','stress','elapsed','irrigated','rainLiters','evaporated','drained','decomposed','exportedKg','residueExportedKg','amendmentAppliedKg','soilOrganicKg','decomposedGasKg','grownBiomassKg','sownSeedKg','standingBiomassKg','fieldLossKg'].some(k=>!Number.isFinite(b[k])||b[k]<0)||b.stress>b.elapsed+1e-6)return false;
+   if(b.sandboxHarvestAt!==undefined&&(b.stage!=='harvestable'||!Number.isFinite(b.sandboxHarvestAt)||
+      b.sandboxHarvestAt!==b.ripeAt+CROPS[b.crop].days*GAME_DAY))return false;
    if(b.stage==='harvestable'&&(!Number.isFinite(b.ripeAt)||b.ripeAt>s.time||b.ripeAt<0))return false;
   }
  }

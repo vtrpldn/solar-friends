@@ -35,6 +35,7 @@ function siteStatus(view, n, operation, lowWater, sys) {
   }
   if (n.kind === 'river') return {text: 'Manual collection'};
   if (operation?.water) return {text: operation.status || 'Water job queued'};
+  if(n.kind==='wetland')return {text:n.water[0].toFixed(1)+' L reclaimed · nearby irrigation only'};
   if (n.capacity[0]) return {text: n.water[0].toFixed(1) + ' / ' + n.capacity[0] + ' L clean water'};
   if (n.capacity[1]) return {text: n.water[1].toFixed(1) + ' / ' + n.capacity[1] + ' L irrigation'};
   return {text: 'Treatment · ' + (n.water[2] + n.water[3]).toFixed(1) + ' L waste'};

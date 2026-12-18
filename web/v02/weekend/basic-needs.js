@@ -1,3 +1,4 @@
+import {openLatrine} from './portable-camp.js';
 import {hydrationDemand} from './hydration.js';
 import {foodReserve} from './food-storage.js';
 import {wasteWarnings} from './session-ui.js';
@@ -7,7 +8,7 @@ const liveNodes=s=>s.infrastructure?.nodes?nodeIndex(s.infrastructure).live:[];
 
 // The drinking task needs at least half a litre at one enabled, non-animal tank.
 // A usable reserve still needs an accessible route to the water.
-export const drinkingTank = n => !['coop','goat_pasture'].includes(n.kind) && n.water?.[0] >= .5;
+export const drinkingTank = n => !['coop','goat_pasture','wetland'].includes(n.kind) && n.water?.[0] >= .5;
 export function drinkingLitres(s,nodes=liveNodes(s)){
  return nodes.reduce((litres,n)=>litres+(n.enabled!==false && drinkingTank(n) ? n.water[0] : 0),0);
 }
@@ -56,11 +57,15 @@ export function waitingForSanitation(r) {
 }
 
 // Current service and reserve observations, not forecasts of future production.
+export function powerShortages(s,nodes){
+ const waiting=new Set((s.operations||[]).filter(o=>!o.done&&o.status==='Waiting for power').map(o=>o.site));
+ return nodes.filter(n=>n.enabled!==false&&((n.demand>0&&!(n.power>=.99))||waiting.has(n.id)));
+}
 export function basicNeeds(s) {
  const nodes=liveNodes(s),enabled=nodes.filter(n=>n.enabled!==false);
  const count=s.people?.length||0,sys=s.infrastructure||{};
  const item=(id,label,status,summary,detail,panel)=>({id,label,status,summary,detail,panel});
- const loads=enabled.filter(n=>n.demand>0),short=loads.filter(n=>(n.power||0)<.99);
+ const loads=enabled.filter(n=>n.demand>0),short=powerShortages(s,enabled);
  const importing=sys.grid?.importing||0;
  const power=item('power','Power',short.length?'alert':importing>0?'watch':loads.length?'good':'neutral',short.length?'Shortage':importing>0?'Grid backup':loads.length?'Supplied':'No demand',short.length?`${short.length} building${short.length===1?'':'s'} undersupplied`:importing>0?`${formatPower(importing)} imported now`:`${formatPower(loads.reduce((n,a)=>n+a.demand,0))} requested`,'power');
  const residents=(s.people||[]).filter(r=>r.outsideWork?.phase!=='away');
@@ -84,11 +89,14 @@ export function basicNeeds(s) {
  const washing=enabled.some(n=>['home','wash-station','eco_toilet','camp'].includes(n.kind)&&n.water[0]>=1&&n.capacity[2]-n.water[2]>=.8);
  const waiting=residents.filter(waitingForSanitation);
  const camp=sys.nodes?.[0];
+ const stalls=s.gear?.filter(g=>openLatrine(s,g)).length;
+ const missing=!usable.length&&stalls===0;
  const needsService=camp?.capacity[3]>0 && camp.capacity[3]-camp.water[3]<1.5;
- const sanitaryStatus=waiting.length||(!usable.length&&needsService)?'alert':!usable.length||warnings.length||!washing||needsService?'watch':'good';
- const sanitarySummary=waiting.length?'Residents waiting':needsService?'Service latrine':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
+ const sanitaryStatus=missing||waiting.length||(!usable.length&&needsService)?'alert':!usable.length||warnings.length||!washing||needsService?'watch':'good';
+ const sanitarySummary=missing?'No toilet available':waiting.length?'Residents waiting':needsService?'Service latrine':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
  const details=[
   usable.length?`${usable.length} of ${toilets.length} toilet sites with space`:'',
+  missing?'Pitch a screened latrine or provide a working toilet':stalls?stalls+' screened '+(stalls===1?'latrine':'latrines')+' ready':'',
   camp?.capacity[3]?`Temporary camp latrine · ${camp.water[3].toFixed(1)} / ${camp.capacity[3]} L used`:'',
   needsService?'Service the waste tanks at camp':'',
   washing?'Washing stocked':'No stocked washing facility',

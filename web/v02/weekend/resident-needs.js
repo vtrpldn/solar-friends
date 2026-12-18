@@ -1,3 +1,4 @@
+import {personalVisit} from './personal-hobbies.js';
 import {lunchPlace,shareLunch} from './shared-lunch.js';
 import {onFoot} from './resident-control.js';
 import {rememberAssignment} from './resident-decisions.js';
@@ -6,8 +7,8 @@ import {reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
-import {profileFor} from './resident-personality.js';
-import {committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
+import {profileFor,leisureRank} from './resident-personality.js';
+import {enjoyHobby,committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
 import {ensureHydrology,extractWater} from './hydrology.js';
 import {nodeIndex} from './wild-land.js';
 import { useWater } from './infrastructure.js';
@@ -78,6 +79,8 @@ function urgentNeed(s,n){
 // repeated sleep/exit loops while the uncollected goods remain safely at site.
 export function chooseNeed(s,r,i,api) {
  const physical=['hunger','bladder','bowels','hydration'];
+ if(r.needTask?.hobby && s.rain)cancelNeed(s,r);
+ if(r.needTask?.animation==='rede' && (s.rain || !s.infrastructure.nodes[r.needTask.site]?.enabled))cancelNeed(s,r);
  if(r.needTask?.slot!=null){
    const p=(api.sites||s.projects).find(p=>p.id===r.needTask.site);
    if(leisureClosed(s,p)||sitePosition(p)!==r.needTask.sitePosition)cancelNeed(s,r);
@@ -113,7 +116,7 @@ export function chooseNeed(s,r,i,api) {
  }
  if(!pending.length){r.needBlocked=null;return;}
  const nodes=nodeIndex(s.infrastructure).live;
- const free=node=>!s.people.some(p=>p!==r && p.needTask?.site===node.id);
+ const free=node=>!s.people.some(p=>p!==r && (p.needTask?.site===node.id || node.kind==='hammock' && p.downtime?.site===node.id));
  const choose=(predicate,leisure=false)=>{
    const venue=node=>leisure&&COMMUNITY[node.kind]?.leisure;
    const site=node=>(api.sites||s.projects).find(p=>p.id===node.id);
@@ -122,7 +125,8 @@ export function chooseNeed(s,r,i,api) {
      if(venue(node)&&invited(s,site(node)))return -2;
      if(venue(node)&&s.people.some(p=>(r.friendships?.[p.id]||0)>=24&&
          (p.needTask?.site===node.id||p.downtime?.site===node.id)))return -1;
-     return favorites.includes(node.kind)?favorites.indexOf(node.kind):favorites.length;
+     const rank=leisureRank(favorites,node.kind);
+     return rank<0?favorites.length:rank;
    };
    const candidates=nodes.filter(a=>a.enabled && predicate(a) && (venue(a)||free(a))).sort((a,b)=>
      rank(a)-rank(b)||Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z));
@@ -138,7 +142,7 @@ export function chooseNeed(s,r,i,api) {
  };
  for(const kind of pending) {
   if(kind==='hydration'){
-   const facility=choose(node=>node.water[0]>=.5&&!['coop','goat_pasture'].includes(node.kind));
+   const facility=choose(node=>node.water[0]>=.5&&!['coop','goat_pasture','wetland'].includes(node.kind));
    if(facility){assign(s,r,kind,facility.spot,{site:facility.node.id,label:'Drinking water',animation:'eat'});return;}
    continue;
   }
@@ -166,7 +170,8 @@ export function chooseNeed(s,r,i,api) {
    if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:true,label:kind==='bowels'?'Using the toilet':'Taking a pee break',animation:kind==='bowels'?'toilet':'pee',waste});return;}
    // The fallback has its own private spot, but shares the camp's sealed waste tank.
    const camp=s.infrastructure.nodes[0];
-   if(!camp?.enabled || camp.capacity[3]-camp.water[3]<waste)continue;
+   const reserved=s.people.reduce((sum,p)=>sum+(p.needTask?.latrine!=null?p.needTask.waste:0),0);
+   if(!camp?.enabled || camp.capacity[3]-camp.water[3]-reserved<waste)continue;
    if(s.gear){
     const latrine=api.latrine(r);
     if(!latrine)continue;
@@ -187,10 +192,18 @@ export function chooseNeed(s,r,i,api) {
    if(inviteConversation(s,r,i,api))return;
   }
   if(kind==='fun') {
-   const facility=choose(node=>LEISURE_KINDS.includes(node.kind),true);
+   const facility=choose(node=>LEISURE_KINDS.includes(node.kind)&&!(s.rain&&node.kind==='hammock'),true);
+   if(facility?.node.kind==='hammock' && !s.rain){
+    assign(s,r,kind,facility.spot,{site:facility.node.id,label:'Reading in the rede',animation:'rede'});return;
+   }
    if(facility?.visit){assign(s,r,kind,facility.spot,facility.visit);return;}
-   const spot=facility?.spot || api.groundSpot(r,api.camp(),i+3);
+   const hobby=!facility && !s.rain && personalVisit(s,r,null);
+   const spot=facility?.spot || (hobby && api.groundSpot(r,r,i+3)) || api.groundSpot(r,api.camp(),i+3);
    if(spot){
+    if(hobby){
+      assign(s,r,kind,spot,{hobby:true,label:hobby.label,animation:hobby.animation});
+      return;
+    }
     const place=facility?.node.kind,fire=place==='fire-circle',reading=['reading-room','outdoor-classroom','community-hall'].includes(place);
     assign(s,r,kind,spot,{site:facility?.node.id,label:fire?'Sitting by the fire':reading?'Reading for a while':'Taking a stretching break',animation:fire?'fire-sit':reading?'read':'stretch',facing:fire?{x:facility.node.x,z:facility.node.z}:null});return;
    }
@@ -232,7 +245,14 @@ export function advanceNeed(s,r,dt,api) {
  if(!api.go(r,task.target))return true;
  if(task.lunch){
   if(!task.plated){
+    const pantry=task.shelf&&s.projects.find(p=>p.id===task.shelf&&!p.removal);
+    if((task.shelf&&!pantry)||!eatMeal(s,pantry,true)){
+     release(r);r.needBlocked='No serving left here. Looking for food elsewhere.';r.needRetryAt=s.time+3;return true;
+    }
+    // Settle the portion at pickup. Interrupting the walk cannot erase it.
     task.plated=true;
+    r.lastMealAt=s.time;r.needs.hunger=90;
+    r.needs.bladder=clamp(r.needs.bladder-5);r.needs.bowels=clamp(r.needs.bowels-4);
     task.target=task.lunch.target;
     task.facing=task.lunch.facing;
     task.label=task.lunch.label;
@@ -250,6 +270,7 @@ export function advanceNeed(s,r,dt,api) {
  // Company and enjoyment build while they are there, not only when they leave.
  if(task.kind==='gather'){r.needs.social=clamp(r.needs.social+dt*.5);r.needs.fun=clamp(r.needs.fun+dt*.4);}
  task.elapsed+=dt;
+ if(task.hobby)enjoyHobby(s,r,task);
  if(task.slot!=null)shareLeisure(s,r,task,dt);
  if(r.action==='toilet')r.toiletTime=task.elapsed;
  if(r.action==='wash')r.washTime=task.elapsed;
@@ -265,9 +286,11 @@ export function advanceNeed(s,r,dt,api) {
   if(drinkWater(s,task.site,.5))n.hydration=Math.min(100,n.hydration+20);
   else return retry('Drinking source emptied. Carry water to a tank.');
  } else if(task.kind==='hunger') {
+  if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
-  if((task.shelf&&!shelf)||!eatMeal(s,shelf))return retry('No serving left here. Looking for food elsewhere.');
+  if((task.shelf&&!shelf)||!eatMeal(s,shelf,true))return retry('No serving left here. Looking for food elsewhere.');
   r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
+  }
  } else if(task.kind==='hygiene') {
   if(task.river){
    if(ensureHydrology(s).river<1)return retry('Not enough river water to wash.');

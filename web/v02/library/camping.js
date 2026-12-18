@@ -45,119 +45,70 @@ export function rod(group, from, to, width, color) {
   mesh.castShadow = true;
   group.add(mesh);
 }
+const tentPeak=variant=>variant?1.64:1.88;
+
+// The inner canvas rolls down behind the bound doorway at bedtime.
+export function tentScreen(variant){
+  const screen=new THREE.Group();
+  const drop=tentPeak(variant)-.125;
+  panel(screen,[[0,0,0],[-.6,-drop,0],[.6,-drop,0]],variant?'#a57042':'#416859');
+  rod(screen,[0,0,.012],[0,-drop,.012],.014,'#e9cf9c');
+  return screen;
+}
 export function createTent(variant = 0) {
   const g = new THREE.Group(),
     cloth = variant ? "#c8a069" : "#648b80",
     edge = variant ? "#e3c694" : "#a0b3a0";
-  // Six fabric panels make a slightly slack ridge tent, open at the front.
-  for (const side of [-1, 1]) {
-    const ridgeA = [0, 1.5, -1.3],
-      ridgeB = [0, 1.5, 1.3],
-      midA = [side * 0.6, 0.7, -1.3],
-      midB = [side * 0.6, 0.7, 1.3],
-      footA = [side * 1.1, 0.06, -1.3],
-      footB = [side * 1.1, 0.06, 1.3];
-    panel(
-      g,
-      [
-        ridgeA,
-        midA,
-        midB,
-        ridgeA,
-        midB,
-        ridgeB,
-        midA,
-        footA,
-        footB,
-        midA,
-        footB,
-        midB,
-      ],
-      cloth,
-    );
-    rod(g, ridgeB, footB, 0.018, edge);
-    rod(g, ridgeA, footA, 0.018, edge);
-    for (const z of [-1.3, 1.3]) {
-      rod(
-        g,
-        [side * 1.03, 0.16, z],
-        [side * 1.42, 0.04, z * 1.17],
-        0.009,
-        "#c4b99b",
-      );
-      rod(
-        g,
-        [side * 1.42, 0, z * 1.17],
-        [side * 1.42, 0.14, z * 1.17],
-        0.022,
-        "#846343",
-      );
+  const width=variant ? .98:1.23, eave=variant ? .54:.88, peak=tentPeak(variant);
+  const trim=variant?'#915038':'#345952', rope='#efd6a1';
+  const quad=(a,b,c,d,color)=>panel(g,[a,b,c,a,c,d],color);
+  block(g,width*2,.09,2.56,trim,0,.065,0);
+  for(const side of [-1,1]){
+    const x=side*width, lip=x+side*.11;
+    // The fly sags slightly between the ridge and the bound hem.
+    const section=z=>[[0,peak,z],[lip*.56,eave+(peak-eave)*.38,z],[lip,eave,z]];
+    const back=section(-1.4),front=section(1.45);
+    for(let i=0;i<2;i++){
+      quad(back[i],front[i],front[i+1],back[i+1],cloth);
+      for(const z of [-1.4,0,1.45]){
+        const row=section(z);
+        rod(g,row[i],row[i+1],.018,edge);
+      }
+    }
+    rod(g,back[2],front[2],.032,trim);
+    block(g,.04,eave,2.52,cloth,x,eave/2+.08,0);
+    block(g,.05,.14,2.54,trim,x,.16,0);
+    // A shaded mesh vent with a little rolled cover.
+    block(g,.05,.24,.74,'#283f3c',x+side*.014,eave*.66,-.24);
+    rod(g,[x+side*.05,eave*.66+.14,-.66],[x+side*.05,eave*.66+.14,.18],.047,edge);
+    for(const z of [-1.25,1.25]){
+      const peg=[side*(width+.32),.09,z*1.23];
+      rod(g,[x,.04,z],[x,eave+.07,z],.03,trim);
+      rod(g,[lip,eave,z],peg,.011,rope);
+      rod(g,peg,[peg[0]+side*.05,.015,peg[2]],.035,'#76513a');
+      const top=[0,peak-.025,z],corner=[x,eave+.045,z],base=[x,.1,z];
+      if(z<0)quad(top,corner,base,[0,.1,z],cloth);
+      else {
+        const tie=[side*.58,.1,z];
+        quad(top,corner,base,tie,cloth);
+        rod(g,top,tie,.058,edge);
+        rod(g,[side*.42,.54,z],[side*.46,.43,z],.066,trim);
+      }
     }
   }
-  panel(
-    g,
-    [
-      [-1.1, 0.06, -1.3],
-      [0, 1.5, -1.3],
-      [1.1, 0.06, -1.3],
-    ],
-    cloth,
-  );
-  panel(
-    g,
-    [
-      [-1.04, 0.065, -1.295],
-      [0, 1.43, -1.295],
-      [1.04, 0.065, -1.295],
-    ],
-    "#384b40",
-  );
-  // Tied-back door panels leave a human-scale dark entrance rather than a solid triangular cap.
-  panel(
-    g,
-    [
-      [-1.1, 0.06, 1.32],
-      [0, 1.5, 1.32],
-      [-0.67, 0.09, 1.34],
-    ],
-    edge,
-  );
-  panel(
-    g,
-    [
-      [1.1, 0.06, 1.32],
-      [0.1, 1.38, 1.32],
-      [0.77, 0.39, 1.38],
-    ],
-    cloth,
-  );
-  rod(g, [0.75, 0.3, 1.36], [0.45, 0.9, 1.34], 0.045, edge);
-  rod(g, [0, 0.03, -1.31], [0, 1.53, -1.31], 0.025, "#c3ac83");
-  rod(g, [0, 0.03, 1.34], [0, 1.53, 1.34], 0.025, "#c3ac83");
-  rod(g, [0, 1.52, -1.34], [0, 1.52, 1.38], 0.022, edge);
-  panel(
-    g,
-    [
-      [-1.04, 0.025, -1.25],
-      [1.04, 0.025, -1.25],
-      [1.04, 0.025, 1.25],
-      [-1.04, 0.025, -1.25],
-      [1.04, 0.025, 1.25],
-      [-1.04, 0.025, 1.25],
-    ],
-    "#6f7157",
-  );
-  // Bedding peeks through the opening; never changes the tent footprint.
-  for (const x of [-0.5, 0.5]) {
-    const roll = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15, 0.15, 0.63, 8),
-      material(variant ? "#81958a" : "#cdb487"),
-    );
-    roll.rotation.z = Math.PI / 2;
-    roll.position.set(x, 0.18, 0.7);
-    roll.castShadow = true;
-    g.add(roll);
+  // A short ridge overhang keeps the entrance clear of centre poles.
+  rod(g,[0,peak,-1.43],[0,peak,1.5],.035,trim);
+  block(g,1.06,.045,.48,'#ad7950',0,.045,1.47);
+  for(const z of [1.34,1.58])block(g,1.06,.012,.045,rope,0,.07,z);
+  const beds=variant?2:3;
+  for(let i=0;i<beds;i++){
+    const x=(i-(beds-1)/2)*(variant ? .88:.77);
+    block(g,.68,.09,1.94,rope,x,.16,-.18);
+    block(g,.67,.09,1.38,['#ab5845','#527783','#d8a04f'][i],x,.24,.08);
+    block(g,.66,.018,.092,rope,x,.291,.53);
+    block(g,.49,.14,.32,'#f2e3c5',x,.26,-.92);
   }
+  g.userData.screenHeight=peak-.025;
   return g;
 }
 function block(group, w, h, d, color, x, y, z, yaw = 0) {
@@ -196,13 +147,22 @@ function foldingChair(group, x, z, yaw) {
 // tents stand at (0, -3) and (3, -3) with their doors towards +z.
 const GEAR = {
   latrine(g){
-    for(const x of [-.6,.6])for(const z of [-.6,.6])rod(g,[x,0,z],[x,2,z],.04,"#976c47");
-    for(const x of [-.6,.6])block(g,.04,1.68,1.2,"#547661",x,1,0);
-    block(g,1.2,1.68,.04,"#63866c",0,1,-.6);
-    block(g,1.12,1.64,.03,"#a9ae79",-.04,1,.61);
-    block(g,1.42,.07,1.42,"#c39657",0,2,0);
-    block(g,.12,.18,.05,"#e6dbaf",.4,1.13,.65);
-    drum(g,.23,.38,"#eee5cc",0,.19,-.23);
+    const bamboo='#ad794a', green='#547661';
+    block(g,1.38,.12,1.38,bamboo,0,.07,0);
+    for(const x of [-.64,.64]){
+      for(const z of [-.64,.64])rod(g,[x,0,z],[x,2.15+z*.12,z],.052,bamboo);
+      block(g,.045,1.83,1.28,green,x,1.08,0);
+      for(const y of [.29,1.89])rod(g,[x,y,-.67],[x,y,.67],.039,bamboo);
+    }
+    block(g,1.28,1.82,.04,green,0,1.08,-.64);
+    block(g,1.56,.085,1.56,'#bd854b',0,2.15,0).rotation.x=-.12;
+    for(const z of [-.77,.77])rod(g,[-.78,2.15+z*.12,z],[.78,2.15+z*.12,z],.052,'#835036');
+    drum(g,.062,2.35,'#415354',.48,1.19,-.45);
+    drum(g,.115,.07,'#344546',.48,2.39,-.45);
+    drum(g,.24,.39,'#eee5cc',0,.325,-.23);
+    drum(g,.26,.055,bamboo,0,.54,-.23);
+    rod(g,[-.7,2,.66],[.7,2,.66],.029,bamboo);
+    block(g,.94,.065,.24,bamboo,0,.039,.795);
   },
   bedrolls(g) {
     drum(g, 0.16, 0.7, "#7f9aa3", 1.5, 0.17, -1.75, true);
@@ -245,6 +205,18 @@ const GEAR = {
   },
 };
 export const CAMP_TENT_SPOTS = { "tent-a": [0, -3], "tent-b": [3, -3] };
+// Batch separately so the folds can slide along the rail.
+export function latrineCurtain(){
+  const group=new THREE.Group();
+  for(let i=0;i<12;i++){
+    const x=i*.105, z=i%2 ? .036:0, next=.036-z;
+    for(const [bottom,top,color] of [[.17,.31,'#916047'],[.31,1.98,'#ded09a']]){
+      const a=[x,bottom,z],b=[x+.105,bottom,next],c=[x+.105,top,next],d=[x,top,z];
+      panel(group,[a,b,c,a,c,d],color);
+    }
+  }
+  return group;
+}
 export function createCampGear(id) {
   const g = new THREE.Group();
   GEAR[id]?.(g);

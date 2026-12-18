@@ -1,3 +1,4 @@
+import {chairPose,neighbourhoodProps,poseNeighbourhood} from './neighbourhood-motion.js';
 import {siteKits,poseSite} from './site-motion.js';
 import * as THREE from "three";
 import { poseLeisure } from "./leisure-motion.js";
@@ -168,6 +169,8 @@ function portrait(head,id) {
       const breath=THREE.MathUtils.euclideanModulo(time,4.1);
       mouth=smoothstep(breath,.34,1.15)-smoothstep(breath,1.81,2.55);
       blink=Math.max(blink,mouth*.88);
+    } else if(action==='grin'||action==='tease'||action==='highFive') {
+      mouth=.55+.11*Math.sin(time*5);blink=Math.max(blink,.3);
     } else if(action==='laugh') {
       const laugh=THREE.MathUtils.euclideanModulo(time,2.45);
       const amount=smoothstep(laugh,0,.36)-smoothstep(laugh,1.36,2.03);
@@ -453,10 +456,10 @@ function reach(arm, y, z, x = arm.shoulder.position.x) {
       ),
     );
 }
-const propKeys=[...siteKits,'cargo','barrow','axe','can','book','bowl','drum','palette','brush','domino'];
+const propKeys=[...neighbourhoodProps,...siteKits,'cargo','barrow','axe','can','book','bowl','cafe','terere','chimarrao','violao','football','drum','palette','brush','domino'];
 const onGround = action => action==='ground-read' || action==='ground-relax' || action==='fire-sit';
-const walking = action => action==='walk' || action==='carry-walk' || action==='duck-walk';
-const seated = action => action==='sit' || action==='toilet' || action==='dominoes';
+const walking = action => action==='trayWalk' || action==='washWalk' || action==='walk' || action==='carry-walk' || action==='duck-walk';
+const seated = action => chairPose(action) || action==='sit' || action==='toilet' || action==='dominoes';
 const {smoothstep, smootherstep, lerp}=THREE.MathUtils;
 
 function samplePose(rig,action,time,propScale,turn) {
@@ -485,6 +488,7 @@ function samplePose(rig,action,time,propScale,turn) {
     rig.bowl.position.set(0,-.21,.07);
   }
   poseLeisure(rig,action,time,reach,propScale);
+  poseNeighbourhood(rig,action,time,reach);
   if(action==='read')plantFeet(rig);
   if(seated(action)) {
     for(const leg of legs)leg.shoe.quaternion.copy(hips.quaternion)

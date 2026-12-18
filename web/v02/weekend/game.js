@@ -1,3 +1,6 @@
+import {installAlbum} from './photo-album.js';
+import {projectShort} from './screenings.js';
+import {hobbyFor} from './personal-hobbies.js';
 import {createInspector} from './building-controls.js';
 import {pathRoutes,pathId} from './path-work.js';
 import {applyLocalFinishes} from "../library/local-finishes.js";
@@ -17,6 +20,7 @@ import {receivingStock} from './stores.js';
 import { brl } from "./money.js";
 import {query} from './url-flags.js';
 import { DREAM_LIGHTS, lightingAt } from "./dream-lighting.js";
+import {unfoldPointer,foldLabel} from "./art-study-shader.js";
 import {ART_STYLES, createPaintedView, paintVillageModel, villageClouds} from "./painted-village.js";
 import {updateGroundLights,lampGlints} from './ground-lights.js';
 import {createGroundWear} from './ground-wear.js';
@@ -61,7 +65,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import {renderCommunity,suggestBed} from './community-overview.js';
-import { availableHomes, homeResidents, assignHome } from './simulation.js';
+import { homeReachable, availableHomes, homeResidents, assignHome } from './simulation.js';
 import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { createScalePreview } from './scale-preview.js';
@@ -76,7 +80,7 @@ import {loadVillage} from './load-village.js';
 import {fieldNote} from './tree-field-notes.js';
 import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
 import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
-import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
+import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,mergeTreeColours,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
 import {createStaticBatches,isShown} from './static-batches.js';
 import {watchLayout} from './layout-watch.js';
@@ -90,6 +94,7 @@ import { BUILD_CATEGORIES, buildingCategory, inBuildCategory, isBuildOption } fr
 import {createResourceTrends,resourceSnapshot,formatTrend} from './resource-trends.js';
 import {materialTooltip} from './material-tooltip.js';
 import {createWildlife} from './wildlife.js';
+import {createStreetLife,activityOffset} from './neighbourhood-scene.js';
 import {installAudio} from './audio.js';
 import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_REACH} from './world-settings.js';
 import {beginArrival} from './simulation.js';
@@ -158,6 +163,7 @@ import {
   disposeModel,
 } from "../library/catalog.js";
 import { createResident, animateResident } from "../residents/rig.js";
+import { mergeRigColours } from './model-batching.js';
 import { walkingHills } from "./terrain.js";
 import { walkingSky } from "./walking-sky.js";
 import {installBubbles} from "./resident-bubbles.js";
@@ -212,6 +218,8 @@ const menuPreview = query.has("menu-preview");
 if (menuPreview) document.body.dataset.panorama = "";
 const scalePreview = query.has("scale-preview");
 const previewCollection = query.get("scale-preview");
+// Only the unsaved gallery frame supplies a study renderer. No settings writes.
+const artStudy = scalePreview && window.frameElement?.artStudy;
 // &look=x,z centres a scale preview on a cell, e.g. ?scale-preview=farm&look=58,70.
 const previewLook = (([x, z]) => Number.isFinite(x) && Number.isFinite(z) ? {x, z} : null)((query.get("look") || "").split(",").map(Number));
 const dreamPreview = previewCollection === "dream" || previewCollection === "lived";
@@ -518,8 +526,8 @@ function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, p
   if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
-  const g = finishStatic(model);
-  if(TREE_SPECIES[id])foliageWind.apply(g);
+  const g = id==='clothesline'||id==='hammock'?paintVillageModel(model):finishStatic(model);
+  if(TREE_SPECIES[id])foliageWind.apply(mergeTreeColours(g));
   g.position.copy(world(x, z));
   g.rotation.y = rotation;
   scene.add(g);
@@ -724,8 +732,8 @@ const campGroup = new THREE.Group();
 scene.add(campGroup);
 // Tents, gear, the site preview and the arrival skip live in camp-ui.js.
 let campUI;
-function drawCamp() {
-  if (campUI.update(performance.now())) requestSceneRender();
+function drawCamp(lag) {
+  if (campUI.update(performance.now(),lag)) requestSceneRender();
 }
 const border = new THREE.LineLoop(
   new THREE.BufferGeometry().setFromPoints(
@@ -743,7 +751,7 @@ const diagnostics=createDiagnostics();
 addEventListener('error',event=>diagnostics.error('error',event.error??event.message));
 addEventListener('unhandledrejection',event=>diagnostics.error('unhandledrejection',event.reason));
 function makeActor(r,index){
-  const root = paintVillageModel(createResident(r.id));
+  const root = mergeRigColours(paintVillageModel(createResident(r.id)));
   root.userData.residentId = r.id;
   // Offset the leading foot without changing the distance travelled per step.
   root.rig.stride=(.23+index*.43)%1;
@@ -795,7 +803,6 @@ function discardBuilding(id, {root}) {
   disposeModel(root);
   buildings.delete(id);
 }
-let selectedFieldEdge=null;
 const selectionOutline = new THREE.BoxHelper(new THREE.Object3D(), '#3b6545');
 selectionOutline.material.depthTest = false;
 selectionOutline.renderOrder = 20;
@@ -975,6 +982,10 @@ function syncBuildings() {
       world(p.x + (footprint(p)[0] - 1) / 2, p.z + (footprint(p)[1] - 1) / 2),
     );
     entry.root.scale.z = bridgeWidthScale(p);
+    if(p.key==='clothesline'){
+      const laundry=entry.root.getObjectByName('washing');
+      if(laundry)laundry.visible=p.hungAt!=null;
+    }
     entry.root.rotation.y = finishedRoad ? 0 : ((p.rotation || 0) * Math.PI) / 2;
     entry.root.visible=!p.felled&&!plannedSites.hidesModel(p,def) &&
       !(finishedRoad && coveredRoads.has(p.x+","+p.z));
@@ -1165,6 +1176,10 @@ if (previewCollection==='homestead'){
   camera.zoom=1.03;
   camera.updateProjectionMatrix();
 }
+if(artStudy){
+  camera.zoom*=artStudy.zoom;
+  camera.updateProjectionMatrix();
+}
 if (savedView) {
   camera.position.fromArray(savedView.position);
   controls.target.fromArray(savedView.target);
@@ -1223,6 +1238,7 @@ function releasePause(resume) {
   pauseResume = resume; paused = pauseHolds ? true : resume; updatePauseButton();
 }
 let pauseResume = false;
+const photograph=installAlbum(()=>s,holdPause,releasePause);
 function viewPauseState() {
   if (document.querySelector('.village-saves[open]')) return savesWasPaused;
   if (document.querySelector('.building-decision[open], #accessibility-dialog[open], #village-alerts[open]')) return pauseResume;
@@ -1477,11 +1493,20 @@ roadPreview.frustumCulled=false;
 roadPreview.renderOrder=10;
 roadPreview.visible = false;
 scene.add(roadPreview);
+// Flat infrastructure lenses need a one-to-one map under their canvas.
+function mirroredView(){
+  return atmosphere.artStyle==="kaleidoscope" && !document.body.dataset.lens;
+}
+const mirrorPointer=new THREE.Vector2();
 function hit(e) {
   mouse.set(
     (e.clientX / innerWidth) * 2 - 1,
     1 - (e.clientY / innerHeight) * 2,
   );
+  if(mirroredView()){
+    mirrorPointer.copy(mouse);
+    unfoldPointer(mouse,innerWidth/innerHeight);
+  }
   ray.setFromCamera(mouse, camera);
   return ray.intersectObject(ground)[0]?.point;
 }
@@ -1624,6 +1649,7 @@ function positionQuote() {
   const card=$("placement-quote");
   if (card.hidden) return;
   const point=ghost.position.clone().project(camera);
+  if(mirroredView() && !foldLabel(point,innerWidth/innerHeight,mirrorPointer))point.set(mirrorPointer.x,mirrorPointer.y,0);
   const x=(point.x+1)*innerWidth/2, y=(1-point.y)*innerHeight/2;
   const left=x+card.offsetWidth+90<innerWidth?x+76:x-76-card.offsetWidth;
   card.style.left=Math.max(12,Math.min(left,innerWidth-card.offsetWidth-12))+"px";
@@ -2989,6 +3015,8 @@ function renderResidents() {
               : downtimeLabel(r) ||
                 actionText[r.action] ||
                 "Settling in";
+    if(s.gear&&r.action==='rest'&&!r.restSite&&!r.tentPhase&&!r.walk.length)status.textContent='Resting outside · no free tent bed';
+    if(r.tentPhase==='inside'&&r.restTent!=null)status.textContent='Resting in '+s.gear[r.restTent].name.toLowerCase();
     if(r.job && r.cargo && r.haulLoads) status.textContent = `Carrying ${r.haulLoads} load${r.haulLoads===1?'':'s'} to ${r.haulStage==='storage'?'nearby storage':PROJECTS[s.projects.find(p=>p.id===r.job)?.key]?.name || 'the building site'}`;
     if(r.stockRun&&!r.needTask){
       const job=r.stockRun,site=s.projects.find(p=>p.id===(job.picked?job.to:job.from));
@@ -3099,6 +3127,17 @@ function renderResidents() {
         paragraph('A personal hope','h3');paragraph(`${wish.label} · ${wish.status}`);paragraph(wish.reason);
         paragraph('About '+r.name,'h3');paragraph(profile.bio);
         paragraph(profile.effect);paragraph(`Enjoys ${profile.hobby.toLowerCase()}.`);
+        const hobby=hobbyFor(r);
+        if(hobby){
+          paragraph('For fun','h3');
+          const pages=r.mind?.album?.pages||0;
+          paragraph(hobby.title[0].toUpperCase()+hobby.title.slice(1)+(pages?' · '+pages+(pages===1?' page':' pages'):''));
+        }
+        const traditions=r.rituals?.filter(v=>v.count>=2).slice(0,3);
+        if(traditions?.length){
+          paragraph('Little traditions','h3');
+          for(const v of traditions)paragraph(v.label+' with '+s.people.find(p=>p.id===v.friend)?.name+' · '+v.count+' days together');
+        }
         paragraph('Recent memories','h3');
         if(!r.mind?.memories.length)paragraph('Memories will appear after conversations, personal time, and meaningful village milestones.');
         else for(const memory of r.mind.memories.slice(0,3))paragraph(memory.text);
@@ -3133,7 +3172,9 @@ function renderResidents() {
         for(const home of availableHomes(s)) {
           const option=document.createElement('option'), occupants=homeResidents(s,home.id), beds=PROJECTS[home.key].beds||2;
           option.value=String(home.id);option.textContent=`${PROJECTS[home.key].name} · (${home.x}, ${home.z}) · ${occupants.length}/${beds} beds`;
-          option.disabled=home.id!==r.home && (occupants.length>=beds || s.infrastructure.nodes[home.id]?.enabled===false);
+          const accessible=homeReachable(s,home,r);
+          if(!accessible)option.textContent+=' · No walking route';
+          option.disabled=home.id!==r.home && (occupants.length>=beds || !accessible);
           homePicker.append(option);
         }
         homePicker.value=r.home==null?'':String(r.home);homePicker.disabled=s.stage!=='playing';
@@ -3350,7 +3391,7 @@ function renderSelection() {
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("move").hidden=!!PROJECTS[p.key].natural||!!PROJECTS[p.key].fixedSite;
     $("remove-building").hidden = !!PROJECTS[p.key].natural || !!p.removal || p.work===0;
-    $("undo-removal").hidden = !p.removal || p.removal.mode==="move" || p.removal.work>0;
+    $("undo-removal").hidden = !p.removal || p.removal.mode==="move" || (p.removal.work>0&&!p.removal.blocked);
     $("move").disabled=!!p.removal;
     $("copy-building").hidden = PROJECTS[p.key].natural || PROJECTS[p.key].fixedSite ||
       s.mode !== "sandbox" && !PROJECTS[p.key].repeatable;
@@ -3358,6 +3399,9 @@ function renderSelection() {
     const construction = constructionProgress(s, p, PROJECTS[p.key], requiredLoads(p));
     $("selected-state").textContent = p.removal ? `${p.removal.status} · ${Math.floor(p.removal.work/p.removal.required*100)}%` : p.work < PROJECTS[p.key].work ? construction.phase : operationalStatus(p, s.infrastructure?.nodes[p.id], productionActivity(s,p,PROCESSES));
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
+    if(p.key==='wetland')$('selected-benefit').textContent='Reed beds reclaim greywater for nearby crops. This water is reserved for irrigation.';
+    if(PROJECTS[p.key].kind==='apiary')$('selected-benefit').textContent='Nearby blossoms support honey production. Bees help orchards and pumpkins within 12 cells.'+(p.forage==null?'':' Local forage '+Math.round(100*p.forage)+'%.');
+    if(PROJECTS[p.key].kind==='kitchen'&&p.condition<40)$('selected-benefit').textContent+=' Worn equipment slows cooking. Service restores full speed.';
     if(isTidalGenerator(s,p))$('selected-benefit').textContent='Tidal current · '+tidalPower(s.time).toFixed(2)+' kW available now. Peaks at 1.2 kW between tides. The built-in battery covers slack water.';
     if(p.key==='fishing-pier')$('selected-benefit').textContent='Residents take this canoe offshore and bring the catch home. Line fishing yields 2 kg anytime. Nets yield 5 kg around high tide.';
     if(PROJECTS[p.key].kind==='wild-tree'&&!p.felled){
@@ -3727,15 +3771,17 @@ function frame(now) {
     requestSceneRender();
   }
   if (!previewCycle && !paused && !document.hidden) {
+    // Only reads of the village come between the ticks of one frame, which tick() can make use of.
+    let frameTicks = 0;
     if (catchUpSeconds > 0) {
-      const result = catchUpFrame(catchUpSeconds, accumulator, () => simulationSpeed(s,speed), step => tick(s,step));
+      const result = catchUpFrame(catchUpSeconds, accumulator, () => simulationSpeed(s,speed), step => tick(s, step, step, frameTicks++ > 0));
       catchUpSeconds = result.seconds;
       accumulator = result.accumulator;
       previousMotion = captureMotion(s);
     }
     accumulator = simulationFrame(accumulator, wall, () => walk.resident ? 1 : simulationSpeed(s, speed), step => {
       previousMotion = captureMotion(s);
-      tick(s, step);
+      tick(s, step, step, frameTicks++ > 0);
     }, undefined, pace);
   } else resetPace(pace);
   diagnostics.observe(s);
@@ -3772,21 +3818,20 @@ function frame(now) {
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
   if(followingFauna)trackAnimal();
   const arrivalTime=visual.arrivalElapsed;
-  drawCamp();
+  drawCamp(Math.max(0,s.time-visual.time));
   // Most frames interpolate between two simulation ticks. Pointer and
   // keyboard edits also request a sync, including when the game is paused.
   if(renderOwed || lastBuildingState!==s || lastBuildingTime!==s.time)syncBuildings();
   if (!placing) entranceMarker.visible = false;
   const selectedModel = buildings.get(selected)?.root;
-  const fieldEdge=selectedModel?.userData.cultivatedField?selectedModel.getObjectByName('field-boundary'):null;
-  if(fieldEdge!==selectedFieldEdge){if(selectedFieldEdge){selectedFieldEdge.material.color.set('#b5a16c');selectedFieldEdge.material.opacity=.65;}if(fieldEdge){fieldEdge.material.color.set('#3b6545');fieldEdge.material.opacity=1;}selectedFieldEdge=fieldEdge;}
-  selectionOutline.visible = !!selectedModel && !placing && !fieldEdge;
+  selectionOutline.visible = !!selectedModel && !placing && !selectedModel.userData.cultivatedField;
   if (selectionOutline.visible) { selectedModel.updateWorldMatrix(true, true); selectionOutline.setFromObject(buildings.get(selected).deck||selectedModel); }
   animateBuildings(dt,visual);
   placeVehicles(dt, visual, arrivalTime);
   const residentSeconds=paused || document.hidden ? 0
     : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
   animateResidents(residentSeconds, visual, arrivalTime);
+  if(!scalePreview && !menuPreview)streetLife(s,actors,visual,residentSeconds,whistle,walk.resident?walk.camera.position:controls.target);
   visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
   foliageWind.update(ambientMotion ? dt : 0);
@@ -3807,10 +3852,11 @@ function frame(now) {
     persist();
     lastSave = now;
   }
+  if(artStudy)atmosphere.artStyle=artStudy.style;
   updateSkyAndShadows(now, dt, visual);
   lenses.update(now);
   accessPreview.visible=!!placing&&(ghost.visible||!!wireframe?.visible);
-  const rendered = !paused || s.rain || cameraChanged || now < renderUntil || renderOwed || livedPreview;
+  const rendered = artStudy || !paused || s.rain || cameraChanged || now < renderUntil || renderOwed || livedPreview;
   if (rendered) {
     updateUtilityLighting();
     const view=walk.resident ? walk.camera : camera;
@@ -3818,8 +3864,11 @@ function frame(now) {
     staticBatches.sync();
     if (menuPreview) renderer.render(scene, camera);
     else {
-      renderPaintedView(scene, view, atmosphere);
-      drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1);
+      const flatLens=atmosphere.artStyle==="kaleidoscope" && !mirroredView();
+      renderPaintedView(scene, view, flatLens ? {...atmosphere,artStyle:"cordel"} : atmosphere);
+      if(!artStudy&&!scalePreview&&!naturePreview)photograph(renderer,scene,actors,visual.time,wildlifeSurvey,buildings);
+      if(artStudy&&artStudy.capture(renderer.domElement))return;
+      drawBubbles(s,view,!!(placing || scalePreview || dreamPreview || naturePreview || document.body.dataset.lens),!paused && !walk.resident && speed>1,mirroredView()?foldLabel:null);
     }
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");
@@ -3835,8 +3884,13 @@ function animateBuildings(dt,visual) {
   const elapsed = !paused && !document.hidden ? dt : 0;
   animalTime += elapsed * speed;
   for (const [id, entry] of buildings){
+    if(entry.asset==='cineclube')projectShort(entry,id,s,visual.time);
     if (entry.animals.length)
       animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, ANIMAL_RATIONS[entry.asset], PASTURE_CAPACITY);
+    if(entry.asset==='hammock'){
+      const fabric=entry.root.getObjectByName('rede');
+      if(fabric){fabric.rotation.x=0;fabric.position.set(0,0,0);}
+    }
     if (entry.fire) animateFire(entry.fire, animalTime + id * 2.73);
     if (entry.wheel) turnWaterwheel(entry.wheel, s.infrastructure?.nodes[id], elapsed);
     if (entry.marine) entry.marine(s,riverTime,elapsed,visual);
@@ -3870,7 +3924,7 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
     const x=g.position.x+1.52*Math.sin(g.rotation.y), z=g.position.z+1.52*Math.cos(g.rotation.y);
     g.rig.axleRise=THREE.MathUtils.clamp(elevationAt(x,z,s.elevationSeed,s.terrainPads)-g.position.y,-.34,.34);
   }
-  if(action==='walk'||action==='carry-walk'||action==='duck-walk') {
+  if(action==='walk'||action==='trayWalk'||action==='washWalk'||action==='carry-walk'||action==='duck-walk') {
     const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ);
     const rise=g.position.y-(g.rig.pathHeight ?? g.position.y);
     const jump=initial || distance>Math.max(.6,seconds*4);
@@ -3912,6 +3966,14 @@ function animateResidents(seconds, visual, arrivalTime) {
       r.tentPhase !== "inside" &&
       !(visit?.private && visitTime>1 && visitTime<visit.duration-1);
     if(!g.visible)continue;
+    if(visit?.latrine!=null&&!r.walk.length){
+      const facing=campFacing(visit.target);
+      const leaving=visitTime>visit.duration/2;
+      const inward=THREE.MathUtils.smoothstep(Math.min(visitTime,visit.duration-visitTime),0,1);
+      g.position.copy(world(visit.target.x-Math.sin(facing)*inward,visit.target.z-Math.cos(facing)*inward));
+      moveResident(g,'walk',facing+(leaving?0:Math.PI),seconds,clock,clock,fromX,fromZ,initial);
+      continue;
+    }
     if (r.tentPhase) {
       const door=restingDoor(s,i);
       const t=THREE.MathUtils.smoothstep(visual.time-r.tentAt,0,1.5);
@@ -3993,6 +4055,8 @@ function animateResidents(seconds, visual, arrivalTime) {
         desiredYaw=p.key==='fishing-pier' && batch?0:Math.atan2(point.x-r.x,point.z-r.z);
       }
     }
+    const stall=batch?.water?.service&&s.gear?.[batch.latrine];
+    if(stall?.site&&!r.walk.length)desiredYaw=campFacing(stall.site)+Math.PI;
     const serviceId =
       r.action === "wash"
         ? r.washSite
@@ -4028,17 +4092,38 @@ function animateResidents(seconds, visual, arrivalTime) {
         )
         .sub(target);
     }
+    if(visit?.animation==='rede' && visit?.slot==null && visitTime>0 && !r.walk.length)
+      desiredYaw=activityOffset({...visit,kind:'rede'},buildings.get(visit.site),offset,target,lag,desiredYaw);
+    if((visit||r.downtime)?.slot!=null && (visitTime||r.downtime?.elapsed)>0 && !r.walk.length && (visit||r.downtime).animation==='rede')
+      offset.y=.43+.026*Math.sin((visitTime||r.downtime.elapsed)*1.8);
+    if(downtime && r.downtime.local)
+      desiredYaw=activityOffset(r.downtime,buildings.get(r.downtime.site),offset,target,lag,desiredYaw);
     g.userData.serviceOffset ??= new THREE.Vector3();
     g.userData.serviceOffset.lerp(offset,initial ? 1 : 1-Math.exp(-seconds*5));
     g.position.copy(target).add(g.userData.serviceOffset);
+    if(['peteca','charades','rope'].includes(r.downtime?.kind))
+      g.position.y=elevationAt(g.position.x,g.position.z,s.elevationSeed,s.terrainPads);
     if(walk.resident && Math.hypot(g.position.x-walk.camera.position.x,g.position.z-walk.camera.position.z)<.49)g.visible=false;
     const seated=gathering && g.userData.serviceOffset.distanceTo(offset)<.15;
     const production = batch && PROCESSES[batch.recipe];
-    const motion=trip?.barrow ? (r.walk.length?'carry-walk':'carry')
+    const accepting=r.coffeeUntil>visual.time && !r.walk.length && !r.needTask && !r.cargo &&
+      ['build','produce','install'].includes(r.action);
+    const motion=accepting?'cafe':trip?.barrow ? (r.walk.length?'carry-walk':'carry')
+      : s.gear&&r.action==='rest'&&!r.restSite&&!r.walk.length?'ground-relax'
       : residentAction(r,upkeep,batch,production,downtime,seated);
-    const time=motion==='water' && batch ? Math.max(0,batch.work-lag)
+    const time=accepting?visual.time+5-r.coffeeUntil:motion==='water' && batch ? Math.max(0,batch.work-lag)
       : gestureTime(r,motion,visual.time,lag,i);
     moveResident(g,motion,desiredYaw,seconds,clock,time,fromX,fromZ,initial);
+    if(motion==='walk' && r.downtime?.kind==='walk'){
+      for(const arm of g.rig.arms){
+        arm.shoulder.rotation.x=.48;arm.elbow.rotation.x=-.65;
+      }
+    }
+    if(motion==='work' && r.needs?.fun>80 && r.energy>55)
+      g.rig.head.rotation.z+=.07*Math.sin(visual.time*4+i);
+    if(['look','idle','listen'].includes(motion) && s.people.some(p=>p!==r &&
+      p.downtime?.animation==='laugh' && Math.hypot(p.x-r.x,p.z-r.z)<3))
+      g.rig.expression('grin',time,clock);
   }
 }
 
@@ -4087,6 +4172,7 @@ $("selection").setAttribute('aria-labelledby', 'selected-name');
 addEventListener("pagehide", persist);
 requestAnimationFrame(frame);
 
-installAudio();
+const whistle=installAudio();
+const streetLife=createStreetLife(scene,world);
 
 installDisabledInfo();

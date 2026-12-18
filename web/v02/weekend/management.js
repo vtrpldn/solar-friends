@@ -67,7 +67,7 @@ export const SCREENS = {
   resources: {title: "Resources", intro: "Check stock, manage storage and arrange supplies from town."},
   items: {title: "Items & equipment", intro: "Buy shared tools here or make and repair them in Crafting."},
   crafting: {title: "Crafting & repairs", intro: "Order batches, prepare missing parts or repair shared equipment. Jobs shows active work and waiting orders."},
-  water: {title: "Water & sanitation", intro: "Drinking reserves count active sites with at least 0.5 L, excluding livestock tanks. Residents need a path to reach them."},
+  water: {title: "Water & sanitation", intro: "Drinking reserves count active sites with at least 0.5 L, excluding livestock tanks and reclaimed irrigation water. Residents need a path to reach them."},
   power: {title: "Power", intro: "Local power and batteries supply buildings first. Batteries store 90% of the energy used to charge them."},
 };
 export function createManagement({
@@ -217,7 +217,7 @@ export function createManagement({
           const line = document.createElement("div");
           line.className = `water-level ${k}`;
           if (i >= 2 && n.water[i] >= .9 * n.capacity[i]) line.classList.add('network-warning');
-          line.textContent = `${{ fresh: "Clean water", greywater: "Greywater", sewage: "Sewage" }[k]} · ${n.water[i].toFixed(1)} / ${n.capacity[i]} L`;
+          line.textContent = `${{ fresh: n.kind==="wetland"?"Reclaimed for nearby crops":"Clean water", greywater: "Greywater", sewage: "Sewage" }[k]} · ${n.water[i].toFixed(1)} / ${n.capacity[i]} L`;
           const meter = document.createElement("progress");
           meter.max = n.capacity[i];
           meter.value = n.water[i];
@@ -360,7 +360,7 @@ export function createManagement({
     $('journal-screen').hidden=view!=='journal';
     if(view!=='journal')delete $('journal-screen').dataset.slot;
     $("neighbours-screen").hidden = view !== "neighbours";
-    if (view === "neighbours") renderNeighbours(s, $("neighbours-screen"), PROJECTS, {notify, refresh, say, ready: p => p.delivered >= requiredLoads(p)});
+    if (view === "neighbours") renderNeighbours(s, $("neighbours-screen"), PROJECTS, {notify, refresh, say, open, ready: p => p.delivered >= requiredLoads(p)});
     $('crafting-screen').hidden = view !== 'crafting';
     if(view==='crafting')renderCrafting(s,$('crafting-screen'),notify,refresh,open,planBuilding,persist);
     $("utility-panel").hidden = true;

@@ -305,12 +305,14 @@ export const BUILDING_MODELS = [
   },
   {
     id: "canvas-tent-teal",
+    beds: 3,
     name: "Sage canvas tent",
     category: "Props",
     size: [2, 2],
   },
   {
     id: "canvas-tent-ochre",
+    beds: 2,
     name: "Ochre canvas tent",
     category: "Props",
     size: [2, 2],

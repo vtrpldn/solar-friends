@@ -38,8 +38,10 @@ advance(s, {seconds: at(21) - at(WORKDAY_END + .5), until: () => (late.push(...s
 assert.deepEqual([...new Set(late)], [], 'nobody starts work after dusk');
 assert(relaxed >= 2, `residents spend the evening at leisure (saw ${relaxed})`);
 assert(s.projects.some(p => p.work < PROJECTS[p.key].work) || s.operations.some(op => !op.done), 'there was still work waiting');
-advance(s, {seconds: 3200, until: () => hourOf(s) >= 9 && hourOf(s) < 10});
+// Observe the whole morning shift. Workers can start at dawn and be
+// delivering a harvest or taking a break by nine.
+advance(s, {seconds: 3200, until: () => hourOf(s) >= WORKDAY_START && hourOf(s) < WORKDAY_START + 1});
 worked = 0;
-advance(s, {seconds: at(10) - at(9), until: () => (worked = Math.max(worked, starting().length), false)});
+advance(s, {seconds: at(12) - at(WORKDAY_START), until: () => (worked = Math.max(worked, starting().length), false)});
 assert(worked >= 2, `work resumes the next morning (saw ${worked})`);
 console.log('PASS a busy village rests in the evening and resumes in the morning');

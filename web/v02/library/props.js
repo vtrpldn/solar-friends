@@ -213,10 +213,13 @@ const recipes = {
     for (const z of [-0.28, 0.28])
       beam(g, [-1.35, 1.85, z], [1.35, 1.85, z], 0.018, "earth");
     if (stage === 1) return g;
+    const linen=group();
+    linen.name='washing';
+    g.add(linen);
     for (const [i, x] of [-0.85, -0.2, 0.5].entries()) {
-      box(g, 0.45, 0.7, 0.025, ["plaster", "teal", "tile"][i], x, 1.48, -0.28);
+      box(linen, 0.45, 0.7, 0.025, ["plaster", "teal", "tile"][i], x, 1.48, -0.28);
       for (const dx of [-0.15, 0.15])
-        box(g, 0.025, 0.075, 0.04, "timberLight", x + dx, 1.86, -0.28);
+        box(linen, 0.025, 0.075, 0.04, "timberLight", x + dx, 1.86, -0.28);
     }
     return g;
   },
@@ -250,6 +253,7 @@ const recipes = {
     const material = sample.material.clone();
     material.side = THREE.DoubleSide;
     const cloth = new THREE.Mesh(geo, material);
+    cloth.name='rede';
     cloth.userData.ownedMaterial = true;
     cloth.castShadow = true;
     cloth.receiveShadow = true;

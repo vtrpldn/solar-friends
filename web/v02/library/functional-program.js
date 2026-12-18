@@ -1,7 +1,9 @@
+import {freePrograms} from './free-time.js';
 import {INDUSTRY} from './industry-defs.js';
 import {HOME_DESIGNS} from './home-designs.js';
 // Design targets only; production and resource rules remain separate.
 export const FUNCTIONAL_PROGRAM = {
+  ...freePrograms,
   ...Object.fromEntries(Object.entries(INDUSTRY).map(([id, def]) => [id, {
     site: def.size, shell: null, targetUsableArea: null, capacity: {}, requirements: def.description,
   }])),

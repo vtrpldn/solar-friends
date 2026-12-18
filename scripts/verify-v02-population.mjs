@@ -62,9 +62,8 @@ import {welcomeHomes,welcomeResident,applicants,assignHome} from '../web/v02/wee
   s.mode='sandbox';
   assert.equal(applicants(s).length,15);
   s.infrastructure.nodes[home.id].enabled=false;
-  assert(welcomeResident(s,'beatriz',home.id));
+  assert.equal(welcomeResident(s,'beatriz',home.id),'','Lights off leaves a bed usable');
   s.infrastructure.nodes[home.id].enabled=true;
-  assert.equal(welcomeResident(s,'beatriz',home.id),'');
   for(const r of s.people.slice(0,5))assignHome(s,r.id,home.id);
   assert.equal(welcomeHomes(s,'joana').length,0);
   assert(welcomeResident(s,'joana',home.id));

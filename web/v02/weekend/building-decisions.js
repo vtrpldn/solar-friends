@@ -1,4 +1,4 @@
-import {PROJECTS,PROCESSES,materialText,removeProject,quoteText} from './simulation.js';
+import {PROJECTS,PROCESSES,materialText,removalPreview,removeProject,quoteText} from './simulation.js';
 import {removalError,removalLabor,removalYield} from './building-lifecycle.js';
 import {projectLabel} from './project-names.js';
 import {brl} from './money.js';
@@ -44,6 +44,7 @@ export function reviewRemoval(s, p, changed, afterClose) {
   content.append(choices);
   const confirm=element('button',null,'destructive');
   function choose(mode){
+    confirm.disabled=!!removalPreview(s,p,mode);
     confirm.textContent=(mode==='salvage'?'Salvage ':'Demolish ')+name;
     confirm.onclick=()=>{
       const issue=removeProject(s,p.id,mode);
@@ -63,6 +64,8 @@ export function reviewRemoval(s, p, changed, afterClose) {
       element('span',`≈ ${duration} of work`),
       element('b','Recovered'),element('span',items(recovered)),
       element('b','Lost'),element('span',items(lost)));
+    const issue=removalPreview(s,p,mode);
+    if(issue)option.append(element('span',issue));
     option.onclick=()=>choose(mode);
     choices.append(option);
   }

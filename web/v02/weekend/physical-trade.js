@@ -81,7 +81,7 @@ export function cancelExport(s,id,change){
 }
 // A commuter can take one light shopping basket on the bus or bicycle.
 const BASKET={cargoKg:5,cargoM3:.015};
-const shareable=o=>o.surplus&&o.holdForPickup&&!o.manualDispatch&&Array.isArray(o.foodLots);
+const shareable=o=>o.surplus&&o.holdForPickup&&Array.isArray(o.foodLots);
 const firstExpiry=o=>o.foodLots?.reduce((first,l)=>Math.min(first,l.expires),Infinity)??Infinity;
 export function loadMarketBasket(s,work){
  if(work.favour||!s.trade||work.exports)return;

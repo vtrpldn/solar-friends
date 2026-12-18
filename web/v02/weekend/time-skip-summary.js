@@ -19,7 +19,7 @@ const MONEY_ROWS = [
   ['commuting', 'Travel to outside work'],
   ['electricity', 'Grid electricity'],
 ];
-const potableWater = s => Object.values(s.infrastructure?.nodes || {}).reduce((sum, node) => sum + (node.water?.[0] || 0), 0);
+import {drinkingLitres as potableWater} from './basic-needs.js';
 const cents = n => Math.round(n * 100);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const amountText = n => String(Number(n.toFixed(1)));

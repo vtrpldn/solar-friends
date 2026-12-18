@@ -1,6 +1,9 @@
+import {shareRitual} from './traditions.js';
+import {calendar} from './weather.js';
+import {hobbyFor} from './personal-hobbies.js';
 import {scriptFor} from './resident-dialogue.js';
 import {foodPortions} from './food-storage.js';
-import {profileFor} from './resident-personality.js';
+import {profileFor,leisureRank} from './resident-personality.js';
 
 const PHYSICAL = ['hunger', 'hydration', 'bladder', 'bowels', 'hygiene'];
 const TOPICS = {
@@ -54,19 +57,31 @@ export function concern(s, r) {
   return sharedConcern(s, r);
 }
 // What a friend would say to the others: about the village and how they are, not a passing bodily need.
-export function sharedConcern(s, r) {
-  if (r.energy < 35) return 'I am worn out. I need the pace to ease for a while.';
-  if (r.id === 'iara' && foodPortions(s) < s.people.length)
-    return 'The pantry is getting low. I want us to have enough to share.';
-  if (r.id === 'caua' && s.infrastructure?.thirst) return 'We need reliable drinking water. I want to help sort it out.';
-  if (r.id === 'nina' && r.needs?.hygiene < 40) return 'I would feel better after washing up.';
-  if (r.needs?.social < 35) return r.id === 'luz' ? 'I miss sitting down with someone without rushing.' : 'I would like a little company.';
-  if (r.needs?.fun < profileFor(r).temperament.breakAt) return 'I need a little time for something I enjoy.';
+export function sharedConcern(s,r){
+  return meetingConcern(s,r)?.text??null;
+}
+export function meetingConcern(s,r,topic){
+  const wants=key=>!topic||key===topic;
+
+  if(wants('rest')&&(r.energy < 35))return {topic:'rest',text:'I am worn out. I need the pace to ease for a while.'};
+  if(wants('food')&&(r.id === 'iara' && foodPortions(s) < s.people.length))return {topic:'food',text:'The pantry is getting low. I want us to have enough to share.'};
+  if(wants('water')&&(r.id === 'caua' && s.infrastructure?.thirst))return {topic:'water',text:'We need reliable drinking water. I want to help sort it out.'};
+  if(wants('wash')&&(r.id === 'nina' && r.needs?.hygiene < 40))return {topic:'wash',text:'I would feel better after washing up.'};
+  if(wants('social')&&(r.needs?.social < 35))return {topic:'social',text:r.id === 'luz' ? 'I miss sitting down with someone without rushing.' : 'I would like a little company.'};
+  if(wants('fun')&&(r.needs?.fun < profileFor(r).temperament.breakAt))return {topic:'fun',text:'I need a little time for something I enjoy.'};
   return null;
 }
 
 export function conversationFor(s, a, b) {
-  return scriptFor(s,a,b,conversationTopic(s,a,b));
+  const topic=conversationTopic(s,a,b);
+  if(topic.kind!=='support')for(const [artist,friend] of [[a,b],[b,a]]){
+    const album=artist.mind?.album;
+    if(!album || album.shared || (artist.friendships?.[friend.id]||0)<20)continue;
+    const hobby=hobbyFor(artist);
+    return {kind:'interest',lead:artist.id,topic:hobby.title,subject:hobby.title,album:true,
+      lines:[hobby.question,hobby.reply]};
+  }
+  return scriptFor(s,a,b,topic);
 }
 
 function conversationTopic(s, a, b) {
@@ -82,6 +97,8 @@ function conversationTopic(s, a, b) {
 
 export function finishConversation(s, a, b, conversation) {
   const exchange = conversation || conversationFor(s, a, b);
+  const album=(exchange.lead===a.id?a:b).mind?.album;
+  if(exchange.album && album)album.shared=true;
   for (const [r, other] of [[a, b], [b, a]]) {
     r.friendships ??= {};
     // A common interest and being listened to are meaningful in different ways.
@@ -113,6 +130,10 @@ export function rememberLeisure(s, a, b, memory) {
   for(const [r,other] of [[a,b],[b,a]]){
     r.friendships??={};
     r.friendships[other.id]=Math.min(100,(r.friendships[other.id]||0)+2);
+    const visit=r.downtime||r.needTask;
+    if(visit?.circle||visit?.slot!=null||visit?.kind==='thermos')
+      shareRitual(s,r,other,visit.circle?visit.kind:visit.kind==='thermos'?'thermos':'venue',
+        visit.label.split(' · ')[0].split(' with ')[0],visit.site,visit.anchor);
     // An especially popular pastime shouldn't crowd out every other memory.
     const text=other.name+' and I '+memory;
     if(!r.mind?.memories.some(m=>m.text===text))remember(s,r,'personal',text,other);
@@ -147,11 +168,13 @@ export function workPreference(r, key) {
 
 export function leisurePreference(r, kind) {
   const favorites = profileFor(r).favorites;
-  const rank = favorites.indexOf(kind);
+  const rank = leisureRank(favorites,kind);
   return rank < 0 ? 0 : favorites.length - rank;
 }
 
 export function currentThought(s, r, catalog) {
+  if(r.downtime?.kind==='hobby' || r.needTask?.hobby)return 'I’ve got a little time for '+hobbyFor(r).title+'.';
+  if(r.needTask?.conversation?.album)return r.needTask.conversation.lines[r.needTask.conversation.lead===r.id?0:1];
   if (r.needTask?.kind === 'social') return `Making time to talk about ${r.needTask.conversation?.topic || 'life in the village'}.`;
   if (r.needTask?.kind === 'fun') return profileFor(r).reflection;
   if (r.tentPhase || r.sleepUntil) return 'Time to rest. The village can wait a little.';
@@ -164,8 +187,15 @@ export function currentThought(s, r, catalog) {
 }
 
 export function validMind(r, people, time) {
+  if(r.rituals!==undefined && (!Array.isArray(r.rituals)||r.rituals.length>10||r.rituals.some(v=>
+    !v || !people.some(p=>p!==r&&p.id===v.friend)||typeof v.label!=='string'||typeof v.kind!=='string'||
+    !Number.isInteger(v.count)||v.count<1||!Number.isInteger(v.day)||!Number.isInteger(v.hour)||
+    (v.anchor && !Number.isFinite(v.anchor.x+v.anchor.z)))))return false;
   const m = r.mind;
   if (m === undefined) return true; // Existing villages acquire memories as they live.
+  const album=m?.album;
+  if(album!==undefined && (!Number.isSafeInteger(album?.pages) || album.pages<1 ||
+    !Number.isSafeInteger(album.day) || album.day<0 || typeof album.shared!=='boolean' || !hobbyFor(r)))return false;
   return !!m && typeof m === 'object' && !Array.isArray(m) &&
     Number.isFinite(m.quietUntil) && m.quietUntil >= 0 && m.quietUntil <= time + 100 &&
     (m.fulfilled === undefined || m.fulfilled === profileFor(r).aspiration.key) &&
@@ -174,4 +204,19 @@ export function validMind(r, people, time) {
       typeof memory.text === 'string' && memory.text.length > 0 && memory.text.length <= 300 &&
       Number.isFinite(memory.time) && memory.time >= 0 && memory.time <= time &&
       (memory.other === undefined || (memory.other !== r.id && people.some(p => p.id === memory.other))));
+}
+
+// An interrupted attempt leaves no finished page. A friend can hear about
+// the collection once, when the two next have a conversation.
+export function enjoyHobby(s,r,a){
+  if(a.elapsed<Math.min(24,a.duration) || a.finishedPage)return;
+  const day=calendar(s.time).absoluteDay;
+  const mind=ensureMind(r);
+  if(mind.album?.day===day)return;
+  a.finishedPage=true;
+  const pages=(mind.album?.pages||0)+1;
+  mind.album={day,pages,shared:mind.album?.shared||false};
+  r.needs.fun=Math.min(100,r.needs.fun+8);
+  if(pages===1)rememberShared(s,r,hobbyFor(r).memory);
+  else if(pages%5===0)rememberShared(s,r,'I put together another five pages of '+hobbyFor(r).title+'.');
 }

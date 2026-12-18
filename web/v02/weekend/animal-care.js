@@ -49,6 +49,15 @@ export function setGrazing(s,p,enabled){
  return '';
 }
 
+// Stock is counted in heads but goats travel in pairs. Preserve the
+// condition of each displaced pair and account for time without care.
+export function shelterGoats(s,p){
+ (s.displacedGoats??=[]).push({health:p.animalHealth??100,at:s.time});
+}
+export function rehouseGoats(s,p){
+ const herd=s.displacedGoats?.shift();
+ if(herd)p.animalHealth=Math.max(0,herd.health-15*(s.time-herd.at)/DAY);
+}
 export function ensureAnimalCare(s,p,kind){
  const ration=ANIMAL_RATIONS[kind];if(!ration||p.key==='goat-pasture-empty'&&!p.stocked)return null;
  if(p.animalCare)return p.animalCare;
@@ -94,6 +103,7 @@ export function collectAnimal(s,p,recipe,limit){
 }
 export function animalCareText(p){const a=p.animalCare;return a?`Health ${Math.round(p.animalHealth??100)}% · feed ${a.feed.toFixed(2)} kg · drinking water ${a.water.toFixed(1)} L · ${animalAvailable(p)} ready to collect. Health recovers gradually with daily care.`:'';}
 export function validAnimalCare(s,defs){
+ if(s.displacedGoats!==undefined&&(!Array.isArray(s.displacedGoats)||!s.displacedGoats.every(h=>Number.isFinite(h?.health)&&h.health>=0&&h.health<=100&&Number.isFinite(h.at)&&h.at>=0&&h.at<=s.time)))return false;
  return s.projects.every(p=>{
   const a=p.animalCare;
   if(a===undefined)return true;

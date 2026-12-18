@@ -1,4 +1,5 @@
 import {coastAt,BEACH,isCoastal,shoreZ} from './coast-layout.js';
+import {mergeColours} from './model-batching.js';
 // The look of wild trees, stone outcrops and earth deposits.
 // /v2/?nature-preview is an unsaved scene showing every deposit stage.
 // Everything is derived from the land seed and each object's cell, so a
@@ -347,7 +348,10 @@ export function treeLook(s, defs, p) {
   index.looks.set(p.id, look);
   return look;
 }
-const UP = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3(), tilt = new THREE.Quaternion();
+// A compacted tree is one mesh per colour: trunk, boughs, each shade of the crown. With the
+// colours baked into the vertices the whole tree is a single draw, and a single shadow draw.
+export const mergeTreeColours = mergeColours;
+const UP = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3(), tilt = new THREE.Quaternion(), shade = new THREE.Color();
 export function applyTreeLook(root, look, height) {
   root.position.x += look.dx; root.position.z += look.dz; root.position.y = height(root.position.x, root.position.z);
   root.scale.set(look.width, look.height, look.width);
@@ -368,9 +372,20 @@ export function shapeTree(root, look) {
     if (!o.isMesh) return;
     // Wind gives each canopy its own material. A cool, deep heart and
     // lighter sun-facing edges keep neighbouring crowns distinguishable.
-    const color=o.material.color;
+    const color=o.material.color,baked=o.geometry.attributes.color;
     if(o.userData.ownedMaterial && color.g>color.r && color.g>color.b){
       color.convertLinearToSRGB().offsetHSL(look.hue,0,look.lightness).convertSRGBToLinear();
+    }
+    // A merged tree carries its greens in the vertices (see mergeTreeColours).
+    if(o.userData.ownedMaterial && baked && o.material.vertexColors){
+      const shifted=new Map(),a=baked.array;
+      for(let i=0;i<a.length;i+=3){
+        if(!(a[i+1]>a[i] && a[i+1]>a[i+2]))continue;
+        const key=`${a[i]},${a[i+1]},${a[i+2]}`;
+        if(!shifted.has(key))shifted.set(key,shade.setRGB(a[i],a[i+1],a[i+2]).convertLinearToSRGB().offsetHSL(look.hue,0,look.lightness).convertSRGBToLinear().toArray());
+        const to=shifted.get(key);a[i]=to[0];a[i+1]=to[1];a[i+2]=to[2];
+      }
+      baked.needsUpdate=true;
     }
     const points = o.geometry.attributes.position;
     for (let i = 0; i < points.count; i++) {

@@ -7,7 +7,7 @@ import {CALCADAO,hydrologyStep,extractWater,rainCatchments,captureRain} from './
 import {CROP_CARE} from './biological-production.js';
 import {DAY,solarFactor,rainfallRate} from './weather.js';
 import {projectMaterials} from './project-materials.js';
-import {landIndex, nodeIndex, wildShortcuts, WILD_KIND} from './wild-land.js';
+import {landIndex, nodeIndex, nodesChanged, wildShortcuts, WILD_KIND} from './wild-land.js';
 export {CALCADAO,nodeIndex};
 import {serviceFactor} from "./asset-upkeep.js";
 import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
@@ -208,6 +208,7 @@ export function ensureInfrastructure(s) {
     biogas: 0,
   };
   const sys = s.infrastructure;
+  if (!sys.nodes[0] || !sys.nodes[-1]) nodesChanged(sys.nodes);
   sys.account.storageLosses??=0;
   sys.grid ??= { enabled: true, imported: 0, spent: 0, importing: 0 };
   sys.nodes[0] ??= {
@@ -253,6 +254,7 @@ export function syncProjectNode(sys, p, defs) {
   const before = sys.nodes[p.id];
   if ((!before || before.x !== p.x || before.z !== p.z) && (kind === 'calcadao' || cropKinds.has(kind)))
     irrigationNetworks.delete(sys);
+  if (!before) nodesChanged(sys.nodes);
   const node = sys.nodes[p.id] ??= {
     id: p.id,
     kind,
@@ -382,7 +384,7 @@ export function transferWater(sys, from, to, kind, amount) {
   const a = sys.nodes[from],
     b = sys.nodes[to],
     i = liquidIndex(kind);
-  if (!a || !b || i < 0) return 0;
+  if (!a || !b || i < 0 || (i===0 && a.kind==='wetland')) return 0;
   const n = Math.max(
     0,
     Math.min(amount, a.water[i], b.capacity[i] - b.water[i]),
@@ -394,7 +396,7 @@ export function transferWater(sys, from, to, kind, amount) {
 const cropKinds = new Set(Object.values(CROP_CARE).map(c => c.kind));
 const distanceSquared = (a,b) => (a.x-b.x)**2 + (a.z-b.z)**2;
 const inReach = (a,b) => distanceSquared(a,b) <= CALCADAO.radius**2;
-const releasable = n => n.enabled ? Math.max(0, n.water[1] - n.irrigationReserve) : 0;
+const releasable = n => n.kind==='wetland' ? (n.enabled?n.water[0]:0) : n.enabled ? Math.max(0, n.water[1] - n.irrigationReserve) : 0;
 
 export function calcadaoStatus(sys, id) {
   const n = sys?.nodes?.[id];
@@ -417,7 +419,7 @@ function irrigationSources(sys, node) {
   if (!node.enabled || !cropKinds.has(node.kind)) return noSources;
   let network = irrigationNetworks.get(sys);
   if (!network) {
-    const tanks = nodeIndex(sys).live.filter(n => n.kind === 'calcadao');
+    const tanks = nodeIndex(sys).live.filter(n => n.kind === 'calcadao'||n.kind==='wetland');
     network = {tanks, routes: new Map()};
     irrigationNetworks.set(sys, network);
   }
@@ -453,8 +455,8 @@ export function useWater(s, node, amount, irrigation = false) {
   if (irrigation) for (const source of irrigationSources(sys,n)) {
     if (sys.nodes[source.id] !== source) continue;
     const take = Math.min(remaining, releasable(source));
-    source.water[1] -= take;
-    source.irrigationUsed += take;
+    if(source.kind==='wetland')source.water[0]-=take;
+    else {source.water[1]-=take;source.irrigationUsed+=take;}
     remaining -= take;
     if (!remaining) break;
   }

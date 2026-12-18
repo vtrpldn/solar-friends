@@ -25,6 +25,17 @@ function merge(lots){
   const last=result.at(-1);if(last&&last.site===lot.site&&!!last.preserved===!!lot.preserved&&!!last.chilled===!!lot.chilled&&lot.expires-last.expires<day/24)last.n+=lot.n;else result.push({...lot});
  }return result;
 }
+// Only sell the surplus of each meal type. Expiry still orders eligible lots.
+export function mealAllowance(s,pools,after=-Infinity){
+ const total={fresh:0,preserved:0},eligible={fresh:0,preserved:0};
+ for(const l of ensureFoodStorage(s).lots.meals){
+  const key=l.preserved?'preserved':'fresh';
+  total[key]+=l.n;
+  if(l.expires>after)eligible[key]+=l.n;
+ }
+ for(const k of Object.keys(total))eligible[k]=Math.min(eligible[k],Math.max(0,total[k]-pools[k]));
+ return eligible;
+}
 export function foodChange(s,id,n,lots,reason='transfer',request){
  const perishable=FOOD_DAYS[id]&&s.mode!=='sandbox';
  if(n<0&&!perishable)withdraw(s,id,-n,request);
@@ -38,13 +49,17 @@ export function foodChange(s,id,n,lots,reason='transfer',request){
   const preferred=request?.preferred;
   const batches=f.lots[id];
   const order=preferred===undefined?batches:[...batches].sort((a,b)=>
-    Number((b.site||0)===preferred)-Number((a.site||0)===preferred));
+    Number((b.site||0)===preferred)-Number((a.site||0)===preferred)||
+    (request.cooling?Number(!!(a.chilled||a.preserved))-Number(!!(b.chilled||b.preserved)):0));
   let left=-n;
   for(const lot of order){
    if(left<=0)break;
    // Market packing has already discounted lots too old for the journey.
    if(request?.expiresAfter!==undefined && lot.expires<=request.expiresAfter)continue;
-   const q=Math.min(left,lot.n);
+   const key=lot.preserved?'preserved':'fresh',limit=request?.mealAllowance;
+   const q=Math.min(left,lot.n,limit?.[key]??Infinity);
+   if(!q)continue;
+   if(limit)limit[key]-=q;
    withdraw(s,id,q,{preferred:lot.site||0,stops:request?.stops});
    const moved={...lot,n:q};delete moved.site;delete moved.chilled;
    taken.push(moved);lot.n-=q;left-=q;
@@ -200,7 +215,11 @@ export function nextMeal(s){
  .sort(([a],[b])=>(storage.lots[a]?.[0]?.expires??Infinity)-(storage.lots[b]?.[0]?.expires??Infinity))
  .map(([id,quantity])=>({id,quantity}))[0]||null;
 }
-export function eatMeal(s,shelf){
+export function eatMeal(s,shelf,dockOnly=false){
+ if(dockOnly&&!shelf){
+  const lots=ensureFoodStorage(s).lots;
+  shelf={id:0,stores:Object.fromEntries(servings.map(([id])=>[id,lots[id].reduce((n,l)=>n+(l.site?0:l.n),0)]))};
+ }
  const meal=shelf?Object.entries(FOOD_SERVINGS).filter(([id,n])=>shelf.stores?.[id]>=n && s.materials[id]>=n)
    .sort(([a],[b])=>(s.foodStorage?.lots[a]?.[0]?.expires??Infinity)-(s.foodStorage?.lots[b]?.[0]?.expires??Infinity))
    .map(([id,quantity])=>({id,quantity}))[0]:nextMeal(s);if(!meal)return false;

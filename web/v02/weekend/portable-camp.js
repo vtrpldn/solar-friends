@@ -29,15 +29,33 @@ export function pitched(s,item){
 export function serviceAt(s,id){
   return s.gear?.find(g=>g.id===id&&!g.dismantle&&pitched(s,g))?.site;
 }
+export function openLatrine(s,g){
+  return g.id==='latrine'&&!g.dismantle&&pitched(s,g);
+}
+export function servicing(s,index){
+  return !!s.operations?.some(op=>!op.done&&op.water?.service&&op.latrine===index&&
+    s.people.some(r=>r.operation===op.id&&!r.needTask&&!r.tentPhase));
+}
+export function gearBusy(s,index){
+  return s.people.some(p=>p.needTask?.latrine===index||p.tentPhase&&p.restTent===index)||servicing(s,index);
+}
 export function tentAt(s,i){
+  const sleeper=s.people[i];
+  if(sleeper?.tentPhase&&sleeper.restTent!=null)return s.gear?.[sleeper.restTent]?.site;
   if(!s.gear)return;
   const waiting=s.people.filter(p=>p.home==null);
   let index=waiting.indexOf(s.people[i]);
   if(index<0)index=i;
   for(const g of s.gear)if(g.beds&&!g.dismantle&&pitched(s,g)){
-    if(index<g.beds)return g.site;
+    if(index<g.beds&&hasBed(s,g))return g.site;
     index-=g.beds;
   }
+  return s.gear.find(g=>hasBed(s,g))?.site;
+}
+function hasBed(s,g){
+  if(!g.beds||g.dismantle||!pitched(s,g))return false;
+  const index=s.gear.indexOf(g);
+  return s.people.filter(p=>p.tentPhase&&p.restTent===index).length<g.beds;
 }
 export function validKit(s,min,max){
   if(s.gear===undefined)return true;

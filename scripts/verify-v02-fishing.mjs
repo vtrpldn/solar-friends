@@ -168,15 +168,19 @@ for(const [site,amount] of [[first,2],[second,5]]){
   assert(!stored(),'fish still in transit');
 
   // Follow this food lot through its exact delivery tick.
-  let stock;
+  // The shelf merges arrivals within one game hour, keeping the
+  // earliest expiry. A shellfish delivery can land in this same bucket.
+  const storedByDeadline=()=>s.foodStorage.lots.food.reduce((n,l)=>
+    n+(l.expires<=expires&&expires-l.expires<HOUR?l.n:0),0);
+  let stock,prior;
   advanceUntil(s,()=>{
     if(job(site).done)return true;
     assert(walker.operation===job(site).id && walker.cargo,'same fisher carries the catch to storage');
     assert(!stored());
-    stock=materialCount(s,'food');
+    stock=materialCount(s,'food');prior=storedByDeadline();
   },{seconds:3*HOUR,dt:.5,message:'carry catch to storage'});
   assert(Math.hypot(walker.x-s.stock.x,walker.z-s.stock.z)<3,'delivered at the village stores');
-  assert.equal(stored()?.n,amount);
+  assert.equal(storedByDeadline()-prior,amount,'whole catch arrives without extending the shelf life');
   assert.equal(materialCount(s,'food'),stock+amount);
   assert.equal(s.projects.find(p=>p.id===site).extracted,amount);
   assert.deepEqual(s.fishery,atCatch,'no second harvest during the trip home');

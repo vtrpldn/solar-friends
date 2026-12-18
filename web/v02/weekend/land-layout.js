@@ -14,15 +14,20 @@ export function landRandom(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-// The river asks for these at every step of a route: keep the last answer. Read only.
-let known = {};
+// The same (frozen) object comes back for a seed until its world settings are replaced, so
+// a caller can also use it to tell whether anything it derived from the land still holds.
+const parameters = new Map();
 export function landParameters(seed = 0) {
-  const settings=settingsFor(seed);
-  if (known.seed !== seed || known.settings !== settings) known = {seed, settings, land:measureLand(seed, settings)};
-  return known.land;
+  const settings = settingsFor(seed), known = parameters.get(seed);
+  if (known?.settings === settings) return known.land;
+  const land = Object.freeze(shapeLand(seed));
+  if (parameters.size > 64) parameters.clear();
+  parameters.set(seed, {settings, land});
+  return land;
 }
-function measureLand(seed, settings) {
+function shapeLand(seed) {
   const random = landRandom(seed);
+  const settings=settingsFor(seed);
   const width=({amazonia:1.45,pantanal:1.6,pampa:.8}[settings.biome]??1)*(.4+1.2*(settings.channel??50)/100);
   return {
     offset: -65 + random() * 29,

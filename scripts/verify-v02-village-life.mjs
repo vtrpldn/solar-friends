@@ -64,7 +64,7 @@ assert.equal(planEvent(s,'course',{site:classroom.id,day:12,teacher:'nina'},PROJ
 assert.match(planError(s,'course',{site:classroom.id,day:13,teacher:'luz'},PROJECTS),/within a fortnight/);
 until(12,11);s.people.find(r=>r.id==='nina').energy=100; // A rested teacher: this is about the course, not her nap.
 const course=s.community.events.find(e=>e.kind==='course');assert(course.here>=2&&course.here<=12);assert.equal(communityVisitors(s).length,course.here);
-until(12,15.2);assert.match(history().text,/Course finished: \d+ participants/);assert(Math.abs(s.community.goodwill-(afterFesta+1))<.01);
+until(12,15.2);assert.match(history().text,/Course finished\. \d+ participants/);assert(Math.abs(s.community.goodwill-(afterFesta+1))<.01);
 assert.match(planError(s,'course',{site:classroom.id,day:19,teacher:'luz'},PROJECTS),/one course a fortnight/);
 console.log('PASS planning rules, mutirão work and debt, returned favour, weekly roda, festa and a taught course in a living village');
 
@@ -75,8 +75,8 @@ console.log('PASS planning rules, mutirão work and debt, returned favour, weekl
  story.foodStorage={version:1,lots:{meals:[{n:5,expires:1e9}]},spoiled:{}};
  communityStep(story,1,PROJECTS,api);const e=story.community.events[0];assert.equal(e.phase,'running');assert(e.here>5);const here=e.here;
  e.taught=6*HOUR;story.time=e.until;communityStep(story,1,PROJECTS,api);
- assert.equal(story.materials.meals,0,'participants ate what there was');assert.equal(story.money,100+here*COURSE_FEE_NO_LUNCH,'no full lunch, lower fee');
- assert.equal(story.finances.categories.courses,here*COURSE_FEE_NO_LUNCH);assert(COURSE_FEE>COURSE_FEE_NO_LUNCH);
+ assert.equal(story.materials.meals,0,'participants ate what there was');assert.equal(story.money,100+(here-5)*COURSE_FEE_NO_LUNCH+5*COURSE_FEE,'each participant pays for their own lunch');
+ assert.equal(story.finances.categories.courses,(here-5)*COURSE_FEE_NO_LUNCH+5*COURSE_FEE);assert(COURSE_FEE>COURSE_FEE_NO_LUNCH);
  // A teacher who is not there loses the course and some goodwill.
  story.community.events.push({id:2,kind:'course',site:1,day:0,guests:0,teacher:'nina',phase:'running',until:story.time,centre:{x:40,z:40,radius:2},here:6,taught:HOUR});story.community.nextId=3;
  const money=story.money;communityStep(story,1,PROJECTS,api);assert.equal(story.money,money);assert.equal(story.community.goodwill,95);assert.match(lines.at(-1),/fell apart/);

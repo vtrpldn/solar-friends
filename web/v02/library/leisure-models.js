@@ -383,7 +383,156 @@ function danceCourtyard(g,stage) {
   }
 }
 
+import {places} from './free-time.js';
+function pastime(g,id,stage){
+  const pitch=id==='campo-varzea',covered=places[id][3];
+  if(pitch){
+    box(g,13.6,.04,9.6,'leaf',0,.01,0);
+    for(const side of [-1,1]){
+      for(const z of [-4.1,4.1]){
+        cylinder(g,.035,.045,1.16,'timberLight',6*side,.6,z);
+        box(g,.38,.26,.045,side<0?'tile':'shirt',5.8*side,1,z);
+      }
+      for(const z of [-2.7,2.7])box(g,2.1,.018,.056,'plaster',side*4.95,.05,z);
+      box(g,.056,.018,5.4,'plaster',side*3.9,.05,0);
+      box(g,12,.02,.065,'plaster',0,.04,4*side);
+      box(g,.065,.02,8,'plaster',6*side,.04,0);
+      for(const z of [-1.5,1.5])box(g,.12,1.95,.12,'plaster',6*side,1,z);
+      if(stage){
+        box(g,.12,.12,3.1,'plaster',6*side,2,0);
+        for(let k=-5;k<=5;k++)beam(g,[side*6,2,k*.27],[side*6.73,.05,k*.27],.019,'plaster');
+      }
+    }
+    if(stage===2){
+      box(g,.06,.02,8,'plaster',0,.04,0);
+      for(let j=0;j<16;j++)box(g,.07,.02,.49,'plaster',1.21*Math.cos(j*Math.PI/8),.045,1.21*Math.sin(j*Math.PI/8)).rotation.y=-j*Math.PI/8;
+    }
+    return;
+  }
+  for(let i=-7;i<=7;i++)box(g,5.75,.08,.374,i%2?'timberLight':'timber',0,.018,i*.384);
+  if(covered){
+    for(const x of [-2.57,2.57])for(const z of [-2.53,2.56]){
+      box(g,.18,2.73,.18,'timber',x,1.37,z);
+      box(g,.25,.45,.25,'teal',x,.28,z);
+      if(stage)beam(g,[x,2.05,z],[x*.66,2.71,z],.097,'timberLight');
+    }
+    if(stage===2){
+      if(id==='coreto'){
+        cylinder(g,.12,2.98,1.17,'tile',0,3.31,0,8);
+        ball(g,.16,'shirt',0,3.99,0);
+        bunting(g,Math.PI,0);
+        g.children.at(-1).position.y=-1.04;
+        for(const x of sides){
+          beam(g,[2.58*x,2.73,2.54],[1.02*x,2.84,2.54],.09,'timber');
+          for(let j=0;j<6;j++)box(g,.09,.83,.08,'teal',x*2.57,.55,-2.22+j*.55);
+          box(g,.13,.12,3.53,'plaster',x*2.57,1,-.87);
+        }
+      }else for(const side of [-1,1]){
+        const roof=box(g,3.13,.132,5.94,id==='redario'?'leaf':'tile',1.44*side,3.19,0);
+        roof.rotation.z=-side*.32;
+        if(id==='atelie'){
+          tint(roof,'jade');
+          for(const z of [-1.25,1.25]){
+            const skylight=group(g,'skylight',side*1.43,3.3,z);
+            skylight.rotation.z=-side*.32;
+            box(skylight,1.84,.078,1.41,'plaster');
+            for(const dx of sides)box(skylight,.81,.06,1.24,'glass',dx*.44,.05);
+          }
+        }
+        if(id==='redario'){
+          for(let j=0;j<6;j++){
+            const fringe=box(g,.46,.07,5.92,j%2?'leaf':'leafLight',side*(.26+j*.49),3.77-j*.16,0);
+            fringe.rotation.z=-side*.32;
+          }
+        }
+        for(let i=-7;i<=7;i++)beam(g,[0,3.73,.397*i],[side*2.92,2.77,.397*i],.065,id==='redario'?'leafLight':'tileLight');
+      }
+    }
+  }
+  if(!stage)return;
+  if(stage===2 && id!=='deck-banho')for(const x of sides){
+    const z=id==='cineclube'?-1.89:.35;
+    cylinder(g,.31,.22,.41,'tile',x*2.38,.26,z,8);
+    flowers(g,x*2.38,.58,z,.4,x+3);
+  }
+  if(id==='cineclube'){
+    for(const x of [-2.56,2.56])box(g,.16,3.17,.16,'timber',x,1.59,-2.4);
+    box(g,5,.035,.12,'timber',0,3.1,-2.4);
+    if(stage===2){
+      for(const [j,x] of [-2.46,-.82,.82,2.46].entries()){
+        tint(box(g,1.06,.047,.93,'tile',x,.087,2),['marigold','rose','blue','jade'][j]);
+        for(const s of sides)box(g,.054,.012,.91,'plaster',x+s*.46,.117,2);
+      }
+      for(const x of sides){
+        box(g,.32,1.48,.18,'tile',x*2.27,1.12,-2.28);
+        for(let j=0;j<5;j++)box(g,.26,.27,.18,'tile',x*2.23,1.91+j*.24,-2.27).scale.x=1+j*.5;
+      }
+      box(g,4.88,2.55,.07,'plaster',0,1.74,-2.4);
+      box(g,.55,.88,.52,'timber',0,.46,.53);
+      box(g,.57,.27,.42,'hair',0,1.02,.55);
+      cylinder(g,.097,.13,.2,'glass',0,1.04,.27).rotation.x=1.57;
+    }
+  }else if(id==='redario'){
+    for(const x of [-1,1]){
+      for(const sign of [-1,1])box(g,.105,1.55,.105,'timber',x+sign*.885,.8,2);
+      for(let j=-5;j<=5;j++){
+        const cloth=box(g,.19,.048,.76,x<0?'tile':'teal',x+j*.16,.63+j*j*.026,2);
+        cloth.rotation.z=Math.atan(.325*j);
+      }
+    }
+  }else if(id==='casa-jogos'||id==='atelie'){
+    for(const x of [-1.4,1.4]){
+      box(g,1.97,1.9,.47,'timber',x,1,-2.37);
+      if(stage===2)for(let j=0;j<3;j++)for(let k=0;k<8;k++)
+        box(g,.18,.34+.1*Math.sin(k),.22,['teal','tile','shirt'][(j+k)%3],x-.75+.214*k,.52+j*.56,-2.04);
+    }
+    if(id==='casa-jogos'){
+      box(g,1.12,.09,.84,'teal',0,.78,2);
+      box(g,.28,.76,.32,'timber',0,.39,2);
+      box(g,.105,.05,.144,'plaster',0,.85,2);
+    }else for(const x of [-1,1]){
+      beam(g,[x-.41,0,.73],[x,1.84,.7],.09,'timber');
+      beam(g,[x+.41,0,.73],[x,1.84,.7],.09,'timber');
+      box(g,.9,.78,.06,'plaster',x,1.23,.76);
+      ball(g,.24,x<0?'tile':'leaf',x,1.21,.8,[1,1,.12]);
+    }
+  }else if(id==='coreto'){
+    for(let i=-4;i<=4;i++)box(g,.12,1,.12,'teal',i*.55,.55,-2.5);
+    box(g,5.1,.12,.2,'plaster',0,1.06,-2.5);
+    cylinder(g,.47,.44,.57,'tile',-1,.37,-1,10);
+    cylinder(g,.47,.47,.06,'plaster',-1,.68,-1,10);
+  }else{
+    for(const side of [-1,1]){
+      box(g,.14,1.1,.14,'timber',side*2.6,.59,-2.5);
+      box(g,.14,1.1,.14,'timber',side*2.6,.59,1);
+      box(g,.1,.12,3.6,'timber',side*2.6,1.11,-.75);
+    }
+    if(id==='mirante'){
+      for(const x of sides){
+        for(let j=0;j<6;j++)box(g,.08,.99,.08,'timber',x*2.59,.55,-2.32+j*.57);
+        box(g,.26,1.1,.26,'stone',x*2.58,.58,-2.53);
+        ball(g,.19,'shirt',x*2.58,1.26,-2.53);
+      }
+      for(let j=-3;j<=3;j++)box(g,.09,1,.08,'timber',j*.61,.56,-2.5);
+      box(g,5.3,.15,.16,'timber',0,1.1,-2.5);
+      cylinder(g,.09,.18,1.23,'stone',0,.69,-.65);
+      cylinder(g,.19,.13,1.19,'teal',0,1.41,-.65).rotation.x=1.91;
+    }else if(stage===2){
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8;
+        box(g,.18,.12,.13,i%4?'tile':'plaster',-2.55,.76,-.65+.4*Math.cos(a)).position.y+=.4*Math.sin(a);
+      }
+      for(let j=0;j<9;j++)box(g,.37,.055,.18,j%2?'plaster':'teal',2.59,1.2,-1.38+.17*j);
+      box(g,.08,.71,1.51,'teal',2.45,.85,-.7);
+      box(g,.63,.44,.51,'glass',1.61,.31,-1.89);
+      box(g,.68,.07,.56,'plaster',1.61,.56,-1.89);
+      for(let i=0;i<3;i++)box(g,1.8,.13,.4,'timberLight',0,.14+i*.12,-2.55+i*.4);
+      for(const x of [-.8,.8])box(g,.07,1.18,.07,'stone',x,.63,-2.52);
+    }
+  }
+}
 const venues={
+  ...Object.fromEntries(Object.keys(places).map(id=>[id,(g,stage)=>pastime(g,id,stage)])),
   'music-gazebo':musicGazebo,
   'painting-garden':paintingGarden,
   'domino-pavilion':dominoPavilion,

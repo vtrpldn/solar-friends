@@ -1,3 +1,4 @@
+import {nodesChanged} from './wild-land.js';
 // Portable possessions live in shared inventory, never on a building footprint.
 export const ITEMS = {
   bucket: {name:'Bucket',price:30,art:'resource-tank',durable:true,description:'Shared water carrier. Helps residents carry water 25% faster; returned after delivery.'},
@@ -26,7 +27,7 @@ export function migrateItemProjects(s) {
   }
   s.projects = s.projects.filter(p => !removed.has(p.id));
   s.operations = (s.operations || []).filter(o => !removed.has(o.site));
-  if (s.infrastructure?.nodes) for (const id of removed) delete s.infrastructure.nodes[id];
+  if (s.infrastructure?.nodes) { for (const id of removed) delete s.infrastructure.nodes[id]; nodesChanged(s.infrastructure.nodes); }
   if (s.infrastructure?.links) s.infrastructure.links = s.infrastructure.links.filter(l => !removed.has(l.from) && !removed.has(l.to));
   if (s.trip?.project != null) {
     const orders = (s.trip.projects || [s.trip.project]).filter(id => !removed.has(id));

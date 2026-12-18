@@ -1,7 +1,7 @@
 // A condition can last hours. Read the current problem, independently of the
 // action log and without running a planner or modifying the save.
 import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
-import {waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
+import {powerShortages,waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
 import {foodReserve} from './food-storage.js';
 import {farmAlerts} from './farm-alerts.js';
 import {nodeIndex, tendedProjects} from './wild-land.js';
@@ -89,11 +89,10 @@ export function villageAlerts(s, needs) {
       'Review sanitation', 'water', {siteId: site?.id, filter: site ? 'attention' : 'all'}, delay);
   }
   if (status('power') === 'alert') {
-    const short = nodes.filter(n => n.enabled !== false && n.demand > 0 && !(n.power >= .99));
+    const short = powerShortages(s,nodes);
     const site = short.sort((a,b) => a.power - b.power)[0];
-    add('power', true, 'Power shortage', label(site.id) + ' receives ' + Math.round((site.power || 0) * 100) +
-      '% of demand.' + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + ' Check cables and supply.',
-      'Check power', 'power', {siteId: site.id, filter: 'attention'});
+    add('power', true, 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + ' Check cables and supply.',
+      'Check power', 'power', {siteId: site.id, filter: 'attention'},site.demand>0?0:15);
   }
   if (story) {
     const storage = storageProblem(s, sites);

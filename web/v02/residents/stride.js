@@ -16,6 +16,8 @@ const strides = {
   'duck-walk': {length:.76, seconds:.96, lift:.066, height:.66, bounce:.029},
 };
 
+strides.trayWalk=strides.washWalk=strides['carry-walk'];
+
 // A whole cycle is two footfalls. Keep the phase across pace and load changes.
 // Only actual motion advances the stride, including braking and short steps.
 export function strideTime(rig,action,metres,rise=0) {
@@ -88,7 +90,7 @@ export function poseStride(rig,action,time) {
   if(!gait)return;
   const {hips,head,legs,arms,grade=0}=rig;
   const cycle=THREE.MathUtils.euclideanModulo(time/gait.seconds,1), phase=cycle*tau;
-  const loaded=action==='carry-walk', low=action==='duck-walk';
+  const loaded=gait===strides['carry-walk'], low=action==='duck-walk';
   const sway=Math.sin(phase-.22), swing=Math.cos(phase-.26);
   hips.position.set(-(loaded ? .027:.037)*sway,gait.height+gait.bounce*Math.sin(phase)**2,0);
   hips.rotation.set((low ? .37:loaded ? .092:.048)+.012*Math.sin(2*phase-.4)+.30*grade,

@@ -148,7 +148,7 @@ function residentCare(s,p,jobs,planting){
  const ripe=beds.filter(b=>b.stage==='harvestable');
  if(ripe.length){
   if(ripe.every(b=>holdInGround(s,b)))return ['Keeping crops in the ground',s.mode==='sandbox'
-   ? 'Residents leave instant sandbox crops standing for a few hours before harvesting.'
+   ? 'The first harvest is after six hours. Later harvests follow each crop’s growing time. You can pick now with a manual order.'
    : 'Residents will lift ripe crops as stores run low or the harvest window closes.'];
   return ['Harvest ahead','Residents will gather the ripe crops and follow your rotation plan.'];
  }

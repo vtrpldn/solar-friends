@@ -55,7 +55,14 @@ export function farmSurplus(s,projects,recipes) {
   }
   const daily=s.people.length*3, policy=foodPolicy(s);
   const freshTarget=Math.ceil(daily*policy.freshDays), dryTarget=Math.ceil(daily*policy.provisionDays);
-  const cooking={}, preserved={};
+  const cooking={}, preserved={},mixed={};
+  // Protect one feasible mixed batch when the kitchen is below target.
+  for(const r of Object.values(recipes)){
+    if(!r.requested||!r.output.meals||!sites.has(r.kind)||!KITCHEN_KINDS.includes(r.kind))continue;
+    if(productionStock(s,r,recipes)+r.output.meals>freshTarget)continue;
+    if(Object.entries(r.input).every(([id,n])=>(s.materials[id]||0)>=n))
+      for(const [id,n] of Object.entries(r.input))mixed[id]=Math.max(mixed[id]||0,n);
+  }
   if(KITCHEN_KINDS.some(kind=>sites.has(kind)))for(const r of Object.values(recipes)) {
     if(r.requested||!r.output.meals||!sites.has(r.kind)||!KITCHEN_KINDS.includes(r.kind))continue;
     const id=crops.find(key=>r.input[key]);
@@ -93,6 +100,7 @@ export function farmSurplus(s,projects,recipes) {
       }
       keep=batches*kg;
     }
+    keep=Math.max(keep,mixed[id]||0);
     const dry=preserved[id];
     if(dry)keep+=Math.min(dry.batches,Math.floor((stock-keep)/dry.kg))*dry.kg;
     const spare=stock-seedStock(s,id,save,recipes,stock,keep);

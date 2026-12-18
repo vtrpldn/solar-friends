@@ -3,6 +3,20 @@ import {launchBrowser} from './browser.mjs';
 import {serve} from './serve.mjs';
 import {seedSave, village} from './fixtures.mjs';
 
+import {unfoldPointer,foldLabel} from '../web/v02/weekend/art-study-shader.js';
+
+// Each mirrored copy must pick the underlying object and anchor its label.
+for(const aspect of [1.5,16/9,21/9]){
+  for(let i=0;i<12;i++){
+    const angle=(i+.5)*Math.PI/6;
+    const pointer={x:.7*Math.cos(angle)/aspect,y:.7*Math.sin(angle)};
+    const point={...pointer,set(x,y){this.x=x;this.y=y;}};
+    unfoldPointer(point,aspect);
+    assert(foldLabel(point,aspect,pointer));
+    assert(Math.hypot(point.x-pointer.x,point.y-pointer.y)<1e-6);
+  }
+}
+
 const {s} = village({fast:false});
 s.view = {speed:1, paused:true, position:[20,35,20], target:[1,2,3], zoom:1};
 s.rain = false;
@@ -23,14 +37,15 @@ try {
   assert.equal(await picker.inputValue(),'miniature');
   assert.deepEqual(await picker.locator('option').allTextContents(),
     ['Handmade miniature','Cordel woodcut','Gouache countryside',
-     'Azulejo mural','Layered paper','16-bit postcard']);
+     'Azulejo mural','Layered paper','16-bit postcard',
+     'Bordado brasileiro','Barro e terracota','Botanical expedition','Tropical modernism','Vitral tropical','Serra pastel','Cianotipia','Marchetaria','Noite de São João','Fliperama neon','Vila de açúcar','Samba gráfico','Mercúrio mágico','Caleidoscópio']);
   // Compare only the map, away from the menu and the HUD.
   const sample = async () => {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     return page.screenshot({clip:{x:260,y:180,width:420,height:280}});
   };
   const frames = new Map([['miniature',await sample()]]);
-  for (const key of ['cordel','gouache','azulejo','postcard','paper']) {
+  for (const key of await picker.locator('option').evaluateAll(options=>options.slice(1).map(o=>o.value))) {
     await picker.selectOption(key);
     const frame = await sample();
     for (const [other, image] of frames)
@@ -39,7 +54,7 @@ try {
   }
   await page.reload();
   await open();
-  assert.equal(await picker.inputValue(),'paper');
+  assert.equal(await picker.inputValue(),'kaleidoscope');
   await page.evaluate(() => localStorage.setItem('solar-friends-art-style','obsolete'));
   await page.reload();
   await open();

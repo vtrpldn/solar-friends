@@ -1,3 +1,5 @@
+import {neighbourhoodSpeech} from './neighbourhood.js';
+import {everydayLine} from './everyday-life.js';
 import {rhythm} from '../residents/roster.js';
 import {onFoot} from './resident-control.js';
 import {dialogueBeat} from './resident-motion.js';
@@ -20,12 +22,12 @@ export function speech(s,r,fast=false){
     if(onFoot(friend) || onFoot(r))return;
     const beat=dialogueBeat(Math.min(task.elapsed,friend.needTask.elapsed));
     const script=task.conversation;
-    if(fast && script && task.elapsed>0)
-      return script.lead===r.id?'Talking about '+(script.subject || script.topic):undefined;
     if(beat>=0 && (script?.lead===r.id)===(beat%2===0))return script?.lines?.[beat];
     return;
   }
   if(fast)return;
+  if(r.coffeeUntil>s.time && !r.walk.length && ['build','produce','install'].includes(r.action))return 'Aceito, sim.';
+  if(r.downtime?.local)return neighbourhoodSpeech(r);
   if(task?.kind==='gather' && task.elapsed>0){
     const event=s.community?.events.find(e=>e.id===task.gathering && e.phase==='running');
     const present=s.people.filter(p=>p.needTask?.gathering===task.gathering && p.needTask.elapsed>0);
@@ -34,11 +36,11 @@ export function speech(s,r,fast=false){
       return voice(r,event.kind);
   }
   const visit=task||r.downtime;
-  if(visit?.companion && visit.together>0 && visit.together<8 &&
-    (visit.together<4)===(r.id<visit.companion))return voice(r,'play');
+  if(visit?.companion && visit.together>0 && visit.together<14)return everydayLine(s,r,visit);
 }
 
 export function thought(s,r,catalog,cycle){
+  if(r.downtime?.arrived && (r.downtime.circle || r.downtime.kind==='footwork'))return;
   const need=needVoice(r);
   if(need)return voice(r,need);
   if(r.cargo)return voice(r,'carry');
@@ -90,7 +92,7 @@ const greetings={
 };
 export function smallTalk(s,previous){
   const available=r=>!r.needTask && !r.sleepUntil && !r.tentPhase && !r.outsideWork &&
-    !r.canoe && !r.downtime?.companion && !onFoot(r) && r.action!=='town' &&
+    !r.canoe && !r.downtime?.local && !r.downtime?.companion && r.downtime?.kind!=='footwork' && !onFoot(r) && r.action!=='town' &&
     r.action!=='rest' && r.energy>=35 && !(r.mind?.quietUntil>s.time);
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
   if(previous && s.time<previous.until){
@@ -145,14 +147,14 @@ export function installBubbles(actors,catalog,redraw){
       const text=speech(s,r,fast);
       if(text)return {text,talk:true};
       if(aside?.pair?.includes(r))return aside.pair[turn]===r?{talk:true,text:aside.lines[turn]}:undefined;
-      if(fast || r.needTask?.partner || r.needTask?.gathering || r.downtime?.companion || r.needTask?.companion)return;
+      if(fast || r.downtime?.circle || r.needTask?.partner || r.needTask?.gathering || r.downtime?.companion || r.needTask?.companion)return;
       if(slot%s.people.length!==i || s.time%9>4.8)return;
       // Freeze a thought for its brief appearance, even if a job changes.
       if(ideas[i]?.slot===slot)return ideas[i];
       return {text:thought(s,r,catalog,Math.floor(slot/s.people.length)+i),slot};
     });
   }
-  return (s,camera,hide,fast)=>{
+  return (s,camera,hide,fast,projectLabel)=>{
     const hidden=!!(hide || toggle.value==='off' || s.stage!=='playing' || s.arrivalAnimating);
     if(layer.hidden!==hidden)layer.hidden=hidden;
     if(layer.hidden)return;
@@ -166,6 +168,7 @@ export function installBubbles(actors,catalog,redraw){
       point.y+=2.12;
       if(first && point.distanceToSquared(camera.position)>18*18)return;
       point.project(camera);
+      if(projectLabel && !projectLabel(point,innerWidth/innerHeight))return;
       const x=Math.round((point.x+1)*innerWidth/2), y=Math.round((1-point.y)*innerHeight/2);
       if(Math.abs(point.z)>1 || x<16 || x>innerWidth-16 || y<(first?229:219) || y>innerHeight-(first?150:86))return;
       visible.push({i,idea,x,y});
