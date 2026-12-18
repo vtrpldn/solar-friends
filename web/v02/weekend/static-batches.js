@@ -106,7 +106,7 @@ export function createStaticBatches(scene, foliageWind) {
 
   function attributesFor({kind, material}, count) {
     const half = size => new THREE.Float16BufferAttribute(new Uint16Array(count * size), size), road = kind === 'road';
-    return {
+    const attributes = {
       position: new THREE.BufferAttribute(new Float32Array(count * 3), 3),
       // A flat facet only needs its normal to nudge the shadow lookup; a road is shaded by it.
       normal: road ? new THREE.BufferAttribute(new Int16Array(count * 4), 4, true) : new THREE.BufferAttribute(new Int8Array(count * 4), 4, true),
@@ -115,6 +115,13 @@ export function createStaticBatches(scene, foliageWind) {
       ...(kind === 'crown' && {crownAcross: half(4), crownAlong: half(4)}),
       ...(kind === 'pane' && {glow: half(4)}),
     };
+    // Three sends a new buffer whole and leaves its list as it was: without this the first change
+    // to a sheet would send every place on it a second time.
+    for (const attribute of Object.values(attributes)) attribute.onUpload(sentWhole);
+    return attributes;
+  }
+  function sentWhole() {
+    this.clearUpdateRanges();
   }
   function sheetAt(finish, x, z) {
     const key = `${finish.key}@${x},${z}`;
