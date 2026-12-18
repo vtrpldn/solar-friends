@@ -3046,10 +3046,19 @@ function routeLater(s,from,to){
   if(!fastNavigationStates.has(s))return true;
   const cache=prepareNavigation(s).routes,key=routeKey(from,to,false);
   if(!cache.has(key)){
-    cache.set(key,{tracks:tracksNow(s)});
+    cache.set(key,{tracks:tracksThisTick(s)});
     if(cache.size>512)cache.delete(cache.keys().next().value);
   }
   return true;
+}
+// Feet only wear the ground at the end of a tick, so the searches put off during one share a
+// single copy of the tracks: making it means reading every square anyone has ever stepped on.
+let tracksState=null,tracksTick=0,tracksCopy=null;
+function tracksThisTick(s){
+  const tick=tickSerial();
+  if(!tick)return tracksNow(s);
+  if(tracksState!==s||tracksTick!==tick){tracksState=s;tracksTick=tick;tracksCopy=tracksNow(s);}
+  return tracksCopy;
 }
 // Half steps can land between two blocked squares of ground, as they do inside the camp. Shoulders
 // do not fit there, and a walker who starts clear of those squares never gets in.
