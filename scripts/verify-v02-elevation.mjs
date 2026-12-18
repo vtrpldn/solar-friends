@@ -41,11 +41,13 @@ delete old.elevationSeed;
 assert.equal(restore(save(old)).elevationSeed, 0);
 assert.ok(footprintRelief(30, 30, 2, 2, 42) > 0, "center is not an artificial flat clearing");
 // Heights are remembered between calls. Whatever reshapes the land must be felt by the next one:
-// a copy of the pads has never been asked about, so it always answers afresh.
+// a copy of the pads has never been asked about, so it always answers afresh. The copy has one pad
+// more, a site far off the map that weighs on nothing, so that it shares nothing with the list it
+// is compared with, not even its length.
 {
   const s = createWeekend(4242), seen = new Map();
   const settled = (what) => {
-    const copy = [...s.terrainPads];
+    const copy = [...s.terrainPads, {left: 1e6, right: 1e6, top: 1e6, bottom: 1e6, height: 0}];
     let changed = 0;
     for (let x = -128; x <= 128; x += 2)
       for (let z = -128; z <= 128; z += 2) {
@@ -69,6 +71,11 @@ assert.ok(footprintRelief(30, 30, 2, 2, 42) > 0, "center is not an artificial fl
   assert.ok(settled("a site given back") > 0);
   assert.ok(terraform(s, 62, 62, "raise", 12));
   assert.ok(settled("raised ground") > 0);
+  // A second stroke leaves the number of pads as it was: only the list is new.
+  const pads = s.terrainPads.length;
+  assert.ok(terraform(s, 62, 62, "raise", 12));
+  assert.equal(s.terrainPads.length, pads);
+  assert.ok(settled("ground raised again") > 0);
   registerWorld(4242, { ...DEFAULT_SETTINGS, landscape: "rugged", coast: "ocean" });
   assert.ok(settled("new world settings") > 0);
   for (const seed of [4242, 77, 0, 4242])
