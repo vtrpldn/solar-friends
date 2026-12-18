@@ -7,6 +7,7 @@ import {createStaticBatches,isShown} from '../web/v02/weekend/static-batches.js'
 import {createFoliageWind} from '../web/v02/weekend/foliage-wind.js';
 import {paintVillageModel} from '../web/v02/weekend/painted-village.js';
 import {villageRoad} from '../web/v02/weekend/village-road.js';
+import {ROAD_FINISHES} from '../web/v02/weekend/road-finishes.js';
 import {prepareHouseLighting,updateHouseLighting} from '../web/v02/weekend/house-lighting.js';
 import {TREE_SPECIES} from '../web/v02/weekend/natural-resources.js';
 import {natureScatter} from '../web/v02/weekend/natural-look.js';
@@ -17,8 +18,8 @@ import {village} from './fixtures.mjs';
 
 const scene=new THREE.Scene(),wind=createFoliageWind(),batches=createStaticBatches(scene,wind);
 const {fromHalfFloat}=THREE.DataUtils;
-const build=(asset,x,z,turn=0)=>{
-  const root=compactModel(paintVillageModel(createAsset(asset)));
+const build=(asset,x,z,turn=0,seed)=>{
+  const root=compactModel(paintVillageModel(createAsset(asset,seed)));
   if(TREE_SPECIES[asset])wind.apply(root);
   root.position.set(x,1.25,z);root.rotation.y=turn;root.scale.set(1.1,.9,1.1);
   return root;
@@ -86,10 +87,17 @@ for(const finish of ['earth','cobble'])for(let i=0;i<6;i++){
   const origin=new THREE.Vector3(i*2-1,0,40),root=villageRoad(origin,i,1,[],finish);
   root.position.copy(origin);roots.set(`${finish} road ${i}`,root);batches.place(root);
 }
+// Nothing else draws a standing tree or a finished road, so no piece of one may be left behind.
+for(const [asset,root] of roots)if(!root.parent)assert(batches.takesAll(root),asset+' is drawn whole from the shared meshes');
+for(const species of Object.keys(TREE_SPECIES))for(const seed of [1,2,3,977,123457])
+  assert(batches.takesAll(build(species,0,0,0,seed)),`${species} grown from seed ${seed} is drawn whole from the shared meshes`);
+for(const finish of Object.keys(ROAD_FINISHES))for(const joins of [0,5,15])
+  assert(batches.takesAll(villageRoad(new THREE.Vector3(),joins,1,[],finish)),finish+' road is drawn whole from the shared meshes');
 batches.sync();
 for(const [asset,root] of roots){
   const vertices=matches(root,asset),expected=pieces(root).filter(copied).reduce((n,m)=>n+m.geometry.attributes.position.count,0);
   assert.equal(vertices,expected,asset+' is copied once, whole');
+  if(!root.parent)assert(vertices>0,asset+' is drawn');
   for(const mesh of pieces(root)){
     all++;if(copied(mesh))share++;
     if(copied(mesh))assert(isShown(mesh),asset+' can be clicked');

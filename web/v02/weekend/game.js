@@ -950,8 +950,10 @@ function syncBuildings() {
         });
       }
       if(cultivation)scene.add(paintVillageModel(root));
-      // Nothing ever joins a standing tree or a finished road, so the scene can do without them.
-      if(def.kind==='wild-tree' && !p.felled)root.removeFromParent();
+      // Nothing ever joins a standing tree or a finished road, so the scene can do without those
+      // the shared meshes draw whole.
+      if(def.kind==='wild-tree' && !p.felled && staticBatches.takesAll(root))root.removeFromParent();
+      if(finishedRoad && !staticBatches.takesAll(root))scene.add(root);
       root.userData.projectId = p.id;
       entry = {
         root,
