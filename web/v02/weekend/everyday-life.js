@@ -34,7 +34,7 @@ export function shareThermos(s,r,visit,dt){
       Math.hypot(p.x-r.x,p.z-r.z)<1.65;
   };
   const friend=s.people.find(p=>p.id===visit.companion && available(p)) || s.people.find(available);
-  visit.label=drinks[visit.animation][0];
+  visit.label=drinks[visit.animation][0]+(visit.site!=null?' under the canopy':'');
   if(!friend){
     delete visit.companion;
     visit.together=0;

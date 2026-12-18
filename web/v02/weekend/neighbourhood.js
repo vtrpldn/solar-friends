@@ -98,7 +98,8 @@ export function socialChoices(s,r,i,api,cycle,penalty){
       {circle:a.circle,host:a.host,place,anchor:a.anchor,site:a.site,bank:a.bank});
   }
   if(s.rain){
-    const roof=sites.find(p=>api.sheltered(api.catalog[p.key].kind));
+    // The table has its own sheltered seats for reading, resting and drinks.
+    const roof=sites.find(p=>p.key!=='table-canopy' && api.sheltered(api.catalog[p.key].kind));
     if(roof && !r.leisureRecent?.includes('shelter'))add(session('shelter','Taking cover from rain','breathe',21,5,roof),{sheltered:true});
   }
   const line=find('clothesline');
