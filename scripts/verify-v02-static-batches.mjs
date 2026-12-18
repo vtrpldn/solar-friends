@@ -117,6 +117,16 @@ for(const root of [house,tree,road]){
   root.position.x+=1;batches.place(root);batches.sync();assert.equal(drawn(),total(),'a model moved while hidden stays hidden');
   root.visible=true;batches.sync();assert(matches(root,'a model shown again')>0);assert.equal(drawn(),total());
 }
+// A road tile laid under a building is hidden from the start and shows once the ground is clear.
+const covered=villageRoad(new THREE.Vector3(9,0,44),3,1,[],'cobble');
+covered.position.set(9,0,44);covered.visible=false;
+assert(batches.takesAll(covered),'a covered road tile is still the shared meshes\' to draw');
+roots.set('covered road',covered);batches.place(covered);batches.sync();
+assert.equal(matches(covered,'a covered road'),0);assert.equal(drawn(),total(),'a road tile under a building is not drawn');
+covered.visible=true;batches.sync();
+assert.equal(matches(covered,'an uncovered road'),covered.geometry.attributes.position.count,'a road tile first placed under a building shows when it is gone');
+assert.equal(drawn(),total());
+covered.visible=false;batches.sync();assert.equal(matches(covered,'a road covered again'),0);assert.equal(drawn(),total());
 // Wild plants, saplings, deadwood and loose stone never join the scene, so the shared meshes must
 // take every piece of them. One under a new building starts out hidden and shows when it is gone.
 const {s:land}=village(),known=new Set(ASSETS.map(a=>a.id)),wild=new Map();

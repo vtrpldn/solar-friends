@@ -68,9 +68,11 @@ export function createStaticBatches(scene, foliageWind) {
     return program === painted ? 'paint' : program === swaying ? 'crown' : null;
   }
   // Pieces with the same finish can share a mesh. Colour, roughness and glow travel with each vertex.
-  function finishOf(mesh) {
+  // A hidden piece draws nothing and stays out. Whether the model itself is on show is sync()'s to
+  // follow, though: a road tile is its own only piece, and one laid under a building starts hidden.
+  function finishOf(mesh, root) {
     const {material, geometry, castShadow, receiveShadow, renderOrder} = mesh;
-    if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || !mesh.visible || geometry.index) return null;
+    if (!mesh.isMesh || mesh.isInstancedMesh || mesh.children.length || (!mesh.visible && mesh !== root) || geometry.index) return null;
     const kind = kindOf(material);
     if (!kind || renderOrder && kind !== 'road') return null;
     const {side} = material, shadowSide = castShadow ? material.shadowSide : null;
@@ -241,7 +243,7 @@ export function createStaticBatches(scene, foliageWind) {
   function takesAll(root) {
     let pieces = 0;
     root.traverse(o => { if (o.isMesh) pieces++; });
-    return (root.isMesh ? [root] : root.children).filter(finishOf).length === pieces;
+    return (root.isMesh ? [root] : root.children).filter(mesh => finishOf(mesh, root)).length === pieces;
   }
   function place(root, holder = root) {
     root.updateMatrix();
@@ -250,7 +252,7 @@ export function createStaticBatches(scene, foliageWind) {
     if (!entry) {
       const groups = new Map();
       for (const mesh of holder.isMesh ? [holder] : holder.children) {
-        const finish = finishOf(mesh);
+        const finish = finishOf(mesh, root);
         if (!finish) continue;
         if (!groups.has(finish)) groups.set(finish, []);
         groups.get(finish).push(mesh);
