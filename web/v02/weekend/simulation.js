@@ -263,7 +263,7 @@ function surfaceCost(s,x,z,planning=false){
 }
 function roadAtUncached(s, x, z) {
   if (accessRoadAt(x, z)) return true;
-  if (activeNavigation?.state !== s) return s.projects.some((p) => finishedWay(p) && covers(p, x, z));
+  if (activeNavigation?.state !== s || !wildShortcuts()) return s.projects.some((p) => finishedWay(p) && covers(p, x, z));
   // A search asks about thousands of points, so look only at what is laid nearby. Finishing,
   // moving or removing a road starts a new navigation cache, and this index goes with the old one.
   activeNavigation.ways ??= waysByCell(s);
@@ -606,7 +606,7 @@ function walkFromStores(s,p){
 // needs the search, because maintainFood asks whether anyone can get there at all, and so does a
 // site with several work positions, where it also chooses between them.
 function tooFarInSight(p,from){
-  if(PROCESSES[foodRecipesByKind.get(PROJECTS[p.key].kind)]?.gathering)return 0;
+  if(!wildShortcuts()||PROCESSES[foodRecipesByKind.get(PROJECTS[p.key].kind)]?.gathering)return 0;
   const spots=accessGeometry(p,PROJECTS[p.key],footprint(p)).work;
   const line=spots.length===1?Math.hypot(spots[0].x-from.x,spots[0].z-from.z):0;
   return line>MAX_WALK+.01?line:0;
@@ -3082,7 +3082,7 @@ function isolatedDestination(s, start, end, step) {
       if (nx < CELL_MIN + 1 || nx > CELL_MAX - 2 || nz < CELL_MIN + 1 || nz > CELL_MAX - 2) continue;
       const key = `${nx},${nz}`;
       if (seen.has(key) || occupied(s, nx, nz)) continue;
-      if (step < 1 && wedged(s, nx, nz)) continue;
+      if (step < 1 && wildShortcuts() && wedged(s, nx, nz)) continue;
       seen.add(key);
       queue.push([nx, nz]);
       if (queue.length >= 64) return false;
@@ -3139,7 +3139,7 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   // A* cannot enter a blocked destination cell. Reject it before searching
   // the entire connected bank, especially for repeatedly checked work/need spots.
   if(occupied(s,end[0],end[1])||end[0]<CELL_MIN+1||end[0]>CELL_MAX-2||end[1]<CELL_MIN+1||end[1]>CELL_MAX-2)return null;
-  if(reachOnly&&step===1&&from===s.stock&&activeNavigation?.state===s){
+  if(reachOnly&&step===1&&(from===s.stock||!wildShortcuts())&&activeNavigation?.state===s){
     // All placement targets share one flood from stores; stop as soon as this target is found.
     // A resident asks about one or two places: heading for them below looks at far fewer cells.
     const origin=`${from.x},${from.z}`;
@@ -3162,7 +3162,7 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
     const possibleStarts = activeNavigation.pockets.get(`${step}:${key(...end)}`);
     if (possibleStarts && !possibleStarts.has(key(...start))) return null;
     // A way out of a pocket would also be a way in.
-    const around = activeNavigation.pockets.get(`${step}:${key(...start)}`);
+    const around = wildShortcuts() && activeNavigation.pockets.get(`${step}:${key(...start)}`);
     if (around && !around.has(key(...end))) return null;
   }
   // Costs and the way back are kept per half-cell in arrays reused by every search; a cell's
@@ -3189,7 +3189,7 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   const roads=activeNavigation?.state===s?activeNavigation.roads:null;
   const hasPaving=roads?.hasPaving??s.projects.some(p=>p.key==='road'&&p.work>=PROJECTS.road.work);
   if(roads)roads.hasPaving=hasPaving;
-  const pavingCost=hasPaving?PAVING_COST:ROAD_SPEED_COST;
+  const pavingCost=hasPaving?PAVING_COST:ROAD_SPEED_COST,skipReached=wildShortcuts();
   enqueue(origin,0,0);
   let checkedDestination = false;
   while (waiting) {
@@ -3247,7 +3247,7 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       const known = (nx-CELL_MIN)*2 + (nz-CELL_MIN)*2*HALF_CELLS;
       // No step costs less than one along the best surface. Half the neighbours are already reached
       // for no more than that, and need neither the collision checks nor the state of their ground.
-      if (searchSeen[known] === search && searchCost[known] <= cost + step*pavingCost) continue;
+      if (skipReached && searchSeen[known] === search && searchCost[known] <= cost + step*pavingCost) continue;
       if (
         nx < CELL_MIN + 1 ||
         nx > CELL_MAX - 2 ||
@@ -3269,7 +3269,7 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   }
   // If the way is shut right round the start, remember that pocket too: someone shut in asks for
   // hundreds of places in one tick, and the rest of them need no search.
-  if (activeNavigation?.state === s) isolatedDestination(s, end, start, step);
+  if (activeNavigation?.state === s && wildShortcuts()) isolatedDestination(s, end, start, step);
   return null;
 }
 const entryAt=[],entryCost=[],entryPriority=[],heap=[];
