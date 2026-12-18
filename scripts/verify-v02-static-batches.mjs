@@ -10,7 +10,7 @@ import {villageRoad} from '../web/v02/weekend/village-road.js';
 import {ROAD_FINISHES} from '../web/v02/weekend/road-finishes.js';
 import {prepareHouseLighting,updateHouseLighting} from '../web/v02/weekend/house-lighting.js';
 import {TREE_SPECIES} from '../web/v02/weekend/natural-resources.js';
-import {natureScatter} from '../web/v02/weekend/natural-look.js';
+import {natureScatter,mergeTreeColours} from '../web/v02/weekend/natural-look.js';
 import {OPTIONS} from '../web/v02/weekend/world-settings.js';
 import {PROJECTS} from '../web/v02/weekend/simulation.js';
 import {ASSETS,createAsset,compactModel} from '../web/v02/library/catalog.js';
@@ -39,7 +39,8 @@ const card={held:new WeakMap(),away:false,sent:0,send(){
 const batches={...shared,sync(){shared.sync();card.send();},relight(root){shared.relight(root);card.send();},discard(root){shared.discard(root);card.send();}};
 const build=(asset,x,z,turn=0,seed)=>{
   const root=compactModel(paintVillageModel(createAsset(asset,seed)));
-  if(TREE_SPECIES[asset])wind.apply(root);
+  // As the game builds a tree: its colours go into the vertices, then its crown is given the wind.
+  if(TREE_SPECIES[asset])wind.apply(mergeTreeColours(root));
   root.position.set(x,1.25,z);root.rotation.y=turn;root.scale.set(1.1,.9,1.1);
   return root;
 };
