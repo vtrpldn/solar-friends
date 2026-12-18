@@ -169,6 +169,8 @@ function portrait(head,id) {
       const breath=THREE.MathUtils.euclideanModulo(time,4.1);
       mouth=smoothstep(breath,.34,1.15)-smoothstep(breath,1.81,2.55);
       blink=Math.max(blink,mouth*.88);
+    } else if(action==='grin'||action==='tease'||action==='highFive') {
+      mouth=.55+.11*Math.sin(time*5);blink=Math.max(blink,.3);
     } else if(action==='laugh') {
       const laugh=THREE.MathUtils.euclideanModulo(time,2.45);
       const amount=smoothstep(laugh,0,.36)-smoothstep(laugh,1.36,2.03);

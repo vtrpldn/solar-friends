@@ -277,13 +277,16 @@ function gather(s,r,a,dt){
     a.bonded=true;
     rememberLeisure(s,leader,r,circles[a.kind][3]);
   }
+  if(a.kind==='charades' && people.length===2 && t>11 && t<13.4){
+    a.animation=index?'grin':'pat';return;
+  }
   switch(a.kind){
     case 'charades':{
       const turn=Math.floor(t/14),phase=t%14,actor=turn%people.length;
       const guesser=(actor+1)%people.length;
       const [motion,guess,answer]=mimes[(turn+a.exchange)%mimes.length];
       a.facing=people[index===actor?guesser:actor].downtime.target;
-      a.animation=phase>=11?(index===actor?'laugh':'clap'):
+      a.animation=phase>=11?(index===actor?'laugh':index===guesser?'tease':'clap'):
         index===actor?motion:index===guesser && phase>=6?'chat':'look';
       a.guess=index===guesser && phase>=6 && phase<11?(phase<8.5?guess:answer):null;
       break;
@@ -309,7 +312,7 @@ function gather(s,r,a,dt){
       const {goal,pass,phase}=footballBeat(t);
       const kicker=pass%people.length, receiver=(kicker+1)%people.length;
       a.facing=people[index===kicker?receiver:kicker].downtime.target;
-      a.animation=goal?(phase<10 && index===kicker?'goal':'look'):index===kicker?'kick':'guard';
+      a.animation=goal?(phase<10 && index===kicker?'goal':index===receiver?'miss':'grin'):index===kicker?'kick':'guard';
       a.label=goal?'Resetting for another pass':phase>=6?'Shooting at goal':'Playing a pass';
       break;
     }

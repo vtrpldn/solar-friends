@@ -7,6 +7,11 @@ const forward=new THREE.Vector3(0,0,1);
 export function activityOffset(a,entry,offset,target,lag,yaw){
   const t=Math.max(0,a.elapsed-lag);
   const ease=smooth(t,0,1.65)*smooth(a.duration-t,0,1.65);
+  if(a.count===2 && (a.kind==='charades'||a.kind==='peteca')){
+    const u=(a.sharedTime||0)-lag-(a.kind==='charades'?11:12);
+    const approach=smooth(u,-1.3,.2)-smooth(u,1.6,2.9);
+    offset.set(Math.sin(yaw),0,Math.cos(yaw)).multiplyScalar(1.8*approach);
+  }
   if(a.kind==='football' && a.sharedTime){
     const beat=footballBeat(a.sharedTime-lag);
     const step=beat.goal?0:.31*Math.sin(Math.PI*beat.flight);

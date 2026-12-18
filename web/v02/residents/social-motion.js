@@ -103,8 +103,8 @@ function laugh({hips,head,arms},time,reach) {
   const release=hold(t,0,.32,.5,1.02);
   const fold=hold(t,.41,.82,1.36,1.99);
   const bounce=fold*(.5+.5*Math.cos(16*(t-.8)));
-  hips.rotation.x+=.16*fold-.095*release+.054*bounce;
-  hips.position.y-=.014*fold+.014*bounce;
+  hips.rotation.x+=.36*fold-.11*release+.054*bounce;
+  hips.position.y-=.046*fold+.022*bounce;
   head.rotation.x+=-.19*release-.07*fold+.065*bounce;
   head.rotation.z+=.089*fold;
   arms[0].shoulder.rotation.x-=.44*release+.24*fold;

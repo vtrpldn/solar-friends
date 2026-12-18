@@ -4082,6 +4082,16 @@ function animateResidents(seconds, visual, arrivalTime) {
     const time=accepting?visual.time+5-r.coffeeUntil:motion==='water' && batch ? Math.max(0,batch.work-lag)
       : gestureTime(r,motion,visual.time,lag,i);
     moveResident(g,motion,desiredYaw,seconds,clock,time,fromX,fromZ,initial);
+    if(motion==='walk' && r.downtime?.kind==='walk'){
+      for(const arm of g.rig.arms){
+        arm.shoulder.rotation.x=.48;arm.elbow.rotation.x=-.65;
+      }
+    }
+    if(motion==='work' && r.needs?.fun>80 && r.energy>55)
+      g.rig.head.rotation.z+=.07*Math.sin(visual.time*4+i);
+    if(['look','idle','listen'].includes(motion) && s.people.some(p=>p!==r &&
+      p.downtime?.animation==='laugh' && Math.hypot(p.x-r.x,p.z-r.z)<3))
+      g.rig.expression('grin',time,clock);
   }
 }
 

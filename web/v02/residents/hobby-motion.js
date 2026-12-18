@@ -1,3 +1,4 @@
+import {poseJoy} from './joy-motion.js';
 import {MathUtils} from 'three';
 import {beam,box,cylinder} from '../workshop/models.js';
 import {plantFeet} from './stride.js';
@@ -66,6 +67,6 @@ export function poseHobby(rig,action,t,reach,show){
         arm.elbow.rotation.x=-.36+.19*flap;
       }
     }
-  }else return;
+  }else return poseJoy(rig,action,t,reach);
   plantFeet(rig);
 }
