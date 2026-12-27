@@ -8,7 +8,7 @@ import {brl} from './money.js';
 import {projectLabel} from './project-names.js';
 import {foodReserve} from './food-storage.js';
 import {
-  ensureCommunity, planEvent, planError, cancelEvent, eventSites, eventDays, bookFavour, favourError, maxHelpers, maxGuests,
+  ensureCommunity, planEvent, planError, cancelEvent, eventSites, eventDays, bookFavour, cancelFavour, favourError, maxHelpers, maxGuests,
   FESTA_PLACES_TEXT, goodwillText, dayName, clock, mutiraoShare, HELPER_PACE, EVENT_KINDS, COURSES, COURSE_FEE, COURSE_FEE_NO_LUNCH, COURSE_SEATS, FESTA_WOOD,
 } from './village-life.js';
 
@@ -93,6 +93,10 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     el('p', `The village owes the neighbours ${c.owed} day${c.owed === 1 ? '' : 's'} of work for their help. A friend who goes is away from 08:00 for a working day, unpaid.`, coming);
     const going = s.people.filter(r => r.favourBooked || r.outsideWork?.favour);
     if (going.length) el('p', `${going.map(r => r.name).join(' and ')} ${going.length === 1 ? 'is' : 'are'} booked to go.`, coming);
+    for (const r of going.filter(r => r.favourBooked)) {
+      const cancel = el('button', `Keep ${r.name} here`, coming); cancel.type = 'button'; cancel.dataset.neighbour = `keep-${r.id}`;
+      cancel.onclick = () => { if (cancelFavour(s, r)) notify(`${r.name} stays. The day of work is still owed.`); again(); };
+    }
     const who = picker(coming, 'Who goes', 'favour', s.people.map(r => [r.id, r.name]));
     const resident = s.people.find(r => r.id === who.value), error = favourError(s, resident);
     const send = el('button', `Send ${resident.name} for a day`, coming); send.type = 'button'; send.dataset.neighbour = 'send'; send.disabled = !!error;

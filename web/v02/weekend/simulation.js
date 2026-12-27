@@ -36,7 +36,7 @@ import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from '
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
 import {dispatchReady,validLogisticsPolicy} from './logistics-policy.js';
-import {removalYield,removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
+import {removalLabor,removalYield,removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
 import {orderDelivery,deliveryStep,validDelivery} from "./deliveries.js";
 import {activeTrips,uncollectedProjects,purchaseQuantity,returnedFoodQuantity} from "./trip-state.js";
 import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceFactor,serviceCost,serviceParts,ANIMAL_CARE} from "./asset-upkeep.js";
@@ -1907,7 +1907,12 @@ export function packGear(s,index){
   if(gearBusy(s,index))return item.beds?'Wait until this tent is empty.':'Wait until the latrine is free.';
   if(item.beds){
     const beds=s.gear.reduce((n,g)=>n+(g!==item&&!g.dismantle&&pitched(s,g)?g.beds||0:0),0);
-    if(beds<s.people.filter(r=>r.home==null).length)return 'Assign more residents to homes before packing this tent.';
+    // The same shelter residents fall back on at bedtime. A home that is being
+    // moved or taken down has no beds to offer tonight.
+    const homes=new Set(availableHomes(s).map(p=>p.id));
+    const canvas=tendedProjects(s,PROJECTS).filter(p=>p.key.startsWith('canvas-tent')&&!p.removal&&p.work>=PROJECTS[p.key].work)
+      .reduce((n,p)=>n+(PROJECTS[p.key].beds||2),0);
+    if(beds+canvas<s.people.filter(r=>!homes.has(r.home)).length)return 'Assign more residents to homes before packing this tent.';
   }
   if(['water','latrine'].includes(item.id)&&!s.gear.some(g=>g!==item&&g.id===item.id&&!g.dismantle&&pitched(s,g))&&
     !nodeIndex(s.infrastructure).live.some(n=>n.id>0&&n.enabled&&(item.id==='water'?n.water[0]>=.5:['home','eco_toilet'].includes(n.kind))))
@@ -2448,9 +2453,12 @@ export function planRoadStroke(s, cells, extend = false) {
   );
   return "";
 }
-function bridgeAccessError(s,p){
+// Orders already in the queue count when a new one is placed, so two removals
+// cannot each rely on the other building staying.
+const leaving=q=>!!q.removal&&q.removal.mode!=='move';
+function bridgeAccessError(s,p,queued=false){
   if(p.key!=='bridge'||p.work<PROJECTS.bridge.work)return '';
-  const after={...s,projects:s.projects.filter(q=>q!==p)};
+  const after={...s,projects:s.projects.filter(q=>q!==p&&!(queued&&q.key==='bridge'&&leaving(q)))};
   enableFastNavigation(after);
   const lost=point=>point&&!route(after,s.stock,point,true)&&route(s,s.stock,point,true);
   for(const home of availableHomes(s))if(lost(buildingFront(home)))
@@ -2460,11 +2468,15 @@ function bridgeAccessError(s,p){
   return '';
 }
 export function removalPreview(s,p,mode){
-  const reason=removalError(s,p.id,mode,PROJECTS)||bridgeAccessError(s,p);
+  const reason=removalError(s,p.id,mode,PROJECTS)||bridgeAccessError(s,p,true);
   if(reason)return reason;
-  const {recovered}=removalYield(p,PROJECTS,PROCESSES,mode);
-  const capacity=storageCapacity({...s,projects:s.projects.filter(q=>q!==p)});
-  const short=storedMaterials(s)+Object.values(recovered).reduce((a,b)=>a+b,0)-capacity;
+  const yields=(q,how)=>Object.values(removalYield(q,PROJECTS,PROCESSES,how).recovered).reduce((a,b)=>a+b,0);
+  const room=gone=>storageCapacity({...s,projects:s.projects.filter(q=>!gone.includes(q))});
+  const own=yields(p,mode);
+  // A removal that neither returns goods nor takes shelves away needs no space.
+  if(!own&&room([p])>=storageCapacity(s))return '';
+  const queue=s.projects.filter(q=>q!==p&&leaving(q));
+  const short=storedMaterials(s)+queue.reduce((n,q)=>n+yields(q,q.removal.mode),own)-room([p,...queue]);
   return short>0?'Free '+Math.ceil(short)+' more storage spaces before removal.':'';
 }
 export function removeProject(s,id,mode){
@@ -2483,7 +2495,7 @@ export function moveProject(s, id, x, z, rotation = undefined) {
   if(PROJECTS[p.key].fixedSite)return 'The car shelter stands where the cars park and cannot be moved.';
   if (
     s.people.some(
-      (r) => r.restSite === id && (r.tentPhase || r.action === "rest"),
+      (r) => r.restSite === id && r.tentPhase,
     )
   )
     return "Wait until residents have finished resting here.";
@@ -2498,7 +2510,7 @@ export function moveProject(s, id, x, z, rotation = undefined) {
   if (error) return error;
   if(s.operations?.some(o=>!o.done&&o.site===id))return "Finish the active batch or water job before moving.";
   if(s.people.some(r=>r.job===id&&r.cargo))return "Wait for the current material delivery to finish.";
-  p.removal={mode:'move',target:{x,z,rotation},work:0,required:Math.max(30,PROJECTS[p.key].work*.2),status:'Waiting for residents to relocate the structure'};
+  p.removal={mode:'move',target:{x,z,rotation},work:0,required:removalLabor(PROJECTS[p.key],'move',p),status:'Waiting for residents to relocate the structure'};
   for(const r of s.people)if(r.job===id){r.job=null;r.workSpot=null;r.target=null;r.walk=[];}
   say(s,`${PROJECTS[p.key].name} relocation queued. Residents will do the work; the destination is reserved.`);
   return "";
@@ -2682,7 +2694,7 @@ function orderSupplies(s,material,project,saleOnly,item){
 function pickupCrew(s,material,busy){
   const vehicles=[s.nextTripVehicle||0,1-(s.nextTripVehicle||0)].filter(i=>busy?.vehicle!==i&&(s.upkeep?.vehicles[i]?.condition??100)>10);
   const drivers = s.people
-    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !carryingLoad(r) && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
+    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !carryingLoad(r) && !r.sleepUntil && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
     .sort((a,b)=>b.energy-a.energy+3*(level(b,'trading')-level(a,'trading')));
   let vehicle,r;
   for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate)));if(driver){vehicle=candidate;r=driver;break;}}
@@ -3343,7 +3355,9 @@ function unpackStep(s, r, dt) {
   if (r.unpack && u.delivered.includes(r.unpack.load)) delete r.unpack;
   if (!r.unpack) {
     if (r.energy < 25 || r.cargo || r.operation || r.outsideWork) return false;
-    const held = s.people.filter((p) => p.unpack && !p.sleepUntil && !p.tentPhase && p.action !== "rest").map((p) => p.unpack.load);
+    const held = s.people.filter((p) => p.unpack && !p.sleepUntil && !p.tentPhase && p.action !== "rest" &&
+      // Someone who left before reaching the cars has not taken anything along.
+      !(p.unpack.phase === "fetch" && (p.outsideWork || p.action === "town"))).map((p) => p.unpack.load);
     const load = campLoads(s).findIndex((item, k) => (!s.gear||item.site) && !u.delivered.includes(k) && !held.includes(k));
     if (load < 0) return false;
     for (const other of s.people) if (other.unpack?.load === load) delete other.unpack;
@@ -4108,7 +4122,7 @@ function unloadingTarget(s,trip) {
     if(!r){
       if(s.time<trip.retryAt)return null;
       // Never pull a resident away from a load, a meal or another commitment.
-      r=s.people.find(p=>!onFoot(p) && !p.cargo && !p.job && !p.linkJob && !p.operation && !p.stockRun && !p.canoe &&
+      r=s.people.find(p=>!onFoot(p) && !carryingLoad(p) && !p.job && !p.linkJob && !p.operation && !p.stockRun && !p.canoe &&
         !p.sleepUntil && !p.tentPhase && !p.needTask && !p.outsideWork && !p.removalJob &&
         p.action!=='service' && p.action!=='town' && !dayShiftDue(s,p) && readyForUnload(p) && route(s,p,door));
       if(!r){trip.retryAt=s.time+3;return null;}
