@@ -1,3 +1,4 @@
+import {gate} from './commons.js';
 import {FITTINGS,fitted,fittingsNeeded,madeHere,setFitting,wantsFitting} from './field-fittings.js';
 import {farmAutoBuy} from './cultivation.js';
 import {PROJECTS,materialText} from './simulation.js';
@@ -18,7 +19,11 @@ export function fittingsControl(s,p,changed){
     box.checked=on||done===beds.length;
     box.disabled=done===beds.length;
     if(box.disabled)box.dataset.disabledReason='Every bed here already has them.';
-    box.onchange=()=>{setFitting(p,id,box.checked);s.nextFoodCheck=0;box.blur();changed();};
+    box.onchange=()=>{
+      if(box.checked&&gate(s,'fitting',[p.id,id],['land','spending'],'Fit '+f.name+' in field '+p.id)){
+        box.checked=false;note.textContent='Review the fitting in Neighbours → Weekly roda.';return;
+      }
+      setFitting(p,id,box.checked);s.nextFoodCheck=0;box.blur();changed();};
     text.textContent=f.name+(done?' · '+done+' of '+beds.length+' beds':'');
     label.append(box,text);
     const note=document.createElement('p');

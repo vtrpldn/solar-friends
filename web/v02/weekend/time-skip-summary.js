@@ -29,6 +29,7 @@ const amountText = n => String(Number(n.toFixed(1)));
 
 export function snapshotVillage(s) {
   return {
+    decisions:s.commons?.history.slice(),reviewDay:s.commons?.reviews[0]?.day,
     time: s.time,
     money: s.money,
     tracked: s.mode !== 'sandbox',
@@ -83,6 +84,11 @@ export function summarizeSkip(before, s, {
   section('attention', 'Needs attention', alerts.map(alert => ({label: alert.title, value: alert.severity === 'urgent' ? 'Urgent' : 'Warning',
     detail: alert.detail, tone: alert.severity === 'urgent' ? 'loss' : undefined, alert})));
 
+  if(s.commons)section('council','Community decisions',[
+    ...s.commons.queue.map(p=>({label:p.label,value:p.status})),
+    ...s.commons.history.filter(h=>!before.decisions?.includes(h)).map(h=>({label:h,value:'Recorded'})),
+    ...s.commons.reviews.filter(r=>r.day>(before.reviewDay??-1)).map(r=>({label:'Roda review',value:r.text}))
+  ],{screen:'neighbours',link:'Open Neighbours'});
   // Savings: the Finances ledger records every movement by category.
   const moneyRows = [];
   const net = (cents(s.money) - cents(before.money)) / 100;

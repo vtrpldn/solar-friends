@@ -47,11 +47,14 @@ export function observeDay(s){
   const grid=s.infrastructure?.grid?.imported??0;
   const used=s.infrastructure?.account?.consumed??0;
   const record={
-    day:j.day,meals:j.meals,food,people,water,grid,used,
+    day:j.day,hungryTime:j.hungryTime||0,diet:s.diet||{},complete:j.since<=s.time-DAY+1e-6,meals:j.meals,food,people,water,grid,used,
+    illness:s.people.filter(r=>r.wellbeing?.ill).map(r=>r.name),
+    river:s.nature?.clean??null,curtailed:s.infrastructure?.account?.curtailed??0,
     generated:s.infrastructure?.account?.generated??0,
     hungry:!!j.hungry,unmet:!!j.unmet,cover:s.nature?.corridor??0,
     money:s.money,imports:j.imports,harvest:j.harvest
   };
+  delete s.diet;delete j.hungryTime;
   j.days.push(record);
   if(j.days.length>365)j.days.shift();
   Object.assign(j,{meals:0,hungry:false,unmet:false,imports:0,harvest:0,day});
@@ -90,6 +93,8 @@ export function validJournal(s){
   const moment=t=>amount(t)&&t>=j.since&&t<=s.time;
   const resident=id=>s.people.some(p=>p.id===id);
   if(!count(j.day)||j.day<start||j.day>dayOf(s)||!validFlags(j))return false;
+  const diet=x=>x===undefined||object(x)&&Object.entries(x).every(([key,n])=>['grown','bought','gathered','animal','starting','unknown'].includes(key)&&amount(n));
+  if(!diet(s.diet)||!j.days?.every?.(d=>d&&diet(d.diet)&&(d.complete===undefined||typeof d.complete==='boolean')&&(d.hungryTime===undefined||amount(d.hungryTime))))return false;
   if(!count(j.meals)||!amount(j.imports)||!amount(j.harvest))return false;
   for(const t of [j.orchard,j.camp])if(t!==undefined&&!moment(t))return false;
   const rows=(a,max,keys)=>Array.isArray(a)&&a.length<=max&&a.every((x,i)=>

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {village,DAY} from './fixtures.mjs';
+import {PROJECTS,save,restore} from '../web/v02/weekend/simulation.js';
+import {look} from '../web/v02/weekend/village-goals.js';
+import {batchOrigin} from '../web/v02/weekend/food-storage.js';
+const {s}=village({story:true});
+s.time=32*DAY;
+s.fieldNotes={days:Array.from({length:8},(_,day)=>({day,complete:true,people:5,imports:0,diet:{},grid:day*10,used:day*10,generated:day*100}))};
+const view=()=>look(s,PROJECTS,{dailyGroceries:1});
+assert.equal(view().localShare,null);
+assert.equal(view().powerShare,0);
+for(const row of s.fieldNotes.days)row.diet={grown:4,bought:6};
+assert.equal(view().localShare,.4);
+s.fieldNotes.days[1].diet={unknown:2};
+assert.equal(view().localShare,null);
+assert.deepEqual(batchOrigin({foodInput:{greens:[{n:4,origin:{grown:1}},{n:6,origin:{bought:1}}]}}),{grown:.4,bought:.6});
+console.log('PASS actual meal origins and electricity served');

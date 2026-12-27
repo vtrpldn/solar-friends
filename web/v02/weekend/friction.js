@@ -110,14 +110,13 @@ export function cameHome(s, r, say) {
   }
 }
 
-// Once a week people notice who has carried the work. Anyone who spent part of it in
-// town, or arrived midway, is left out of the comparison.
+// Compare actual hours, including shifts. Legacy records lacked town time.
 const NOTICEABLE = 10 * HOUR;
 function weighTheWeek(s, today, say) {
   const week = s.ties.week;
   if (week && today - week.day < 7) return;
   if (week) {
-    const done = s.people.filter(r => Object.hasOwn(week.work, r.id) && !week.away.includes(r.id)).map(r => ({r, work: r.work - week.work[r.id]}));
+    const done = s.people.filter(r => Object.hasOwn(week.work, r.id) && (r.contributed!==undefined||!week.away.includes(r.id))).map(r => ({r, work: (r.contributed??r.work) - week.work[r.id]}));
     for (const {r, work} of done) {
       const others = done.filter(d => d.r !== r);
       if (others.length < 2) break;
@@ -129,7 +128,7 @@ function weighTheWeek(s, today, say) {
       hurt(s, r, most, given ? 'idle' : 'chores', say);
     }
   }
-  s.ties.week = {day: today, work: Object.fromEntries(s.people.map(r => [r.id, r.work])), away: []};
+  s.ties.week = {day: today, work: Object.fromEntries(s.people.map(r => [r.id, r.contributed??r.work])), away: []};
 }
 // Someone who promised a fairer share takes fewer breaks for the next fortnight.
 export const makingAmends = (s, r) => Object.values(s.ties?.pairs || {}).some(tie => promised(tie, r, 'share') && dayOf(s) - tie.talked < 14);

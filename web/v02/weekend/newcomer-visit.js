@@ -9,7 +9,7 @@ import {amount} from './amounts.js';
 // [{id, ok, text}] for the things every applicant checks, and the ones not met.
 export function lookAround(s, id) {
   if (s.mode === 'sandbox') return {checks: [], blockers: []};
-  const next = s.people.length + 1, food = foodReserve(s), water = drinkingLitres(s);
+  const next = s.people.length + 1 + (s.community?.arrivals||[]).filter(a=>a.id!==id).length, food = foodReserve(s), water = drinkingLitres(s);
   const sanitation = basicNeeds(s).find(item => item.id === 'sanitation');
   const feeling = villageMood(s), going = s.people.find(r => r.wellbeing?.leaving || r.farewell);
   const checks = [

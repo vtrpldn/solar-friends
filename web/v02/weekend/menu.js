@@ -1,3 +1,4 @@
+import {ensureFoodStorage} from './food-storage.js';
 import { showStudy } from "./menu-studies.js";
 import { query } from "./url-flags.js";
 import { brl, brlWhole } from "./money.js";
@@ -66,6 +67,11 @@ function start(mode, decision) {
       ? createEcovillage(selectedVillage,mode,settings.coast,settings.oceanReach)
       : beginArrival(layFarmTrack(applySettings(mode === "sandbox"
           ? createSandbox(seed,startingGroup(),true) : prepareCamp(createWeekend(seed,startingGroup())), settings)));
+    // Keep legacy villages playable. New Story villages start by drafting their charter.
+    if(mode==='story'){
+      state.foundingPending=true;
+      for(const lots of Object.values(ensureFoodStorage(state).lots))for(const lot of lots)lot.origin??={starting:1};
+    }
     const data = save(state);
     menuSaves.start(mode, data, {decision, expected: pendingSave});
     enter(mode);

@@ -1,3 +1,5 @@
+import {treatmentFactor} from './river-reaches.js';
+import {irrigationLimit} from './reserve.js';
 import {LAMP_HEIGHT} from './sunlight.js';
 import {seaIntake} from './coast-layout.js';
 import {riverPower} from './river-power.js';
@@ -617,9 +619,10 @@ function pumpCycle(s, pump, wells, hours) {
     room -= take;
     if (room <= 0) break;
   }
+  const factor=treatmentFactor(s,pump.z);
   const river = room > 0 && riverBankAt(pump.x+.5,pump.z+.5,3,s.landSeed)
-    ? Math.min(room, s.hydrology.river) : 0;
-  liters += river;
+    ? Math.min(room*factor, s.hydrology.river) : 0;
+  liters += river/factor;
   if (liters > 0) return {draws, river, demand: POWER_LOAD[pump.kind] * (liters / throughput)};
 }
 
@@ -833,7 +836,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       // A river is a manual source. Only a placed pump can extract automatically.
       if(a.kind==='river') continue;
       const share=shares.get(l.from*4+liquidIndex(l.kind));
-      if(share)transferWater(sys, l.from, l.to, l.kind, Math.min(PIPE_FLOW * hours,share));
+      if(share)transferWater(sys, l.from, l.to, l.kind, Math.min(PIPE_FLOW * hours,share,l.kind==='fresh'?irrigationLimit(s,a,sys.nodes[l.to]):Infinity));
     }
   }
   if (troughs) for (const [from, destinations] of troughs) {

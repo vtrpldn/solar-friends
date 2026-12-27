@@ -8,6 +8,8 @@ import { constructionStatus } from './construction-logistics.js';
 import {projectLabel} from './project-names.js';
 import {needMeters} from './resident-needs.js';
 import {formatPower} from './basic-needs.js';
+import {riverCenter} from './river-layout.js';
+import {reach,treatmentFactor} from './river-reaches.js';
 import {CROPS,seedId} from './crops.js';
 import {stumpText} from './replanting.js';
 import {CULTIVATION_KEYS} from './cultivation.js';
@@ -102,6 +104,23 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
   }
   const mark=(p,label,detail,tone='info',size=1)=>marks.push({x:p.x,z:p.z,label,detail,tone,size,projectId:p.projectId,key:p.projectId!=null?`site-${p.projectId}`:p.id!=null?`actor-${p.id}`:label});
   const projectMark=(p,detail,tone='info')=>{const size=footprint(p);mark({x:p.x+(size[0]-1)/2,z:p.z+(size[1]-1)/2,projectId:p.id},projectLabel(p,PROJECTS,s),detail,tone,Math.max(...size));};
+  if(id==='ecology'){
+    for(const [key,pit] of Object.entries(s.disposal||{})){
+      const free=Math.floor(pit.capacity-pit.litres);
+      mark(pit,'Covered pit '+key,free+' L free · sealed waste, outside runoff',free<=0?'bad':'info');
+    }
+    const pumps=Object.values(sys.nodes).filter(p=>p.kind==='water-pump');
+    for(const [key,r] of Object.entries(s.nature?.reaches||{})){
+      const z=Number(key)*8+4,x=riverCenter((z-32)*2,s.landSeed)/2+32;
+      const intakes=pumps.filter(p=>reach(p.z)===Number(key));
+      if(!intakes.length&&!r.load&&r.clean>=.99)continue;
+      const detail=[Math.round(r.buffer*100)+'% bank cover',Math.round(r.clean*100)+'% clean',
+        r.load?'Manure runoff · retain nearby trees':'Recovering or protected',
+        Math.round(r.quality*100)+'% aquatic health',Math.round(treatmentFactor(s,z)*100)+'% intake rate after treatment'];
+      if(intakes.length)detail.push('Pumps '+intakes.map(n=>'#'+n.id).join(', '));
+      mark({x,z},'River rows '+(z-4)+'–'+(z+3),detail.join(' · '),r.clean<.8?'bad':r.load?'warn':'info',2);
+    }
+  }
   const jobs=['work','food'].includes(id)?siteJobs(s,ops):null;
   const workCounts={active:0,queued:0,blocked:0,idle:0};
   function workMark(p,available){

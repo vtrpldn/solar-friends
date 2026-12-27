@@ -1,3 +1,4 @@
+import {renderCommons} from './commons-ui.js';
 import {applicants,welcomeHomes,welcomeResident} from './simulation.js';
 import {CAST,names,connections} from '../residents/roster.js';
 import {newcomers} from '../residents/newcomers.js';
@@ -165,10 +166,12 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     const site = picker(festa, 'Place', 'festa-site', siteOptions('festa')), day = picker(festa, 'Day', 'festa-day', dayOptions('festa'));
     const count = picker(festa, 'Neighbours invited', 'festa-guests', Array.from({length: maxGuests(s) + 1}, (_, i) => [i, i ? String(i) : 'Friends only']));
     el('p', unlimited ? 'Sandbox stores always have food for everyone.' : `Allow up to ${s.people.length + Number(count.value)} portions. You have ${meals} in stores.`, festa);
-    call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), guests: Number(count.value)});
+    const host=s.commons?picker(festa,'Host','festa-host',s.people.filter(r=>!r.farewell&&!r.wellbeing?.ill).map(r=>[r.id,r.name])):null;
+    call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), guests: Number(count.value),host:host?.value});
   }
 
   const roda = card('The weekly roda', 'roda');
+  renderCommons(s,roda,again,notify);
   function reply(key,label,action){
     const button=el('button',label,roda);
     button.type='button';
