@@ -36,7 +36,7 @@ At lunchtime residents can bring plates to a shared table, the folding chairs or
 
 Run `node scripts/verify-v02-population.mjs` for simulation coverage or `node scripts/verify-v02-population-browser.mjs` for desktop setup and recruitment.
 
-WASD/arrows or left-drag pan; Shift pans faster. Q/E or right-drag rotate the camera. Scroll or +/− zoom; Home centers camp. Placement supports a model wireframe and rotation. Buildings and tents can level their footprint; basic terrain tools do not currently charge money or labor.
+WASD/arrows or left-drag pan; Shift pans faster. Q/E or right-drag rotate the camera. Scroll or +/− zoom; Home centers camp. Placement supports a model wireframe and rotation. Outside Sandbox, the terrain tools and levelling a steep building site cost R$6 per cubic metre of earth; the first 60 m³ under a building are free. See [weather and land](../../../docs/simulation-climate.md).
 
 The dock keeps Build, Projects, Residents and Terrain one click away. **Systems** shows food, power, drinking water, sanitation, housing and storage. Housing estimates who could reach a bed now, including tents. Storage subtracts incoming orders from available space. When a resident at home has an unmet need below 25%, their name opens the relevant profile. Needs already being addressed are omitted. Select a reading to manage it, or open Buildings, Finances, Resources, Items & equipment or Crafting & repairs. Savings beside the clock also opens Finances. **Almanac** holds the village overview, Neighbours, Naturalist’s Journal, photo album and dock pin settings for up to three pages. Press / to focus the current search, or to search all buildings from the map. Enter and Down move from search into the results. A filled needs bar means the resident’s need is met.
 
@@ -120,7 +120,7 @@ Nature look: wild trees grow as groves (`natural-resources.js`): clumps of close
 
 ## Naturalist’s Journal
 
-Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations include time advanced. Turn the model to inspect field marks, try the field question and choose **Watch on map** for a live visitor. The [field notes](../../../docs/naturalist-journal.md) explain habitat effects, game estimates and experiments.
+Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations include time advanced. Turn the model to inspect field marks, choose **Watch on map** for a live visitor and answer the field question to finish its page. Finished pages bring tree seedlings and paying visitors. The [field notes](../../../docs/naturalist-journal.md) explain habitat effects, game estimates and experiments.
 
 ## Neighbours
 
