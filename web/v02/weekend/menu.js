@@ -303,7 +303,7 @@ function updatePreview(){
  registerWorld(seed,settings);
  if(!selectedVillage || coastal)drawLandPreview(seed,settings);
  if(selectedVillage)return updateVillageTerms();
- const land = `${names[settings.biome]} · ${names[settings.landscape]} terrain · ${names[settings.water]} water · ${names[settings.resources]} resources`;
+ const land = `${names[settings.biome]} · ${names[settings.landscape]} terrain · ${settings.water === 'dry' ? 'Scarce' : names[settings.water]} water · ${names[settings.resources]} resources`;
  const travel = `Town trips take about ${Math.round(townDuration(settings.town)*.45)} game minutes, plus walking and parking.`;
  const supplies = {essentials:'basic supplies', camp:'weekend camp supplies', prepared:'extra supplies'};
  const budget = pending==='sandbox' ? 'Money and supplies are unlimited.' :

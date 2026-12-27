@@ -138,7 +138,7 @@ import { confirmSighting, recordAnswer } from "./field-study.js";
 import { roadLine } from "./placement-helpers.js";
 import { prepareHouseLighting, updateHouseLighting, selectBuildingLights } from "./house-lighting.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
-import { findInstallation } from "./utility-lines.js";
+import { findInstallation, lineOffer } from "./utility-lines.js";
 import { placementHint } from "./utility-planning-ui.js";
 import { townCarPose } from "./town-trip.js";
 import { accessRoadAt, PARKING_SITE } from "./road-layout.js";
@@ -1195,6 +1195,11 @@ function trackCanoe(visual,dt){
   controls.target.add(delta);
   camera.position.add(delta);
 }
+// A request is owed at least one frame, however late that frame arrives: a
+// throttled or busy page can let the time window pass without drawing, which
+// left a cancelled placement grid on screen for as long as the pause lasted.
+let renderUntil = 0, renderOwed = true;
+const requestSceneRender = () => { renderUntil = performance.now() + 300; renderOwed = true; };
 function focus(c) {
   releaseAnimal();stopFollowingCanoe();
   const target = c ? world(c.x, c.z) : world(s.stock.x, s.stock.z + 2);
@@ -1202,7 +1207,9 @@ function focus(c) {
   camera.position.copy(target).add(new THREE.Vector3(32, 35, 32));
   camera.zoom = 1;
   camera.updateProjectionMatrix();
+  // This update takes the change, so the next frame would not see the camera move.
   controls.update();
+  requestSceneRender();
 }
 focus(natureFocus ? previewLook || natureFocus[naturePreviewFocus] || natureFocus.deposits : truckPreview ? s.stock : scalePreview ? (previewLook||(previewCollection==="farm"?{x:53,z:54}:query.get("scale-preview")==="new-homes"?{x:62,z:53}:query.get("scale-preview")==="homes"?{x:63,z:52}:{x:56,z:57})) : s.arrivalAnimating ? s.stock : campLocation(s));
 if(previewCollection==='quintal'){
@@ -2416,8 +2423,7 @@ $("skip-form").onsubmit = async event => {
     if(reasons){
       const line=$('skip-summary-stopped');
       line.hidden=false;
-      const left=Math.max(0,skipRequested*3200-(s.time-skipBefore.time));
-      line.textContent=[line.textContent,...reasons,left>0?Math.floor(left/3200*1440)+' game minutes remaining':''].filter(Boolean).join(' · ');
+      line.textContent=[line.textContent,...reasons].filter(Boolean).join(' · ');
     }
     skipSummaryDialog.returnValue = '';
     skipSummaryDialog.showModal();
@@ -2680,8 +2686,10 @@ function renderUtilityUI() {
   const lightingStatus=showPower && node.enabled && node.power && atmosphere.lamps && node.lightKW!=null
     ? !node.lightKW ? ' · Lights off' : exteriorOnly(node) ? ' · Outdoor lights only' : ' · Lights on'
     : '';
+  // A site on its own with nothing to draw or give power has no service to report yet.
+  const unlinked = showPower && !node.demand && !node.generation && !node.charge && lineOffer(s, p.id, 'power')?.alone;
   $("building-service").textContent = node ? facts(
-    showPower && (node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs`) + lightingStatus,
+    showPower && (node.enabled === false ? "Switched off" : unlinked ? "Not connected to power" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs`) + lightingStatus,
     node.battery && `Battery ${outOf(node.charge, node.battery, "kWh")}`,
     ...LIQUIDS.map(k => [k, liquidSlot(k)]).map(([k, i]) => node.capacity[i] &&
       `${{ fresh: "Clean water", greywater: "Greywater", sewage: "Sewage" }[k]} ${outOf(node.water[i], node.capacity[i], "L")}`),
@@ -2886,6 +2894,7 @@ function renderUI() {
   const signature = JSON.stringify([
     needs,
     openPanel,
+    farmingUI?.placingField(),
     s.stage,
     s.opening,
     s.autoBuy, s.industry, s.unpack?.delivered.length,
@@ -3895,11 +3904,7 @@ let previous = performance.now(),
 let previousMotion = captureMotion(s);
 // Paused scenes are stable. Keep UI/camera work responsive without resubmitting
 // the same terrain, shadows and buildings until an interaction changes the view.
-// A request is owed at least one frame, however late that frame arrives: a
-// throttled or busy page can let the time window pass without drawing, which
-// left a cancelled placement grid on screen for as long as the pause lasted.
-let renderUntil = 0, renderOwed = true, lastVisualTime = s.time;
-const requestSceneRender = () => { renderUntil = performance.now() + 300; renderOwed = true; };
+let lastVisualTime = s.time;
 installAccessibility({holdPause,releasePause,onChange:requestSceneRender});
 // Art preferences belong to this browser, independently of the village save.
 const artStyleKey = "solar-friends-art-style";
@@ -3921,7 +3926,8 @@ for (const picker of stylePickers) {
 }
 
 for (const event of ['pointermove','pointerdown','pointerup','wheel','keydown','keyup','resize'])
-  addEventListener(event, requestSceneRender, {passive:true});
+  // Capture: map tools such as the field planner stop these events at the canvas.
+  addEventListener(event, requestSceneRender, {passive:true,capture:true});
 renderer.domElement.addEventListener('webglcontextrestored', requestSceneRender);
 addEventListener('pageshow', requestSceneRender);
 let hiddenSince = document.hidden && !paused && s.stage === 'playing' ? Date.now() : null;

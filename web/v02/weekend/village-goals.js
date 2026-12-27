@@ -1,12 +1,12 @@
 // What to aim for next, from the first evening to a village that feeds itself. Goals are outcomes
 // read from the village as it stands: nothing is locked behind them, any order works, and a village
 // saved before they existed starts with whatever it has already achieved ticked off.
-import {BUILDING} from './finances.js';
 import {openingProgress} from './opening.js';
 import {tendedProjects} from './wild-land.js';
 import {calendar} from './weather.js';
 import {weeklyWages} from './shift-roster.js';
 import {brl} from './money.js';
+import {BUILDING,recentDays as recentMoney} from './finances.js';
 
 const today=s=>calendar(s.time).absoluteDay;
 const count=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
@@ -66,8 +66,10 @@ export const CHAPTERS=[
 const ALL=CHAPTERS.flatMap(c=>c.goals);
 
 // Only a promise the current week supports: savings growing at today's wages and grocery bill.
+// The pace is what a full week really left over, the same average Finances shows. Until there is
+// one, it is the roster's wages against buying every meal.
 function paceText(v){
-  const missing=v.homeCost+v.groceries-v.money, weekly=v.wages-v.groceries;
+  const missing=v.homeCost+v.groceries-v.money, weekly=v.weekly??v.wages-v.groceries;
   if(missing<=0)return '';
   if(weekly<=0)return ' · savings are not growing yet';
   const weeks=Math.ceil(missing/weekly);
@@ -92,6 +94,7 @@ export function look(s,defs,prices){
   const since=ledger?calendar(ledger.dailySince??ledger.since??0).absoluteDay+1:today(s);
   const cash=(from,keep)=>(ledger?.daily||[]).filter(d=>d.day>=from&&d.day<today(s))
     .reduce((n,d)=>n+Object.entries(d.categories).reduce((m,[k,c])=>keep(k)?m+c:m,0),0)/100;
+  const money=ledger?recentMoney(s,WEEK):{days:0};
   const growing=beds.filter(b=>['growing','harvestable'].includes(b.stage));
   return {
     opening:openingProgress(s,defs,tended),
@@ -101,7 +104,7 @@ export function look(s,defs,prices){
     homes:sites.filter(p=>defs[p.key].kind==='home').length,
     housed:s.people.filter(r=>r.home!=null).length,
     wages:weeklyWages(s),sales:cash(today(s)-WEEK,k=>k==='sales'),
-    groceries:prices.dailyGroceries*WEEK,homeCost:prices.homeCost,money:prices.money,
+    groceries:prices.dailyGroceries*WEEK,weekly:money.days===WEEK?money.mean*WEEK:null,homeCost:prices.homeCost,money:prices.money,
     sown:growing.length>0,ripeness:growing.length?Math.max(...growing.map(b=>b.stage==='harvestable'?1:b.growth)):null,
     harvested:!!j&&(j.harvest>0||j.days.some(d=>d.harvest>0)),
     fedDays,met:s.community?.guestsHosted>0,

@@ -12,7 +12,7 @@ const occupied = s => placementError(s,'streetlight',62,62);
   const s=fresh(), tree=addSite(s,'wild-pau_brasil',{x:62,z:62});
   tree.natural=true;
   const initial=height(s);
-  assert.match(occupied(s),/occupies/);
+  assert.match(occupied(s),/^A tree occupies/, "the message names the tree");
   assert.equal(terraform(s,60,60,'raise',4),false);
   tree.felled=true;
   tree.felledAt=s.time;

@@ -39,7 +39,7 @@ body[data-study] > :is(#accessibility, .motion):hover { background:#175850; box-
 }
 [data-scaled] #village-actions .view-menu .controls { max-height:calc(var(--panel-height) - 204px); }
 [data-scaled] body > footer, [data-scaled] #build { max-width:calc(var(--panel-width) - 2 * var(--ui-gap)); }
-[data-scaled] #build { max-height:calc(var(--panel-height) - 180px); }
+[data-scaled] #build { max-height:calc(var(--panel-height) - 252px); }
 [data-scaled] #coast-info { max-height:calc(var(--panel-height) - 145px); }
 :is([data-large-text],[data-scaled]) :is(#projects-panel,#terrain-panel) {
   top:122px; max-height:calc(var(--panel-height,100dvh) - 246px);

@@ -91,7 +91,7 @@ export function installLenses({state,camera,world,focus,inspect,showLocations}) 
     $('lens-filter-label').hidden=!filters[id];
     const filter=$('lens-filter');
     filter.replaceChildren();
-    for(const [value,name] of filters[id]||[])filter.add(new Option(name,value));
+    for(const [value,name] of filters[id]||[])filter.add(new Option(name[0].toUpperCase()+name.slice(1),value));
     if(filters[id])filter.value=selectedFilters[id];
     $('lens-key').replaceChildren();
     const key=id==='water'&&selectedFilters.water!=='fresh'?wasteKey:keys[id]||keys.default;

@@ -106,7 +106,7 @@ import {buildOrder,takeStock,tidyQueue,putFirst,unqueue,shiftQueued,sortByOrder,
 import {needsTimeOff,countWeariness,validTimeOff} from './time-off.js';
 import {assignmentScore,discipline,level,practise,migratePractice,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
-import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation } from "./resident-needs.js";
+import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation, mealToTry } from "./resident-needs.js";
 import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
@@ -1188,6 +1188,23 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
   }
 }
 
+// Wild food keeps for a day or two and takes months to grow back, so residents pick
+// from the nearest patches and only as much as the plan is short of.
+function gatherWildFood(s,shortfall){
+  const wild=p=>{const id=foodRecipesByKind.get(PROJECTS[p.key].kind);return id&&PROCESSES[id].gathering?id:null;};
+  const portions=id=>Object.entries(PROCESSES[id].output).reduce((n,[m,kg])=>n+(FOOD_SERVINGS[m]?kg/FOOD_SERVINGS[m]:0),0);
+  // Loads on the way home are already part of the forecast.
+  let missing=shortfall;
+  for(const op of s.operations||[])if(!op.done&&op.phase!=='return'&&PROCESSES[op.recipe]?.gathering)missing-=portions(op.recipe);
+  if(missing<=0)return;
+  const patches=tendedProjects(s,PROJECTS)
+    .filter(p=>wild(p)&&!s.operations?.some(o=>!o.done&&o.site===p.id)&&!productionBlocker(s,p.id,wild(p)))
+    .map(p=>({p,walk:walkFromStores(s,p)})).filter(v=>v.walk<Infinity).sort((a,b)=>a.walk-b.walk||a.p.id-b.p.id);
+  for(const {p} of patches){
+    if(missing<=0)return;
+    if(!queueProduction(s,p.id,wild(p)))missing-=portions(wild(p));
+  }
+}
 function maintainFood(s) {
   if(s.time<(s.nextFoodCheck||0))return;
   s.nextFoodCheck=s.time+10;
@@ -1198,8 +1215,10 @@ function maintainFood(s) {
   for(const p of s.projects) {
     const recipe=p.key==='fishing-pier'?pickCatch(s):foodRecipesByKind.get(PROJECTS[p.key].kind);
     if(ANIMAL_CARE[PROJECTS[p.key].kind] && s.mode!=='sandbox' && !collectable(p))continue;
-    if(recipe&&!p.replenish&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
+    if(recipe&&PROCESSES[recipe].gathering)continue;
+    if(recipe&&!p.replenish&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water))queueProduction(s,p.id,recipe);
   }
+  gatherWildFood(s,shortfall);
   buyNeededFood(s,incoming,served,shortfall);
 }
 
@@ -1792,6 +1811,12 @@ function waterOperation(s, r, dt, op, node, sys) {
     const n = Math.min(w.amount, node.capacity[index] - node.water[index]);
     node.water[index] += n;
     w.amount -= n;
+    // The last cupful goes on the soil. Waiting to pour it would leave the bed's job open,
+    // and the building impossible to move, until the crop next drank.
+    if (irrigation && w.amount <= 1) {
+      s.infrastructure.account.waterUsed += w.amount;
+      w.amount = 0;
+    }
     if (w.amount > 0.00001) {
       // Keep the undelivered water physically at the destination without
       // forcing its carrier to wait through meals, sleep and bathroom breaks.
@@ -1945,11 +1970,11 @@ export function blueprintQuote(s,key,count=1) {
   const remaining=Math.round((s.money-prior-total-(s.expansionReserve??0))*100)/100;
   return {...purchase,freight,total,method,remaining};
 }
-export function quoteText(quote) {
+export function quoteText(quote,levelling=0) {
   if(quote.error)return quote.error;
   if(Object.keys(quote.make||{}).length)return `${quote.cost?brl(quote.total)+' to buy · ':''}${Object.keys(quote.make).length} ${Object.keys(quote.make).length===1?'material':'materials'} made here first`;
   if(!quote.cost)return 'Materials in stock';
-  return `${brl(quote.total)} total · Materials ${brl(quote.cost)} · ${quote.method} ${brl(quote.freight)} · ${brl(Math.max(0,quote.remaining))} left for building`;
+  return `${brl(quote.total+levelling)} total · Materials ${brl(quote.cost)}${levelling?` · Levelling ${brl(levelling)}`:''} · ${quote.method} ${brl(quote.freight)} · ${brl(Math.max(0,quote.remaining-levelling))} left for building`;
 }
 function dispatchBlueprintPickup(s,sites) {
   let pending=uncollectedProjects(s,null,sites);
@@ -2459,8 +2484,7 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
     z + d > s.stock.z
   )
     return "Leave the supplies accessible.";
-  if (
-    s.projects.some(
+  const inTheWay = s.projects.find(
       (p) =>
         !p.felled && p.id !== ignore &&
         // Finished paths are ground. Keep active worksites and duplicate
@@ -2470,9 +2494,13 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
         x + w > p.x &&
         z < p.z + footprint(p)[1] &&
         z + d > p.z,
-    )
-  )
-    return "Another project occupies that space.";
+    );
+  if (inTheWay)
+    return PROJECTS[inTheWay.key].kind === "wild-tree"
+      ? "A tree occupies that space. Cut it first or choose clear ground."
+      : PROJECTS[inTheWay.key].natural
+        ? `A natural feature occupies that space: ${PROJECTS[inTheWay.key].name.toLowerCase()}.`
+        : "Another project occupies that space.";
   for (const p of s.projects) {
     const t = p.removal?.target;
     if (!t || p.id === ignore) continue;
@@ -2696,9 +2724,9 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
     s,
     s.mode === "sandbox"
       ? `${name} ${instant ? "built" : "queued for resident construction"}. No materials spent.`
-      : purchase.cost ? `${name} planned · ${quoteText(purchase)}`
+      : purchase.cost ? `${name} planned · ${quoteText(purchase,grading.cost)}`
       : purchase.make&&Object.keys(purchase.make).length ? `${name} planned. Residents will make its materials here before building.`
-      : `${name} planned. Materials reserved; friends will bring them over.`,
+      : `${name} planned. ${grading.cost?`Levelling the site cost ${brl(grading.cost)}. `:''}Materials reserved; friends will bring them over.`,
   );
   return "";
 }
@@ -4782,7 +4810,7 @@ function residentNeedsStep(s, ctx) {
     if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*TIRING.awake*tirePace(s));
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;
     const sleepNight=Math.floor((hours-5)/24);
-    if(!r.canoe && !r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !(foodPortions(s))) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
+    if(!r.canoe && !r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !mealToTry(s,r)) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
       r.sleepNight=sleepNight;
       r.sleepUntil=s.time+(7.5+1.5*(1-r.energy/100))*60/.45;
       r.job=null;r.operation=null;r.walk=[];r.target=null;r.action='rest';
@@ -5106,14 +5134,14 @@ function residentTurn(s, r, i, dt, needApi, village) {
         nodeIndex(s.infrastructure).live.some(n=>n.enabled&&['camp','home','eco_toilet'].includes(n.kind)&&
           toiletSpace(n)>=toiletWaste(s.infrastructure,n,r.needs.bladder<10?'bladder':'bowels')&&
           (n.kind!=='camp'||!s.gear||!(r.sleepUntil||r.tentPhase==='inside')||freeLatrine(s,r)));
-      const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && foodPortions(s)>=1);
+      const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && mealToTry(s,r));
       if((r.sleepUntil || r.tentPhase==='inside') && urgent) {
         if(r.sleepUntil)r.resumeSleepUntil=r.sleepUntil;
         r.sleepUntil=null;
         if(r.tentPhase){r.tentPhase='exit';r.tentAt=s.time;}
         else {r.action='idle';r.walk=[];r.target=null;}
       }
-      if(r.resumeSleepUntil && !r.needTask && !r.tentPhase && !r.cargo && !urgent && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>30 && (r.needs.hunger>30 || foodPortions(s)<1)) {
+      if(r.resumeSleepUntil && !r.needTask && !r.tentPhase && !r.cargo && !urgent && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>30 && (r.needs.hunger>30 || !mealToTry(s,r))) {
         if(r.resumeSleepUntil>s.time){r.sleepUntil=r.resumeSleepUntil;r.action='rest';r.walk=[];r.target=null;}
         r.resumeSleepUntil=null;
       }
