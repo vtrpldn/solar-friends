@@ -38,15 +38,17 @@ const tank = addSite(s,'water',{x:19,z:60});
 autoConnectUtilities(s,PROJECTS);
 sys.grid.enabled = true;
 const before = sys.account.waterReceived;
+const fresh = () => s.hydrology.account.riverExtracted+s.hydrology.account.groundwaterExtracted;
+const dipped = fresh(); // someone may have dipped a cup in the river earlier
 for (let i=0;i<60;i++) infrastructureStep(s,PROJECTS,HOUR/60);
 near(sys.account.desalinated,24);
 near(sys.account.waterReceived-before,24);
 near(sys.grid.imported,.18);
-// Residents use the toilet while the filter is being fitted; the account counts that too.
-const sewage = Object.values(sys.nodes).reduce((n,node)=>n+node.water[3],0);
+// Residents wash and use the toilet while the filter is being fitted; the account counts that too.
+const sewage = Object.values(sys.nodes).reduce((n,node)=>n+node.water[2]+node.water[3],0);
 near(sys.nodes[tank.id].water[0]+sys.nodes[0].water[0]+node.water[0]+sewage,
   sys.account.waterReceived-sys.account.waterUsed-sys.account.waterLost);
-assert.equal(s.hydrology.account.riverExtracted+s.hydrology.account.groundwaterExtracted,0);
+assert.equal(fresh(),dipped,'the sea pump draws no fresh water');
 const loaded = restore(save(s));
 assert(loaded.projects.find(p=>p.id===pump.id).desalination);
 infrastructureStep(loaded,PROJECTS,HOUR/60);

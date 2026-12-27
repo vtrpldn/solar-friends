@@ -1,7 +1,7 @@
 // Meals the village can still cook from crops already in its stores, and the raw wood its
 // stoves need to cook them. The grocery planner counts the first; without it residents bought
 // ingredients while a fresh harvest was sold or spoiled beside an idle stove.
-import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
+import {foodPolicy,freshTarget,KITCHEN_KINDS} from './food-policy.js';
 import {ensureFoodStorage,foodReserve,FOOD_DAYS} from './food-storage.js';
 import {CROPS} from './crops.js';
 import {tendedProjects} from './wild-land.js';
@@ -37,7 +37,7 @@ export function homeMeals(s,projects,recipes){
  if(!sites.length||foodReserve(s)<s.people.length*MEALS_IN_HAND)return [];
  const stove=!sites.some(p=>projects[p.key].kind==='kitchen');
  const known=cropRecipes(recipes,stove),storage=ensureFoodStorage(s);
- const fresh=Math.min(FOOD_DAYS.meals,foodPolicy(s).freshDays)*DAY;
+ const fresh=Math.min(FOOD_DAYS.meals,Math.max(...sites.map(p=>freshTarget(s,p))))*DAY;
  let fuel=stove?s.materials[FUEL]||0:Infinity, room=sites.length*MEALS_PER_STOVE_DAY;
  const batches=[];
  for(const [id,recipe] of Object.entries(known)){

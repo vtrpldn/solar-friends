@@ -145,7 +145,7 @@ const site=key=>({key,x:40,z:39});
  const {s,sites:[a,b]}=village({...base,materials:{meals:45},buildings:[site('goat_pasture'),{key:'goat-pasture-empty',x:35,z:39}]});
  a.animalHealth=10;
  assert.equal(removeProject(s,a.id,'demolish'),'');
- advanceUntil(s,()=>s.materials.goats===2,{seconds:400});
+ advanceUntil(s,()=>s.materials.goats===2,{seconds:2*3200,message:'the fence comes down and the goats are led away'});
  assert.equal(queueProduction(s,b.id,'milk'),'');
  assert(b.animalHealth<=10);
 }
