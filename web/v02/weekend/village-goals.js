@@ -30,7 +30,7 @@ export const CHAPTERS=[
   {id:'settle',title:'Settle in',goals:[
     {id:'seats',title:'Somewhere to sit together',why:'A table where everyone can eat and plan.',done:v=>v.opening.gathering,act:{build:'gathering',label:'Place a gathering place'}},
     {id:'roof',title:'A dry place for the rain',why:'A canopy or shelter keeps everyone going when the weather turns.',done:v=>v.opening.shelter,act:{build:'table-canopy',label:'Place a table canopy'}},
-    {id:'stores',title:'Cover the supplies',why:'A raised, roofed rack adds shelf space for harvests and deliveries.',done:v=>v.opening.supplies,act:{build:'covered-stores',label:'Place a supply rack'}},
+    {id:'stores',title:'Cover the supplies',why:'Crates off the ground and out of the rain, right beside camp.',done:v=>v.opening.supplies,act:{build:'tarp-stores',label:'Place tarp-covered supplies'}},
     {id:'stove',title:'A stove for your own food',why:'Home-cooked crops cost far less than groceries.',done:v=>v.has(['kitchen','camp-kitchen']),act:{build:'camp-kitchen',label:'Place a camp kitchen'}},
     {id:'income',title:'Decide who earns in town',why:'Without wages, groceries come out of savings every day.',done:v=>v.wages>0||v.sales>=v.groceries,
       progress:v=>steps(v.wages,v.groceries,brl(v.wages)+' of about '+brl(v.groceries)+' a week in groceries'),act:{roster:true,label:'Plan town shifts'}},
@@ -47,7 +47,7 @@ export const CHAPTERS=[
   {id:'room',title:'Make room for more',goals:[
     {id:'saving',title:'Save for a first home',why:'Keep a week of groceries aside and pay for the rest.',done:v=>v.homes>0||v.homeCost>0&&v.money>=v.homeCost+v.groceries,
       progress:v=>v.homeCost>0?steps(v.money,v.homeCost+v.groceries,brl(v.money)+' of '+brl(v.homeCost+v.groceries)+paceText(v)):null,act:{screen:'finances',label:'See finances'}},
-    {id:'home',title:'Raise the first home',why:'Real walls, a real bed. The cheapest plan sleeps one; making materials here lowers the bill.',done:v=>v.homes>0,act:{category:'Homes',label:'Compare homes'}},
+    {id:'home',title:'Raise the first home',why:'Real walls, a real bed. The cheapest plan sleeps one; making materials here lowers the bill.',done:v=>v.homes>0,act:{category:'Homes & shelter',label:'Compare homes'}},
     {id:'neighbours',title:'Bring the neighbours over',why:'A mutirão, a course or a festa. Goodwill brings hands for heavy work.',done:v=>v.met,act:{screen:'neighbours',label:'Open Neighbours'}},
     {id:'newcomer',title:'Welcome someone new',why:'A spare bed in a home lets you answer a letter.',done:v=>v.people>v.founders,act:{screen:'neighbours',label:'Read the letters'}},
   ]},
@@ -57,7 +57,7 @@ export const CHAPTERS=[
     {id:'power',title:'Make our own power',why:'Over seven days, generate at least as much as the village uses.',done:v=>v.powerShare>=1,
       progress:v=>v.powerShare==null?null:steps(v.powerShare,1,Math.round(v.powerShare*100)+'% generated here'),act:{screen:'power',label:'Review power'}},
     {id:'beds',title:'A bed for everyone',why:'The tents were only ever for now.',done:v=>v.housed>=v.people,
-      progress:v=>steps(v.housed,v.people,v.housed+' of '+count(v.people,'resident')+' housed'),act:{category:'Homes',label:'Compare homes'}},
+      progress:v=>steps(v.housed,v.people,v.housed+' of '+count(v.people,'resident')+' housed'),act:{category:'Homes & shelter',label:'Compare homes'}},
     {id:'black',title:'Four weeks in the black',why:'Earn more than everyday life costs over 28 days. Building does not count.',done:v=>v.margin!=null&&v.margin>=0,
       progress:v=>v.margin==null?steps(v.ledgerDays,28,v.ledgerDays+' of 28 days recorded'):steps(v.margin>=0?1:0,1,brl(v.margin)+' over 28 days'),act:{screen:'finances',label:'See finances'}},
   ]},

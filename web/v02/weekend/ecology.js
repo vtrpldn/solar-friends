@@ -209,7 +209,7 @@ export function survey(s,defs,footprint,camp){
  if(s.mode!=='sandbox'&&day!==n.lastRaid&&random()<.04){
   const visitor=n.visits.find(v=>['coati','deer','rhea','cavy','ant','capybara'].includes(v.id)&&fields.some(p=>near(v,p,9)));
   const field=visitor&&fields.find(p=>near(p,visitor,9)&&!homes.some(b=>near(b,p,7)));
-  const bed=field?.cultivation.beds.find(b=>b.stage==='harvestable'&&!b.browsed&&['greens','corn','pumpkin','beans','cowpea'].includes(b.crop));
+  const bed=field?.cultivation.beds.find(b=>b.stage==='harvestable'&&!b.browsed&&['radish','greens','corn','pumpkin','beans','cowpea'].includes(b.crop));
   if(bed){bed.browsed=true;n.lastRaid=day;n.raids++;n.raider=visitor.id;}
  }
 }

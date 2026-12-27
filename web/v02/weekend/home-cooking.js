@@ -94,5 +94,3 @@ export function stockFuel(s,projects,recipes,api){
  if(have<target&&(have<=api.count(s,FUEL)||api.count(s,FUEL)<1)&&api.buy(s,FUEL))return 'buy';
  return result;
 }
-// Wood that other work must leave for supper.
-export const fuelHeld=(s,projects,recipes)=>fuelTarget(s,projects,recipes);

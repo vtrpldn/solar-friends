@@ -159,11 +159,18 @@ function cowpea(mature){
  }
  return b.build();
 }
-const MODELS={greens,beans,corn,cassava,sweet_potato:sweetPotato,pumpkin,cowpea};
+function radish(mature){
+ const b=builder();
+ // A loose tuft of upright lobed leaves; a ripe root lifts its red shoulder out of the soil.
+ for(let i=0;i<6;i++)b.leaf({angle:i*Math.PI/3+.3,from:.012,y:.02,length:.1,width:.065,rise:.14-i%2*.03,arch:.05,cup:.015,hex:i%2?'#6fa548':'#5f963f'});
+ if(mature)b.spindle(new THREE.Vector3(0,-.03,0),new THREE.Vector3(0,.055,0),.034,'#cf3557');
+ return b.build();
+}
+const MODELS={radish,greens,beans,corn,cassava,sweet_potato:sweetPotato,pumpkin,cowpea};
 const geometry={};
 const cropGeometry=(id,mature)=>geometry[`${id}:${mature}`]??=MODELS[id](mature);
 // Far tufts: colour, radius, height.
-const FAR={greens:['#74a745',.19,.2],beans:['#51893c',.2,.62],corn:['#688f42',.26,1.9],cassava:['#548d40',.42,1.8],sweet_potato:['#52904a',.3,.16],pumpkin:['#548f44',.48,.4],cowpea:['#5a9545',.24,.6]};
+const FAR={radish:['#679d44',.11,.16],greens:['#74a745',.19,.2],beans:['#51893c',.2,.62],corn:['#688f42',.26,1.9],cassava:['#548d40',.42,1.8],sweet_potato:['#52904a',.3,.16],pumpkin:['#548f44',.48,.4],cowpea:['#5a9545',.24,.6]};
 const dummy=new THREE.Object3D(),tint=new THREE.Color();
 const noise=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 function instanced(geo,material,items,place){

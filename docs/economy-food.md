@@ -22,10 +22,11 @@ A four-egg serving costs R$4 and a two-liter milk serving costs R$24. At full he
 
 ## Fresh crops
 
-All seven packs weigh 10 kg. The model uses rounded estimates for town customers. Public family-farm purchases give a comparison for supplied produce, sometimes peeled or prepared. The São Paulo agriculture secretariat published September–November averages for the [Campinas region](https://codeagro.agricultura.sp.gov.br/uploads/historicocompras/RA_Campinas.html) and [São Paulo state](https://codeagro.agricultura.sp.gov.br/uploads/historicocompras/ESP.html). The links in the wholesale column show Conab prices compiled by Calculadora Rural for CEASA Campinas on 2 December for most crops, with sweet corn checked again on 11 December. The game uses these rates for the first four packs of each crop per day. Cowpeas use an assumed R$6/kg buyer offer due to limited local data.
+All eight packs weigh 10 kg. The model uses rounded estimates for town customers. Public family-farm purchases give a comparison for supplied produce, sometimes peeled or prepared. The São Paulo agriculture secretariat published September–November averages for the [Campinas region](https://codeagro.agricultura.sp.gov.br/uploads/historicocompras/RA_Campinas.html) and [São Paulo state](https://codeagro.agricultura.sp.gov.br/uploads/historicocompras/ESP.html). The links in the wholesale column show Conab prices compiled by Calculadora Rural for CEASA Campinas on 2 December for most crops, with sweet corn checked again on 11 December. The radish price is from Ceasa Goiás on 2 October, and its town pack assumes retail at twice wholesale. The game uses these rates for the first four packs of each crop per day. Cowpeas use an assumed R$6/kg buyer offer due to limited local data.
 
 | Crop | Town pack | Wholesale R$/kg | Procurement comparison in R$/kg |
 | --- | --- | --- | --- |
+| Radishes | R$70 | [3.50 at Ceasa Goiás](https://goias.gov.br/ceasa/wp-content/uploads/sites/48/2026/10/02.10.2026.pdf) | No local procurement figure found |
 | Greens | R$90 | [6.25 for couve](https://calculadorarural.com.br/ceasa/produto/couve) | Campinas couve 8.96 and curly lettuce 9.00 |
 | Bush beans | R$160 | [12.31 for vagem](https://calculadorarural.com.br/ceasa/produto/vagem) | Campinas fresh pods 18.33, a proxy for the perishable crop |
 | Sweet corn | R$60 | [2.00](https://calculadorarural.com.br/ceasa/produto/milho-verde) | São Paulo husked sweet corn 8.68 |

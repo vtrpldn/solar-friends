@@ -8,7 +8,6 @@ import {inventoryOwnership} from './economy-inventory.js';
 import {upkeep,upkeepText,serviceParts,carsSheltered} from './asset-upkeep.js';
 import {quantityText} from './material-measures.js';
 import {tripEstimateText, STARTING_ENDOWMENT} from './economy-reference.js';
-import {COMMUTE_FARE,OUTSIDE_JOBS} from './outside-work.js';
 import {dayShiftControls} from './day-shift-ui.js';
 import {shiftRoster} from './shift-roster-ui.js';
 import {weekAhead,weekAheadText} from './money-ahead.js';

@@ -102,7 +102,7 @@ export function directoryActions(host,s,p,recipes,changed){
   const node=s.infrastructure?.nodes[p.id];
   if(p.removal)return;
   if(p.work<PROJECTS[p.key].work){
-    const priority=button(p.prioritized?'Prioritized':'Do this next',()=>{
+    const priority=button(p.prioritized?'✓ Next in line':'Do this next',()=>{
       prioritize(s,p.id);changed('Construction prioritized.');
     });
     priority.disabled=!!p.prioritized;
