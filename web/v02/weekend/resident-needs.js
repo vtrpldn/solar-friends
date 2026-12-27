@@ -4,7 +4,6 @@ import {onFoot} from './resident-control.js';
 import {rememberAssignment} from './resident-decisions.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
 import {atOdds,talkDue} from './friction.js';
-import {contentment} from './dreams.js';
 import {feelOf,moodFit,VENUE_FEEL,enjoyVenue} from './venue-feel.js';
 import {acceptInvitation,visitorsAt,reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
@@ -42,9 +41,9 @@ const DECAYING_NEEDS=Object.keys(REST_RATES);
 export function decayNeeds(s,r,i,dt) {
  const n=ensureNeeds(r,i), working=['build','produce','install','carry','collect'].includes(r.action);
  const rates=working?WORK_RATES:REST_RATES, personal=profileFor(r).rates;
- const factor=r.tentPhase==='inside'?.35:1, content=contentment(r);
+ const factor=r.tentPhase==='inside'?.35:1;
  hydrationStep(s,r,dt);
- for(const key of DECAYING_NEEDS)n[key]=clamp(n[key]-rates[key]*dt*factor*(personal[key]||1)*(key==='social'||key==='fun'?content:1));
+ for(const key of DECAYING_NEEDS)n[key]=clamp(n[key]-rates[key]*dt*factor*(personal[key]||1));
  if(r.tentPhase==='inside') {n.fun=clamp(n.fun+dt*.04);return;}
 }
 const ACTION={hydration:'drink',hunger:'eat',bladder:'toilet',bowels:'toilet',hygiene:'wash',social:'chat',fun:'play',gather:'chat'};

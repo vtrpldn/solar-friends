@@ -4,7 +4,7 @@ import {PROJECTS,MATERIALS,applicants,save,restore,restoreWithReason,materialCou
 import {CAST} from '../web/v02/residents/roster.js';
 import {askToTalk,atOdds,companyPace,frictionStep,removeTies,strainBetween,talkAsked,villageTies,FADE_AFTER,FADE_FLOOR,STRAINED} from '../web/v02/weekend/friction.js';
 import {answerRequest,declineRequest,goodwillTier,priceFactor,requestStep,seedReturn,weeklyLetters,REQUEST_DAYS,REQUEST_EVERY} from '../web/v02/weekend/goodwill.js';
-import {contentment,currentDream,dreamsDone,dreamsFor} from '../web/v02/weekend/dreams.js';
+import {currentDream,dreamsDone,dreamsFor} from '../web/v02/weekend/dreams.js';
 import {aspirationStatus,conversationFor,finishConversation,noticeAspiration} from '../web/v02/weekend/resident-mind.js';
 import {enjoyVenue,feelOf,playHand,tournamentWinner,VENUE_FEEL} from '../web/v02/weekend/venue-feel.js';
 import {inviteFriends,replyTo,leisureHour,visitorsAt} from '../web/v02/weekend/leisure.js';
@@ -102,7 +102,7 @@ const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.key
  const {s}=village({sandbox:true}),luz=s.people[2];
  addSite(s,'kitchen',{x:40,z:40});
  assert.match(noticeAspiration(s,luz,PROJECTS),/dream came true.*festa to remember/);
- assert.equal(dreamsDone(luz),1);assert.equal(contentment(luz),.92);
+ assert.equal(dreamsDone(luz),1);
  luz.mind.festas=3;assert.equal(noticeAspiration(s,luz,PROJECTS),'','one a day');
  assert.equal(aspirationStatus(s,luz,PROJECTS).status,'Came true');
  s.time+=DAY;assert.match(noticeAspiration(s,luz,PROJECTS),/to be known/);

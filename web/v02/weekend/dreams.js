@@ -75,8 +75,6 @@ export function dreamProgress(s, r, dream, catalog, sites = s.projects) {
 }
 export const fulfilled = progress => progress.have >= progress.need;
 
-// Each dream that came true makes ordinary days a little easier.
-export const contentment = r => 1 - .08 * dreamsDone(r);
 // One dream a day at most, so a long-lived village does not rush through them.
 export const readyForNext = (s, r) => r.mind?.dreamDay === undefined || calendar(s.time).absoluteDay > r.mind.dreamDay;
 export function countMoment(r, key) {

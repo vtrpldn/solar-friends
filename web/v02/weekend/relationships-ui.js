@@ -43,5 +43,5 @@ export function renderDream(detail, s, r, catalog) {
   add(detail, 'h3', done < all.length ? 'A personal hope' : 'Everything hoped for');
   add(detail, 'p', `${wish.label} · ${wish.status}`);
   add(detail, 'p', wish.reason);
-  if (done) add(detail, 'p', `Came true: ${all.slice(0, done).map(d => d.label.toLowerCase()).join(', ')}. ${r.name} needs company and fun ${done * 8}% less often.`);
+  if (done) add(detail, 'p', `Came true: ${all.slice(0, done).map(d => d.label.toLowerCase()).join(', ')}.`);
 }

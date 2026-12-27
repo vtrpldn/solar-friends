@@ -38,7 +38,7 @@ From nine days after the last request, a neighbour asks for food, timber or a da
 
 ## Dreams
 
-Each resident has three, one after the other: the building in their profile, then the two in `dreams.js`. The later ones ask for a building, friends, courses taught, festas, a tradition, a skill or pages of a collection. At most one comes true per day. Each one makes company and fun needs fall 8% more slowly for good.
+Each resident has three, one after the other: the building in their profile, then the two in `dreams.js`. The later ones ask for a building, friends, courses taught, festas, a tradition, a skill or pages of a collection. At most one comes true per day. A dream that comes true is a happy day and a memory. It gives no lasting advantage.
 
 ## Venues
 
