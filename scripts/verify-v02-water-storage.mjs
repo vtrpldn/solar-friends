@@ -34,7 +34,7 @@ for (const preference of [undefined, false]) {
   assert(loaded);
   tick(loaded, .1);
   const migrated = loaded.infrastructure.nodes[homeId];
-  assert.equal(migrated.capacity[3], 16);
+  assert.equal(migrated.capacity[3], 50);
   assert.equal(migrated.maintainSanitation, preference ?? true);
   assert.equal((loaded.operations ?? []).some(op => op.site === homeId && op.water?.service), preference ?? true);
 }

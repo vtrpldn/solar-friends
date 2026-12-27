@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {collectionBudget,spendableMoney} from '../web/v02/weekend/procurement-budget.js';
+import {buildingMoney,collectionBudget,spendableMoney} from '../web/v02/weekend/procurement-budget.js';
 import {blueprintManifest,receiveBlueprintShipment,transportCost,projectFreight,TRUCK_LIMITS} from '../web/v02/weekend/physical-trade.js';
 import {transact,financeSummary} from '../web/v02/weekend/finances.js';
 import {DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
@@ -15,7 +15,7 @@ assert.equal(transact(s,-83,'electricity','Cannot steal transport'),0);
 assert.equal(s.money,100);
 const remote=collectionBudget({...s,worldSettings:{town:'remote'}});
 assert.equal(remote.cost,83.76,'remote 800 kg shipment pays 16% of the full truck price');
-transact(s,-76.12,'transport','Freight');s.delivery={shipments:blueprintManifest(s.projects,TRUCK_LIMITS)};
+transact(s,-76.12,'freight','Freight');s.delivery={shipments:blueprintManifest(s.projects,TRUCK_LIMITS)};
 assert.equal(collectionBudget(s).cost,0);
 assert.equal(spendableMoney(s),23.88,'departure consumes reserved cash, not available money');
 receiveBlueprintShipment(s,s.delivery);s.delivery=null;
@@ -60,7 +60,7 @@ for(const [key,def]of Object.entries(PROJECTS)){
  while(Object.values(state.projects[0].pendingMaterials||{}).some(n=>n>0)){
   const freight=projectFreight(state,state.projects),shipments=blueprintManifest(state.projects,freight.limits);assert(shipments.length,key);
   const spendableBefore=spendableMoney(state),slot=freight.truck?'delivery':'trip';
-  transact(state,-freight.fare,'transport','Collection');paid=Math.round((paid+freight.fare)*100)/100;
+  transact(state,-freight.fare,'freight','Collection');paid=Math.round((paid+freight.fare)*100)/100;
   state[slot]={shipments};assert.equal(spendableMoney(state),spendableBefore,`${key} reservation release`);
   receiveBlueprintShipment(state,state[slot]);state[slot]=null;
  }
@@ -89,7 +89,7 @@ function placeQuoted(state,key,count,materials,additionalFare,place) {
  assert.equal(place(),'');
  const after=spendableMoney(state);
  assert.equal(cents(before)-cents(after),cents(quote.total),key+' preview matches the loss of spendable savings');
- assert.equal(quote.remaining,after,key+' remaining balance includes every outstanding fare exactly once');
+ assert.equal(quote.remaining,buildingMoney(state),key+' remaining balance includes every outstanding fare exactly once');
 }
 for(const town of ['nearby','remote']){
  for(const deliveryOnly of [false,true]){

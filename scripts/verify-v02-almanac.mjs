@@ -51,7 +51,7 @@ assert.match(power().find(row => row.node.id === lamp.id).text,/15 W requested Â
 sys.nodes[lamp.id].power = 0;
 assert.deepEqual(utilityStart(power()),{filter:'attention',id: lamp.id});
 assert.equal(utilityStart(water()).filter,'all');
-sys.nodes[house.id].water[3]=15;
+sys.nodes[house.id].water[3]=48;
 assert.deepEqual(utilityStart(water()),{filter:'attention',id:house.id});
 assert.deepEqual(utilityStart(water(),{siteId:0}),{filter:'all',id:0}, 'The camp is a valid target');
 assert.equal(utilityStart(water(),{filter:'connections'}).filter,'connections');

@@ -1,3 +1,4 @@
+import {isToilet,toiletSpace,toiletWaste} from './sanitation.js';
 import {personalVisit} from './personal-hobbies.js';
 import {lunchPlace,shareLunch} from './shared-lunch.js';
 import {onFoot} from './resident-control.js';
@@ -182,21 +183,21 @@ export function chooseNeed(s,r,i,api) {
    if(spot){assign(s,r,kind,spot,{label:place?(place.key==='camp-kitchen'?'Eating by the camp kitchen':'Eating at the table canopy'):'Preparing and eating a camp meal',animation:'eat',...(place?{facing:{x:place.x,z:place.z}}:{})});return;}
   }
   if(kind==='bladder'||kind==='bowels') {
-   const waste=kind==='bowels'?1.5:.5;
-   const facility=choose(node=>['eco_toilet','home'].includes(node.kind) && node.capacity[3]-node.water[3]>=waste);
-   if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:true,label:kind==='bowels'?'Using the toilet':'Taking a pee break',animation:kind==='bowels'?'toilet':'pee',waste});return;}
+   const waste=node=>toiletWaste(s.infrastructure,node,kind);
+   const facility=choose(node=>isToilet(node.kind) && toiletSpace(node)>=waste(node));
+   if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:true,label:kind==='bowels'?'Using the toilet':'Taking a pee break',animation:kind==='bowels'?'toilet':'pee',waste:waste(facility.node)});return;}
    // The fallback has its own private spot, but shares the camp's sealed waste tank.
    const camp=s.infrastructure.nodes[0];
    const reserved=s.people.reduce((sum,p)=>sum+(p.needTask?.latrine!=null?p.needTask.waste:0),0);
-   if(!camp?.enabled || camp.capacity[3]-camp.water[3]-reserved<waste)continue;
+   if(!camp?.enabled || toiletSpace(camp)-reserved<waste(camp))continue;
    if(s.gear){
     const latrine=api.latrine(r);
     if(!latrine)continue;
-    assign(s,r,kind,latrine.site,{latrine:s.gear.indexOf(latrine),private:true,label:'Using the screened latrine',animation:kind==='bowels'?'toilet':'pee',waste});
+    assign(s,r,kind,latrine.site,{latrine:s.gear.indexOf(latrine),private:true,label:'Using the screened latrine',animation:kind==='bowels'?'toilet':'pee',waste:waste(camp)});
     return;
    }
    const spot=api.groundSpot(r,api.camp(),i+8,true);
-   if(spot) {assign(s,r,kind,spot,{label:'Using the temporary camp latrine',animation:kind==='bowels'?'toilet':'pee',waste});return;}
+   if(spot) {assign(s,r,kind,spot,{label:'Using the temporary camp latrine',animation:kind==='bowels'?'toilet':'pee',waste:waste(camp)});return;}
   }
   if(kind==='hygiene') {
    const facility=choose(node=>['home','wash-station','eco_toilet','camp'].includes(node.kind) && canWash(s,node));

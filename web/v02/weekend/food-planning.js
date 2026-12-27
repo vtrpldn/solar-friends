@@ -44,7 +44,9 @@ export function pantryForecast(s,days=reserveDays(s),incoming=inboundFood(s)){
   served++;
  }
  expire(s.time+horizon*DAY);
- return {portions:foodReserve(s),target,served,shortfall:target-served,days:demand?served/demand:0,atRisk};
+ // Portions still good when the period ends, for whoever plans the week after.
+ const left=Object.entries(FOOD_SERVINGS).reduce((n,[id,size])=>n+Math.floor(lots[id].reduce((m,l)=>m+l.n,0)/size+1e-8),0);
+ return {left,portions:foodReserve(s),target,served,shortfall:target-served,days:demand?served/demand:0,atRisk};
 }
 
 // Fresh cooking and preservation have separate pools, including queued work.

@@ -1,5 +1,5 @@
 import {groceryPrice} from './money-ahead.js';
-import {spendableMoney} from './procurement-budget.js';
+import {buildingMoney} from './procurement-budget.js';
 
 // Quoting every house is slow and its price moves slowly: once per game hour is enough.
 const HOUR=3200/24, homes=new WeakMap();
@@ -20,5 +20,5 @@ export function cheapestHome(s,projects,quote){
 export const goalPrices=(s,projects,materials,quote)=>({
   homeCost:cheapestHome(s,projects,quote),
   dailyGroceries:s.people.length*3*groceryPrice(s,materials),
-  money:spendableMoney(s),
+  money:buildingMoney(s),
 });

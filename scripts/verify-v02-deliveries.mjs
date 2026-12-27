@@ -21,7 +21,7 @@ const quote=blueprintPurchase(a,big);assert.equal(quote.transport,transportCost(
 let spot;for(let x=-40;x<=40&&!spot;x+=2)for(let z=-40;z<=40&&!spot;z+=2)if(plan(structuredClone(a),big,x,z)==='')spot=[x,z];
 assert(spot,'site found');assert.equal(plan(a,big,...spot),'');
 assert(a.delivery?.shipments,'truck ordered automatically');assert.equal(a.trip,null,'no resident drives');
-assert.equal(a.finances.categories.transport,-quote.transport);assert.equal(collectionBudget(a).cost,0);
+assert.equal(a.finances.categories.freight,-quote.transport);assert.equal(collectionBudget(a).cost,0);
 assert(restore(save(a)));
 // The truck drives in, then parks and unloads before the goods count as received.
 advance(a,{seconds:1500,until:()=>a.delivery.left<=TRUCK_DRIVE});
@@ -40,5 +40,5 @@ assert.equal(bundleCount(100),1);assert.equal(bundleCount(5000),MAX_BUNDLES);
 assert.deepEqual(unloadProgress(0,8),{done:0,fraction:0});assert.equal(unloadProgress(TRUCK_UNLOAD,8).done,8);assert.equal(unloadProgress(7,1).done,1,'a single lift finishes early');
 const lift=craneCycle(.6,bedSlot(3),{x:2,y:-1,z:2});assert(lift.carrying&&lift.y>2,'load swings clear of the bed sides');
 assert.equal(a.delivery,null);assert(!a.projects.at(0).pendingMaterials&&!a.projects.some(p=>p.pendingMaterials),'whole order unloaded');
-assert.equal(a.trip,null);assert.equal(a.finances.categories.transport,-quote.transport,'one freight charge only');
+assert.equal(a.trip,null);assert.equal(a.finances.categories.freight,-quote.transport,'one freight charge only');
 console.log('PASS paid freight without drivers, delayed physical goods, larger cargo, save settlement, protected freight budget and automatic trucks for large project orders, and truck arrival, unloading and departure');

@@ -2,7 +2,7 @@ import {elevationVertex} from './elevation.js';
 import {terraform,undoTerrainEdit} from './terraform.js';
 import {ensureFinances,transact} from './finances.js';
 import {HOUR} from './weather.js';
-import {spendableMoney} from './procurement-budget.js';
+import {buildingMoney} from './procurement-budget.js';
 import {brl} from './money.js';
 
 // Moving earth is work. A hired backhoe and its operator cost EARTH_RATE reais per cubic metre moved
@@ -49,7 +49,7 @@ function pay(s,cost,text){
 export function shapeLand(s,x,z,tool,radius,level=null){
   const quote=strokeQuote(s,x,z,tool,radius,level);
   if(!quote)return {error:'No change here. Try open ground away from protected areas.'};
-  if(quote.cost>spendableMoney(s)&&quote.cost)return {error:`This stroke needs ${brl(quote.cost)} for the backhoe. Free up savings or use a smaller brush.`};
+  if(quote.cost>buildingMoney(s)&&quote.cost)return {error:`This stroke needs ${brl(quote.cost)} for the backhoe. Free up savings or use a smaller brush.`};
   const undo={layer:s.terrainPads?.find(p=>p.terraform),cost:quote.cost,time:s.time};
   s.terrainPads=quote.pads;
   pay(s,quote.cost,LEDGER);
@@ -88,7 +88,7 @@ export function gradingQuote(s,pad){
   // Less than a wheelbarrow is raked level while setting out.
   const hours=dug<.1?0:dug*DIG_HOURS,cost=priced(s,volume);
   const quote={volume,dug,cost:0,hours,pad};
-  return dug>HAND_LIMIT&&cost<=spendableMoney(s)?{...quote,cost,hours:0}:quote;
+  return dug>HAND_LIMIT&&cost<=buildingMoney(s)?{...quote,cost,hours:0}:quote;
 }
 // The same levelling without the machine, for a village whose money is needed for the materials.
 export const byHand=quote=>quote.cost?{...quote,cost:0,hours:quote.dug*DIG_HOURS}:quote;

@@ -71,6 +71,9 @@ for(const [site,amount] of [[first,2],[second,5]]){
   const net=site===second,p=s.projects.find(p=>p.id===site);
   // A tired crew turns back, which the retreat below covers on its own.
   for(const r of s.people)r.energy=Math.max(r.energy,70);
+  // One trip at a time: with free hands, the net could go out during the line trip.
+  if(net)delete job(second).accessRetryAt;
+  else job(second).accessRetryAt=Object.fromEntries(s.people.map(r=>[r.id,s.time+3*DAY]));
   const crew=()=>s.people.find(r=>r.canoe?.site===site),stage=()=>crew()?.canoe?.stage;
   function reach(step){
     advanceUntil(s,()=>stage()===step,{seconds:step==='board'?DAY:30,dt:.5,message:step});

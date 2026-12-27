@@ -4,6 +4,7 @@ import {hydrationDemand} from './hydration.js';
 import {foodReserve} from './food-storage.js';
 import {wasteWarnings} from './session-ui.js';
 import {nodeIndex} from './wild-land.js';
+import {toiletOpen} from './sanitation.js';
 
 const liveNodes=s=>s.infrastructure?.nodes?nodeIndex(s.infrastructure).live:[];
 
@@ -90,7 +91,7 @@ export function basicNeeds(s) {
  const food=item('food','Food',!count?'neutral':!portions?'alert':days<1?'watch':'good',!count?'No residents':!portions?'No ready food':days<1?'Low reserve':'In reserve',`${portions} portions · ${amount(days)} days estimated`,'food');
  if(s.mode==='sandbox'){food.status='neutral';food.summary='Sandbox';food.detail='Unlimited food supplies';}
  const toilets=enabled.filter(n=>['home','eco_toilet'].includes(n.kind));
- const usable=toilets.filter(n=>n.capacity[3]-n.water[3]>=1.5);
+ const usable=toilets.filter(n=>toiletOpen(n));
  const warnings=nodes.flatMap(n=>wasteWarnings(n).map(text=>`${n.id===0?'Camp':`${n.kind.replaceAll('_',' ').replaceAll('-',' ')} #${n.id}`} · ${text}`));
  const washing=enabled.some(n=>['home','wash-station','eco_toilet','camp'].includes(n.kind)&&n.water[0]>=1&&n.capacity[2]-n.water[2]>=.8);
  const waiting=residents.filter(waitingForSanitation);
@@ -98,7 +99,7 @@ export function basicNeeds(s) {
  const stalls=s.gear?.filter((g,i)=>openLatrine(s,g)&&!servicing(s,i)).length??1;
  const included=s.gear?.filter(g=>g.id==='latrine'&&!g.packed&&!g.dismantle&&!openLatrine(s,g))||[];
  const placing=included.length&&!included.some(g=>g.site);
- const ready=camp?.enabled&&camp.capacity[3]-camp.water[3]>=1.5?stalls:0;
+ const ready=camp?.enabled&&toiletOpen(camp)?stalls:0;
  // All camp stalls share one tank. A processor is not a toilet.
  const wasteTanks=camp?.enabled&&stalls?[camp,...toilets]:toilets;
  const wasteFree=wasteTanks.reduce((n,t)=>n+Math.max(0,t.capacity[3]-t.water[3]),0);
@@ -107,7 +108,7 @@ export function basicNeeds(s) {
  const setup=missing&&included.length&&!stalls;
  const countLabel=(n,label)=>n+' '+label+(n===1?'':'s');
  const facilities=[usable.length&&countLabel(usable.length,'toilet'),ready&&countLabel(ready,'latrine')].filter(Boolean).join(' + ');
- const needsService=camp?.capacity[3]>0 && camp.capacity[3]-camp.water[3]<1.5;
+ const needsService=camp?.capacity[3]>0 && !toiletOpen(camp);
  const sanitaryStatus=waiting.length||missing&&!setup?'alert':setup?'neutral':!usable.length||warnings.length||!washing||needsService?'watch':'good';
  const sanitarySummary=waiting.length?'Residents waiting':setup?(placing?'Place latrine':'Setting up'):needsService&&stalls?'Service latrine':missing?'No toilet available':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
  const details=[
@@ -137,7 +138,7 @@ export function basicNeeds(s) {
 const explanations={
  food:'Estimated at three portions per resident per day, before spoilage. Includes local deliveries. Excludes uncooked crops and incoming orders.',
  water:'Low reserve means under six hours at current activity and temperature. Only enabled, non-animal tanks with at least 0.5 L count. Residents still need a path to the water.',
- sanitation:'Toilets need space for 1.5 L. Tanks at 90% or more need attention. Access and occupancy may limit service.',
+ sanitation:'Toilets need half a litre of space. Tanks at 90% or more need attention. Access and occupancy may limit service.',
  power:'Current requested loads. Future work and nighttime lighting may need more power.',
 };
 export function renderBasicNeeds(root,s,statuses=basicNeeds(s)) {

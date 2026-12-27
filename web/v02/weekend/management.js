@@ -32,6 +32,7 @@ import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {biologyText,CROP_CARE,IRRIGATION_POLICIES} from "./biological-production.js";
 import {materialUnitText,quantityText,physicalUnit} from "./material-measures.js";
 import {renderFinances} from "./almanac-finances.js";
+import {emptyingWork} from './sanitation.js';
 import {spendableMoney} from "./procurement-budget.js";
 import {coolingText} from './cold-storage.js';
 import {foodSafeText} from './camp-buildings.js';
@@ -318,7 +319,7 @@ export function createManagement({
       const warnings = wasteWarnings(n);
       const status = document.createElement('p');
       status.textContent = warnings.join(' · ') || 'Residents can empty sealed tanks. Treatment buildings automate disposal.';
-      if(n.id===0)status.textContent += ' The temporary camp latrine drains into this tank. Automatic service starts at half capacity when enabled.';
+      if(n.id===0)status.textContent += ' The temporary camp latrine drains into this tank. Automatic service starts at 80% full when enabled.';
       if (warnings.length) status.className = 'network-warning';
       el.append(status);
       const sanitation=document.createElement('div');sanitation.className='node-actions';el.append(sanitation);
@@ -326,7 +327,7 @@ export function createManagement({
       const reason=sanitationBlocker(state(),n.id);
       disabledReason(service,reason);
       service.disabled=!!reason;
-      service.onclick=()=>{notify(queueSanitation(state(),n.id)||'Waste service queued for off-site treatment.');refresh();};sanitation.append(service);
+      service.onclick=()=>{notify(queueSanitation(state(),n.id)||'Queued. A resident will bury the waste in a covered pit away from water.');refresh();};sanitation.append(service);
       const auto=document.createElement('button');auto.dataset.action='maintain-sanitation';auto.textContent=n.maintainSanitation?'Maintain sanitation: on':'Maintain sanitation: off';auto.setAttribute('aria-pressed',String(!!n.maintainSanitation));auto.onclick=()=>{n.maintainSanitation=!n.maintainSanitation;refresh();};sanitation.append(auto);
       if (warnings.length) {
         if (!service.disabled) service.className = 'primary-action';
@@ -337,7 +338,7 @@ export function createManagement({
       for(const job of state().operations || []){
         if(job.done || !job.water || job.site!==n.id)continue;
         const status=document.createElement('p'),worker=state().people.find(r=>r.operation===job.id);
-        const duration=job.water.service?45:0;
+        const duration=job.water.service?emptyingWork(n):0;
         status.textContent=`${worker?worker.name:'Awaiting a rested resident'} · ${job.status||'Queued'}${job.water.amount?` · ${amount(job.water.amount)} L carried`:''}${duration?` · ${Math.min(100,Math.round(job.work/duration*100))}%`:''}`;
         el.append(status);
       }

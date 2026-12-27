@@ -1,4 +1,3 @@
-import { brl } from "./money.js";
 import {foodReserve} from './food-storage.js';
 import {batteryReserve, drinkingLitres} from './basic-needs.js';
 import {ensureHydrology} from './hydrology.js';
@@ -12,7 +11,7 @@ export function resourceSnapshot(s) {
   const nodes = s.infrastructure?.nodes ? nodeIndex(s.infrastructure).live : [];
   const {groundwater, river} = watershedLevels(s);
   return {
-    money:s.money, wood:s.wood, meals:foodReserve(s),
+    wood:s.wood, meals:foodReserve(s),
     power:batteryReserve(s,nodes).available,
     water:drinkingLitres(s,nodes), groundwater, river,
   };
@@ -37,9 +36,9 @@ export function createResourceTrends(){
   }));
  };
 }
-export function formatTrend(value,money=false,unit=""){
+export function formatTrend(value,unit=""){
  if(value===null)return '— /h';
  const rounded=Math.round(value*10)/10;
  const sign=rounded>0?"+":rounded<0?"−":"";
- return money?`${sign}${brl(Math.abs(rounded))}/h`:`${sign}${Math.abs(rounded).toLocaleString("en-US",{maximumFractionDigits:1})}${unit}/h`;
+ return `${sign}${Math.abs(rounded).toLocaleString("en-US",{maximumFractionDigits:1})}${unit}/h`;
 }

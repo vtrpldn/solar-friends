@@ -67,7 +67,8 @@ import {comfortText} from './house-comfort.js';
 import {renderLocalParts} from './local-parts-ui.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
-import {spendableMoney} from './procurement-budget.js';
+import {buildingMoney,spendableMoney} from './procurement-budget.js';
+import {lastDay} from './finances.js';
 import {tradeQuote,transportCost,pendingExports} from './physical-trade.js';
 import {installLenses} from './lenses.js';
 import {simulationSpeed, simulationFrame, catchUpFrame, createPace, resetPace, laggingSpeed, restoredView, wasteWarnings, operationalStatus, buildingBenefit} from './session-ui.js';
@@ -99,7 +100,7 @@ import {fieldWildlife} from "./field-wildlife.js";
 import { constructionProgress } from "./construction-logistics.js";
 import { createPlannedSites } from "./planned-sites.js";
 import { BUILD_CATEGORIES, buildingCategory, inBuildCategory, isBuildOption } from "./build-categories.js";
-import {createResourceTrends,resourceSnapshot,formatTrend} from './resource-trends.js';
+import {createResourceTrends,resourceSnapshot} from './resource-trends.js';
 import {materialTooltip} from './material-tooltip.js';
 import {createWildlife} from './wildlife.js';
 import {createStreetLife,activityOffset} from './neighbourhood-scene.js';
@@ -2999,13 +3000,13 @@ function renderSupplyCounters(needs) {
     disabledReason(button, "Wait for the residents to arrive and choose a campsite to manage village supplies.");
     button.disabled = !active;
   }
-  const rate=trends?.money??null;
+  const flow=sandbox?null:lastDay(s);
+  const signed=n=>(n<0?'−':n>0?'+':'')+brl(Math.abs(n));
   const trend=savings.querySelector('.resource-trend');
-  trend.textContent=sandbox?'Unlimited':rate===null?'':formatTrend(rate,true);
-  trend.dataset.direction=rate>.05?'up':rate<-.05?'down':'flat';
-  savings.title='Open finances. '+(sandbox?'Unlimited in sandbox.':rate===null?
-    'The hourly trend appears after five in-game minutes.':
-    `Savings: ${trend.textContent} net change over the last in-game hour, or time observed since loading. Includes spending and deliveries.`);
+  trend.textContent=sandbox?'Unlimited':flow.everyday?signed(flow.everyday)+' in 24 h':'';
+  trend.dataset.direction=flow?.everyday>0?'up':flow?.everyday<0?'down':'flat';
+  savings.title='Open finances. '+(sandbox?'Unlimited in sandbox.':`Last 24 hours: ${signed(flow.everyday)||brl(0)} from everyday life, such as wages, food and bills`+
+    (flow.building?`, and ${signed(flow.building)} on building.`:'. Nothing spent on building.')+` ${brl(buildingMoney(s))} is free for building.`);
   applyShortcutHints(document);
   renderBasicNeeds(supplies,s,needs);
   if ($("systems-menu").open) renderSystemsSummary();
@@ -3466,7 +3467,7 @@ function renderBuildCatalog() {
     const blocked = s.mode !== "sandbox" && missing.length > 0 && !!purchase.error;
     const footprint = PROJECTS[key].size.join("×");
     const total = purchase.total;
-    const shortfall = (s.expansionReserve ?? 0)-purchase.remaining;
+    const shortfall = -purchase.remaining;
     b.querySelector(".build-cost").textContent = s.mode === "sandbox" ? `Free · ${footprint}`
       : !missing.length ? `Materials in stock · ${footprint}`
       : s.autoBuy === false ? `Missing materials · auto-buy off · ${footprint}`

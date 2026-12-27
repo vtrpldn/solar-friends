@@ -12,9 +12,11 @@ import {harvestExpired} from './cultivation.js';
 const MONEY_ROWS = [
   ['outsideWork', 'Paid shifts outside the village'],
   ['sales', 'Surplus sold in town'],
+  ['courses', 'Courses taught'],
   ['household', 'Food bought'],
   ['purchases', 'Supplies bought'],
   ['construction', 'Building materials'],
+  ['freight', 'Bringing building materials'],
   ['transport', 'Trips to town and deliveries'],
   ['commuting', 'Travel to outside work'],
   ['electricity', 'Grid electricity'],
@@ -58,7 +60,7 @@ const DIGEST = [
   [/returned from work and deposited/, 'Paid shifts worked', 'shift', 'Residents worked outside the village and brought their pay home.', 'finances'],
   [/returned from selling the village surplus/, 'Selling trips', 'trip', 'Residents took surplus to town and sold it.', 'finances'],
   [/the purchased food spoiled during the trip/, 'Shopping spoiled on the way home', 'trip', 'The food bought in town went off before it reached the stores.', 'food'],
-  [/serviced the sealed waste tanks/, 'Waste tanks emptied', 'time', 'Residents emptied full toilet and greywater tanks for treatment off site.', 'water'],
+  [/serviced the sealed waste tanks/, 'Waste tanks emptied', 'time', 'Residents emptied full toilet and greywater tanks into a covered pit away from water.', 'water'],
 ];
 // Everyday chores and deliveries: their results are in the sections above.
 const ROUTINE = [/purified .* for drinking/, /is heading to the car for town/, /unloaded .* from the car/, /to the existing town trip/,
