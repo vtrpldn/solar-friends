@@ -4043,6 +4043,10 @@ function infrastructureTickStep(s, ctx) {
     }
   }
   infrastructureStep(s, PROJECTS, dt, ctx.sys);
+  if (ctx.sys.grid.exporting > 0 && !ctx.sys.grid.exportNoted) {
+    ctx.sys.grid.exportNoted = true;
+    say(s, 'The village is sending spare electricity to the grid. Choose on the Power page whether to bank the credits or share them with neighbours.');
+  }
 }
 
 // Biological cycles and fields, with a message when a field's condition changes.

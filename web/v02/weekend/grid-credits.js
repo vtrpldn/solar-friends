@@ -29,5 +29,5 @@ export function settleCredits(s, grid, importedAboveMinimum) {
 
 export function validCredits(grid) {
   return ['credits', 'exported', 'exporting', 'earned'].every(key => grid[key] === undefined || (Number.isFinite(grid[key]) && grid[key] >= 0)) &&
-    (grid.shareCredits === undefined || typeof grid.shareCredits === 'boolean');
+    ['shareCredits', 'exportNoted'].every(key => grid[key] === undefined || typeof grid[key] === 'boolean');
 }
