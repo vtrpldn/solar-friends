@@ -87,7 +87,7 @@ Every crop is a distinct stock item, measured in kg, with the authored shelf lif
 
 Legacy garden/greenhouse jobs and already queued soil-care work finish before bed migration. Empty sites receive unprepared beds; migration creates no harvest or free seeds. Existing crop-product inventories missing from older saves initialize to zero. Sandbox preserves its existing resource conventions and skips biological waiting after resident planting.
 
-Active bed jobs lock the current planting and care settings. Future rotation plans stay editable. Standing crops must be explicitly cleared before changing crops or shrinking through occupied beds. Field expansion retains matched beds' soil and crop state. Jobs must finish before resizing; shrinking cannot discard residues or pending amendments. Cultivated soil cannot be relocated with a building. The simulation omits pollination, pests, erosion transport and machinery progression.
+Active bed jobs lock the current planting and care settings. Future rotation plans stay editable. Standing crops must be explicitly cleared before changing crops or shrinking through occupied beds. Field expansion retains matched beds' soil and crop state. Jobs must finish before resizing; shrinking cannot discard residues or pending amendments. Cultivated soil cannot be relocated with a building. Pollinators and insect hunters raise outdoor yields and storms can lower them; see the [journal notes](naturalist-journal.md) and [weather](simulation-climate.md). The simulation omits pest outbreaks, erosion transport and machinery progression.
 
 ## Checks
 

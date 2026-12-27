@@ -3,6 +3,7 @@ import {cycles} from "../library/local-industry.js";
 import {DRYING,DRYER_CYCLES,dryingRate,dryingStatus} from './solar-drying.js';
 import {rainfallRate} from './weather.js';
 import {cropStress,validCropStress} from './crop-stress.js';
+import {FRUIT_SET,fruitBonus} from './nature-benefits.js';
 // One game day is 24 hours for people, bills and biological growth alike.
 // Reference durations and engineering assumptions: docs/economy-biology.md.
 export const GAME_DAY=1440/.45;
@@ -116,7 +117,7 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
   if(op.phase!=='growing')continue;
   // Pollinator visits improve fruit set, represented by more frequent
   // harvests after establishment. Each load still respects hauling capacity.
-  const fruitSet=op.recipe==='fruit'&&op.growthRemaining<=BIOLOGY.fruit.days*GAME_DAY?1+.1*Math.min(1,(s.nature?.pollen||0)+.25*(site?.hiveSupport||0)):1;
+  const fruitSet=FRUIT_SET[op.recipe]&&op.growthRemaining<=BIOLOGY[op.recipe].days*GAME_DAY?1+fruitBonus(s,op.recipe,site?.hiveSupport):1;
   const rate=op.recipe==='honey'?honeyRate(s,site):Math.max(native?.season||0,growthRate(s,op.recipe));
   const growth=dt*rate*moisture*fertility*fruitSet;
   op.growthRemaining=Math.max(0,op.growthRemaining-growth);

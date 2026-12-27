@@ -21,6 +21,16 @@ A hash of seed, absolute day, and model version determines weather. Shared three
 
 Clouds reduce solar output by up to 75%. Forecasts show three calendar days, including today, with rainfall categories and temperature bands rounded outward to five degrees. Opening progress cannot start or stop weather. Save/reload and forecast inspection cannot reroll it.
 
+### Storms and dry spells
+
+Some wet days (10 mm or more) also bring strong wind. The land seed decides which, so a save always meets the same storms. None come in the first seven days or in Sandbox. The forecast marks them, and a card asks for a decision within a day of arrival: tie buildings down, cover crop beds, or ride it out. The first two use timber. A standing order under the forecast repeats a choice, including while days are advanced. Wind lowers building condition and crop yield. Trees within 16 m shelter a site by up to half, and a bare riverbank adds flood damage. A severe storm can bring down a lone tree and refreshes fallen wood. When six dry days are ahead, the village can mulch its open beds.
+
+These rates are game tuning in `storms.js`, not storm statistics.
+
+### Slopes and earthworks
+
+Hillsides of 25% or more take 1.6 times as long to walk, so residents go around them where they can. A made path halves the penalty, and shaping the land removes it. Shaping land costs R$6 per cubic metre, and levelling a building site costs the same beyond the first 60 m³, and comes back if the plan is cancelled before work starts. Undoing a stroke before time passes returns the money. Sandbox land is free to shape.
+
 ## Authored watershed behavior
 
 Each map shares one aquifer and one river reserve. Water abundance multiplies an aquifer capacity of 120,000 L and upstream supply of 8,000 L/day. Initial reserves and upstream supply also depend on the reference location's monthly rainfall relative to its wettest month.

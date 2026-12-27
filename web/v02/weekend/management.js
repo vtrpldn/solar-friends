@@ -81,6 +81,8 @@ export function createManagement({
   renderVillageScreen,
   directoryState,
   watchWildlife,
+  answerFieldQuestion,
+  replanting,
   persist = () => {},
   refresh,
   inspect,
@@ -424,8 +426,9 @@ export function createManagement({
         : "Sources, tanks & treatment";
     const forecast = view === 'food' ? pantryForecast(s) : null;
     let stats;
-    if(view==='journal')stats=showJournal($('journal-screen'),s,(visit,live)=>{
-      dialog.close();watchWildlife(visit,live);
+    if(view==='journal')stats=showJournal($('journal-screen'),s,{
+      locate:(visit,live)=>{dialog.close();watchWildlife(visit,live);},
+      answered:answerFieldQuestion,replant:replanting,
     });
     else if (view === "neighbours") stats = neighbourStats(s);
     else if(view === "finances") {

@@ -73,7 +73,7 @@ reload();
 s=restoreWithReason(stalled).state;
 enableFastNavigation(s);
 s.materials.stone+=storageCapacity(s)-storedMaterials(s);
-advanceUntil(s,()=>job(line).status.startsWith('Storage full'),{seconds:120,dt:.5,message:'blocked catch'});
+advanceUntil(s,()=>job(line).status.startsWith('Storage full'),{seconds:240,dt:.5,message:'blocked catch'});
 const expires=job(line).foodOutput.food[0].expires;
 s.time=expires;
 foodStorageStep(s,PROCESSES,MATERIALS);

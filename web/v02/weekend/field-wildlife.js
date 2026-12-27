@@ -5,6 +5,7 @@ import {riverWidth,riverCenter} from './river-layout.js';
 import {shoreZ} from './coast-layout.js';
 import {elevationAt} from './elevation.js';
 import {calendar} from './weather.js';
+import {seedGrowth} from './replanting.js';
 import {createAsset,compactModel,disposeModel} from '../library/catalog.js';
 
 const groups={fish:4,firefly:5,ant:5,parakeet:2,macaw:2,sandpiper:3,capybara:2,bee:2};
@@ -33,7 +34,7 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
       const x=metres(p.x)+.52,z=metres(p.z);
       g.position.set(x,ground(x,z),z);young.set(k.site,g);root.add(g);
     }
-    g.scale.setScalar(.28+Math.min(1.35,(day-k.day)/730));
+    g.scale.setScalar(.28+1.35*seedGrowth(k,day));
   }
   for(const visit of s.nature.visits){
     const {id}=visit,h=fauna[id].habitat;

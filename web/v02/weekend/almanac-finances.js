@@ -141,7 +141,7 @@ function budgets(page,s,{open,inspect,persist}) {
 function transactions(page,f) {
   add(page,'h3','Recent transactions');
   add(page,'p',`Savings were ${brl(f.opening)} when records began on ${financeTime(f.since)}.`);
-  const categories={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity'};
+  const categories={outsideWork:'Outside work',courses:'Courses taught',guidedWalks:'Guided nature walks',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity'};
   const totals=add(page,'details');
   add(totals,'summary','Totals by category');
   for(const [key,label] of Object.entries(categories))reading(totals,label,brl(Math.abs(f.categories[key]||0)));

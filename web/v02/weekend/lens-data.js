@@ -9,6 +9,7 @@ import {projectLabel} from './project-names.js';
 import {needMeters} from './resident-needs.js';
 import {formatPower} from './basic-needs.js';
 import {CROPS,seedId} from './crops.js';
+import {stumpText} from './replanting.js';
 import {CULTIVATION_KEYS} from './cultivation.js';
 import {FOOD_DAYS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
@@ -150,7 +151,7 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
     const d=PROJECTS[p.key];if(!d)continue;
     const kind=d.kind||p.key,done=p.work>=d.work;
     const recipes=recipesByKind.get(kind)||[];
-    if(p.felled){if(id==='ecology')projectMark(p,'Tree cleared · does not regrow automatically','muted');continue;}
+    if(p.felled){if(id==='ecology')projectMark(p,stumpText(s,p),'muted');continue;}
     if(id==='construction'&&!done)projectMark(p,constructionStatus(s,p,d,requiredLoads(p)),p.delivered<requiredLoads(p)?'warn':'good');
     if(id==='resources'&&d.natural){const recipe=recipes.find(r=>r.deposit);projectMark(p,GATHERING[p.key]?gatheringStatus(s,p):recipe?`${Math.max(0,depositCapacity(s.landSeed,p,recipe)-(p.extracted||0))} units remain`:ops.some(o=>o.site===p.id)?'Felling queued · yields raw wood':'Standing tree · yields raw wood',recipe&&(p.extracted||0)>=depositCapacity(s.landSeed,p,recipe)?'muted':'good');}
     if(id==='ecology'&&(d.natural||['garden','grove','coffee','orchard','quintal','greenhouse'].includes(kind)))projectMark(p,kind==='wild-tree'?(ops.some(o=>o.site===p.id)?'Marked for felling':'Standing tree'):GATHERING[p.key]?gatheringStatus(s,p):d.natural?'Natural deposit':'Cultivated land',ops.some(o=>o.site===p.id)&&kind==='wild-tree'?'warn':'good');
