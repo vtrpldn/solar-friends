@@ -6,6 +6,7 @@ import {serve} from './serve.mjs';
 import {PROJECTS,save,restore} from '../web/v02/weekend/simulation.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {village,addSite,seedSave} from './fixtures.mjs';
+import {STARTING_BUDGETS} from '../web/v02/weekend/starting-budgets.js';
 const {s}=village({fast:false});
 s.rainSeen=s.rainResolved=true;s.wood=30;
 Object.assign(s.materials,{planks:20,hardware:10,wheel_kit:2,bamboo:8,tool_heads:3,'carpentry-tools':1,'garden-tools':1,repair_supplies:3});
@@ -37,7 +38,7 @@ try {
  await auto.click();
  assert.equal(await auto.getAttribute('aria-pressed'),'true');
  const budget=root.getByLabel('Daily craft shopping budget in reais',{exact:true});
- assert.equal(await budget.inputValue(),'0');
+ assert.equal(await budget.inputValue(),String(STARTING_BUDGETS.craft));
  await budget.fill('125.50');
  await budget.blur();
  assert.match(await root.locator('.craft-shopping').innerText(),/125,50/);
