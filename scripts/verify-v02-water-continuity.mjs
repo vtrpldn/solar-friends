@@ -51,3 +51,16 @@ import {waterReserve} from '../web/v02/weekend/basic-needs.js';
   assert(loaded.infrastructure.account.wasteRemoved >= camp.capacity[3]);
   assert(restore(save(loaded)));
 }
+{
+  // A refill nobody has gone for waits out the rain. A full toilet tank must not wait with it.
+  const {s, sys} = village();
+  const camp = sys.nodes[0];
+  camp.water[0] = 0;
+  assert.equal(queueWater(s, -1, 0), '');
+  camp.water[3] = camp.capacity[3];
+  assert.equal(queueSanitation(s, 0), '');
+  assert(queueSanitation(s, 0), 'a second service is still refused');
+  const service = s.operations.find(o=>o.water?.service);
+  advanceUntil(s, ()=>service.done, {seconds:300});
+  assert.equal(camp.water[3], 0);
+}

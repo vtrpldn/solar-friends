@@ -7,6 +7,7 @@ export const DEV_TOOL_GROUPS = [
     title: "Preview scenes",
     tools: [
       ["Art style gallery", "./art-studies.html", "Compare all twenty game styles on the same scene"],
+      ["Sound room", "./sound-room.html", "Hear every village sound and what causes it, alone or mixed"],
       ["Arrival", "./?arrival-preview", "First arrival on a fixed plot"],
       ["Menu panorama", "./?menu-preview", "Orbit Paraty in the title screen scene"],
       ["Canoe fishing", "./?nature-preview=coast&land-seed=17&ocean-reach=32&harbor", "Board, row out, set a high-tide net and bring the catch ashore"],

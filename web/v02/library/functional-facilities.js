@@ -313,7 +313,18 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
         }
         return g;
       }
-      for(let n=0;n<12;n++){const a=n*2.4,r=.4+(n%3)*.35,x=Math.sin(a)*r,z=Math.cos(a)*r,h=3.2+(n%4)*.3; cylinder(g,.05,.07,h,'leaf',x,h/2,z,7);for(let y=.4;y<h;y+=.7)cylinder(g,.075,.075,.035,'leafLight',x,y,z,4);for(let k=0;k<3;k++){const leaf=box(g,.08,.02,.7,'leaf',x+Math.sin(a+k)*.3,h-.3-k*.35,z+Math.cos(a+k)*.3);leaf.rotation.y=a+k;}}
+      for(let n=0;n<12;n++){
+        const a=n*2.4,r=.4+(n%3)*.35,x=Math.sin(a)*r,z=Math.cos(a)*r,h=3.2+(n%4)*.3;
+        // Culms lean out of the clump, and leafy sprays droop from their upper joints.
+        const lean=.10+.08*(n%3),tx=x+Math.sin(a)*h*lean,tz=z+Math.cos(a)*h*lean;
+        beam(g,[x,0,z],[tx,h,tz],.085,n%3?'leaf':'leafLight');
+        for(let y=.5;y<h;y+=.9)cylinder(g,.072,.072,.035,'leafLight',x+(tx-x)*y/h,y,z+(tz-z)*y/h,4);
+        for(let k=0;k<4;k++){
+          const t=1-k*.15,turn=a+k*2.1,px=x+(tx-x)*t,pz=z+(tz-z)*t;
+          const leaf=ball(g,.42,['leaf','leafLight','leafDark'][(n+k)%3],px+Math.sin(turn)*.34,h*t-.08,pz+Math.cos(turn)*.34,[.3,.09,1.15],0);
+          leaf.rotation.set(.38,turn,0,'YXZ');
+        }
+      }
     }else{
       const spacing=id==='grove'?3:id==='supply-0'?3:4;
       for(const x of [-spacing/2,spacing/2])for(const z of [-spacing/2,spacing/2]){
@@ -347,7 +358,7 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     if(stage<2)return g;
     box(home,3,1.6,.12,'timberLight',0,.8,-1.5);
     box(home,.12,1.6,3,'timberLight',-1.5,.8,0);
-    stockPen(g,id==='goat_pasture'?[goat(),goat()]:[],true);
+    stockPen(g,id==='goat_pasture'?[goat(0),goat(1)]:[],true);
     g.userData.shelterArea=9;
     g.userData.outdoorPenArea=w*d-9;
   }else if(id==='apiary'){

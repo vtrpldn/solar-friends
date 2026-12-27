@@ -31,11 +31,12 @@ An hour asleep or resting counts as an hour and a half of care, and an hour with
 - **Falling ill.** A day of real hunger, 14 hours of real thirst, three days without a wash or toilet, or two days of exhaustion. Hunger illness takes about two days to clear and thirst about a day and a half. After an illness, 45 days pass before another.
 - **Leaving.** Without food or water, two unanswered rodas and a week's notice. For anything else, four rodas and 30 days. One departure every 30 days at most, and no letter back for about twelve weeks.
 - **Comforts.** Tents start to grate after 60 days and a place without leisure after 30. A promised home is given 90 days and a leisure place 30.
+- **A day to oneself.** An hour of work adds one to a resident's weariness and an hour of leisure takes away 2.5. Full days with quiet evenings add about three a day. Around 30 (`time-off.js`, a little more or less by temperament) they take a day for themselves, usually every week or two, and it ends once they feel restored. At most a third of the village rests at once, and nobody does while drinking water or food has run out.
 - **A chat** lasts 8 minutes, a break for fun 20.
 
 ## Known gaps
 
-- People work seven days a week. Festas, courses and the roda interrupt weekends, but there is no fixed day off.
+- There is no weekend. People take a day off when they need one, not on a fixed day.
 - Residents fall ill only from unmet needs. The ordinary one or two colds a year are not modelled.
 - Toilet trips are at the low end of normal, because sleepers do not get up for a drink or a pee unless it is urgent.
 - Everyone sleeps 7.5–9 hours. Nobody has insomnia, small children or a late night after a festa.

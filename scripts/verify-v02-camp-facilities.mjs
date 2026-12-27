@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {addSite,advance,advanceUntil,village} from './fixtures.mjs';
-import {residentPlan} from '../web/v02/weekend/resident-decisions.js';
+import {residentPlan} from '../web/v02/weekend/resident-task.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {PROJECTS,PROCESSES,enableFastNavigation,arrangeGear,packGear,pitchGear,prepareCamp,queueSanitation,restore,restingDoor,save} from '../web/v02/weekend/simulation.js';
 import {basicNeeds} from '../web/v02/weekend/basic-needs.js';

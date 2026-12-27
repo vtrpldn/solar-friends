@@ -53,9 +53,10 @@ import {reviewClearing, reviewParking, reviewRemoval, showPlacementQuote} from '
 import {renderGoals} from './goals-ui.js';
 import {setShift} from './shift-roster.js';
 import {constructionReason} from './build-wait.js';
+import {renderBuildQueue,queuePlace} from './build-queue-ui.js';
 import {purchaseWarning} from './money-ahead.js';
 import {undoRemoval,canUndoRemoval} from './building-lifecycle.js';
-import {returnPickup,pickupFare} from './physical-trade.js';
+import {returnPickup,openTrip,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
@@ -78,6 +79,7 @@ import {renderCommunity,suggestBed} from './community-overview.js';
 import { homeReachable, availableHomes, homeResidents, assignHome } from './simulation.js';
 import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
+import { dryingSignature, looksYoung, seedlingModel, seedlingStep, sizeStand, standSize, youngAsset, youngScale } from './growth-look.js';
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
 import { bridgeWidthScale, siteDimensions, projectDescription } from './site-space.js';
@@ -113,7 +115,8 @@ import {siteMotion} from './site-actions.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
-import {residentPlan,disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
+import {residentPlan} from './resident-task.js';
+import {disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
 import {currentThought} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import {wellbeingLines} from './wellbeing.js';
@@ -217,7 +220,7 @@ import {
   plan,
   planRoadLine, planRoadStroke, pathErasePreview, erasePathStroke, cancelPath, removeProject,
   moveProject,
-  prioritize,
+  prioritize, moveInQueue, releaseFromQueue,
   cancelProject, cancelProjectError,
   supplyRun,
   resolveRain,
@@ -450,7 +453,7 @@ scene.add(ground);
 const horizon=walkingHills(ground,s.landSeed);
 scene.add(horizon.mesh);
 const rain = createRain(ground);
-scene.add(rain.mesh);
+scene.add(rain.mesh, rain.splashes);
 const finishStatic = model => compactModel(paintVillageModel(model));
 let accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
 scene.add(accessRoad);
@@ -533,14 +536,15 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes} = {}) {
+function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes, stand, young} = {}) {
   const model=tidalStage!==null ? createTidalStation(tidalStage) :
     createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed), production);
+  if(stand)sizeStand(model,stand.key,stand.size);
   if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
   const g = id==='clothesline'||id==='hammock'?paintVillageModel(model):finishStatic(model);
-  if(TREE_SPECIES[id])foliageWind.apply(mergeTreeColours(g));
+  if(TREE_SPECIES[id]||young)foliageWind.apply(mergeTreeColours(g));
   g.position.copy(world(x, z));
   g.rotation.y = rotation;
   scene.add(g);
@@ -875,6 +879,8 @@ function natureModel(p, def, depositKind) {
   const [w, d] = footprint(p), centre = world(p.x + (w - 1) / 2, p.z + (d - 1) / 2);
   const ground = (x, z) => elevationAt(centre.x + x, centre.z + z, s.elevationSeed, s.terrainPads) - centre.y;
   const raw = depositKind ? depositModel(depositKind, s.landSeed, p, depositStep(s.landSeed, p, PROCESSES[depositKind]), ground) : stumpModel(s, p, def.asset);
+  const seedling = depositKind ? null : seedlingStep(s, p);
+  if (seedling !== null) raw.add(seedlingModel(def.asset, seedling));
   const root = finishStatic(raw);
   scene.add(root);
   return root;
@@ -898,7 +904,7 @@ function syncBuildings() {
   }
   syncTerrain();
   ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
-    p => treeLook(s, PROJECTS, p));
+    p => treeLook(s, PROJECTS, p), p => heightShare(treeGrowth(p, calendar(s.time).absoluteDay)));
   syncNatureScatter();
   groundWear?.settle(s.projects,PROJECTS,footprint);
   autoConnectUtilities(s, PROJECTS);
@@ -913,7 +919,9 @@ function syncBuildings() {
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
     const harvest=fraction>=1&&(p.key==='quintal'||p.key==='solar-dryer');
-    const farmSignature=harvest?harvestSignature(p,s):cultivation&&cultivationSignature(p,s);
+    const stand=fraction>=1?standSize(s,p):1;
+    const drying=fraction>=1&&dryingSignature(s,p);
+    const farmSignature=drying||(stand<1?`stand:${stand}`:harvest?harvestSignature(p,s):cultivation&&cultivationSignature(p,s));
     let id = def.asset;
     if(GATHERING[p.key]&&(p.readyAt>s.time||(GATHERING[p.key].gatherLimit&&(p.extracted||0)>=GATHERING[p.key].gatherLimit)))id+='-gathered';
     if (p.key === "goat-pasture-empty" && p.stocked) id = "goat_pasture";
@@ -924,7 +932,8 @@ function syncBuildings() {
     const depositKind = natureLook && p.natural ? {'supply-2':'earth','supply-3':'stone'}[p.key] : null;
     const stump = natureLook && p.felled && def.kind === 'wild-tree';
     if (depositKind) id += `@${depositStep(s.landSeed, p, PROCESSES[depositKind])}`;
-    if (stump) id += stumpIsFresh(s, p) ? '@fresh-stump' : '@stump';
+    if (stump) id += (stumpIsFresh(s, p) ? '@fresh-stump' : '@stump') + (seedlingStep(s, p) ?? '');
+    if (def.kind === 'wild-tree' && looksYoung(s, p)) id = youngAsset(id);
     if (
       fraction < 1 &&
       assets.has(`${id}-construction-${fraction < 0.5 ? 0 : 1}`)
@@ -952,7 +961,7 @@ function syncBuildings() {
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
-        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
+        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest||drying?farmSignature:undefined, stand:stand<1?{key:p.key,size:stand}:null, young:!!p.young,
           tidalStage:isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null},
       );
       if (p.key === "road" && !finishedRoad) {
@@ -1001,7 +1010,7 @@ function syncBuildings() {
       const look = treeLook(s, PROJECTS, p);
       applyTreeLook(entry.root, look, (x, z) => elevationAt(x, z, s.elevationSeed, s.terrainPads));
       entry.growing = !!p.young;
-      if (p.young) entry.root.scale.multiplyScalar(heightShare(treeGrowth(p, calendar(s.time).absoluteDay)));
+      if (p.young) entry.root.scale.multiplyScalar(youngScale(s, p, def.asset));
       if (menuPreview && !p.felled) entry.root.scale.multiplyScalar(1.7);
       if (!p.felled && !entry.shaped) { shapeTree(entry.root, look); entry.shaped = true; }
       if (p.felled) {
@@ -1942,9 +1951,8 @@ $("show-controls").onclick = () => {
 $("close-controls").onclick = () => $("controls-dialog").close();
 $("controls-dialog").addEventListener('close', () => releasePause(controlsWasPaused));
 $("priority").onclick = () => {
-  prioritize(s, selected);
-  message(s.log[0]);
-  renderUI();
+  const p=s.projects.find(p=>p.id===selected);
+  if(p) changeQueue(p.prioritized ? 'release' : 'first', p);
 };
 $("remove-building").onclick = () => {
   const p = s.projects.find(p=>p.id===selected);
@@ -2961,7 +2969,8 @@ function renderCampProgress() {
 function runGoal(action) {
   if (action.unhide) { delete s.goals.hidden; persist(); refreshUI(); return; }
   if (action.hide) { s.goals.hidden=true; message('Goals hidden. Find them again in Almanac → Overview.'); persist(); refreshUI(); $("world").focus({preventScroll:true}); }
-  else if (action.prioritize) { prioritize(s,action.prioritize); message(s.log[0]); persist(); refreshUI(); }
+  else if (action.prioritize) changeQueue('first',{id:action.prioritize});
+  else if (action.release) changeQueue('release',{id:action.release});
   else if (action.build) { setPanel(null); startPlacement(action.build); }
   else if (action.category) { $("build-category").value=action.category; $("build-search").value=""; filterBuildings(); setPanel("build"); }
   else if (action.roster) {
@@ -3067,58 +3076,38 @@ function renderClockAndWeather() {
 }
 
 // Projects panel: planned work and the buildings around the village.
+const inspectFromProjects = p => {
+  inspectionOrigin={view:"projects-panel", site:p.id,scroll:$("projects-panel").scrollTop};
+  selected = p.id;
+  renderUI();
+  $("selection").scrollTop=0;
+  $("selection").focus({preventScroll:true});
+};
+// Every change to the build queue, from any panel.
+function changeQueue(kind,p,by) {
+  if (kind==='first') prioritize(s,p.id);
+  else if (kind==='move') { if(!moveInQueue(s,p.id,by)) return; }
+  else releaseFromQueue(s,p?.id);
+  message(s.log[0]);
+  persist();
+  refreshUI();
+}
 function renderProjectLists() {
-  $("tasks").replaceChildren();
+  renderBuildQueue($("tasks"),s,{illustrate,select:inspectFromProjects,act:changeQueue});
   $("completed-tasks").replaceChildren();
-  const builtCount = s.projects.filter(
-    (p) => !p.natural && p.key!=="road" && p.work >= PROJECTS[p.key].work,
-  ).length;
-  $("completed-panel").hidden = builtCount === 0;
-  $("completed-title").textContent = `Around the village · ${builtCount} built`;
-  const paths = pathRoutes(s.projects,PROJECTS.road.work);
-  for (const p of s.projects) {
-    if(p.natural)continue;
-    const path=p.key==="road" && paths.get(pathId(p));
-    if(p.key==="road" && path?.head!==p)continue;
-    const d = PROJECTS[p.key],
-      div = document.createElement("div");
-    div.className = "task";
+  const built = s.projects.filter(p => !p.natural && p.key!=="road" && p.work >= PROJECTS[p.key].work);
+  $("completed-panel").hidden = built.length === 0;
+  $("completed-title").textContent = `Around the village · ${built.length} built`;
+  for (const p of built) {
+    const d = PROJECTS[p.key], div = document.createElement("div");
+    div.className = "task complete";
     const b = document.createElement("button");
-    const done = p.work >= d.work;
-    div.classList.toggle("complete", done);
-    const construction = constructionProgress(s, p, d, requiredLoads(p));
-    b.innerHTML = `<img alt=""/><span>${projectLabel(p, PROJECTS,s)}</span><em>${done ? "✓" : construction.phase}</em>`;
+    b.innerHTML = `<img alt=""/><span>${projectLabel(p, PROJECTS,s)}</span><em>✓</em>`;
     illustrate(b.querySelector("img"), d.asset);
-    if(path){
-      b.querySelector("span").textContent="Village path";
-      b.querySelector("em").textContent=path.laid*2+" / "+path.count*2+" m";
-    }
     b.dataset.project=p.id;
-    b.onclick = () => {
-      inspectionOrigin={view:"projects-panel", site:p.id,scroll:$("projects-panel").scrollTop};
-      selected = p.id;
-      renderUI();
-      $("selection").scrollTop=0;
-      $("selection").focus({preventScroll:true});
-    };
+    b.onclick = () => inspectFromProjects(p);
     div.append(b);
-    if(path){
-      const progress=document.createElement("progress");
-      progress.max=path.count;
-      progress.value=path.laid+p.work/d.work;
-      progress.setAttribute("aria-label","Path laid");
-      const status=document.createElement("small");
-      status.className="task-work-status";
-      status.textContent=construction.phase+" · "+construction.workers;
-      div.append(progress,status);
-    }else if (!done) {
-      div.append(constructionMeters(p, d, requiredLoads(p)));
-      const workStatus = document.createElement("small");
-      workStatus.className = "task-work-status";
-      workStatus.textContent = `${construction.detail} · ${construction.workers}`;
-      div.append(workStatus);
-    }
-    $(done ? "completed-tasks" : "tasks").append(div);
+    $("completed-tasks").append(div);
   }
 }
 
@@ -3209,6 +3198,9 @@ function renderResidents() {
     const pick=document.createElement('button');pick.className='resident-picker';
     pick.setAttribute('aria-pressed',String(chosen));pick.setAttribute('aria-label',`View ${r.name}`);
     pick.append(portrait,name,status,energy);
+    const plan=residentPlan(s,r,PROJECTS,PROCESSES,requiredLoads);
+    const why=document.createElement('span');why.className='resident-why';why.textContent=plan.why;
+    if(!r.farewell&&!r.welcome)pick.append(why);
     pick.onclick=()=>{expandedResident=r.id;refreshUI();$("resident-detail").scrollTop=0;$("roster").querySelector(`[data-resident="${r.id}"] button`)?.focus();};
     div.append(pick);
     if(chosen){
@@ -3269,7 +3261,6 @@ function renderResidents() {
         paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3');
         paragraph('Full bars mean needs are met.','small');
         detail.append(needs);
-        const plan=residentPlan(s,r,PROJECTS,PROCESSES);
         const choices=document.createElement('dl');
         choices.className='resident-plan';
         for(const [label,text] of [['Why',plan.why],['Up next',plan.next],['Suggestion',plan.suggestion]]){
@@ -3402,15 +3393,16 @@ function renderResidents() {
 // Town trips, purchases, sales and journeys under way.
 function renderTownAndTrade() {
   const purchase = MATERIALS[$("purchase").value];
+  const riding = returnPickup(s) || openTrip(s,$("purchase").value,MATERIALS), fare = riding ? 0 : pickupFare(s);
   $("town").textContent =
-    `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl((purchase.price + pickupFare(s)))} ${returnPickup(s)?"· existing trip, no extra fuel":"incl. transport"}`;
+    `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl(purchase.price + fare)} ${riding?"· existing trip, no extra fuel":"incl. transport"}`;
   const townHour=((540+s.time*.45)/60)%24;
   const supplierIssue=(townHour<7||townHour>=18) ? "Town opens at 07:00; pickups stop departing at 18:00. Planned construction and food pickups retry automatically." : supplierError(s,{[$("purchase").value]:purchase.quantity},MATERIALS);
   const missingSpace = Math.ceil(storedMaterials(s) + inboundStock(s) + purchase.quantity - storageCapacity(s));
   const storageIssue = missingSpace > 0 ? `Free ${missingSpace} storage ${missingSpace===1?'space':'spaces'} for this order. Incoming supplies already have space reserved.` : '';
   disabledReason($("town"), supplierIssue || storageIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
   $("town").disabled =
-    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
+    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!riding)) || spendableMoney(s) < purchase.price + fare || s.stage !== "playing";
   $("inventory").textContent = Object.keys(MATERIALS)
     .map((id) => materialText(id, materialCount(s, id)))
     .join(" · ");
@@ -3519,12 +3511,14 @@ function renderPath(p){
   $("road-edit").dataset.tile = p.id;
   showRoadEdit(roadFinish(p));
   $("path-surface").hidden=!!p.removal;
-  $("path-priority").hidden=!!p.removal || !path?.head || !!path.head.prioritized;
+  $("path-priority").hidden=!!p.removal || !path?.head;
+  $("path-priority").textContent=path?.head?.prioritized?"✓ Doing this next · Undo":"Do this next";
+  $("path-priority").setAttribute("aria-pressed",String(!!path?.head?.prioritized));
   $("path-cancel").hidden=!!p.removal || !path?.head || path.count-path.laid===1 && path.head.work>0;
   $("path-erase").hidden=!!p.removal;
   $("path-lift").hidden=p.removal ? p.removal.work>0 : p.work<PROJECTS.road.work;
   $("path-lift").textContent=p.removal?"Keep this section":"Lift this section";
-  $("path-priority").onclick=()=>{prioritize(s,p.id);message(s.log[0]);persist();refreshUI();};
+  $("path-priority").onclick=()=>changeQueue(path.head.prioritized?"release":"first",path.head);
   $("path-cancel").onclick=()=>{
     const error=cancelPath(s,p);
     if(error)return message(error);
@@ -3607,9 +3601,12 @@ function renderSelection() {
     const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
       `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : p.localSupply ? "Residents are making the rest of the materials." : "Materials reserved."} ${p.localSupply ? "Full bill" : "Reserved bill"}: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
-    disabledReason($("priority"), p.work < PROJECTS[p.key].work ? "Residents already build this first." : "Construction is complete; this building no longer needs construction priority.");
-    $("priority").disabled = p.work >= PROJECTS[p.key].work || !!p.prioritized;
-    $("priority").textContent = p.prioritized && p.work < PROJECTS[p.key].work ? "✓ Next in line" : "Do this next";
+    const building = p.work < PROJECTS[p.key].work && !p.removal;
+    $("queue-place").textContent = building ? queuePlace(s,p) : "";
+    $("priority").hidden = !building;
+    $("priority").setAttribute("aria-pressed", String(!!p.prioritized));
+    $("priority").textContent = p.prioritized ? "✓ Doing this next · Undo" : "Do this next";
+    $("priority").title = p.prioritized ? "You put this first. Press to let residents decide again." : "Put this first in the build queue.";
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;
     const cancelError = cancelProjectError(s, p.id);
     $("cancel-project").disabled = !!cancelError;
@@ -3637,7 +3634,7 @@ const villageScreens=createVillageScreens({
   goal:action=>{
     if (action.build||action.category) $("management").close();
     runGoal(action);
-    if (action.prioritize) management.open('overview');
+    if (action.prioritize||action.release) management.open('overview');
   },
   changed:text=>{persist();refreshUI();message(text);},
   open:(screen,options)=>management.open(screen,options),
@@ -4060,7 +4057,12 @@ function frame(now) {
   const residentSeconds=paused || document.hidden ? 0
     : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
   animateResidents(residentSeconds, visual, arrivalTime);
-  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL);
+  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL,PROJECTS);
+  if(!scalePreview&&!menuPreview){
+    const view=walk.resident?walk.camera:camera,side=view.matrixWorld.elements;
+    whistle.village({s,actors,paused,defs:PROJECTS,metres:METRES_PER_CELL,focus:walk.resident?view.position:controls.target,
+      right:{x:side[0],z:side[2]},zoom:walk.resident?1:camera.zoom},dt);
+  }
   if(!scalePreview && !menuPreview)streetLife(s,actors,visual,residentSeconds,whistle,walk.resident?walk.camera.position:controls.target);
   visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
@@ -4068,7 +4070,7 @@ function frame(now) {
   riverTime += ambientMotion ? dt : 0;
   river.update(riverTime);
   if(ocean)ocean.update(riverTime,tideAt(visual.time).level);
-  rain.update(s.rain && !reducedMotion(), dt, walk.resident ? 1 : camera.zoom);
+  rain.update(s.rain && !reducedMotion(), dt, walk.resident ? 1 : camera.zoom, lightingAt(visual.time).sun.daylight);
   updateSunlight(visual.time, dt);
   if (!menuPreview && now - lastUI > 450) {
     if (s.log[0] !== latestMessage) {
@@ -4351,6 +4353,16 @@ function animateResidents(seconds, visual, arrivalTime) {
     if(motion==='walk' && r.downtime?.kind==='walk'){
       for(const arm of g.rig.arms){
         arm.shoulder.rotation.x=.48;arm.elbow.rotation.x=-.65;
+      }
+    }
+    // Caught out in the rain: chin down, and a hand over the head for anyone without a hat.
+    const wet=g.userData.wet=THREE.MathUtils.damp(g.userData.wet||0,s.rain && motion==='walk' && !g.rig.plate ? 1 : 0,4,seconds);
+    if(wet>.01){
+      const arm=g.rig.arms[i%2];
+      g.rig.head.rotation.x+=.2*wet;
+      if(!g.rig.hat){
+        arm.shoulder.rotation.x=THREE.MathUtils.lerp(arm.shoulder.rotation.x,-2.35,wet);
+        arm.elbow.rotation.x=THREE.MathUtils.lerp(arm.elbow.rotation.x,-1.25,wet);
       }
     }
     if(motion==='work' && r.needs?.fun>80 && r.energy>55)

@@ -29,7 +29,10 @@ try {
   assert.equal(await card.locator('[data-goal-act="roof"]').count(),1,'with the table under way, the card moves on to the next goal');
   await card.locator('[data-goal-act="open-seats"]').click();
   await card.locator('[data-goal-act="first"]').click();
-  await card.locator('[data-goal-act="first"]').waitFor({state:'detached'});
+  const first=card.locator('[data-goal-act="first"][aria-pressed="true"]');
+  assert.equal(await first.innerText(),'✓ Doing this next · Undo');
+  await first.click();
+  assert.equal(await card.locator('[data-goal-act="first"]').innerText(),'Do this next','pressing again hands the choice back');
   await card.locator('[data-goal-act="open-stove"]').click();
   await card.locator('[data-goal-act="stove"]').click();
   await page.mouse.move(620,470);await page.mouse.move(640,480);

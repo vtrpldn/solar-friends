@@ -38,11 +38,12 @@ function goalRow(s,goal,act,open){
   }
   if(site){
     row.append(el('small',projectLabel(site,PROJECTS,s)+' · '+constructionReason(s,site)));
-    if(!site.prioritized){
-      const first=el('button','Do this next');
-      first.type='button';first.dataset.goalAct='first';first.onclick=()=>act({prioritize:site.id});
-      row.append(first);
-    }
+    // The same switch as in the build queue and the building's own panel.
+    const first=el('button',site.prioritized?'✓ Doing this next · Undo':'Do this next');
+    first.type='button';first.dataset.goalAct='first';
+    first.setAttribute('aria-pressed',String(!!site.prioritized));
+    first.onclick=()=>act(site.prioritized?{release:site.id}:{prioritize:site.id});
+    row.append(first);
   }else{
     const button=el('button',goal.act.label);
     button.type='button';button.dataset.goalAct=goal.id;button.onclick=()=>act(goal.act);

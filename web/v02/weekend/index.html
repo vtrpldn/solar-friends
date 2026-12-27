@@ -46,6 +46,7 @@
     <link rel="stylesheet" href="./alerts.css" />
     <link rel="stylesheet" href="./first-person.css" />
     <link rel="stylesheet" href="./resident-bubbles.css" />
+    <link rel="stylesheet" href="./build-queue.css" />
   <style>
 #world-loading{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:14px;background:#e4edda;color:#234337;font:bold 20px Outfit,system-ui}
 #world-loading progress{accent-color:#315943;width:190px}
@@ -201,7 +202,7 @@
       <button class="panel-close" data-close-panel aria-label="Close projects">
         ×</button
       ><small>VILLAGE WORK</small>
-      <h2>Projects</h2>
+      <h2>Build queue</h2>
       <small class="paused-note">Ⅱ Village paused</small>
       <button id="open-directory" aria-haspopup="dialog">Find &amp; compare buildings</button>
       <div id="tasks"></div>
@@ -274,6 +275,7 @@
         <button id="path-lift">Lift this section</button>
       </div>
       <div id="construction-summary" hidden>
+        <p id="queue-place"></p>
         <strong id="construction-detail"></strong>
         <div class="construction-meters">
           <label><span id="load-text"></span><progress id="load-progress" max="1"></progress></label>
@@ -485,8 +487,8 @@
           <p id="save-link-status" class="hint"></p>
           <fieldset class="audio-controls"><legend>Sound</legend>
             <label for="audio-music">Music <input id="audio-music" type="range" value="0" min="0" max="100" step="1" aria-label="Music volume" /></label>
-            <label for="audio-ambience">Village ambience <input id="audio-ambience" type="range" min="0" max="100" value="0" aria-label="Village ambience volume" /></label>
-            <small>Weather, coast and nearby work follow the camera.</small>
+            <label for="audio-ambience">Village sounds <input id="audio-ambience" type="range" min="0" max="100" value="40" aria-label="Village sounds volume" /></label>
+            <small>Building, meals, animals and weather near the camera.</small>
             <label for="audio-effects">Interaction sounds <input id="audio-effects" type="range" min="0" max="100" step="1" aria-label="Interaction sounds volume" /></label>
             <small>Music starts off each session. Slide to zero to mute.</small>
           </fieldset>

@@ -1,12 +1,8 @@
-import {counted} from './amounts.js';
-import {campLoads} from './portable-camp.js';
 import {calendar,HOUR,weatherAt} from './weather.js';
 import {foodPortions} from './food-storage.js';
 import {profileFor,FULL_EXPERIENCE} from './resident-personality.js';
 import {atOdds} from './friction.js';
-import {workPreference,aspirationStatus} from './resident-mind.js';
-import {nodeIndex,tendedProjects} from './wild-land.js';
-import {daysToHarvest} from './cultivation.js';
+import {workPreference} from './resident-mind.js';
 import {restedPace} from './house-comfort.js';
 
 export const disciplines={
@@ -113,65 +109,4 @@ export function routineBonus(period,kind,favorite){
   if(period==='Weekend hobby')return favorite?5:0;
   if(period==='Evening wind-down')return ['fire','reading','breather'].includes(kind)?3:0;
   return 0;
-}
-
-export function residentPlan(s,r,defs,recipes){
-  const sites=tendedProjects(s,defs);
-  const op=s.operations?.find(o=>o.id===r.operation&&!o.done);
-  const job=sites.find(p=>p.id===r.job);
-  const forecast=shiftForecast(s);
-  const portionCount=foodPortions(s);
-  const water=s.infrastructure?nodeIndex(s.infrastructure).live.reduce((n,p)=>
-    n+(p.enabled&&!['coop','goat_pasture','wetland'].includes(p.kind)?p.water[0]:0),0):0;
-  const hint=r.resumeWork;
-  const previous=hint?.until>s.time && (hint.kind==='project'
-    ?sites.find(p=>p.id===hint.id&&!p.removal&&p.work<defs[p.key].work)
-    :s.operations?.find(o=>o.id===hint.id&&!o.done));
-  const task=r.needTask;
-  const period=routine(s,r);
-  const field=op?discipline(op,recipes[op.recipe]):job?'building':null;
-  const unpacking=r.unpack&&(r.action==='unpack'||r.action==='idle')&&!task&&!r.sleepUntil&&!r.tentPhase;
-  let why='I’m free to help when a job opens up.';
-  if(task)why=task.conversation?.kind==='support'?'One of us needs a listening ear.':task.label;
-  else if(r.outsideWork||r.action==='town')why='I have a commitment in town.';
-  else if(r.tentPhase||r.sleepUntil||r.action==='rest')why='I’m recovering my energy.';
-  else if(unpacking){
-    const item=campLoads(s)[r.unpack?.load];
-    const name=item?.name||'camp gear';
-    why=r.unpack.phase==='carry'?'I’m carrying '+name+(item?.dismantle&&!item.destination?' to storage.':' to its spot.'):
-      item?.dismantle?'I’m taking down '+name+'.':'I’m fetching '+name+(item?.stored?' from storage.':' from the cars.');
-  }
-  else if(r.stockRun)why='I’m restocking a shelf so supplies are closer to where we use them.';
-  else if(r.cargo)why='I’ll deliver what I’m carrying before changing jobs.';
-  else if(op||job){
-    const name=op?(recipes[op.recipe]?.name||'Water service'):defs[job.key].name;
-    const reason=op?.water?'The village needs water service.':
-      forecast.lowFood&&recipes[op?.recipe]?.output?.meals?'We have less than two meals per person.':
-      op?.farm?.action==='harvest'?'The crop is ready.':
-      job?.prioritized?'This project has priority.':
-      field&&level(r,field)>0?'I have practice in '+disciplines[field].toLowerCase()+'.':
-      'I’m keeping my place on this job.';
-    why=name+' · '+reason;
-  }else if(r.action==='service'||r.linkJob!=null)why='I’m keeping village equipment working.';
-  else if(r.downtime)why=period+' · '+(r.downtime.label||profileFor(r).hobby);
-  const next=unpacking?(r.unpack.phase==='fetch'?'Carry the gear':'Set down the gear'):r.cargo?'Unload first':r.energy<35?'Rest when free':
-    previous?'Try to resume '+(hint.kind==='project'?defs[previous.key].name:recipes[previous.recipe]?.name||'water service'):
-    forecast.lowFood?'Look for food work':forecast.dusk?'Finish up before dark':
-    forecast.rain?'Look for sheltered work':profileFor(r).hobby;
-  const suggestion=(text,screen)=>({why:why||'Taking a break',next,suggestion:text,screen});
-  if(portionCount<s.people.length*3){
-    let days=Infinity;
-    for(const p of sites)if(!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false)
-      for(const b of p.cultivation?.beds||[])if(b.stage==='growing')days=Math.min(days,daysToHarvest(s,p,b));
-    return suggestion('We have '+counted(portionCount,'portion')+'.'+(Number.isFinite(days)?' The next growing crop may take '+counted(days,'day')+'.':'')+' Check the kitchen and food reserve.','food');
-  }
-  if(water<s.people.length*2.5)return suggestion('We have about '+Math.floor(water)+' L of clean water. Let’s check the tanks.','water');
-  const worn=sites.find(p=>!p.removal&&p.condition>=70&&p.condition<73);
-  if(worn)return suggestion(defs[worn.key].name+' is at '+Math.floor(worn.condition)+'% condition. Let’s check our repair supplies.','resources');
-  if(s.upkeep?.jobs.some(j=>!j.done))return suggestion('Check the maintenance queue for supplies before repairs fall behind.','finances');
-  const lonely=s.people.find(p=>p!==r&&p.needs?.social<30);
-  if(lonely)return suggestion(lonely.name+' could use company. Let’s invite friends for a break.','directory');
-  if(forecast.rain)return suggestion('Rain is forecast. Let’s plan some indoor work.','directory');
-  const wish=aspirationStatus(s,r,defs);
-  return suggestion(wish.complete?'Let’s make time for '+profileFor(r).hobby.toLowerCase()+'.':wish.reason,'directory');
 }
