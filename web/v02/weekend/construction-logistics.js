@@ -52,7 +52,7 @@ export function constructionProgress(state, project, definition, loads) {
 export function constructionStatus(state, project, definition, loads) {
   const crew = state.people.filter(r => r.job === project.id);
   if (project.localSupply) return `Workshops are making the materials · ${Math.floor(localShare(project)*100)}% ready`;
-  if (project.pendingMaterials && state.delivery?.shipments?.some(part => part.project === project.id)) return 'Materials purchased · supplier truck on its way';
+  if (project.pendingMaterials && state.delivery?.shipments?.some(part => part.project === project.id)) return state.delivery.gate ? 'Materials left at the gate · residents are carrying them in' : 'Materials purchased · supplier truck on its way';
   if (project.pendingMaterials && projectFreight(state, [project]).truck) return 'Materials purchased · waiting for a supplier truck';
   if (project.pendingMaterials) return activeTrips(state).some(trip=>(trip.projects || [trip.project]).includes(project.id)) ? 'Materials purchased · resident collecting in town' : 'Materials purchased · waiting for town pickup';
   if (project.digging > 0) return `Levelling the ground by hand · about ${Math.ceil(project.digging/HOUR)} person-hours left`;

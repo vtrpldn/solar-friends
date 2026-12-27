@@ -19,6 +19,7 @@ Separate current gameplay and operational guidance from historical plans and dat
 - [Resident animation rehearsals](../web/v02/residents/README.md)
 - [Neighbours, mutirões, courses and festas](village-life.md)
 - [How long things take people](people-times.md)
+- [The farm track: mud, ruts, work and moving it](farm-track.md)
 - [Toilets, tanks and emptying](sanitation.md)
 - [Building order and shared errands](building-order.md)
 - [Deferred gameplay ideas](gameplay-ideas.md): proposals, not promises or implemented mechanics.

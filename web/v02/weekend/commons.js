@@ -11,7 +11,7 @@ export const methods=['consent','consensus','majority'];
 export const subjects=['rules','membership','land','water','spending','work'];
 export const commitments=['Share hauling fairly','Make time for care','Welcome neighbours'];
 export const targets=['Drinking reserve','Village crops eaten','No missed meals','Positive operating margin'];
-const actions=['fitting','purchase','bulk','remedy','judgment','field','resize','bed','welcome','build','remove','move','rules','rota','renew','rotation','buy'];
+const actions=['fitting','purchase','bulk','remedy','judgment','field','resize','bed','welcome','build','remove','move','rules','rota','renew','rotation','buy','track'];
 const today=s=>calendar(s.time).absoluteDay;
 const active=new WeakMap();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -40,6 +40,7 @@ export function validCommons(s){
     typeof p.label==='string'&&validRules(p.rules)&&typeof p.delegate==='boolean'&&
     p.replies&&typeof p.replies==='object'&&Object.values(p.replies).every(v=>typeof v==='string')&&validNumber(p.at)&&validNumber(p.revision)&&validNumber(p.cap)&&
     (p.type!=='rules'||validRules(p.args[0]))&&
+    (p.type!=='track'||Array.isArray(p.args[0])&&p.args[0].length===2&&p.args[0].every(Number.isInteger))&&
     (p.type!=='rota'||Array.isArray(p.args[0])&&p.args[0].every(id=>typeof id==='string'))&&
     (p.type!=='bulk'||Array.isArray(p.args[1])&&p.args[1].every(Number.isInteger)&&!!p.args[2])&&
     (p.type!=='fitting'||['ollas','pipes','trellis'].includes(p.args[1]))&&

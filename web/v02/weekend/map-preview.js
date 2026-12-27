@@ -1,7 +1,8 @@
 import {MAP_HALF} from './map-size.js';
 import {elevationVertex} from './elevation.js';
 import {BIOMES} from './world-settings.js';
-import {roadCenter,ROAD_END_Z} from './road-layout.js';
+import {layoutOf} from './road-layout.js';
+import {trackForLand} from './road-planner.js';
 import {riverCenter,riverWidth} from './river-layout.js';
 import {shoreZ,BEACH} from './coast-layout.js';
 
@@ -56,9 +57,13 @@ export function drawMap(canvas,seed,settings,village,center){
     ctx.fill();
   }
   if(ocean)for(const [distance,color] of [[0,'#e0f5da'],[1.4,'#79cec1'],[6,'#46abae'],[16,'#297e97']])coast(distance,color);
-  ctx.strokeStyle='#efd49c';ctx.lineWidth=3;ctx.beginPath();
-  for(let z=-side;z<=ROAD_END_Z;z++)ctx.lineTo(roadCenter(z),z);
+  // Ready-made villages keep the original entrance.
+  const track=village?null:trackForLand({landSeed:seed,elevationSeed:seed,worldSettings:settings});
+  const road=layoutOf(track?.route,track?.park);
+  ctx.strokeStyle='#efd49c';ctx.lineWidth=2.4;ctx.beginPath();
+  for(const p of road.points)ctx.lineTo(p.x,p.z);
   ctx.stroke();
+  if(track)center={x:32+road.centre.x/2,z:32+road.centre.z/2};
   const pin=()=>{
     ctx.fillStyle='#fff6da';ctx.strokeStyle='#344931';ctx.lineWidth=1;
     ctx.beginPath();ctx.arc(...point(center.x,center.z),3.5,0,2*Math.PI);ctx.fill();ctx.stroke();

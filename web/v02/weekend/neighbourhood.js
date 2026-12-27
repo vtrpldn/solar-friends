@@ -53,7 +53,7 @@ const interest={
 const performance=kind=>['samba','peDeSerra','frevo','repente','fireSong','capoeira','concert'].includes(kind);
 const ready=(s,p)=>social(s,p) && !p.sleepUntil && !p.outsideWork && !p.cargo && !p.needTask &&
   !p.tentPhase && !p.canoe && p.job==null && p.operation==null && p.linkJob==null &&
-  !['town','build','produce','install','service'].includes(p.action);
+  !['town','build','produce','install','service','roadwork'].includes(p.action);
 
 // A person can enjoy joining a friend's hobby without knowing how to lead it.
 function hobbies(profile,hour,weekend,near,month){

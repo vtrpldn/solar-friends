@@ -141,7 +141,8 @@ import { autoConnectUtilities } from "./auto-utilities.js";
 import { findInstallation, lineOffer } from "./utility-lines.js";
 import { placementHint } from "./utility-planning-ui.js";
 import { townCarPose } from "./town-trip.js";
-import { accessRoadAt, PARKING_SITE } from "./road-layout.js";
+import { layFarmTrack } from './farm-track.js';
+import { trackAt, parkingSite, roadOf } from "./road-layout.js";
 import { MAP_CELLS, MAP_HALF, CELL_MIN, CELL_MAX } from "./map-size.js";
 import { fitTerrainCamera } from "./camera-depth.js";
 import { elevationAt, foundationPad } from "./elevation.js";
@@ -159,7 +160,7 @@ import { illustrate } from "./ui-art.js";
 import { createUtilitiesPreview } from "./utilities-preview.js";
 import { amount, facts, outOf } from "./amounts.js";
 import { infrastructureStep, exteriorOnly, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
-import { createAccessRoad } from "./access-road.js";
+import { createAccessRoad, createTrackSurfaces, trackLook } from "./access-road.js";
 import { captureMotion, interpolateMotion } from "./presentation.js";
 import { installCameraNavigation } from "./camera-navigation.js";
 import { createShuttle, createJimny, createDeliveryTruck, createCargoBundle } from "../library/vehicles.js";
@@ -175,6 +176,7 @@ import {
 import { createRiver } from "./river.js";
 import { riverBankAt, riverAccess, riverCenter, riverWidth } from "./river-layout.js";
 import { installCampUI } from "./camp-ui.js";
+import { installTrackUI } from "./track-ui.js";
 import { installDock, constructionMeters, searchBuildings } from './desktop-ui.js';
 import {campLoads} from "./portable-camp.js";
 import { campFacing } from "./camp.js";
@@ -328,7 +330,7 @@ try {
     villageSaves.track(s.mode || 'story');
     const loaded=loadVillage(localStorage,SAVE,restore);
     if(loaded) s=loaded;
-    else applySettings(s,{...DEFAULT_SETTINGS,coast:'ocean'});
+    else layFarmTrack(applySettings(s,{...DEFAULT_SETTINGS,coast:'ocean'}));
   }
 } catch { loadFailure=true; }
 if(loadFailure) {
@@ -466,9 +468,23 @@ scene.add(rain.mesh, rain.splashes);
 const finishStatic = model => compactModel(paintVillageModel(model));
 // What stands still is drawn from shared meshes; each model stays for clicks and measuring.
 const staticBatches = createStaticBatches(scene, foliageWind);
-let accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
+let accessRoad = finishStatic(createAccessRoad(s)), accessRoadRevision = s.mainRoad.revision;
 scene.add(accessRoad);
 staticBatches.place(accessRoad);
+// The track itself is redrawn as it wears, dries and is worked on.
+let trackSurface = null, trackDrawn = null;
+function syncTrackSurface(terrainChanged = false) {
+  const look = trackLook(s);
+  if (look === trackDrawn && !terrainChanged) return;
+  trackDrawn = look;
+  if (trackSurface) {
+    scene.remove(trackSurface);
+    for (const part of trackSurface.children) part.geometry.dispose();
+  }
+  trackSurface = createTrackSurfaces(s);
+  scene.add(trackSurface);
+}
+syncTrackSurface();
 const river = createRiver(s.landSeed);
 let riverTime=0;
 scene.add(finishStatic(river.root), paintVillageModel(river.current));
@@ -577,7 +593,7 @@ const undergrowth=BIOMES[settingsFor(s.landSeed).biome].trees.filter(id=>!PROJEC
 const groundPlants=undergrowth.length?undergrowth:['landscape-7','landscape-0'];
 for(let i=0;i<100&&!natureLook;i++){
   const x=32+(undergrowthRandom()-.5)*120,z=32+(undergrowthRandom()-.5)*120;
-  if(Math.hypot(x-s.stock.x,z-s.stock.z)<9 || coastAt(x,z,BEACH,s.landSeed) || riverBankAt(x,z,1,s.landSeed)||accessRoadAt(x,z,2))continue;
+  if(Math.hypot(x-s.stock.x,z-s.stock.z)<9 || coastAt(x,z,BEACH,s.landSeed) || riverBankAt(x,z,1,s.landSeed)||trackAt(s,x,z,2))continue;
   scenery.add(prop(groundPlants[Math.floor(undergrowthRandom()*groundPlants.length)],x,z,undergrowthRandom()*Math.PI*2));
 }
 if (menuPreview) {
@@ -647,7 +663,7 @@ const vehicles = [0, 1].map((index) => {
   for (const wheel of wheels) model.remove(wheel);
   const root = compactModel(model);
   root.add(...wheels);
-  const pose = vehiclePose(ARRIVAL_DURATION, index);
+  const pose = vehiclePose(ARRIVAL_DURATION, index, roadOf(s));
   root.position.set(pose.x, 0, pose.z);
   scene.add(root);
   return { root, wheels };
@@ -712,12 +728,12 @@ function waitingLoads() {
 }
 function updateTruck(lag, seconds) {
   const d = s.delivery, parked = d && d.left <= 0;
-  const pose = truckPose(d && { left: parked ? 0 : d.left + lag }, s.truckLeaving && { left: s.truckLeaving.left + lag });
+  const pose = truckPose(d && { left: parked ? 0 : d.left + lag }, s.truckLeaving && { left: s.truckLeaving.left + lag }, roadOf(s));
   placeVehicle(truck, pose, 2.3, 1, 0.48);
   truck.root.updateMatrixWorld();
   const waiting = waitingLoads();
   const slotWorld = (index) => {
-    const slot = pileSlot(index);
+    const slot = pileSlot(index, roadOf(s));
     return new THREE.Vector3(slot.x, elevationAt(slot.x, slot.z, s.elevationSeed, s.terrainPads) + slot.y, slot.z);
   };
   let hook = CRANE_REST, landed = 0;
@@ -842,7 +858,7 @@ const assets = new Set(ASSETS.map((a) => a.id));
 let terrainRevision = 0;
 let terrainPadCount = s.terrainPads?.length || 0, terrainLayer = s.terrainPads;
 function syncTerrain() {
-  if (terrainLayer === s.terrainPads && terrainPadCount === (s.terrainPads?.length || 0)) return;
+  if (terrainLayer === s.terrainPads && terrainPadCount === (s.terrainPads?.length || 0) && accessRoadRevision === s.mainRoad.revision) return;
   terrainRevision++;
   natureSignature=null;
   terrainLayer = s.terrainPads;
@@ -851,9 +867,11 @@ function syncTerrain() {
   staticBatches.discard(accessRoad);
   scene.remove(accessRoad);
   disposeModel(accessRoad);
-  accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
+  accessRoad = finishStatic(createAccessRoad(s));
+  accessRoadRevision = s.mainRoad.revision;
   scene.add(accessRoad);
   staticBatches.place(accessRoad);
+  syncTrackSurface(true);
   for (const p of s.projects.filter((p) => p.key === "road")) {
     const entry = buildings.get(p.id);
     if (entry) discardBuilding(p.id, entry);
@@ -912,7 +930,7 @@ function syncBuildings() {
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
   const moved = layoutMoved(s), terrain = terrainRevision;
   if (moved) {
-    connections = roadConnections(s.projects, PROJECTS.road.work);
+    connections = roadConnections(s.projects, PROJECTS.road.work, (x, z) => trackAt(s, x, z));
     coveredRoads = coveredRoadCells(s.projects, footprint);
     const ids = new Set(s.projects.map(p => p.id));
     for (const [id, entry] of buildings) if (!ids.has(id)) discardBuilding(id, entry);
@@ -1478,9 +1496,10 @@ function startPlacement(key, id = null) {
   );
   renderUI();
   if (PROJECTS[key].fixedSite) {
-    focus(PARKING_SITE);
-    cell={x:PARKING_SITE.x,z:PARKING_SITE.z};
-    placementRotation=PARKING_SITE.rotation;
+    const parking=parkingSite(s);
+    focus(parking);
+    cell={x:parking.x,z:parking.z};
+    placementRotation=parking.rotation;
     updatePlacementPreview();
     const resume=holdPause();
     const issue=placementError(s,key,cell.x,cell.z,null,placementRotation);
@@ -1584,6 +1603,15 @@ let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,
     return ()=>releasePause(resume);
   },
 });
+const trackUI = installTrackUI({
+  state: () => s, scene, hit, message, persist, elevationAt,
+  busy: () => !!placing || !!openPanel || farmingUI.placingField() || s.stage !== 'playing',
+  buyStone: () => management.open('resources'),
+  refresh: () => { syncBuildings(); syncTrackSurface(); refreshUI(); requestSceneRender(); },
+  clearSelection: () => { selected = null; setPanel(null); },
+  focus,
+});
+$("open-track").onclick = () => { $("systems-menu").open = false; trackUI.open(true); };
 campUI = installCampUI({state:()=>s,scene,campGroup,actors,world,hit,camera,message,persist,
   finish: finishStatic,
   placing:()=>!!placing||!!openPanel||farmingUI.placingField(),
@@ -1853,7 +1881,7 @@ $("world").addEventListener("click", (e) => {
   activateMap(e);
 });
 function activateMap(e) {
-  if (campUI.click(e)) return;
+  if (campUI.click(e) || trackUI.click(e)) return;
   if (!placing && openPanel !== 'terrain-panel' && !farmingUI.placingField() && lenses.pick(e.clientX,e.clientY)) return;
   const p = hit(e);
   if (!p) return;
@@ -1941,6 +1969,7 @@ function activateMap(e) {
       )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id ||
       s.projects.find(p=>p.felled && p.x===x && p.z===z)?.id || null;
     openedStump = s.projects.find(p=>p.id===selected)?.felled ? selected : null;
+    if (!selected && !picked && trackAt(s,x,z)) return trackUI.open();
     if (!selected && coastAt(x,z,0,s.landSeed))message(tideText(s.time)+' · Click the tide beside the clock to visit the shore.');
     if (selected && lenses.active && openPanel) setPanel(null);
     renderUI();
@@ -2096,6 +2125,7 @@ function stepBack(e) {
     field.dispatchEvent(new Event('input', {bubbles: true}));
     return;
   }
+  if (trackUI.isOpen && !field) return trackUI.close();
   const popup = document.querySelector('#systems-menu[open], #almanac-menu[open], .weather-forecast[open]');
   if (popup) {
     popup.open = false;
@@ -2520,7 +2550,7 @@ $("confirm-reset").onclick = () => {
   const {coast='ocean',oceanReach=OCEAN_REACH.default}=s.worldSettings||{};
   const seed = freshLandSeed();
   const fresh = mode === "sandbox" ? createSandbox(seed) : createWeekend(seed);
-  applySettings(fresh,{...DEFAULT_SETTINGS,coast,oceanReach});
+  layFarmTrack(applySettings(fresh,{...DEFAULT_SETTINGS,coast,oceanReach}));
   try {
     if (!villageSaves.restart(mode, saveWithView(), saveWithView(viewPauseState(), fresh), activeSaveSlot)) {
       $("reset-dialog").close();
@@ -3459,7 +3489,7 @@ function renderTownAndTrade() {
     const basket=marketJourney(s,r.outsideWork,MATERIALS,true);
     if(basket)journeys.push(r.name+' · '+basket);
   }
-  if(s.delivery)journeys.push(s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
+  if(s.delivery)journeys.push(s.delivery.gate&&!s.delivery.gate.done?'Delivery left at the gate: residents are carrying it in':s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
   $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${outOf(Math.round(storedMaterials(s)),storageCapacity(s),'spaces')}. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
   $("rain").hidden = !s.rainSeen || s.rainResolved;
   disabledReason($("boards"), `You need 2 timber pieces to protect the supplies; ${s.wood} are available.`);
@@ -3563,6 +3593,7 @@ function renderPath(p){
 }
 const inspectBuilding=createInspector();
 function renderSelection() {
+  trackUI.render(!!selected || !!openPanel);
   const p = s.projects.find((p) => p.id === selected);
   $("selection").hidden = !p || s.stage === "evening";
   if(!p || p.key==='road')inspectBuilding(s,p);
@@ -3779,6 +3810,7 @@ const lenses = installLenses({
   }
 });
 function visitAlert({screen,options}) {
+  if (screen === 'track') return trackUI.open(true);
   if (screen !== 'inspect') return management.open(screen,options);
   const site = s.projects.find(p => p.id === options.siteId);
   if (!site) return;
@@ -4164,13 +4196,13 @@ function animateBuildings(dt,visual) {
 // Cars at the camp or on the road, and the supplier truck.
 function placeVehicles(dt, visual, arrivalTime) {
   if(transport){
-    if(s.arrivalAnimating)placeVehicle(transport,shuttlePose(arrivalTime),2,1.07,.45);
+    if(s.arrivalAnimating)placeVehicle(transport,shuttlePose(arrivalTime,roadOf(s)),2,1.07,.45);
     else shuttle.visible=false;
   }
   for (const [index, vehicle] of vehicles.entries()) {
       const current=activeTrips(s).find(t=>t.vehicle===index);
       const trip=current&&{...current,left:current.left+(s.time-visual.time)};
-      const pose = s.arrivalAnimating ? {...vehiclePose(arrivalTime,index),visible:true} : townCarPose(trip, index);
+      const pose = s.arrivalAnimating ? {...vehiclePose(arrivalTime,index,roadOf(s)),visible:true} : townCarPose(trip, index, roadOf(s));
       placeVehicle(vehicle, pose, 1.4, .8, .41);
     }
   if (truckPreview && !s.delivery && !s.truckLeaving) s.delivery = { material: "stone", quantity: MATERIALS.stone.quantity, left: TRUCK_DRIVE, duration: 800 };
@@ -4216,7 +4248,7 @@ function animateResidents(seconds, visual, arrivalTime) {
     g.rig.carryTool=trip?.barrow ? 'wheelbarrow' : r.cargo ? s.equipment?.loans[r.id]?.item : null;
     g.rig.emptyBarrow=!!trip?.toCar;
     if(s.arrivalAnimating) {
-      const pose=arrivalPose(arrivalTime,i);
+      const pose=arrivalPose(arrivalTime,i,roadOf(s));
       g.visible=pose.visible;
       if(!g.visible)continue;
       g.position.set(pose.x,pose.y+elevationAt(pose.x,pose.z,s.elevationSeed,s.terrainPads),pose.z);
@@ -4418,7 +4450,7 @@ function updateSkyAndShadows(now, dt, visual) {
     // Cloud shadows need a sun to cast them: none at night or under overcast.
     villageClouds.strength.value = .32 * lightingAt(visual.time).sun.daylight * (1 - cloudCover);
     // Paths change slowly; redrawing them once a second is plenty.
-    if (now - wearPainted > 1000) { wearPainted = now; groundWear.paint(s.footfall, s.landSeed); }
+    if (now - wearPainted > 1000) { wearPainted = now; groundWear.paint(s.footfall, s.landSeed); syncTrackSurface(); }
   }
   // These styles use clear air. Keep the fog object so switching styles
   // never needs to recompile every material in the village.

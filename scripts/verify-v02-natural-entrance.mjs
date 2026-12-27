@@ -11,8 +11,8 @@ for (const seed of [1, 42, 2718]) {
   for (let t = 0; t <= ARRIVAL_DURATION; t += .5) {
     for (const car of [0, 1]) {
       const p = vehiclePose(t, car);
-      assert(p.z >= -MAP_HALF && p.z <= PARK_Z);
-      assert(accessRoadAt(p.x / 2 + 32, p.z / 2 + 32));
+      assert(p.z >= -MAP_HALF - 9 && p.z <= PARK_Z);
+      if (p.z > -MAP_HALF) assert(accessRoadAt(p.x / 2 + 32, p.z / 2 + 32));
       assert(Number.isFinite(elevationAt(p.x, p.z, seed)), 'vehicle route has valid terrain heights');
     }
   }

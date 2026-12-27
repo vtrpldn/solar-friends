@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="./quintal.css" />
     <link rel="stylesheet" href="./basic-needs.css" />
     <link rel="stylesheet" href="./camp.css" />
+    <link rel="stylesheet" href="./track.css" />
     <link rel="stylesheet" href="./goals.css" />
     <link rel="stylesheet" href="./interface.css" />
     <link rel="stylesheet" href="./village-screen.css" />
@@ -243,6 +244,7 @@
       <button id="boards">Raise supplies · 2 timber</button
       ><button id="uphill">Move them uphill · free</button>
     </section>
+    <section id="track-panel" class="paper" aria-labelledby="track-title" tabindex="-1" hidden></section>
     <section id="selection" class="paper" hidden>
       <img id="selected-art" class="selection-art" alt="" />
       <button id="back-to-list" hidden></button>
@@ -445,6 +447,7 @@
           <button data-manage="resources">Resources</button>
           <button data-manage="items">Items &amp; equipment</button>
           <button data-manage="crafting">Crafting &amp; repairs</button>
+          <button id="open-track">Farm track</button>
         </div>
       </details>
       <details id="almanac-menu">

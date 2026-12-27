@@ -14,6 +14,7 @@ import {arrangeGear,pitchGear,packGear,gearError} from './simulation.js';
 import {campLoads,pitched,gearRect,gearBusy,servicing} from './portable-camp.js';
 import { CAMP_LOADS, campFacing, campPoint, campRect } from "./camp.js";
 import { carDoor } from "./town-trip.js";
+import { roadOf } from "./road-layout.js";
 import {
   createTent,
   latrineCurtain,
@@ -166,7 +167,7 @@ export function installCampUI({
     const stacked = [0, 0];
     for (const k of waiting) {
       const load = campLoads(s)[k],
-        door = carDoor(load.car),
+        door = carDoor(load.car, roadOf(s)),
         n = stacked[load.car]++;
       const bundle = finish(createCampBundle(load.id));
       // Stacked on the ground just behind each car's tailgate.
