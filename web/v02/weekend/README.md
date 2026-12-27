@@ -128,7 +128,7 @@ Nature look: wild trees grow as groves (`natural-resources.js`): clumps of close
 
 ## Naturalist’s Journal
 
-Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations include time advanced. Turn the model to inspect field marks, choose **Watch on map** for a live visitor and answer the field question to finish its page. Finished pages bring tree seedlings and paying visitors. The [field notes](../../../docs/naturalist-journal.md) explain habitat effects, game estimates and experiments.
+Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations include time advanced. Turn the model to inspect field marks, choose **Watch on map** for a live visitor and answer the field question to finish its page. Pages record what you have learned. The [field notes](../../../docs/naturalist-journal.md) explain habitat effects, game estimates and experiments.
 
 ## Neighbours
 

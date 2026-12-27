@@ -20,7 +20,7 @@ import {survey,validNature} from './ecology.js';
 import {REPLANT,plantSeedling,regrowTrees,replantError} from './replanting.js';
 import {prepareForStorm,prepareForDrySpell,stormStep,validStorms} from './storms.js';
 import {fishRecovery} from './nature-benefits.js';
-import {studyStep,validStudy} from './field-study.js';
+import {validStudy} from './field-study.js';
 import {slopeFactor,roadSlopeFactor,STEEPEST} from './slope.js';
 import {gradingQuote,gradingText,payGrading,refundGrading,validGrading} from './earthworks.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
@@ -4257,7 +4257,7 @@ const TICK_STEPS = [
   ['residents', residentsStep],
 ];
 
-// Hourly wildlife survey, trees growing back, and what the journal has earned.
+// Hourly wildlife survey, and trees growing back.
 function natureStep(s) {
   const slot=s.nature?.slot,recovery=fishRecovery(s);
   survey(s,PROJECTS,footprint,campLocation(s));
@@ -4266,11 +4266,6 @@ function natureStep(s) {
   const grown=regrowTrees(s,PROJECTS,footprint);
   if(grown.length)invalidateNavigation(s);
   if(grown.length)say(s,`${grown.length===1?`A ${PROJECTS[grown[0].key].name.toLowerCase()} has`:`${grown.length} trees have`} grown back on cleared ground.`);
-  studyStep(s,{
-    give:(id,n)=>changeMaterial(s,id,n,undefined,'seed network'),
-    earn:(amount,text)=>transact(s,amount,'guidedWalks',text),
-    say:text=>say(s,text),
-  });
 }
 const weatherApi=s=>({
   count:id=>materialCount(s,id),

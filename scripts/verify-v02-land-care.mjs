@@ -7,7 +7,7 @@ import {shapeLand,undoShaping,strokeQuote,validGrading,EARTH_RATE} from '../web/
 import {elevationAt} from '../web/v02/weekend/elevation.js';
 import {REGROWTH,REPLANT,replantSites,replantError,seedlingAt} from '../web/v02/weekend/replanting.js';
 import {survey} from '../web/v02/weekend/ecology.js';
-import {confirmSighting,recordAnswer,pageDone,pagesDone,studyStep,GIFT,PAGES_PER_GIFT,WALK_PAGES,WALK_DAYS,walkIncome} from '../web/v02/weekend/field-study.js';
+import {confirmSighting,recordAnswer,pageDone,pagesDone} from '../web/v02/weekend/field-study.js';
 import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
 
 { // Walking cost follows the ground, stays within bounds and keeps up with edits.
@@ -116,20 +116,24 @@ import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
   s.time=400*DAY;advance(s,{seconds:.2});
   assert(site.felled);
 }
-{ // Pages need both a watched animal and a right answer, and pay once.
+{ // Pages need both a watched animal and a right answer.
   const {s}=village({seed:7});advance(s,{seconds:.2});
   const seen=s.nature.visits[0].id,absent=['gull','boto','caiman'].find(id=>!s.nature.visits.some(v=>v.id===id));
   assert(!confirmSighting(s,absent));assert(confirmSighting(s,seen));assert(!confirmSighting(s,seen));
   recordAnswer(s,seen,false);assert(!pageDone(s,seen));
   recordAnswer(s,seen,true);assert(pageDone(s,seen));
   assert(!recordAnswer(s,seen,false),'a right answer stays');
-  for(let h=1;pagesDone(s)<WALK_PAGES&&h<400;h++){s.time=h*HOUR+.05;survey(s,PROJECTS,footprint,null);for(const v of s.nature.visits){confirmSighting(s,v.id);recordAnswer(s,v.id,true);}}
-  assert(pagesDone(s)>=WALK_PAGES);
-  const got={seedlings:0,money:0},api={give:(id,n)=>got.seedlings+=n,earn:n=>got.money+=n,say(){}};
-  s.rain=false;s.time=10*DAY;studyStep(s,api);studyStep(s,api);
-  assert.equal(got.seedlings,GIFT*Math.floor(pagesDone(s)/PAGES_PER_GIFT));
-  assert.equal(got.money,walkIncome(s));
-  s.time+=WALK_DAYS*DAY;studyStep(s,api);assert.equal(got.money,2*walkIncome(s));
+  // Learning is its own reward: finishing pages leaves the stores and savings alone.
+  const held=JSON.stringify([s.materials,s.wood,s.money]);
+  for(let h=1;pagesDone(s)<6&&h<400;h++){s.time=h*HOUR+.05;survey(s,PROJECTS,footprint,null);for(const v of s.nature.visits){confirmSighting(s,v.id);recordAnswer(s,v.id,true);}}
+  assert(pagesDone(s)>=6);
+  assert.equal(JSON.stringify([s.materials,s.wood,s.money]),held);
+  const {s:plain}=village({seed:7}),{s:learned}=village({seed:7});
+  advance(plain,{seconds:.2});advance(learned,{seconds:.2});
+  learned.fieldStudy=structuredClone(s.fieldStudy);
+  for(const v of [plain,learned])advance(v,{seconds:2*DAY,dt:.5});
+  delete learned.fieldStudy;
+  assert.equal(save(learned),save(plain),'a finished journal changes nothing in the village');
   {const r=restoreWithReason(save(s));assert(r.state||r.s,JSON.stringify(r).slice(0,200));}
   const data=JSON.parse(save(s));data.fieldStudy.answers.dragon=true;assert.equal(restore(JSON.stringify(data)),null);
   delete data.fieldStudy;delete data.storms;delete data.nature.guard;delete data.nature.bank;
