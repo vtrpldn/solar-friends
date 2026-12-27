@@ -17,7 +17,7 @@ const keys={
   food:[['bad','Blocked'],['good','Active'],['info','Stock / queued'],['muted','No batch']],
   land:[['good','Gentle < 10°'],['warn','Slope 10–25°'],['bad','Steep > 25°']],
   chains:[['good','Producer'],['warn','Consumer'],['info','Inputs / shared stock']],
-  ecology:[['good','Natural resources / cultivated land'],['warn','Felling queued'],['muted','Cleared']],
+  ecology:[['bad','Impaired intake / full pit'],['info','River / covered pit'],['good','Natural resources / cultivated land'],['warn','Runoff / felling queued'],['muted','Cleared']],
   power:[['good','Available / no demand'],['bad','Unmet demand'],['warn','Line unfinished'],['muted','Off']],
   sanitation:wasteKey,
   water:[['good','Water stored'],['warn','Empty / pipe unfinished'],['muted','Off']],
