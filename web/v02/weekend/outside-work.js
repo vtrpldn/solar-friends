@@ -15,6 +15,7 @@ import {settleFavour, departureDay, teachingOn} from './village-life.js';
 // Campinas, 2026. See docs/economy-work.md for the construction agreement,
 // October Novo Caged hiring wages and assumptions for occasional paid shifts.
 const DAY_SHIFT_HOURS = 8;
+export const FULL_DAY_HOURS = DAY_SHIFT_HOURS;
 const WORKDAYS_PER_MONTH = 22;
 const SP_WAGE_FACTOR = 2722.55 / 2420.63;
 function contract(name, monthlyPay) {
@@ -72,7 +73,8 @@ export function outsideWorkText(r) {
   const job = OUTSIDE_JOBS[r.id];
   const schedule = r.outsideJobEnabled ? 'Scheduled on weekday mornings when rested and free.' : 'Weekday shifts are off.';
   const current = r.outsideWork ? ' The current shift finishes on return.' : '';
-  return `${job.name} · ${job.hours} hours · ${brl(job.pay)} gross per weekday shift. A ${brl(COMMUTE_FARE)} bus round trip leaves ${brl(job.pay - COMMUTE_FARE)}. The employer can advance the fare. Cycling saves the fare on shorter trips. Meals, drinking water and toilet breaks are provided at work. ${schedule}${current}`;
+  const pay = shiftPay(job, r.outsideFullDay);
+  return `${job.name} · ${shiftHours(job, r.outsideFullDay)} hours · ${brl(pay)} gross per weekday shift. A ${brl(COMMUTE_FARE)} bus round trip leaves ${brl(pay - COMMUTE_FARE)}. The employer can advance the fare. Cycling saves the fare on shorter trips. Meals, drinking water and toilet breaks are provided at work. ${schedule}${current}`;
 }
 
 function departureBlocker(s, r) {
@@ -187,7 +189,7 @@ export function startOutsideWork(s, r, route) {
   } else if (r.dayShiftBooked) {
     r.outsideWork.fullDay = true;
     delete r.dayShiftBooked;
-  }
+  } else if (r.outsideFullDay) r.outsideWork.fullDay = true;
   if (!favour) loadMarketBasket(s, r.outsideWork);
   r.lastOutsideDay = clock.absoluteDay;
   r.outsideWorkBlocked = null;
@@ -273,6 +275,7 @@ export function validOutsideWork(s) {
   }
   return s.people.every(r => {
     if (r.outsideJobEnabled !== undefined && typeof r.outsideJobEnabled !== 'boolean') return false;
+    if (r.outsideFullDay !== undefined && typeof r.outsideFullDay !== 'boolean') return false;
     if (r.dayShiftBooked !== undefined && typeof r.dayShiftBooked !== 'boolean') return false;
     if (r.dayShiftBooked && (r.outsideWork || s.mode === 'sandbox')) return false;
     if (r.favourBooked && r.outsideWork) return false;

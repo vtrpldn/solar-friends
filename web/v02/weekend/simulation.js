@@ -22,6 +22,10 @@ import {validTarget,targetPlan,runTargets,targetReserves} from './building-polic
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
+import {homeMeals,stockFuel} from './home-cooking.js';
+import {chapterFinished,look,noteGoals,validGoals} from './village-goals.js';
+import {goalPrices} from './goal-prices.js';
+import {firstBuildsWaiting,yieldsToBuilding} from './first-builds.js';
 import {farmSurplus} from './farm-surplus.js';
 import {marketOpen,packSurplus,planSurplusTrip,saleCancelledToday} from './surplus-trade.js';
 import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGone} from './gathering.js';
@@ -1015,7 +1019,7 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
 function maintainFood(s) {
   if(s.time<(s.nextFoodCheck||0))return;
   s.nextFoodCheck=s.time+10;
-  const incoming=inboundFood(s);
+  const incoming=[...inboundFood(s),...homeMeals(s,PROJECTS,PROCESSES)];
   const {served,shortfall}=pantryForecast(s,s.foodReserveDays,incoming);
   if(!shortfall)return;
   // Harvest existing food plots before construction or nonessential production.
@@ -1025,6 +1029,23 @@ function maintainFood(s) {
     if(recipe&&!p.replenish&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
   }
   buyNeededFood(s,incoming,served,shortfall);
+}
+
+// Firewood for the camp stove counts as a food purchase: same switch, same daily limit.
+const fuelApi={count:materialCount,carried:carriedStock,walk:walkFromStores,blocker:productionBlocker,
+  queue:(s,site,recipe,why)=>autonomyApi.queue(s,site,recipe,why),
+  incoming:(s,id)=>[...activeTrips(s),s.delivery].reduce((n,t)=>n+(t?.material===id?purchaseQuantity(t,MATERIALS):0),0),
+  buy:(s,id)=>{
+    if(s.emergencyFood===false)return false;
+    const day=Math.floor((540+s.time*.45)/1440),spent=s.foodPurchases?.day===day?s.foodPurchases.spent:0;
+    const cost=MATERIALS[id].price+pickupFare(s);
+    if(Math.round((spent+cost)*100)>Math.round(foodPurchaseLimit(s,MATERIALS.food)*100)||spendableMoney(s)<cost||!supplyRun(s,id))return false;
+    s.foodPurchases={day,spent:Math.round((spent+cost)*100)/100};
+    return true;
+  }};
+function maintainFuel(s) {
+  if(s.unpack && (!s.gear||s.gear.some((g,i)=>g.site&&!s.unpack.delivered.includes(i))))return;
+  if(stockFuel(s,PROJECTS,PROCESSES,fuelApi)==='buy')say(s,'The camp stove is out of wood and there is a harvest to cook. Raw wood is on the way from town.');
 }
 
 // The same pantry, shelf-life and daily spending checks apply when a sale
@@ -1037,7 +1058,7 @@ export function foodOrderQuote(s,incoming,served,marketTrip=null){
   const cash=Math.round(spendableMoney(s)*100);
   // Below two meals per person the grocer can split a sack. Prefer a full
   // order when possible, and let an inbound order arrive before splitting.
-  const split=served<s.people.length*2 && !incoming.length && Math.min(cash,remaining)<Math.round((full.price+fare)*100);
+  const split=served<s.people.length*2 && !incoming.some(t=>!t.planned) && Math.min(cash,remaining)<Math.round((full.price+fare)*100);
   const pack=split?{...full,quantity:full.quantity/2,price:full.price/2}:full;
   const {quantity}=pack;
   return {day,spent,remaining,cash,pack,quantity,cost:Math.round((pack.price+fare)*100),fare,split};
@@ -1189,6 +1210,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
       if(!destination||destination.capacity[index]-destination.water[index]<=.00001)return false;
     }
     if (op.water || op.phase === "return") return true;
+    if (group && yieldsToBuilding(op,PROCESSES[op.recipe]) && firstBuildsWaiting(s,PROJECTS)) return false;
     if((op.recipe==='gather-wild-shellfish' && !tideAt(s.time).low) ||
        (op.recipe==='tide_net' && !netTripPossible(s,s.projects.find(p=>p.id===op.site)))){
       if(op.recipe==='tide_net')op.status='Waiting for enough time to cast at high tide';
@@ -4060,16 +4082,27 @@ function planningStep(s, ctx) {
   const checkSupplies = s.time >= (s.nextFoodCheck || 0);
   if (checkSupplies) scheduleFarmWork(s);
   maintainFood(s);
+  if (checkSupplies) maintainFuel(s);
   if (checkSupplies) restockUpkeep(s);
   maintainWater(s);
   if(checkSupplies)dispatchCraftOrders(s,PROCESSES,craftApi);
   if(checkSupplies)runTargets(s,PROJECTS,PROCESSES,autonomyApi);
   manageKitchens(s,PROJECTS,PROCESSES,{blocker:productionBlocker,queue:queueProduction,stored:committedStorage,capacity:storageCapacity});
   if(checkSupplies&&s.industry)runOrders(s,PROJECTS,PROCESSES,materialCount,queueProduction,storageCapacity(s)-committedStorage(s));
+  if (checkSupplies) goalStep(s);
   if (checkSupplies) {
     startAutonomousWork(s,PROCESSES,PROJECTS,autonomyApi);
     const purchase=shopForCrafts(s,PROJECTS,PROCESSES,MATERIALS,craftShoppingApi);
     if(purchase)say(s,PROCESSES[purchase.key].name+' · '+MATERIALS[purchase.id].name+' ordered for '+brl(purchase.cost)+' including transport.');
+  }
+}
+
+// Goals reached since the last look. See village-goals.js.
+function goalStep(s) {
+  if (s.mode==='sandbox' || s.stage!=='playing') return;
+  for (const goal of noteGoals(s,look(s,PROJECTS,goalPrices(s,PROJECTS,MATERIALS,blueprintQuote)))) {
+    const end=chapterFinished(s,goal);
+    say(s,'Goal reached · '+goal.title+'.'+(end ? ' '+end.chapter.title+' is complete.'+(end.next ? ' Next: '+end.next.title+'.' : ' The village stands on its own.') : ''));
   }
 }
 
@@ -4201,7 +4234,7 @@ function finishMarketVisit(s,trip,r){
   const summary=Object.entries(goods).map(([id,n])=>materialText(id,n)).join(', ');
   say(s,`${r.name} sold ${summary} at the town market for ${brl(cents/100)}.`);
   if(!trip.saleOnly || s.deliveryOnly || !foodPolicy(s).automatic || !marketOpen(s))return;
-  const incoming=inboundFood(s);
+  const incoming=[...inboundFood(s),...homeMeals(s,PROJECTS,PROCESSES)];
   const {served,shortfall}=pantryForecast(s,s.foodReserveDays,incoming);
   buyNeededFood(s,incoming,served,shortfall,trip);
 }
@@ -5212,6 +5245,7 @@ function restoreState(text, fail) {
       ['Local stores', () => validStores(s,PROJECTS,MATERIALS)],
       ['Craft shopping',()=>validCraftBudget(s)],
       ['Village observations',()=>validJournal(s)],
+      ['Goals',()=>validGoals(s)],
       ['Craft references',()=>validOrderRefs(s)],
       ['Advance settings',()=>validStops(s.advanceStops)],
       ['Craft orders',()=>validCraftOrders(s,PROCESSES) && (s.autoCraft===undefined||typeof s.autoCraft==='boolean')],

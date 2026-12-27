@@ -21,6 +21,7 @@ import {foodControls, foodPlanText, productionAction, runProductionAction} from 
 import {kitchenPlan,KITCHEN_KINDS} from './food-policy.js';
 import {coolingStatus} from './cold-storage.js';
 import {pantryForecast} from './food-planning.js';
+import {plannedFood} from './money-ahead.js';
 import {gatheringStatus} from './gathering.js';
 import {supplierAvailable} from './supplier-stock.js';
 import {marketTerms} from './local-market.js';
@@ -422,7 +423,7 @@ export function createManagement({
       view === "power"
         ? "Generation, storage & demand"
         : "Sources, tanks & treatment";
-    const forecast = view === 'food' ? pantryForecast(s) : null;
+    const forecast = view === 'food' ? pantryForecast(s, undefined, plannedFood(s, PROJECTS, PROCESSES)) : null;
     let stats;
     if(view==='journal')stats=showJournal($('journal-screen'),s,(visit,live)=>{
       dialog.close();watchWildlife(visit,live);

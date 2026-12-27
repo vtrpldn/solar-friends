@@ -10,6 +10,8 @@ import {quantityText} from './material-measures.js';
 import {tripEstimateText, STARTING_ENDOWMENT} from './economy-reference.js';
 import {COMMUTE_FARE,OUTSIDE_JOBS} from './outside-work.js';
 import {dayShiftControls} from './day-shift-ui.js';
+import {shiftRoster} from './shift-roster-ui.js';
+import {weekAhead,weekAheadText} from './money-ahead.js';
 import {projectLabel} from './project-names.js';
 import {MATERIALS,PROJECTS,PROCESSES} from './simulation.js';
 import {pageSections} from './almanac-sections.js';
@@ -62,19 +64,19 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
     reading(cash,'Held for collection trips',brl(f.committed));
     add(cash,'p','Trip costs come out of savings when each vehicle leaves.');
     add(cash,'h3','Seven-day outlook');
+    const week=weekAhead(s,PROJECTS,PROCESSES,MATERIALS);
+    add(cash,'p',weekAheadText(s,week));
     const forecast=financeForecast(s);
     if(forecast.days) {
       add(cash,'strong',brl(forecast.low)+' – '+brl(forecast.high),'finance-range');
       add(cash,'p',`Average operating change of ${brl(forecast.mean)} per day. The range repeats the lowest and highest daily change from the last ${forecast.days} complete ${forecast.days===1?'day':'days'}, excluding new construction.`);
     } else add(cash,'p','The first forecast appears after a full day of records. Future harvests and unpaid exports are excluded.');
-    const shifts=s.people.filter(person=>person.outsideJobEnabled);
-    const weekly=shifts.reduce((sum,person)=>sum+5*(OUTSIDE_JOBS[person.id].pay-COMMUTE_FARE),0);
     const packs=Math.ceil(s.people.length*3*7/MATERIALS.food.quantity);
     const grocery=packs*(MATERIALS.food.price+transportCost(s));
-    reading(cash,'Five weekday shifts per scheduled worker · after bus',brl(weekly));
     reading(cash,`Seven days of groceries · ${packs} separate orders`,brl(grocery));
-    add(cash,'p','Assumes all scheduled workers attend and every portion comes from town. Weekend meals still cost money. Harvests, shared trips and extra shifts can close a gap.');
-    layout.append(dayShiftControls(s,resident,refresh,choose));
+    add(cash,'p','Assumes every portion comes from town. Weekend meals still cost money. Harvests, shared trips and extra shifts can close a gap.');
+    const work=add(layout,'div');
+    work.append(shiftRoster(s,grocery,refresh),dayShiftControls(s,resident,refresh,choose));
   }
   add(page,'h3','Ongoing costs');
   const row=add(page,'div','','finance-line');
