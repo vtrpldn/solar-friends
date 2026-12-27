@@ -145,8 +145,8 @@ try {
     await tab.locator('[data-slot="'+ids[1]+'"]').waitFor();
     assert.equal(await tab.evaluate(k=>localStorage.getItem(k),SLOT_KEY),original);
   }
-  b.once('dialog',d=>d.accept());
   await b.locator('[data-slot="'+ids[1]+'"]').getByText('Delete',{exact:true}).click();
+  await b.getByRole('button',{name:'Delete village'}).click();
   await b.reload();
   await b.locator('#saved-villages').click();
   assert.equal(await b.locator('[data-slot="'+ids[1]+'"]').count(),0);
