@@ -18,9 +18,17 @@ try{
   assert.match(await page.locator('#temperature').innerText(),/^-?\d+°C$/);
   for(const width of [1440,1000]){
    await page.setViewportSize({width,height:900});
-   const clock=await page.locator('.time').boundingBox(),supplies=await page.locator('#supplies').boundingBox();
+   const clock=await page.locator('.time').boundingBox(),savings=await page.locator('.time [data-panel=finances]').boundingBox(),time=await page.locator('#clock').boundingBox();
    assert(clock.x>=0&&clock.x+clock.width<=width,'Clock fits desktop');
-   assert(clock.x>=supplies.x+supplies.width||clock.y>=supplies.y+supplies.height,'Clock does not overlap supplies');
+   assert(savings.x>=clock.x&&savings.x+savings.width<=clock.x+clock.width,'Savings inside time bar');
+   assert(time.x>=savings.x+savings.width||savings.x>=time.x+time.width||time.y>=savings.y+savings.height||savings.y>=time.y+time.height,'Clock does not overlap savings');
+   assert(await page.locator('#savings').evaluate(button=>{
+     const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+     const middle=selector=>rect(selector).top+rect(selector).height/2;
+     return Math.abs(middle('#savings b')-middle('#clock'))<2 &&
+       Math.abs(rect('#savings small').top-rect('.environment-info').top)<2 &&
+       button.scrollWidth<=button.clientWidth+1 && button.scrollHeight<=button.clientHeight+1;
+   }),'Savings shares both clock rows without clipping');
    if(width===1440)await page.screenshot({path:`/tmp/solar-environment-${name}.png`});
   }
   assert.deepEqual(errors,[]);await page.close();

@@ -24,7 +24,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`);
   const card=page.locator(`[data-production-id="${dryer.id}"]`);
   const choice=card.locator('select');
-  await page.locator('#supplies [data-panel="food"]').click();
+  await page.locator('#systems-menu > summary').click();await page.locator('#supplies [data-panel="food"]').click();
   await choice.waitFor();
   await card.scrollIntoViewIfNeeded();
   await card.screenshot({path:dir+'/active.png'});
@@ -37,7 +37,7 @@ try {
   assert.equal(await page.locator('#production').inputValue(),'dry_corn');
   await page.locator('#stock-target').getByText('Clear target',{exact:true}).click();
   await page.reload();
-  await page.locator('#supplies [data-panel="food"]').click();
+  await page.locator('#systems-menu > summary').click();await page.locator('#supplies [data-panel="food"]').click();
   await choice.waitFor();
   assert.equal(await choice.inputValue(),'dry_corn');
   assert(await choice.isDisabled());

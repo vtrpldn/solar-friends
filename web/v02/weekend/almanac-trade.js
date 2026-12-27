@@ -139,7 +139,7 @@ export function inventoryTools(materials, state, count, open) {
       }
       if (view === 'resources') {
         const food = jump('Food ↗', null, 'food');
-        food.setAttribute('aria-label', 'Manage food in the Food Almanac');
+        food.setAttribute('aria-label', 'Manage food in Systems');
       }
       if (view === 'items') jump('Craft & repair ↗', null, 'crafting');
       shortcuts.hidden = !shortcuts.children.length;

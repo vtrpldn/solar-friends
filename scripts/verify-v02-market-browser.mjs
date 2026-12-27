@@ -19,7 +19,7 @@ async function pantry(state=s){
   page.on('pageerror',e=>errors.push(e.message));
   await seedSave(page,state);
   await page.goto('http://127.0.0.1:'+server.address().port+'/v2/?mode=story');
-  await page.locator('#supplies [data-panel="food"]').click();
+  await page.locator('#systems-menu > summary').click();await page.locator('#supplies [data-panel="food"]').click();
   await page.locator('.food-market').waitFor();
   return page;
 }

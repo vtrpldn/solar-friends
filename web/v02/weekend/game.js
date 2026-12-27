@@ -1,3 +1,4 @@
+import {installStops,advanceWatch} from './advance-watch.js';
 import {installAlbum} from './photo-album.js';
 import {projectShort} from './screenings.js';
 import {hobbyFor} from './personal-hobbies.js';
@@ -34,6 +35,7 @@ import {upcomingMilestones, milestoneTime} from './time-skip-milestones.js';
 import {skipDays} from './time-skip.js';
 import {snapshotVillage, summarizeSkip} from './time-skip-summary.js';
 import {renderSkipSummary} from './time-skip-summary-ui.js';
+import {installSystemsSummary} from './systems-summary.js';
 import {basicNeeds,renderBasicNeeds} from './basic-needs.js';
 import {installAlerts} from './alert-center.js';
 import {installAccessibility,reducedMotion} from './accessibility.js';
@@ -127,7 +129,6 @@ import { turnWaterwheel } from "./building-motion.js";
 import { saveKey } from "./modes.js";
 import { collectAnimals, animateAnimals } from "../library/animal-motion.js";
 import { COMMUNITY } from "../library/community-defs.js";
-import { resourceIcon, illustrateResources } from "./resource-icons.js";
 import { createManagement } from "./management.js";
 import { illustrate } from "./ui-art.js";
 import { createUtilitiesPreview } from "./utilities-preview.js";
@@ -1241,6 +1242,7 @@ function autosaveBlocked(reason) {
   if (warning.hidden) message(reason);
   warning.title = reason;
   warning.hidden = false;
+  describeSave();
   return false;
 }
 function persist() {
@@ -1248,6 +1250,7 @@ function persist() {
   try {
     if (villageSaves.autosave(s.mode || "story", saveWithView(), activeSaveSlot)) {
       $("autosave-warning").hidden = true;
+      describeSave();
       return true;
     }
     return autosaveBlocked("Autosave blocked. Keep this tab open. Use Save & load to save a separate copy or export your progress.");
@@ -1981,6 +1984,22 @@ addEventListener("blur", () => { terrainStroke = null; });
 const typingTarget = 'input,textarea,select,[contenteditable]:not([contenteditable="false"])';
 const focusWorld = () => $("world").focus({preventScroll: true});
 const viewMenu = document.querySelector('.view-menu');
+function describeSave(){
+  if(!viewMenu.open)return;
+  const mode=s.mode||'story', label=mode==='story'?'Story':'Sandbox';
+  const status=$('save-link-status');
+  try{
+    const stored=villageSaves.current(mode);
+    if(villageSaves.changed(mode)||villageSaves.active(mode)!==activeSaveSlot||!$('autosave-warning').hidden){
+      status.textContent=label+' · Autosave blocked. Keep this tab open. Save a separate copy or export in Save & load.';
+      return;
+    }
+    status.textContent=label+' · '+(stored?.name||'Unnamed autosave')+
+      (stored?.updated?' · Last stored '+new Date(stored.updated).toLocaleString():' · No confirmed write time');
+  }catch{status.textContent=label+' · Storage unavailable. Export in Save & load before leaving.';}
+}
+viewMenu.addEventListener('toggle',describeSave);
+window.addEventListener('storage',describeSave);
 // Esc unwinds exactly one visible layer per press, topmost first.
 function stepBack(e) {
   const field = e.target.closest?.(typingTarget);
@@ -1989,9 +2008,10 @@ function stepBack(e) {
     field.dispatchEvent(new Event('input', {bubbles: true}));
     return;
   }
-  if ($("almanac-menu").open) {
-    $("almanac-menu").open = false;
-    $("almanac-menu").querySelector("summary").focus();
+  const popup = document.querySelector('#systems-menu[open], #almanac-menu[open]');
+  if (popup) {
+    popup.open = false;
+    popup.querySelector("summary").focus();
     return;
   }
   if (viewMenu.open) {
@@ -2044,7 +2064,7 @@ const shortcutActions = {
   grid: () => $("grid").click(),
   lenses: () => {
     if ($("village-actions").hidden) return;
-    $("almanac-menu").open = viewMenu.open = false;
+    $("systems-menu").open = $("almanac-menu").open = viewMenu.open = false;
     lenses.toggleMenu();
   },
   pause: () => $("pause").click(),
@@ -2078,7 +2098,7 @@ const shortcutActions = {
   power: () => toggleScreen('power'),
   'view-options': () => {
     if ($("village-actions").hidden) return;
-    $("almanac-menu").open = false;
+    $("systems-menu").open = $("almanac-menu").open = false;
     if (lenses.menuOpen) lenses.closeMenu();
     viewMenu.open = !viewMenu.open;
     if (viewMenu.open) $("show-controls").focus();
@@ -2192,6 +2212,7 @@ setSpeed(speed);
 $("speed").onclick = () => setSpeed([1,4,8,16][([1,4,8,16].indexOf(speed)+1)%4]);
 let skippingTime = false, skipWasPaused = false;
 const skipDialog = $("time-skip-dialog");
+const stops=installStops(s,PROJECTS,$('advance-watch'),$('skip-start'));
 function renderSkipMilestones() {
   const days = Number($("skip-days").value) * (skippingTime ? 1 - $("skip-progress").value : 1);
   const events = upcomingMilestones(s, Number.isFinite(days) && days > 0 ? days : 0, {projects: PROJECTS, materials: MATERIALS});
@@ -2218,7 +2239,13 @@ $("time-skip").onclick = () => {
   $("skip-status").textContent = 'Life continues while you wait: residents, supplies, bills, weather, and construction.';
   $("skip-progress").hidden = true;
   renderSkipMilestones();
+  stops.preview();
   skipDialog.showModal();
+};
+$('skip-outlook').onclick=()=>{
+  if(skippingTime)return;
+  skipDialog.addEventListener('close',()=>management.open('overview',{record:'outlook'}),{once:true});
+  skipDialog.close();
 };
 skipDialog.addEventListener('cancel', event => { if (skippingTime) event.preventDefault(); });
 skipDialog.addEventListener('close', () => releasePause(skipWasPaused));
@@ -2235,6 +2262,7 @@ $("skip-form").onsubmit = async event => {
   event.preventDefault();
   if (skippingTime || !$("skip-form").reportValidity()) return;
   skippingTime = true;
+  whistle.environment(Infinity);
   $("skip-start").disabled = true;
   $("skip-days").disabled = true;
   $("skip-fast").disabled = true;
@@ -2244,9 +2272,13 @@ $("skip-form").onsubmit = async event => {
   $("skip-close").onclick = () => { stopped = true; };
   $("skip-progress").hidden = false;
   const skipBefore = snapshotVillage(s), skipRequested = Number($("skip-days").value);
-  let skipCompleted = false;
+  s.advanceStops=stops.read();
+  $('advance-watch').disabled=true;
+  $('skip-outlook').disabled=true;
+  let skipCompleted = false, reasons;
   try {
-    ({completed: skipCompleted} = await skipDays(s, skipRequested, {
+    ({completed: skipCompleted,reasons} = await skipDays(s, skipRequested, {
+      watch:advanceWatch(s,s.advanceStops,PROJECTS),
       fast: $("skip-fast").checked,
       cancelled: () => stopped,
       progress: fraction => {
@@ -2264,6 +2296,8 @@ $("skip-form").onsubmit = async event => {
     message('Time advance interrupted. Your village is paused at the last simulated moment.');
   } finally {
     skippingTime = false;
+    $('advance-watch').disabled=false;
+    $('skip-outlook').disabled=false;
     skipWasPaused = true;
     accumulator = 0;
     resetPace(pace);
@@ -2282,6 +2316,12 @@ $("skip-form").onsubmit = async event => {
       projects: PROJECTS, materials: MATERIALS, recipes: PROCESSES,
       requestedDays: skipRequested, completed: skipCompleted,
     }), {openScreen: screen => management.open(screen)});
+    if(reasons){
+      const line=$('skip-summary-stopped');
+      line.hidden=false;
+      const left=Math.max(0,skipRequested*3200-(s.time-skipBefore.time));
+      line.textContent=[line.textContent,...reasons,left>0?Math.floor(left/3200*1440)+' game minutes remaining':''].filter(Boolean).join(' · ');
+    }
     skipSummaryDialog.returnValue = '';
     skipSummaryDialog.showModal();
   }
@@ -2685,7 +2725,7 @@ function setPanel(panel) {
   if (panel && !previousPanel) panelOpener = document.activeElement;
   if(openPanel && openPanel!=='people')releasePause(trayWasPaused);
   if (placing) cancel();
-  if (panel) { $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); }
+  if (panel) { $("systems-menu").open = $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); }
   if(panel && panel!=='people')trayWasPaused=holdPause();
   if(panel==='people') {
     expandedResident??=s.people[0].id;
@@ -2816,6 +2856,10 @@ $("camp-essentials").onclick=()=>{
   setPanel("build");
 };
 function renderCampProgress() {
+  const overview=document.querySelector('#almanac-menu [data-manage="overview"]');
+  const showGuide=!s.unpack&&s.gear&&s.stage==='playing'&&!s.hideGuide&&s.mode!=='sandbox'&&s.time<7*3200-1200;
+  const title=showGuide?'Overview · Around camp':'Overview';
+  if(overview?.lastChild?.nodeType===Node.TEXT_NODE&&overview.lastChild.data!==title)overview.lastChild.data=title;
   const panel = $("camp-progress");
   panel.hidden = !s.unpack || campDismissed || !!(selected || openPanel || placing) || !uiActive();
   if (panel.hidden) return;
@@ -2854,49 +2898,35 @@ function renderVillageControls() {
     !active || s.stage === "evening" || openPanel !== "build" || !!selected;
 }
 
-// The resource counters in the header, with trends and basic needs.
+// Savings stays beside the clock. Systems reads the same service status as alerts.
 function renderSupplyCounters(needs) {
   const active = uiActive();
   const snapshot=resourceSnapshot(s);
   const trends=resourceTrends(s.time,snapshot);
   lastResourceTrends=trends;
-  const counters = [
-    ["money", `${brl(s.money)}`, "Savings", "finances"],
-    ["meals", `${foodReserve(s)}`, "Food portions", "food"],
-    [
-      "power",
-      `${snapshot.power.toFixed(1)}`,
-      "Usable · kWh",
-      "power",
-    ],
-    [
-      "water",
-      `${Number(snapshot.water.toFixed(1))} L`,
-      "Drinking water",
-      "water",
-    ],
+  const supplies=$("supplies"), savings=$("savings");
+  const sandbox=s.mode==='sandbox';
+  const counters=[
+    [savings, sandbox?'∞':brl(s.money)],
+    [supplies.querySelector('[data-panel="food"]'), sandbox?'∞':foodReserve(s)],
+    [supplies.querySelector('[data-panel="power"]'), snapshot.power.toFixed(1)],
+    [supplies.querySelector('[data-panel="water"]'), Number(snapshot.water.toFixed(1))+' L'],
   ];
-  if (!$("supplies").children.length)
-    $("supplies").innerHTML = counters
-      .map(
-        ([icon, value, label, panel]) =>
-          `<button class="resource" data-panel="${panel}" title="Open ${panel} management">${resourceIcon(icon)}<b></b><small>${label}</small><em class="resource-trend"></em></button>`,
-      )
-      .join("");
-  applyShortcutHints(document);
-  counters.forEach((counter, i) => {
-    const unlimited=s.mode==='sandbox' && (counter[0]==='money' || counter[0]==='meals');
-    const button=$("supplies").children[i],rate=trends?.[counter[0]]??null;
-    button.querySelector("b").textContent=unlimited?'∞':counter[1];
-    const trend=button.querySelector('.resource-trend');
-    trend.textContent=unlimited?'Unlimited':formatTrend(rate,i===0);
-    trend.dataset.direction=rate>.05?'up':rate<-.05?'down':'flat';
-    button.title=`Open ${counter[3]} management. ${unlimited?'Unlimited in sandbox.':rate===null?'The hourly trend appears after five in-game minutes.':`${i===2?'Usable charge':counter[2]}: ${formatTrend(rate,i===0)} net change over the last in-game hour, or time observed since loading. Includes spending, consumption and deliveries.`}`;
+  for (const [button,value] of counters) {
+    button.querySelector("b").textContent=value;
     disabledReason(button, "Wait for the residents to arrive and choose a campsite to manage village supplies.");
     button.disabled = !active;
-  });
-  renderBasicNeeds($("supplies"),s,needs);
-  illustrateResources($("supplies"));
+  }
+  const rate=trends?.money??null;
+  const trend=savings.querySelector('.resource-trend');
+  trend.textContent=sandbox?'Unlimited':rate===null?'':formatTrend(rate,true);
+  trend.dataset.direction=rate>.05?'up':rate<-.05?'down':'flat';
+  savings.title='Open finances. '+(sandbox?'Unlimited in sandbox.':rate===null?
+    'The hourly trend appears after five in-game minutes.':
+    `Savings: ${trend.textContent} net change over the last in-game hour, or time observed since loading. Includes spending and deliveries.`);
+  applyShortcutHints(document);
+  renderBasicNeeds(supplies,s,needs);
+  if ($("systems-menu").open) renderSystemsSummary();
 }
 
 // Clock, calendar, forecast, weather and temperature.
@@ -3150,6 +3180,7 @@ function renderResidents() {
         detail.append(choices);
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
         const wish=aspirationStatus(s,r,PROJECTS);
+        for(const e of (s.fieldNotes?.entries||[]).filter(e=>e.people.includes(r.id)).slice(0,3))paragraph(e.text);
         paragraph('A personal hope','h3');paragraph(`${wish.label} · ${wish.status}`);paragraph(wish.reason);
         paragraph('About '+r.name,'h3');paragraph(profile.bio);
         paragraph(profile.effect);paragraph(`Enjoys ${profile.hobby.toLowerCase()}.`);
@@ -3506,7 +3537,7 @@ const villageScreens=createVillageScreens({
 management = createManagement({
   persist,
   build: (key) => { setPanel(null); document.querySelector(".view-menu").open = false; startPlacement(key); },
-  beforeOpen: () => { releaseAnimal();if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
+  beforeOpen: () => { releaseAnimal();if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("systems-menu").open = $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
   watchWildlife(visit,live){
     setPanel(null);selected=null;
     focus(visit);
@@ -3558,10 +3589,7 @@ $("tank-attention").onclick = event => {
   const tank = Object.values(s.infrastructure.nodes).find(n => wasteWarnings(n).length);
   management.open("water", tank ? {siteId:tank.id, filter:"attention"} : {});
 };
-$("supplies").onclick = (event) => {
-  const button = event.target.closest("[data-panel]");
-  if (button) management.open(button.dataset.panel);
-};
+$("savings").onclick = () => management.open("finances");
 $("purchase").onchange = () => {
   refreshUI();
 };
@@ -3581,7 +3609,7 @@ const lenses = installLenses({
 const alerts = installAlerts({
   state: () => s, holdPause, releasePause,
   beforeOpen: () => {
-    $("almanac-menu").open = viewMenu.open = false;
+    $("systems-menu").open = $("almanac-menu").open = viewMenu.open = false;
     if (lenses.menuOpen) lenses.closeMenu();
     refreshUI();
   },
@@ -3670,6 +3698,18 @@ function residentGround({x,z}){
   return target;
 }
 installDock({viewMenu, lenses, open: key=>management.open(key)});
+const renderSystemsSummary=installSystemsSummary({
+  state:()=>s,
+  showStorage:()=>management.open('resources',{storage:true}),
+  showResident:(id,tab)=>{
+    expandedResident=id;
+    residentTab=tab;
+    setPanel('people');
+    const pane=$('resident-detail');
+    pane.scrollTop=0;
+    if(tab==='Work & home')pane.querySelector('select[aria-label^="Assign home"]')?.focus();
+  },
+});
 renderUI();
 // The land takes the keys from the first press; panels take focus when opened.
 if (!menuPreview) $("world").focus({preventScroll: true});
@@ -3874,6 +3914,7 @@ function frame(now) {
   const residentSeconds=paused || document.hidden ? 0
     : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
   animateResidents(residentSeconds, visual, arrivalTime);
+  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL);
   if(!scalePreview && !menuPreview)streetLife(s,actors,visual,residentSeconds,whistle,walk.resident?walk.camera.position:controls.target);
   visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();

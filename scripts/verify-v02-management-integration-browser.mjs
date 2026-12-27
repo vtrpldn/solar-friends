@@ -37,9 +37,9 @@ try{
  assert(await dialog.locator('[data-manage="items"][aria-pressed="true"]').isVisible());
  await page.keyboard.press('Escape');
  for(const view of ['resources','items','crafting','water','power','finances']){
-  await page.locator('#almanac-menu > summary').click();
-  if(view==='finances')await page.locator('#almanac-menu [data-manage="resources"]').click();
-  // Finances is reached through the open Almanac's own tab; the dock button of the same name sits under the modal.
+  await page.locator('#systems-menu > summary').click();
+  if(view==='finances')await page.locator('#systems-menu [data-manage="resources"]').click();
+  // Exercise the Systems sidebar as well as its toolbar menu.
   await (view==='finances'?dialog:page).locator(`[data-manage="${view}"]:visible`).first().click();assert(await dialog.isVisible());
   if(view==='resources'){assert(await page.locator('#production-sites').isVisible());assert((await dialog.innerText()).includes('Cold storage')||(await dialog.innerText()).includes('Processing record'));}
   if(view==='resources'){

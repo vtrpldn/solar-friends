@@ -1,3 +1,5 @@
+import {supplyTrail,toolTrail} from './craft-trace.js';
+import {note} from './village-progress.js';
 import {craftAllowance} from './craft-shopping.js';
 import {brl} from './money.js';
 import {EQUIPMENT_IDS} from './resource-groups.js';
@@ -109,7 +111,7 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
     const text = add(row, 'span');
     add(text, 'strong', craftName(recipe));
     let status;
-    if(entry.order)status='Waiting · '+entry.order.left+(entry.order.left===1?' batch':' batches');
+    if(entry.order)status='Order '+entry.order.ref+' · Waiting · '+entry.order.left+(entry.order.left===1?' batch':' batches');
     else if (job) status = `${recipe.equipmentRepair ? 'Repair · ' : ''}${craftJobStatus(s, job).state}`;
     else if (ui.section === 'repair') {
       const equipment = equipmentSummary(s, recipe.equipmentRepair);
@@ -161,6 +163,7 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
     if(selected.order){
       const order=selected.order, index=s.craftOrders.indexOf(order);
       const next=craftOrderStatus(s,order);
+      add(body,'p','Order '+order.ref+' · '+(order.total-order.left)+' batches started');
       add(body,'h4',order.total===1?'1 batch waiting':order.left+' of '+order.total+' batches still to start');
       const short=craftShortages(s,recipe);
       if(short)add(body,'p','Short for the next batch · '+short,'craft-shortage');
@@ -176,14 +179,17 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
       }else if(planBuilding)button(body,'Place workspace on map','place-order',()=>planBuilding(recipe.kind));
       add(body,'p','Waiting batches reserve nothing. Cancelling leaves any work already started in Jobs.');
       if(index>0)button(footer,'Move to front','first',()=>{
-        s.craftOrders.unshift(...s.craftOrders.splice(index,1));ui.selected.jobs='order-0';refresh();redraw();
+        s.craftOrders.unshift(...s.craftOrders.splice(index,1));ui.selected.jobs=selected.id;refresh();redraw();
       });
       button(footer,'Cancel waiting batches','cancel',()=>{
+        note(s,'order','Order '+order.ref+' · '+order.left+' waiting batches cancelled. Started work was left in place.');
         s.craftOrders.splice(index,1);delete ui.selected.jobs;announce('Waiting batches cancelled.');refresh();redraw();
       });
     }else if (job) {
       const status = craftJobStatus(s, job), worker = s.people.find(r => r.operation === job.id);
       add(body, 'h4', status.state);
+      add(body,'p',(job.orderRef?'Order '+job.orderRef+' · batch '+job.batch+(job.part?' · component':''):'Workshop job '+job.id)+' · '+(worker?.name||'Awaiting a worker'));
+      add(body,'p','Delivery records appear in Overview.');
       add(body, 'p', status.reason);
       const progress = add(body, 'progress');
       progress.max = recipe.work;
@@ -296,8 +302,8 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
         const error = recipe.equipmentRepair ? queueProduction(s,site.id,recipeId) :
           orderCraft(s,site.id,recipeId,count,ui.parts.has(id));
         if (error) {announce(error); redraw(); return;}
-        const started=s.operations?.find(o=>o.id>before && o.recipe===recipeId && o.site===site.id);
-        ui.section='jobs';ui.selected.jobs=started ? String(started.id) : 'order-'+(s.craftOrders.length-1);
+        const started=s.operations?.find(o=>o.id>before && (recipe.equipmentRepair||o.orderRef===s.lastOrder) && o.recipe===recipeId && o.site===site.id);
+        ui.section='jobs';ui.selected.jobs=started ? String(started.id) : 'order-'+s.lastOrder;
         ui.scroll.jobs=[0,0];delete ui.counts[id];
         announce(started?'Materials reserved for one batch. Resume the village to begin.':'Order queued. Residents start each batch when its requirements are met.');
         refresh(); redraw();
@@ -306,6 +312,36 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
       start.disabled = !!blocker && !waiting;
       start.dataset.disabledReason = blocker;
       start.setAttribute('aria-describedby', reason.id);
+    }
+  }
+  if(ui.section==='jobs'&&selected){
+    const {recipe,job,order}=selected;
+    const site=s.projects.find(p=>p.id===(job||order).site&&!p.removal);
+    if(site)button(body,'Inspect '+workspaceName(site),'inspect-workspace',()=>open('directory',{query:workspaceName(site)}));
+    if(recipe.craft.tool){
+      const key=recipe.craft.tool;
+      button(body,ITEMS[key].name+' · '+toolTrail(s,key),'inspect-tool',()=>open('items',{stock:ITEMS[key].name}));
+    }
+    for(const [key,n] of Object.entries(recipe.input||{})){
+      const name=MATERIALS[key].name;
+      const count=job?quantityText(key,job.input?.[key]??n)+' reserved for this batch':
+        quantityText(key,materialCount(s,key))+' in stores · '+quantityText(key,n)+' needed per batch';
+      button(body,name+' · '+count,'find-'+key,()=>open(EQUIPMENT_IDS.has(key)?'items':'resources',{stock:name}));
+      for(const line of supplyTrail(s,key,MATERIALS))add(body,'p',line);
+    }
+    const ref=order?.ref??job?.orderRef;
+    if(ref)for(const op of s.operations||[])if(!op.done&&op!==job&&op.orderRef===ref)
+      button(body,'Batch '+op.batch+' · '+PROCESSES[op.recipe].name+' · '+craftJobStatus(s,op).state,'related-'+op.id,()=>{
+        ui.selected.jobs=String(op.id);redraw();
+        root.querySelector('[data-craft-focus="entry-'+op.id+'"]')?.focus();
+      });
+  }
+  if(ui.section==='jobs'){
+    const records=s.fieldNotes?.entries.filter(e=>e.kind==='order')||[];
+    if(records.length){
+      add(body,'h4','Workshop records');
+      for(const e of records.slice(0,6))add(body,'p',e.text);
+      button(body,'Village records','open-records',()=>open('overview',{record:'records'}));
     }
   }
   const message = add(root, 'p', ui.message, 'craft-message');

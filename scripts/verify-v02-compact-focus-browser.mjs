@@ -9,7 +9,7 @@ try {
   const page = await browser.newPage({viewport: {width: 1024, height: 660}});
   await page.addInitScript(() => localStorage.setItem('solar-friends.accessibility', JSON.stringify({text: 'large'})));
   await page.goto('http://127.0.0.1:' + server.address().port + '/v2/?utilities-preview&interactions&lighting-hour=12');
-  await page.waitForSelector('#supplies button');
+  await page.waitForSelector('.time [data-panel=finances] b');
   const press = key => page.keyboard.press(key);
   async function focused(selector, container) {
     assert(await page.evaluate(([selector, container]) => {

@@ -30,7 +30,7 @@ try{
  assert.equal(money.rows.reduce((n,[,value])=>n+cents(value),0),Math.round((after.money-state.money)*100),'savings rows add up to the real change');
  const [was,now]=money.total.split(' → ').map(cents);
  assert.equal(was,Math.round(state.money*100));assert.equal(now,Math.round(after.money*100));
- assert.equal(cents(await page.locator('#supplies .resource b').first().textContent()),now,'recap matches the Savings counter');
+ assert.equal(cents(await page.locator('.time [data-panel=finances] b').textContent()),now,'recap matches the Savings counter');
  const food=sections.find(section=>section.title==='Food and water').rows.find(([label])=>label==='Food portions');
  // The recap lists only what changed; the pantry can end a quiet stretch where it began.
  if(food)assert.equal(food[1],`${foodPortions(state)} → ${foodPortions(after)}`);

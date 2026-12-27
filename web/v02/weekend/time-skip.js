@@ -27,7 +27,7 @@ function createYielder() {
 const SLOW_EVERY = 10;
 export async function skipDays(state, days, {
   fast = false, exact = false, progress = () => {}, cancelled = () => false,
-  yieldControl,
+  yieldControl, watch,
   now = () => performance.now(),
 } = {}) {
   if (!Number.isInteger(days) || days < 1 || days > 365) throw new RangeError('Choose 1–365 whole days.');
@@ -51,10 +51,17 @@ export async function skipDays(state, days, {
         else tick(state, stepSeconds, stepSeconds, follows);
         follows = true;
         steps++;
+        if (watch && (!paced || steps % SLOW_EVERY === 0)) {
+          const reasons=watch.crossing();
+          if (reasons.length) {
+            progress(steps / total);
+            return {steps, completed:steps===total, reasons, target:days*DAY, elapsed:steps*stepSeconds};
+          }
+        }
       } while (steps < total && (now() - started < 12 || (paced && steps % SLOW_EVERY)));
       progress(steps / total);
     }
-    return {steps, completed: steps === total};
+    return {steps, completed: steps === total,...(watch?{elapsed:steps*stepSeconds,target:days*DAY}:{})};
   } finally {
     yielder.close?.();
   }

@@ -1,5 +1,6 @@
 // Original, synthesized instrumental: "Sunday in the village" (92 BPM).
 // A 16-bar samba arrangement, kept separate from simulation time and speed.
+import {ambientBus,soundLevels} from './soundscape.js';
 const KEY='solar-friends-audio';
 export const CHORDS=[ [48,55,59,62,64], [48,55,59,62,64], [45,52,55,59,60], [45,52,55,59,60], [50,57,60,64,65], [43,53,57,59,62], [48,55,59,62,64], [48,55,59,62,64], [53,57,60,64,67], [53,57,60,64,67], [52,55,59,62,66], [45,55,59,61,64], [50,57,60,64,65], [43,53,57,59,62], [48,55,59,62,64], [43,53,57,59,62] ];
 const hz=n=>440*2**((n-69)/12);
@@ -7,7 +8,20 @@ export function installAudio(){
  let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{};}catch{}
  const volume=(v,f)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):f;
  // The soundtrack is opt-in each launch, including for returning players.
- const settings={music:0,effects:volume(saved.effects,.45)};
+ const settings={music:0,ambience:volume(saved.ambience,0),effects:volume(saved.effects,.45)};
+ let master,bus,last=-Infinity,scene=[],sample;
+ function mix(){
+  if(!settings.ambience||!ctx||ctx.state!=='running'||document.hidden)return;
+  try{
+    bus??=ambientBus(ctx,master);
+    bus.set(scene,settings.ambience);
+  }catch{
+    // Audio output is optional. A device failure must never interrupt a frame.
+    settings.ambience=0;
+    dispose();
+  }
+ }
+ function dispose(){try{bus?.close();}catch{}bus=null;}
  let ctx,music,effects,timer,next=0,step=0,noise,bandUntil=0;
  function tone(bus,n,t,length,gain,type='sine'){
   const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=hz(n);
@@ -40,14 +54,15 @@ export function installAudio(){
   timer=null;
  }
  async function unlock(){
-  if(document.hidden||(!settings.effects&&!settings.music))return;
+  if(document.hidden||(!settings.effects&&!settings.music&&!settings.ambience))return;
   if(!ctx){
    const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
    ctx=new Audio();music=ctx.createGain();effects=ctx.createGain();
-   const master=ctx.createDynamicsCompressor();master.connect(ctx.destination);music.connect(master);effects.connect(master);
+   master=ctx.createDynamicsCompressor();master.connect(ctx.destination);music.connect(master);effects.connect(master);
    music.gain.value=settings.music;effects.gain.value=settings.effects;
   }
   if(ctx.state!=='running')await ctx.resume();
+  if(!bus)mix();
   if(document.hidden||!settings.music||timer!=null||ctx.state!=='running')return;
   if(!noise){
    noise=ctx.createBuffer(1,ctx.sampleRate*.15,ctx.sampleRate);
@@ -57,6 +72,7 @@ export function installAudio(){
   next=ctx.currentTime+.04;timer=setInterval(schedule,40);schedule();
  }
  function click(event){
+  if(settings.ambience&&!bus)void unlock().catch(()=>{});
   if(!settings.effects)return;
   const target=event.target.closest('button,summary,select');if(!target||target.disabled)return;
   void unlock().then(()=>{if(ctx?.state==='running')tone(effects,target.matches('summary')?76:81,ctx.currentTime,.085,.065,'sine');}).catch(()=>{});
@@ -65,19 +81,25 @@ export function installAudio(){
  document.addEventListener('visibilitychange',()=>{
   if(!ctx)return;
   if(document.hidden){stopMusic();void ctx.suspend();}
-  else if(settings.music)void unlock().catch(()=>{});
+  else if(settings.music||settings.ambience)void unlock().catch(()=>{});
  });
- for(const name of ['music','effects']){
+ for(const name of ['music','effects','ambience']){
   const input=document.querySelector(`#audio-${name}`);if(!input)continue;
   input.value=String(Math.round(settings[name]*100));
   input.addEventListener('input',()=>{
    settings[name]=Number(input.value)/100;
-   if(ctx)(name==='music'?music:effects).gain.setTargetAtTime(settings[name],ctx.currentTime,.04);
+   if(name==='ambience'){
+    if(!settings.ambience)dispose();
+    else {
+      if(sample)scene=soundLevels(...sample);
+      void unlock().then(mix).catch(()=>{});
+    }
+   }else if(ctx)(name==='music'?music:effects).gain.setTargetAtTime(settings[name],ctx.currentTime,.04);
    if(name==='music'){
     if(settings.music)void unlock().catch(()=>{});
     else stopMusic();
    }else{
-    try{localStorage.setItem(KEY,JSON.stringify({effects:settings.effects}));}catch{}
+    try{localStorage.setItem(KEY,JSON.stringify({effects:settings.effects,ambience:settings.ambience}));}catch{}
    }
   });
  }
@@ -104,5 +126,14 @@ export function installAudio(){
   if(beat%2===0)tone(music,beat%4?38:33,t,.17,.12*level);
   if(count>=3)tone(music,98,t,.09,.012*level);
  };
+ whistle.environment=(now,s,point,zoom,paused,defs,metres)=>{
+  if(now-last<250&&sample?.[3]===paused)return;
+  last=s?now:-Infinity;
+  sample=s?[s,point,zoom,paused,defs,metres]:null;
+  if(!settings.ambience)return;
+  scene=sample?soundLevels(...sample):[];
+  mix();
+ };
+ window.addEventListener?.('pagehide',dispose);
  return whistle;
 }

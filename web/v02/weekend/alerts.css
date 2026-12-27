@@ -1,11 +1,7 @@
-/* Keep the bell on the left of the supplies. The count does not resize the
-   other controls, including when the player has enlarged the interface. */
-body > header:has(#alert-slot:not([hidden])) {
-  grid-template-columns:minmax(50px,1fr) minmax(0,max-content) minmax(max-content,1fr);
-}
+/* Keep the bell at the left edge and time, weather and savings on the right. */
+body > header { grid-template-columns:minmax(50px,1fr) max-content; }
 body > header #alert-slot { grid-area:1/1; container-type:inline-size; pointer-events:none; }
-body > header:has(#alert-slot:not([hidden])) #supplies { grid-area:1/2; flex-wrap:wrap; }
-body > header:has(#alert-slot:not([hidden])) > .time { grid-area:1/3; }
+body > header > .time { grid-area:1/2; justify-self:end; }
 #show-alerts {
   position:relative; display:flex; gap:8px; align-items:center; pointer-events:auto;
   min-height:50px; padding:8px 13px; background:var(--paper); border-radius:16px;
@@ -18,16 +14,6 @@ body > header:has(#alert-slot:not([hidden])) > .time { grid-area:1/3; }
   border-radius:14px; min-width:24px; height:24px; font-size:14px; padding-inline:5px;
 }
 #show-alerts[data-severity="warning"] { border-color:#ba863a; }
-/* Reserve room for the bell even with the largest text and long trends. */
-@media (max-width:1640px) {
-  [data-large-text][data-scaled] #supplies .resource { grid-template-columns:0 auto; column-gap:0; }
-  [data-large-text][data-scaled] #supplies .resource-icon { visibility:hidden; }
-  [data-large-text][data-scaled] #supplies .resource[data-shortcut]::after { display:none; }
-}
-@media (max-width:1330px) {
-  [data-large-text][data-scaled] #supplies .resource { padding-inline:4px; }
-  [data-large-text][data-scaled] #supplies .resource-trend { max-width:7em; }
-}
 @container (width < 158px) {
   #show-alerts { padding:8px; }
   #show-alerts span { display:none; }

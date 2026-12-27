@@ -13,13 +13,14 @@ const marks = {
   crafting: 'M3 19L15 7l2 2L5 21zM10 5l3-3 8 8-3 3zM5 3l5 5M3 5l5 5m6 6 5 5 2-2-5-5',
   food: 'M2 12h20q-1 7-10 8-9-1-10-8zM8 21h8M12 12C10 7 12 3 20 2c0 6-3 8-8 8M10 10Q4 10 4 5q6-1 6 5',
   resources: 'M11 21V11C5 12 2 9 2 4c5 0 9 2 9 7zm0 5c0-8 3-12 11-13q-1 11-11 13M5 21q6-3 13 0',
+  sanitation: 'M4 3h5v8H4zM4 11h16c0 4-3 7-7 7l1 3H6l1-5Q4 14 4 11M6 6h1',
   water: 'M12 2C9 7 5 11 5 14a7 7 0 0 0 14 0c0-3-4-7-7-12zM9 14q0 3 3 3',
   power: 'M14 2L4 14h7l-1 8 10-13h-7z',
   pin: 'M6 3h12v18l-6-5-6 5z',
   back: 'M20 12H4m6-6-6 6 6 6',
   search: 'M17 17l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0'
 };
-function icon(id) {
+export function icon(id) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('aria-hidden','true');
   svg.setAttribute('viewBox','0 0 24 24');
@@ -87,22 +88,24 @@ export function almanacIndex(dialog,screens,state,materials,open,directoryState)
   const pin=$('almanac-pin'), dock=$('dock-pin'), main=dialog.querySelector('.management-main');
   const history=[];
   let current, choices=[], rows, cursor=0;
-  for (const button of document.querySelectorAll('[data-manage]')) button.prepend(icon(button.dataset.manage));
+  for (const button of document.querySelectorAll('[data-manage]:not([data-panel])')) button.prepend(icon(button.dataset.manage));
   field.before(icon('search'));
   back.append(icon('back'));
   pin.append(icon('pin'));
   function updatePin() {
-    const pinned=dock.value===current;
+    const pinned=dock.hasPin?.(current);
     const label=screens[current].title;
     pin.setAttribute('aria-pressed',String(pinned));
-    pin.title=pinned?'Unpin '+label+' from dock':'Pin '+label+' to dock'+(dock.value?' in place of '+screens[dock.value].title:'');
+    pin.title=pinned?'Unpin '+label+' from dock':'Pin '+label+' to dock';
     pin.setAttribute('aria-label',pin.title);
   }
   pin.onclick=()=>{
-    dock.value=dock.value===current?'':current;
-    dock.dispatchEvent(new Event('change'));
+    if(!dock.togglePin(current)){
+      $('management-message').textContent='Three pins already in use. Remove one from the dock menu first.';
+      return;
+    }
     updatePin();
-    $('management-message').textContent=screens[current].title+(dock.value?' pinned to the village dock.':' removed from the village dock.');
+    $('management-message').textContent=screens[current].title+(dock.hasPin(current)?' pinned to the village dock.':' removed from the village dock.');
   };
   back.onclick=()=>{
     const previous=history.pop();
@@ -194,7 +197,19 @@ export function almanacIndex(dialog,screens,state,materials,open,directoryState)
         const siteId=utility?Number(main.querySelector('.network-entry[aria-pressed=true]')?.dataset.siteId):undefined;
         const networkSearch=utility?$('network-search').value:'';
         const directory=from==='directory'?directoryState():undefined;
-        history.push({screen:from,directory,scroll:main.scrollTop,stock,stockFilter,ledgerScroll,section,filter,siteId,networkSearch});
+        const source=main.contains(document.activeElement)||document.activeElement?.id==='view-outlook'?document.activeElement:null;
+        const focus=source?.id?'#'+CSS.escape(source.id):['data-craft-focus','data-neighbour','data-page-section','data-site','data-record'].map(key=>{
+          const value=source?.getAttribute(key);
+          return value?'['+key+'="'+CSS.escape(value)+'"]':null;
+        }).find(Boolean);
+        const expanded=[...main.querySelectorAll('.notebook details[open]')].map(el=>el.dataset.page);
+        const craft=from==='crafting'?{
+          section:$('crafting-screen').dataset.section,
+          entry:main.querySelector('.craft-entry[aria-pressed=true]')?.dataset.craftFocus,
+          list:main.querySelector('.craft-list')?.scrollTop,
+          body:main.querySelector('.craft-detail-body')?.scrollTop
+        }:null;
+        history.push({screen:from,focus,expanded,craft,directory,scroll:main.scrollTop,stock,stockFilter,ledgerScroll,section,filter,siteId,networkSearch});
         if(history.length>32)history.shift();
       }
       current=next;
@@ -208,6 +223,10 @@ export function almanacIndex(dialog,screens,state,materials,open,directoryState)
     land(next,options) {
       const active=dialog.querySelector('.management-tabs .active');
       active?.scrollIntoView({block:'nearest'});
+      if(next==='overview'&&options.record){
+        const page=main.querySelector('.notebook [data-page="'+CSS.escape(options.record)+'"]');
+        if(page){page.open=true;page.querySelector('summary').focus();page.scrollIntoView({block:'start'});}
+      }
       if(options.stock || options.stockFilter) {
         $('stock-filter').value=options.stockFilter||'';
         const input=$('resource-search');
@@ -225,11 +244,34 @@ export function almanacIndex(dialog,screens,state,materials,open,directoryState)
         }
       }
       if(options.returning) {
+        if(next==='crafting'&&options.craft){
+          const {section,entry,list,body}=options.craft;
+          const root=$('crafting-screen');
+          if(section!==root.dataset.section)root.querySelector('[data-craft-focus="section-'+section+'"]')?.click();
+          const row=entry&&root.querySelector('[data-craft-focus="'+CSS.escape(entry)+'"]');
+          if(row&&row.getAttribute('aria-pressed')!=='true')row.click();
+          if(entry&&!row){
+            options.focus=null;
+            root.querySelector('.craft-entry')?.focus();
+            $('management-message').textContent='That job is no longer active. Check the workshop records for recent deliveries.';
+          }
+          root.querySelector('.craft-list').scrollTop=list||0;
+          root.querySelector('.craft-detail-body').scrollTop=body||0;
+        }
         if(options.networkSearch) {
           $('network-search').value=options.networkSearch;
           $('network-search').dispatchEvent(new Event('input'));
         }
+        if(next==='overview')for(const d of main.querySelectorAll('.notebook details'))d.open=options.expanded.includes(d.dataset.page);
         main.scrollTop=options.scroll;
+        if(options.focus){
+          const target=dialog.querySelector(options.focus);
+          if(target?.getClientRects().length&&!target.disabled)target.focus({preventScroll:true});
+          else {
+            active?.focus({preventScroll:true});
+            $('management-message').textContent='That control is no longer available. Showing the current list.';
+          }
+        }
         if(options.ledgerScroll)$('stock-ledger').scrollTop=options.ledgerScroll;
       }
       if(document.activeElement===field)active?.focus();

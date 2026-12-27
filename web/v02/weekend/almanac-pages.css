@@ -43,6 +43,9 @@
 #management .management-tabs button.active::after { border-color:#93723569; }
 #management .management-tabs .active .almanac-mark { color:#674528; }
 #management .management-tabs button:focus-visible { outline:2px solid #fed873; outline-offset:1px; }
+#management #switch-book {
+  margin-top:12px; border-top:1px solid #c4d3ad50; border-radius:0; color:#fff2c7;
+}
 #management .almanac-date {
   margin:auto 8px 0; padding-top:18px; font-size:13px; color:#d3dfbc; font-variant-numeric:tabular-nums;
 }
@@ -106,13 +109,13 @@
 #almanac-results p {margin:10px 14px;}
 #almanac-results [aria-selected=true] {background:#dfe9ca; box-shadow:inset 3px 0 var(--forest);}
 #almanac-results [role=option]:hover {background:#f6e4b9;}
-#almanac-menu .almanac-choices button { gap:8px; border:1px solid #d9cca8; box-shadow:none; }
-#almanac-menu .almanac-choices button::after {margin-left:auto;}
-#almanac-menu .almanac-choices button:hover {background:#ecf0d3;transform:none;}
-#almanac-menu .almanac-choices strong {color:#294c3c;}
-#almanac-menu .almanac-choices label { border-top:1px solid var(--edge); }
-#almanac-menu .almanac-choices select { max-width:62%; }
-#almanac-menu .almanac-mark { color:#527243; }
+:is(#almanac-menu,#systems-menu) .almanac-choices > button { gap:8px; border:1px solid #d9cca8; box-shadow:none; }
+:is(#almanac-menu,#systems-menu) .almanac-choices > button::after {margin-left:auto;}
+:is(#almanac-menu,#systems-menu) .almanac-choices > button:hover {background:#ecf0d3;transform:none;}
+:is(#almanac-menu,#systems-menu) .almanac-choices strong {color:#294c3c;}
+:is(#almanac-menu,#systems-menu) .almanac-choices label { border-top:1px solid var(--edge); }
+:is(#almanac-menu,#systems-menu) .almanac-choices select { max-width:62%; }
+:is(#almanac-menu,#systems-menu) .almanac-mark { color:#527243; }
 @media (max-height:815px), (max-width:1180px) {
   #management { --paper-pad:16px; }
   #management[open] {grid-template-columns:205px minmax(0,1fr); row-gap:10px;}
@@ -120,7 +123,10 @@
   #management .management-tabs button { min-height:36px; font-size:13px; padding:7px; gap:7px; }
   .almanac-group {margin:8px 8px 3px;}
   .almanac-cover {padding-top:13px; font-size:18px;}
-  #management .almanac-date {padding-top:9px;}
+  #management #switch-book {
+  margin-top:12px; border-top:1px solid #c4d3ad50; border-radius:0; color:#fff2c7;
+}
+#management .almanac-date {padding-top:9px;}
   #management .management-stats {padding:9px 0;}
   #management .management-stats > div {padding-inline:9px;}
 }
@@ -248,7 +254,10 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
     min-height:31px; padding-block:5px; line-height:1.15;
   }
   html:is([data-scaled],[data-large-text]) #management .almanac-group {margin:5px 8px 2px;}
-  html:is([data-scaled],[data-large-text]) #management .almanac-date {padding-top:4px;}
+  html:is([data-scaled],[data-large-text]) #management #switch-book {
+  margin-top:12px; border-top:1px solid #c4d3ad50; border-radius:0; color:#fff2c7;
+}
+#management .almanac-date {padding-top:4px;}
   html:is([data-scaled],[data-large-text]) #management .almanac-date time {padding-top:3px;line-height:1.35;}
 }
 #management .application-letter { flex: 1 0 100%; padding: 14px; border-radius: 12px; background:#fff7df; line-height:1.5; }

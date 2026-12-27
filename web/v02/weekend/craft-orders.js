@@ -38,7 +38,7 @@ export function dispatchCraftOrders(s,recipes,api){
   if(!s.craftOrders?.length || s.stage!=='playing')return;
   for(const order of s.craftOrders){
     const next=nextCraftBatch(s,order,recipes,api);
-    if(next.reason || api.queue(s,next.site,next.recipe))continue;
+    if(next.reason || api.queue(s,next.site,next.recipe,order))continue;
     if(next.recipe===order.recipe)order.left--;
   }
   s.craftOrders=s.craftOrders.filter(o=>o.left>0);

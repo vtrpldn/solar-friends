@@ -51,11 +51,13 @@ try {
     page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
     await seedSave(page, build(), {mode});
     await page.goto(`${origin}/v2/?mode=${mode}`);
-    await page.locator('#supplies [data-need]').first().waitFor();
+    await page.locator('.time [data-panel=finances] b').waitFor();
     await page.waitForTimeout(1200);
     const capture = async step => {await page.waitForTimeout(600); result[`${name} ${step}`] = await snapshots(page);};
     const close = async () => {for (let i = 0; i < 3; i++) await page.keyboard.press('Escape'); await page.locator('#world').focus();};
     await capture('loaded');
+    await page.locator('#systems-menu > summary').click();
+    await capture('systems');
     for (const b of BINDINGS.filter(b => b.key && (b.panel || b.screen || b.modal))) {
       await close();
       await page.keyboard.press(b.shift === true ? 'Shift+' + b.key[0].toUpperCase() : b.key[0]);

@@ -55,6 +55,7 @@ export function ensureCommunity(s) {
   return s.community ??= {version: 1, goodwill: 40, owed: 0, roda: true, nextId: 1, events: [], history: []};
 }
 const HISTORY_LIMIT = 12;
+import {note as fieldNote} from './village-progress.js';
 function recordEvent(c, e, text) {
   c.history.unshift({kind: e.kind, day: e.day, text});
   if (c.history.length > HISTORY_LIMIT) c.history.length = HISTORY_LIMIT;
@@ -140,6 +141,7 @@ export function planEvent(s, kind, options, defs) {
   if (error) return error;
   const c = ensureCommunity(s), {site, day, guests = 0, teacher} = options;
   c.events.push({id: c.nextId++, kind, site, day, guests: kind === 'course' ? 0 : guests, phase: 'planned', ...(kind === 'course' ? {teacher} : {})});
+  fieldNote(s,'gathering',EVENT_KINDS[kind].name+' planned for Day '+(day+1)+'.');
   return '';
 }
 export function cancelEvent(s, id, say) {
@@ -149,6 +151,7 @@ export function cancelEvent(s, id, say) {
   const late = event.guests > 0 && clock(s.time).absoluteDay >= event.day;
   if (late) c.goodwill = clamp(c.goodwill - 5, 0, 100);
   c.events = c.events.filter(e => e !== event);
+  fieldNote(s,'gathering',EVENT_KINDS[event.kind].name+' called off.');
   say?.(s, `${EVENT_KINDS[event.kind].name} called off${late ? '. The neighbours had already set out' : ''}.`);
   return true;
 }
@@ -322,6 +325,7 @@ function finish(s, e, defs, say) {
     text = said.length>6 ? `Roda: ${present.length} friends attended. ${said.length} concerns are recorded in the minutes.` : present.length < 2 ? 'The roda did not happen this week: the friends were at work, away or asleep.'
       : `Roda: ${present.length} friends sat together. ${said.length ? said.map(v => `${s.people.find(r => r.id === v.id).name}: “${v.text}”`).join(' ') : 'Nobody had a worry to raise.'}`;
   }
+  fieldNote(s,'gathering',text.slice(0,400),s.people.filter(r=>e.present?.[r.id]>HOUR/6).map(r=>r.id).slice(0,20));
   e.phase = 'done'; delete e.centre; delete e.here; delete e.present;
   recordEvent(c, e, text);
   say(s, text);
@@ -344,7 +348,7 @@ export function communityStep(s, dt, defs, api) {
   for (const e of c.events) {
     const rule = EVENT_KINDS[e.kind];
     if (e.phase === 'planned') {
-      if (now.absoluteDay > e.day || (now.absoluteDay === e.day && now.hour >= rule.to)) { e.phase = 'done'; recordEvent(c, e, `${rule.name} missed.`); }
+      if (now.absoluteDay > e.day || (now.absoluteDay === e.day && now.hour >= rule.to)) { e.phase = 'done'; fieldNote(s,'gathering',rule.name+' missed.'); recordEvent(c, e, `${rule.name} missed.`); }
       else if (now.absoluteDay === e.day && now.hour >= rule.from) start(s, e, defs, api.say);
     }
     if (e.phase !== 'running') continue;

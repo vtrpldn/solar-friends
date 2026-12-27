@@ -64,7 +64,7 @@ for (const [name, source] of [['game.js', game], ['lenses.js', lensesSource]]) {
 
 // Hints: every control named by the table exists, and static markup agrees with it.
 const targets = [...hintTargets(), ...hintTargets(BINDINGS, 'quiet')];
-const dynamic = ['#lens-toggle', '[data-panel="finances"]', '#network-search', '#directory-search']; // created by scripts
+const dynamic = ['#lens-toggle', '#network-search', '#directory-search']; // created by scripts
 assert.match(await read('almanac-network.js'),/search\.id\s*=\s*'network-search'/);
 assert.match(await read('village-screen.js'),/queryBox\.id\s*=\s*'directory-search'/);
 for (const [selectors] of targets) for (const selector of selectors.split(',').map(s => s.trim())) {
@@ -92,5 +92,5 @@ assert.equal((lensesSource.match(/<kbd/g) || []).length, 0);
 assert(html.includes('id="controls-list"') && game.includes('renderShortcutHelp($("controls-list"))'), 'help dialog is rendered from the table');
 const rows = helpGroups().flatMap(g => g.rows);
 assert.equal(rows.length, BINDINGS.length, 'help lists every binding once');
-assert.deepEqual(helpGroups().map(g => g.name), ['Camera', 'Map', 'Time', 'Village', 'Almanac', 'Help & options', 'Arrival & camp', 'Menus & dialogs', 'Mouse']);
+assert.deepEqual(helpGroups().map(g => g.name), ['Camera', 'Map', 'Time', 'Village', 'Almanac', 'Systems', 'Help & options', 'Arrival & camp', 'Menus & dialogs', 'Mouse']);
 console.log(`PASS ${BINDINGS.length} bindings: no duplicates, layout-aware matching, guards, one handler each, hints and help generated from the table`);

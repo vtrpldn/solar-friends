@@ -15,7 +15,6 @@ try {
   await page.goto('http://127.0.0.1:'+server.address().port+'/v2/?mode=story');
   const loc=selector=>page.locator(selector);
   const field=loc('#almanac-search');
-  const chapter=id=>loc('.management-tabs [data-manage="'+id+'"]').click();
   const selected=async id=>assert.equal(await loc('#management').getAttribute('data-screen'),id);
   const topic=async name=>{await field.fill(name);await field.press('Enter');};
   const back=()=>loc('#almanac-back').click();
@@ -39,7 +38,8 @@ try {
   await checks.last().check();
   await compare.click();
   await page.getByLabel('Differences only').check();
-  await chapter('overview');
+  await loc('#switch-book').click();
+  await selected('overview');
   await topic('kitchen 2');
   assert.equal(await checks.count(),1);
   await checks.first().uncheck();
@@ -62,13 +62,13 @@ try {
   assert(await loc('.management-tabs [data-manage=directory]:focus').count());
   await page.keyboard.press('Escape');
   assert.equal(await focus(),'world');
-  await loc('#almanac-menu summary').press('Enter');
-  await loc('#almanac-menu [data-manage=directory]').press('Enter');
+  await loc('#systems-menu summary').press('Enter');
+  await loc('#systems-menu [data-manage=directory]').press('Enter');
   await page.keyboard.press('Escape');
   await loc('#management').waitFor({state:'hidden'});
-  assert(await loc('#almanac-menu summary:focus').count());
+  assert(await loc('#systems-menu summary:focus').count());
   assert.deepEqual(errors,[]);
-  console.log('PASS directory comparison history, keyboard focus and Almanac dismissal');
+  console.log('PASS directory comparison history, keyboard focus and Systems dismissal');
 } finally {
   await browser.close();
   server.close();

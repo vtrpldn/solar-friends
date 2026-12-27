@@ -46,9 +46,9 @@ try {
     await page.setViewportSize({width,height:720});
     assert(await page.evaluate(()=>{
       const rect = selector=>document.querySelector(selector).getBoundingClientRect();
-      return rect('#show-alerts').right <= rect('#supplies').left && rect('#supplies').right <= rect('header > .time').left &&
+      return rect('#show-alerts').right <= rect('header > .time').left &&
         rect('#alert-banner').top >= rect('body > header').bottom;
-    }),'bell and banner clear the supply bar');
+    }),'bell and banner clear the savings and clock bar');
   }
   await el('#read-alert').click();
   await panel.waitFor();

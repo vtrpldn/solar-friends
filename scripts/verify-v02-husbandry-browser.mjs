@@ -24,8 +24,8 @@ try{
  await seedSave(page,s,{once:true});
  const el=selector=>page.locator(selector);
  const manage=async selector=>{
-   await el('#almanac-menu > summary').click();
-   await el('#almanac-menu [data-manage="resources"]').click();
+   await el('#systems-menu > summary').click();
+   await el('#systems-menu [data-manage="resources"]').click();
    await el(selector+' button').first().click();
  };
  const inspectPen=async site=>manage('[data-pen="'+site.id+'"]');

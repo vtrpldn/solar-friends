@@ -77,7 +77,7 @@ export function villageReport(s) {
   }
   if(forecast?.shortfall) {
     add(!forecast.portions,'Food reserve short by '+forecast.shortfall+' portions',
-      forecast.served+' of '+forecast.target+' portions covered after spoilage. Cook a batch or order food.','Open Food','food');
+      forecast.served+' of '+forecast.target+' portions covered after spoilage. Check grocery costs, incoming orders and local ingredients.','Open Food','food');
   }
   if(power.status==='alert') add(true,'Power shortage',power.detail+'. Check supply and connections.','Check power','power',{filter:'attention'});
   const tank=Object.values(s.infrastructure.nodes).find(n=>wasteWarnings(n).length);

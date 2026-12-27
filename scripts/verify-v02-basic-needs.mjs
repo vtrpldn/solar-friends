@@ -6,6 +6,10 @@ const s={mode:'story',people:[{},{}],materials:{meals:8,corn:100},infrastructure
 const read=id=>basicNeeds(s).find(n=>n.id===id);
 assert.equal(read('power').summary,'No demand');assert.equal(read('food').status,'good');assert.equal(read('sanitation').status,'good');
 assert.equal(read('food').estimate,'~1.3 d left');
+assert.match(read('sanitation').reading,/200 L free/);
+s.infrastructure.nodes[0].water[3]=6.5;
+assert.match(read('sanitation').reading,/193.5 L free/);
+s.infrastructure.nodes[0].water[3]=0;
 assert.equal(formatPower(.015),'15 W');
 assert.equal(formatPower(1.245),'1.25 kW');
 assert.equal(formatPower(.0003),'<1 W');
@@ -47,6 +51,8 @@ assert.match(read('sanitation').detail,/Temporary camp latrine.*Sewage tank full
 assert.equal(read('water').status,'watch');
 assert.equal(read('sanitation').status,'watch','equal-severity alerts are independent');
 s.infrastructure.nodes[1].water[3]=95;assert.equal(read('sanitation').summary,'Tanks filling');
+assert.equal(read('sanitation').reading,'Tanks filling · Check washing');
+assert.match(read('water').estimate,/Low reserve.*h left/);
 s.people[0]={needBlocked:'Looking for somewhere to meet this need',needs:{hygiene:10}};assert.equal(read('sanitation').status,'alert');
 s.people[0].needs.hydration=5;
 s.mode='sandbox';

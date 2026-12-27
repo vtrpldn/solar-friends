@@ -17,10 +17,10 @@ const state=async()=>JSON.parse(await raw()||'null');
 const close=async()=>{for(let i=0;i<3;i++)await page.keyboard.press('Escape');const menu=page.locator('.view-menu[open] > summary');if(await menu.count())await menu.click();};
 async function inspect(view){
  await close();
- if(view==='finances') await page.locator('#supplies [data-panel="finances"]').click();
+ if(view==='finances') await page.locator('.time [data-panel="finances"]').click();
  else {
-  await page.locator('#almanac-menu > summary').click();
-  await page.locator(`#almanac-menu [data-manage="${view}"]`).click();
+  await page.locator('#systems-menu > summary').click();
+  await page.locator(`#systems-menu [data-manage="${view}"]`).click();
  }
  await page.locator('#management').waitFor();
  const text=(await page.locator('#management').innerText()).slice(0,1000);
@@ -35,7 +35,7 @@ const tasks=[
  async()=>{await close();await page.locator('[data-panel-toggle="people"]').click();const text=(await page.locator('#resident-detail').innerText()).slice(0,900);await page.screenshot({path:out+'/residents.png'});await close();return text;},
  async()=>{await close();await page.locator('.view-menu > summary').click();await page.getByRole('button',{name:'Copy bug report',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#diagnostics-status').textContent.startsWith('Bug report copied'));const report=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()));await writeFile(out+'/diagnostics.json',JSON.stringify(report));if(!restore(JSON.stringify(report.state)))throw Error('Diagnostic state cannot reload');await close();return 'Copied reloadable diagnostic report';},
  ()=>inspect('items'),()=>inspect('water'),()=>inspect('food'),()=>inspect('finances'),
- async()=>{await close();const before=await state();await page.reload();await page.locator('#supplies [data-need]').first().waitFor();const after=await state();if(after.time<before.time-.11)throw Error('Reload lost simulation progress');await page.keyboard.press('4');return 'Reload retained progress';},
+ async()=>{await close();const before=await state();await page.reload();await page.locator('.time [data-panel=finances] b').waitFor();const after=await state();if(after.time<before.time-.11)throw Error('Reload lost simulation progress');await page.keyboard.press('4');return 'Reload retained progress';},
  ()=>inspect('crafting'),()=>inspect('power'),()=>inspect('food'),
 ];
 let started,finished,revision;

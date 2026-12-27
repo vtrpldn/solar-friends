@@ -39,6 +39,7 @@ export function neighbourStats(s) {
   const c = ensureCommunity(s);
   return [['Neighbours’ goodwill', `${Math.round(c.goodwill)} / 100`], ['Days of work owed', c.owed], ['Planned', c.events.filter(e => e.phase === 'planned' && e.kind !== 'roda').length]];
 }
+import {followFood,suggestion,acknowledge} from './village-progress.js';
 export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready = () => true}) {
   const c = ensureCommunity(s), focused = document.activeElement?.dataset?.neighbour;
   screen.replaceChildren();
@@ -59,6 +60,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     if (error) el('p', error, parent, 'neighbour-blocked');
     button.onclick = () => {
       const failed = planEvent(s, kind, options, defs);
+      if(!failed&&kind==='festa')acknowledge(s,suggestion(s));
       notify(failed || `${EVENT_KINDS[kind].name} set for ${dayText(s, options.day)}.`);
       again();
     };
@@ -134,6 +136,12 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   }
 
   const roda = card('The weekly roda');
+  function reply(key,label,action){
+    const button=el('button',label,roda);
+    button.type='button';
+    button.dataset.neighbour=key;
+    button.onclick=()=>{action();again();};
+  }
   el('p', 'On Sunday from 18:00 the friends who are free sit together for a while at a gathering place and say what is on their minds.', roda);
   const toggle = el('button', `Weekly roda: ${c.roda ? 'on' : 'off'}`, roda); toggle.type = 'button'; toggle.dataset.neighbour = 'roda'; toggle.setAttribute('aria-pressed', String(c.roda));
   toggle.onclick = () => { c.roda = !c.roda; again(); };
@@ -151,10 +159,42 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       const [view,label]=line.topic==='food'?['food','Check food reserves']:
         ['water','wash'].includes(line.topic)?['water','Review water and sanitation']:
         line.topic==='rest'?['finances','Review work schedules']:['directory','Find leisure spaces'];
+      if(line.topic==='food'&&!s.fieldNotes?.concern)
+        reply('follow-food','Check tomorrow’s pantry together',()=>followFood(s,line.id));
       if(open)el('button',label,roda).onclick=()=>open(view);
     }
   }
 
+  const j=s.fieldNotes, concern=j?.concern;
+  if(concern){
+    const who=s.people.find(r=>r.id===concern.speaker);
+    el('p',who.name+(concern.met!==undefined?' · On Day '+(concern.met+1)+' we had enough in store for a day. How are things now?':' · Let’s check at midnight for three portions per person.'),roda);
+    if(concern.met===undefined){
+      const latest=j.days.at(-1);
+      if(latest&&concern.review!==undefined)el('p','Last midnight · '+latest.food+' portions for '+latest.people+' people. Today’s estimate is '+s.people.length*3+'.',roda);
+    }
+    reply('close-food','Close this conversation',()=>{delete j.concern;});
+  }
+  const offer=suggestion(s);
+  if(offer){
+    const speaker=s.people.find(r=>r.id===offer.speaker);
+    const lines={
+      pantry:'I’ve been thinking about what we said at the roda. Could we share a meal when there’s enough?',
+      orchard:'There’s been fruit from the orchard in our stores. I’d like to sit down with everyone sometime.',
+      welcome:'I’m getting to know my way around. Could we bring everyone together one evening?'
+    };
+    el('p',speaker.name+' · “'+lines[offer.id]+'”',roda);
+    const booked=c.events.some(e=>e.kind==='festa'&&e.phase!=='done');
+    el('p',booked?'There’s already a festa on the calendar.':!siteOptions('festa').length?FESTA_PLACES_TEXT:
+      !unlimited&&meals<s.people.length?'There isn’t enough for everyone in stores. Check Food before inviting guests.':
+      'Allow one portion per person. Attendance depends on who is free.',roda);
+    if(!booked)el('button','Consider a festa',roda).onclick=()=>{
+      screen.querySelector('[data-page-section="festa"]')?.click();
+      festa.scrollIntoView({block:'center'});
+      (festa.querySelector('select')||screen.querySelector('[data-page-section="festa"]'))?.focus({preventScroll:true});
+    };
+    reply('leave-offer','Leave it there',()=>acknowledge(s,offer));
+  }
   const invite=card('Welcome a neighbour');
   const pool=applicants(s);
   const full=s.people.length===CAST.length;

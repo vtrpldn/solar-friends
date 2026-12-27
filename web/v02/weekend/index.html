@@ -104,9 +104,10 @@
         <button id="read-alert"><span></span><strong></strong></button>
         <button id="dismiss-alert" aria-label="Dismiss banner">×</button>
       </div>
-      <button id="tank-attention" hidden title="Review waste tanks"></button>
-      <div id="supplies" aria-label="Community supplies"></div>
       <div class="time">
+        <button id="savings" data-panel="finances" aria-haspopup="dialog">
+          <b></b><small>Savings <em class="resource-trend"></em></small>
+        </button>
         <span id="clock"></span>
         <div>
           <button id="pause" data-shortcut="Space" aria-keyshortcuts="Space" aria-label="Pause simulation">Ⅱ</button
@@ -403,23 +404,39 @@
         </button>
         <button data-panel-toggle="terrain-panel" data-shortcut="T" aria-keyshortcuts="T" aria-controls="terrain-panel" aria-expanded="false">Terrain</button>
         <span class="dock-divider" aria-hidden="true"></span>
+      <details id="systems-menu">
+        <summary>Systems</summary>
+        <div class="almanac-choices paper">
+          <strong>Village needs</strong>
+          <div id="supplies" role="group" aria-label="Village needs">
+            <button class="resource" data-manage="food" data-panel="food" data-label="Food"><b></b><small>Food portions</small><em class="resource-trend"></em></button>
+            <button class="resource" data-manage="power" data-panel="power" data-label="Power"><b></b><small>Usable · kWh</small><em class="resource-trend"></em></button>
+            <button class="resource" data-manage="water" data-panel="water" data-label="Water"><b></b><small>Drinking water</small><em class="resource-trend"></em></button>
+            <button id="tank-attention" class="resource" data-need="sanitation"><b></b><small>Sanitation</small><em class="resource-trend"></em></button>
+            <button class="resource" data-need="housing"><b></b><small>Housing</small><em class="need-status"></em></button>
+            <button class="resource" data-need="storage"><b></b><small>Storage</small><em class="need-status"></em></button>
+          </div>
+          <section id="wellbeing" aria-label="Resident wellbeing" hidden>
+            <strong>Resident wellbeing</strong>
+            <div></div>
+          </section>
+          <strong>Management</strong>
+          <button data-manage="directory">Buildings</button>
+          <button data-manage="finances">Finances</button>
+          <button data-manage="resources">Resources</button>
+          <button data-manage="items">Items &amp; equipment</button>
+          <button data-manage="crafting">Crafting &amp; repairs</button>
+        </div>
+      </details>
       <details id="almanac-menu">
         <summary>Almanac</summary>
         <div class="almanac-choices paper">
           <strong>Village almanac</strong>
+          <button data-manage="overview">Overview</button>
+          <button data-manage="neighbours">Neighbours</button>
+          <button data-manage="journal">Naturalist’s Journal</button>
           <button id="open-album">Photo album</button>
-        <button data-manage="overview">Overview</button>
-        <button data-manage="directory">Buildings</button>
-        <button data-manage="finances">Finances</button>
-        <button data-manage="neighbours">Neighbours</button>
-        <button data-manage="journal">Naturalist’s Journal</button>
-        <button data-manage="items">Items &amp; equipment</button>
-        <button data-manage="crafting">Crafting</button>
-        <button data-manage="food">Food</button>
-        <button data-manage="resources" data-shortcut="I" aria-keyshortcuts="I">Resources</button
-        ><button data-manage="water" data-shortcut="U" aria-keyshortcuts="U">Water</button
-        ><button data-manage="power" data-shortcut="P" aria-keyshortcuts="P">Power</button>
-          <label>Pin to dock <select id="dock-pin"><option value="">None</option></select></label>
+          <label>Pin to dock <select id="dock-pin"><option value="">Clear pins</option></select></label>
         </div>
       </details>
       <button id="pinned-view" hidden></button>
@@ -449,8 +466,11 @@
           <strong>Settings</strong>
           <button id="accessibility" aria-haspopup="dialog">Accessibility…</button>
           <label class="art-style-row">Art style <select id="art-style"></select></label>
+          <p id="save-link-status" class="hint"></p>
           <fieldset class="audio-controls"><legend>Sound</legend>
             <label for="audio-music">Music <input id="audio-music" type="range" value="0" min="0" max="100" step="1" aria-label="Music volume" /></label>
+            <label for="audio-ambience">Village ambience <input id="audio-ambience" type="range" min="0" max="100" value="0" aria-label="Village ambience volume" /></label>
+            <small>Weather, coast and nearby work follow the camera.</small>
             <label for="audio-effects">Interaction sounds <input id="audio-effects" type="range" min="0" max="100" step="1" aria-label="Interaction sounds volume" /></label>
             <small>Music starts off each session. Slide to zero to mute.</small>
           </fieldset>
@@ -473,32 +493,32 @@
         <h2 id="management-title">Resources</h2>
         <div class="almanac-finder">
           <input id="almanac-search" type="text" role="combobox" autocomplete="off"
-                 aria-label="Search the Almanac" placeholder="Find in Almanac…"
+                 aria-label="Search Systems and Almanac" placeholder="Search all pages…"
                  aria-controls="almanac-results" aria-expanded="false" aria-autocomplete="list"/>
-          <div id="almanac-results" role="listbox" tabindex="-1" aria-label="Almanac matches" hidden></div>
+          <div id="almanac-results" role="listbox" tabindex="-1" aria-label="Matching pages" hidden></div>
         </div>
         <button id="almanac-pin" type="button" aria-label="Pin page to dock"></button>
-        <button id="close-management" autofocus aria-label="Close management screen" title="Close Almanac (Esc)">×</button>
+        <button id="close-management" autofocus aria-label="Close management screen" title="Close (Esc)">×</button>
         <button id="almanac-back" type="button" hidden></button>
       </div>
       <nav class="management-tabs" aria-label="Management screens">
         <div class="almanac-cover">Village Almanac</div>
-        <div class="almanac-group">Village</div>
+        <div class="almanac-group" data-book="almanac">Village</div>
         <button data-manage="overview">Overview</button>
-        <button data-manage="directory">Buildings</button>
-        <button data-manage="finances">Finances</button>
         <button data-manage="neighbours">Neighbours</button>
         <button data-manage="journal">Naturalist’s Journal</button>
-        <div class="almanac-group">Supplies</div>
+        <div class="almanac-group" data-book="systems">Needs</div>
+        <button data-manage="food">Food</button>
+        <button data-manage="power">Power</button>
+        <button data-manage="water">Water &amp; sanitation</button>
+        <div class="almanac-group" data-book="systems">Management</div>
+        <button data-manage="directory">Buildings</button>
+        <button data-manage="finances">Finances</button>
+        <button data-manage="resources">Resources</button>
         <button data-manage="items">Items &amp; equipment</button>
         <button data-manage="crafting">Crafting &amp; repairs</button>
-        <button data-manage="food">Food</button>
-        <button data-manage="resources">Resources</button
-        >
-        <div class="almanac-group">Utilities</div>
-        <button data-manage="water">Water &amp; sanitation</button
-        ><button data-manage="power">Power</button
-        ><div class="almanac-date"><time></time>Ⅱ Village paused</div>
+        <button id="switch-book" type="button"></button>
+        <div class="almanac-date"><time></time>Ⅱ Village paused</div>
       </nav>
       <p id="management-intro"></p>
       <div id="management-stats" class="management-stats"></div>
@@ -597,6 +617,8 @@
         <p class="hint">Advance 1–365 days from now. The game pauses afterward so you can review what changed.</p>
         <label><input type="checkbox" id="skip-fast" aria-describedby="skip-fast-help"> Fast simulation</label>
         <p id="skip-fast-help" class="hint">About three times quicker. Residents take larger steps too, so their decisions and resource totals drift further from normal play.</p>
+        <button id="skip-outlook" type="button">Review seven-day outlook</button>
+        <fieldset id="advance-watch"><legend>Pause for</legend></fieldset>
         <section aria-labelledby="skip-milestone-title">
           <h3 id="skip-milestone-title">Upcoming milestones</h3>
           <ol id="skip-milestones"></ol>

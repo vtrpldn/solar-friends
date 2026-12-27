@@ -17,7 +17,7 @@ const paused=async()=>await page.locator('#pause').getAttribute('aria-label')===
 const visible=selector=>page.locator(selector).isVisible();
 try {
 await page.goto(`http://127.0.0.1:${server.address().port}/v2/?utilities-preview&interactions&lighting-hour=12`);
-await page.waitForSelector('#lens-toggle');await page.waitForSelector('#supplies button');
+await page.waitForSelector('#lens-toggle');await page.waitForSelector('.time [data-panel=finances] b');
 assert.equal(await focused(),'world','the land has focus when the game loads');
 // The preview starts paused and stays paused: a running village competes with the checks for the CPU.
 assert.equal(await paused(),true);
@@ -71,7 +71,11 @@ const modals=[...BINDINGS.filter(b=>b.screen).map(b=>[b,'management']),[BINDINGS
 for(const [b,id] of modals){
   const shortcut=(b.shift===true?'Shift+':'')+b.key[0];
   await press(shortcut);assert.equal(await openDialog(),id,`${b.label} opens ${b.text}`);
-  if(b.screen)assert.equal(await page.locator(`.management-tabs [data-manage="${b.screen}"]`).getAttribute('aria-pressed'),'true');
+  if(b.screen){
+    assert.equal(await page.locator(`.management-tabs [data-manage="${b.screen}"]:visible`).getAttribute('aria-pressed'),'true');
+    const pages=await page.locator('.management-tabs [data-manage]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.manage));
+    assert.deepEqual(pages.sort(),BINDINGS.filter(x=>x.screen&&x.group===b.group).map(x=>x.screen).sort(),b.group+' sidebar');
+  }
   assert(await page.evaluate(id=>{const a=document.activeElement;return document.getElementById(id).contains(a)&&a.id!==id;},id),`${b.text} opens with a control focused`);
   // Tab wraps at both ends of the dialog instead of leaving for the browser toolbar.
   const ends=await page.evaluate(id=>{const stops=[...document.getElementById(id).querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]')].filter(e=>!e.disabled&&e.tabIndex>=0&&e.checkVisibility({visibilityProperty:true}));stops.at(-1).focus();return stops.length;},id);

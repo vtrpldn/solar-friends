@@ -18,10 +18,10 @@ try{
  await page.locator('[data-panel-toggle="projects-panel"]').click();await page.locator('#completed-title').click();
  await page.locator('#completed-tasks button').filter({hasText:'Cultivated field'}).first().click();await page.locator('#farm-inspect-bed').click();await page.waitForSelector('#farm-bed');assert.match(await page.locator('#cultivation-panel').innerText(),/Failed|failed/);
  const clear=page.locator('[data-farm-action="clear"]');assert(await clear.isEnabled());await page.screenshot({path:`${out}/failed-crop.png`});page.once('dialog',dialog=>dialog.accept());await clear.click();assert.match(await page.locator('#cultivation-panel').innerText(),/queued|pending/);await page.locator('#close-farm').click();
- await page.locator('#almanac-menu > summary').click();
- await page.locator('#almanac-menu [data-manage="resources"]').click();assert.match(await page.locator('#production-sites').innerText(),/feed 0.00 kg.*drinking water 0.0 L/);await page.screenshot({path:`${out}/animal-care.png`});await page.keyboard.press('Escape');
- await page.locator('#almanac-menu > summary').click();
- await page.locator('#almanac-menu [data-manage="water"]').click();
+ await page.locator('#systems-menu > summary').click();
+ await page.locator('#systems-menu [data-manage="resources"]').click();assert.match(await page.locator('#production-sites').innerText(),/feed 0.00 kg.*drinking water 0.0 L/);await page.screenshot({path:`${out}/animal-care.png`});await page.keyboard.press('Escape');
+ await page.locator('#systems-menu > summary').click();
+ await page.locator('#systems-menu [data-manage="water"]').click();
  const readings=page.locator('#watershed-summary');
  assert(await readings.isVisible(), 'The watershed must be visible in Water');
  assert.match(await readings.innerText(), /Groundwater[\s\S]*River reserve[\s\S]*River outflow[\s\S]*L\/day/);

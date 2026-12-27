@@ -4,26 +4,79 @@ const $ = id => document.getElementById(id);
 export function installDock({viewMenu, lenses, open}) {
   const menu = $('almanac-menu'), pin = $('dock-pin'), pinned = $('pinned-view');
   viewMenu.before($('lens-toggle'));
-  const entries = [...menu.querySelectorAll('[data-manage]')];
-  for (const button of entries) pin.add(new Option(button.textContent, button.dataset.manage));
+  const menus = [menu, $('systems-menu'), viewMenu];
+  const entries = [...$('village-actions').querySelectorAll('[data-manage]')];
+  const titleOf = button => button.dataset.label || button.textContent;
+  for (const button of entries) pin.add(new Option(titleOf(button), button.dataset.manage));
   const storageKey = 'solar-friends.dock-pin';
-  try { pin.value = localStorage.getItem(storageKey) || ''; } catch {}
-  function refreshPin() {
-    const entry = entries.find(b => b.dataset.manage === pin.value);
-    pinned.hidden = !entry;
-    if (!entry) { pin.value = ''; return; }
-    pinned.textContent = entry.textContent;
-    pinned.onclick = () => open(entry.dataset.manage);
+  const entry=id=>entries.find(b=>b.dataset.manage===id);
+  let pins=[];
+  try {
+    const saved=JSON.parse(localStorage.getItem(storageKey+'s')||'null');
+    const ids=Array.isArray(saved)?saved:[localStorage.getItem(storageKey)];
+    pins=[...new Set(ids.filter(entry))].slice(0,3);
+  } catch {}
+  const list=document.createElement('div');
+  list.className='dock-list';
+  pin.parentElement.after(list);
+  const extra=[1,2].map(()=>{
+    const b=document.createElement('button');
+    b.className='dock-extra';
+    return b;
+  });
+  pinned.after(...extra);
+  const store=()=>{
+    refreshPin();
+    try{
+      localStorage.setItem(storageKey+'s',JSON.stringify(pins));
+      localStorage.setItem(storageKey,pin.value);
+    }catch{}
+  };
+  pin.hasPin=id=>pins.includes(id);
+  pin.togglePin=id=>{
+    if(!entry(id))return;
+    if(pins.includes(id))pins=pins.filter(x=>x!==id);
+    else if(pins.length<3)pins.push(id);
+    else return false;
+    store();
+    return true;
+  };
+  function refreshPin(){
+    pin.value=pins[0]||'';
+    list.replaceChildren();
+    [pinned,...extra].forEach((button,i)=>{
+      const id=pins[i];
+      button.hidden=!id;
+      if(!id)return;
+      const title=id==='overview'?'Overview':titleOf(entry(id));
+      button.textContent=title;
+      button.onclick=()=>open(id);
+      const row=document.createElement('div');
+      function action(label,fn){
+        const b=document.createElement('button');
+        b.textContent=label;b.type='button';b.onclick=fn;
+        if(label!==title)b.setAttribute('aria-label',label+' · '+title);
+        row.append(b);
+      }
+      action(title,()=>{menu.querySelector('summary').focus({preventScroll:true});menu.open=false;open(id);});
+      if(i)action('Move up',()=>{[pins[i-1],pins[i]]=[id,pins[i-1]];store();pin.focus();});
+      action('Remove',()=>{pin.togglePin(id);pin.focus();});
+      list.append(row);
+    });
   }
   refreshPin();
-  pin.onchange = () => {
-    refreshPin();
-    try { localStorage.setItem(storageKey, pin.value); } catch {}
+  pin.onchange=()=>{
+    if(!pin.value)pins=[];
+    else if(!pins.includes(pin.value)&&pins.length===3){
+      pin.value=pins[0];list.append('Remove a pin before adding another.');
+      return;
+    }else pins=[pin.value,...pins.filter(id=>id!==pin.value)];
+    store();
   };
-  for (const current of [menu, viewMenu]) {
+  for (const current of menus) {
     current.addEventListener('toggle', () => {
       if (!current.open) return;
-      (current === menu ? viewMenu : menu).open = false;
+      for (const other of menus) if (current !== other) other.open = false;
       if (lenses.menuOpen) lenses.closeMenu();
     });
     document.addEventListener('pointerdown', e => {
@@ -31,8 +84,9 @@ export function installDock({viewMenu, lenses, open}) {
     });
   }
   // Return focus to a visible control when the modal closes.
-  menu.addEventListener('click', e => {
-    if (e.target.closest('[data-manage]')) menu.querySelector('summary').focus({preventScroll:true});
+  $('village-actions').addEventListener('click', e => {
+    if (e.target.closest('[data-manage], #tank-attention'))
+      e.target.closest('details')?.querySelector('summary').focus({preventScroll:true});
   }, true);
 }
 

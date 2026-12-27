@@ -16,7 +16,7 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   await seedSave(page,s);
   await page.goto('http://127.0.0.1:'+server.address().port+'/v2/?mode=story');
-  await page.locator('#supplies [data-panel="food"]').click();
+  await page.locator('#systems-menu > summary').click();await page.locator('#supplies [data-panel="food"]').click();
   await page.locator('.management-tabs [data-manage="resources"]').click();
   await page.locator('#purchase').selectOption('cassava');
   const town=page.locator('#town');

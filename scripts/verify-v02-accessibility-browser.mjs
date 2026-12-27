@@ -74,24 +74,33 @@ try {
     // setViewportSize can resolve before the game's resize event updates Three.js.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
     await shot('village-'+width);
+    await inside('desktop '+width,'#world','.time','.time [data-panel=finances]','#village-actions');
+    await el('#almanac-menu summary').click();
+    await inside('almanac '+width,'#almanac-menu .almanac-choices');
+    await el('#systems-menu summary').click();
+    assert(!await el('#almanac-menu .almanac-choices').isVisible());
+    await inside('systems '+width,'#systems-menu .almanac-choices','#supplies');
     assert(await page.evaluate(()=>{
-      const nodes=Array.from(document.querySelectorAll('#supplies .resource-trend,#clock'));
+      const nodes=[document.querySelector('.time .resource-trend'),
+        ...['food','power','water','sanitation'].map(id=>document.querySelector('#supplies [data-need='+id+'] .resource-trend')),
+        document.querySelector('#clock')];
       const previous=nodes.map(el=>el.textContent);
       const worst=['+R$ 10.000,00/h','✓ ~124.6 d left','! Grid backup','! No drinking water','! Residents waiting','Day 312 · 12:45'];
       nodes.forEach((el,i)=>el.textContent=worst[i]);
-      const fits=document.querySelector('.time').getBoundingClientRect().right<=innerWidth;
+      const fits=document.querySelector('.time').getBoundingClientRect().right<=innerWidth &&
+        nodes.slice(0,-1).every(node=>{
+          const card=node.closest('button');
+          return card.scrollWidth<=card.clientWidth+1 && card.scrollHeight<=card.clientHeight+1;
+        });
       nodes.forEach((el,i)=>el.textContent=previous[i]);
       return fits;
     }),'long supply and clock labels at '+width);
-    await inside('desktop '+width,'#world','#supplies','.time','#village-actions');
     assert(await page.evaluate(()=>{
       const box=q=>document.querySelector(q).getBoundingClientRect();
-      return box('#supplies').right<=box('.time').left &&
+      return box('#show-alerts').right<=box('.time').left &&
         Math.abs(box('#world').width-innerWidth)<1 && Math.abs(box('#world').height-innerHeight)<1;
     }),'scaled text keeps HUD separate and canvas at native size');
-    await el('#almanac-menu summary').click();
-    await inside('almanac '+width,'.almanac-choices');
-    await el('#almanac-menu [data-manage=water]').click();
+    await el('#systems-menu [data-manage=water]').click();
     await shot('water-'+width);
     assert(await page.evaluate(()=>{
       const child=document.querySelector('.network-entry[aria-pressed=true] small');

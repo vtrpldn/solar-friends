@@ -99,7 +99,7 @@ try {
     assert.equal(await page.locator('#rotate-placement').isVisible(),rotates);
     await page.locator('#cancel').click();
   }
-  await page.locator('#almanac-menu > summary').click();
+  await page.locator('#systems-menu > summary').click();
   await page.locator('[data-manage="water"]').first().click();
   assert.match(await page.locator('#connection-hint').innerText(),/Seawater filters/);
 

@@ -73,6 +73,7 @@ function renderVillageUpdate(panel,s,report,open,artwork) {
   else if(groups.has(null))update.append(el('p','Residents use available shelter until you assign a finished home in Residents → Work & home.'));
 }
 
+import {notebook} from './village-notebook.js';
 function renderOverview(panel,s,trends,open,illustrate) {
   const report=villageReport(s), {issues,readings,sandbox}=report;
   function artwork(asset) {
@@ -128,7 +129,7 @@ function renderOverview(panel,s,trends,open,illustrate) {
     around.append(link);
   }
   work.append(priorities,around);
-  panel.replaceChildren(reserve,note,work);
+  panel.replaceChildren(reserve,note,notebook(s,open,PROJECTS,panel),work);
 }
 
 const order=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});

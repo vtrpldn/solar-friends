@@ -1,3 +1,5 @@
+import {journal,note as fieldNote,observeDay,validJournal} from './village-progress.js';
+import {validStops} from './advance-watch.js';
 import {pathRoutes, pathId, coveredRoadCells} from './path-work.js';
 import {onFoot,setOnFoot} from './resident-control.js';
 import {assemblyHours} from '../library/physical-calibration.js';
@@ -619,11 +621,36 @@ export function orderCraft(s,site,recipe,total,parts){
   const craftOrders=[...(s.craftOrders||[]),order];
   if(s.stage!=='playing'||!validCraftOrders({craftOrders},PROCESSES)||!p||p.removal||
     PROJECTS[p.key].kind!==PROCESSES[recipe].kind||p.work<PROJECTS[p.key].work)return 'Choose a completed workspace and a valid order (up to 50 orders).';
+  order.ref=s.lastOrder=(s.lastOrder||0)+1;
   s.craftOrders=craftOrders;
   dispatchCraftOrders(s,PROCESSES,craftApi);
   return '';
 }
-export function queueProduction(s, site, recipe) {
+function validOrderRefs(s){
+  const valid=n=>Number.isSafeInteger(n)&&n>0&&n<1e12;
+  if(s.lastOrder!==undefined&&!valid(s.lastOrder))return false;
+  const refs=new Set(), legacy=s.lastOrder===undefined;
+  for(const order of s.craftOrders||[]){
+    if(legacy&&order.ref===undefined)order.ref=s.lastOrder=(s.lastOrder||0)+1;
+    if(!valid(s.lastOrder)||!valid(order.ref)||order.ref>s.lastOrder||refs.has(order.ref))return false;
+    refs.add(order.ref);
+  }
+  const batches=new Set();
+  for(const op of s.operations||[]){
+    if(op.orderRef===undefined){
+      if(op.batch!==undefined||op.part!==undefined)return false;
+      continue;
+    }
+    if(legacy||!valid(op.orderRef)||op.orderRef>s.lastOrder||!valid(op.batch)||op.batch>20||
+      typeof op.part!=='boolean'||!PROCESSES[op.recipe]?.craft)return false;
+    if(op.done||op.part)continue;
+    const key=op.orderRef+'-'+op.batch;
+    if(batches.has(key))return false;
+    batches.add(key);
+  }
+  return true;
+}
+export function queueProduction(s, site, recipe, sourceOrder) {
   const error=productionBlocker(s,site,recipe);
   if(error)return error;
   const p=projectById(s,PROJECTS,Number(site)),def=PROCESSES[recipe];
@@ -642,6 +669,7 @@ export function queueProduction(s, site, recipe) {
     id: (s.nextOperation = (s.nextOperation || 0) + 1),
     site: p.id,
     recipe,
+    ...(sourceOrder?.ref?{orderRef:sourceOrder.ref,batch:sourceOrder.total-sourceOrder.left+1,part:sourceOrder.recipe!==recipe}:{}),
     foodInput,
     pickups:Object.keys(stops).map(Number),
     input,
@@ -709,6 +737,7 @@ export function releaseCraft(s,id){
   op.done=true;
   for(const [key,n] of Object.entries(op.input||PROCESSES[op.recipe].input))
     changeMaterial(s,key,n,undefined,'cancelled craft reservation');
+  fieldNote(s,'order',(op.orderRef?'Order '+op.orderRef+' · batch '+op.batch:'Workshop job '+op.id)+' · '+PROCESSES[op.recipe].name+' cancelled. Reserved materials released.');
   return '';
 }
 export function moveCraftJob(s,operation,site) {
@@ -992,11 +1021,7 @@ function maintainFood(s) {
 
 // The same pantry, shelf-life and daily spending checks apply when a sale
 // in town has just made a previously unaffordable order possible.
-function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
-  if(!shortfall)return;
-  if (s.emergencyFood === false || s.time < (s.nextFoodTrip || 0)) return;
-  // A long reserve target cannot extend an ingredient's shelf life. Wait for
-  // enough room in the meal plan to use the order instead of reselling it.
+export function foodOrderQuote(s,incoming,served,marketTrip=null){
   const day = Math.floor((540 + s.time * .45) / 1440);
   const spent = s.foodPurchases?.day === day ? s.foodPurchases.spent : 0;
   const fare=marketTrip?0:pickupFare(s),full=MATERIALS.food;
@@ -1007,10 +1032,20 @@ function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
   const split=served<s.people.length*2 && !incoming.length && Math.min(cash,remaining)<Math.round((full.price+fare)*100);
   const pack=split?{...full,quantity:full.quantity/2,price:full.price/2}:full;
   const {quantity}=pack;
+  return {day,spent,remaining,cash,pack,quantity,cost:Math.round((pack.price+fare)*100),fare,split};
+}
+export function usefulFoodOrder(s,incoming,served,shortfall,quantity){
   const order={material:'food',foodLots:freshLots(s,'food',quantity)};
   const gain=pantryForecast(s,s.foodReserveDays,[...incoming,order]).served-served;
-  if(gain<=0 || (served>=s.people.length*3 && gain<Math.min(quantity,shortfall)))return;
-  const cost=Math.round((pack.price+fare)*100);
+  return gain>0&&(served<s.people.length*3||gain>=Math.min(quantity,shortfall));
+}
+function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
+  if(!shortfall)return;
+  if (s.emergencyFood === false || s.time < (s.nextFoodTrip || 0)) return;
+  // A long reserve target cannot extend an ingredient's shelf life. Wait for
+  // enough room in the meal plan to use the order instead of reselling it.
+  const {day,spent,remaining,cash,pack,quantity,cost}=foodOrderQuote(s,incoming,served,marketTrip);
+  if(!usefulFoodOrder(s,incoming,served,shortfall,quantity))return;
   if (cash < cost) {
     if(marketTrip)return;
     // Going hungry for want of money should not pass in silence.
@@ -1559,6 +1594,13 @@ function returnOperation(s, r, i, op, node, p, recipe) {
     }
     if(destination.site)r.handlingSite=destination.site.id;
     for (const [id, n] of Object.entries(returned)){
+      if(n>0&&FOOD_DAYS[id]&&(op.farm?.action==='harvest'||op.recipe==='fruit')){
+        journal(s).harvest+=n;
+        if(op.recipe==='fruit'&&journal(s).orchard===undefined){
+          journal(s).orchard=s.time;
+          fieldNote(s,'orchard',r.name+' brought the first recorded orchard harvest into stores.',[r.id]);
+        }
+      }
       deliverToStore(s,destination.site,PROJECTS,id,n,op.foodOutput?.[id]?takeFoodLots(op.foodOutput[id],n):undefined,'production delivery');
     }
     for(const [id,n]of Object.entries(returned))op.haulRemaining[id]-=n;
@@ -1577,7 +1619,8 @@ function returnOperation(s, r, i, op, node, p, recipe) {
       say(s,`${projectLabel(p,PROJECTS)} · ${output.scraps} kg of manure added to the compost heap.`);
       return true;
     }
-    say(s, op.recipe === "solar_upgrade" ? `Solar upgrade installed at ${projectLabel(p,PROJECTS)}.` : op.farm ? `${projectLabel(p,PROJECTS)}: ${op.farm.action==='harvest'?'harvest':'residues'} from bed ${op.farm.bed+1} delivered to storage.` : `${recipe.name}: supplies delivered to storage from ${projectLabel(p,PROJECTS)}.`);
+    if(recipe.craft)fieldNote(s,'order',(op.orderRef?'Order '+op.orderRef+' · batch '+op.batch+(op.part?' · component':''):'Workshop job '+op.id)+' · '+recipe.name+' delivered by '+r.name+'.',[r.id]);
+    say(s, op.recipe === "solar_upgrade"  ? `Solar upgrade installed at ${projectLabel(p,PROJECTS)}.` : op.farm ? `${projectLabel(p,PROJECTS)}: ${op.farm.action==='harvest'?'harvest':'residues'} from bed ${op.farm.bed+1} delivered to storage.` : `${recipe.name}: supplies delivered to storage from ${projectLabel(p,PROJECTS)}.`);
     return true;
 }
 export function materialText(id, n) {
@@ -2030,6 +2073,10 @@ export function chooseCamp(s, id, { unpack = false, moved = false } = {}) {
     if (spots[0]) Object.assign(r, spots[0]);
   }
   s.stage = "playing";
+  if(!moved&&s.gear&&journal(s).camp===undefined){
+    journal(s).camp=s.time;
+    fieldNote(s,'arrival','Camp set up for '+s.people.length+' people.');
+  }
   if (moved) {
     say(s, "The camp moves. Nothing has been set down yet, so everyone simply carries it to the new site.");
     return true;
@@ -2632,6 +2679,37 @@ function orderSupplies(s,material,project,saleOnly,item){
  finally{s.trip=first;s.secondTrip=second;}
  return result;
 }
+function pickupCrew(s,material,busy){
+  const vehicles=[s.nextTripVehicle||0,1-(s.nextTripVehicle||0)].filter(i=>busy?.vehicle!==i&&(s.upkeep?.vehicles[i]?.condition??100)>10);
+  const drivers = s.people
+    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !carryingLoad(r) && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
+    .sort((a,b)=>b.energy-a.energy+3*(level(b,'trading')-level(a,'trading')));
+  let vehicle,r;
+  for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate)));if(driver){vehicle=candidate;r=driver;break;}}
+  if (!vehicles.length)return {reason:'Both vehicles are out or need service.'};
+  if (!drivers.length)return {reason:'No free driver meets the rest and personal care requirements.'};
+  if (!r)return {reason:'No eligible driver can reach a car.'};
+  const drinkingAllowance=Math.max(.5,5*townDuration(s.worldSettings?.town)/3200);
+  const tanks=ensureInfrastructure(s).nodes;
+  const canFill=n=>n.enabled && n.water[0]+(r.drinkingWater||0)>=drinkingAllowance;
+  const source=canFill(tanks[0])?tanks[0]:Object.values(tanks).find(n=>canFill(n)&&!['coop','goat_pasture','wetland'].includes(n.kind)&&utilitySpot(s,n,r));
+  if(!source)return {reason:'The driver needs a reachable drinking supply for the trip.'};
+  return {r,vehicle,drinkingAllowance,source};
+}
+
+// The shopping panel can be opened on a legacy village before its first tick.
+// Probe a copy so initializing needs and route data cannot change the save.
+export function groceryBlocker(s,pack){
+  if(!marketOpen(s))return 'Market closed. Open 07:00–18:00.';
+  if(storedMaterials(s)+inboundStock(s)+pack.quantity>storageCapacity(s))return 'Make room in stores before ordering.';
+  const missing=supplierError(s,{food:pack.quantity},MATERIALS);
+  if(missing)return missing;
+  if(s.deliveryOnly)return s.delivery?'A supplier truck is already on its way.':'';
+  if(returnPickup(s))return '';
+  if(s.trip&&s.secondTrip)return 'Both vehicles are in use.';
+  const copy={...s,people:structuredClone(s.people.filter(r=>!onFoot(r))),infrastructure:structuredClone(s.infrastructure)};
+  return pickupCrew(copy,'food',copy.trip||copy.secondTrip).reason||'';
+}
 function startSupplyRun(s,material,project,saleOnly,item) {
   const fare=transportCost({...s,deliveryOnly:false});
   if (
@@ -2644,18 +2722,8 @@ function startSupplyRun(s,material,project,saleOnly,item) {
     (project ? s.money : spendableMoney(s)) < (project || saleOnly ? 0 : item.price) + fare
   )
     return false;
-  const vehicles=[s.nextTripVehicle||0,1-(s.nextTripVehicle||0)].filter(i=>s.secondTrip?.vehicle!==i&&(s.upkeep?.vehicles[i]?.condition??100)>10);
-  const drivers = s.people
-    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !carryingLoad(r) && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
-    .sort((a,b)=>b.energy-a.energy+3*(level(b,'trading')-level(a,'trading')));
-  let vehicle,r;
-  for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate)));if(driver){vehicle=candidate;r=driver;break;}}
-  if (!r) return false;
-  const drinkingAllowance=Math.max(.5,5*townDuration(s.worldSettings?.town)/3200);
-  const tanks=ensureInfrastructure(s).nodes;
-  const canFill=n=>n.enabled && n.water[0]+(r.drinkingWater||0)>=drinkingAllowance;
-  const source=canFill(tanks[0])?tanks[0]:Object.values(tanks).find(n=>canFill(n)&&!['coop','goat_pasture','wetland'].includes(n.kind)&&utilitySpot(s,n,r));
-  if(!source)return false;
+  const {r,vehicle,drinkingAllowance,source}=pickupCrew(s,material,s.secondTrip);
+  if(!r)return false;
   if(!project&&!saleOnly&&!reserveSupplier(s,{[material]:item.quantity},MATERIALS))return false;
   if (!project && !saleOnly) transact(s,-item.price,purchaseCategory(material),`Bought ${item.quantity} ${item.name}`);
   transact(s,-fare,"transport","Town trip fuel");
@@ -3390,6 +3458,7 @@ export function welcomeResident(s,id,homeId){
   r.joinedWeek=Math.floor(clock(s.time).absoluteDay/7);
   r.home=homeId;
   s.people.push(r);
+  fieldNote(s,'arrival',r.name+' moved in. The household now needs about '+s.people.length*3+' portions a day.',[id]);
   recognize(s.people);
   beginWelcome(s,r,place.home);
   return '';
@@ -3455,6 +3524,7 @@ function welcomeTurn(s,r,urgent){
     (p.friendships??={})[friend.id]=Math.min(100,(p.friendships[friend.id]||0)+5);
     p.needs.social=Math.min(100,p.needs.social+10);
   }
+  fieldNote(s,'welcome',guide.name+' walked home with '+guest.name+'.',[guest.id,guide.id]);
   cancel();return false;
 }
 
@@ -3933,6 +4003,8 @@ function foodStoreStep(s, ctx) {
   shadeStoredFood(s,dt,nodes);
   const spoiledBefore={...s.foodStorage?.spoiled};
   foodStorageStep(s,PROCESSES,MATERIALS);
+  // Record only after cooling and expiry settle, before new deliveries.
+  observeDay(s);
   for(const [id,n] of Object.entries(s.foodStorage?.spoiled||{})){
     const lost=n-(spoiledBefore[id]||0);
     if(lost>0)say(s,`${materialText(id,lost)} spoiled before it could be used.`);
@@ -3944,7 +4016,10 @@ function deliveryTickStep(s, ctx) {
   const {dt} = ctx;
   if (s.delivery || s.truckLeaving) {
     const freight = s.delivery || {};
-    deliveryStep(s, dt, MATERIALS, changeMaterial, storedMaterials(s), storageCapacity(s));
+    deliveryStep(s, dt, MATERIALS, (state,id,n,lots)=>{
+      if(n>0&&FOOD_DAYS[id])journal(state).imports+=n;
+      return changeMaterial(state,id,n,lots);
+    }, storedMaterials(s), storageCapacity(s));
     if (!s.delivery && freight.shipments) say(s, "The supplier truck unloaded the ordered building materials.");
   }
 }
@@ -3993,6 +4068,8 @@ function residentNeedsStep(s, ctx) {
     }
   }
   s.infrastructure.hungry = s.people.some(r=>!atTownJob(r) && r.action!=='town' && !r.canoe && r.needs.hunger<15);
+  if(s.infrastructure.hungry)journal(s).hungry=true;
+  if(!s.fieldNotes?.unmet&&nodeIndex(s.infrastructure).live.some(n=>n.enabled!==false&&n.demand>0&&n.power<.99))journal(s).unmet=true;
 }
 
 // A car can remain parked without tying a resident to it. Inbound stock
@@ -4062,8 +4139,11 @@ function finishUnload(s,trip,r,store) {
     releaseCarrier(s,trip,r);
     return;
   }
-  const done=putDownLoad(s,trip,MATERIALS,(id,n,lots)=>
-    deliverToStore(s,store.site,PROJECTS,id,n,lots,'town delivery'));
+  const returnedExport=!!trip.load?.order;
+  const done=putDownLoad(s,trip,MATERIALS,(id,n,lots)=>{
+    if(!returnedExport&&FOOD_DAYS[id])journal(s).imports+=n;
+    deliverToStore(s,store.site,PROJECTS,id,n,lots,'town delivery');
+  });
   r.cargo=false;
   if(!done){
     trip.toCar=true;
@@ -5106,6 +5186,9 @@ function restoreState(text, fail) {
     for (const [name, valid] of [
       ['Local stores', () => validStores(s,PROJECTS,MATERIALS)],
       ['Craft shopping',()=>validCraftBudget(s)],
+      ['Village observations',()=>validJournal(s)],
+      ['Craft references',()=>validOrderRefs(s)],
+      ['Advance settings',()=>validStops(s.advanceStops)],
       ['Craft orders',()=>validCraftOrders(s,PROCESSES) && (s.autoCraft===undefined||typeof s.autoCraft==='boolean')],
       ['Seed loans', () => validSeedLoans(s)],
       ['FoodPolicy', () => validFoodPolicy(s)],

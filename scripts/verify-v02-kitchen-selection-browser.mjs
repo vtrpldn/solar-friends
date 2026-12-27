@@ -21,7 +21,7 @@ try {
     const card=page.locator(`[data-production-id="${kitchen.id}"]`);
     const choice=card.locator('select'),start=card.locator('[data-action="production"]');
     async function openFood(){
-      await page.locator('#supplies [data-panel="food"]').click();
+      await page.locator('#systems-menu > summary').click();await page.locator('#supplies [data-panel="food"]').click();
       await choice.waitFor();
       await card.scrollIntoViewIfNeeded();
     }

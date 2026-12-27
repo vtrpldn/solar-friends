@@ -14,6 +14,7 @@ import {nodeIndex} from './wild-land.js';
 import { useWater } from './infrastructure.js';
 export const NEED_KEYS=['hunger','bladder','bowels','hygiene','social','fun','hydration'];
 // The clock starts at 09:00 and advances 0.45 game minutes per second.
+import {journal} from './village-progress.js';
 export function mealTime(s,r) {
  const hour=(9+s.time*.45/60)%24;
  const window=(hour>=6.5&&hour<8.5)||(hour>=12&&hour<14)||(hour>=18&&hour<20);
@@ -251,6 +252,7 @@ export function advanceNeed(s,r,dt,api) {
     }
     // Settle the portion at pickup. Interrupting the walk cannot erase it.
     task.plated=true;
+    journal(s).meals++;
     r.lastMealAt=s.time;r.needs.hunger=90;
     r.needs.bladder=clamp(r.needs.bladder-5);r.needs.bowels=clamp(r.needs.bowels-4);
     task.target=task.lunch.target;
@@ -289,6 +291,7 @@ export function advanceNeed(s,r,dt,api) {
   if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
   if((task.shelf&&!shelf)||!eatMeal(s,shelf,true))return retry('No serving left here. Looking for food elsewhere.');
+  journal(s).meals++;
   r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
   }
  } else if(task.kind==='hygiene') {

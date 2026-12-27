@@ -15,7 +15,7 @@ import {HOUR} from './weather.js';
 
 const names = residents => residents.map(r => r.name).join(', ');
 
-function storageProblem(s, sites) {
+export function storageProblem(s, sites = tendedProjects(s, PROJECTS)) {
   const free = storageCapacity(s) - storedMaterials(s);
   const waiting = activeTrips(s).filter(t => t.spaceNeeded > 0)
     .map(t => ({name: 'car ' + (t.vehicle + 1), spaces: t.spaceNeeded}));
@@ -65,7 +65,7 @@ export function villageAlerts(s, needs) {
     if (!portions || hungry.length || status('food') === 'watch') {
       const problem = !portions ? 'No ready food' : hungry.length ? 'Residents are hungry' : 'Less than a day of food';
       const amount = portions + ' ready portion' + (portions === 1 ? '' : 's') + '.';
-      const hint = hungry.length && portions ? 'Check access to food stores.' : 'Cook a batch or order food from town.';
+      const hint = hungry.length && portions ? 'Check access to food stores.' : 'Check kitchen supplies, incoming food and the grocery budget in Food.';
       add('food', !portions || hungry.length, problem, (hungry.length ? names(hungry) + (hungry.length === 1 ? ' needs' : ' need') + ' a meal. ' : '') + amount + ' ' + hint,
         'Review food', 'food');
     }

@@ -71,7 +71,7 @@ export function basicNeeds(s) {
  const residents=(s.people||[]).filter(r=>r.outsideWork?.phase!=='away');
  const battery=batteryReserve(s,nodes);
  if(battery.capacity||battery.disconnected)power.detail+=` · ${battery.available.toFixed(1)} kWh usable`+(battery.disconnected ? ` · ${battery.disconnected.toFixed(1)} kWh switched off` : '');
- const {litres,low,empty,thirsty}=waterReserve(s,enabled);
+ const {litres,low,empty,thirsty,hours}=waterReserve(s,enabled);
  const status=empty||thirsty.length?'alert':low?'watch':residents.length?'good':'neutral';
  const supply=litres<.5?'No drinking water':low?'Low reserve':'In reserve';
  const summary=thirsty.length
@@ -79,6 +79,11 @@ export function basicNeeds(s) {
    : residents.length?supply:count?'Away':'No residents';
  const detail=`${litres.toFixed(1)} L drinking water · ${supply}`+(thirsty.length?' · '+thirsty.map(r=>r.name).filter(Boolean).join(', '):'');
  const water=item('water','Water',status,summary,detail,'water');
+ if(hours!==null&&!empty&&s.mode!=='sandbox'){
+   const duration=hours>=24?'~'+Number((hours/24).toFixed(1))+' d left':hours<1?'<1 h left':'~'+Math.floor(hours)+' h left';
+   water.estimate=(low||thirsty.length?summary+' · ':'')+duration;
+   water.detail+=' · '+duration+' at current demand';
+ }
  if(s.mode==='sandbox'){water.status='neutral';water.summary='Sandbox';water.detail='Resident hydration is maintained in sandbox';}
  const portions=foodReserve(s),days=count?portions/(count*3):0;
  const food=item('food','Food',!count?'neutral':!portions?'alert':days<1?'watch':'good',!count?'No residents':!portions?'No ready food':days<1?'Low reserve':'In reserve',`${portions} portions · ${days.toFixed(1)} days estimated`,'food');
@@ -93,6 +98,10 @@ export function basicNeeds(s) {
  const included=s.gear?.filter(g=>g.id==='latrine'&&!g.packed&&!g.dismantle&&!openLatrine(s,g))||[];
  const placing=included.length&&!included.some(g=>g.site);
  const ready=camp?.enabled&&camp.capacity[3]-camp.water[3]>=1.5?stalls:0;
+ // All camp stalls share one tank. A processor is not a toilet.
+ const wasteTanks=camp?.enabled&&stalls?[camp,...toilets]:toilets;
+ const wasteFree=wasteTanks.reduce((n,t)=>n+Math.max(0,t.capacity[3]-t.water[3]),0);
+ const room=Number(wasteFree.toFixed(1))+' L free';
  const missing=!usable.length&&!ready;
  const setup=missing&&included.length&&!stalls;
  const countLabel=(n,label)=>n+' '+label+(n===1?'':'s');
@@ -106,6 +115,7 @@ export function basicNeeds(s) {
     ready?countLabel(ready,'screened latrine')+' with tank space':missing?'Check camp gear and toilet service':'',
   camp?.capacity[3]?`Temporary camp latrine · ${camp.water[3].toFixed(1)} / ${camp.capacity[3]} L used`:'',
   needsService?'Service the waste tanks at camp':'',
+  wasteTanks.length?room+' in toilet tanks':'',
   washing?'Washing stocked':'No stocked washing facility',
   waiting.length?`${waiting.length} waiting for care`:'',
   ...warnings,
@@ -114,6 +124,9 @@ export function basicNeeds(s) {
  sanitation.headline=setup?'Included':usable.length&&ready?countLabel(usable.length+ready,'site'):facilities||'0 sites';
  sanitation.facilities=facilities||sanitation.headline;
  if(usable.length&&ready&&!waiting.length&&!needsService&&!warnings.length&&washing)sanitation.summary=usable.length+' built + '+ready+' camp';
+ if(washing&&!missing&&!waiting.length&&!needsService&&!warnings.length)
+   sanitation.reading=sanitation.summary+' · '+room;
+ if(!washing&&sanitarySummary!=='No wash water'&&!setup)sanitation.reading=sanitation.summary+' · Check washing';
  if(portions&&count&&s.mode!=='sandbox'){
   food.estimate=days<1?`~${Math.max(1,Math.round(days*24))} h left`:`~${Number(days.toFixed(1))} d left`;
  }
@@ -128,16 +141,9 @@ const explanations={
 };
 export function renderBasicNeeds(root,s,statuses=basicNeeds(s)) {
  const marks={good:'✓',watch:'!',alert:'!',neutral:'·'};
- // Keep a stable fourth need alongside drinking water so simultaneous warnings
- // have independent text, colours and accessible controls.
  const tank=document.getElementById('tank-attention');
- if(tank.parentElement!==root){
-  tank.className='resource';
-  tank.innerHTML='<img class="resource-icon" data-resource="sanitation" alt=""><b></b><small>Sanitation</small><em class="resource-trend"></em>';
-  root.append(tank);
-  tank.hidden=false;
- }
- const buttons={food:root.children[1],power:root.children[2],water:root.children[3],sanitation:tank};
+ const buttons={sanitation:tank};
+ for(const button of root.querySelectorAll('[data-panel]'))buttons[button.dataset.panel]=button;
  tank.disabled=buttons.water.disabled;
  for(const row of statuses){
   const b=buttons[row.id];
@@ -145,7 +151,7 @@ export function renderBasicNeeds(root,s,statuses=basicNeeds(s)) {
   b.dataset.status=row.status;
   if(row.headline)b.querySelector('b').textContent=row.headline;
   const status=b.querySelector('.resource-trend');
-  status.textContent=`${marks[row.status]} ${row.estimate||row.summary}`;
+  status.textContent=`${marks[row.status]} ${row.reading||row.estimate||row.summary}`;
   status.classList.add('need-status');
   const destination=row.panel==='water'?'water and sanitation':row.panel;
   const action=b.disabled?'Choose a campsite to manage supplies.':`Open ${destination} management.`;

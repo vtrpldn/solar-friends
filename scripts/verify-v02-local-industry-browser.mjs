@@ -19,7 +19,7 @@ try {
   s.view = { speed: 1, paused: true, position: [20, 35, 20], target: [1, 2, 3], zoom: 1 };
   await seedSave(page, s);
   await page.goto('http://127.0.0.1:' + server.address().port + '/v2/?mode=story');
-  await page.locator('#supplies [data-need]').first().waitFor();
+  await page.locator('.time [data-panel=finances] b').waitFor();
   await page.keyboard.press('i');
   const guide = page.locator('#source-guide');
   await guide.locator('summary').click();

@@ -78,6 +78,7 @@ export function foodPlanText(s, forecast = pantryForecast(s)) {
     (forecast.shortfall ? `${forecast.shortfall} portions short. ${reserveTip(horizon)}` : 'Your chosen reserve is covered.');
 }
 
+import {provisions} from './recovery-options.js';
 export function foodControls(root,s,projects,recipes,materials,refresh,forecast=pantryForecast(s)){
  const ownership=inventoryOwnership(s,projects,recipes,materials).rows;
  const policy=foodPolicy(s),storage=ensureFoodStorage(s),panel=document.createElement('section');panel.className='food-management';
@@ -92,7 +93,12 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
    status.append(inboundText(s));
    status.append(s.emergencyFood===false?' Automatic purchases are off.':
      ' Residents order ingredients while crops grow, within the daily budget and available savings.');
-   if(forecast.shortfall)status.append(' '+reserveTip(horizon));
+   if(forecast.shortfall){
+     status.append(' '+reserveTip(horizon));
+     const more=make(panel,'details');
+     make(more,'summary','Check grocery costs and collection');
+     for(const line of provisions(s).lines)make(more,'p',line);
+   }
   } else status.textContent='No food reserve planned. Open Reserves to set a target.';
   const {rows,sales}=foodMarket(s,materials,ownership);
   if(rows.length){

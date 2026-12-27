@@ -66,6 +66,30 @@ html[data-scaled] body #selection, html[data-scaled] body[data-lens=""] #selecti
 :is([data-large-text],[data-scaled]) #management .management-tabs button { flex:none; }
 :is([data-large-text],[data-scaled]) .management-tabs button:focus-visible { outline-offset:-3px !important; }
 
+/* Reading surfaces share a comfortable measure. Keep map markers, badges
+   and the fixed HUD independent of paragraph spacing. */
+:root { --reading-size:15px; --caption-size:14px; }
+:root[data-large-text] { --reading-size:16px; }
+body :is(dialog,.paper,#map-lenses,#coast-info,#camp-progress,#village-actions .controls)
+  :is(p,.hint) {
+  font-size:var(--reading-size) !important;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+body :is(dialog,.paper,#build,#camp-progress,#map-lenses,#village-actions .controls)
+  :is(small,.build-cost,.resident-status,.task-work-status,.construction-meters label) {
+  font-size:var(--caption-size) !important;
+  line-height:1.4;
+  letter-spacing:normal;
+}
+#management :is(.management-main,.management-side,.node-detail,.finance-ledger,#village-screen,.craft-method,.craft-materials,.craft-note),
+#resident-detail .resident-needs span, #message, #selection, #coast-info, #camp-progress {
+  font-size:var(--reading-size);
+  line-height:1.45;
+}
+#management :is(#management-message,.management-tabs button,.management-stats span),
+#management button, #build-categories button, #build-list button strong { font-size:14px; }
+
 /* The text preference is independent of control size. Retain the existing title hierarchy. */
 [data-large-text] body { font-size:16px; }
 [data-large-text] :is(dialog, .paper, #village-actions, #map-lenses, #coast-info, #build)
@@ -79,8 +103,8 @@ html[data-scaled] body #selection, html[data-scaled] body[data-lens=""] #selecti
 [data-large-text] #build-list button strong, [data-large-text] #message { font-size:16px; }
 [data-large-text] #management .network-node button { font-size:15px !important; }
 [data-large-text] .menu-actions button > span, [data-large-text] .menu-actions #continue-label { font-size:16px; }
-[data-large-text] #supplies .resource b { font-size:18px; }
-[data-large-text] #supplies :is(.resource-trend,small), [data-large-text] .time :is(.environment-info,button,summary) { font-size:14px; }
+[data-large-text] :is(#supplies .resource,#savings) b { font-size:18px; }
+[data-large-text] :is(#supplies,#savings) :is(.resource-trend,small), [data-large-text] .time :is(.environment-info,button,summary) { font-size:14px; }
 [data-large-text] #village-actions .view-control-row button { height:auto; padding-block:5px; }
 [data-large-text] #village-actions .view-menu .controls { width:405px; }
 [data-large-text] #village-actions .almanac-choices { width:510px; }
@@ -94,22 +118,13 @@ html[data-scaled] body #selection, html[data-scaled] body[data-lens=""] #selecti
 [data-large-text] #village-screen .directory-tools select { flex:1 1 140px; width:auto; }
 [data-large-text] #village-screen #directory-search { flex-basis:312px; }
 
-/* Keep the five supply readings and clock side by side on desktop. */
+/* Keep the enlarged dock and clock within smaller desktop windows. */
 @media (max-width:1599px) {
-  :is([data-large-text],[data-scaled]) #supplies { gap:5px; }
-  :is([data-large-text],[data-scaled]) #supplies .resource { padding:6px; column-gap:3px; }
-  :is([data-large-text],[data-scaled]) #supplies .resource:not([data-shortcut]) {
-    grid-template-columns:0 auto; column-gap:0;
-  }
-  :is([data-large-text],[data-scaled]) .resource:not([data-shortcut]) .resource-icon { visibility:hidden; }
   :is([data-large-text],[data-scaled]) #village-actions { gap:5px; }
   :is([data-large-text],[data-scaled]) #village-actions > button,
   :is([data-large-text],[data-scaled]) #village-actions details > summary { padding:9px 8px; }
 }
 @media (max-width:1390px) {
-  [data-large-text][data-scaled] #supplies .resource-trend {
-    max-width:8em; white-space:normal; line-height:1.15;
-  }
   :is([data-large-text],[data-scaled]) body > header { left:10px; right:10px; gap:6px; }
   :is([data-large-text],[data-scaled]) body > header .time { gap:5px; padding:7px; }
   :is([data-large-text],[data-scaled]) body > header .time button { padding:4px; }
@@ -152,7 +167,7 @@ html[data-scaled] body #selection, html[data-scaled] body[data-lens=""] #selecti
   color:inherit !important; opacity:1;
 }
 [data-high-contrast] :is(#management,.time) :is(.environment-info,.node-detail,.directory-row,.management-stats) { color:var(--ink) !important; }
-[data-high-contrast] body #supplies .resource-trend { color:#123415 !important; }
+[data-high-contrast] body :is(#supplies,#savings) .resource-trend { color:#123415 !important; }
 [data-high-contrast] body #supplies [data-status="alert"] .need-status, [data-high-contrast] .decision-warning {
   color:#7b1400 !important;
 }

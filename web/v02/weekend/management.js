@@ -118,6 +118,20 @@ export function createManagement({
     dialog.close();
   };
   const index = almanacIndex(dialog, SCREENS, state, MATERIALS, open, directoryState);
+  // The dock owns the grouping. Cross-links, search, shortcuts and Back all
+  // arrive through open(), so they select the same sidebar as a dock click.
+  const systems = new Set([...document.querySelectorAll('#systems-menu [data-manage]')].map(b=>b.dataset.manage));
+  const bookFor = screen => systems.has(screen) ? 'systems' : 'almanac';
+  const tabs = dialog.querySelector('.management-tabs');
+  for (const b of tabs.querySelectorAll('[data-manage]')) b.dataset.book=bookFor(b.dataset.manage);
+  function showBook(screen) {
+    const book = bookFor(screen);
+    tabs.querySelector('.almanac-cover').textContent = book==='systems' ? 'Village Systems' : 'Village Almanac';
+    const switcher = $('switch-book');
+    switcher.textContent = book==='systems' ? 'Open Almanac →' : 'Open Systems →';
+    switcher.onclick = () => open(book==='systems' ? 'overview' : 'directory');
+    for (const el of tabs.querySelectorAll('[data-book]')) el.hidden=el.dataset.book!==book;
+  }
   let directoryOptions;
   function open(next, options = {}) {
     if (state().stage === "arrival") return;
@@ -128,7 +142,9 @@ export function createManagement({
     if(next==='journal' && options.species) $('journal-screen').dataset.species=options.species;
     directoryOptions = next === 'directory' ? options : undefined;
     view = next;
+    showBook(view);
     if(next==='food' && options.budget)purchaseSettingsOpen=true;
+    if(next==='resources' && options.storage)storesOpen=true;
     if (view === 'resources' || view === 'items' || view === 'food') {
       if (change || options.stock) stock.reset(view);
       trade.select(matches());
@@ -154,6 +170,7 @@ export function createManagement({
     $("management-message").textContent = "";
     refresh();
     index.land(next, options);
+    if(next==='resources' && options.storage)dialog.querySelector('.local-stores summary')?.focus();
     if(next==='food' && options.budget)dialog.querySelector('.purchase-settings summary')?.focus();
   }
   document
@@ -326,6 +343,12 @@ export function createManagement({
     dialog.dataset.screen = view;
     $("management-title").textContent = SCREENS[view].title;
     $("management-intro").textContent = SCREENS[view].intro;
+    if(['food','directory','finances'].includes(view)){
+      const outlook=document.createElement('button');
+      outlook.type='button';outlook.id='view-outlook';outlook.textContent='Seven-day outlook';
+      outlook.onclick=()=>open('overview',{record:'outlook'});
+      $('management-intro').append(' ',outlook);
+    }
     document.querySelectorAll(".management-tabs [data-manage]").forEach((b) => {
       b.classList.toggle("active", b.dataset.manage === view);
       b.setAttribute("aria-pressed", String(b.dataset.manage === view));
