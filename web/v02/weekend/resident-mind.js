@@ -5,7 +5,7 @@ import {scriptFor} from './resident-dialogue.js';
 import {foodPortions} from './food-storage.js';
 import {profileFor,leisureRank} from './resident-personality.js';
 import {currentDream,dreamsFor,dreamProgress,dreamsDone,fulfilled,readyForNext,validDreams} from './dreams.js';
-import {LEISURE_RELIEF,repairTalk,clearTheAir,spentTime,atOdds,warmer} from './friction.js';
+import {LEISURE_RELIEF,repairTalk,clearTheAir,spentTime,atOdds,warmer,talkWorth} from './friction.js';
 
 const PHYSICAL = ['hunger', 'hydration', 'bladder', 'bowels', 'hygiene'];
 const TOPICS = {
@@ -105,14 +105,14 @@ export function finishConversation(s, a, b, conversation) {
   const exchange = conversation || conversationFor(s, a, b);
   const album=(exchange.lead===a.id?a:b).mind?.album;
   if(exchange.album && album)album.shared=true;
-  const repaired=exchange.kind==='repair';
+  const repaired=exchange.kind==='repair', worth=talkWorth(s,a,b);
   if(repaired)clearTheAir(s,a,b);
   else spentTime(s,a,b,TALK_EASE);
   for (const [r, other] of [[a, b], [b, a]]) {
     r.friendships ??= {};
     // A common interest and being listened to are meaningful in different ways.
     const gain = exchange.kind === 'interest' ? 7 : exchange.kind === 'support' && exchange.worried === r.id ? 8 : 4;
-    r.friendships[other.id] = warmer(r.friendships[other.id] || 0, gain);
+    r.friendships[other.id] = warmer(r.friendships[other.id] || 0, gain * worth);
     const text = repaired ? `${other.name} and I talked over what had been bothering us.` : exchange.kind === 'support'
       ? exchange.worried === r.id ? `${other.name} listened when I said, “${exchange.reason || 'I could use some company.'}”` : `I listened to ${other.name} talk about how things are going.`
       : `I enjoyed talking with ${other.name} about ${exchange.topic}.`;

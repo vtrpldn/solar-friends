@@ -30,7 +30,7 @@ On **Fresh land**, open **Starting group** in the bottom row. Keep the five foun
 
 Skip the arrival with Esc, Enter, Space or a click on the land. **Camp gear** lets you mark each site individually. Turn with R and check the walk to the cars before placing. Residents can carry a marked item while you choose the next spot. **Auto-layout** fills in remaining sites. The gear tray disappears once every site is marked. Click a tent or facility to move it or pack unused equipment into storage. To reuse stored gear, select it there or open **Residents → Work & home → Reuse stored camp equipment**. Assign people to permanent beds before taking down their sleeping tents.
 
-In **Neighbours → Invitations**, Story offers up to three letters each Monday. Sandbox offers everyone who has yet to join. Choose a reachable bed in an open home and review the supply warnings. Membership is permanent. Open **Residents** with N to search by name or specialty, check work and wellbeing, or change housemates in **Work & home**. The game suggests homes using friendships and bedtimes.
+In **Neighbours → Invitations**, Story offers up to three letters each Monday, or one to five depending on goodwill. Sandbox offers everyone who has yet to join. Choose a reachable bed in an open home and review the supply warnings. Membership is permanent. Open **Residents** with N to search by name or specialty, check work and wellbeing, or change housemates in **Work & home**. The game suggests homes using friendships and bedtimes.
 
 At lunchtime residents can bring plates to a shared table, the folding chairs or a picnic spot. Company improves social wellbeing while eating. Work outside the village still follows each resident’s job settings.
 
@@ -124,7 +124,7 @@ Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations i
 
 ## Neighbours
 
-**Neighbours** (O) is where the friends call a Saturday mutirão, offer a weekend course or hold a festa. The neighbours' goodwill decides how many people come; help received is repaid with a day of a resident's work. On Sundays the friends sit down for a roda. Rules, numbers and limits are in [village life](../../../docs/village-life.md); check with `node scripts/verify-v02-village-life.mjs`.
+**Neighbours** (O) is where the friends call a Saturday mutirão, offer a weekend course or hold a festa. The neighbours' goodwill decides how many people come, what the produce stall and café pay, and the terms for borrowed seeds. Now and then a neighbour asks for a favour; help received is repaid with a day of a resident's work. On Sundays the friends sit down for a roda. Rules, numbers and limits are in [village life](../../../docs/village-life.md); check with `node scripts/verify-v02-village-life.mjs`.
 
 ## Water, power and sanitation
 
@@ -194,7 +194,7 @@ Resident behavior checks: `node scripts/verify-v02-resident-agency.mjs`. Desktop
 
 Try [An afternoon off](/v2/?scale-preview=leisure) for a paused, unsaved preview of the four new **Community & leisure** venues. The painting garden has two easels. The domino pavilion seats two, the music gazebo fits two drummers, and the forró courtyard has room for two dancing pairs. Residents reserve a place when they set out, practise alone or pair up when a friend arrives. Time together improves their social needs, builds friendship and leaves a shared memory. Rain interrupts outdoor breaks. The two roofed venues stay open.
 
-Select a venue to see visitors and use **Invite friends**. For one game hour, friends prefer this venue when choosing their next break. Work and urgent needs still take priority. Ordinary visits replan on reload, while the invitation and any festa booking persist. Choose **Plan a festa** at the gazebo or courtyard to open **Neighbours** with the venue selected. Residents perform and neighbours dance. The gazebo keeps full guest attendance in rain.
+Select a venue to see who is there, what it is good for (company, fun or rest) and to use **Invite friends**. For three game hours, each friend who can stop comes once, straight away if a place is free. Someone on a job comes only when they are short of company or fun. The panel says why the others have not come. Ordinary visits replan on reload, while the invitation and any festa booking persist. Choose **Plan a festa** at the gazebo or courtyard to open **Neighbours** with the venue selected. Residents perform and neighbours dance. The gazebo keeps full guest attendance in rain.
 
 Run `node scripts/verify-v02-leisure.mjs` for navigation, capacity, social benefits and events. Run `node scripts/verify-v02-leisure-poses.mjs` for gestures and prop contact.
 

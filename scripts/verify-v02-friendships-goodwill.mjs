@@ -58,6 +58,9 @@ const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.key
  assert(hours>=Math.floor(STRAINED/6),'strain takes hours to build');
  b.job=null;const before=strainBetween(s,a,b);
  finishConversation(s,a,b,{kind:'catch-up',topic:'x'});assert(strainBetween(s,a,b)<before,'ordinary company helps');
+ const {friendships}=a,start=friendships[b.id];
+ for(let i=0;i<20;i++)finishConversation(s,a,b,{kind:'catch-up',topic:'x'});
+ assert(friendships[b.id]<=start+4*2+18,'many talks in one day are worth little');
  const legacy=JSON.parse(save(s));delete legacy.ties;assert(restore(JSON.stringify(legacy)),'saves from before friction load');
 }
 

@@ -53,6 +53,14 @@ function ease(s, pair, relief) {
   if (tie.strain < STRAINED) s.ties.asked = s.ties.asked.filter(p => p !== pair);
   if (!tie.strain) delete tie.reason;
 }
+// A pair's first talks of the day count in full. After that they are just chatting,
+// so a player who keeps starting talks in first person cannot buy a friendship in an hour.
+export const FULL_TALKS = 3;
+export function talkWorth(s, a, b) {
+  const tie = ensureTie(s, a, b), today = dayOf(s);
+  if (tie.talkDay !== today) { tie.talkDay = today; tie.talks = 0; }
+  return ++tie.talks > FULL_TALKS ? .25 : 1;
+}
 // Friendship grows more slowly once two people are close.
 export const warmer = (score, gain) => Math.min(100, score + (score >= CLOSE ? gain / 2 : gain));
 function strain(s, a, b, amount, reason, say) {
@@ -156,7 +164,7 @@ export function validTies(s) {
     const ids = pair.split('|');
     // Someone may have left the village since.
     if (ids.some(id => !here.has(id))) { delete t.pairs[pair]; continue; }
-    if (ids.length !== 2 || key(...ids) !== pair || ids[0] === ids[1] || !tie || !Number.isInteger(tie.met) || ['eased', 'fresh', 'told'].some(k => tie[k] !== undefined && !Number.isInteger(tie[k])) || tie.met < 0 || tie.met > dayOf(s) ||
+    if (ids.length !== 2 || key(...ids) !== pair || ids[0] === ids[1] || !tie || !Number.isInteger(tie.met) || ['eased', 'fresh', 'told', 'talkDay', 'talks'].some(k => tie[k] !== undefined && !Number.isInteger(tie[k])) || tie.met < 0 || tie.met > dayOf(s) ||
         !Number.isFinite(tie.strain) || tie.strain < 0 || tie.strain > 100 ||
         (tie.reason !== undefined && !Object.hasOwn(REASONS, tie.reason))) return false;
   }

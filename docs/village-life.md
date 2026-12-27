@@ -12,6 +12,38 @@ One number, 0–100, starting at 40. It sets how many people come: up to `2 + go
 
 Goodwill is kept up, not banked. Each week it loses 8% of whatever it holds above 30, so a village that stops hosting drifts back to plain acquaintance within a year, and one that hosts every week settles in the 80s rather than at 100. Below 30 it recovers by 1 a week.
 
+### What goodwill is worth
+
+`goodwill.js` holds the terms. A new village starts at 40, in the neutral band, where nothing changes.
+
+| Goodwill | Produce stall and café | Borrow 2 seed packets, give back | Letters each Monday |
+| --- | --- | --- | --- |
+| Under 15 | 10% less | Nobody lends | 1 |
+| 15–34 | Usual | 3 | 2 |
+| 35–59 | Usual | 3 | 3 |
+| 60–79 | 5% more | 2 | 4 |
+| 80 and up | 10% more | 2 | 5 |
+
+From nine days after the last request, a neighbour asks for food, timber or a day of work. Helping adds 4 or 5 goodwill. The request lasts four days, and refusing or ignoring it costs nothing.
+
+## Friendships and strain
+
+`friction.js` keeps one record per pair in `s.ties`: the last day they spent time together, and any strain (0–100). It runs once a game hour.
+
+- **What adds strain:** housemates whose bedtimes are 1.25 hours or more apart (9 a day), working side by side below 35 energy (6 an hour), and a particular person sharing a job with a loose one (5 an hour). Close friends take half.
+- **What eases it:** 4 on a day that adds none, 5 to 8 for pleasant company once a day, and 30 for a talk about it. A talk the player asked for in **Residents → Relationships** settles it.
+- **At odds, from 40:** they work 10% slower together, choose other company and venues, decline an invitation where the other is sitting, and lose 2 friendship a day.
+- **Close friends, from 64:** they work 8% faster side by side. Friendship grows at half speed from there, and a pair's fourth talk in a day counts a quarter.
+- **Distance:** after ten days without spending time together, friendship falls by 1 a day, down to 20.
+
+## Dreams
+
+Each resident has three, one after the other: the building in their profile, then the two in `dreams.js`. The later ones ask for a building, friends, courses taught, festas, a tradition, a skill or pages of a collection. At most one comes true per day. Each one makes company and fun needs fall 8% more slowly for good.
+
+## Venues
+
+`venue-feel.js` gives each venue its own rates for company, fun and rest, and what a shared visit adds to a friendship (1 to 4). Reserved residents get more from quiet places, sociable ones from lively ones. Card hands favour practice and a clear head, and the evening's winner is announced at 21:00.
+
 ## Events
 
 | Event | When | Where | What it needs | What it gives |
@@ -30,6 +62,7 @@ A teacher cannot book a paid shift or a day of help with neighbours on the same 
 - Fees, turnout, the helper pace and every goodwill step are authored estimates, not sourced figures. The course fee is in the range of a day workshop with lunch at a Brazilian permaculture site.
 - Neighbours appear at the event and vanish after it. They do not walk in, use toilets or water, or have names.
 - A mutirão does not change what the residents themselves choose to work on.
+- Strain rates, goodwill terms and venue rates are authored game values.
 - The roda records worries the residents already have. It does not create decisions, votes or disagreements.
 - Residents break off from a festa or roda only for a pressing bodily need, and return while it lasts. At a festa, each resident gets one chance to eat on arrival. Neighbours eat at 18:00. Only attendees count toward the food shortage penalty. A friends-only festa uses firewood and June corn once the first friend arrives.
 - Rain halves the neighbours who come to a festa unless it is held in the community hall or music gazebo, and halves the pace of neighbours at a mutirão. The Neighbours screen estimates the share of a building a mutirão would add on a dry day.
@@ -37,6 +70,8 @@ A teacher cannot book a paid shift or a day of help with neighbours on the same 
 - In sandbox, events run with unlimited food and no money changes hands.
 
 ## Checks
+
+`node scripts/verify-v02-friendships-goodwill.mjs` covers strain, making up, goodwill terms, requests, dreams, venue rates, cards and invitations.
 
 A story playthrough on 2026-11-25 (Cerrado, with savings raised to R$250,000 so every building could be tried) ran these events weekly for over 180 days without an error. It led to the goodwill fade, guests eating from any food in stores, the longer roda, and course participants standing under the classroom roof.
 
