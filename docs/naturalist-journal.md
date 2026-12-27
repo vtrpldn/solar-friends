@@ -4,7 +4,7 @@ Open the Almanac and choose **Naturalist’s Journal**, or press **Shift+J**. Ea
 
 ## Finishing a page
 
-The hourly surveys only record signs of animals. A page is finished when you have watched the animal yourself with **Watch on map** while it is here, and answered its field question correctly. Answers are saved, and a wrong one can be reconsidered. Every three finished pages bring two native tree seedlings from the seed network. From five pages on, visitors pay for a weekly nature walk on a dry day. The fee grows with finished pages and river health, up to R$240. Sandbox keeps the pages without the rewards.
+The hourly surveys only record signs of animals. A page is finished when you have watched the animal yourself with **Watch on map** while it is here, and answered its field question correctly. Answers are saved, and a wrong one can be reconsidered. Pages record what you have learned. They give no goods, money or bonuses.
 
 ## Reading the evidence
 
@@ -16,7 +16,7 @@ The population index estimates how well the plot supports a visitor. Each day th
 
 1. **Open land and forest**. Generate the same seed twice with different forest density. Compare the largest patch and the index for grassland birds. Plant an orchard between isolated stands. Neighbouring 12 m canopy squares connect along their edges. A small gap can make a large difference.
 2. **Follow the water**. Compare two pens with different distances to a stream. After rain, record the river score before and after manure collection. The game uses accumulated manure, rainfall, river distance and bank vegetation to estimate runoff pressure. It makes no drinking-water safety assessment.
-3. **Follow a seed**. Leave a stump near living trees. Fruit-eating visitors can bring seedlings. A tree seeded by wildlife counts as cover after 120 game days and stands as a full tree after 270. Select the stump, or use **Replant** in the journal, to plant a native seedling instead: 45 days to cover, 120 to a full tree. Young trees stay passable. Building over the gap removes them.
+3. **Follow a seed**. Leave a stump near living trees. Fruit-eating visitors can bring seedlings. A tree seeded by wildlife counts as cover after 120 game days and stands as a full tree after 270. Select the stump, or use **Replant** in the journal, to plant a native seedling instead, gathered from grove seedlings or bought in town: 45 days to cover, 120 to a full tree. Young trees stay passable. Building over the gap removes them.
 4. **Follow a flower**. Compare outdoor pumpkins with and without nearby flowering habitat. The game tracks visits by pollinators in the previous 48 game hours. Support can add up to 35% to pumpkins, 8% to beans and cowpeas, 25% to the growth rate of established orchard fruit and 15% to coffee. Insect hunters such as frogs, owls and dragonflies add up to 8% to every open bed and halve crop raids. Corn gets no pollination bonus. River health and a wooded bank set how quickly coastal fish recover. These are game balance choices. Actual responses vary with crop and pollinator.
 5. **Check a field edge**. In Story, an exposed ripe bed may lose 8% of its edible output to a nearby visitor. At most one bed is affected each day. A greenhouse or completed home within 14 m of the plot protects it under the game rules. Browsing and spoilage are separate losses.
 6. **Check the tide line**. Look for sanderlings between September and April on coastal maps. Compare encounters when they leave. The arrival and departure months are simplified for play.

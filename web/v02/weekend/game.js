@@ -3600,7 +3600,7 @@ management = createManagement({
   replanting: {
     plan(){
       const stock=materialCount(s,'tree_starts'),open=replantSites(s,PROJECTS,footprint).length;
-      return {stock,sites:Math.min(12,open,s.mode==='sandbox'?12:stock),error:!s.nature?'Wait for the first survey of the land.':!open?'No cleared places need trees now.':!stock&&s.mode!=='sandbox'?'No native seedlings in store. Raise some on a seedling bench or order them in town.':''};
+      return {stock,sites:Math.min(12,open,s.mode==='sandbox'?12:stock),error:!s.nature?'Wait for the first survey of the land.':!open?'No cleared places need trees now.':!stock&&s.mode!=='sandbox'?'No native seedlings in store. Gather them from grove seedlings or order them in town.':''};
     },
     run(){
       let planted=0,error='';

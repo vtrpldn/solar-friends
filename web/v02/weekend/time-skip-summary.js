@@ -11,7 +11,6 @@ import {harvestExpired} from './cultivation.js';
 // Read-only on both sides, so it never alters the village it describes.
 const MONEY_ROWS = [
   ['outsideWork', 'Paid shifts outside the village'],
-  ['guidedWalks', 'Guided nature walks'],
   ['sales', 'Surplus sold in town'],
   ['household', 'Food bought'],
   ['purchases', 'Supplies bought'],
