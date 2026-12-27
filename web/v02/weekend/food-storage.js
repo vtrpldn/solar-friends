@@ -276,6 +276,7 @@ export function batchOrigin(op){
    shares[key]=(shares[key]||0)+mass*fraction;
   total+=mass;
  }
- if(!total)return op.farm||op.recipe==='orchard'?{grown:1}:{gathered:1};
+ if(!total)return op.farm||['fruit','bananas','quintal_harvest','coffee','greenhouse','baby_greens','vegetables'].includes(op.recipe)?{grown:1}:{gathered:1};
+ if(shares.unknown===total)return undefined;
  return Object.fromEntries(Object.entries(shares).map(([k,v])=>[k,v/total]));
 }
