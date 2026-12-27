@@ -55,7 +55,7 @@ export function reviewRemoval(s, p, changed, afterClose) {
   }
   for(const mode of ['salvage','demolish']){
     const {recovered,lost}=removalYield(p,PROJECTS,PROCESSES,mode);
-    const minutes=Math.ceil(removalLabor(PROJECTS[p.key],mode)*.45);
+    const minutes=Math.ceil(removalLabor(PROJECTS[p.key],mode,p)*.45);
     const hours=Math.floor(minutes/60);
     const duration=[hours && hours+' h',minutes%60 && minutes%60+' min'].filter(Boolean).join(' ');
     const option=element('button');

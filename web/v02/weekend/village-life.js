@@ -169,6 +169,13 @@ export function bookFavour(s, r) {
   if (favourError(s, r)) return false;
   r.favourBooked = true; return true;
 }
+// Until they set out, a booked day can be called off like a day shift.
+export function cancelFavour(s, r) {
+  if (!s.people.includes(r) || !r.favourBooked) return false;
+  delete r.favourBooked;
+  r.outsideWorkBlocked = null;
+  return true;
+}
 export function settleFavour(s, r, say) {
   const c = ensureCommunity(s);
   c.owed = Math.max(0, c.owed - 1); c.goodwill = clamp(c.goodwill + 3, 0, 100);
@@ -276,7 +283,8 @@ function finish(s, e, defs, say) {
   if (e.kind === 'mutirao') {
     if(!e.worked){
       e.phase='done';
-      const note='Mutirão ended without progress. No day of work is owed.';
+      c.goodwill=clamp(c.goodwill-5,0,100);
+      const note='Mutirão ended without progress. The neighbours had set out for nothing. No day of work is owed.';
       recordEvent(c,e,note);say(s,note);return;
     }
     c.owed += 1;

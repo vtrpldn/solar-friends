@@ -36,13 +36,18 @@ export function removalError(s,id,mode,defs){
  if(s.people.some(r=>r.job===id&&r.cargo))return 'Wait for the current material delivery to finish.';
  return '';
 }
-export function removalLabor(definition,mode){
- return Math.max(30,definition.work*(mode==='salvage'?.3:.1));
+// Taking down or moving a part-built site only handles what has been built.
+const LABOR={salvage:.3,demolish:.1,move:.2};
+export function removalLabor(definition,mode,p){
+ return Math.max(30,Math.min(definition.work,p?.work??definition.work)*LABOR[mode]);
+}
+export function canUndoRemoval(p){
+ return !!p?.removal&&(!p.removal.work||!!p.removal.blocked);
 }
 export function undoRemoval(s,id){
  const p=s.projects.find(p=>p.id===id);
- if(!p?.removal || p.removal.mode==='move')return 'No dismantling is queued.';
- if(p.removal.work>0&&!p.removal.blocked)return 'Dismantling has already started.';
+ if(!p?.removal)return 'No dismantling or move is queued.';
+ if(!canUndoRemoval(p))return p.removal.mode==='move'?'The move has already started.':'Dismantling has already started.';
  delete p.removal;
  for(const r of s.people)if(r.removalJob===id){
   delete r.removalJob;
@@ -56,38 +61,71 @@ export function requestRemoval(s,id,mode,defs){
  const error=removalError(s,id,mode,defs);
  if(error)return error;
  const p=s.projects.find(p=>p.id===id);
- p.removal={mode,work:0,required:removalLabor(defs[p.key],mode),status:'Waiting for a resident'};
+ p.removal={mode,work:0,required:removalLabor(defs[p.key],mode,p),status:'Waiting for a resident'};
  delete p.repeat;
  for(const r of s.people)if(r.job===id){r.job=null;r.workSpot=null;r.target=null;r.walk=[];}
  return '';
 }
+// Finished work can still wait on the village: a taken destination, a last
+// crossing or full stores. The reason is checked again every few seconds.
+const RECHECK_SECONDS=3;
+function settlementError(s,p,api){
+ const job=p.removal;
+ // The destination check covers the routes a moved bridge has to keep.
+ if(job.mode==='move'){const t=job.target;return api.placement(s,p.key,t.x,t.z,p.id,t.rotation);}
+ const access=api.bridgeAccessError?.(s,p);
+ if(access)return access;
+ const {recovered}=removalYield(p,api.defs,api.recipes,job.mode);
+ const added=Object.values(recovered).reduce((a,b)=>a+b,0),room=api.capacity({...s,projects:s.projects.filter(a=>a!==p)});
+ // Overfull stores do not hold back a site that needs none of their space.
+ if(!added&&room>=api.capacity(s))return '';
+ return api.stored(s)+added>room?'Make storage space for recovered materials before removal':'';
+}
+function releaseWorkers(s,p){
+ for(const r of s.people)if(r.removalJob===p.id){delete r.removalJob;r.action='idle';r.walk=[];r.target=null;}
+}
+function settlementBlocked(s,p,api){
+ const job=p.removal;
+ if(job.blocked&&s.time<job.recheckAt)return true;
+ const error=settlementError(s,p,api);
+ if(error){
+  job.blocked=true;job.status=job.mode==='move'?'Move blocked. '+error:error;job.recheckAt=s.time+RECHECK_SECONDS;
+  releaseWorkers(s,p);
+  return true;
+ }
+ delete job.blocked;delete job.recheckAt;
+ return false;
+}
 export function removalStep(s,r,dt,api){
  if(r.cargo||r.operation||r.outsideWork)return false;
- const p=s.projects.find(p=>p.removal&&!s.people.some(a=>a!==r&&a.removalJob===p.id&&!a.needTask&&!a.tentPhase&&a.energy>=25));if(!p)return false;
- const job=p.removal;
- if(s.people.some(a=>a.restSite===p.id&&a.tentPhase)){job.status='Waiting for residents to leave';return false;}
- if(job.work>=job.required && job.mode!=="move" && job.status==="Make storage space for recovered materials before removal"){
-  const recovered=removalYield(p,api.defs,api.recipes,job.mode).recovered;
-  if(api.stored(s)+Object.values(recovered).reduce((a,b)=>a+b,0)>api.capacity({...s,projects:s.projects.filter(a=>a!==p)})){if(r.removalJob===p.id)delete r.removalJob;return false;}
+ // A site that has to wait must not hold up the others in the queue.
+ let p,spot;
+ for(const site of s.projects){
+  const job=site.removal;
+  if(!job||s.people.some(a=>a!==r&&a.removalJob===site.id&&!a.needTask&&!a.tentPhase&&a.energy>=25))continue;
+  if(s.people.some(a=>a.restSite===site.id&&a.tentPhase)){job.status='Waiting for residents to leave';continue;}
+  if(job.work>=job.required&&settlementBlocked(s,site,api))continue;
+  spot=api.workSpot(s,r,site);
+  if(!spot){job.status='Needs an accessible work position';continue;}
+  p=site;break;
  }
- const spot=api.workSpot(s,r,p);if(!spot){job.status='Needs an accessible work position';return false;}
+ if(!p)return false;
+ const job=p.removal;
  for(const other of s.people)if(other!==r&&other.removalJob===p.id)delete other.removalJob;
  r.removalJob=p.id;r.job=null;r.action='build';
  if(!api.go(s,r,spot))return true;
  job.status=job.mode==='move'?'Preparing and relocating the structure':job.mode==='salvage'?'Carefully recovering materials':'Dismantling';
  const labor=Math.min(dt,job.required-job.work);job.work+=labor;r.work+=labor;r.energy=Math.max(0,r.energy-labor*.12);
  if(job.work<job.required)return true;
- const access=api.bridgeAccessError?.(s,p);
- if(access){job.status=access;job.blocked=true;delete r.removalJob;r.action='idle';return false;}
+ if(settlementBlocked(s,p,api))return true;
  if(job.mode==='move'){
-  const t=job.target,error=api.placement(s,p.key,t.x,t.z,p.id,t.rotation);if(error){job.status=error;return true;}
+  const t=job.target;
   api.grade(s,p.key,t.x,t.z,t.rotation);Object.assign(p,t);delete p.removal;
   for(const person of s.people)if(person.removalJob===p.id){delete person.removalJob;person.action='idle';person.walk=[];person.target=null;}
   api.invalidate(s);api.say(s,`${api.defs[p.key].name} relocated by residents.`);return true;
  }
  const {recovered,lost}=removalYield(p,api.defs,api.recipes,job.mode);
  const remaining={...s,projects:s.projects.filter(a=>a.id!==p.id)};
- if(api.stored(s)+Object.values(recovered).reduce((a,b)=>a+b,0)>api.capacity(remaining)){job.blocked=true;job.status='Make storage space for recovered materials before removal';return true;}
  if(recovered.goats>=2&&s.mode!=="sandbox")shelterGoats(s,p);
  for(const [id,n]of Object.entries(recovered))if(n)api.change(s,id,n);
  const sys=s.infrastructure,node=sys?.nodes[p.id];
@@ -104,6 +142,6 @@ export function removalStep(s,r,dt,api){
  api.invalidate(s);api.say(s,`${api.defs[p.key].name} removed. Recovered materials are back in stores.`);return true;
 }
 export function validRemovals(s,defs,materials){
- return s.projects.every(p=>!p.removal||(['salvage','demolish','move'].includes(p.removal.mode)&&!defs[p.key].natural&&(p.removal.mode!=='move'||(p.removal.target&&Number.isInteger(p.removal.target.x)&&Number.isInteger(p.removal.target.z)&&[p.removal.target.x,p.removal.target.z].every(n=>n>=-30&&n<=93)&&[0,1,2,3].includes(p.removal.target.rotation)))&&Number.isFinite(p.removal.work)&&p.removal.work>=0&&p.removal.work<=p.removal.required&&p.removal.required===(p.removal.mode==='move'?Math.max(30,defs[p.key].work*.2):removalLabor(defs[p.key],p.removal.mode))))&&
+ return s.projects.every(p=>!p.removal||(['salvage','demolish','move'].includes(p.removal.mode)&&!defs[p.key].natural&&(p.removal.mode!=='move'||(p.removal.target&&Number.isInteger(p.removal.target.x)&&Number.isInteger(p.removal.target.z)&&[p.removal.target.x,p.removal.target.z].every(n=>n>=-30&&n<=93)&&[0,1,2,3].includes(p.removal.target.rotation)))&&Number.isFinite(p.removal.work)&&p.removal.work>=0&&p.removal.work<=p.removal.required&&[p,undefined].some(site=>p.removal.required===removalLabor(defs[p.key],p.removal.mode,site))))&&
  (s.buildingHistory===undefined||(Array.isArray(s.buildingHistory)&&s.buildingHistory.length<=64&&s.buildingHistory.every(e=>defs[e.key]&&['salvage','demolish'].includes(e.mode)&&Number.isFinite(e.time)&&e.time>=0&&e.time<=s.time&&[e.recovered,e.lost].every(a=>a&&Object.entries(a).every(([id,n])=>materials[id]&&Number.isInteger(n)&&n>=0)))))&&s.people.every(r=>r.removalJob===undefined||s.projects.some(p=>p.id===r.removalJob&&p.removal));
 }

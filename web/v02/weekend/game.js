@@ -48,7 +48,7 @@ import {cultivationSignature,harvestSignature,createCultivationModel} from './cu
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import {reviewClearing, reviewParking, reviewRemoval, showPlacementQuote} from './building-decisions.js';
-import {undoRemoval} from './building-lifecycle.js';
+import {undoRemoval,canUndoRemoval} from './building-lifecycle.js';
 import {returnPickup,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
@@ -1909,7 +1909,8 @@ $("remove-building").onclick = () => {
   });
 };
 $("undo-removal").onclick = () => {
-  message(undoRemoval(s,selected)||"Removal cancelled. Building kept.");
+  const move=s.projects.find(p=>p.id===selected)?.removal?.mode==="move";
+  message(undoRemoval(s,selected)||(move?"Move cancelled. Building stays where it is.":"Removal cancelled. Building kept."));
   persist();refreshUI();
   if (!$("remove-building").hidden) $("remove-building").focus({preventScroll:true});
 };
@@ -3445,7 +3446,8 @@ function renderSelection() {
     renderShelves(p,PROJECTS,MATERIALS,()=>{s.nextShelfCheck=0;persist();refreshUI();});
     $("move").hidden=!!PROJECTS[p.key].natural||!!PROJECTS[p.key].fixedSite;
     $("remove-building").hidden = !!PROJECTS[p.key].natural || !!p.removal || p.work===0;
-    $("undo-removal").hidden = !p.removal || p.removal.mode==="move" || (p.removal.work>0&&!p.removal.blocked);
+    $("undo-removal").hidden = !canUndoRemoval(p);
+    $("undo-removal").textContent = p.removal?.mode==="move" ? "Undo move" : "Undo removal";
     $("move").disabled=!!p.removal;
     $("copy-building").hidden = PROJECTS[p.key].natural || PROJECTS[p.key].fixedSite ||
       s.mode !== "sandbox" && !PROJECTS[p.key].repeatable;
