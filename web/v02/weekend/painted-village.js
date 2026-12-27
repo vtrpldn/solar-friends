@@ -338,6 +338,7 @@ export function createPaintedView(renderer) {
   quad.frustumCulled = false;
   scene.add(quad);
 
+  let started = false;
   return (village, view, treatment) => {
     const second = secondSheet.includes(treatment.artStyle);
     material.uniforms.studies.value = second;
@@ -359,6 +360,9 @@ export function createPaintedView(renderer) {
     const pixelsPerMetre = size.y / height;
     material.uniforms.contactRadius.value = THREE.MathUtils.clamp(pixelsPerMetre * .45, 1.5, 8);
     renderer.setRenderTarget(target);
+    // Hand the graphics driver every shader at once, so it can compile them side by side
+    // instead of one after another as the first picture is drawn.
+    if (!started) { started = true; renderer.compile(village, view); }
     renderer.render(village, view);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);

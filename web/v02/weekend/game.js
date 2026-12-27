@@ -94,6 +94,7 @@ import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureS
 import {createFoliageWind} from './foliage-wind.js';
 import {createStaticBatches,isShown} from './static-batches.js';
 import {watchLayout} from './layout-watch.js';
+import {keepShaders} from './keep-shaders.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog, savedAt} from "./save-dialog.js";
 import {fauna} from './fauna.js';
@@ -371,6 +372,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
+const keepNewShaders = keepShaders(renderer);
 // Both playable cameras share the selected art treatment.
 const renderPaintedView = menuPreview ? null : createPaintedView(renderer);
 const camera = menuPreview
@@ -4098,6 +4100,7 @@ function frame(now) {
     }
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");
+    keepNewShaders();
     $("world-loading")?.remove();
     renderOwed = false;
   }
