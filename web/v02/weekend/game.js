@@ -2883,6 +2883,7 @@ function renderUI() {
   const signature = JSON.stringify([
     needs,
     openPanel,
+    farmingUI?.placingField(),
     s.stage,
     s.opening,
     s.autoBuy, s.industry, s.unpack?.delivered.length,
@@ -3918,7 +3919,8 @@ for (const picker of stylePickers) {
 }
 
 for (const event of ['pointermove','pointerdown','pointerup','wheel','keydown','keyup','resize'])
-  addEventListener(event, requestSceneRender, {passive:true});
+  // Capture: map tools such as the field planner stop these events at the canvas.
+  addEventListener(event, requestSceneRender, {passive:true,capture:true});
 renderer.domElement.addEventListener('webglcontextrestored', requestSceneRender);
 addEventListener('pageshow', requestSceneRender);
 let hiddenSince = document.hidden && !paused && s.stage === 'playing' ? Date.now() : null;
