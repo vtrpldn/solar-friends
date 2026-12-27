@@ -73,7 +73,9 @@ import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
     assert.equal(s.finances.entries.filter(e=>/^Levelling/.test(e.description)).reduce((n,e)=>n-e.amount,0),steep.cost);
     assert.equal(siteGrading(s,'kitchen',steep.x,steep.z).cost,0);
     assert(validGrading(s));
+    for(const id in s.materials)s.materials[id]=0; // room for what a cancelled plan returns
     const money=s.money;
+    s.wood=0;s.projects.at(-1).billOfMaterials={wood:1};
     assert.equal(cancelProject(s,s.projects.at(-1).id),'');
     assert(s.money>=money+steep.cost,'a cancelled plan returns the levelling');
     assert.equal(siteGrading(s,'kitchen',steep.x,steep.z).cost,steep.cost,'and the ground');
