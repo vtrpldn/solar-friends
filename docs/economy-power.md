@@ -30,7 +30,7 @@ When a billing cycle closes, credits first offset imports above the 30 kWh minim
 
 ## Power cuts
 
-ANEEL counted [4.66 interruptions and 9.3 hours without power per consumer in 2025](https://agenciainfra.com/blog/frequencia-de-interrupcoes-de-energia-caiu-em-2025-diz-aneel-veja-ranking/). The village is assumed to sit at the end of a rural feeder with about twice as many: a 5% chance on a wet day, 1.5% on a dry one, lasting half an hour to six hours. None happen in the first ten days. Draws depend on the land seed and the date, so Advance days and reloads meet the same cuts. A storm (`s.storms.active`) may bring the line down for 2 to 12 hours, by severity. `cutGrid(s, hours, cause)` in `grid-outages.js` starts a cut from any other event.
+ANEEL counted [4.66 interruptions and 9.3 hours without power per consumer in 2025](https://agenciainfra.com/blog/frequencia-de-interrupcoes-de-energia-caiu-em-2025-diz-aneel-veja-ranking/). The village is assumed to sit at the end of a rural feeder with about twice as many: a 5% chance on a wet day, 1.5% on a dry one, lasting half an hour to six hours. None happen in the first ten days. Draws depend on the land seed and the date, so Advance days and reloads meet the same cuts. A severe storm (`s.storms.active` with severity above 0.8) may also bring the line down for about 7 to 8 hours, likelier the stronger it is; weaker storms leave the line up. `cutGrid(s, hours, cause)` in `grid-outages.js` starts a cut from any other event.
 
 During a cut nothing is imported or exported. Generation and batteries keep working.
 

@@ -31,7 +31,7 @@ const spot = s => ({x: s.stock.x, z: s.stock.z});
   assert(seen.length && seen[0] >= OUTAGES.firstDay * DAY);
   delete s.infrastructure.grid.cut;
   s.time = 9 * DAY;
-  s.storms = {active: {day: 9, start: s.time, end: s.time + 6 * HOUR, severity: 1, choice: null}};
+  s.storms = {version: 1, last: 9, history: [], active: {day: 9, start: s.time, end: s.time + 6 * HOUR, severity: 1, choice: null}};
   assert.equal(outageStep(s), 'cut', 'a severe storm brings the line down');
   assert.equal(s.infrastructure.grid.cut.cause, 'storm');
   assert(restore(save(s)), 'a cut survives saving');

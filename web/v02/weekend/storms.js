@@ -132,7 +132,7 @@ function strike(s,a,defs,label){
     if(alone.length){
       const tree=alone[Math.floor(hash(s.landSeed,a.day,0x3b9)*alone.length)];
       tree.felled=true;tree.felledAt=s.time;
-      told.push(`the wind brought down a ${defs[tree.key].name.toLowerCase()}`);
+      const name=defs[tree.key].name.toLowerCase();told.push(`the wind brought down ${/^[aeiou]/.test(name)?'an':'a'} ${name}`);
     }
     const branches=s.projects.find(p=>p.key==='fallen-wood'&&p.extracted>0);
     if(branches){branches.extracted=Math.max(0,branches.extracted-3);told.push('fresh branches are down in the woods');}

@@ -119,7 +119,7 @@ for(const mode of ['story','sandbox']){
   const moved=Array.from({length:15},(_,k)=>({...site,x:site.x+1+k,z:site.z+6})).find(c=>!gearError(s,i,c));
   assert(pitchGear(s,i,moved));
   assert(restoreWithReason(save(s)).state);
-  advance(s,{seconds:120});
+  advance(s,{seconds:180}); // the way back is uphill, and slopes slow walking
   assert(!s.unpack&&pitched(s,item));
   assert.deepEqual(item.site,moved);
   assert.equal(s.terrainPads.length,before);
