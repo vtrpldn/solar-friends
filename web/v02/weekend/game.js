@@ -231,7 +231,6 @@ import {
   supplyRun,
   resolveRain,
   chooseStorm,
-  chooseDrySpell,
   siteGrading,
   finished,
   tick,
@@ -2251,14 +2250,13 @@ $("uphill").onclick = () => {
 const stormUI = createStormUI({
   defs: PROJECTS,
   count: id => materialCount(s, id),
-  act(kind, choice) {
-    const error = kind === "storm" ? chooseStorm(s, choice) : chooseDrySpell(s, choice);
-    message(error || {secure:"Roofs, panels and tanks are tied down.",crops:"The crop beds are covered.",mulch:"The beds are mulched.",none:"The village will take the weather as it comes."}[choice]);
+  order(choice) {
+    setStandingOrder(s, choice);
+    // A storm already on its way is prepared for at once.
+    if (choice && !chooseStorm(s, choice)) message({secure:"Roofs, panels and tanks are tied down.",crops:"The crop beds are covered."}[choice]);
     persist();
     refreshUI();
-    return error;
   },
-  order(choice) { setStandingOrder(s, choice); persist(); refreshUI(); },
 });
 let catchUpSeconds = 0;
 const pace = createPace();
@@ -3090,7 +3088,7 @@ function renderClockAndWeather() {
     for(const id of ['locate-bed','site-pump','site-tidal','site-pier','locate-pier'])$(id).disabled=!uiActive();
   }
   $("weather-forecast").textContent=outlookText(s);
-  stormUI.render(s, uiActive() && !arrivalPreview && !openPanel && !placing && !selected);
+  stormUI.render(s);
   const environment=environmentInfo(s);
   $("calendar-date").textContent=environment.date;
   $("calendar-date").title=`Year ${environment.year} · ${environment.season} · 365-day game calendar`;
