@@ -2816,6 +2816,40 @@
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
+    "egg_meals": {
+      "name": "Cook eggs with vegetables",
+      "kind": "kitchen",
+      "input": {
+        "eggs": 4,
+        "food": 2
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 1
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.2625,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "queijo": {
+      "name": "Make queijo fresco provisions",
+      "kind": "kitchen",
+      "input": {
+        "milk": 4
+      },
+      "output": {
+        "meals": 2
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.45,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
     "farinha": {
       "name": "Toast cassava into farinha provisions",
       "kind": "kitchen",
