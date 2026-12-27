@@ -34,10 +34,14 @@ for (const kind of ['biodigester','banana_treatment']) {
   net.nodes[a.id].water[3]=16;
   net.account.waterReceived+=16;
   for(const l of net.links)if(l.kind==='sewage'&&[a.id,b.id].includes(l.from))l.enabled=true;
-  advance(loaded,{seconds:600,dt:1});
+  advance(loaded,{seconds:1600,dt:1});
   assert(!loaded.operations.some(o=>o.site===processor.id && o.water?.service));
   assert.equal(net.account.wasteRemoved,16,'only the requested collection removed waste');
   assert(net.account.waterLost>=32-1e-8,'both toilet loads were treated on site');
-  if(kind==='biodigester')assert(net.biogas>=32*.15-1e-8);
+  if(kind==='biodigester'){
+    const {digesting}=net.nodes[processor.id];
+    assert(net.biogas>0&&digesting>20,'gas comes off over weeks');
+    assert(net.biogas<digesting*.005*.1,'most of the gas is still to come');
+  }
   assert(restore(save(loaded)));
 }

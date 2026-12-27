@@ -134,7 +134,7 @@ function budgets(page,s,{open,inspect,persist}) {
     persist();
   };
   add(jobs,'p',service.vehicles.map((v,i)=>`Car ${i+1} at ${Math.round(v.condition)}%`).join(' · ')+
-    (carsSheltered(s,PROJECTS)?'. Sheltered cars weather three times more slowly.':'. Cars parked outside lose about one service interval per year to weather. A shelter cuts that loss to a third.'));
+    (carsSheltered(s,PROJECTS)?'. Under a roof they need a service every 12 months, however little they are driven.':'. Parked outside, cars need a service every 9 months even if hardly driven. A shelter stretches that to 12.'));
   for(const job of service.jobs) {
     const site=s.projects.find(p=>p.id===job.target),row=add(jobs,'article');
     add(row,'strong',site?projectLabel(site,PROJECTS):`Car ${(job.vehicle??0)+1}`);

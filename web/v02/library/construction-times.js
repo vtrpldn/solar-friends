@@ -1,4 +1,3 @@
-import {shell} from './physical-calibration.js';
 
 // Person-hours to build or install each site that has no area-based estimate
 // in construction-specs.js. Areas are the structure itself, not the wider
@@ -56,10 +55,3 @@ export function applyConstructionTimes(projects){
 }
 // Older estimates, for converting the progress of unfinished sites once.
 export const priorWork=d=>d.labour?.priorWork??d.construction?.priorWork??d.work;
-
-// Replacing worn equipment depends on how much of it there is.
-export function replacementHours(d,parts){
-  if(parts.panels)return 2+parts.panels*2;
-  if(parts.pumps)return 6;
-  return Math.max(4,(d.construction?.roofArea||(parts.roofing||0)*2)*shell.roofHours);
-}

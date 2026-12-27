@@ -27,9 +27,9 @@ function dispatch(s, dt=HOUR) {
   const panel = sys.nodes[farm.id], battery = sys.nodes[bank.id];
   assert(switchBuilding(sys,bank.id));
   dispatch(s);
-  near(panel.charge,3.24);
+  near(panel.charge,2); // half its capacity in an hour
   near(battery.charge,0);
-  near(sys.account.storageLosses,.36);
+  near(sys.account.storageLosses,2/9);
   dispatch(s);
   near(panel.charge,4);
   near(sys.account.storageLosses,4/9);

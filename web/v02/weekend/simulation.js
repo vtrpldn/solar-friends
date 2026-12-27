@@ -105,7 +105,7 @@ import { roadLine } from "./placement-helpers.js";
 import {batteryReserve} from "./basic-needs.js";
 import {amount} from "./amounts.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
-import {layLine as layUtilityLine, linesToInstall, validLines, LINE_KINDS} from "./utility-lines.js";
+import {layLine as layUtilityLine, crewStep, linesToInstall, validLines, LINE_KINDS} from "./utility-lines.js";
 import {outageStep, outageText} from "./grid-outages.js";
 import {leakRest, leakStoredFood} from "./wear-effects.js";
 import { carDoor, TRIP_DURATION, DRIVE_DURATION } from "./town-trip.js";
@@ -421,8 +421,8 @@ export function connectUtility(s, kind, from, to) {
   return error;
 }
 // Lay the cable or pipe that joins a distant building to the nearest network.
-export function layLine(s, id, kind) {
-  const error = layUtilityLine(s, id, kind, MATERIALS, changeMaterial);
+export function layLine(s, id, kind, crew = false) {
+  const error = layUtilityLine(s, id, kind, MATERIALS, changeMaterial, crew);
   if (!error) wakeHelpers(s);
   return error;
 }
@@ -1259,6 +1259,9 @@ function outputAmount(s,op,recipe,site){
 }
 
 // One resident at a time digs in a cable or pipe, starting from the building that asked for it.
+function lineFinished(s, who, line) {
+  say(s, `${who} finished the ${LINE_KINDS[line.kind].name}. The buildings at both ends now share ${line.kind === 'power' ? 'electricity' : 'water and drains'}.`);
+}
 function installLine(s, r, dt) {
   if (r.cargo || r.energy < 25) return false;
   const line = linesToInstall(s).find(l => !passesOver(r, l) && !s.people.some(other => other !== r && other.linkJob === l.id && other.action === 'install'));
@@ -1275,7 +1278,7 @@ function installLine(s, r, dt) {
     if (line.work >= line.required) {
       r.linkJob = null;
       r.action = 'idle';
-      say(s, `${r.name} finished the ${LINE_KINDS[line.kind].name}. The buildings at both ends now share ${line.kind === 'power' ? 'electricity' : 'water and drains'}.`);
+      lineFinished(s, r.name, line);
     }
   }
   return true;
@@ -4358,6 +4361,7 @@ function infrastructureTickStep(s, ctx) {
       say(s, `${ctx.sys.grid.cut.cause === 'storm' ? 'The storm brought down the power line' : 'Power cut across the district'}: ${outageText(s)}. ${available >= .05 ? `Village batteries hold ${amount(available)} kWh.` : 'The village has no stored power to fall back on.'}`);
     }
   }
+  for (const line of crewStep(s, dt)) lineFinished(s, 'The hired crew', line);
   infrastructureStep(s, PROJECTS, dt, ctx.sys);
   if (ctx.sys.grid.exporting > 0 && !ctx.sys.grid.exportNoted) {
     ctx.sys.grid.exportNoted = true;
@@ -4966,7 +4970,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       // Off duty: what is in hand was finished above. Animals, a hungry or thirsty village
       // and, in rain, work under a roof still get done; everything else waits.
       if (pending.offDuty && !r.cargo && !r.outsideWork) {
-        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf,PROJECTS)) continue;
+        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf)) continue;
         // Feeding needs fresh water even when rain or night stops field work.
         if (animalCarePending && operationsPending && operationalWork(s,r,i,dt,true)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
@@ -4979,7 +4983,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         continue;
       }
       if (!r.cargo && !r.operation && !r.outsideWork && !r.removalJob && r.action !== 'service') {
-        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf,PROJECTS)) continue;
+        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
         if(!r.job && pending.topUp && operationalWork(s,r,i,dt,false,'drink'))continue;
@@ -4999,7 +5003,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         outsideWorkStep(s,r,dt,go,say,materialText);
         continue;
       }
-      if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf,PROJECTS))continue;
+      if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf))continue;
       const activeOperation = operationsPending && s.operations.find(o => o.id === r.operation && !o.done);
       if(activeOperation && !r.job && operationalWork(s,r,i,dt,false,workGroup(activeOperation,PROCESSES))) continue;
       if (s.infrastructure.lines?.length && installLine(s, r, dt)) continue;
