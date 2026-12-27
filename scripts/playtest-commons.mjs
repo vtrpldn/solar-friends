@@ -20,6 +20,7 @@ try{
   async function skip(days,tag,ignore=false){
    await press('x');await page.locator('#skip-days').fill(String(days));
    if(ignore)for(const stop of await page.locator('#time-skip-dialog input[type=checkbox]').all())if(await stop.isChecked())await stop.uncheck();
+   if(ignore)await page.locator('#skip-fast').check();
    await click('#skip-start');
    await page.locator('#skip-summary-close').waitFor({timeout:1200000});
    await save(tag);await click('#skip-summary-close');console.log(scenario,tag);
@@ -51,7 +52,9 @@ try{
      }
      await click('[data-page-section=roda]');
      for(const button of await page.getByText('Authorize if agreed',{exact:true}).all())await button.click();
-     await save('votes');await press('Escape');await skip(31,'arrivals',true);await press('n');await save('residents');
+     await save('votes');await press('Escape');await skip(31,'arrivals',true);await press('n');await save('residents');await press('Escape');
+     await skip(35,'follow-up',true);
+     await press('o');await click('[data-page-section=invite]');await save('outcome');
     }
    }
    if(errors.length)throw Error(errors.join('\n'));
