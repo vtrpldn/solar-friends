@@ -577,6 +577,7 @@ export function animateResident(rig,action,time,dt,turn=0,clock=time) {
   if(rig.motion?.action!==action)rig.motion=transition(rig,action);
   const motion=rig.motion;
   motion.elapsed+=Math.max(0,dt);
+  motion.time=time; // The village's sounds follow the same gesture.
   samplePose(rig,action,time,1,turn);
   rig.expression(action,time,clock);
   if(motion.elapsed<motion.duration) {
