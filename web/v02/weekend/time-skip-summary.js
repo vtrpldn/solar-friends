@@ -156,12 +156,13 @@ export function summarizeSkip(before, s, {
   for (const p of s.projects || []) {
     const care = p.animalCare, was = before.animals[p.id];
     if (!care || !was) continue;
+    const product = n => projects[p.key]?.kind === 'goat_pasture' ? `${n} L of milk` : plural(n, 'egg');
     const collected = Math.floor(care.collected - was.collected + 1e-6), spoiled = Math.floor(care.spoiled - was.spoiled + 1e-6);
-    if (collected > 0) farmRows.push({label: `${siteName(p)}: collected`, value: String(collected), tone: 'gain', site: p.id});
+    if (collected > 0) farmRows.push({label: `${siteName(p)}: collected`, value: product(collected), tone: 'gain', site: p.id});
     const then = Math.round(was.health ?? 100), now = Math.round(p.animalHealth ?? 100);
     if (then !== now) farmRows.push({label: `${siteName(p)}: health`, value: `${then}% → ${now}%`, tone: now > then ? 'gain' : 'loss', site: p.id,
       detail: now < then ? 'Animals weaken on days without feed or water.' : undefined});
-    if (spoiled > 0) farmRows.push({label: `${siteName(p)}: spoiled before collection`, value: String(spoiled), tone: 'loss', site: p.id});
+    if (spoiled > 0) farmRows.push({label: `${siteName(p)}: spoiled before collection`, value: product(spoiled), tone: 'loss', site: p.id});
   }
   for (const [id, n] of Object.entries(s.productionAccounting?.batches || {})) {
     const made = n - (before.batches[id] || 0);

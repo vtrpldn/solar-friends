@@ -106,7 +106,7 @@ import {buildOrder,takeStock,tidyQueue,putFirst,unqueue,shiftQueued,sortByOrder,
 import {needsTimeOff,countWeariness,validTimeOff} from './time-off.js';
 import {assignmentScore,discipline,level,practise,migratePractice,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
-import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation } from "./resident-needs.js";
+import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation, mealToTry } from "./resident-needs.js";
 import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
@@ -4721,7 +4721,7 @@ function residentNeedsStep(s, ctx) {
     if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*TIRING.awake*tirePace(s));
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;
     const sleepNight=Math.floor((hours-5)/24);
-    if(!r.canoe && !r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !(foodPortions(s))) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
+    if(!r.canoe && !r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !mealToTry(s,r)) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
       r.sleepNight=sleepNight;
       r.sleepUntil=s.time+(7.5+1.5*(1-r.energy/100))*60/.45;
       r.job=null;r.operation=null;r.walk=[];r.target=null;r.action='rest';
@@ -5044,14 +5044,14 @@ function residentTurn(s, r, i, dt, needApi, village) {
         nodeIndex(s.infrastructure).live.some(n=>n.enabled&&['camp','home','eco_toilet'].includes(n.kind)&&
           toiletSpace(n)>=toiletWaste(s.infrastructure,n,r.needs.bladder<10?'bladder':'bowels')&&
           (n.kind!=='camp'||!s.gear||!(r.sleepUntil||r.tentPhase==='inside')||freeLatrine(s,r)));
-      const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && foodPortions(s)>=1);
+      const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && mealToTry(s,r));
       if((r.sleepUntil || r.tentPhase==='inside') && urgent) {
         if(r.sleepUntil)r.resumeSleepUntil=r.sleepUntil;
         r.sleepUntil=null;
         if(r.tentPhase){r.tentPhase='exit';r.tentAt=s.time;}
         else {r.action='idle';r.walk=[];r.target=null;}
       }
-      if(r.resumeSleepUntil && !r.needTask && !r.tentPhase && !r.cargo && !urgent && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>30 && (r.needs.hunger>30 || foodPortions(s)<1)) {
+      if(r.resumeSleepUntil && !r.needTask && !r.tentPhase && !r.cargo && !urgent && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>30 && (r.needs.hunger>30 || !mealToTry(s,r))) {
         if(r.resumeSleepUntil>s.time){r.sleepUntil=r.resumeSleepUntil;r.action='rest';r.walk=[];r.target=null;}
         r.resumeSleepUntil=null;
       }

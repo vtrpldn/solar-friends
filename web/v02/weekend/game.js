@@ -2413,8 +2413,7 @@ $("skip-form").onsubmit = async event => {
     if(reasons){
       const line=$('skip-summary-stopped');
       line.hidden=false;
-      const left=Math.max(0,skipRequested*3200-(s.time-skipBefore.time));
-      line.textContent=[line.textContent,...reasons,left>0?Math.floor(left/3200*1440)+' game minutes remaining':''].filter(Boolean).join(' · ');
+      line.textContent=[line.textContent,...reasons].filter(Boolean).join(' · ');
     }
     skipSummaryDialog.returnValue = '';
     skipSummaryDialog.showModal();

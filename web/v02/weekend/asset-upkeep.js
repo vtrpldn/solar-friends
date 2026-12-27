@@ -70,12 +70,13 @@ export function animalCareError(s,p,kind){
  return '';
 }
 // Care usually starts six hours before the troughs empty. From 17:00,
-// make a round for pens that would run dry before the next morning.
+// make a round for pens that would fall due before residents are up again,
+// so forage and water can still be fetched in daylight.
 function needsRation(s,p){
  const hoursLeft=(p.careUntil-s.time)*24/GAME_DAY;
  if(hoursLeft<=6)return true;
  const hour=(9+s.time*24/GAME_DAY)%24;
- return hour>=17 && hour+hoursLeft<=24+8;
+ return hour>=17 && hour+hoursLeft<=24+8+6;
 }
 export function queueAnimalCare(s,p,kind){
  const message=animalCareError(s,p,kind);
