@@ -47,7 +47,7 @@ for(const [kind,litter] of [['coop',6],['goat_pasture',2]]){
   show(growing-nursing-1);
   assert.equal(animals.length,base*2,kind+' shows its half-grown animals');
   assert(freed>0&&!first.parent,'the first models are released');
-  assert(size()<.7&&animals[0].root.scale.x===1);
+  assert(size()<.7&&Math.abs(animals[0].root.scale.x-1)<1e-6,kind+' half-grown size '+size());
   show(1);assert(size()>.95);
   delete care.brood;care.herd=2;show(null);
   assert.equal(animals.length,base*2);assert.equal(size(),1);
