@@ -1,4 +1,4 @@
-import {spentTime,atOdds,LEISURE_RELIEF} from './friction.js';
+import {shareTime,atOdds} from './friction.js';
 import {shareRitual,tradition} from './traditions.js';
 import {bedWorld} from './cultivation.js';
 import {serviceAt} from './portable-camp.js';
@@ -71,9 +71,8 @@ export function shareLunch(s,r,task,dt){
   r.needs.social=Math.min(100,r.needs.social+dt*(.22+.08*lunch.comfort));
   if((lunch.together=(lunch.together||0)+dt)>=6&&!lunch.bonded){
     lunch.bonded=true;
-    r.friendships??={};
-    for(const p of company)spentTime(s,r,p,LEISURE_RELIEF/2);
+    // Each of the two counts their half of a meal together.
+    for(const p of company)shareTime(s,r,p,.375);
     for(const p of company)shareRitual(s,r,p,'lunch',lunch.label,lunch.key);
-    for(const p of company)r.friendships[p.id]=Math.min(100,(r.friendships[p.id]||0)+1);
   }
 }

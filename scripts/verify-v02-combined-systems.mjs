@@ -7,7 +7,7 @@ import {autoConnectUtilities} from '../web/v02/weekend/auto-utilities.js';
 import {REACH, lineOffer} from '../web/v02/weekend/utility-lines.js';
 import {ensureCommunity} from '../web/v02/weekend/village-life.js';
 import {removeResident} from '../web/v02/weekend/departures.js';
-import {spentTime, tieBetween} from '../web/v02/weekend/friction.js';
+import {shareTime, tieBetween} from '../web/v02/weekend/friction.js';
 import {CHAPTERS, look} from '../web/v02/weekend/village-goals.js';
 import {goalPrices} from '../web/v02/weekend/goal-prices.js';
 
@@ -47,7 +47,7 @@ const quiet = {say() {}, note() {}};
   const goal = CHAPTERS.flatMap(c => c.goals).find(g => g.id === 'newcomer');
   const reached = () => goal.done(look(s, PROJECTS, goalPrices(s, PROJECTS, MATERIALS, blueprintQuote)));
   const [iara, bento] = s.people;
-  spentTime(s, iara, bento);
+  shareTime(s, iara, bento, 1);
   assert(tieBetween(s, iara, bento));
   removeResident(s, ensureCommunity(s), bento, quiet);
   assert(!tieBetween(s, iara, bento), 'what lay between two people goes with the one who leaves');

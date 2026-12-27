@@ -3,7 +3,7 @@ import {lunchPlace,shareLunch} from './shared-lunch.js';
 import {onFoot} from './resident-control.js';
 import {rememberAssignment} from './resident-decisions.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
-import {atOdds,talkDue} from './friction.js';
+import {atOdds,talkDue,friendToCheer,makingAmends} from './friction.js';
 import {feelOf,moodFit,VENUE_FEEL,enjoyVenue} from './venue-feel.js';
 import {acceptInvitation,visitorsAt,reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
@@ -99,7 +99,7 @@ export function chooseNeed(s,r,i,api) {
  // The usual between-meal threshold still applies at every hour.
  const earlyMeal=mealTime(s,r) && (s.mode==='sandbox' || !s.foodPolicy?.automatic ||
    foodPortions(s)>=4*s.people.length);
- const threshold=k=>breakThreshold(s,r,k,k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt : k==='hunger' && earlyMeal ? 80 : 30);
+ const threshold=k=>breakThreshold(s,r,k,k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt-(makingAmends(s,r)?10:0) : k==='hunger' && earlyMeal ? 80 : 30);
  const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n);
  const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
    (k!=='social' || (r.mind?.quietUntil||0)<=s.time))
@@ -119,11 +119,14 @@ export function chooseNeed(s,r,i,api) {
   if(spot){assign(s,r,'gather',spot,{gathering:gathering.id,label:gathering.label,animation:gathering.animation,facing:{x:gathering.centre.x,z:gathering.centre.z}});return;}
  }
  if(!physicalOnly && !pending.some(k=>physical.includes(k))){
-  // Two people asked to settle something talk as soon as both can stop.
+  // Two people with something to settle talk as soon as both can stop.
   const other=talkDue(s,r);
   if(other && inviteConversation(s,r,i,api,{only:other}))return;
   const visit=acceptInvitation(s,r,api.sites||s.projects,api.route);
   if(visit){assign(s,r,'fun',visit.target,visit);return;}
+  // Nobody has to be lonely themselves to sit down with a friend who is.
+  const low=!committed(r) && friendToCheer(s,r);
+  if(low && inviteConversation(s,r,i,api,{only:low}))return;
  }
  if(!pending.length){r.needBlocked=null;return;}
  const nodes=nodeIndex(s.infrastructure).live;

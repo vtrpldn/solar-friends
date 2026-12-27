@@ -6,7 +6,7 @@ import {foodPortions} from './food-storage.js';
 import {profileFor,leisureRank,keeperOf} from './resident-personality.js';
 import {COMFORTS,SPEAK_UP,strainOf} from './wellbeing.js';
 import {currentDream,dreamsFor,dreamProgress,dreamsDone,fulfilled,readyForNext,validDreams} from './dreams.js';
-import {LEISURE_RELIEF,repairTalk,clearTheAir,spentTime,atOdds,warmer,talkWorth} from './friction.js';
+import {repairTalk,clearTheAir,shareTime,atOdds} from './friction.js';
 
 const PHYSICAL = ['hunger', 'hydration', 'bladder', 'bowels', 'hygiene'];
 const TOPICS = {
@@ -43,11 +43,13 @@ export function wantsConversation(s, r, initiator) {
 
 export function conversationPartners(s, r) {
   const interests = profileFor(r).interests;
+  // With a worry on their mind, people look for a friend rather than whoever is nearest.
+  const trust = concern(s, r) ? 6 : 20;
   const score = other => {
     const shared = profileFor(other).interests.filter(topic => interests.includes(topic)).length;
     // Seek out a lonely friend first, while respecting their existing
     // consent and quiet time. Friends also gravitate to familiar company.
-    return (other.needs.social<25?8:0) + (100 - other.needs.social) / 10 + (r.friendships?.[other.id] || 0) / 20 + shared * 2
+    return (other.needs.social<25?8:0) + (100 - other.needs.social) / 10 + (r.friendships?.[other.id] || 0) / trust + shared * 2
       - Math.hypot(other.x - r.x, other.z - r.z) / 3 - (atOdds(s,r,other)?12:0);
   };
   return s.people.filter(p => wantsConversation(s, p, r)).sort((a, b) => score(b) - score(a));
@@ -122,20 +124,15 @@ function conversationTopic(s, a, b) {
   return {kind: 'catch-up', topic: 'life in the village'};
 }
 
-// Any pleasant talk takes a little off a strain that has not come to a head.
-const TALK_EASE=8;
 export function finishConversation(s, a, b, conversation) {
   const exchange = conversation || conversationFor(s, a, b);
   const album=(exchange.lead===a.id?a:b).mind?.album;
   if(exchange.album && album)album.shared=true;
-  const repaired=exchange.kind==='repair', worth=talkWorth(s,a,b);
+  const repaired=exchange.kind==='repair';
+  // A common interest and being listened to are meaningful in different ways.
+  shareTime(s,a,b,exchange.kind==='interest'?1.5:1,exchange.kind==='support'?exchange.worried:undefined);
   if(repaired)clearTheAir(s,a,b);
-  else spentTime(s,a,b,TALK_EASE);
   for (const [r, other] of [[a, b], [b, a]]) {
-    r.friendships ??= {};
-    // A common interest and being listened to are meaningful in different ways.
-    const gain = exchange.kind === 'interest' ? 7 : exchange.kind === 'support' && exchange.worried === r.id ? 8 : 4;
-    r.friendships[other.id] = warmer(r.friendships[other.id] || 0, gain * worth);
     const text = repaired ? `${other.name} and I talked over what had been bothering us.` : exchange.kind === 'support'
       ? exchange.worried === r.id ? `${other.name} listened when I said, “${exchange.reason || 'I could use some company.'}”` : `I listened to ${other.name} talk about how things are going.`
       : `I enjoyed talking with ${other.name} about ${exchange.topic}.`;
@@ -158,11 +155,9 @@ export function rememberShared(s, r, text) {
   remember(s, r, 'milestone', text);
 }
 
-export function rememberLeisure(s, a, b, memory, bond=2) {
-  spentTime(s,a,b,LEISURE_RELIEF);
+export function rememberLeisure(s, a, b, memory, hours=.75) {
+  shareTime(s,a,b,hours);
   for(const [r,other] of [[a,b],[b,a]]){
-    r.friendships??={};
-    r.friendships[other.id]=warmer(r.friendships[other.id]||0,bond);
     const visit=r.downtime||r.needTask;
     if(visit?.circle||visit?.slot!=null||visit?.kind==='thermos')
       shareRitual(s,r,other,visit.circle?visit.kind:visit.kind==='thermos'?'thermos':'venue',
@@ -196,7 +191,7 @@ export function noticeAspiration(s, r, catalog, sites=s.projects) {
   if (mind.fulfilled) mind.dreams = (mind.dreams || 0) + 1;
   else mind.fulfilled = wish.key;
   mind.dreamDay = calendar(s.time).absoluteDay;
-  if (r.needs) r.needs.fun = Math.min(100, r.needs.fun + 20);
+  if (r.needs) r.needs.fun = Math.min(100, r.needs.fun + 20); // a happy day, once
   remember(s, r, 'milestone', wish.key ? `${wish.label} is built. ${wish.reason}` : `${wish.label}. It came true.`);
   const next = currentDream(r);
   return `${r.name}’s dream came true: ${wish.label.toLowerCase()}. ${next ? `Next, ${r.name} hopes for this: ${next.label.toLowerCase()}.` : `${r.name} has everything they hoped for here.`}`;

@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import {village,addSite,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {PROJECTS,MATERIALS,applicants,save,restore,restoreWithReason,materialCount} from '../web/v02/weekend/simulation.js';
 import {CAST} from '../web/v02/residents/roster.js';
-import {askToTalk,atOdds,companyPace,frictionStep,removeTies,strainBetween,talkAsked,villageTies,FADE_AFTER,FADE_FLOOR,STRAINED} from '../web/v02/weekend/friction.js';
+import {askToTalk,atOdds,cameHome,clearTheAir,friendToCheer,frictionStep,grow,homeWish,makingAmends,removeTies,shareTime,strainBetween,strainReason,talkAsked,villageTies,APOLOGY,CLOSE,CLOSE_HOURS,DAY_HOURS,FRIENDS,FRIEND_HOURS} from '../web/v02/weekend/friction.js';
 import {answerRequest,declineRequest,goodwillTier,priceFactor,requestStep,seedReturn,weeklyLetters,REQUEST_DAYS,REQUEST_EVERY} from '../web/v02/weekend/goodwill.js';
-import {currentDream,dreamsDone,dreamsFor} from '../web/v02/weekend/dreams.js';
-import {aspirationStatus,conversationFor,finishConversation,noticeAspiration} from '../web/v02/weekend/resident-mind.js';
+import {currentDream,dreamsDone,dreamsFor,DREAM_GAP} from '../web/v02/weekend/dreams.js';
+import {assignmentScore} from '../web/v02/weekend/resident-decisions.js';
+import {aspirationStatus,conversationFor,conversationPartners,finishConversation,noticeAspiration} from '../web/v02/weekend/resident-mind.js';
 import {enjoyVenue,feelOf,playHand,tournamentWinner,VENUE_FEEL} from '../web/v02/weekend/venue-feel.js';
 import {inviteFriends,replyTo,leisureHour,visitorsAt} from '../web/v02/weekend/leisure.js';
 import {tradeQuote} from '../web/v02/weekend/physical-trade.js';
@@ -15,53 +16,103 @@ import {COMMUNITY} from '../web/v02/library/community-defs.js';
 const at=(day,hour)=>day*DAY+(hour-9)*HOUR;
 const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.keys(r.needs))r.needs[k]=90;}};
 
-// Friction: housemates with different hours, worn-out workmates, distance and making up.
+// Friendship is hours together: weeks to become friends, months to become close.
+{
+ assert.equal(Math.round(grow(0,FRIEND_HOURS)),FRIENDS);assert.equal(Math.round(grow(0,CLOSE_HOURS)),CLOSE);
+ let step=0;for(let i=0;i<CLOSE_HOURS*4;i++)step=grow(step,.25);
+ assert(Math.abs(step-CLOSE)<1e-6,'small steps add up to the same friendship');
+ assert.equal(grow(100,50),100);
+ const {s}=village({sandbox:true}),[a,b]=s.people;s.time=at(1,10);
+ for(let i=0;i<40;i++)finishConversation(s,a,b,{kind:'catch-up',topic:'x'});
+ assert.equal(a.friendships[b.id],grow(0,DAY_HOURS),'nobody becomes a friend in one day of talking');
+ // Friends who are apart for a season are still friends.
+ a.friendships[b.id]=b.friendships[a.id]=70;
+ for(let day=2;day<92;day++){s.time=at(day,1);frictionStep(s);}
+ assert.equal(a.friendships[b.id],70);
+}
+// Strain: a housemate coming in late, told once, settled by the two of them.
 {
  const {s}=village({sandbox:true}),[iara,bento,luz,caua,nina]=s.people,lines=[];
  const say=(_,text)=>lines.push(text);
+ const night=(day,late,sleeper,energy=60)=>{
+  s.time=at(day,23);
+  Object.assign(sleeper,{restSite:7,tentPhase:'inside',tentAt:s.time-HOUR,sleepUntil:s.time+6*HOUR});
+  Object.assign(late,{restSite:7,tentPhase:'enter',tentAt:s.time,sleepUntil:s.time+8*HOUR,sleepNight:day,energy});
+  cameHome(s,late,say);cameHome(s,late,say);
+  s.time=at(day+1,1);frictionStep(s,say);
+ };
+ const awake=()=>{for(const r of s.people)Object.assign(r,{restSite:null,tentPhase:null,sleepUntil:null,action:'idle'});};
  s.time=at(1,10);frictionStep(s,say);
- iara.home=caua.home=7;
- iara.friendships={caua:30,bento:50};caua.friendships={iara:30};bento.friendships={iara:50};
- for(let day=2;day<16;day++){s.time=at(day,1);frictionStep(s,say);}
- assert(atOdds(s,iara,caua)&&atOdds(s,caua,iara));
- assert.equal(lines.filter(t=>/Iara and Cauã.*different hours/.test(t)).length,1,'said once');
- assert(iara.friendships.caua<30&&iara.friendships.caua>=FADE_FLOOR);
- assert(iara.friendships.bento<50,'friends who never meet drift apart');
- assert(!atOdds(s,bento,luz));
+ for(let day=1;day<=3;day++)night(day,caua,iara);
+ assert.equal(strainBetween(s,iara,caua),0,'now and then is part of living together');
+ night(4,caua,iara);assert.equal(strainBetween(s,iara,caua),6,'a second trip to bed the same night is not a second offence');
+ let day=5;while(!atOdds(s,iara,caua))night(day++,caua,iara);
+ assert(day>=10&&day<=14,'it takes many nights: '+day);
+ assert.equal(lines.filter(t=>/Iara is upset with Cauã.*waking Iara/.test(t)).length,1,'said once');
  assert.deepEqual(villageTies(s,iara).strained,[caua]);
+ iara.home=caua.home=7;assert.match(homeWish(s,iara),/rather not share a home with Cauã/);iara.home=caua.home=null;
+ while(!talkAsked(s,iara,caua))night(day++,caua,iara);
+ assert(day<=16,'the one at fault comes forward without being told');
+ const before=iara.friendships?.caua||0;shareTime(s,iara,caua,1);assert.equal(iara.friendships.caua,before,'no friendship grows while at odds');
+ awake();
  const loaded=restore(save(s));assert(loaded);assert(atOdds(loaded,loaded.people[0],loaded.people[3]));
- // Coworkers at odds are slower, close friends faster, strangers neither.
- for(const r of [iara,caua,bento]){r.job=5;r.walk=[];r.action='build';}
- assert.equal(companyPace(s,iara),.9);bento.job=null;caua.job=null;
- nina.job=5;nina.walk=[];assert.equal(companyPace(s,iara),1);
- iara.friendships.nina=70;assert.equal(companyPace(s,iara),1.08);
- // Asking clears it, through the ordinary meeting.
- iara.job=nina.job=null;for(const r of s.people)r.action='idle';
- assert.match(askToTalk(s,bento,luz),/nothing to settle/);
- assert.equal(askToTalk(s,iara,caua),'');assert(talkAsked(s,caua,iara));assert.match(askToTalk(s,caua,iara),/already/);
- iara.home=caua.home=null;s.time=at(16,10);comfort(s);
- advanceUntil(s,()=>!atOdds(s,iara,caua),{seconds:4*HOUR,message:'the two talk it over'});
- assert(!talkAsked(s,iara,caua));
+ // The apology helps and brings a promise; it does not undo everything.
+ const strain=strainBetween(s,iara,caua);
+ const talk=conversationFor(s,iara,caua);assert.equal(talk.kind,'repair');assert.equal(talk.lead,'caua');
+ finishConversation(s,iara,caua,talk);
+ assert.equal(strainBetween(s,iara,caua),strain-APOLOGY);assert(!talkAsked(s,iara,caua));
  assert(iara.mind.memories.some(m=>/talked over/.test(m.text)));
- assert.equal(conversationFor(s,iara,caua).kind==='repair',false);
+ frictionStep(s,say);assert.match(lines.at(-1),/Cauã apologised to Iara, and promised to come in quietly/);
+ assert.match(askToTalk(s,iara,caua),/just talked/);assert.match(askToTalk(s,bento,luz),/nothing to settle/);
+ for(let i=0;i<14;i++)night(day++,caua,iara);
+ assert.equal(strainBetween(s,iara,caua),0,'with the cause gone, it passes');
+ night(day++,caua,iara,15);assert.match(strainReason(s,iara,caua),/promised to come in quietly, then woke Iara again/);
+ // Close friends forgive more, and the player can bring a talk forward.
+ bento.friendships={luz:70};night(day++,luz,bento);for(let i=0;i<3;i++)night(day++,luz,bento);
+ assert.equal(strainBetween(s,luz,bento),3);
+ assert.equal(askToTalk(s,luz,bento),'');assert.match(askToTalk(s,bento,luz),/already/);
+ awake();for(const r of s.people)r.sleepNight=day;
+ s.ties.asked=['bento|luz'];s.time=at(day,10);comfort(s);
+ advanceUntil(s,()=>!talkAsked(s,luz,bento),{seconds:4*HOUR,message:'the two talk it over'});
+ assert(bento.mind.memories.some(m=>/talked over/.test(m.text)));
  // Leaving the village: records go, and a save that still has them loads.
  removeTies(s,'nina');assert(!Object.keys(s.ties.pairs).some(k=>k.includes('nina')));
- s.ties.pairs['iara|joana']={met:0,strain:50};
+ s.ties.pairs['iara|joana']={day:0,hours:0,strain:0};
  assert(!restore(save(s)).ties.pairs['iara|joana']);
- s.ties.pairs['bento|iara'].strain=101;assert.match(restoreWithReason(save(s)).reason,/Ties/);
+ s.ties.pairs['caua|iara'].strain=101;assert.match(restoreWithReason(save(s)).reason,/Ties/);
+ const legacy=JSON.parse(save(s));delete legacy.ties;assert(restore(JSON.stringify(legacy)),'saves from before strain load');
 }
+// Shares of the work are compared over a week, leaving out whoever was in town.
 {
- const {s}=village({sandbox:true}),[a,b]=s.people;
- s.time=at(1,10);frictionStep(s);
- for(const r of [a,b]){r.job=3;r.action='build';r.energy=20;r.walk=[];}
- let hours=0;while(!atOdds(s,a,b)){s.time+=HOUR;frictionStep(s);assert(++hours<24);}
- assert(hours>=Math.floor(STRAINED/6),'strain takes hours to build');
- b.job=null;const before=strainBetween(s,a,b);
- finishConversation(s,a,b,{kind:'catch-up',topic:'x'});assert(strainBetween(s,a,b)<before,'ordinary company helps');
- const {friendships}=a,start=friendships[b.id];
- for(let i=0;i<20;i++)finishConversation(s,a,b,{kind:'catch-up',topic:'x'});
- assert(friendships[b.id]<=start+4*2+18,'many talks in one day are worth little');
- const legacy=JSON.parse(save(s));delete legacy.ties;assert(restore(JSON.stringify(legacy)),'saves from before friction load');
+ const {s}=village({sandbox:true}),[iara,bento,luz,caua,nina]=s.people;
+ const week=(n,hours)=>{s.time=at(n*7+1,1);frictionStep(s);s.people.forEach((r,i)=>r.work+=hours[i]*HOUR);nina.action='town';s.time=at(n*7+2,1);frictionStep(s);nina.action='idle';s.time=at(n*7+8,1);frictionStep(s);};
+ week(0,[30,40,5,30,0]);
+ assert.equal(strainBetween(s,bento,luz),30);assert.match(strainReason(s,bento,luz),/Bento feels that Luz left most/);
+ assert(!Object.values(s.ties.pairs).some(t=>t.by==='nina'),'town work is work');
+ s.ties.asked=['bento|luz'];clearTheAir(s,luz,bento);assert(makingAmends(s,luz)&&!makingAmends(s,bento));
+ s.time=at(9,1);s.people.forEach((r,i)=>r.work+=[30,40,30,30,30][i]*HOUR);s.time=at(15,1);frictionStep(s);
+ assert.equal(strainBetween(s,bento,luz),0);
+ s.people.forEach((r,i)=>r.work+=[30,40,2,30,30][i]*HOUR);s.time=at(22,1);frictionStep(s);
+ assert.match(strainReason(s,bento,luz),/promised Bento a fairer share/);
+ // A quiet week has nothing to compare.
+ const calm=village({sandbox:true}).s;calm.time=at(1,1);frictionStep(calm);calm.people[0].work+=2*HOUR;calm.time=at(8,1);frictionStep(calm);
+ assert(Object.values(calm.ties.pairs).every(t=>!t.strain));
+}
+// Friendship shows in choices, and never in how fast anyone works.
+{
+ const {s,sites:[p]}=village({sandbox:true,buildings:[{key:'kitchen',x:40,z:40}]}),[iara,bento,luz]=s.people;
+ const pull=()=>assignmentScore(s,iara,p,null,null,{});
+ bento.job=p.id;const stranger=pull();
+ iara.friendships={bento:70};const friend=pull();
+ s.ties={version:1,hour:0,day:0,pairs:{'bento|iara':{day:0,hours:0,strain:50,reason:'chores',by:'bento',since:0,last:0}},asked:[],news:[]};
+ const odds=pull();assert(friend>stranger&&stranger>odds,'people choose their company at work');
+ delete s.ties;bento.job=null;comfort(s);
+ assert.equal(friendToCheer(s,iara),undefined);bento.needs.social=20;assert.equal(friendToCheer(s,iara),bento);assert.equal(friendToCheer(s,luz),undefined);
+ // With a worry, a friend is worth the walk.
+ for(const r of s.people)Object.assign(r,{x:30,z:30,walk:[],action:'idle'});
+ for(const r of [bento,luz])r.needs.social=30;
+ Object.assign(bento,{x:48});assert.equal(conversationPartners(s,iara)[0],luz);
+ iara.needs.social=20;assert.equal(conversationPartners(s,iara)[0],bento);
 }
 
 // Goodwill: a new village is on neutral terms, and both ends of the scale matter.
@@ -93,7 +144,7 @@ const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.key
  s.time=at(20+5*REQUEST_EVERY,10);requestStep(s,say);s.time+=(REQUEST_DAYS+1)*DAY;requestStep(s,say);assert(!c.request);assert.equal(c.goodwill,settled);assert.match(lines.at(-1),/elsewhere/);
 }
 
-// Dreams: everyone has three, they arrive one at a time and stay in the save.
+// Dreams: everyone has three, they arrive a season apart, and stay in the save.
 {
  for(const id of CAST){
   const list=dreamsFor({id});assert.equal(list.length,3,id);
@@ -103,12 +154,12 @@ const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.key
  addSite(s,'kitchen',{x:40,z:40});
  assert.match(noticeAspiration(s,luz,PROJECTS),/dream came true.*festa to remember/);
  assert.equal(dreamsDone(luz),1);
- luz.mind.festas=3;assert.equal(noticeAspiration(s,luz,PROJECTS),'','one a day');
+ luz.mind.festas=3;s.time+=DAY;assert.equal(noticeAspiration(s,luz,PROJECTS),'','the next one waits a season');
  assert.equal(aspirationStatus(s,luz,PROJECTS).status,'Came true');
- s.time+=DAY;assert.match(noticeAspiration(s,luz,PROJECTS),/to be known/);
+ s.time+=DREAM_GAP*DAY;assert.match(noticeAspiration(s,luz,PROJECTS),/to be known/);
  assert.equal(aspirationStatus(s,luz,PROJECTS).status,'0 of 3 close friends');
  const loaded=restore(save(s));assert(loaded);assert.equal(currentDream(loaded.people[2]).label,'To be known');
- luz.friendships={iara:70,bento:70,nina:70};s.time+=DAY;
+ luz.friendships={iara:70,bento:70,nina:70};s.time+=DREAM_GAP*DAY;
  assert.match(noticeAspiration(s,luz,PROJECTS),/everything they hoped/);assert.equal(currentDream(luz),undefined);
  assert.equal(noticeAspiration(s,luz,PROJECTS),'');assert(restore(save(s)));
  luz.mind.dreams=3;assert.equal(restore(save(s)),null);
@@ -154,4 +205,4 @@ const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.key
  caua.downtime={site:p.id,slot:0};
  assert.match(replyTo(s,iara,p).why,/rather not sit with Cauã/);
 }
-console.log('PASS friction and making up, goodwill terms and requests, follow-up dreams, venue character, cards and invitations');
+console.log('PASS friendship over time, strain and making up, choices, goodwill terms and requests, follow-up dreams, venue character, cards and invitations');

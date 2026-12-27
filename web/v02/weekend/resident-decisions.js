@@ -2,6 +2,7 @@ import {campLoads} from './portable-camp.js';
 import {calendar,HOUR,weatherAt} from './weather.js';
 import {foodPortions} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
+import {atOdds} from './friction.js';
 import {workPreference,aspirationStatus} from './resident-mind.js';
 import {nodeIndex,tendedProjects} from './wild-land.js';
 import {daysToHarvest} from './cultivation.js';
@@ -77,7 +78,7 @@ export function assignmentScore(s,r,site,op,recipe,forecast){
   const indoor=['kitchen','camp-kitchen','workshop','greenhouse'].includes(recipe?.kind);
   const progress=duration?Math.min(1,(op.work||0)/duration):0;
   return (familiar?18:0)+workPreference(r,site.key)*3+level(r,field)+progress*5
-    +(crew?(crew.energy<40?5:1)+(r.friendships?.[crew.id]||0)/50:0)
+    +(crew?(crew.energy<40?5:1)+(atOdds(s,r,crew)?-9:(r.friendships?.[crew.id]||0)/16):0)
     +(pressing?(forecast.lowFood?16:6):0)
     +(forecast.lowFood&&recipe?.output?.meals?10:0)
     +(indoor&&forecast.rain?3:0)

@@ -60,7 +60,7 @@ import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
 import {communityStep, validCommunity, eventSiteError} from "./village-life.js";
-import {companyPace,frictionStep,validTies} from './friction.js';
+import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
 import {leisureHour,validInvitation} from './leisure.js';
 import {weeklyLetters} from './goodwill.js';
 import {coolStoredFood} from './cold-storage.js';
@@ -1524,7 +1524,7 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
   if(recipe.craft) {
     op.crafter=r.id;
     op.work+=dt*practiceCraft(r,recipe,dt)*hydrationWorkFactor(r)*workPace(s,r);
-  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (['kitchen','workshop'].includes(recipe.kind)?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * workPace(s,r) * companyPace(s,r) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
+  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (['kitchen','workshop'].includes(recipe.kind)?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * workPace(s,r) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
   r.work += dt;
   r.energy = Math.max(0, r.energy - dt * 0.12);
   if(needsMoreWater(op,recipe,BIOLOGY[op.recipe]?.plantingFraction??1))return true;
@@ -3848,9 +3848,8 @@ function welcomeTurn(s,r,urgent){
   }
   r.action='chat';
   if(s.time-w.since<8)return true;
+  shareTime(s,guest,guide,1);
   for(const p of pair){
-    const friend=p===guest?guide:guest;
-    (p.friendships??={})[friend.id]=Math.min(100,(p.friendships[friend.id]||0)+5);
     p.needs.social=Math.min(100,p.needs.social+10);
   }
   fieldNote(s,'welcome',guide.name+' walked home with '+guest.name+'.',[guest.id,guide.id]);
@@ -4941,6 +4940,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
           r.tentAt = s.time;
           r.walk = [];
           r.target = null;
+          if(r.sleepUntil)cameHome(s,r,say);
         }
         continue;
       }
@@ -5131,7 +5131,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         PROJECTS[p.key].work,
         p.work +
           dt *
-            practise(s,r,'building',dt) * workMultiplier(r,p.key) * workPace(s,r) * companyPace(s,r) * (p.localDesign&&PROJECTS[p.key].kind==='home'?PROJECTS[p.key].construction.hours/assemblyHours(PROJECTS[p.key],p.billOfMaterials):1) *
+            practise(s,r,'building',dt) * workMultiplier(r,p.key) * workPace(s,r) * (p.localDesign&&PROJECTS[p.key].kind==='home'?PROJECTS[p.key].construction.hours/assemblyHours(PROJECTS[p.key],p.billOfMaterials):1) *
             crewEfficiency(s.people.filter(other=>other.job===p.id&&other.action==='build').length) *
             useEquipment(s,r,"carpentry-tools",`job:${p.id}`,dt,PROJECTS[p.key].work) *
             (s.opening &&

@@ -3,27 +3,27 @@ import {calendar, HOUR} from './weather.js';
 
 // What an hour at each place does for people. Per second of a visit:
 // social only with company, fun always, energy as rest (negative is effort).
-// bond is what one shared visit adds to a friendship. Authored values.
+// bond is how many hours of company one shared visit is worth to a friendship. Authored values.
 const feel = (social, fun, energy, bond, mood) => ({social, fun, energy, bond, mood});
-export const PLAIN = feel(.22, .18, 0, 2, 'easy');
+export const PLAIN = feel(.22, .18, 0, .75, 'easy');
 export const VENUE_FEEL = {
-  'dance-courtyard': feel(.36, .32, -.06, 4, 'lively'),
-  'music-gazebo': feel(.3, .26, 0, 3, 'lively'),
-  coreto: feel(.3, .26, 0, 3, 'lively'),
-  'campo-varzea': feel(.32, .34, -.08, 3, 'lively'),
-  'casa-jogos': feel(.3, .24, 0, 3, 'easy'),
-  'domino-pavilion': feel(.28, .2, .02, 3, 'easy'),
-  cineclube: feel(.16, .32, .03, 2, 'easy'),
-  'deck-banho': feel(.22, .24, .05, 2, 'easy'),
-  mirante: feel(.18, .22, .05, 2, 'quiet'),
-  'painting-garden': feel(.12, .3, .02, 2, 'quiet'),
-  atelie: feel(.14, .28, .02, 2, 'quiet'),
-  redario: feel(.08, .16, .14, 1, 'quiet'),
-  'reading-room': feel(.08, .24, .06, 1, 'quiet'),
-  'outdoor-classroom': feel(.2, .2, 0, 2, 'easy'),
-  'community-hall': feel(.26, .2, .02, 2, 'easy'),
-  'exercise-garden': feel(.14, .28, -.03, 2, 'easy'),
-  'volleyball-court': feel(.24, .28, -.05, 2, 'lively'),
+  'dance-courtyard': feel(.36, .32, -.06, 1.25, 'lively'),
+  'music-gazebo': feel(.3, .26, 0, 1, 'lively'),
+  coreto: feel(.3, .26, 0, 1, 'lively'),
+  'campo-varzea': feel(.32, .34, -.08, 1, 'lively'),
+  'casa-jogos': feel(.3, .24, 0, 1, 'easy'),
+  'domino-pavilion': feel(.28, .2, .02, 1, 'easy'),
+  cineclube: feel(.16, .32, .03, .75, 'easy'),
+  'deck-banho': feel(.22, .24, .05, .75, 'easy'),
+  mirante: feel(.18, .22, .05, .75, 'quiet'),
+  'painting-garden': feel(.12, .3, .02, .75, 'quiet'),
+  atelie: feel(.14, .28, .02, .75, 'quiet'),
+  redario: feel(.08, .16, .14, .5, 'quiet'),
+  'reading-room': feel(.08, .24, .06, .5, 'quiet'),
+  'outdoor-classroom': feel(.2, .2, 0, .75, 'easy'),
+  'community-hall': feel(.26, .2, .02, .75, 'easy'),
+  'exercise-garden': feel(.14, .28, -.03, .75, 'easy'),
+  'volleyball-court': feel(.24, .28, -.05, .75, 'lively'),
 };
 export const feelOf = key => VENUE_FEEL[key] || PLAIN;
 const RESERVED = ['Reserved', 'Quiet', 'Private', 'Introspective', 'Independent'];
@@ -54,7 +54,7 @@ export function feelText(key) {
 }
 
 // Cards. Practice and a clear head win hands; luck still decides plenty of them.
-const cardSkill = r => 1 + Math.min(1.5, (r.mind?.hands || 0) / 40) + (r.energy >= 50 ? .3 : 0) +
+const cardSkill = r => 1 + Math.min(1.5, (r.mind?.hands || 0) / 400) + (r.energy >= 50 ? .3 : 0) +
   (profileFor(r).traits.some(t => ['Observant', 'Analytical', 'Perceptive', 'Watchful'].includes(t)) ? .4 : 0);
 function chance(seed, a, b) {
   let x = (seed | 0) ^ Math.imul(a, 0x45d9f3b) ^ Math.imul(b + 1, 0x2f1b3a5);
