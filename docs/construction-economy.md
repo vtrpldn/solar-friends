@@ -1,6 +1,6 @@
 # Construction economy
 
-Current implementation: area-based shells and labor schema 2, described below. The first-increment figures are retained as history and are not current quotes.
+Current implementation: area-based shells and labor schema 3. [Construction times](construction-times.md) lists the current hours and sources. The first-increment figures are retained as history and are not current quotes.
 
 ## Why
 
@@ -53,6 +53,6 @@ New houses, kitchens, warehouses and non-starter sheds now derive quantities fro
 
 Engineering allowances are 120 kg/m² aggregate plus 40 kg/m² earth for the base, 80 kg/m² prepared wall material or 350 kg/m² earth for adobe (0.20 m × 1,750 kg/m³), 0.02 m³/m² roof timber and 40 kg/m² clay tiles (or 2 m² per roof sheet). They describe a simple shell, not a complete code-compliant building estimate. Existing resource packs convert those masses into stock quantities, rounded upward. Pressed blocks account for cement separately. Other cement, reinforcement, finishes and specialist trades remain aggregated; these quantities are not claimed as a SINAPI bill.
 
-Wall assembly uses 2.415 person-hours/m², the sum of 1.610 mason and 0.805 assistant hours in SINAPI composition 103329 reproduced in the [TRF2 public estimate, page 55](https://www.trf2.jus.br/system/files/2026/06/valor-estimado.pdf). This is a labor coefficient reference, not a local wage quote. Earth-wall work uses an authored 3 hours/m²; foundations 1.5 hours/m² floor, roofing 1.1 hours/m² roof, and basic fit-out 1 hour/m² floor are engineering assumptions. Residents provide labor without an automatic cash charge.
+Wall assembly uses 2.415 person-hours/m², the sum of 1.610 mason and 0.805 assistant hours in SINAPI composition 103329 reproduced in the [TRF2 public estimate, page 55](https://www.trf2.jus.br/system/files/2026/06/valor-estimado.pdf). This is a labor coefficient reference, not a local wage quote. Earth-wall work uses an authored 3 hours/m²; foundations 1.5 hours/m² floor, roofing 1.5 hours/m² roof from SINAPI (1.1 in schema 2), and basic fit-out 1 hour/m² floor are engineering assumptions. Residents provide labor without an automatic cash charge.
 
-Labor schema 2 migrates prior completion percentages once. Completed structures remain completed, pending dismantling keeps its completion fraction, and captured paid material bills do not change. This separates new construction calibration from supplies already owned by existing villages.
+Labor schemas 2 and 3 migrate prior completion percentages once. Completed structures remain completed, pending dismantling keeps its completion fraction, and captured paid material bills do not change. This separates new construction calibration from supplies already owned by existing villages.

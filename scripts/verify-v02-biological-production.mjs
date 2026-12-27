@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {BIOLOGY,GAME_DAY,biologicalStep,growthRate,harvestOutput,beginBiology} from '../web/v02/weekend/biological-production.js';
+import {DEFAULT_SETTINGS,applySettings} from '../web/v02/weekend/world-settings.js';
+import {validBiology,BIOLOGY,GAME_DAY,biologicalStep,growthRate,harvestOutput,beginBiology} from '../web/v02/weekend/biological-production.js';
 import {PROJECTS,PROCESSES,queueProduction,save,restore,maintainWater} from '../web/v02/weekend/simulation.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {village,advance} from './fixtures.mjs';
@@ -29,8 +30,8 @@ assert(liters>0&&liters<=80.00001,'irrigation includes 2 mm/day refill and stops
 drought.rain=true;liters=0;biologicalStep(drought,100,()=>{liters++;return true;});assert.equal(liters,0,'rain replaces irrigation outdoors');
 console.log('PASS dry-soil stall, continuing irrigation demand, recovery and rain substitution');
 const orchard={id:1};const planting={time:0,projects:[orchard]},fruit={site:1,recipe:'fruit'};
-assert(beginBiology(planting,fruit,{}));assert.equal(fruit.growthRemaining,730*GAME_DAY,'new orchard has a juvenile establishment period');
-planting.operations=[fruit];planting.time=730*GAME_DAY;
+assert(beginBiology(planting,fruit,{}));assert.equal(fruit.growthRemaining,3*365*GAME_DAY,'new orchard has a juvenile establishment period');
+planting.operations=[fruit];planting.time=3*365*GAME_DAY;
 biologicalStep(planting,planting.time,()=>true);
 assert(orchard.orchardEstablished);
 const repeat={site:1,recipe:'fruit'};assert(beginBiology(planting,repeat,{}));assert.equal(repeat.growthRemaining,120*GAME_DAY,'establishment does not recur for mature trees');
@@ -76,5 +77,26 @@ for(const [key,recipe] of [['orchard','fruit'],['coffee','coffee']]){
  biologicalStep(s,7*GAME_DAY,()=>false);
  assert.equal(retry.droughtDamage,1);
  assert.equal(start().growthRemaining,BIOLOGY[recipe].days*GAME_DAY,'a crop loss keeps a mature tree');
+}
+// New clumps wait for their first bunch or culms; stands from older villages are already mature.
+for(const [key,recipe,first] of [['grove','bananas',365],['supply-1','bamboo',5*365]]){
+ const {s,sites:[site]}=village({buildings:[key]});
+ const start=()=>{const op={site:site.id,recipe};assert(beginBiology(s,op,{}));return op.growthRemaining/GAME_DAY;};
+ assert.equal(start(),first);site.harvestCount=1;assert.equal(start(),BIOLOGY[recipe].days);
+}
+{ // Dry-land orchards bear three pickings' worth once a year. Jobs from older saves still load.
+ const {s,sites:[site]}=village({seed:93,buildings:['orchard']});
+ applySettings(s,{...DEFAULT_SETTINGS,biome:'caatinga'});
+ const op={id:s.nextId++,site:site.id,recipe:'fruit',input:{},work:0,done:false,phase:'process'};
+ assert(beginBiology(s,op,{}));assert.equal(op.growthRemaining,(1095+330)*GAME_DAY);
+ assert.equal(harvestOutput({time:0},{...op,ripeAt:0},PROCESSES.fruit).food,3*PROCESSES.fruit.output.food);
+ const old={fruit:[120+610,610],bananas:[270,undefined]};
+ for(const [recipe,[days,establishmentDays]] of Object.entries(old))
+  assert(validBiology({time:0,projects:[{id:1,key:recipe==='fruit'?'orchard':'grove'}],operations:[{site:1,recipe,phase:'growing',planted:true,growthRemaining:days*GAME_DAY,...(establishmentDays&&{establishmentDays})}]},PROCESSES),recipe);
+}
+{ // Resting soil takes years to recover on its own.
+ const s={time:0,rain:false,projects:[{id:1,key:'orchard',soilFertility:.5}],operations:[]};
+ biologicalStep(s,365*GAME_DAY,()=>false);
+ assert(Math.abs(s.projects[0].soilFertility-.5-1/7)<1e-9);
 }
 console.log('PASS establishment credits earned growth and failed plantings need no irrigation');

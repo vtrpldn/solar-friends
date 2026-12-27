@@ -3,8 +3,8 @@ import {PROJECTS} from './simulation.js';
 import {tendedProjects} from './wild-land.js';
 import {projectLabel} from './project-names.js';
 import {CROPS, harvestExpired} from './cultivation.js';
-import {BIOLOGY, CROP_CARE, GAME_DAY} from './biological-production.js';
-import {ANIMAL_RATIONS, canGraze} from './animal-care.js';
+import {cropCycle, CROP_CARE, GAME_DAY} from './biological-production.js';
+import {ANIMAL_RATIONS, canGraze, daysOfCare, rationFor} from './animal-care.js';
 
 // Beds and whole-site crops both wilt below 20% moisture. Only dry soil below
 // 10% advances drought damage. Previous damage persists after the soil recovers.
@@ -32,9 +32,9 @@ function dryPlanting(s, p, op) {
 }
 
 function animalShortage(s, p, kind, job, deliveringWater) {
-  const a = p.animalCare, ration = ANIMAL_RATIONS[kind];
+  const a = p.animalCare, ration = ANIMAL_RATIONS[kind] && rationFor(p, kind);
   if (!a || !ration || p.key === 'goat-pasture-empty' && !p.stocked) return;
-  const hours = 24 * ration.days * Math.min(a.feed / ration.fodder, a.water / ration.water);
+  const hours = 24 * daysOfCare(p, kind, ration);
   if (hours > 6) return;
   const fodder = ration.fodder - (kind === 'goat_pasture' && canGraze(p) ? 1 : 0);
   const shortFeed = !job?.partsPaid && (s.materials.fodder || 0) < fodder;
@@ -55,8 +55,9 @@ function animalShortage(s, p, kind, job, deliveringWater) {
   return {p, urgent: hours === 0 && health < 95, hours, health, detail: `${name} · ${remaining}. ${hint}`};
 }
 
-export function farmAlerts(s) {
-  if (s.mode === 'sandbox' || s.stage !== 'playing') return [];
+// Every affected site, worst first.
+export function farmIssues(s) {
+  if (s.mode === 'sandbox' || s.stage !== 'playing') return {dry: [], hungry: []};
   const crops = new Map(), deliveries = new Set(), jobs = new Map();
   for (const op of s.operations || []) {
     if (op.done) continue;
@@ -64,7 +65,7 @@ export function farmAlerts(s) {
     if (!CROP_CARE[op.recipe]) continue;
     // The whole-site harvest loses its last recoverable yield after two windows.
     if (op.phase === 'growing' || op.phase === 'process' && op.ripeAt != null &&
-        s.time - op.ripeAt < 2 * BIOLOGY[op.recipe].window * GAME_DAY) crops.set(op.site, op);
+        s.time - op.ripeAt < 2 * cropCycle(s,op.recipe).window * GAME_DAY) crops.set(op.site, op);
   }
   for (const job of s.upkeep?.jobs || []) if (job.care && !job.done) jobs.set(job.target, job);
   const dry = [], hungry = [];
@@ -80,6 +81,13 @@ export function farmAlerts(s) {
       if (issue) hungry.push(issue);
     }
   }
+  dry.sort((a, b) => b.loss - a.loss || a.moisture - b.moisture);
+  hungry.sort((a, b) => a.hours - b.hours || a.health - b.health);
+  return {dry, hungry};
+}
+
+export function farmAlerts(s) {
+  const {dry, hungry} = farmIssues(s);
   const alerts = [];
   function add(id, list, title, action) {
     if (!list.length) return;
@@ -87,8 +95,6 @@ export function farmAlerts(s) {
     alerts.push({id, severity: urgent ? 'urgent' : 'warning', title: title + (list.length > 1 ? ` at ${list.length} sites` : ''),
       detail, action, screen: 'inspect', options: {siteId: p.id, bedId}});
   }
-  dry.sort((a, b) => b.loss - a.loss || a.moisture - b.moisture);
-  hungry.sort((a, b) => a.hours - b.hours || a.health - b.health);
   add('dry-crops', dry, dry[0]?.urgent ? 'Damaged crops need water' : 'Crops are wilting', 'Inspect crops');
   add('animal-care', hungry, 'Livestock need care', 'Inspect pen');
   return alerts.sort((a, b) => Number(b.severity === 'urgent') - Number(a.severity === 'urgent'));

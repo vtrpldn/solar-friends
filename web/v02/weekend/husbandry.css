@@ -25,3 +25,4 @@
 #selection #husbandry p.low {color:#984224}
 #husbandry .pen-visit {margin:10px 0 3px;padding:9px 10px 5px;background:#eee7c9;border-radius:9px}
 #selection #pen-activity:not([hidden]) {padding:7px 9px;background:#e7edca;border-radius:8px}
+#selection #husbandry .pen-buttons button:only-child, #husbandry #pen-herd button:not([hidden]):first-of-type:last-of-type {grid-column:1/-1}

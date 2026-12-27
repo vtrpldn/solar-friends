@@ -1,6 +1,6 @@
 import {foodSurplus,productionStock} from './food-planning.js';
 import {FOOD_DAYS,FOOD_SERVINGS,foodPortions} from './food-storage.js';
-import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
+import {foodPolicy,freshTarget as freshDaysAt,KITCHEN_KINDS} from './food-policy.js';
 import {WORKING_BATCHES} from './autonomous-work.js';
 import {seedId} from './crops.js';
 import {tendedProjects} from './wild-land.js';
@@ -48,13 +48,17 @@ export function farmSurplus(s,projects,recipes) {
   if(!crops.length)return sell;
 
   const sites=new Set();
+  let freshDays=0;
   for(const p of tendedProjects(s,projects)){
     const def=projects[p.key];
     if(p.work>=def.work&&!p.removal&&!p.repeat&&s.infrastructure?.nodes[p.id]?.enabled!==false)
+    {
       sites.add(def.kind);
+      if(KITCHEN_KINDS.includes(def.kind))freshDays=Math.max(freshDays,freshDaysAt(s,p));
+    }
   }
   const daily=s.people.length*3, policy=foodPolicy(s);
-  const freshTarget=Math.ceil(daily*policy.freshDays), dryTarget=Math.ceil(daily*policy.provisionDays);
+  const freshTarget=Math.ceil(daily*freshDays), dryTarget=Math.ceil(daily*policy.provisionDays);
   const cooking={}, preserved={},mixed={};
   // Protect one feasible mixed batch when the kitchen is below target.
   for(const r of Object.values(recipes)){
@@ -73,7 +77,7 @@ export function farmSurplus(s,projects,recipes) {
       const room=dryTarget-productionStock(s,r,recipes);
       if(room>=portions)preserved[id]={kg,batches:Math.floor(room/portions)};
     } else if(portions<=freshTarget&&(!cooking[id]||!r.input.logs)) {
-      cooking[id]={kg,portions,recipe:r,size:kg/portions,keepDays:Math.min(FOOD_DAYS.meals,policy.freshDays)};
+      cooking[id]={kg,portions,recipe:r,size:kg/portions,keepDays:Math.min(FOOD_DAYS.meals,freshDays)};
     }
   }
   const forecast=Object.keys(cooking).length ? foodSurplus(s,cooking) : excess;

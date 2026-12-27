@@ -122,7 +122,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   const field=make(controls,'label',label),input=make(field,'input');input.setAttribute('aria-label',label);input.type='number';input.min=0;input.max=7;input.step=.5;input.value=policy[key];input.disabled=s.mode==='sandbox';input.dataset.disabledReason='Food reserve targets are inactive in sandbox, where food is unlimited.';
   input.onchange=()=>{policy[key]=Math.max(0,Math.min(7,Number(input.value)||0));refresh();};
  }
- make(controls,'p',s.mode==='sandbox'?'Food automation and spoilage forecasts are inactive in sandbox.':'Plan for three portions per resident each day and a day in reserve. With automation on, residents sell surplus at the market. Commuters take small baskets. Drivers can bring back needed ingredients.');
+ make(controls,'p',s.mode==='sandbox'?'Food automation and spoilage forecasts are inactive in sandbox.':'Plan for three portions per resident each day and a day in reserve. Cooked meals keep for one day, so a kitchen without a powered fridge cooks about half a day ahead. With automation on, residents sell surplus at the market. Commuters take small baskets. Drivers can bring back needed ingredients.');
  const cooling=make(panel,'fieldset');make(cooling,'legend','Refrigeration');
  const label=make(cooling,'label','Chill first'),select=make(label,'select');
  for(const [value,text]of [['expiry','Earliest expiry'],['meals','Prepared meals'],['ingredients','Ingredients']])select.add(new Option(text,value));select.value=policy.coolingPriority;

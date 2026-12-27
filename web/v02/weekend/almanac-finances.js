@@ -5,11 +5,13 @@ import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {brl} from './money.js';
 import {materialLedger,materialReconciliation} from './material-ledger.js';
 import {inventoryOwnership} from './economy-inventory.js';
-import {upkeep,upkeepText,serviceParts,carsSheltered} from './asset-upkeep.js';
+import {villageServiceRule} from './utility-planning-ui.js';
+import {upkeep,upkeepText,serviceParts,carsSheltered,OVERHAUL_BELOW} from './asset-upkeep.js';
 import {quantityText} from './material-measures.js';
 import {tripEstimateText, STARTING_ENDOWMENT} from './economy-reference.js';
-import {COMMUTE_FARE,OUTSIDE_JOBS} from './outside-work.js';
 import {dayShiftControls} from './day-shift-ui.js';
+import {shiftRoster} from './shift-roster-ui.js';
+import {weekAhead,weekAheadText} from './money-ahead.js';
 import {projectLabel} from './project-names.js';
 import {MATERIALS,PROJECTS,PROCESSES} from './simulation.js';
 import {pageSections} from './almanac-sections.js';
@@ -62,19 +64,19 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
     reading(cash,'Held for collection trips',brl(f.committed));
     add(cash,'p','Trip costs come out of savings when each vehicle leaves.');
     add(cash,'h3','Seven-day outlook');
+    const week=weekAhead(s,PROJECTS,PROCESSES,MATERIALS);
+    add(cash,'p',weekAheadText(s,week));
     const forecast=financeForecast(s);
     if(forecast.days) {
       add(cash,'strong',brl(forecast.low)+' – '+brl(forecast.high),'finance-range');
       add(cash,'p',`Average operating change of ${brl(forecast.mean)} per day. The range repeats the lowest and highest daily change from the last ${forecast.days} complete ${forecast.days===1?'day':'days'}, excluding new construction.`);
     } else add(cash,'p','The first forecast appears after a full day of records. Future harvests and unpaid exports are excluded.');
-    const shifts=s.people.filter(person=>person.outsideJobEnabled);
-    const weekly=shifts.reduce((sum,person)=>sum+5*(OUTSIDE_JOBS[person.id].pay-COMMUTE_FARE),0);
     const packs=Math.ceil(s.people.length*3*7/MATERIALS.food.quantity);
     const grocery=packs*(MATERIALS.food.price+transportCost(s));
-    reading(cash,'Five weekday shifts per scheduled worker · after bus',brl(weekly));
     reading(cash,`Seven days of groceries · ${packs} separate orders`,brl(grocery));
-    add(cash,'p','Assumes all scheduled workers attend and every portion comes from town. Weekend meals still cost money. Harvests, shared trips and extra shifts can close a gap.');
-    layout.append(dayShiftControls(s,resident,refresh,choose));
+    add(cash,'p','Assumes every portion comes from town. Weekend meals still cost money. Harvests, shared trips and extra shifts can close a gap.');
+    const work=add(layout,'div');
+    work.append(shiftRoster(s,grocery,refresh),dayShiftControls(s,resident,refresh,choose));
   }
   add(page,'h3','Ongoing costs');
   const row=add(page,'div','','finance-line');
@@ -111,12 +113,17 @@ function budgets(page,s,{open,inspect,persist}) {
     toggle.setAttribute('aria-pressed',String(service.automatic));
   }
   sync();
+  if(s.mode!=='sandbox'){
+    const rule=add(page,'div','','utility-planning');
+    rule.append(villageServiceRule(s,()=>persist()));
+    add(rule,'small','Early service keeps pumps, generators and kitchens near full output. Below '+OVERHAUL_BELOW+'% condition a building needs an overhaul with more parts and twice the work.');
+  }
   amount(page,'Daily materials allowance',`${brl(service.used)} used today. Limits the value of materials used for maintenance and repairs.`,
     'Daily upkeep materials allowance in reais',service,'dailyBudget');
-  amount(page,'Daily feed and repair shopping',`${brl(service.restockSpent??0)} spent today. Includes transport. Set above zero to buy supplies for queued jobs after using stores and local fodder.`,
+  amount(page,'Daily feed and repair shopping',`${brl(service.restockSpent??0)} spent today. Includes transport. Buys supplies for queued jobs after using stores and local fodder. Set 0 to stop.`,
     'Daily feed and repair shopping budget including transport (R$)',service,'restockBudget');
   if(s.mode!=='sandbox')amount(page,'Daily crafting and tool repair shopping',
-    brl(craftAllowance(s).spent)+' spent today including transport. Requires Auto craft & repair in Crafting. Set 0 to stop.',
+    brl(craftAllowance(s).spent)+' spent today including transport. Requires Auto craft & repair in Crafting. New equipment leaves the cash reserve alone. Set 0 to stop.',
     'Daily craft shopping budget in reais',s,'craftBudget');
   const jobs=add(page,'details');
   add(jobs,'summary',`Service jobs · ${service.jobs.length} · Vehicles & maintenance`);
@@ -127,7 +134,7 @@ function budgets(page,s,{open,inspect,persist}) {
     persist();
   };
   add(jobs,'p',service.vehicles.map((v,i)=>`Car ${i+1} at ${Math.round(v.condition)}%`).join(' · ')+
-    (carsSheltered(s,PROJECTS)?'. Sheltered cars weather three times more slowly.':'. Cars parked outside lose about one service interval per year to weather. A shelter cuts that loss to a third.'));
+    (carsSheltered(s,PROJECTS)?'. Under a roof they need a service every 12 months, however little they are driven.':'. Parked outside, cars need a service every 9 months even if hardly driven. A shelter stretches that to 12.'));
   for(const job of service.jobs) {
     const site=s.projects.find(p=>p.id===job.target),row=add(jobs,'article');
     add(row,'strong',site?projectLabel(site,PROJECTS):`Car ${(job.vehicle??0)+1}`);
@@ -141,7 +148,7 @@ function budgets(page,s,{open,inspect,persist}) {
 function transactions(page,f) {
   add(page,'h3','Recent transactions');
   add(page,'p',`Savings were ${brl(f.opening)} when records began on ${financeTime(f.since)}.`);
-  const categories={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity'};
+  const categories={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity',energy:'Shared energy credits'};
   const totals=add(page,'details');
   add(totals,'summary','Totals by category');
   for(const [key,label] of Object.entries(categories))reading(totals,label,brl(Math.abs(f.categories[key]||0)));

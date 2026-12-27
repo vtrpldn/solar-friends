@@ -2,7 +2,7 @@
 
 Choose **Build → Food & farming → Cultivated field**. The village pauses while you draw. Drag on the map or click two opposite corners. The keyboard map cursor can mark each corner with Enter. Drag a corner to resize, drag the middle to move, or press **R** to switch row direction without changing the boundary. **Redraw** keeps your crops. **Esc** cancels the plan.
 
-**Quick greens** repeats leafy greens. **Kitchen mix** plants sweet corn and bush beans in alternating rows. **Dry season** pairs cassava with cowpeas. Both pairs switch crops after each successful harvest. Customize either crop and choose what happens after harvest. The preview shows bed count, growing days, potential yield and daily water demand. Story also estimates the first planting cost, including transport, after counting stores, incoming supplies and other queued orders. A quote does not reserve money or stock.
+**Quick greens** alternates radishes, ready in four weeks, with leafy greens. **Kitchen mix** plants sweet corn and bush beans in alternating rows. **Dry season** pairs cassava with cowpeas. The pairs switch crops after each successful harvest. Customize either crop and choose what happens after harvest. The preview shows bed count, growing days, potential yield and daily water demand. Story also estimates the first planting cost, including transport, after counting stores, incoming supplies and other queued orders. A quote does not reserve money or stock.
 
 Choose **Place field** to return to the previous game speed and pause state. As soon as play resumes, residents prepare the soil, collect planting stock, sow, irrigate, add compost to depleted soil, harvest, carry produce to storage and follow the planting plan. They also clear failed crops and try again. Players can leave the site alone. Open it to see the next task, who's working, and shortages or access problems. Fields, gardens and greenhouses share bed-level controls. Manual orders are optional.
 
@@ -37,9 +37,17 @@ In Story, select a goat pen or chicken coop on the map, or choose **Manage anima
 | Animals | Stored feed per visit | Water per visit | Ration lasts | Daily production at full health |
 | --- | ---: | ---: | ---: | --- |
 | 3 hens | 1 kg | 2 L | 3 days | 2 eggs |
-| 2 goats | 3 kg, or 2 kg with grass | 16 L | 1 day | 4 L milk |
+| 2 goats | 3 kg, or 2 kg with grass | 16 L | 1 day | 4 L milk with both in milk |
 
-Goat pens start with **Rest pasture** selected. With **Allow grazing**, a resident uses 1 kg of pasture grass in place of 1 kg of fodder when enough grass has grown. Each pen holds up to 4 kg of grass in feed equivalents. It grows by up to 0.4 kg per day while resting or 0.2 kg while grazed. Rain, dry soil and season affect regrowth. Changing the policy after a resident has collected fodder affects the following visit.
+Each pen has room for as many animals again. **Buy more** moves in three hens or two goats from the stores, or orders them from town. The herd then needs twice the feed and water, and gives twice the produce. **Move out** returns them to the stores. A coop at 70% health or better can also **Hatch chicks**: residents leave eight eggs in the nest and one hen sits for 21 days. She lays again five weeks after they hatch. Three young hens start laying 154 days after the eggs were set. Growing birds add half to the feed and water.
+
+Hens stay in the run unless you choose **Range under trees**. Ranging hens find 30% of their feed and slowly restore soil under fruit plantings within 16 m of the coop. They lay 10% fewer eggs you can collect and leave half as much manure in the pen.
+
+A kitchen can cook 4 eggs with 2 kg of food into 4 meals. It can also turn 4 L of milk into fresh cheese worth 2 meals that keeps for 3 days, or 12 in a powered fridge.
+
+Each goat gives milk for ten months a year and rests for two before kidding. The pair kids half a year apart, so milk halves twice a year. **Raise kids** keeps the next kids with the herd. They take half the milk for two months and are in milk themselves 395 days after birth.
+
+Goat pens start with **Rest pasture** selected. With **Allow grazing**, a resident uses 1 kg of pasture grass in place of 1 kg of fodder when enough grass has grown. Each pen holds up to 4 kg of grass in feed equivalents. It grows by up to 0.13 kg per day while resting or 0.065 kg while grazed, so a bare paddock needs about a month. Rain, dry soil and season affect regrowth. Changing the policy after a resident has collected fodder affects the following visit.
 
 Fed and watered animals leave recoverable manure at the pen, up to 12 kg. The goat pair adds 1 kg per day and the hens add 0.2 kg. With a working compost station, residents automatically clean the pen at 4 kg, after collecting any ready milk or eggs. Manual cleaning is available from 1 kg. Residents haul up to 4 whole kilograms to the nearest accessible compost station or the outdoor heap. Fractions stay in the pen. Each batch of 4 kg of organic residues produces 2 kg of mature compost after 60 days plus resident work.
 
@@ -51,6 +59,7 @@ One game day is 3,200 simulation seconds. `crops.js` is the only place a crop is
 
 | Crop | Growth days | Plants/m² | Potential fresh harvest kg/m² | Dry-weather demand L/m²/day | Harvest window days | Keeps (days) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Radishes (rabanete) | 28 | 40 | 0.5 | 3 | 4 | 5 |
 | Leafy greens (couve e alface) | 45 | 12 | 2 | 3 | 4 | 3 |
 | Bush beans (feijão) | 60 | 8 | 1.2 | 3 | 7 | 5 |
 | Sweet corn (milho verde) | 85 | 4 | 1.5 | 4 | 5 | 3 |
@@ -59,7 +68,9 @@ One game day is 3,200 simulation seconds. `crops.js` is the only place a crop is
 | Pumpkin (abóbora) | 100 | 1 | 1.5 | 3.5 | 14 | 30 |
 | Cowpeas (feijão-de-corda) | 70 | 6 | 0.5 | 2 | 7 | 4 |
 
-Calendar choices for the first three crops lie within the broad ranges in [University of Minnesota Extension's vegetable climate resources](https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/climate-resilience-resources-for-vegetable-growers-in-minnesota). The [University of Maryland sweet-corn guide](https://extension.umd.edu/resource/growing-sweet-corn-home-garden) provides a spacing reference. These sources do not establish local Brazilian crop performance: cultivar, soil and climate vary.
+Radishes are the quick first harvest of a new field. Their 28 days sit within Embrapa's commonly quoted 25–30, and an [Embrapa Agrobiologia trial](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/624194/1/cot048.pdf) harvested at 26 days. The 0.5 kg/m² yield rounds two Brazilian trials: [4.16 t/ha](https://periodicos.ufmg.br/index.php/ccaufmg/article/download/16063/18763/133520?inline=1) and 5.17 t/ha. Spacing, water demand and shelf life are authored estimates like the other crops.
+
+Calendar choices for greens, beans and corn lie within the broad ranges in [University of Minnesota Extension's vegetable climate resources](https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/climate-resilience-resources-for-vegetable-growers-in-minnesota). The [University of Maryland sweet-corn guide](https://extension.umd.edu/resource/growing-sweet-corn-home-garden) provides a spacing reference. These sources do not establish local Brazilian crop performance: cultivar, soil and climate vary.
 
 Cassava, sweet potato, pumpkin and cowpeas are staples of Brazilian smallholdings. Their cycle lengths, yields, water demand, shelf lives and town prices are authored estimates in the range commonly quoted for family farming (an eight-to-twelve-month cassava cycle, a four-month sweet potato); none has a cited reference in the calibration register yet. Three of them differ from the first crops in kind, not only in numbers:
 
@@ -67,7 +78,7 @@ Cassava, sweet potato, pumpkin and cowpeas are staples of Brazilian smallholding
 - **Dry-season growth.** `season` is the lowest seasonal growth factor the crop accepts. Cassava keeps at least 70% of its rate and sweet potato and cowpeas 60% through the Caatinga and Cerrado dry season, which slows the other crops to as little as 30%.
 - **Planting stock.** Cassava is planted from cutting bundles and sweet potato from slip bundles, bought from the agricultural supplier like seed packets.
 
-Cassava also waits in the ground: its harvest window is 60 days. Residents leave ripe cassava beds alone while the stores hold 8 kg, a kitchen batch, and lift them when the stores run low or a bed is within a week of its window closing; a manual harvest order still works at any time. Fresh roots still spoil in three days once lifted, so it is harvested as it is cooked or toasted. A kitchen turns 8 kg of roots into 4 portions of farinha provisions and 2 kg of peelings, recording the other 2 kg as moisture; they keep 30 days against 10 for other dried provisions, and automatic food management makes them towards the provision target. This is a simplified portion model, not a farinha yield figure.
+Cassava also waits in the ground: its harvest window is 60 days. Residents leave ripe cassava beds alone while the stores hold 8 kg, a kitchen batch, and lift them when the stores run low or a bed is within a week of its window closing; a manual harvest order still works at any time. Fresh roots still spoil in three days once lifted, so it is harvested as it is cooked or toasted. A kitchen turns 8 kg of roots into 4 portions of farinha provisions and 2 kg of peelings, recording the other 2 kg as moisture; they keep 90 days, like other dried provisions, and automatic food management makes them towards the provision target. This is a simplified portion model, not a farinha yield figure.
 
 Density, fresh yield, water demand, residue production, labor and seed-packet coverage are explicit simulation estimates. Half, standard and dense planting scale seed use and water demand. Dense planting incurs competition; it cannot multiply output without consequence. Outdoor growth uses the existing biome/season multiplier. Greenhouses exclude rain and that seasonal multiplier, but still need water and fertile soil. Temperature, ventilation and solar transmission are not modeled yet; the enclosure is a simplified environmental treatment, not a universally superior farming tier.
 
@@ -75,7 +86,7 @@ Growth uses moisture, fertility and competition. Accumulated stress permanently 
 
 ## Soil and resource accounting
 
-Each bed tracks moisture, fertility, organic matter, cover, cumulative irrigation/rain, evapotranspiration and drainage. Water capacity is 16 L/m². Rain supplies a modeled 6 L/m²/day outdoors. Existing utility supplies provide irrigation; failed withdrawals do not moisten the soil. Cover reduces demand by up to 40%. The model combines evaporation and plant transpiration in its outgoing water total.
+Each bed tracks moisture, fertility, organic matter, cover, cumulative irrigation/rain, evapotranspiration and drainage. Water capacity is 16 L/m². Rain supplies a modeled 6 L/m²/day outdoors. Irrigation pots and drainpipes lower the demand of the beds they are fitted to, and trellises raise climbing crops (see [local production](local-production.md)). Existing utility supplies provide irrigation; failed withdrawals do not moisten the soil. Cover reduces demand by up to 40%. The model combines evaporation and plant transpiration in its outgoing water total.
 
 Residues decompose exponentially with a 60-day time constant; applied compost uses 30 days. The modeled split retains 20% as soil organic material and records 80% as gas/moisture losses. Those fractions are illustrative model assumptions, not measured compost chemistry. Fertility and organic matter are normalized indices; this is not an elemental nitrogen or carbon model. Cropped beds recover fertility through amendments, residue decomposition and the one-planting legume credit.
 
@@ -87,7 +98,7 @@ Every crop is a distinct stock item, measured in kg, with the authored shelf lif
 
 Legacy garden/greenhouse jobs and already queued soil-care work finish before bed migration. Empty sites receive unprepared beds; migration creates no harvest or free seeds. Existing crop-product inventories missing from older saves initialize to zero. Sandbox preserves its existing resource conventions and skips biological waiting after resident planting.
 
-Active bed jobs lock the current planting and care settings. Future rotation plans stay editable. Standing crops must be explicitly cleared before changing crops or shrinking through occupied beds. Field expansion retains matched beds' soil and crop state. Jobs must finish before resizing; shrinking cannot discard residues or pending amendments. Cultivated soil cannot be relocated with a building. The simulation omits pollination, pests, erosion transport and machinery progression.
+Active bed jobs lock the current planting and care settings. Future rotation plans stay editable. Standing crops must be explicitly cleared before changing crops or shrinking through occupied beds. Field expansion retains matched beds' soil and crop state. Jobs must finish before resizing; shrinking cannot discard residues or pending amendments. Cultivated soil cannot be relocated with a building. Pollinators and insect hunters raise outdoor yields and storms can lower them; see the [journal notes](naturalist-journal.md) and [weather](simulation-climate.md). The simulation omits pest outbreaks, erosion transport and machinery progression.
 
 ## Checks
 

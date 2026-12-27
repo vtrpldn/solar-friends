@@ -75,7 +75,7 @@ try {
   await suggestion.click();
   assert.equal(await picker.inputValue(), String(home.id));
   const panel = detail.locator('.day-shift');
-  const repeat = panel.locator('input');
+  const repeat = panel.locator('input:not([data-full-day])');
   await panel.getByText('Book one day shift').click();
   await repeat.check();
   if (process.env.SOLAR_EVIDENCE_DIR) await detail.screenshot({path: process.env.SOLAR_EVIDENCE_DIR + '/work-home.png'});

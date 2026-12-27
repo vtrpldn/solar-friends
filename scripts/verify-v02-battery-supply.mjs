@@ -12,7 +12,7 @@ const stored = sys => Object.values(sys.nodes).reduce((sum,n)=>sum+n.charge,0);
 function dispatch(s, dt=HOUR) {
   const sys = s.infrastructure;
   const balance = () => sys.account.generated + sys.grid.imported - sys.account.consumed
-    - sys.account.storageLosses - sys.account.curtailed - stored(sys);
+    - sys.account.storageLosses - sys.account.curtailed - (sys.grid.exported||0) - stored(sys);
   const before = balance();
   autoConnectUtilities(s,PROJECTS);
   infrastructureStep(s,PROJECTS,dt,sys);
@@ -27,16 +27,17 @@ function dispatch(s, dt=HOUR) {
   const panel = sys.nodes[farm.id], battery = sys.nodes[bank.id];
   assert(switchBuilding(sys,bank.id));
   dispatch(s);
-  near(panel.charge,3.24);
+  near(panel.charge,2); // half its capacity in an hour
   near(battery.charge,0);
-  near(sys.account.storageLosses,.36);
+  near(sys.account.storageLosses,2/9);
   dispatch(s);
   near(panel.charge,4);
   near(sys.account.storageLosses,4/9);
-  near(sys.account.curtailed,7.2-4/.9);
+  near(sys.grid.exported,7.2-4/.9); // the grid takes what the batteries can't
+  near(sys.account.curtailed,0);
   dispatch(s);
   near(sys.account.storageLosses,4/9);
-  near(sys.account.curtailed,10.8-4/.9);
+  near(sys.grid.exported,10.8-4/.9);
   // Capacity loss clips existing charge even with the battery offline.
   assert(switchBuilding(sys,farm.id));
   farm.batteryAgeDays=8*365;
@@ -44,7 +45,7 @@ function dispatch(s, dt=HOUR) {
   near(panel.battery,3.2);
   near(panel.charge,3.2);
   near(batteryReserve(s).disconnected,3.2);
-  near(sys.account.curtailed,10.8-4/.9+.8);
+  near(sys.account.curtailed,.8);
   assert(switchBuilding(sys,bank.id));
   assert(switchBuilding(sys,farm.id));
   s.time=13*HOUR;

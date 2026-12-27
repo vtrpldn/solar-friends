@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {DAY,HOUR,village} from './fixtures.mjs';
 import {PROJECTS,save,restoreWithReason,tick,nearestRiverAccess,createWeekend,chooseCamp,enableFastNavigation} from '../web/v02/weekend/simulation.js';
+import {ensureFoodStorage} from '../web/v02/weekend/food-storage.js';
 import {CAST} from '../web/v02/residents/roster.js';
 import {neighbourhoodSpeech,neighbourhoodStep,socialChoices,circleEnded,footballBeat} from '../web/v02/weekend/neighbourhood.js';
 import {neighbourhoodProps} from '../web/v02/residents/neighbourhood-motion.js';
@@ -12,6 +13,8 @@ function stock(s){
     r.x=30+i%5;r.z=25+Math.floor(i/5);r.energy=95;
     for(const key of Object.keys(r.needs))r.needs[key]=95;
   }
+  // Food that keeps, so nobody leaves to sell cooked meals before they spoil.
+  for(const lot of ensureFoodStorage(s).lots.meals)lot.expires=s.time+3*3200;
   for(const id of ['earth','stone','logs','bamboo'])s.materials[id]=99;
 }
 function watch(s,seconds){

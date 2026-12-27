@@ -1,5 +1,6 @@
 import {quantityText} from './material-measures.js';
 import {buyerQuote,BUYERS} from './local-market.js';
+import {priceFactor} from './goodwill.js';
 import {activeTrips} from "./trip-state.js";
 import {ECONOMY_REFERENCE,tripEstimate} from "./economy-reference.js";
 import {materialMeasure as cargoUnit} from './material-measures.js';
@@ -58,7 +59,7 @@ export function tradeQuote(s,id,materials,count,protect=0){
  if(!item?.quantity||!item.price)return {error:'This resource cannot be traded.'};
  const quantity=Math.min(item.quantity,Math.floor(count(s,id)-protect));
  if(quantity<=0)return {error:'No unreserved stock available to sell.'};
- const buyer=buyerQuote(id,item,sold,quantity);
+ const buyer=buyerQuote(id,item,sold,quantity,priceFactor(s));
  if(sold+quantity>buyer.capacity)return {error:'The local buyer has enough for today. Demand returns tomorrow.'};
  if(!fitsCargo({[id]:quantity}))return {error:'This batch needs a larger delivery vehicle.'};
  if(!exportSlots(s))return {error:'The sale queue is full.'};

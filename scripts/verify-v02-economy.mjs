@@ -23,7 +23,7 @@ import {
   useWater,
   validInfrastructure,
 } from "../web/v02/weekend/infrastructure.js";
-import { village, addSite, advance } from "./fixtures.mjs";
+import { village, addSite, advance, advanceUntil, DAY } from "./fixtures.mjs";
 const finishJobs = (s) => {
   for (let i = 0; i < 64000; i++) {
     if (s.operations?.every((o) => o.done)) return;
@@ -149,7 +149,9 @@ assert(jobs.operations[0].done);
 assert(sellMaterial(jobs, "stone"), "A single extraction batch can be sold without waiting for another");
 assert.equal(jobs.materials.stone, 0);
 assert.equal(queueProduction(jobs, quarry.id, "stone"), "");
-finishJobs(jobs);
+// Stop with this batch: residents may start their own on a later day.
+const secondBatch = jobs.operations.find((o) => o.recipe === "stone" && !o.done);
+advanceUntil(jobs, () => secondBatch.done, { seconds: 2 * DAY, message: "second stone batch" });
 assert.equal(jobs.materials.stone, 8);
 assert(sellMaterial(jobs, "stone"));
 assert.equal(jobs.materials.stone, 0);
@@ -177,8 +179,13 @@ assert(
   "Resident installs line",
 );
 assert.equal(queueProduction(labor, shop.id, "walls"), "");
+const curing = labor.operations.find((o) => o.recipe === "walls");
+advanceUntil(labor, () => curing.phase === "growing", { message: "wall units moulded" });
+assert.equal(labor.materials.earth, 0);
+assert.equal(labor.materials.walls, 0, "new wall units have to cure");
+curing.growthRemaining = 1; // Skip the four weeks of curing.
 finishJobs(labor);
-assert.equal(labor.materials.walls, 2);
+assert.equal(labor.materials.walls, 4, "both batches of the load");
 assert(restore(save(labor)));
 console.log(
   "PASS: residents install power, workshop processing consumes inputs once, outputs and infrastructure survive saves.",
@@ -239,10 +246,13 @@ assert.equal(
   connectUtility(pending, "power", pendingSolar.id, pendingShop.id),
   "",
 );
+const pendingWalls = pending.operations.find((o) => o.recipe === "walls");
+advanceUntil(pending, () => pendingWalls.phase === "growing", { message: "wall units moulded beside utility work" });
+pendingWalls.growthRemaining = 1;
 finishJobs(pending);
 assert.equal(
   pending.materials.walls,
-  2,
+  4,
   "Queued processing must not deadlock utility installation",
 );
 const again = restore(save(pending));
@@ -250,7 +260,7 @@ assert(again);
 advance(again, { seconds: 80 });
 assert.equal(
   again.materials.walls,
-  2,
+  4,
   "Completed output must not duplicate after reload",
 );
 console.log(

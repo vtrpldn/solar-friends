@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import {village,advance,advanceUntil,DAY} from './fixtures.mjs';
 import {save,restore,enableFastNavigation,orderCraft,MATERIALS,supplyRun} from '../web/v02/weekend/simulation.js';
 import {transportCost,deliveryFare} from '../web/v02/weekend/physical-trade.js';
+import {STARTING_BUDGETS} from '../web/v02/weekend/starting-budgets.js';
 import {craftAllowance} from '../web/v02/weekend/craft-shopping.js';
 import {EQUIPMENT_LIFE,equipmentState} from '../web/v02/weekend/equipment.js';
 
 function fixture(materials={},buildings=[]){
   const {s,sites:[bench]}=village({seed:0,zero:true,wood:0,money:1000,emergencyFood:false,
     materials:{meals:60,'carpentry-tools':1,...materials},buildings:[{key:'supply-5',x:40,z:39},...buildings]});
+  // These checks set their own limits. The opening one is checked at the end.
+  s.craftBudget=0;
   if(materials.bucket)equipmentState(s).wear.bucket=EQUIPMENT_LIFE;
   return {s,bench};
 }
@@ -110,5 +113,22 @@ const wait=(s,test,message)=>advanceUntil(s,test,{seconds:5000,dt:.5,message});
   s.craftBudget=MATERIALS.plumbing.price+transportCost(s);
   wait(s,()=>s.materials['watering-can']===1,'irrigation demand alone triggers a trip and crafting');
   assert.equal(s.craftPurchases.spent,s.craftBudget);
+}
+// A new village repairs its tools unasked, and buys new ones only above the cash reserve.
+{
+  const {s}=fixture({bucket:1});
+  assert.equal(village().s.craftBudget,STARTING_BUDGETS.craft);
+  s.craftBudget=STARTING_BUDGETS.craft;
+  s.expansionReserve=1000;
+  plan(s);
+  assert.equal(s.trip?.material,'repair_supplies','a worn tool may use the reserve');
+}
+for(const reserve of [1000,400]){
+  // One watering can short of parts, wanted by the residents rather than the player.
+  const {s}=fixture({hardware:1},['garden']);
+  s.craftBudget=STARTING_BUDGETS.craft;
+  s.expansionReserve=reserve;
+  plan(s);
+  assert.equal(!!s.trip,reserve===400,'new equipment waits while savings are at the reserve');
 }
 console.log('PASS craft shopping limits, local repairs, trips, deliveries, shared transport and save/restore');

@@ -4,7 +4,7 @@ import {elevationAt} from './elevation.js';
 
 // Shared by the planting plan and the coloured leaves in the map preview.
 export const FIELD_TINTS = {
-  greens:'#badd73', beans:'#84d8b7', corn:'#ffdb66', cassava:'#f1cf9a',
+  radish:'#f08aa0', greens:'#badd73', beans:'#84d8b7', corn:'#ffdb66', cassava:'#f1cf9a',
   sweet_potato:'#e89dbb', pumpkin:'#ffa354', cowpea:'#c4adf0',
 };
 

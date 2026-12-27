@@ -16,22 +16,22 @@ let outputSeen=false,finished=false;
 for(let i=0;i<16000;i++){
  tick(s,.1);const op=s.operations.find(o=>o.recipe==='preserve_meals');
  if(!outputSeen&&op.phase==='return'){
-  outputSeen=true;assert.equal(op.foodOutput.meals[0].preserved,true);assert(Math.abs(op.foodOutput.meals[0].expires-s.time-32000)<1e-6);
+  outputSeen=true;assert.equal(op.foodOutput.meals[0].preserved,true);assert(Math.abs(op.foodOutput.meals[0].expires-s.time-90*3200)<1e-6);
   s=restore(save(s));assert(s,'preserved output survives mid-carry restore');enableFastNavigation(s);
  }
  if(op.done){finished=true;break;}
 }
 assert(outputSeen&&finished,'resident prepares and delivers provisions');
-assert.equal(s.foodStorage.lots.meals.filter(l=>l.preserved).reduce((n,l)=>n+l.n,0),4);
-assert(foodStorageText(s).includes('4 of the meals'));
+assert.equal(s.foodStorage.lots.meals.filter(l=>l.preserved).reduce((n,l)=>n+l.n,0),s.materials.meals);
+assert(foodStorageText(s).includes(s.materials.meals+' of the meals'));
 assert(restore(save(s)));
 // Mixed fresh/preserved meals age independently and oldest lots are used first.
 const mixed={time:0,materials:{food:0,meals:0,eggs:0,milk:0,scraps:0}};ensureFoodStorage(mixed);
 foodChange(mixed,'meals',12,freshLots(mixed,'meals',12,recipe));foodChange(mixed,'meals',4);
 assert(!foodChange(mixed,'meals',-2)[0].preserved,'fresh meals used before long-lived provisions');
 mixed.time=6400;foodStorageStep(mixed,PROCESSES);assert.equal(mixed.materials.meals,12);assert.equal(mixed.foodStorage.spoiled.meals,2);
-mixed.time=32000;foodStorageStep(mixed,PROCESSES);assert.equal(mixed.materials.meals,0);assert.equal(mixed.foodStorage.spoiled.meals,14);
+mixed.time=90*3200;foodStorageStep(mixed,PROCESSES);assert.equal(mixed.materials.meals,0);assert.equal(mixed.foodStorage.spoiled.meals,14);
 // Sale cancellation retains both preservation identity and the original deadline.
 const {s:trade}=village({fast:false});ensureFoodStorage(trade);foodChange(trade,'meals',-trade.materials.meals);foodChange(trade,'meals',12,freshLots(trade,'meals',12,recipe));
-assert(sellMaterial(trade,'meals'));trade.time=100;assert(cancelExport(trade,trade.trade.orders[0].id,foodChange));assert.equal(trade.foodStorage.lots.meals[0].expires,32000);assert.equal(trade.foodStorage.lots.meals[0].preserved,true);assert(restore(save(trade)));
+assert(sellMaterial(trade,'meals'));trade.time=100;assert(cancelExport(trade,trade.trade.orders[0].id,foodChange));assert.equal(trade.foodStorage.lots.meals[0].expires,90*3200);assert.equal(trade.foodStorage.lots.meals[0].preserved,true);assert(restore(save(trade)));
 console.log('PASS preservation costs, mass balance, actual kitchen work, mid-carry save, mixed-lot expiry, FIFO and trade cancellation');

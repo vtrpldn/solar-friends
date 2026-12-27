@@ -59,7 +59,7 @@ assert.equal(job().work,partial,'unfinished work survives the tide and reload');
 s.time=48*HOUR;
 advanceUntil(s,()=>job().phase==='return',{seconds:3*HOUR,message:'resume shellfish gathering'});
 assert(tideAt(s.time).low);
-assert.equal(bed().readyAt,s.time+14*DAY);
+assert.equal(bed().readyAt,s.time+180*DAY);
 // Fruit foragers can also deliver while this worker walks. Follow this
 // particular lot from harvest to storage and check its delivery tick.
 const [{expires,n}]=job().foodOutput.food;

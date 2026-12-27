@@ -6,7 +6,9 @@ import {productionAction,runProductionAction} from './food-controls.js';
 import {canSwitchBuilding,switchBuilding} from './infrastructure.js';
 import {roomFor} from './stores.js';
 import {SITE_ACTIONS} from './site-actions.js';
-import {INTERVALS,assetCondition,serviceParts,pausedRepair,requestService} from './asset-upkeep.js';
+import {renderUtilityPlanning,renderServiceRule} from './utility-planning-ui.js';
+import {serviceFactor,serviceRule,OVERHAUL_BELOW,INTERVALS,assetCondition,serviceParts,pausedRepair,requestService} from './asset-upkeep.js';
+import {LEAKS_BELOW} from './wear-effects.js';
 import {quantityText} from './material-measures.js';
 
 const byId=id=>document.getElementById(id);
@@ -87,6 +89,16 @@ function actionDetail(el,id){
   const list=items=>Object.entries(items).map(([key,n])=>materialText(key,n)).join(' + ');
   el.textContent=list(d.input)+(d.water?' + '+d.water+' L water':'')+' → '+list(d.output)+' · About '+Math.round(d.work*.45)+' min of work';
 }
+// What wear costs this building today.
+export function wearText(kind,p){
+  const condition=assetCondition(p);
+  if(['water-pump','solar_farm','hydro'].includes(kind))
+    return serviceFactor(p,kind)?' · '+Math.round(serviceFactor(p,kind)*100)+'% output':' · Broken down';
+  if(['kitchen','workshop'].includes(kind)&&condition<95)
+    return ' · Works at '+Math.round((.5+.5*serviceFactor(p))*100)+'% speed';
+  if(condition<LEAKS_BELOW&&['home','shed','warehouse'].includes(kind))return ' · Roof leaks when it rains';
+  return '';
+}
 export function canRequestService(s,p){
   const def=PROJECTS[p.key];
   return s.mode!=='sandbox' && !!INTERVALS[def.kind] && p.work>=def.work && !p.removal &&
@@ -96,13 +108,13 @@ function schedule(s,p,changed){
   const reserved=pausedRepair(s,p)?.partsPaid;
   changed(requestService(s,p,PROJECTS)||(reserved?'Service resumed with reserved parts.':'Service scheduled. Residents will collect the supplies.'));
 }
-const serviceLabel=(s,p)=>pausedRepair(s,p)?.partsPaid?'Resume service · Parts reserved':'Schedule service · 1 tool pack + 1 fastener pack';
+const serviceLabel=(s,p)=>pausedRepair(s,p)?.partsPaid?'Resume service · Parts reserved':assetCondition(p)<OVERHAUL_BELOW?'Schedule overhaul':'Schedule service · 1 tool pack + 1 fastener pack';
 
 export function directoryActions(host,s,p,recipes,changed){
   const node=s.infrastructure?.nodes[p.id];
   if(p.removal)return;
   if(p.work<PROJECTS[p.key].work){
-    const priority=button(p.prioritized?'Prioritized':'Do this next',()=>{
+    const priority=button(p.prioritized?'✓ Next in line':'Do this next',()=>{
       prioritize(s,p.id);changed('Construction prioritized.');
     });
     priority.disabled=!!p.prioritized;
@@ -147,10 +159,10 @@ export function directoryActions(host,s,p,recipes,changed){
 }
 
 const pages={
-  Overview:'site-action selected-benefit construction-summary priority cancel-project cancel-project-note copy-building',
+  Overview:'site-action selected-benefit utility-planning construction-summary priority cancel-project cancel-project-note copy-building',
   Operations:'production-controls husbandry leisure seed-house quintal-controls',
   Storage:'local-shelves intake-control',
-  Maintenance:'schedule-service maintenance-info move remove-building undo-removal',
+  Maintenance:'schedule-service service-rule maintenance-info move remove-building undo-removal',
 };
 export function createInspector(){
   const panel=byId('selection'),tabs=byId('building-tabs');
@@ -181,7 +193,7 @@ export function createInspector(){
       if(!last)return;
       last=null;
       for(const el of panel.querySelectorAll('.outside-page'))el.classList.remove('outside-page');
-      for(const id of ['maintenance-info','stock-target','intake-control','site-action','schedule-service','site-action-detail'])byId(id).hidden=true;
+      for(const id of ['maintenance-info','stock-target','intake-control','site-action','schedule-service','site-action-detail','utility-planning','service-rule'])byId(id).hidden=true;
       return;
     }
     const complete=p.work>=def.work;
@@ -221,12 +233,16 @@ export function createInspector(){
     service.hidden=!canRequestService(s,p);
     service.textContent=serviceLabel(s,p);
     service.onclick=()=>schedule(s,p,changed);
+    renderUtilityPlanning(byId('utility-planning'),s,complete&&!p.removal?p.id:null,changed);
+    const rule=byId('service-rule');
+    rule.hidden=!complete||!!p.removal||s.mode==='sandbox'||!INTERVALS[def.kind]||s.upkeep?.automatic===false;
+    if(!rule.hidden)renderServiceRule(rule,s,p,changed);
     const care=byId('maintenance-info');
     const job=s.upkeep?.jobs.find(j=>j.target===p.id&&!j.done);
     const notes=[];
     if(complete && s.mode!=='sandbox' && INTERVALS[def.kind]){
-      notes.push('Condition '+Math.floor(assetCondition(p))+'%');
-      if(!job)notes.push(s.upkeep?.automatic===false?'Automatic upkeep is off.':'Residents schedule service below 70%.');
+      notes.push('Condition '+Math.floor(assetCondition(p))+'%'+wearText(def.kind,p));
+      if(!job)notes.push(s.upkeep?.automatic===false?'Automatic upkeep is off.':'Residents schedule service below '+serviceRule(s,p)+'%.');
     }
     if(p.batteryAgeDays!==undefined)notes.push('Battery age '+Math.floor(p.batteryAgeDays)+' days');
     if(job){

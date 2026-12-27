@@ -3,11 +3,14 @@ import {lunchPlace,shareLunch} from './shared-lunch.js';
 import {onFoot} from './resident-control.js';
 import {rememberAssignment} from './resident-decisions.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
-import {reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
+import {atOdds,talkDue,friendToCheer,makingAmends} from './friction.js';
+import {feelOf,moodFit,VENUE_FEEL,enjoyVenue} from './venue-feel.js';
+import {acceptInvitation,visitorsAt,reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
 import {profileFor,leisureRank} from './resident-personality.js';
+import {breakThreshold} from './wellbeing.js';
 import {enjoyHobby,committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
 import {ensureHydrology,extractWater} from './hydrology.js';
 import {nodeIndex} from './wild-land.js';
@@ -32,7 +35,8 @@ export function needMeters(r) {
  const n=ensureNeeds(r);
  return [['Energy',r.energy],['Hydration',n.hydration],['Fullness',n.hunger],['Toilet comfort',Math.min(n.bladder,n.bowels)],['Hygiene',n.hygiene],['Social',n.social],['Fun',n.fun]];
 }
-const REST_RATES={hunger:.055,bladder:.12,bowels:.047,hygiene:.018,social:.035,fun:.025};
+// Sources for these rates and the task lengths below: docs/people-times.md.
+const REST_RATES={hunger:.055,bladder:.15,bowels:.022,hygiene:.018,social:.035,fun:.025};
 const WORK_RATES={...REST_RATES,hygiene:.075,fun:.055};
 const DECAYING_NEEDS=Object.keys(REST_RATES);
 export function decayNeeds(s,r,i,dt) {
@@ -45,7 +49,8 @@ export function decayNeeds(s,r,i,dt) {
 }
 const ACTION={hydration:'drink',hunger:'eat',bladder:'toilet',bowels:'toilet',hygiene:'wash',social:'chat',fun:'play',gather:'chat'};
 // A stay at a gathering is renewed while the event lasts, so friends still break for needs.
-const DURATIONS={hydration:2,hunger:12,bladder:6,bowels:10,hygiene:14,social:18,fun:22,gather:160};
+// Seconds; one is 27 game seconds. Breakfast and supper take 20 minutes, a wash 6.
+const DURATIONS={hydration:2,hunger:45,bladder:6,bowels:10,hygiene:14,social:18,fun:44,gather:160};
 function release(r) {
  r.needTask=null;r.walk=[];r.target=null;r.lookAt=null;
  r.toiletSite=null;r.washSite=null;r.toiletTime=0;r.washTime=0;r.action='idle';
@@ -96,7 +101,7 @@ export function chooseNeed(s,r,i,api) {
  // The usual between-meal threshold still applies at every hour.
  const earlyMeal=mealTime(s,r) && (s.mode==='sandbox' || !s.foodPolicy?.automatic ||
    foodPortions(s)>=4*s.people.length);
- const threshold=k=>k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt : k==='hunger' && earlyMeal ? 80 : 30;
+ const threshold=k=>breakThreshold(s,r,k,k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt-(makingAmends(s,r)?10:0) : k==='hunger' && earlyMeal ? 80 : 30);
  const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n);
  const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
    (k!=='social' || (r.mind?.quietUntil||0)<=s.time))
@@ -115,6 +120,16 @@ export function chooseNeed(s,r,i,api) {
   const spot=api.groundSpot(r,gathering.centre,i+2);
   if(spot){assign(s,r,'gather',spot,{gathering:gathering.id,label:gathering.label,animation:gathering.animation,facing:{x:gathering.centre.x,z:gathering.centre.z}});return;}
  }
+ if(!physicalOnly && !pending.some(k=>physical.includes(k))){
+  // Two people with something to settle talk as soon as both can stop.
+  const other=talkDue(s,r);
+  if(other && inviteConversation(s,r,i,api,{only:other}))return;
+  const visit=acceptInvitation(s,r,api.sites||s.projects,api.route);
+  if(visit){assign(s,r,'fun',visit.target,visit);return;}
+  // Nobody has to be lonely themselves to sit down with a friend who is.
+  const low=!committed(r) && friendToCheer(s,r);
+  if(low && inviteConversation(s,r,i,api,{only:low}))return;
+ }
  if(!pending.length){r.needBlocked=null;return;}
  const nodes=nodeIndex(s.infrastructure).live;
  const free=node=>!s.people.some(p=>p!==r && (p.needTask?.site===node.id || node.kind==='hammock' && p.downtime?.site===node.id));
@@ -123,6 +138,7 @@ export function chooseNeed(s,r,i,api) {
    const site=node=>(api.sites||s.projects).find(p=>p.id===node.id);
    const favorites=profileFor(r).favorites;
    const rank=node=>{
+     if(venue(node)&&visitorsAt(s,site(node)).some(p=>p!==r&&atOdds(s,r,p)))return favorites.length+1;
      if(venue(node)&&invited(s,site(node)))return -2;
      if(venue(node)&&s.people.some(p=>(r.friendships?.[p.id]||0)>=24&&
          (p.needTask?.site===node.id||p.downtime?.site===node.id)))return -1;
@@ -154,7 +170,7 @@ export function chooseNeed(s,r,i,api) {
    if(lunch){
      const pickup=pantry?.spot||api.groundSpot(r,s.stock,i);
      if(pickup){
-       assign(s,r,kind,pickup,{lunch,shelf:pantry?.site.id,label:'Getting lunch',animation:'eat',duration:15+lunch.comfort*3});
+       assign(s,r,kind,pickup,{lunch,shelf:pantry?.site.id,label:'Getting lunch',animation:'eat',duration:60+lunch.comfort*10});
        return;
      }
    }
@@ -191,6 +207,9 @@ export function chooseNeed(s,r,i,api) {
   }
   if(kind==='social') {
    if(inviteConversation(s,r,i,api))return;
+   // Nobody is free to talk, but there may be company to join at a table or a stage.
+   const table=choose(node=>COMMUNITY[node.kind]?.leisure && visitorsAt(s,(api.sites||s.projects).find(p=>p.id===node.id)).some(p=>p!==r&&!atOdds(s,r,p)),true);
+   if(table?.visit){assign(s,r,'fun',table.spot,table.visit);return;}
   }
   if(kind==='fun') {
    const facility=choose(node=>LEISURE_KINDS.includes(node.kind)&&!(s.rain&&node.kind==='hammock'),true);
@@ -213,18 +232,25 @@ export function chooseNeed(s,r,i,api) {
  r.needBlocked=['bladder','bowels'].includes(pending[0]) ? 'Waiting for a toilet or camp latrine service' : pending.includes("hydration") ? "Needs reachable clean water; carry some to a tank" : pending.includes("hunger") && !(foodPortions(s)>0) ? "Hungry: no food in stores" : pending[0]==="social" ? "Waiting for a friend to have a break" : "Looking for somewhere to meet this need";
  r.needRetryAt=s.time+12;
 }
+// Someone asked to a talk comes unless they are away, asleep, carrying something or in need.
+function canStop(r){
+ return !r.canoe && !r.needTask && !r.cargo && !r.tentPhase && !r.sleepUntil && !r.outsideWork && !r.welcome && !r.stockRun && !r.unpack &&
+   !['town','rest'].includes(r.action) && r.energy>=35 && ['hunger','hydration','bladder','bowels'].every(k=>r.needs[k]>=30);
+}
 // Both needed and spontaneous conversations share the same consent, travel,
 // completion, and cancellation rules. Fireside invitations stay local.
-export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=false}={}) {
- if(r.canoe || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.action==='town' || r.outsideWork || r.energy<35 || (r.mind?.quietUntil||0)>s.time)return false;
- for(const partner of conversationPartners(s,r)) {
+export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=false,only=null,friend=null}={}) {
+ if(r.canoe || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.action==='town' || r.outsideWork || r.energy<35 || (!only && (r.mind?.quietUntil||0)>s.time))return false;
+ // `friend` is the one the walking player speaks to, already standing where they will talk.
+ // `only` is a friend this resident was asked to settle something with.
+ for(const partner of friend?[friend]:only?[only].filter(p=>canStop(p)):conversationPartners(s,r)) {
   if(onFoot(partner))continue;
   if(idleOnly && (committed(partner) || (partner.walk.length && !partner.downtime)))continue;
   if(near && Math.hypot(partner.x-near.x,partner.z-near.z)>4)continue;
   // Meet on nearby open ground. Distant friends use camp as a landmark.
   const local=!center && Math.hypot(r.x-partner.x,r.z-partner.z)<=10;
   const midpoint=local && {x:(r.x+partner.x)/2,z:(r.z+partner.z)/2};
-  const spot=(local && api.groundSpot(r,midpoint,i)) || api.groundSpot(r,center||api.camp(),i);
+  const spot=friend ? {x:r.x,z:r.z} : (local && api.groundSpot(r,midpoint,i)) || api.groundSpot(r,center||api.camp(),i);
   const other=spot && api.groundSpot(partner,spot,i+1);
   if(spot&&other&&Math.hypot(spot.x-other.x,spot.z-other.z)<=2.5){
    const conversation=conversationFor(s,r,partner);
@@ -274,6 +300,7 @@ export function advanceNeed(s,r,dt,api) {
  task.elapsed+=dt;
  if(task.hobby)enjoyHobby(s,r,task);
  if(task.slot!=null)shareLeisure(s,r,task,dt);
+ else if(task.kind==='fun' && VENUE_FEEL[node?.kind])enjoyVenue(r,node.kind,dt,s.people.some(p=>p!==r&&(p.needTask||p.downtime)?.site===task.site&&!p.walk.length));
  if(r.action==='toilet')r.toiletTime=task.elapsed;
  if(r.action==='wash')r.washTime=task.elapsed;
  if(task.elapsed<task.duration)return true;
@@ -313,7 +340,11 @@ export function advanceNeed(s,r,dt,api) {
   const partner=s.people.find(p=>p.id===task.partner);
   if(partner?.needTask?.partner===r.id){finishConversation(s,r,partner,task.conversation);partner.needs.social=95;partner.needs.fun=clamp(partner.needs.fun+15);release(partner);partner.needRetryAt=s.time+3;}
  } else if(task.kind==='gather') {n.social=Math.max(n.social,90);n.fun=Math.max(n.fun,85);
- } else {n.fun=95;finishPersonalTime(s,r,task.label || 'Taking a break');}
+ } else {
+  // A place's character decides how complete a break is.
+  const place=node&&VENUE_FEEL[node.kind]?node.kind:null;
+  n.fun=Math.max(n.fun,place?Math.min(95,78+60*feelOf(place).fun*moodFit(r,place)):95);
+  finishPersonalTime(s,r,task.label || 'Taking a break');}
  if(task.kind!=='social'){r.needHistory??={};r.needHistory[task.kind]=(r.needHistory[task.kind]||0)+1;}
  release(r);r.needRetryAt=s.time+3;
  return true;

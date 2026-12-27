@@ -1,5 +1,5 @@
 import {bedWorld} from './cultivation.js';
-import {fauna,speciesFor,inSeason} from './fauna.js';
+import {MIGRANTS,fauna,speciesFor,inSeason} from './fauna.js';
 import {DAY,HOUR,calendar} from './weather.js';
 import {riverCenter,riverWidth} from './river-layout.js';
 import {isCoastal,shoreZ} from './coast-layout.js';
@@ -7,6 +7,8 @@ import {landRandom} from './land-layout.js';
 import {settingsFor} from './world-settings.js';
 import {accessRoadAt} from './road-layout.js';
 import {FLOWERING_TREES} from '../library/tree-species.js';
+import {MAX_NATURAL,givesCover,isBearing,validSeeds,validYoungTrees} from './replanting.js';
+import {hunterSupport} from './nature-benefits.js';
 
 // One survey per game hour in play and Advance days. Visits are simulated
 // records, independent of camera position, frame rate and animation detail.
@@ -50,6 +52,17 @@ export function activePeriod(period,hour,rain,recent){
  default:return true;
  }
 }
+// Days for river life to follow the water most of the way down, and back up. A stream sampled three
+// months after an effluent stopped had not yet recovered; see docs/naturalist-journal.md.
+export const RIVER_DECLINE=7, RIVER_RECOVERY=120;
+// Animals settle into better cover over a season, a point of the index a day at most, and leave a
+// spoiled one as slowly. Migrants come and go with their season.
+const SETTLE=.03;
+function drift(prev,k,migrant){
+ if(migrant)return Math.round(prev*.75+k*.25);
+ const gap=k-prev;
+ return Math.round(Math.abs(gap)<1?k:prev+Math.sign(gap)*Math.max(1,Math.abs(gap)*SETTLE));
+}
 const blank=()=>({slot:-1,lastRain:-10,quality:1,visits:[],records:{},history:[],seeds:[],lost:0,raids:0,pollen:0,cover:0,corridor:0});
 // Dividing by HOUR puts some exact boundaries just below an integer
 // (2000 / HOUR < 15). Compare with the boundary itself, without rounding
@@ -69,15 +82,17 @@ export function survey(s,defs,footprint,camp){
  const seed=s.landSeed,world=settingsFor(seed),coast=isCoastal(seed);
  const random=landRandom(seed^Math.imul(slot+1,0x61c88647));
  const pick=list=>list[Math.floor(random()*list.length)];
- const beneficiaries=[],hives=[],trees=[],flowers=[],plots=[],homes=[],fields=[],stumps=[],groves=[];
+ const beneficiaries=[],hives=[],trees=[],young=[],flowers=[],plots=[],homes=[],fields=[],stumps=[],groves=[];
  let load=0,shoreTrees=0;
  for(const p of s.projects){
   const def=defs[p.key];
   if(def.kind==='wild-tree'){
    if(p.felled){stumps.push(p);continue;}
+   if(bankGap(p,seed)<20)shoreTrees++;
+   // Cover from about 5 m up, but no nests, fruit or blossom until the crown is large enough.
+   if(p.young&&!isBearing(p,day)){young.push(p);continue;}
    trees.push(p);
    if(FLOWERING_TREES[def.asset])flowers.push(p);
-   if(bankGap(p,seed)<20)shoreTrees++;
    continue;
   }
   const [w,d]=footprint(p);
@@ -111,18 +126,25 @@ export function survey(s,defs,footprint,camp){
  }
  const clear=(p,r=1)=>!(camp&&near(p,camp,6))&&!near(p,s.stock,4)&&
   !plots.some(b=>p.x>=b.x-r&&p.x<b.x+b.w+r&&p.z>=b.z-r&&p.z<b.z+b.d+r);
- // Seedlings remain permeable habitat. After two years a young tree
- // counts toward connectivity, without turning a footpath into an obstacle.
+ // Seedlings remain permeable habitat. One tall enough to give cover but still waiting for room to
+ // stand counts toward connectivity too (see replanting.js).
  n.seeds=n.seeds.filter(k=>stumps.some(p=>p.id===k.site&&clear(p)));
- const recruits=n.seeds.filter(k=>day-k.day>=730).map(k=>stumps.find(p=>p.id===k.site));
+ const recruits=n.seeds.map(k=>[k,stumps.find(p=>p.id===k.site)]).filter(([k,p])=>givesCover(k,p,day)).map(([,p])=>p);
+ for(const p of recruits)if(bankGap(p,seed)<20)shoreTrees++;
+ recruits.push(...young);
  const patch=canopyNetwork(trees.concat(recruits,groves));
- const canopy=patch.filter(t=>!t.felled);
+ const canopy=patch.filter(t=>!t.felled&&!young.includes(t));
  n.cover=trees.length+recruits.length;
  n.corridor=patch.length;
  const link=clamp(patch.length/40),waterBuffer=clamp(shoreTrees/36);
- n.quality=clamp(n.quality+(1-n.quality)*.048-load*(s.rain?.004:.00032)*(1-.67*waterBuffer));
+ n.bank=waterBuffer;
+ // The water itself runs clear again within days of the last manure washing in. What lives in it
+ // declines over about a week of foul water and takes months to come back.
+ n.clean=clamp((n.clean??n.quality)+(1-(n.clean??n.quality))*.048-load*(s.rain?.004:.00032)*(1-.67*waterBuffer));
+ n.quality=clamp(n.quality+(n.clean-n.quality)/(24*(n.clean<n.quality?RIVER_DECLINE:RIVER_RECOVERY)));
  const pollinators=Object.keys(n.records).filter(id=>fauna[id].role==='Pollinator'&&slot-n.records[id].last<48).length;
  n.pollen=clamp(flowers.length/12+link*.25+trees.length/1600)*(.4+.2*pollinators);
+ n.guard=hunterSupport(n);
  // Hourly forage survey. Hives cannot replace wild pollinators.
  for(const {site,centre} of hives){
   const forage=flowers.filter(f=>f.blooms?f.blooms.some(b=>near(centre,b,12)):near(centre,f,12));
@@ -143,7 +165,7 @@ export function survey(s,defs,footprint,camp){
   const prev=n.history.at(-1)?.index||{},index={};
   for(const f of species){
    const k=populations[f.habitat]*(inSeason(f.id,month)?100:0);
-   index[f.id]=Math.round((prev[f.id]??k)*.75+k*.25);
+   index[f.id]=drift(prev[f.id]??k,k,MIGRANTS.includes(f.id));
   }
   n.history.push({day,index});
   if(n.history.length>15)n.history.shift();
@@ -200,25 +222,26 @@ export function survey(s,defs,footprint,camp){
   n.visits.push({id:f.id,...pos});
   if(n.visits.length===4)break;
  }
- if(n.visits.some(v=>fauna[v.id].role==='Seed disperser')&&stumps.length&&n.seeds.length<40){
+ if(n.visits.some(v=>fauna[v.id].role==='Seed disperser')&&stumps.length&&n.seeds.filter(k=>!k.planted).length<MAX_NATURAL){
   const stump=pick(stumps);
   if(clear(stump)&&trees.some(t=>near(stump,t,12))&&!n.seeds.some(k=>k.site===stump.id)&&random()<.12)
    n.seeds.push({site:stump.id,day});
  }
  // One small browsing event per day at most, only at an exposed, ripe bed.
- if(s.mode!=='sandbox'&&day!==n.lastRaid&&random()<.04){
+ if(s.mode!=='sandbox'&&day!==n.lastRaid&&random()<.04*(1-.5*n.guard)){
   const visitor=n.visits.find(v=>['coati','deer','rhea','cavy','ant','capybara'].includes(v.id)&&fields.some(p=>near(v,p,9)));
   const field=visitor&&fields.find(p=>near(p,visitor,9)&&!homes.some(b=>near(b,p,7)));
-  const bed=field?.cultivation.beds.find(b=>b.stage==='harvestable'&&!b.browsed&&['greens','corn','pumpkin','beans','cowpea'].includes(b.crop));
+  const bed=field?.cultivation.beds.find(b=>b.stage==='harvestable'&&!b.browsed&&['radish','greens','corn','pumpkin','beans','cowpea'].includes(b.crop));
   if(bed){bed.browsed=true;n.lastRaid=day;n.raids++;n.raider=visitor.id;}
  }
 }
 export function validNature(s){
- const n=s.nature;if(n===undefined)return true;
+ const n=s.nature;if(!validYoungTrees(s))return false;if(n===undefined)return true;
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&p.x>=-32&&p.x<=96&&p.z>=-32&&p.z<=96;
  const known=id=>typeof id==='string'&&Object.hasOwn(fauna,id);
  return n&&Number.isSafeInteger(n.slot)&&n.slot>=0&&n.slot<=surveyHour(s.time)&&
   ['quality','pollen'].every(k=>Number.isFinite(n[k])&&n[k]>=0&&n[k]<=1)&&
+  ['guard','bank','clean'].every(k=>n[k]===undefined||Number.isFinite(n[k])&&n[k]>=0&&n[k]<=1)&&
   ['cover','corridor','raids','lastRain'].every(k=>Number.isSafeInteger(n[k]))&&Number.isFinite(n.lost)&&n.lost>=0&&
   (n.raider===undefined||known(n.raider))&&Array.isArray(n.visits)&&n.visits.length<=4&&
   n.visits.every(v=>point(v)&&known(v.id)&&(v.tree===undefined||Number.isSafeInteger(v.tree)))&&
@@ -227,5 +250,5 @@ export function validNature(s){
    (r.last!==n.slot||n.visits.some(v=>v.id===id&&v.x===r.x&&v.z===r.z)))&&
   new Set(n.visits.map(v=>v.id)).size===n.visits.length&&
   n.visits.every(v=>n.records[v.id]?.last===n.slot)&&Array.isArray(n.history)&&n.history.length>0&&n.history.length<=15&&n.history.every(h=>Number.isInteger(h.day)&&h.index&&Object.entries(h.index).every(([id,value])=>known(id)&&Number.isInteger(value)&&value>=0&&value<=100))&&
-  Array.isArray(n.seeds)&&n.seeds.length<=40&&n.seeds.every(k=>Number.isInteger(k.site)&&Number.isInteger(k.day)&&k.day>=0);
+  validSeeds(n.seeds,calendar(s.time).absoluteDay);
 }

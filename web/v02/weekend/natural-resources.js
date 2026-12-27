@@ -12,7 +12,7 @@ import {TREE_SPECIES,FLOWERING_TREES} from '../library/tree-species.js';
 export {TREE_SPECIES};
 export const DEPOSIT_SIZE = [4,3];
 export function registerNaturalProjects(defs){
- for(const [asset,name] of Object.entries(TREE_SPECIES))defs[`wild-${asset}`]={name,asset,size:[1,1],kind:'wild-tree',materials:{},work:1,repeatable:true,natural:true,description:'Select this individual tree to mark it for cutting. A resident fells it and carries raw wood back to camp. It will not regrow automatically.'};
+ for(const [asset,name] of Object.entries(TREE_SPECIES))defs[`wild-${asset}`]={name,asset,size:[1,1],kind:'wild-tree',materials:{},work:1,repeatable:true,natural:true,description:'Select this individual tree to mark it for cutting. A resident fells it and carries raw wood back to camp. The stump can be replanted with a native seedling.'};
  for(const key of ['supply-2','supply-3'])Object.assign(defs[key],{natural:true,name:key==='supply-3'?'Stone outcrop':'Earth deposit',asset:key==='supply-3'?'natural-stone':'natural-earth',size:[...DEPOSIT_SIZE],description:'A large natural deposit. Residents extract finite local materials here; deposits cannot be placed, copied or moved.'});
 }
 export function ensureNaturalLand(s,defs){

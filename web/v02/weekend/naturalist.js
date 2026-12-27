@@ -5,6 +5,9 @@ import {settingsFor,BIOMES} from './world-settings.js';
 import {calendar} from './weather.js';
 import {fieldQuestion} from './field-question.js';
 import {activePeriod} from './ecology.js';
+import {benefitText} from './nature-benefits.js';
+import {answer,pageDone,studyText,watched} from './field-study.js';
+import {PACE} from './replanting.js';
 
 let viewer;
 function specimen(canvas,id){
@@ -53,7 +56,9 @@ function specimen(canvas,id){
 const date=slot=>'Day '+(1+Math.floor((slot+9)/24))+' · '+String((slot+9)%24).padStart(2,'0')+':00';
 const percent=value=>Math.round(100*value)+'%';
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-export function showJournal(host,s,locate){
+// actions: {locate(visit, live), answered(id, right), replant: {plan(), run()}}. plan() describes the
+// next batch of stumps as {sites, stock, error}.
+export function showJournal(host,s,{locate,answered,replant}){
  const world=settingsFor(s.landSeed),list=speciesFor(world.biome,world.coast);
  const n=s.nature,records=n?.records||{},live=n?.visits||[],seen=Object.keys(records).length;
  const stats=[['Recorded',seen+' / '+list.length],['Here now',live.length],['Pollinator support',percent(n?.pollen||0)],['River health',n?percent(n.quality):'Pending']];
@@ -67,16 +72,27 @@ export function showJournal(host,s,locate){
  host.innerHTML=`<div class="field-book">
  <div class="species-index"><div class="journal-filters"><input type="search" placeholder="Name, habitat or role" aria-label="Search wildlife"><select aria-label="Filter records"><option>All</option><option>Here now</option><option>Recorded</option><option>Unseen</option></select></div>
  <div class="species-list"></div></div>
- <div class="journal-leaf"><article></article><details class="journal-quiz"></details>
+ <div class="journal-leaf"><p class="journal-study"></p><article></article><details class="journal-quiz"></details>
  <details><summary>How the village changes habitat</summary>
  <p><b>Wildlife corridors</b> · ${n?.corridor||0} of ${n?.cover||0} trees in the largest connected patch. Keep a continuous belt of cover between groves. An orchard can bridge a gap. Leave native grasslands open for ground birds.</p>
- <p><b>Seed dispersal</b> · ${n?.seeds.length||0} young trees. Fruit eaters can bring seeds to clear ground near a stump. After two game years the young trees count as cover. They stay passable.</p>
- <p><b>Pollination</b> · Flowering trees, farms and recent pollinator visits support up to 12% more pumpkin yield and 10% faster fruit cycles in established orchards. These are game estimates.</p>
- <p><b>Water</b> · Rain can wash accumulated manure from pens towards the stream. Clean pens and retain riverbank trees to buffer runoff. Poor water reduces aquatic visits.</p>
+ <p><b>Seed dispersal</b> · ${n?.seeds.length||0} young trees. Fruit eaters can bring seeds to clear ground near a stump. A planted pioneer such as embaúba stands tall enough to give cover after about two years and is full-sized in ${PACE.fast.years}; a canopy tree takes ${PACE.medium.years}, and the slowest hardwoods ${PACE.slow.years}. Seeds dropped by animals take half as long again. Shelter, nests, blossom and wood come as the tree grows.</p>
+ <p class="journal-replant"><button></button><span role="status"></span></p>
+ ${benefitText(s).map(([title,text])=>'<p><b>'+title+'</b> · '+text+'</p>').join('')}
+ <p><b>Water</b> · Rain can wash accumulated manure from pens towards the stream. Clean pens and retain riverbank trees to buffer runoff. Poor water reduces aquatic visits and slows the recovery of fish off the coast. A wooded bank speeds it up and softens storm floods.</p>
  <p><b>Crop visitors</b> · ${n?.raids||0} visits to ripe beds. ${(n?.lost||0).toFixed(2)} kg lost at harvest. ${n?.raider?'Last visitor · '+fauna[n.raider].name+'.':''} In Story, greenhouses and plots within 14 m of a completed home have protection. Harvest promptly elsewhere.</p>
  </details></div></div>`;
  const field=host.querySelector('input'),filter=host.querySelector('select'),index=host.querySelector('.species-list'),page=host.querySelector('article');
  const quiz=host.querySelector('.journal-quiz');
+ const study=host.querySelector('.journal-study'),planting=host.querySelector('.journal-replant');
+ const progress=()=>study.textContent=studyText(s);
+ function offerReplanting(){
+  const {sites,stock,error}=replant.plan(),button=planting.firstChild;
+  button.textContent=sites?'Replant '+sites+' cleared '+(sites===1?'place':'places'):'Replant cleared places';
+  button.disabled=!!error||!sites;
+  planting.lastChild.textContent=error||stock+' native seedlings in store. Gaps beside standing trees come first.';
+ }
+ planting.firstChild.onclick=()=>{const text=replant.run();offerReplanting();planting.lastChild.textContent=text;};
+ progress();offerReplanting();
  function entry(f){
   choice=f;
   const r=records[f.id],v=now(f.id),available=inSeason(f.id,calendar(s.time).month);
@@ -95,15 +111,26 @@ export function showJournal(host,s,locate){
   <p>${f.note}</p>${f.id==='sandpiper'?'<small>On this coast from September to April.</small>':f.id==='nestbird'?'<small>Nests from August to February in the game.</small>':''}</div></div>
   <div class="journal-record"><div>${r?'<b>'+r.count+(r.count===1?' observation':' observations')+'</b><br>First · '+date(r.first)+'<br>Latest · '+date(r.last):'No sightings yet.'}</div>
   ${r?'<button class="journal-find">'+(v?'Watch on map':'Visit last location')+'</button>':''}</div>
+  <div class="journal-steps"></div>
   ${v?'':'<p class="journal-outlook">'+outlook+'</p>'}
   <div class="journal-trend"><strong>Population index</strong> · ${trend}<div aria-label="Daily habitat-based estimates">${series.map(value=>'<i title="'+value+' / 100" style="height:'+Math.max(2,value)+'%"></i>').join('')}</div></div>
   <small>Hourly village surveys include time advanced. The index estimates habitat support and seasonality on a scale of 0–100. It does not count individual animals.</small>`;
-  const button=page.querySelector('button');
+  const button=page.querySelector('.journal-find');
   if(button)button.onclick=()=>locate(v||{id:f.id,x:r.x,z:r.z},!!v);
   quiz.replaceChildren();quiz.open=false;quiz.hidden=false;
-  fieldQuestion(quiz,f);
+  quiz.classList.toggle('answered',answer(s,f.id)===true);
+  fieldQuestion(quiz,f,answer(s,f.id),right=>{answered(f.id,right);progress();mark(f);label(index.querySelector('[data-species="'+f.id+'"]'),f);});
+  mark(f);
   specimen(page.querySelector('canvas'),f.id);
   for(const b of index.children)b.setAttribute('aria-pressed',String(b.dataset.species===f.id));
+ }
+ // What this page still needs: a sighting of your own, then the field question.
+ function mark(f){
+  const seen=watched(s,f.id),right=answer(s,f.id)===true;
+  page.querySelector('.journal-steps').innerHTML='<span>'+(seen?'✓ Watched':'○ Watch it while it is here')+'</span><span>'+(right?'✓ Field question answered':'○ Answer the field question')+'</span>';
+ }
+ function label(b,f){
+  b.innerHTML='<b>'+f.name+'</b><small>'+f.local+' · '+(pageDone(s,f.id)?'✓ Finished':now(f.id)?'Here now':records[f.id]?records[f.id].count+' seen':'Unseen')+'</small>';
  }
  function show(){
   const rows=list.filter(f=>normalize([f.name,f.local,f.role,habitatNames[f.habitat]].join(' ')).includes(normalize(field.value.trim()))&&
@@ -111,7 +138,7 @@ export function showJournal(host,s,locate){
   index.replaceChildren();
   for(const f of rows){
    const b=document.createElement('button');b.dataset.species=f.id;
-   b.innerHTML='<b>'+f.name+'</b><small>'+f.local+' · '+(now(f.id)?'Here now':records[f.id]?records[f.id].count+' seen':'Unseen')+'</small>';
+   label(b,f);
    b.onclick=()=>entry(f);index.append(b);
   }
   if(rows.length)entry(rows.includes(choice)?choice:rows[0]);

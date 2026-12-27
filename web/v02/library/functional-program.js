@@ -841,7 +841,7 @@ export const FUNCTIONAL_DESCRIPTIONS = {
   coffee: 'About forty coffee shrubs in four rows under two shade trees, with a raised bed for drying the harvest.',
   garden: 'Four growing beds with central and end aisles. 19.2 square metres are planted.',
   greenhouse: 'Walk-in greenhouse with two long growing beds, a central aisle and access at both ends. 19.2 square metres are planted.',
-  goat_pasture: 'Shelter and pasture for two goats. With enough grass, grazing replaces 1 kg of the daily 3 kg feed ration.',
+  goat_pasture: 'Shelter and pasture for two goats, with room for four. With enough grass, grazing replaces part of their daily feed.',
   'goat-pasture-empty': 'Shelter and pasture ready for two goats. Grazing can supplement stored feed.',
   coop: 'Three-hen coop with perches, nesting boxes, feed, water and an enclosed outdoor run.',
   apiary: 'Three raised stingless-bee hive boxes with space to inspect each colony.',

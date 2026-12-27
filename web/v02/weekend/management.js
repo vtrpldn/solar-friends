@@ -13,17 +13,21 @@ import {almanacIndex} from './almanac-index.js';
 import {networkBrowser} from './almanac-network.js';
 import {nodeIndex} from './wild-land.js';
 import {inventoryTools, shelfStock, stockIcon, tradePane, purchaseDefaults} from './almanac-trade.js';
+import {renderPowerPlan,renderUtilityPlanning} from './utility-planning-ui.js';
+import {gridDown,outageText} from './grid-outages.js';
 import {basicNeeds,batteryReserve,waterReserve,formatPower} from './basic-needs.js';
-import {animalCareText, ANIMAL_RATIONS, pastureStatus} from './animal-care.js';
+import {animalCareText, rationFor, pastureStatus} from './animal-care.js';
 import {activePen} from './husbandry-ui.js';
 import {harvestExpired,restingBed} from './cultivation.js';
 import {foodControls, foodPlanText, productionAction, runProductionAction} from './food-controls.js';
 import {kitchenPlan,KITCHEN_KINDS} from './food-policy.js';
 import {coolingStatus} from './cold-storage.js';
 import {pantryForecast} from './food-planning.js';
+import {plannedFood} from './money-ahead.js';
 import {gatheringStatus} from './gathering.js';
 import {supplierAvailable} from './supplier-stock.js';
 import {marketTerms} from './local-market.js';
+import {priceFactor} from './goodwill.js';
 import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {biologyText,CROP_CARE,IRRIGATION_POLICIES} from "./biological-production.js";
 import {materialUnitText,quantityText,physicalUnit} from "./material-measures.js";
@@ -81,6 +85,8 @@ export function createManagement({
   renderVillageScreen,
   directoryState,
   watchWildlife,
+  answerFieldQuestion,
+  replanting,
   persist = () => {},
   refresh,
   inspect,
@@ -336,6 +342,10 @@ export function createManagement({
         el.append(status);
       }
     }
+    const planning = document.createElement('div');
+    planning.className = 'utility-planning';
+    renderUtilityPlanning(planning, state(), n.id, text => { notify(text); refresh(); }, [view === 'power' ? 'power' : 'pipe']);
+    if (!planning.hidden) el.append(planning);
     if (n.kind === 'river') detail.textContent = 'Choose a receiving tank to have a resident carry river water there.';
     return el;
   }
@@ -362,7 +372,7 @@ export function createManagement({
     if (view === "power") {
       const grid = s.infrastructure.grid;
       const free = s.mode === "sandbox";
-      const status = !grid.enabled ? "Off-grid" : !free && spendableMoney(s) <= 0 ? "No funds for grid power" : "Grid backup connected";
+      const status = !grid.enabled ? "Off-grid" : gridDown(s) ? "Power cut, " + outageText(s) : !free && spendableMoney(s) <= 0 ? "No funds for grid power" : "Grid backup connected";
       const paid = grid.spent + (s.finances?.fractions?.electricity || 0) / 100;
       $("grid-power-status").textContent = `${status} · ${formatPower(grid.importing)} imported now · ${amount(grid.imported)} kWh total` +
         (free ? "" : ` · ${brl(Math.max(0, paid))} paid`);
@@ -374,6 +384,7 @@ export function createManagement({
         (bill.unpaid >= .005 ? ` ${brl(bill.unpaid)} overdue. Paid automatically when funds are available.` : "");
       $("toggle-grid-power").textContent = grid.enabled ? "Disconnect grid power" : "Connect grid power";
       $("toggle-grid-power").setAttribute("aria-pressed", String(grid.enabled));
+      renderPowerPlan($("power-plan"), s, batteryReserve(s), text => { notify(text); refresh(); });
     }
     const inventoryView = view === 'resources' || view === 'items' || view === 'food';
     const groups = inventoryView ? matches() : [];
@@ -412,8 +423,8 @@ export function createManagement({
       view === "power" ? "Automatic power network" : "Automatic water network";
     $("connection-hint").textContent =
       view === "power"
-        ? "Completed buildings connect automatically. Generation and battery capacity still determine whether the village has enough power."
-        : "Completed buildings connect to compatible sources and treatment automatically. Place a water pump by a river or well for automatic supply; cisterns store it and collect rain. Greywater and sewage stay separate.";
+        ? "Completed buildings within 30 m of the network connect automatically, and pass power along. Farther ones need a cable or their own generation. Generation and battery capacity still determine whether the village has enough power."
+        : "Completed buildings within 60 m of each other share pipes to compatible sources and treatment. Farther ones need a pipe, their own tank or someone to carry water. Place a water pump by a river or well for automatic supply; cisterns store it and collect rain. Greywater and sewage stay separate.";
     if(view==='water' && s.worldSettings?.coast==='ocean'){
       const liters=amount(s.infrastructure.account.desalinated);
       $('connection-hint').textContent+=` Seawater filters have supplied ${liters} L of fresh water. Select a pump on the coastal strip to fit a filter.`;
@@ -422,10 +433,11 @@ export function createManagement({
       view === "power"
         ? "Generation, storage & demand"
         : "Sources, tanks & treatment";
-    const forecast = view === 'food' ? pantryForecast(s) : null;
+    const forecast = view === 'food' ? pantryForecast(s, undefined, plannedFood(s, PROJECTS, PROCESSES)) : null;
     let stats;
-    if(view==='journal')stats=showJournal($('journal-screen'),s,(visit,live)=>{
-      dialog.close();watchWildlife(visit,live);
+    if(view==='journal')stats=showJournal($('journal-screen'),s,{
+      locate:(visit,live)=>{dialog.close();watchWildlife(visit,live);},
+      answered:answerFieldQuestion,replant:replanting,
     });
     else if (view === "neighbours") stats = neighbourStats(s);
     else if(view === "finances") {
@@ -554,7 +566,7 @@ export function createManagement({
           b.className = "stock-card";
           b.dataset.action = 'stock-' + id;
           if (item.quantity) b.setAttribute('aria-pressed',String($('purchase').value === id));
-          b.title=(item.description ? item.description+' ' : '')+materialUnitText(id)+" "+marketTerms(id,item)+(item.quantity?` Available from the supplier today: ${quantityText(id,supplierAvailable(s,id,MATERIALS))}.`:"");
+          b.title=(item.description ? item.description+' ' : '')+materialUnitText(id)+" "+marketTerms(id,item,priceFactor(s))+(item.quantity?` Available from the supplier today: ${quantityText(id,supplierAvailable(s,id,MATERIALS))}.`:"");
           const status = shelfStock(s, id, materialCount);
           const price = !item.quantity ? 'Find local producers →' : item.quantity === 1
             ? brl(item.price) + ' each' : `${brl(item.price)} for ${quantityText(id,item.quantity)}`;
@@ -653,7 +665,7 @@ export function createManagement({
         const kind=PROJECTS[p.key].kind;
         if(activePen(s,p,kind)){
           const summary=document.createElement('p'),manage=document.createElement('button');
-          const ration=ANIMAL_RATIONS[kind],pasture=kind==='goat_pasture'&&pastureStatus(s,p);
+          const ration=rationFor(p,kind),pasture=kind==='goat_pasture'&&pastureStatus(s,p);
           summary.textContent=(pasture?(pasture.grazing?'Grazing':'Pasture resting')+' · '+amount(pasture.grassKg)+' kg grass · ':'')+
             amount(p.animalCare?.manureKg)+' kg manure. Up to '+ration.dailyOutput+(pasture?' L of milk':' eggs')+' per day with full care.';
           manage.textContent='Manage animal care';

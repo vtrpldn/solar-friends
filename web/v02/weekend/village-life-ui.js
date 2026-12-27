@@ -1,8 +1,13 @@
 import {applicants,welcomeHomes,welcomeResident} from './simulation.js';
 import {CAST,names,connections} from '../residents/roster.js';
 import {newcomers} from '../residents/newcomers.js';
+import {PROFILES} from './resident-personality.js';
+import {choicesFor, choiceLabel, choose} from './roda-choices.js';
+import {lookAround} from './newcomer-visit.js';
+import {leftBefore} from './departures.js';
+import {villageMood} from './wellbeing.js';
 import {illustrate} from './ui-art.js';
-import {basicNeeds,drinkingLitres} from './basic-needs.js';
+import {DAY} from './weather.js';
 import {pageSections} from './almanac-sections.js';
 import {brl} from './money.js';
 import {projectLabel} from './project-names.js';
@@ -11,6 +16,8 @@ import {
   ensureCommunity, planEvent, planError, cancelEvent, eventSites, eventDays, bookFavour, cancelFavour, favourError, maxHelpers, maxGuests,
   FESTA_PLACES_TEXT, goodwillText, dayName, clock, mutiraoShare, HELPER_PACE, EVENT_KINDS, COURSES, COURSE_FEE, COURSE_FEE_NO_LUNCH, COURSE_SEATS, FESTA_WOOD,
 } from './village-life.js';
+
+import {goodwillPerks, nextTier, requestText, requestAction, requestError, requestReward, answerRequest, declineRequest, weeklyLetters} from './goodwill.js';
 
 // The Neighbours screen: what is coming up, what the village owes, and the
 // three things the friends can call. Every figure comes from village-life.js.
@@ -27,6 +34,8 @@ const dayText = (s, day) => {
 };
 const hours = kind => `${String(EVENT_KINDS[kind].from).padStart(2, '0')}:00–${Math.floor(EVENT_KINDS[kind].to)}:${EVENT_KINDS[kind].to % 1 ? '30' : '00'}`;
 const choices = new Map();
+// Someone who moved away and writes again, told from their own profile.
+const returning = id => ({origin: 'Lived here before', role: PROFILES[id].role, course: COURSES[id], wish: PROFILES[id].desire, letter: ''});
 export function openFestaPlanner(site,open,eventId){
   choices.set('festa-site',site);
   open('neighbours',{section:'festa'});
@@ -71,7 +80,27 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
 
   const note=el('details',undefined,screen);
   el('summary',goodwillText(c.goodwill)+' How goodwill works',note);
-  el('p','Goodwill sets how many people will come. Hosting a festa or returning a day of work raises it. Turning people away hungry or without work lowers it.',note);
+  el('p','Goodwill sets how many people will come. Hosting a festa, returning a day of work or helping when asked raises it. Turning people away hungry or without work lowers it.',note);
+  for(const perk of goodwillPerks(s))el('p',perk,note);
+  if(nextTier(s))el('p','Better terms start at '+nextTier(s)+' goodwill.',note);
+
+  if(c.request){
+    const ask=card('A neighbour asks');
+    el('p','“'+requestText(c.request)+'”',ask);
+    const left=c.request.until-clock(s.time).absoluteDay;
+    el('p',(left>0?'They need an answer within '+(left===1?'a day':left+' days'):'They need an answer today')+'. Helping adds '+requestReward(c.request)+' goodwill. Saying no costs nothing.',ask);
+    const error=requestError(s),give=el('button',requestAction(c.request),ask);
+    give.type='button';give.dataset.neighbour='request';give.disabled=!!error;
+    if(error)el('p',error,ask,'neighbour-blocked');
+    give.onclick=()=>{
+      const failed=answerRequest(s);
+      notify(failed||'The neighbours are grateful. Goodwill is now '+Math.round(c.goodwill)+'.');
+      again();
+    };
+    const no=el('button','Not this time',ask);
+    no.type='button';no.dataset.neighbour='cancel-request';
+    no.onclick=()=>{declineRequest(s);again();};
+  }
 
   const coming = card('Coming up');
   coming.classList.add('neighbour-summary');
@@ -146,9 +175,26 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     button.dataset.neighbour=key;
     button.onclick=()=>{action();again();};
   }
-  el('p', 'On Sunday from 18:00 the friends who are free sit together for a while at a gathering place and say what is on their minds.', roda);
+  el('p', 'On Sunday from 18:00 the friends who are free sit together for a while at a gathering place and say what is on their minds. Lasting problems come to you for a decision. Leave them unanswered for weeks and people may move away.', roda);
   const toggle = el('button', `Weekly roda: ${c.roda ? 'on' : 'off'}`, roda); toggle.type = 'button'; toggle.dataset.neighbour = 'roda'; toggle.setAttribute('aria-pressed', String(c.roda));
   toggle.onclick = () => { c.roda = !c.roda; again(); };
+  for (const item of c.agenda || []) {
+    const who = s.people.find(r => r.id === item.speaker), others = item.backers.map(id => s.people.find(r => r.id === id).name);
+    const box = el('article', undefined, roda, 'roda-question');
+    el('strong', who.name + (others.length ? ' · with ' + (others.length > 3 ? others.length + ' others' : others.join(', ')) : ''), box);
+    el('p', '“' + item.text + '”', box);
+    if (item.choice) { el('p', 'Agreed · ' + choiceLabel(item.choice), box); continue; }
+    for (const option of choicesFor(s, item, defs)) {
+      const button = el('button', option.label, box);
+      button.type = 'button'; button.dataset.neighbour = `roda-${item.topic}-${option.id}`; button.disabled = !!option.error;
+      el('p', option.error || option.effect, box, option.error ? 'neighbour-blocked' : undefined);
+      button.onclick = () => { notify(choose(s, item, option.id, defs) || (option.id === 'leave' ? 'Left for another week.' : `Agreed: ${option.label.toLowerCase()}.`)); again(); };
+    }
+  }
+  for (const a of c.agreements || []) {
+    const left = Math.max(1, Math.ceil((a.until - s.time) / DAY));
+    el('p', `${a.promise ? 'Promise' : 'In force'} · ${choiceLabel(a.choice)} · ${left} day${left === 1 ? '' : 's'} left`, roda);
+  }
   if (c.minutes) {
     el('strong', `Last roda · ${c.minutes.present.length} present`, roda);
     if (!c.minutes.said.length) el('p', 'Nobody had a worry to raise.', roda);
@@ -158,6 +204,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       el('p',(line.open?'Still open':'No longer raised')+' · '+who.name+' · '+line.text,roda);
     }
     for(const line of c.minutes.said){
+      if(c.agenda?.some(item=>item.topic===line.topic))continue;
       const who=s.people.find(r=>r.id===line.id);
       el('p',who.name+' · “'+line.text+'”',roda);
       const [view,label]=line.topic==='food'?['food','Check food reserves']:
@@ -203,16 +250,17 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const pool=applicants(s);
   const full=s.people.length===CAST.length;
   el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':
-    unlimited?'Invite anyone with a free bed.':'Up to three letters arrive each Monday. Membership is permanent.'),invite);
+    unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. Goodwill brings more. They look around before accepting and move in 30 days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
+  for(const a of c.arrivals||[])el('p',names[a.id]+' is moving in on Day '+(a.day+1)+'. A bed is kept for them.',invite);
   if(!pool.length&&!full)el('p','You’ve welcomed everyone who wrote this week.',invite);
   if(pool.length){
-    const id=picker(invite,'Letters','candidate',pool.map(id=>[id,names[id]+' · '+newcomers[id].role])).value;
-    const person=newcomers[id],letter=el('article',undefined,invite,'application-letter');
+    const id=picker(invite,'Letters','candidate',pool.map(id=>[id,names[id]+' · '+(newcomers[id]??PROFILES[id]).role])).value;
+    const person=newcomers[id]??returning(id),letter=el('article',undefined,invite,'application-letter');
     const portrait=el('img',undefined,letter);
     portrait.width=120;portrait.height=90;
     illustrate(portrait,id);
     el('strong',names[id]+' · '+person.origin,letter);
-    el('p','“'+person.letter+'”',letter);
+    el('p','“'+(leftBefore(s,id)?'I’ve missed you all. If things are better, I’d like to come home.':person.letter)+'”',letter);
     el('p',person.role+' · '+person.course,letter);
     el('p','My hope · '+person.wish,letter);
     for(const [a,b,text] of connections){
@@ -220,25 +268,21 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       if(friend&&s.people.some(p=>p.id===friend))el('p','I know '+names[friend]+'. '+text,letter);
     }
     const homes=welcomeHomes(s,id);
-    const warnings=[];
-    if(!unlimited){
-      const next=s.people.length+1;
-      if(meals<next*3)warnings.push('Less than one day of food for '+next+'.');
-      if(drinkingLitres(s)<next*3)warnings.push('Under 3 L of drinking water per person.');
-      const sanitation=basicNeeds(s).find(item=>item.id==='sanitation');
-      if(sanitation.status!=='good')warnings.push('Sanitation · '+sanitation.summary);
+    const visit=lookAround(s,id);
+    if(visit.checks.length){
+      el('strong',visit.blockers.length?names[id]+' would not move in yet':names[id]+' likes what they see',invite);
+      for(const check of visit.checks)el('p',(check.ok?'✓ ':'✗ ')+check.text,invite,check.ok?undefined:'neighbour-blocked');
     }
-    if(warnings.length)el('p',warnings.join(' '),invite,'neighbour-blocked');
     if(!homes.length)el('p','Open a reachable home with a spare bed to invite '+names[id]+'.',invite,'neighbour-blocked');
     else{
       const bed=picker(invite,'Choose a bed · friends and similar bedtimes first','bed-'+id,
         homes.map(({home,mates,free},i)=>[home.id,(i?'':'Suggested · ')+projectLabel(home,defs)+' · '+free+' free'+
           (mates.length?' · with '+mates.map(m=>m.name).join(', '):'')]));
       const accept=el('button','Welcome '+names[id],invite);
-      accept.type='button';accept.dataset.neighbour='welcome';
+      accept.type='button';accept.dataset.neighbour='welcome';accept.disabled=visit.blockers.length>0;
       accept.onclick=()=>{
         const error=welcomeResident(s,id,Number(bed.value));
-        notify(error||names[id]+' has joined the village.');
+        notify(error||(unlimited?names[id]+' has joined the village.':names[id]+' accepted and will move in about a month from now.'));
         again();
       };
     }

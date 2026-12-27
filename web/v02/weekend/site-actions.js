@@ -2,7 +2,7 @@
 // pipeline, including shelf pickups, perishability, breaks and return trips.
 export const SITE_ACTIONS={
   porch_cord:{
-    name:'Braid fibre cord',kind:'home',motion:'braid',work:85,
+    name:'Braid fibre cord',kind:'home',motion:'braid',work:145,
     input:{fibre:2},output:{rope:1},loss:'Short fibres and frayed ends',
   },
   split_logs:{
@@ -18,7 +18,7 @@ export const SITE_ACTIONS={
     input:{offcuts:2,hardware:1},output:{'produce-crates':1,offcuts:1},loss:'Fastener waste and splinters',
   },
   bind_basket:{
-    name:'Weave a harvest basket',kind:'covered-storage',motion:'weave',work:150,
+    name:'Weave a harvest basket',kind:'covered-storage',motion:'weave',work:270,
     input:{strips:2},output:{'harvest-basket':1},loss:'Trimmed bamboo strips',
   },
   fit_hoes:{

@@ -26,7 +26,7 @@ function reload(){
 const start=Math.acos(1-2*.76)*TIDE_PERIOD/(2*Math.PI);
 s.time=start-1;
 const {capacity}=fishStock(s);
-s.fishery={kg:capacity-.01,at:s.time-10};
+s.fishery={kg:capacity-.001,at:s.time-10};
 assert.equal(fishStock(s).stock,capacity,'recovery caps at the shared inlet capacity');
 s.fishery={kg:0,at:s.time};
 assert.match(queueProduction(s,line,'line_fish'),/recover/);
@@ -73,7 +73,7 @@ reload();
 s=restoreWithReason(stalled).state;
 enableFastNavigation(s);
 s.materials.stone+=storageCapacity(s)-storedMaterials(s);
-advanceUntil(s,()=>job(line).status.startsWith('Storage full'),{seconds:120,dt:.5,message:'blocked catch'});
+advanceUntil(s,()=>job(line).status.startsWith('Storage full'),{seconds:240,dt:.5,message:'blocked catch'});
 const expires=job(line).foodOutput.food[0].expires;
 s.time=expires;
 foodStorageStep(s,PROCESSES,MATERIALS);

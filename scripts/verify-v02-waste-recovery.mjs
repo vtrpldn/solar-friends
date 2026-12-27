@@ -9,11 +9,13 @@ for (const connected of [false,true]) {
   n.water[3]=8;
   sys.account.waterReceived+=8;
   autoConnectUtilities(s,PROJECTS);
-  sys.links.find(l=>l.kind==='sewage' && l.from===n.id).enabled=connected;
+  const pipe=()=>sys.links.find(l=>l.kind==='sewage' && l.from===n.id);
+  pipe().enabled=false;
   maintainWater(s);
   const job=s.operations.find(o=>o.site===n.id && o.water?.service);
   assert(job);
   advanceUntil(s,()=>job.work>0,{seconds:150,dt:1});
+  pipe().enabled=connected; // the drain opens while the collector is at work
   const loaded=restore(save(s));
   assert(loaded);
   enableFastNavigation(loaded);

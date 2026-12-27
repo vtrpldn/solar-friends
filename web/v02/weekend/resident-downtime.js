@@ -5,6 +5,8 @@ import {HOUR} from './weather.js';
 import {thermosBreak,shareThermos} from './everyday-life.js';
 import {routine,routineBonus} from './resident-decisions.js';
 import {COMMUNITY} from '../library/community-defs.js';
+import {enjoyVenue, venuePull, VENUE_FEEL} from './venue-feel.js';
+import {atOdds} from './friction.js';
 import {reserveLeisure, invited, shareLeisure, sitePosition, visitorsAt} from './leisure.js';
 import {profileFor} from './resident-personality.js';
 import {personalVisit} from './personal-hobbies.js';
@@ -75,7 +77,10 @@ export function idleActivity(s,r,i,dt,api) {
       api.go(r,activity.target);return;
     }
     activity.elapsed+=dt;
-    if(activity.kind!=='walk')r.needs.fun=Math.min(100,r.needs.fun+dt*.18);
+    // A venue with its own character restores in its own way (venue-feel.js).
+    const place=activity.communityKind;
+    if(place && activity.slot==null)enjoyVenue(r,place,dt,s.people.some(p=>p!==r && p.downtime?.site===activity.site && p.downtime.arrived && !p.walk.length));
+    else if(activity.kind!=='walk' && activity.slot==null)r.needs.fun=Math.min(100,r.needs.fun+dt*.18);
     // Company found while relaxing starts a conversation: readily by the fire,
     // now and then wherever two residents happen to be resting close by.
     const fire=activity.kind==='fire'||activity.kind==='table';
@@ -118,10 +123,12 @@ export function idleActivity(s,r,i,dt,api) {
     }
     const key=`site:${site.id}`;
     const invitation=venue && invited(s,site)?8:0;
-    const company=venue && visitorsAt(s,site).some(a=>a!==r)?2:0;
+    const visitors=venue?visitorsAt(s,site).filter(a=>a!==r):[];
+    const company=visitors.some(a=>atOdds(s,r,a))?-9:visitors.length?2:0;
+    const pull=VENUE_FEEL[kind]?venuePull(r,kind):0;
     const communityKind=COMMUNITY[kind]?kind:null;
     const curiosity=communityKind && !r.visitedVenues?.[kind]?2.75:0;
-    const score=3+curiosity+eveningVenue(s,site.key)+familiarCompany(s,r,site.id)+invitation+company+leisurePreference(r,kind)+(choice.kind==='fire'?(hour>=17||hour<7?4:-2):0)
+    const score=3+curiosity+eveningVenue(s,site.key)+familiarCompany(s,r,site.id)+invitation+company+pull+leisurePreference(r,kind)+(choice.kind==='fire'?(hour>=17||hour<7?4:-2):0)
       -(Math.hypot(site.x-r.x,site.z-r.z)/30)-penalty(key);
     candidates.push({...choice,communityKind,key,site:site.id,sheltered,score,building:site});
   }

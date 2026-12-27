@@ -1,6 +1,6 @@
 // Draws the "what changed" recap into its dialog. All text arrives from
 // time-skip-summary.js; this file only lays it out as a journal page.
-export function renderSkipSummary(dialog, summary, {openScreen = () => {}} = {}) {
+export function renderSkipSummary(dialog, summary, {openScreen = () => {}, visit = () => {}} = {}) {
   const el = (tag, text = '', className = '') => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -38,7 +38,14 @@ export function renderSkipSummary(dialog, summary, {openScreen = () => {}} = {})
       const line = el('div', '', [row.tone, row.quote ? 'quote' : ''].filter(Boolean).join(' '));
       const label = el('dt', row.label);
       if (row.detail) label.append(el('span', row.detail));
-      line.append(label, el('dd', row.value));
+      const value = el('dd', row.value);
+      if (row.alert) {
+        const go = el('button', row.alert.action);
+        go.type = 'button';
+        go.onclick = () => { dialog.close('screen'); visit(row.alert); };
+        value.append(' ', go);
+      }
+      line.append(label, value);
       list.append(line);
     }
     block.append(list);

@@ -45,7 +45,7 @@ const saved=restore(save(s));assert(saved&&carsSheltered(saved,PROJECTS),'finish
 upkeep(s).automatic=false;
 const before=upkeep(s).vehicles.map(v=>v.condition);
 upkeepStep(s,PROJECTS,GAME_DAY*VEHICLE_WEATHER_DAYS.open/3);
-for(const [i,v] of upkeep(s).vehicles.entries())assert(Math.abs(before[i]-v.condition-10/3)<1e-6,'a roof cuts weathering to a third');
+for(const [i,v] of upkeep(s).vehicles.entries())assert(Math.abs(before[i]-v.condition-10*VEHICLE_WEATHER_DAYS.open/VEHICLE_WEATHER_DAYS.sheltered)<1e-6,'a roof slows weathering');
 p.removal={mode:'demolish',work:0,required:100,status:'Demolishing'};
 assert(!carsSheltered(s,PROJECTS),'a shelter being taken down gives no cover');
 console.log('PASS car shelter: fixed parking site, resident construction, reachable car doors, slower weathering and saves');

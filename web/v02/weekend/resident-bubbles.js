@@ -1,7 +1,7 @@
 import {neighbourhoodSpeech} from './neighbourhood.js';
 import {everydayLine} from './everyday-life.js';
 import {rhythm} from '../residents/roster.js';
-import {onFoot} from './resident-control.js';
+import {onFoot,chosenWork} from './resident-control.js';
 import {dialogueBeat} from './resident-motion.js';
 import {voice,needVoice} from './resident-dialogue.js';
 import {residentProject,projectLabel} from './project-ui.js';
@@ -19,7 +19,8 @@ export function speech(s,r,fast=false){
   if(task?.kind==='social'){
     const friend=s.people.find(p=>p.id===task.partner);
     if(!friend?.needTask?.elapsed || friend.needTask.partner!==r.id || friend.walk.length || r.walk.length)return;
-    if(onFoot(friend) || onFoot(r))return;
+    // A walker talks only when the player asked to.
+    if([friend,r].some(p=>onFoot(p) && chosenWork(p)?.kind!=='talk'))return;
     const beat=dialogueBeat(Math.min(task.elapsed,friend.needTask.elapsed));
     const script=task.conversation;
     if(beat>=0 && (script?.lead===r.id)===(beat%2===0))return script?.lines?.[beat];

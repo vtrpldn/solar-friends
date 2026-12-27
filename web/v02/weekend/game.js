@@ -1,4 +1,5 @@
 import {installStops,advanceWatch} from './advance-watch.js';
+import {readTroubles,recapAlerts} from './advance-stops.js';
 import {installAlbum} from './photo-album.js';
 import {projectShort} from './screenings.js';
 import {hobbyFor} from './personal-hobbies.js';
@@ -12,7 +13,8 @@ import {createOcean,createIntakeGuide} from './ocean.js';
 import {createDesalinationKit,createTidalStation} from '../library/seashore.js';
 import {reachMetres,coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} from './coast-layout.js';
 import {renderShelves} from './storage-ui.js';
-import {ANIMAL_RATIONS,PASTURE_CAPACITY} from './animal-care.js';
+import {ANIMAL_RATIONS,PASTURE_CAPACITY,HERD_SIZE,headCount,rationFor} from './animal-care.js';
+import {showHerd} from './herd-look.js';
 import {renderQuintal} from './quintal-ui.js';
 import {renderSeedHouse} from './seed-house-ui.js';
 import {renderLeisure} from './leisure-ui.js';
@@ -40,7 +42,7 @@ import {basicNeeds,renderBasicNeeds} from './basic-needs.js';
 import {installAlerts} from './alert-center.js';
 import {installAccessibility,reducedMotion} from './accessibility.js';
 import {createVillageScreens} from './village-screen.js';
-import {forecast,weatherText,HOUR} from './weather.js';
+import {calendar,weatherText,HOUR} from './weather.js';
 import {environmentInfo} from './environment-info.js';
 import {createDiagnostics,copyDiagnostics} from './diagnostics.js';
 import {bedWorld,ensureCultivation} from './cultivation.js';
@@ -48,6 +50,10 @@ import {cultivationSignature,harvestSignature,createCultivationModel} from './cu
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import {reviewClearing, reviewParking, reviewRemoval, showPlacementQuote} from './building-decisions.js';
+import {renderGoals} from './goals-ui.js';
+import {setShift} from './shift-roster.js';
+import {constructionReason} from './build-wait.js';
+import {purchaseWarning} from './money-ahead.js';
 import {undoRemoval,canUndoRemoval} from './building-lifecycle.js';
 import {returnPickup,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
@@ -55,8 +61,10 @@ import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
 import {marketJourney} from './market-activity.js';
 import {riverPowerPreview} from './river-power.js';
-import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
+import {OUTSIDE_JOBS, FULL_DAY_HOURS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
+import {comfortText} from './house-comfort.js';
+import {renderLocalParts} from './local-parts-ui.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
 import {spendableMoney} from './procurement-budget.js';
@@ -99,22 +107,30 @@ import {installAudio} from './audio.js';
 import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_REACH} from './world-settings.js';
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
-import {profileFor,friendshipLabel} from './resident-personality.js';
+import {profileFor,experienceBonus} from './resident-personality.js';
+import {renderRelationships,renderDream} from './relationships-ui.js';
 import {siteMotion} from './site-actions.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
-import {residentPlan,disciplines,level} from './resident-decisions.js';
-import {currentThought,aspirationStatus} from './resident-mind.js';
+import {residentPlan,disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
+import {currentThought} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
+import {wellbeingLines} from './wellbeing.js';
 import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
 import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
-import { terraform, undoTerrainEdit } from "./terraform.js";
+import { byHand, gradingText, shapeLand, strokeQuote, undoShaping } from "./earthworks.js";
+import { createStormUI, outlookText } from "./storm-ui.js";
+import { setStandingOrder } from "./storms.js";
+import { REPLANT, heightShare, isReplant, replantSites, seedlingAt, stumpText, treeAgeText, treeGrowth } from "./replanting.js";
+import { confirmSighting, recordAnswer } from "./field-study.js";
 import { roadLine } from "./placement-helpers.js";
 import { prepareHouseLighting, updateHouseLighting, selectBuildingLights } from "./house-lighting.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
+import { findInstallation } from "./utility-lines.js";
+import { placementHint } from "./utility-planning-ui.js";
 import { townCarPose } from "./town-trip.js";
 import { accessRoadAt, PARKING_SITE } from "./road-layout.js";
 import { MAP_CELLS, MAP_HALF, CELL_MIN, CELL_MAX } from "./map-size.js";
@@ -205,6 +221,9 @@ import {
   cancelProject, cancelProjectError,
   supplyRun,
   resolveRain,
+  chooseStorm,
+  chooseDrySpell,
+  siteGrading,
   finished,
   tick,
   save,
@@ -670,7 +689,7 @@ function waitingLoads() {
   let count = 0;
   for (const p of s.projects) {
     const def = PROJECTS[p.key];
-    if (!def || def.natural || p.natural || p.pendingMaterials || p.removal || !(def.work > 0) || p.work >= def.work) continue;
+    if (!def || def.natural || p.natural || p.pendingMaterials || p.localSupply || p.removal || !(def.work > 0) || p.work >= def.work) continue;
     const carried = s.people.reduce((n, r) => n + (r.job === p.id && r.cargo ? r.haulLoads || 1 : 0), 0);
     count += Math.max(0, requiredLoads(p) - p.delivered - (p.staged || 0) - carried);
   }
@@ -889,7 +908,7 @@ function syncBuildings() {
     let entry = buildings.get(p.id);
     // A standing wild tree never moves. Re-seat it when terrain changes,
     // and use the normal replacement path as soon as it becomes a stump.
-    if(def.kind==='wild-tree' && !p.felled && entry?.standingTree===p &&
+    if(def.kind==='wild-tree' && !p.felled && !p.young && entry?.standingTree===p && !entry.growing &&
        entry.terrainRevision===terrainRevision)continue;
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
@@ -962,7 +981,7 @@ function syncBuildings() {
       buildings.set(p.id, entry);
     }
     if(entry.houseLighting?.panes.length)emitters.set(p.id,entry);
-    if(entry.animals.length)entry.pen=p;
+    if(entry.animals.length){entry.pen=p;if(HERD_SIZE[entry.asset])showHerd(entry,p,entry.asset);}
     entry.root.position.copy(
       world(p.x + (footprint(p)[0] - 1) / 2, p.z + (footprint(p)[1] - 1) / 2),
     );
@@ -981,6 +1000,8 @@ function syncBuildings() {
     if (natureLook && def.kind === 'wild-tree') {
       const look = treeLook(s, PROJECTS, p);
       applyTreeLook(entry.root, look, (x, z) => elevationAt(x, z, s.elevationSeed, s.terrainPads));
+      entry.growing = !!p.young;
+      if (p.young) entry.root.scale.multiplyScalar(heightShare(treeGrowth(p, calendar(s.time).absoluteDay)));
       if (menuPreview && !p.felled) entry.root.scale.multiplyScalar(1.7);
       if (!p.felled && !entry.shaped) { shapeTree(entry.root, look); entry.shaped = true; }
       if (p.felled) {
@@ -1598,6 +1619,10 @@ function previewMapAction(e) {
       });
       terrainBrush.geometry.dispose();
       terrainBrush.geometry = new THREE.BufferGeometry().setFromPoints(points);
+      const tool = $("terrain-tool").value;
+      const quote = strokeQuote(s,point.x,point.z,tool,radius,tool==="flatten" ? flattenLevel ?? point.y : null);
+      $("terrain-cost").textContent = !quote ? "This ground is protected or already in shape."
+        : quote.cost ? `This stroke: ${Math.max(1,Math.round(quote.volume))} m³ · ${brl(quote.cost)}` : "This stroke is free.";
     }
     return;
   }
@@ -1632,10 +1657,18 @@ function refreshQuote() {
   if (!placementInfo || placementInfo.key !== placing) return;
   const {name,issue,count} = placementInfo;
   const quote = blueprintQuote(s,placing,count);
-  const signature=JSON.stringify([name,issue,quote]);
+  let levelling = placementInfo.grading;
+  if (levelling?.cost > Math.max(0,quote.remaining)) levelling = byHand(levelling);
+  if (levelling?.cost) {
+    quote.total = Math.round((quote.total + levelling.cost)*100)/100;
+    quote.remaining = Math.round((quote.remaining - levelling.cost)*100)/100;
+  }
+  quote.levelling = levelling ? gradingText(levelling) : '';
+  const caution=issue||quote.error?'':purchaseWarning(s,quote.total,PROJECTS,PROCESSES,MATERIALS);
+  const signature=JSON.stringify([name,issue,quote,caution]);
   if (placementInfo.signature!==signature) {
     placementInfo.signature=signature;
-    showPlacementQuote($("placement-quote"),name,quote,issue,s.mode==="sandbox");
+    showPlacementQuote($("placement-quote"),name,quote,issue,s.mode==="sandbox",caution);
     ghost.material.color.set(issue || quote.error ? "#c26847" : "#d9eda5");
   }
   positionQuote();
@@ -1697,6 +1730,10 @@ function updatePlacementPreview() {
     else if(!error && placing==='hydro')hint=riverPowerPreview(s,cell,moving);
     if(!error && placing==='water-pump' && seaIntake(cell.x,cell.z,s.landSeed))
       hint='Sea intake · Fit the seawater filter after construction. '+hint;
+    if(!error && placing!=='road'){
+      const line=placementHint(s,placing,cell,moving);
+      if(line)hint=facts(hint,PROJECTS[placing].name+' · '+line);
+    }
     if (placing === "road") {
       entranceMarker.visible=false;
       const line = painting ? (painting.tooLong ? null : painting.cells)
@@ -1722,8 +1759,13 @@ function updatePlacementPreview() {
     }
     if (placing==="road" && erasingPath) $("placement-quote").hidden=true;
     else if (!moving && !PROJECTS[placing].fixedSite) {
-      placementInfo={name:quoteName,key:placing,issue:siteIssue,count:quoteCount};
+      placementInfo={name:quoteName,key:placing,issue:siteIssue,count:quoteCount,
+        grading:!error && placing!=="road" ? siteGrading(s,placing,cell.x,cell.z,placementRotation) : null};
       refreshQuote();
+    }
+    if (!error && moving) {
+      const grading=gradingText(siteGrading(s,placing,cell.x,cell.z,placementRotation));
+      if (grading) hint = hint ? `${grading}. ${hint}` : grading;
     }
     message(
       hint ||
@@ -1774,16 +1816,17 @@ function activateMap(e) {
   const {x,z}=placementCell(p);
   if (openPanel === "terrain-panel") {
     if (terrainStroke) terrainStroke.point = p;
-    const old = s.terrainPads.find(p=>p.terraform);
     const tool = $("terrain-tool").value;
     if (tool === "flatten" && flattenLevel === null) flattenLevel = p.y;
-    if (terraform(s,p.x,p.z,tool,Number($("terrain-radius").value),flattenLevel)) {
-      terrainHistory.push(old);
+    const shaped = shapeLand(s,p.x,p.z,tool,Number($("terrain-radius").value),flattenLevel);
+    if (!shaped.error) {
+      terrainHistory.push(shaped.undo);
       if (terrainHistory.length>20) terrainHistory.shift();
       $("terrain-undo").disabled = false;
       syncTerrain(); syncBuildings(); persist();
-      message("Terrain updated · no materials, money or resident work used.");
-    } else message("No change here. Try open ground away from protected areas.");
+      message(shaped.cost ? `Moved ${Math.max(1,Math.round(shaped.volume))} m³ of earth for ${brl(shaped.cost)}.` : "Terrain updated.");
+      refreshUI();
+    } else message(shaped.error);
     $("terrain-level").textContent = flattenLevel === null ? "Flatten uses the height of your first click." : `Flatten height: ${flattenLevel.toFixed(1)} m`;
     return;
   }
@@ -1854,7 +1897,9 @@ function activateMap(e) {
           x < p.x + footprint(p)[0] &&
           z >= p.z &&
           z < p.z + footprint(p)[1],
-      )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id || null;
+      )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id ||
+      s.projects.find(p=>p.felled && p.x===x && p.z===z)?.id || null;
+    openedStump = s.projects.find(p=>p.id===selected)?.felled ? selected : null;
     if (!selected && coastAt(x,z,0,s.landSeed))message(tideText(s.time)+' · Click the tide beside the clock to visit the shore.');
     if (selected && lenses.active && openPanel) setPanel(null);
     renderUI();
@@ -2169,6 +2214,18 @@ $("uphill").onclick = () => {
   message(s.log[0]);
   renderUI();
 };
+const stormUI = createStormUI({
+  defs: PROJECTS,
+  count: id => materialCount(s, id),
+  act(kind, choice) {
+    const error = kind === "storm" ? chooseStorm(s, choice) : chooseDrySpell(s, choice);
+    message(error || {secure:"Roofs, panels and tanks are tied down.",crops:"The crop beds are covered.",mulch:"The beds are mulched.",none:"The village will take the weather as it comes."}[choice]);
+    persist();
+    refreshUI();
+    return error;
+  },
+  order(choice) { setStandingOrder(s, choice); persist(); refreshUI(); },
+});
 let catchUpSeconds = 0;
 const pace = createPace();
 function updatePauseButton() {
@@ -2215,7 +2272,7 @@ setSpeed(speed);
 $("speed").onclick = () => setSpeed([1,4,8,16][([1,4,8,16].indexOf(speed)+1)%4]);
 let skippingTime = false, skipWasPaused = false;
 const skipDialog = $("time-skip-dialog");
-const stops=installStops(s,PROJECTS,$('advance-watch'),$('skip-start'));
+const stops=installStops(s,PROJECTS,$('advance-watch'),$('skip-start'),readTroubles);
 function renderSkipMilestones() {
   const days = Number($("skip-days").value) * (skippingTime ? 1 - $("skip-progress").value : 1);
   const events = upcomingMilestones(s, Number.isFinite(days) && days > 0 ? days : 0, {projects: PROJECTS, materials: MATERIALS});
@@ -2281,7 +2338,7 @@ $("skip-form").onsubmit = async event => {
   let skipCompleted = false, reasons;
   try {
     ({completed: skipCompleted,reasons} = await skipDays(s, skipRequested, {
-      watch:advanceWatch(s,s.advanceStops,PROJECTS),
+      watch:advanceWatch(s,s.advanceStops,PROJECTS,readTroubles),
       fast: $("skip-fast").checked,
       cancelled: () => stopped,
       progress: fraction => {
@@ -2317,8 +2374,8 @@ $("skip-form").onsubmit = async event => {
     skipDialog.close();
     renderSkipSummary(skipSummaryDialog, summarizeSkip(skipBefore, s, {
       projects: PROJECTS, materials: MATERIALS, recipes: PROCESSES,
-      requestedDays: skipRequested, completed: skipCompleted,
-    }), {openScreen: screen => management.open(screen)});
+      requestedDays: skipRequested, completed: skipCompleted, alerts: recapAlerts(s),
+    }), {openScreen: screen => management.open(screen), visit: visitAlert});
     if(reasons){
       const line=$('skip-summary-stopped');
       line.hidden=false;
@@ -2537,6 +2594,7 @@ function renderUtilityNetwork(sys) {
 function batchOptions(state,p){
   return Object.entries(PROCESSES)
     .filter(([id,d])=>d.kind===PROJECTS[p.key].kind && !d.muck && !d.bedAction &&
+      (d.kind!=='wild-tree' || isReplant(id)===!!p.felled) &&
       (id!=='desalination'||seaIntake(p.x,p.z,state.landSeed)) &&
       !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
     .map(([id,d])=>[id,d.name]);
@@ -2567,7 +2625,7 @@ function renderUtilityUI() {
   $("production-activity").hidden = !activity;
   $("production-controls").hidden = !$("production").value;
   const upgrade = p && $("production").value === "solar_upgrade" ? upgradeAction(p, s.operations || []) : null;
-  $("queue-production").textContent = p && PROJECTS[p.key].kind==='wild-tree' ? 'Cut this tree' : p && PROJECTS[p.key].natural ? 'Gather resources' : 'Start batch';
+  $("queue-production").textContent = p?.felled ? 'Plant a tree' : p && PROJECTS[p.key].kind==='wild-tree' ? 'Cut this tree' : p && PROJECTS[p.key].natural ? 'Gather resources' : 'Start batch';
   if(p?.key==='fishing-pier')$('queue-production').textContent=fishingAction($('production').value,s.time);
   if(p?.key==='wild-shellfish')$('queue-production').textContent=tideAt(s.time).low?'Gather shellfish':'Queue for low tide';
   if($('production').value==='desalination')$('queue-production').textContent=p.desalination?'Filter installed':'Fit seawater filter';
@@ -2595,7 +2653,8 @@ function renderUtilityUI() {
   if(p && PROJECTS[p.key].kind==='wild-tree' && !op && !p.felled){
     const z=(p.z-32)*2;
     const metres=Math.abs((p.x-32)*2-riverCenter(z,s.landSeed))-riverWidth(z,s.landSeed);
-    $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling removes the canopy. Dispersed seeds may return to a clear gap.';
+    $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling removes the canopy. You can replant the stump with a native seedling.';
+  }else if(p?.felled){$("building-service").textContent=op?.status||'';
   }else if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent;$("building-service").textContent=facts(`${status.state}: ${status.reason}`,rest);}
   const recipe=PROCESSES[$("production").value];
   if(p?.key==='fishing-pier')$('building-service').textContent=fishSummary(s)+(batchBlocker&&!activity?' · '+batchBlocker:'');
@@ -2693,7 +2752,7 @@ $("terrain-tool").onchange = $("terrain-pick").onclick = () => {
   $("terrain-level").textContent = "Flatten uses the height of your first click.";
 };
 $("terrain-undo").onclick = () => {
-  const result = undoTerrainEdit(s, terrainHistory);
+  const {result, refund} = undoShaping(s, terrainHistory);
   if (result === 'empty') return;
   // A pending path-cancellation notice must not replace this newer result.
   latestMessage = s.log[0];
@@ -2706,7 +2765,8 @@ $("terrain-undo").onclick = () => {
   $("terrain-undo").disabled = !terrainHistory.length;
   message(result === 'partial'
     ? "Open ground restored. Protected ground is pending. Retry when clear, before reloading."
-    : "Terrain edit undone.");
+    : refund ? `Terrain edit undone. ${brl(refund)} returned.` : "Terrain edit undone.");
+  refreshUI();
 };
 // Where focus lands when a panel opens, and where it returns when it closes.
 let panelOpener = null;
@@ -2764,11 +2824,12 @@ $("people").addEventListener('close',()=>{
 });
 $("toggle-build-list").onclick = () => setPanel(null);
 filterBuildings();
-let arrivalMessageShown = false;
+let arrivalMessageShown = false, openedStump = null;
 function renderUI() {
   // Felled trees stay in the land history, but their work controls and
   // outline must disappear before rendering the next selection.
-  if (selected !== null && s.projects.find(p => p.id === selected)?.felled) {
+  // A stump clicked on afterwards opens again, to replant it.
+  if (selected !== null && selected !== openedStump && s.projects.find(p => p.id === selected)?.felled) {
     selected = null;
     inspectionOrigin = null;
   }
@@ -2795,6 +2856,7 @@ function renderUI() {
         Math.round(n.power * 10),
       ]),
       s.infrastructure.links.map((l) => [l.id, Math.floor(l.work), l.enabled]),
+      s.infrastructure.lines?.map((l) => [l.id, Math.floor(l.work)]),
     ],
     s.operations?.map((o) => [o.id, o.done, Math.floor(o.work), o.status]),
     $("purchase").value,
@@ -2803,13 +2865,16 @@ function renderUI() {
     s.rain,
     s.rainSeen,
     s.rainResolved,
+    s.ties?.hour, s.ties?.asked.length,
+    s.storms,
+    s.nature?.seeds.length,
     selected,
     placing,
     s.log,
     s.events,
     s.people.map((r) => [r.home, r.action, r.unpack?.load, r.unpack?.phase, r.canoe?.stage, r.job, r.cargo, r.stockRun, r.haulLoads, r.tentPhase, r.needTask?.label, r.needBlocked, Math.floor(r.work/10), JSON.stringify(r.friendships), JSON.stringify(r.mind), downtimeLabel(r), r.needTask?.elapsed>0, ...needMeters(r).map(([,value])=>Math.round(value))]),
     s.projects.map((p) => [
-      p.id, p.delivered, p.staged, p.pendingMaterials, p.stores, p.storagePaused,
+      p.id, p.delivered, p.staged, p.pendingMaterials, p.localSupply, p.stores, p.storagePaused,
       p.removal && [p.removal.status,!!p.removal.work,Math.floor(100*p.removal.work/p.removal.required)],
       Math.floor((p.work / PROJECTS[p.key].work) * 100),
     ]),
@@ -2820,6 +2885,7 @@ function renderUI() {
   renderArrivalMessages();
   renderVillageControls();
   renderCampProgress();
+  renderVillageGoals();
   renderSupplyCounters(needs);
   alerts.render(needs, uiActive() && !arrivalPreview && s.stage === "playing");
   renderClockAndWeather();
@@ -2870,6 +2936,24 @@ function renderCampProgress() {
       ? "Residents will set up the included latrine. A private toilet is optional."
       : unplaced ? "Choose Camp gear to place the remaining items." : "Builders join projects automatically.";
   $("camp-loads").textContent=`${outOf(s.unpack.delivered.length, campLoads(s).length)} loads delivered · ${crew ? crew+" unpacking" : unplaced?unplaced+" still to place":"More to unload"}`;
+}
+// What to aim for next. The camp card has this corner until everything is unpacked.
+function runGoal(action) {
+  if (action.unhide) { delete s.goals.hidden; persist(); refreshUI(); return; }
+  if (action.hide) { s.goals.hidden=true; message('Goals hidden. Find them again in Almanac → Overview.'); persist(); refreshUI(); $("world").focus({preventScroll:true}); }
+  else if (action.prioritize) { prioritize(s,action.prioritize); message(s.log[0]); persist(); refreshUI(); }
+  else if (action.build) { setPanel(null); startPlacement(action.build); }
+  else if (action.category) { $("build-category").value=action.category; $("build-search").value=""; filterBuildings(); setPanel("build"); }
+  else if (action.roster) {
+    management.open('finances',{section:'cash'});
+    document.querySelector('.shift-roster')?.scrollIntoView({block:'start'});
+    document.querySelector('.shift-roster button:enabled')?.focus({preventScroll:true});
+  }
+  else management.open(action.screen,action.options);
+}
+function renderVillageGoals() {
+  const free=uiActive()&&!arrivalPreview&&s.stage==='playing'&&s.mode!=='sandbox'&&$("camp-progress").hidden;
+  renderGoals($("village-goals"),s,free&&!selected&&!openPanel&&!placing&&!farmingUI?.placingField()&&(!s.unpack||campDismissed),runGoal);
 }
 function renderVillageControls() {
   const active = uiActive();
@@ -2952,7 +3036,8 @@ function renderClockAndWeather() {
     $('locate-pier').hidden=!s.projects.some(p=>p.key==='fishing-pier');
     for(const id of ['locate-bed','site-pump','site-tidal','site-pier','locate-pier'])$(id).disabled=!uiActive();
   }
-  $("weather-forecast").textContent=forecast(s).map(d=>`Day ${d.day}: ${d.rain}, ${d.temperature}`).join(" · ");
+  $("weather-forecast").textContent=outlookText(s);
+  stormUI.render(s, uiActive() && !arrivalPreview && !openPanel && !placing && !selected);
   const environment=environmentInfo(s);
   $("calendar-date").textContent=environment.date;
   $("calendar-date").title=`Year ${environment.year} · ${environment.season} · 365-day game calendar`;
@@ -3019,6 +3104,7 @@ function renderProjectLists() {
 
 // Residents panel: the roster and the selected resident's tabs.
 function renderResidents() {
+  if(!s.people.some(r=>r.id===expandedResident))expandedResident=s.people[0].id;
   $("roster").replaceChildren();
   $("resident-detail").replaceChildren();
   for (const r of s.people) {
@@ -3086,6 +3172,7 @@ function renderResidents() {
     const jobProject = residentProject(s, r);
     if (jobProject) status.textContent += ` · ${projectLabel(jobProject, PROJECTS,s)}`;
     if(r.needBlocked && !r.needTask) status.textContent += ` · ${r.needBlocked}`;
+    if(r.farewell)status.textContent='Saying goodbye';
     if(r.welcome)status.textContent=r.id===r.welcome.guest?'Settling in':'Showing a neighbour home';
     status.className = "resident-status";
     const needs=document.createElement('div');
@@ -3176,10 +3263,11 @@ function renderResidents() {
         follow.onclick=()=>{setPanel(null);management.open(plan.screen);};
         choices.lastElementChild.append(document.createElement('br'),follow);
         detail.append(choices);
+        const wellbeing=wellbeingLines(s,r);
+        if(wellbeing.length){paragraph('How life here is going','h3');wellbeing.forEach(line=>paragraph(line));}
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
-        const wish=aspirationStatus(s,r,PROJECTS);
         for(const e of (s.fieldNotes?.entries||[]).filter(e=>e.people.includes(r.id)).slice(0,3))paragraph(e.text);
-        paragraph('A personal hope','h3');paragraph(`${wish.label} · ${wish.status}`);paragraph(wish.reason);
+        renderDream(detail,s,r,PROJECTS);
         paragraph('About '+r.name,'h3');paragraph(profile.bio);
         paragraph(profile.effect);paragraph(`Enjoys ${profile.hobby.toLowerCase()}.`);
         const hobby=hobbyFor(r);
@@ -3212,6 +3300,19 @@ function renderResidents() {
           const job = OUTSIDE_JOBS[r.id];
           schedule.append(repeat, `Repeat a ${job.hours}-hour shift on weekdays (${brl(job.pay)} gross)`);
           work.append(schedule);
+          const longer = document.createElement('label');
+          const full = document.createElement('input');
+          full.type = 'checkbox';
+          full.dataset.fullDay = '';
+          full.checked = !!r.outsideFullDay;
+          full.disabled = !r.outsideJobEnabled;
+          full.onchange = () => {
+            setShift(s, r, full.checked ? FULL_DAY_HOURS : job.hours);
+            refreshWork();
+            $('resident-detail').querySelector('[data-full-day]')?.focus();
+          };
+          longer.append(full, `Make it ${FULL_DAY_HOURS} hours (${brl(job.pay * FULL_DAY_HOURS / job.hours)} gross)`);
+          work.append(longer);
           detail.append(work);
         }
         if(s.gear?.some(g=>g.packed)){
@@ -3252,35 +3353,24 @@ function renderResidents() {
         const list=document.createElement('div');list.className='resident-specialties';
         for(const key of profile.strengths){if(!PROJECTS[key])continue;const chip=document.createElement('span');chip.textContent=PROJECTS[key].name;list.append(chip);}
         detail.append(list);
-        const bonus=Math.min(15,Math.max(0,r.work)/100);
+        const bonus=experienceBonus(r)*100;
         paragraph('Learning by doing','h3');paragraph(`+${Math.floor(bonus)}% speed on all work`);
         const progress=document.createElement('progress');progress.max=15;progress.value=bonus;progress.setAttribute('aria-label','Experience bonus');detail.append(progress);
-        paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus.');
+        paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus after a year of full-time work.');
         paragraph('Practical skills','h3');
+        paragraph(`The basics of a skill take ${SKILL_HOURS[1]} hours of practice, a trade course ${SKILL_HOURS[2]} and mastery ${SKILL_HOURS[5].toLocaleString('en')}.`);
         paragraph('Trading helps decide who drives to town. Each level in other skills adds 2% work speed. Building alongside a more experienced friend speeds up learning.');
         const skills=document.createElement('div');
         skills.className='resident-practice';
         for(const [field,title] of Object.entries(disciplines)){
           const row=document.createElement('label'),meter=document.createElement('progress');
-          const value=r.practice?.[field]||0;
-          row.textContent=title+' · '+level(r,field)+'/5';
-          meter.max=1500;meter.value=value;meter.setAttribute('aria-label',title+' practice');
+          row.textContent=`${title} · ${level(r,field)}/5 · ${Math.floor((r.practice?.[field]||0)/HOUR)} h`;
+          meter.max=1;meter.value=levelProgress(r,field);meter.setAttribute('aria-label',title+' practice');
           row.append(meter);skills.append(row);
         }
         detail.append(skills);
       } else {
-        paragraph('Growing together','h3');paragraph('Residents make time for willing friends, shared interests, and listening. Sleep, urgent needs, and quiet time come first.');
-        for(const friend of s.people.filter(p=>p!==r)){
-          const score=r.friendships?.[friend.id]||0,row=document.createElement('div');row.className='relationship-row';
-          const img=document.createElement('img');illustrate(img,friend.id);img.alt='';
-          const text=document.createElement('div');const n=document.createElement('strong');n.textContent=friend.name;
-          const label=document.createElement('p');label.textContent=friendshipLabel(score);
-          const bar=document.createElement('progress');bar.max=100;bar.value=score;bar.setAttribute('aria-label',`Friendship with ${friend.name}`);
-          text.append(n,label,bar);
-          const memory=r.mind?.memories.find(m=>m.other===friend.id);
-          if(memory){const note=document.createElement('p');note.textContent=memory.text;text.append(note);}
-          row.append(img,text);detail.append(row);
-        }
+        renderRelationships(detail,s,r,{illustrate,changed:text=>{message(text);uiSignature='';persist();renderUI();}});
       }
       $("resident-detail").append(detail);
     }
@@ -3380,6 +3470,7 @@ function renderBuildCatalog() {
     b.querySelector(".build-cost").textContent = s.mode === "sandbox" ? `Free · ${footprint}`
       : !missing.length ? `Materials in stock · ${footprint}`
       : s.autoBuy === false ? `Missing materials · auto-buy off · ${footprint}`
+      : !purchase.cost && Object.keys(purchase.make||{}).length ? `Materials made here · ${footprint}`
       : !purchase.cost ? `Needs local materials · ${footprint}`
       : blocked && shortfall > 0 ? `${brl(total)} · ${brl(shortfall)} short · ${footprint}`
       : blocked ? `${brl(total)} · supplies unavailable · ${footprint}`
@@ -3460,37 +3551,45 @@ function renderSelection() {
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
     if(p.key==='wetland')$('selected-benefit').textContent='Reed beds reclaim greywater for nearby crops. This water is reserved for irrigation.';
     if(PROJECTS[p.key].kind==='apiary')$('selected-benefit').textContent='Nearby blossoms support honey production. Bees help orchards and pumpkins within 12 cells.'+(p.forage==null?'':' Local forage '+Math.round(100*p.forage)+'%.');
-    if(PROJECTS[p.key].kind==='kitchen'&&p.condition<40)$('selected-benefit').textContent+=' Worn equipment slows cooking. Service restores full speed.';
+    if(PROJECTS[p.key].kind==='kitchen'&&p.condition<70)$('selected-benefit').textContent+=' Worn equipment slows cooking. Service restores full speed.';
     if(isTidalGenerator(s,p))$('selected-benefit').textContent='Tidal current · '+tidalPower(s.time).toFixed(2)+' kW available now. Peaks at 1.2 kW between tides. The built-in battery covers slack water.';
     if(p.key==='fishing-pier')$('selected-benefit').textContent='Residents take this canoe offshore and bring the catch home. Line fishing yields 2 kg anytime. Nets yield 5 kg around high tide.';
+    if(p.felled){
+      $('selected-benefit').textContent=stumpText(s,p);
+      $('selected-state').textContent=seedlingAt(s,p.id)?'Young tree':'Cleared tree';
+    }
     if(PROJECTS[p.key].kind==='wild-tree'&&!p.felled){
-      $('selected-benefit').textContent=fieldNote(s,p,PROJECTS);
-      if(!productionActivity(s,p,PROCESSES))$('selected-state').textContent='Wild tree';
+      $('selected-benefit').textContent=[treeAgeText(s,p),fieldNote(s,p,PROJECTS)].filter(Boolean).join(' ');
+      if(!productionActivity(s,p,PROCESSES))$('selected-state').textContent=p.young?'Young tree':'Wild tree';
     }
     if(p.key==='wild-shellfish')$('selected-benefit').textContent=PROJECTS[p.key].description;
     if(p.key==='water-pump')$('selected-benefit').textContent=seaIntake(p.x,p.z,s.landSeed)
       ? p.desalination?'Sea intake · Up to 24 L/h of fresh water at 0.18 kW.':'Sea intake · Needs a filter before use. Supply 1 pump, 2 plumbing packs and 1 electrical pack.'
       : 'Freshwater intake · Up to 600 L/h from the river or a nearby well.';
+    if(PROJECTS[p.key].kind==='home'&&!p.removal)$('selected-benefit').textContent=[$('selected-benefit').textContent,comfortText(s,p,PROJECTS[p.key])].filter(Boolean).join(' ');
     $("selected-benefit").hidden = !$("selected-benefit").textContent;
     $("construction-summary").hidden = p.work >= PROJECTS[p.key].work;
     $("construction-detail").textContent = construction.detail;
     $("construction-workers").textContent = construction.workers;
+    $("construction-reason").textContent = p.work < PROJECTS[p.key].work && s.mode !== "sandbox" ? constructionReason(s,p) : "";
+    renderLocalParts($("local-parts"),s,p,changed);
     if (p.work < PROJECTS[p.key].work)
       constructionMeters(p, PROJECTS[p.key], requiredLoads(p), $("construction-summary").querySelector(".construction-meters"));
     const livestock =
       p.key === "coop"
-        ? " Housing: 3 hens / 3 places."
+        ? ` Housing: ${headCount(p,"coop")} hens / ${HERD_SIZE.coop*2} places.`
         : p.key === "goat_pasture" ||
             (p.key === "goat-pasture-empty" && p.stocked)
-          ? " Housing: 2 goats / 2 places."
+          ? ` Housing: ${headCount(p,"goat_pasture")} goats / ${HERD_SIZE.goat_pasture*2} places.`
           : p.key === "goat-pasture-empty"
-            ? " Housing: 0 goats / 2 places."
+            ? " Housing: 0 goats / 4 places."
             : "";
     const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
-      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
-    disabledReason($("priority"), "Construction is complete; this building no longer needs construction priority.");
-    $("priority").disabled = p.work >= PROJECTS[p.key].work;
+      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : p.localSupply ? "Residents are making the rest of the materials." : "Materials reserved."} ${p.localSupply ? "Full bill" : "Reserved bill"}: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
+    disabledReason($("priority"), p.work < PROJECTS[p.key].work ? "Residents already build this first." : "Construction is complete; this building no longer needs construction priority.");
+    $("priority").disabled = p.work >= PROJECTS[p.key].work || !!p.prioritized;
+    $("priority").textContent = p.prioritized && p.work < PROJECTS[p.key].work ? "✓ Next in line" : "Do this next";
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;
     const cancelError = cancelProjectError(s, p.id);
     $("cancel-project").disabled = !!cancelError;
@@ -3515,6 +3614,11 @@ for (const group of RESOURCE_GROUPS) {
 }
 const villageScreens=createVillageScreens({
   panel:$("village-screen"),illustrate,batchOptions,
+  goal:action=>{
+    if (action.build||action.category) $("management").close();
+    runGoal(action);
+    if (action.prioritize) management.open('overview');
+  },
   changed:text=>{persist();refreshUI();message(text);},
   open:(screen,options)=>management.open(screen,options),
   inspect:id=>{
@@ -3538,6 +3642,7 @@ management = createManagement({
   build: (key) => { setPanel(null); document.querySelector(".view-menu").open = false; startPlacement(key); },
   beforeOpen: () => { releaseAnimal();if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("systems-menu").open = $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
   watchWildlife(visit,live){
+    if(live&&confirmSighting(s,visit.id))persist();
     setPanel(null);selected=null;
     focus(visit);
     if(live){
@@ -3550,6 +3655,26 @@ management = createManagement({
     camera.zoom=live?6:2.4;camera.updateProjectionMatrix();controls.update();
     requestSceneRender();
     refreshUI();
+  },
+  answerFieldQuestion(id,right){
+    if(recordAnswer(s,id,right))persist();
+  },
+  // Up to a dozen stumps at a time, as many as there are seedlings for.
+  replanting: {
+    plan(){
+      const stock=materialCount(s,'tree_starts'),open=replantSites(s,PROJECTS,footprint).length;
+      return {stock,sites:Math.min(12,open,s.mode==='sandbox'?12:stock),error:!s.nature?'Wait for the first survey of the land.':!open?'No cleared places need trees now.':!stock&&s.mode!=='sandbox'?'No native seedlings in store. Gather them from grove seedlings or order them in town.':''};
+    },
+    run(){
+      let planted=0,error='';
+      for(const p of replantSites(s,PROJECTS,footprint,this.plan().sites)){
+        error=queueProduction(s,p.id,REPLANT);
+        if(error)break;
+        planted++;
+      }
+      persist();refreshUI();
+      return planted?`${planted} ${planted===1?'seedling':'seedlings'} queued. Residents will plant them.`:error;
+    },
   },
   trends: () => lastResourceTrends,
   directoryState: villageScreens.directoryState,
@@ -3605,6 +3730,20 @@ const lenses = installLenses({
     if(opener)$("selection").focus({preventScroll:true});
   }
 });
+function visitAlert({screen,options}) {
+  if (screen !== 'inspect') return management.open(screen,options);
+  const site = s.projects.find(p => p.id === options.siteId);
+  if (!site) return;
+  if (farmingUI.placingField()) $("close-farm").click();
+  setPanel(null);
+  inspectionOrigin = null;
+  selected = site.id;
+  $("focus-selection").click();
+  if (site.cultivation) farmingUI.open(options.bedId);
+  refreshUI();
+  $("selection").scrollTop = 0;
+  ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
+}
 const alerts = installAlerts({
   state: () => s, holdPause, releasePause,
   beforeOpen: () => {
@@ -3612,20 +3751,7 @@ const alerts = installAlerts({
     if (lenses.menuOpen) lenses.closeMenu();
     refreshUI();
   },
-  visit: ({screen,options}) => {
-    if (screen !== 'inspect') return management.open(screen,options);
-    const site = s.projects.find(p => p.id === options.siteId);
-    if (!site) return;
-    if (farmingUI.placingField()) $("close-farm").click();
-    setPanel(null);
-    inspectionOrigin = null;
-    selected = site.id;
-    $("focus-selection").click();
-    if (site.cultivation) farmingUI.open(options.bedId);
-    refreshUI();
-    $("selection").scrollTop = 0;
-    ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
-  },
+  visit: visitAlert,
 });
 const drawBubbles=installBubbles(actors,PROJECTS,()=>requestSceneRender());
 const updateWalkingSky=walkingSky(scene);
@@ -3860,7 +3986,7 @@ function frame(now) {
       accumulator = result.accumulator;
       previousMotion = captureMotion(s);
     }
-    accumulator = simulationFrame(accumulator, wall, () => walk.resident ? 1 : simulationSpeed(s, speed), step => {
+    accumulator = simulationFrame(accumulator, wall, () => walk.resident ? walk.pace : simulationSpeed(s, speed), step => {
       previousMotion = captureMotion(s);
       tick(s, step, step, frameTicks++ > 0);
     }, undefined, pace);
@@ -3903,6 +4029,7 @@ function frame(now) {
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
   if(followingFauna)trackAnimal();
   const arrivalTime=visual.arrivalElapsed;
+  syncActors();
   drawCamp(Math.max(0,s.time-visual.time));
   if (!placing) entranceMarker.visible = false;
   const selectedModel = buildings.get(selected)?.root;
@@ -3969,7 +4096,7 @@ function animateBuildings(dt,visual) {
   for (const [id, entry] of buildings){
     if(entry.asset==='cineclube')projectShort(entry,id,s,visual.time);
     if (entry.animals.length)
-      animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, ANIMAL_RATIONS[entry.asset], PASTURE_CAPACITY);
+      animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, rationFor(entry.pen,entry.asset), PASTURE_CAPACITY);
     if(entry.asset==='hammock'){
       const fabric=entry.root.getObjectByName('rede');
       if(fabric){fabric.rotation.x=0;fabric.position.set(0,0,0);}
@@ -4018,9 +4145,14 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
   animateResident(g.rig,action,time,initial ? 1 : seconds,look,clock);
 }
 
+// Figures stay in the residents' order, so one who leaves is taken out in place.
+function syncActors() {
+  for(let i=actors.length-1;i>=0;i--)if(!s.people.some(r=>r.id===actors[i].userData.residentId))scene.remove(actors.splice(i,1)[0]);
+  while(actors.length<s.people.length)actors.push(makeActor(s.people[actors.length],actors.length));
+}
+
 // Residents: position, pose, carried items and labels, from the interpolated state.
 function animateResidents(seconds, visual, arrivalTime) {
-  while(actors.length<s.people.length)actors.push(makeActor(s.people[actors.length],actors.length));
   const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
     const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
@@ -4125,7 +4257,7 @@ function animateResidents(seconds, visual, arrivalTime) {
           : r.action === "wash"
             ? r.washSite
             : r.action === "install"
-              ? s.infrastructure.links.find((l) => l.id === r.linkJob)?.from
+              ? findInstallation(s.infrastructure, r.linkJob)?.from
               : upkeep ? upkeep.target : batch?.site;
       const p = s.projects.find((p) => p.id === site);
       if (p && !r.handling) {

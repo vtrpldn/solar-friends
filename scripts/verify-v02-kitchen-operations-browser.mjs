@@ -49,6 +49,9 @@ try{
         await page.screenshot({path:dir+'/'+label+'-'+id+'.png'});
       }
     }
+    // The quickest crop heads the list.
+    assert.equal(await select.inputValue(),'camp_cook_radish');
+    await select.selectOption('camp_cook_greens');
     await inspect('camp_cook_greens');
     await select.selectOption('camp_cook_beans');
     await inspect('camp_cook_beans');

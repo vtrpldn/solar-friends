@@ -30,6 +30,42 @@ export const references = {
     note: 'Explains how task quantities and labour coefficients are defined. Other assembly rates and local prices remain estimates.',
     kind: 'Method',
   },
+  adobe: {
+    name: 'NMSU · Adobe bricks, Guide G-521',
+    url: 'https://pubs.nmsu.edu/_g/G521/index.html',
+    note: 'Bricks stay flat for at least three days, then dry on edge in loose, covered stacks for three to four weeks. The village uses four and seventeen dry days.',
+    kind: 'Recorded source',
+  },
+  blocks: {
+    name: 'Auroville Earth Institute · Pressed blocks',
+    url: 'https://earth-auroville.com/compressed_stabilised_earth_block_en.php',
+    note: 'Pressed blocks cure for four weeks in stacks, so the press is free for the next batch. Wall units from the workshop follow the same rule.',
+    kind: 'Recorded source',
+  },
+  bricks: {
+    name: 'FAO · Small-scale brickmaking',
+    url: 'https://www.fao.org/4/s1250e/S1250E07.htm',
+    note: 'Moulded clay dries for about three days where it was made and at least a week in stacks. Large wood-fired kilns burn for days. The small village kiln is an estimate.',
+    kind: 'Recorded source',
+  },
+  digging: {
+    name: 'SINAPI · Manual digging, composition 93358',
+    url: 'https://orcamentor.com/composicao/93358/',
+    note: 'Digging one cubic metre by hand takes 3.96 hours. Earth extraction uses this rate.',
+    kind: 'Recorded source',
+  },
+  roofs: {
+    name: 'SINAPI · Tiled roofs, composition 94201',
+    url: 'https://orcamentor.com/composicao/94201/',
+    note: 'Laying tiles takes 0.70 hours per square metre. Rafters and battens, composition 92541, add 0.80.',
+    kind: 'Recorded source',
+  },
+  wells: {
+    name: 'Peace Corps · Hand-dug wells, manual M0009',
+    url: 'https://files.peacecorps.gov/documents/M0009_Wells-Construction-Hand-Dug-And-Hand-Drilled.pdf',
+    note: 'Five workers dig and line about one metre a day in loose soil. The four-metre depth in the village is an assumption.',
+    kind: 'Recorded source',
+  },
   trees: {
     name: 'Embrapa · Managed forestry',
     url: 'https://www.embrapa.br/en/web/florestas/busca-de-noticias/-/noticia/149106379/expedicao-silvicultura-revela-produtividade-florestal-e-concentracao-da-expansao-em-mato-grosso-do-sul',
@@ -53,6 +89,48 @@ export const references = {
     url: 'https://ead.senar.org.br/storage/senar-play/temp_zzpgvweijbxllsyjskspgunrvgglwrztcdgm/Cartilha-Completa-147.pdf',
     note: 'Context for hen care and egg production. The village uses simplified rations and flock output.',
     kind: 'Background',
+  },
+  pullets: {
+    name: 'Oregon State University · Why did my chickens stop laying?',
+    url: 'https://extension.oregonstate.edu/catalog/pnw-565-why-did-my-chickens-stop-laying',
+    note: 'Pullets begin to lay at 18 to 20 weeks, and a broody hen stops. A chick hatched in the village lays 154 days after its egg was set: 21 under the hen and 19 weeks of growth.',
+    kind: 'Recorded source',
+  },
+  kidding: {
+    name: 'Embrapa · Goat and sheep reproduction',
+    url: 'https://www.alice.cnptia.embrapa.br/bitstream/doc/917146/1/16Manejoreprodutivo.pdf18122011.pdf',
+    note: 'Gestation is about 150 days. A 12-month interval between births gives ten months of milk and two dry months. Mating young goats at eight months is an assumption within the seven to ten months Penn State Extension advises.',
+    kind: 'Recorded source',
+  },
+  stingless: {
+    name: 'Embrapa · Stingless beekeeping',
+    url: 'https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1079116/1/CriacaoAbelhaSemFerrao.pdf',
+    note: 'Colonies make 1 to 10 kg of honey a year, depending on species and region. The village apiary gives 3 kg once a year.',
+    kind: 'Recorded source',
+  },
+  reefs: {
+    name: 'Nature Communications · Sustainable reef fish yields, 2023',
+    url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10477311',
+    note: 'A median sustainable yield of 5.8 t per km² a year. Applied to an assumed 250 m half circle around a pier, that is about 1.5 kg a day.',
+    kind: 'Proxy',
+  },
+  canoes: {
+    name: 'ICMBio CEPENE · Small canoe fishery',
+    url: 'https://www.icmbio.gov.br/cepene/images/stories/publicacoes/btc/vol19/art06-v19.pdf',
+    note: 'Small-mesh nets stay down for under two hours. Line and gillnet trips of 7 to 10 hours rarely land more than 20 kg. The village lands 2 kg by line or 5 kg by net on much shorter trips.',
+    kind: 'Recorded source',
+  },
+  keeping: {
+    name: 'Clemson Extension · Drying vegetables',
+    url: 'https://hgic.clemson.edu/factsheet/drying-vegetables/',
+    note: 'Dried vegetables keep about three months at 27 °C. The village uses 90 days for all dry provisions, farinha included.',
+    kind: 'Recorded source',
+  },
+  cooked: {
+    name: 'ANVISA · RDC 216/2004',
+    url: 'https://www.legisweb.com.br/legislacao/?id=100899',
+    note: 'Cooked food keeps at most five days at 4 °C. The village allows one day on the shelf and four in a powered fridge. This is a game rule, not food-safety advice.',
+    kind: 'Recorded source',
   },
   goats: {
     name: 'Embrapa · Goat husbandry',
@@ -99,10 +177,10 @@ export const references = {
 };
 
 export const topics = {
-  kiln: { name: 'Kilns & energy', links: ['ipcc'] },
-  earth: { name: 'Construction & recovery', links: ['sinapi', 'caixa'] },
-  air: { name: 'Climate & drying', links: ['inmet', 'fao'] },
-  land: { name: 'Food & forestry', links: ['lettuce', 'cycle', 'trees', 'hens', 'goats'] },
+  kiln: { name: 'Kilns & energy', links: ['ipcc', 'bricks'] },
+  earth: { name: 'Construction & recovery', links: ['sinapi', 'caixa', 'roofs', 'digging', 'wells'] },
+  air: { name: 'Climate & drying', links: ['inmet', 'fao', 'adobe', 'blocks'] },
+  land: { name: 'Food & forestry', links: ['lettuce', 'cycle', 'trees', 'hens', 'pullets', 'goats', 'kidding', 'stingless', 'reefs', 'canoes', 'keeping', 'cooked'] },
   village: { name: 'Community & water', links: ['water', 'seeds', 'forest', 'dryer'] },
   trade: { name: 'Energy bills & travel', links: ['power', 'petrol'] },
 };
@@ -111,6 +189,10 @@ export function recipeEvidence(id, r) {
   if (r.heat) sources.push('ipcc');
   if (['sun_adobe', 'roof_adobe', 'season', 'fibres', 'biomass', 'air_clay', 'briquettes'].includes(id))
     sources.push('inmet', 'fao');
+  if (id === 'sun_adobe' || id === 'roof_adobe') sources.push('adobe');
+  if (id === 'compress' || id === 'walls') sources.push('blocks');
+  if (id === 'air_clay' || id === 'tiles') sources.push('bricks');
+  if (id === 'earth') sources.push('digging');
   if (id === 'wood') sources.push('trees');
   if (['vegetables', 'greenhouse'].includes(id)) sources.push('lettuce', 'cycle');
   if (id === 'quintal_harvest') sources.push('forest');

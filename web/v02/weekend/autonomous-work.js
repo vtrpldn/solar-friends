@@ -3,9 +3,12 @@ import {stalledForTools,restoresTools} from './crafting.js';
 import {carriedStock} from './stores.js';
 import {tendedProjects} from './wild-land.js';
 import {FOOD_SERVINGS} from './food-storage.js';
+import {holdsSite} from './curing-stacks.js';
 import {ITEMS} from './items.js';
 import {protectedStock} from './economy-policies.js';
 import {ANIMAL_CARE} from './asset-upkeep.js';
+import {FUEL,fuelTarget} from './home-cooking.js';
+import {herdOf} from './animal-care.js';
 
 // Residents start building work themselves. They keep a working stock of what
 // each completed building can make, and stop before shared storage fills.
@@ -27,7 +30,7 @@ function fodderDemand(s,defs,batches) {
     if (!care || p.work < defs[p.key].work || (p.key === 'goat-pasture-empty' && !p.stocked)) return n;
     // Count only grass already growing, one kg per ration at most. A load
     // on its way from the stores has already claimed its share.
-    let stored = care.fodder * batches;
+    let stored = care.fodder * herdOf(p) * batches;
     if (p.animalCare?.grazing) {
       const reserved = s.upkeep?.jobs.some(j=>j.target===p.id&&j.graze&&j.partsPaid&&!j.done) ? 1 : 0;
       stored -= Math.min(batches, Math.floor(p.animalCare.grassKg) - reserved);
@@ -60,6 +63,9 @@ export function workNeed(s,recipe,recipes,defs,count,batches=WORKING_BATCHES) {
     const key=Object.keys(recipes).find(k=>recipes[k]===recipe);
     return villageCraftNeeds(s,recipes,defs,count).needs.get(key)?.priority ?? null;
   }
+  // Turning leftovers into something useful needs no order, once enough pile up.
+  if (recipe.tidy)
+    return Object.entries(recipe.input).every(([id,n])=>(count(s,id)||0)-2*n >= protectedStock(s,id,recipes)) ? 1 : null;
   if (recipe.requested || recipe.local || recipe.installation || recipe.bedAction) return null;
   const outputs = Object.keys(recipe.output);
   // Perishable food is harvested, cooked and bought against the food reserve instead.
@@ -92,7 +98,7 @@ export function autonomousWorkPlan(s,p,recipes,defs,api,batches=WORKING_BATCHES)
   if (s.infrastructure?.nodes[p.id]?.enabled === false) return {reason:'Switched off.'};
   let paused=false;
   for(const op of s.operations||[]){
-    if(op.done || op.water || op.site!==p.id)continue;
+    if(op.site!==p.id || !holdsSite(op))continue;
     if(!stalledForTools(s,op,recipes))return {reason:'A job is in progress.'};
     paused=true;
   }
@@ -116,6 +122,7 @@ export function autonomousWorkPlan(s,p,recipes,defs,api,batches=WORKING_BATCHES)
       reason=r.name+': materials held for another order or reserve.';
       continue;
     }
+    if (r.input[FUEL] && api.count(s,FUEL)-r.input[FUEL] < fuelTarget(s,defs,recipes)) { reason = r.name+': raw wood is kept for the camp stove.'; continue; }
     const blocked = api.blocker(s,p.id,id);
     if (blocked) { reason = `${r.name}: ${blocked}`; continue; }
     const batch = Object.values(r.output).reduce((a,b) => a+b, 0) - Object.values(r.input).reduce((a,b) => a+b, 0);

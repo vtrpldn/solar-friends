@@ -33,12 +33,14 @@
     <link rel="stylesheet" href="./quintal.css" />
     <link rel="stylesheet" href="./basic-needs.css" />
     <link rel="stylesheet" href="./camp.css" />
+    <link rel="stylesheet" href="./goals.css" />
     <link rel="stylesheet" href="./interface.css" />
     <link rel="stylesheet" href="./village-screen.css" />
     <link rel="stylesheet" href="./almanac-stores.css" />
     <link rel="stylesheet" href="./almanac-utilities.css" />
     <link rel="stylesheet" href="./almanac-pages.css" />
     <link rel="stylesheet" href="./naturalist.css" />
+    <link rel="stylesheet" href="./storms.css" />
     <link rel="stylesheet" href="./panels.css" />
     <link rel="stylesheet" href="./accessibility.css" />
     <link rel="stylesheet" href="./alerts.css" />
@@ -68,10 +70,13 @@
       </div>
       <div class="walk-status">
         <button class="walk-clock"></button>
+        <button class="walk-speed">Change speed <span data-walk-key="speed"></span></button>
         <button class="walk-alert" hidden></button>
         <button class="walk-care" hidden>Resume care</button>
       </div>
       <div class="walk-bottom">
+        <div class="walk-task" hidden><button class="walk-act"><span data-walk-key="walk-act"></span><b></b></button><span class="walk-note" role="status"></span><button class="walk-drop">Leave it to others</button></div>
+        <div class="walk-jobs"></div>
         <div class="walk-actions"></div>
         <div class="walk-needs"></div>
         <div class="walk-help"><span><span data-walk-key="pan"></span> Walk</span><span class="walk-jog"><span data-walk-key="pan-fast"></span> Jog</span><span>Drag or use <span class="look-keys"></span> to look</span><span><span data-walk-key="pause"></span> Pause / resume</span></div>
@@ -112,7 +117,7 @@
               <path d="M1 4q2 2 4 0t4 0t4 0t4 0M1 9q2 2 4 0t4 0t4 0t4 0"/>
             </svg><span id="tide-label"></span>
           </button>
-          <details class="weather-forecast"><summary id="weather-summary"><span id="weather"></span> · <span id="temperature" title="Current simulated ambient temperature."></span></summary><p id="weather-forecast"></p></details>
+          <details class="weather-forecast"><summary id="weather-summary"><span id="weather"></span> · <span id="temperature" title="Current simulated ambient temperature."></span></summary><div class="weather-card"><p id="weather-forecast"></p></div></details>
         </div>
       </div>
     </header>
@@ -171,15 +176,16 @@
         <button class="panel-close" data-close-panel aria-label="Close terrain tools">×</button>
         <h2>Shape the land</h2>
         <small class="paused-note">Ⅱ Village paused</small>
-        <p>Instant and free. Click the ground or press Enter at the reticle. Hold Enter while panning to paint a stroke.</p>
+        <p>A hired backhoe works at once for R$6 per m³, free in Sandbox. Click the ground or press Enter at the reticle. Hold Enter while panning to paint a stroke.</p>
         <label for="terrain-tool">Tool</label>
         <select id="terrain-tool"><option value="raise">Raise</option><option value="lower">Lower</option><option value="flatten">Flatten</option><option value="smooth">Smooth</option></select>
         <label for="terrain-radius">Brush radius</label>
         <select id="terrain-radius"><option value="4">Small · 2 cells</option><option value="8" selected>Medium · 4 cells</option><option value="12">Large · 6 cells</option></select>
+        <p id="terrain-cost" role="status">Point at the ground to see the price.</p>
         <p id="terrain-level">Flatten uses the height of your first click.</p>
         <button id="terrain-pick">Pick a new flatten height</button>
         <button id="terrain-undo" data-disabled-reason="There are no terrain edits to undo in this session." disabled>Undo terrain edit</button>
-        <p class="hint">Riverbanks, roads, supplies and foundations stay protected. Esc closes these tools.</p>
+        <p class="hint">Undo before unpausing returns the money. Steep hillsides are slow to walk. Riverbanks, roads, supplies and foundations stay protected. Esc closes these tools.</p>
       </aside>
 
     <aside id="camp-progress" class="paper" hidden>
@@ -190,6 +196,7 @@
       <button id="camp-essentials">Browse optional builds</button>
       <small>1–4 change speed · Space pauses</small>
     </aside>
+    <aside id="village-goals" class="paper" aria-label="Village goals" hidden></aside>
     <aside id="projects-panel" class="paper" hidden>
       <button class="panel-close" data-close-panel aria-label="Close projects">
         ×</button
@@ -242,6 +249,7 @@
       <button id="site-action" hidden></button>
       <div id="maintenance-info" hidden></div>
       <button id="schedule-service" hidden>Schedule service</button>
+      <div id="service-rule" class="utility-planning" hidden></div>
       <div id="local-shelves" hidden>
         <strong></strong>
         <meter min="0" aria-label="Occupied supply spaces"></meter>
@@ -271,12 +279,16 @@
           <label><span id="assembly-text"></span><progress id="construction-progress" max="1" value="0"></progress></label>
         </div>
         <small id="construction-workers"></small>
+        <p id="construction-reason"></p>
+        <div id="local-parts" hidden></div>
       </div>
       <p id="selected-benefit" class="hint" hidden></p>
+      <div id="utility-planning" class="utility-planning" hidden></div>
       <section class="farm-readings" id="quintal-controls" aria-label="Farm management" hidden></section>
       <section id="seed-house" aria-label="Community seeds" hidden></section>
       <section id="leisure" aria-label="Leisure visits" hidden>
         <div class="venue-heading"><strong id="venue-places"></strong><span id="venue-cover"></span></div>
+        <p id="venue-feel"></p>
         <p id="venue-visitors"></p>
         <p id="venue-invitation"></p>
         <div class="venue-actions">
@@ -299,12 +311,25 @@
           </div>
           <p id="pen-grass-note"></p>
         </div>
+        <div id="pen-hens">
+          <div class="pen-row"><h3>Daytime</h3></div>
+          <div class="pen-buttons" role="group" aria-label="Where the hens spend the day">
+            <button id="pen-run">Stay in the run</button><button id="pen-range">Range under trees</button>
+          </div>
+          <p id="pen-range-note"></p>
+        </div>
+        <div class="pen-row"><h3>Herd</h3><b id="pen-places"></b></div>
+        <p id="pen-herd-note"></p>
+        <div id="pen-herd" class="pen-buttons">
+          <button id="pen-more">Buy more</button><button id="pen-hatch">Hatch chicks</button><button id="pen-fewer">Move out</button>
+        </div>
         <div class="pen-visit">
           <strong id="pen-ration"></strong>
           <p id="pen-reserves"></p>
           <div class="pen-row"><p id="pen-care"></p><button id="pen-refill">Refill early</button></div>
         </div>
         <div class="pen-row"><h3>Collection</h3><b id="pen-forecast"></b></div>
+        <p id="pen-season"></p>
         <div class="pen-row"><strong id="pen-ready"></strong><span>Manure <b id="pen-manure"></b></span></div>
         <div id="pen-work" class="pen-buttons">
           <button id="pen-collect">Collect eggs</button><button id="pen-clean">Clean pen</button>
@@ -541,6 +566,7 @@
               <p id="grid-power-status"></p>
               <p class="hint" id="grid-tariff-description"></p>
               <button id="toggle-grid-power" type="button">Disconnect grid power</button>
+              <div id="power-plan" class="utility-planning" hidden></div>
             </section>
             <h3 id="network-title">Our network</h3>
             <div id="network-nodes"></div>

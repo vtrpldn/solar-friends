@@ -57,6 +57,8 @@ export function shopForCrafts(s,defs,recipes,materials,api){
   const canMake=(r,batches,direct)=>qualified(r) && (!r.craft.tool||has(r.craft.tool,1)) &&
     Object.entries(r.input).every(([id,n])=>spare(id,n*batches+(direct[id]||0))||incoming.has(id));
   const cash=cents(spendableMoney(s));
+  // New equipment the player did not ask for leaves the cash reserve alone.
+  const aboveReserve=cash-cents(s.expansionReserve||0);
   for(const request of requests.sort((a,b)=>a.priority-b.priority)){
     const {key,site,auto,parts}=request,r=recipes[key];
     if(!qualified(r))continue;
@@ -89,7 +91,7 @@ export function shopForCrafts(s,defs,recipes,materials,api){
       const item=materials[id];
       const fare=ride ? 0 : s.deliveryOnly ? deliveryFare(s,[{items:{[id]:item.quantity}}]) : transportCost(s);
       const cost=cents(item.price)+cents(fare);
-      if(cost>cents(left)||cost>cash||supplierAvailable(s,id,materials)<item.quantity)continue;
+      if(cost>cents(left)||cost>(auto&&!r.equipmentRepair&&!restoresTools(key)?aboveReserve:cash)||supplierAvailable(s,id,materials)<item.quantity)continue;
       // A failed free pickup must never fall back to an unbudgeted car trip.
       if(!api.buy(s,id,ride))continue;
       s.craftPurchases={day,spent:(cents(spent)+cost)/100};

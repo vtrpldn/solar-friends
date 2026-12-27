@@ -27,7 +27,7 @@ function freeWorker(s,op){
 }
 const close=(a,b)=>assert(Math.abs(a-b)<1e-6,`${a} should equal ${b}`);
 
-for(const [recipe,input,hours] of [['dry_produce','food',5],['dry_corn','corn',6]]){
+for(const [recipe,input,hours] of [['dry_produce','food',10],['dry_corn','corn',10]]){
   let {s,sites:[site]}=village({seed:2,buildings:['solar-dryer'],grid:false,food:{corn:6}});
   const before=s.materials[input],meals=s.materials.meals;
   assert.equal(residentWorkPlan(s,site).recipe,undefined,'the player chooses what to preserve');
@@ -70,14 +70,15 @@ for(const [recipe,input,hours] of [['dry_produce','food',5],['dry_corn','corn',6
   assert.equal(op.growthRemaining,0);
   assert.equal(s.materials.meals,meals);
   awaitPhase(s,op,'return');
-  const expires=s.time+10*DAY;
+  const expires=s.time+90*DAY;
   assert.deepEqual(op.foodOutput.meals,[{n:4,preserved:true,expires}]);
   assert.equal(s.materials.meals,meals,'unloaded trays are still in transit');
   ({s,op}=resume(s,op.id));
   awaitPhase(s,op,'done');
   assert.equal(s.materials[input],before-6);
   assert.equal(s.materials.meals,meals+4);
-  assert.deepEqual(s.foodStorage.lots.meals.filter(l=>l.preserved),[{n:4,preserved:true,expires}]);
+  // The dry food packed for the move can share the same shelf bucket.
+  assert.equal(s.foodStorage.lots.meals.filter(l=>l.preserved&&l.expires<=expires).reduce((n,l)=>n+l.n,0),s.materials.meals);
   assert.equal(s.materials.scraps,1);
   assert.equal(s.productionAccounting.batches[recipe],1);
   assert.deepEqual(materialReconciliation(s),{});

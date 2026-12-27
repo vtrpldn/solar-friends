@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {PROJECTS,PROCESSES,plan,removeProject,save,restore,materialCount,placementError,moveProject} from '../web/v02/weekend/simulation.js';
 import {removalYield, removalError, removalLabor, undoRemoval} from '../web/v02/weekend/building-lifecycle.js';
-import {village,advance} from './fixtures.mjs';
+import {village,advance,DAY} from './fixtures.mjs';
 function place(s){for(let z=s.stock.z-8;z<s.stock.z+8;z++)for(let x=s.stock.x-8;x<s.stock.x+8;x++)if(!placementError(s,'gathering',x,z))return plan(s,'gathering',x,z);return 'No site';}
 for(const mode of ['demolish','salvage']){
- const {s}=village();
+ const {s}=village();s.elevationSeed=0; // level land: nothing to dig first
  assert.equal(place(s),'');const p=s.projects.at(-1);
  advance(s,{seconds:1600,until:()=>p.work>=PROJECTS.gathering.work});
  assert.equal(p.work,PROJECTS.gathering.work);
@@ -39,13 +39,13 @@ assert.equal(s.wood,wood,'unassembled reservations return intact');assert(restor
 console.log('PASS resident demolition and salvage, exact recovery/loss, unassembled reservation return, duplicate command and save checks');
 
 const {s:moved}=village();assert.equal(place(moved),'');const building=moved.projects.at(-1);
-advance(moved,{seconds:1600,until:()=>building.work>=PROJECTS.gathering.work});
+advance(moved,{seconds:6*DAY,until:()=>building.work>=PROJECTS.gathering.work});
 let destination;for(let z=moved.stock.z;z<moved.stock.z+15&&!destination;z++)for(let x=moved.stock.x;x<moved.stock.x+15&&!destination;x++)if(Math.hypot(x-building.x,z-building.z)>5&&!placementError(moved,'gathering',x,z,building.id,1))destination={x,z};
 assert(destination);const old={x:building.x,z:building.z},stock=moved.wood;
 assert.equal(moveProject(moved,building.id,destination.x,destination.z,1),'');assert.deepEqual({x:building.x,z:building.z},old,'queueing does not teleport building');
 assert.match(placementError(moved,'road',destination.x,destination.z),/reserved/);
-assert(restore(save(moved)),'relocation saves');
-advance(moved,{seconds:1600,until:()=>!building.removal});
+assert.equal(building.removal.digging,undefined,'a table needs no levelled ground');assert(restore(save(moved)),'relocation saves');
+advance(moved,{seconds:6*DAY,until:()=>!building.removal});
 assert(!building.removal);assert.equal(building.x,destination.x);assert.equal(building.rotation,1);assert.equal(moved.wood,stock);assert(restore(save(moved)));
 console.log('PASS physical resident relocation, reserved destination, preserved materials and reload');
 

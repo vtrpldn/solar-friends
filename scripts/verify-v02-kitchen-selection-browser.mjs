@@ -26,7 +26,7 @@ try {
       await card.scrollIntoViewIfNeeded();
     }
     await openFood();
-    assert.equal(await choice.inputValue(),'camp_cook_greens');
+    assert.equal(await choice.inputValue(),'camp_cook_radish');
     const automatic=beans?'Automatic cooking · Next: Cook bush beans on the camp stove':'Automatic cooking · No batch ready with current supplies.';
     const manual=card.getByRole('status');
     for(const recipe of ['camp_cook_greens','camp_cook_beans','camp_cook_greens']){
@@ -46,7 +46,7 @@ try {
       await page.locator('#site-action').waitFor();
       assert.match(await page.locator('#site-action').innerText(),/corn and cowpeas/i);
       await page.locator('#building-tabs').getByText('Operations').click();
-      assert.equal(await page.locator('#production').inputValue(),'camp_cook_greens');
+      assert.equal(await page.locator('#production').inputValue(),'camp_cook_radish');
       assert.equal(await page.locator('#stock-target input').inputValue(),'8');
       assert(await page.locator('#stock-target').getByText('Set target',{exact:true}).isVisible());
     }else{
@@ -55,14 +55,14 @@ try {
     }
     await page.reload();
     await openFood();
-    assert.equal(await choice.inputValue(),'camp_cook_greens');
+    assert.equal(await choice.inputValue(),'camp_cook_radish');
     if(beans){
       assert.equal(await manual.count(),0);
       assert.match(await card.innerText(),/Cook bush beans on the camp stove ·/);
       assert(await start.isDisabled());
     }else{
       assert(await card.getByText(automatic,{exact:true}).isVisible());
-      assert.equal(await manual.innerText(),'Manual batch · Missing 4 kg leafy greens.');
+      assert.equal(await manual.innerText(),'Manual batch · Missing 4 kg radishes.');
     }
     assert.deepEqual(errors,[]);
     await page.close();

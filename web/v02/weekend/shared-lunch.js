@@ -1,3 +1,4 @@
+import {shareTime,atOdds} from './friction.js';
 import {shareRitual,tradition} from './traditions.js';
 import {bedWorld} from './cultivation.js';
 import {serviceAt} from './portable-camp.js';
@@ -42,7 +43,7 @@ export function lunchPlace(s,r,i,api){
       const beside=regular.needTask.lunch.slot^1;
       if(g.seats[beside]&&!company.some(p=>p.needTask.lunch.slot===beside))g.slot=beside;
     }
-    g.score=(regular?6:0)+g.comfort*5+friend*.25+company.length*.5-Math.hypot(g.center.x-r.x,g.center.z-r.z)*.35;
+    g.score=(regular?6:0)+g.comfort*5+friend*.25+company.length*.5-(company.some(p=>atOdds(s,r,p))?12:0)-Math.hypot(g.center.x-r.x,g.center.z-r.z)*.35;
   }
   for(const g of groups.sort((a,b)=>b.score-a.score)){
     if(g.slot<0||g.score< -8||!api.route(r,g.center))continue;
@@ -65,13 +66,13 @@ export function shareLunch(s,r,task,dt){
     const place=visit.lunch.seat||other;
     return Math.hypot(seat.x-place.x,seat.z-place.z)<2.5;
   });
-  r.needs.fun=Math.min(100,r.needs.fun+dt*.08*lunch.comfort);
+  r.needs.fun=Math.min(100,r.needs.fun+dt*.02*lunch.comfort);
   if(!company.length)return;
-  r.needs.social=Math.min(100,r.needs.social+dt*(.22+.08*lunch.comfort));
+  r.needs.social=Math.min(100,r.needs.social+dt*(.055+.02*lunch.comfort));
   if((lunch.together=(lunch.together||0)+dt)>=6&&!lunch.bonded){
     lunch.bonded=true;
-    r.friendships??={};
+    // Each of the two counts their half of a meal together.
+    for(const p of company)shareTime(s,r,p,.28);
     for(const p of company)shareRitual(s,r,p,'lunch',lunch.label,lunch.key);
-    for(const p of company)r.friendships[p.id]=Math.min(100,(r.friendships[p.id]||0)+1);
   }
 }

@@ -88,21 +88,21 @@ job(
 );
 job('drying-rack', 'season', 'Season treated poles', { treated: 6 }, { seasoned: 6 }, 0.5, 0, 56, 'Seasoning');
 job('drying-rack', 'fibres', 'Dry and comb crop residues', { stalks: 6 }, { fibre: 3 }, 0.5, 0, 1);
-job('drying-rack', 'biomass', 'Dry untreated offcuts', { offcuts: 5 }, { fuel: 2 }, 0.25, 0, 2);
+job('drying-rack', 'biomass', 'Dry untreated offcuts', { offcuts: 5 }, { fuel: 2 }, 0.25, 0, 14);
 const weave = (...args) => job('weaving', ...args);
 weave('split', 'Split bamboo', { bamboo: 2 }, { strips: 6, offcuts: 1 }, 0.5);
 weave('panels_woven', 'Weave panels', { strips: 6 }, { lattice: 2 }, 2);
-weave('basketry', 'Weave a harvest basket', { strips: 3 }, { 'harvest-basket': 1 }, 1.5);
+weave('basketry', 'Weave a harvest basket', { strips: 3 }, { 'harvest-basket': 1 }, 3);
 weave('supports', 'Lash a trellis', { strips: 4 }, { trellis: 1 }, 0.5);
-weave('twist', 'Twist rope', { fibre: 3 }, { rope: 2 }, 0.75);
-weave('matting', 'Weave mats', { fibre: 5 }, { mats: 2 }, 2);
+weave('twist', 'Twist rope', { fibre: 3 }, { rope: 2 }, 2);
+weave('matting', 'Weave mats', { fibre: 5 }, { mats: 2 }, 6);
 weave('bundle', 'Tie thatch', { fibre: 8, rope: 1 }, { thatch: 2 }, 0.75);
 const cut = (...args) => job('carpentry', ...args);
 cut('pole_frame', 'Lash a bamboo frame', { seasoned: 4, hardware: 1 }, { cane_frame: 1 }, 2);
 cut('beam', 'Shape beams', { wood: 4 }, { beams: 2, offcuts: 1, dust: 2 }, 1.5);
 cut('forms', 'Make reusable formwork', { planks: 4 }, { formwork: 1, dust: 2 }, 1);
-cut('openings', 'Fit doors and windows', { planks: 5, hardware: 1 }, { joinery: 1, offcuts: 1 }, 8);
-cut('furnish', 'Build beds and tables', { planks: 6, hardware: 1 }, { furniture: 1, offcuts: 1, dust: 2 }, 8);
+cut('openings', 'Fit doors and windows', { planks: 5, hardware: 1 }, { joinery: 1, offcuts: 1 }, 16);
+cut('furnish', 'Build beds and tables', { planks: 6, hardware: 1 }, { furniture: 1, offcuts: 1, dust: 2 }, 16);
 cut('turn', 'Turn tool handles', { offcuts: 2 }, { handles: 3, dust: 1 }, 0.5);
 cut('tools_local', 'Fit garden tools', { handles: 2, tool_heads: 1 }, { 'garden-tools': 1 }, 0.5);
 job('workshop', 'sawmill', 'Mill logs with power', { logs: 6 }, { wood: 7, offcuts: 6, dust: 4 }, 0.75);
@@ -122,7 +122,7 @@ job(
 );
 earth('wash', 'Separate clay from earth', { earth: 5 }, { clay: 4 }, 1, 16);
 earth('shape', 'Shape clay blanks', { clay: 4 }, { greenware: 4 }, 2, 8);
-job('drying-rack', 'air_clay', 'Air-dry clay blanks', { greenware: 4 }, { blanks: 4 }, 0.5, 0, 5);
+job('drying-rack', 'air_clay', 'Air-dry clay blanks', { greenware: 4 }, { blanks: 4 }, 0.5, 0, 10);
 function fire(id, name, n, output) {
   const heat = firing(n * goods.blanks[1], goods.fuel[1]);
   job(
@@ -180,14 +180,19 @@ job(
 );
 job('drying-rack', 'briquettes', 'Dry and bind stalks for fuel', { stalks: 8 }, { fuel: 2 }, 1, 0, 3);
 job('camp-kitchen', 'fuel_meals', 'Cook with dry fuel', { food: 4, fuel: 1 }, { meals: 4, scraps: 1 }, 0.5);
-job('carpentry', 'bamboo_bed', 'Build bamboo furniture', { seasoned: 4, rope: 1 }, { furniture: 1 }, 8);
+job('carpentry', 'bamboo_bed', 'Build bamboo furniture', { seasoned: 4, rope: 1 }, { furniture: 1 }, 12);
 job('weaving', 'screen', 'Weave a bamboo fence section', { strips: 6, rope: 1 }, { lattice: 2 }, 1.25);
+
+// Residents clear these leftovers themselves once two batches pile up.
+for (const id of ['reclaim', 'crush', 'carbon', 'mature']) localProcesses[id].tidy = true;
 
 // The small workshop combines pre-drying and firing in a single order.
 export const workshopHeat = firing(2 * goods.blanks[1], 4);
 cycles.tiles = {
   stage: 'Preparing, firing and cooling',
-  days: 5 + workshopHeat.days,
+  days: 10 + workshopHeat.days,
   window: Infinity,
   plantingFraction: 0.75,
 };
+// Earth wall units need the same weeks of curing as other unfired blocks.
+cycles.walls = { stage: 'Curing', days: 28, window: Infinity, plantingFraction: 0.75 };

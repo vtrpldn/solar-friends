@@ -1,8 +1,9 @@
 // Grove seedlings, the seedling bench and orchards planted with nursery saplings.
 import assert from 'node:assert/strict';
-import {createWeekend,chooseCamp,PROJECTS,PROCESSES,MATERIALS,tick,queueProduction,productionBlocker,save,restore,restoreWithReason,materialCount,plan,planMaterials,missingMaterials,residentWorkPlan,footprint,placementError,requiredLoads} from '../web/v02/weekend/simulation.js';
+import {createWeekend,chooseCamp,PROJECTS,PROCESSES,MATERIALS,tick,queueProduction,productionBlocker,save,restore,restoreWithReason,materialCount,plan,planMaterials,missingMaterials,residentWorkPlan,footprint,placementError,siteGrading,requiredLoads} from '../web/v02/weekend/simulation.js';
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
 import {GATHERING,GROVE_REACH,gatheringStatus} from '../web/v02/weekend/gathering.js';
+import {SAPLING_DAYS} from '../web/v02/weekend/replanting.js';
 import {BIOLOGY,GAME_DAY,NURSERY_HEAD_START} from '../web/v02/weekend/biological-production.js';
 import {registerWorld,DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
@@ -90,7 +91,8 @@ const firstCrop=s=>{
  const op=s.operations.find(o=>o.recipe==='fruit'&&o.phase==='growing');assert(op,'orchard planted');return op;
 };
 {
- assert.equal(NURSERY_HEAD_START,180);assert(!MATERIALS.saplings.quantity,'saplings are raised, not bought');
+ assert.equal(NURSERY_HEAD_START,180);assert.equal(SAPLING_DAYS,NURSERY_HEAD_START);
+ assert(MATERIALS.saplings.price>3*MATERIALS.tree_starts.price-1,'six months in a nursery cost more than a seedling');
  const s=saplingVillage;Object.assign(s.materials,{earth:8,compost:2,tree_starts:4});s.money=0;
  assert.deepEqual(planMaterials(s,'orchard'),{earth:8,compost:2,saplings:4});assert.deepEqual(missingMaterials(s,'orchard'),[]);
  assert.deepEqual(planMaterials(s,'grove'),PROJECTS.grove.materials,'only orchards take saplings');
@@ -115,7 +117,7 @@ console.log('PASS orchards planted with nursery saplings establish 180 days soon
 function findSpot(s,key){
  for(let r=6;r<40;r++)for(let a=0;a<24;a++){
   const x=Math.round(s.stock.x+Math.cos(a/24*Math.PI*2)*r),z=Math.round(s.stock.z+Math.sin(a/24*Math.PI*2)*r);
-  if(!placementError(s,key,x,z))return {x,z};
+  if(!placementError(s,key,x,z)&&!siteGrading(s,key,x,z).cost)return {x,z};
  }
  throw Error(`no room for ${key}`);
 }

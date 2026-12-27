@@ -2,14 +2,17 @@ import {productionStock} from './food-planning.js';
 import {FOOD_SERVINGS,FOOD_DAYS,ensureFoodStorage} from './food-storage.js';
 import {pendingUnits,shelfUnits} from './food-policy.js';
 import {DRYING} from './solar-drying.js';
+import {holdsSite} from './curing-stacks.js';
 import {HOUR} from './weather.js';
+import {isFishing} from './marine.js';
+import {catchKeeps} from './fishing-plan.js';
 import {tendedProjects} from './wild-land.js';
 
 // Stock targets apply to repeatable batches, never to land management,
-// livestock, fishing, installations or one-time equipment repairs.
+// livestock, installations or one-time equipment repairs.
 const productionKinds=new Set(['supply-5','workshop','kitchen','camp-kitchen','solar-dryer',
   'compost','seedling-bench','seed-house','earthworks','press','adobe-yard','drying-rack',
-  'bamboo-tank','weaving','carpentry','sorting','kiln','biodigester']);
+  'bamboo-tank','weaving','carpentry','sorting','kiln','biodigester','fishing-pier']);
 export const mainProduct=recipe=>Object.keys(recipe.output)[0];
 export function acceptsTarget(site,defs,recipe){
   const def=defs[site.key];
@@ -46,10 +49,11 @@ export function targetPlan(s,site,recipes,api){
   const wait=reason=>({stock,reason});
   if(site.removal)return wait('Paused during removal or relocation.');
   if(s.infrastructure?.nodes[site.id]?.enabled===false)return wait('Power switched off.');
-  if(s.operations?.some(o=>o.site===site.id&&!o.done&&!o.water))return wait('Batch in progress.');
+  if(s.operations?.some(o=>o.site===site.id&&holdsSite(o)))return wait('Batch in progress.');
   if(stock>=target)return wait('Target met.');
   const blocked=api.blocker(s,site.id,recipe);
   if(blocked)return wait(blocked);
+  if(isFishing(recipe)&&!catchKeeps(s,recipe))return wait('The stores hold as much fresh food as people can eat before it spoils.');
   if(Object.keys(batch.input).some(id=>FOOD_SERVINGS[id])){
     const left=Object.entries(FOOD_SERVINGS).reduce((n,[id,size])=>
       n+Math.floor(Math.max(0,(s.materials[id]||0)-(batch.input[id]||0))/size),0);
@@ -69,13 +73,13 @@ export function targetPlan(s,site,recipes,api){
   }
   const growth=shelfUnits(batch.output)-shelfUnits(batch.input);
   if(growth>api.capacity(s)-api.stored(s)-pendingUnits(s,recipes))return wait('Waiting for storage space.');
-  return {stock,recipe,reason:'Next batch requested.'};
+  return {stock,recipe,load:Math.ceil((target-stock)/batch.output[mainProduct(batch)]),reason:'Next batch requested.'};
 }
 export function runTargets(s,defs,recipes,api){
   if(s.stage!=='playing'||s.mode==='sandbox')return;
   for(const site of tendedProjects(s,defs)){
     if(!site.replenish)continue;
     const plan=targetPlan(s,site,recipes,api);
-    if(plan.recipe)api.queue(s,site.id,plan.recipe);
+    if(plan.recipe)api.queue(s,site.id,plan.recipe,undefined,plan.load);
   }
 }

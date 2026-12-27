@@ -1,4 +1,5 @@
 import {tendedProjects} from './wild-land.js';
+import {poweredCooler} from './food-preservation.js';
 import {ensureFoodStorage,FOOD_SERVINGS} from './food-storage.js';
 import {productionStock} from './food-planning.js';
 
@@ -41,6 +42,13 @@ function mealRecipes(recipes,kind){
  }
  return groups.get(kind);
 }
+// Cooked food is good for a day on the table. Without a working fridge, cook for
+// the next couple of sittings so the last portions are eaten in time.
+export const SITTINGS=.6;
+export function freshTarget(s,kitchen){
+ const days=foodPolicy(s).freshDays,node=s.infrastructure?.nodes[kitchen?.id];
+ return node&&poweredCooler(node)?days:Math.min(days,SITTINGS);
+}
 export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  const policy=foodPolicy(s);
  if(s.mode==='sandbox')return {reason:'Food automation is inactive in sandbox.'};
@@ -53,7 +61,7 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  let space;
  let reason='Fresh meals and provisions meet their targets.';
  for(const preserved of [false,true]){
-  const target=Math.ceil(daily*(preserved?policy.provisionDays:policy.freshDays));
+  const target=Math.ceil(daily*(preserved?policy.provisionDays:freshTarget(s,p)));
   const group=preserved?groups?.preserved:groups?.fresh;
   if(!group?.length)continue;
   // All recipes in this group draw from the same fresh or preserved target.

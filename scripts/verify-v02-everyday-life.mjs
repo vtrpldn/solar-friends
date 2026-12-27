@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {village,advanceUntil,advance,HOUR} from './fixtures.mjs';
+import {grow} from '../web/v02/weekend/friction.js';
 import {tick} from '../web/v02/weekend/simulation.js';
 import {thermosBreak,everydayLine} from '../web/v02/weekend/everyday-life.js';
 import {createResident,poseResident,RESIDENT_IDS} from '../web/v02/residents/rig.js';
@@ -33,7 +34,7 @@ assert.equal(reply.filter(Boolean).length,1);
 assert.notEqual(first.findIndex(Boolean),reply.findIndex(Boolean));
 advance(s,{seconds:8});
 for(const [i,r] of pair.entries()){
-  assert.equal(r.friendships[pair[1-i].id],2);
+  assert.equal(r.friendships[pair[1-i].id],grow(0,.75));
   assert.equal(thermosBreak(s,r,i),undefined);
 }
 advance(s,{seconds:20});

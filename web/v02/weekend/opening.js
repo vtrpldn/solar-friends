@@ -35,9 +35,10 @@ export const OPENING_PROJECTS = {
       "Raise the crates and tie down our spare tarp. Keeps the camp supplies dry without adding storage capacity.",
   },
 };
-export function openingProgress(s, projects) {
+// `sites` may leave out wild trees, which are most of a new plot and never count here.
+export function openingProgress(s, projects, sites = s.projects) {
   const complete = (predicate) =>
-    s.projects.some(
+    sites.some(
       (p) => p.work >= projects[p.key].work && predicate(projects[p.key], p),
     );
   const gathering = complete(

@@ -2,6 +2,7 @@ import {voyageLabel} from './canoe.js';
 import {isFishing,netOpen,netWindow} from './marine.js';
 import {tideAt,tideText} from './coast-layout.js';
 import {DRYING} from './solar-drying.js';
+import {holdsSite} from './curing-stacks.js';
 import {HOUR} from './weather.js';
 import {biologyLabel} from './biological-production.js';
 export {projectLabel} from './project-names.js';
@@ -29,11 +30,12 @@ export function productionSearchText(definition, processes, materials) {
 }
 
 export function productionActivity(state, project, processes) {
-  const operation = (state.operations || []).find(op => op.site === project.id && !op.done && !op.water);
+  const jobs = (state.operations || []).filter(op => op.site === project.id && !op.done && !op.water);
+  const operation = jobs.find(holdsSite) || jobs[0];
   if (!operation) return null;
   const recipe = processes[operation.recipe];
   const workers = state.people.filter(r => r.operation === operation.id && !r.needTask && !r.tentPhase);
-  const progress = Math.min(1, operation.work / (operation.farm?.work ?? recipe.work));
+  const progress = Math.min(1, operation.work / (operation.farm?.work ?? recipe.work*(operation.load||1)));
   if(recipe.muck){
     const carrying=operation.phase==='return';
     const label=carrying?'Taking manure to the heap':workers.length?'Cleaning pen':'Cleaning queued';

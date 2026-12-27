@@ -32,6 +32,42 @@
       "note": "Explains how task quantities and labour coefficients are defined. Other assembly rates and local prices remain estimates.",
       "kind": "Method"
     },
+    "adobe": {
+      "name": "NMSU · Adobe bricks, Guide G-521",
+      "url": "https://pubs.nmsu.edu/_g/G521/index.html",
+      "note": "Bricks stay flat for at least three days, then dry on edge in loose, covered stacks for three to four weeks. The village uses four and seventeen dry days.",
+      "kind": "Recorded source"
+    },
+    "blocks": {
+      "name": "Auroville Earth Institute · Pressed blocks",
+      "url": "https://earth-auroville.com/compressed_stabilised_earth_block_en.php",
+      "note": "Pressed blocks cure for four weeks in stacks, so the press is free for the next batch. Wall units from the workshop follow the same rule.",
+      "kind": "Recorded source"
+    },
+    "bricks": {
+      "name": "FAO · Small-scale brickmaking",
+      "url": "https://www.fao.org/4/s1250e/S1250E07.htm",
+      "note": "Moulded clay dries for about three days where it was made and at least a week in stacks. Large wood-fired kilns burn for days. The small village kiln is an estimate.",
+      "kind": "Recorded source"
+    },
+    "digging": {
+      "name": "SINAPI · Manual digging, composition 93358",
+      "url": "https://orcamentor.com/composicao/93358/",
+      "note": "Digging one cubic metre by hand takes 3.96 hours. Earth extraction uses this rate.",
+      "kind": "Recorded source"
+    },
+    "roofs": {
+      "name": "SINAPI · Tiled roofs, composition 94201",
+      "url": "https://orcamentor.com/composicao/94201/",
+      "note": "Laying tiles takes 0.70 hours per square metre. Rafters and battens, composition 92541, add 0.80.",
+      "kind": "Recorded source"
+    },
+    "wells": {
+      "name": "Peace Corps · Hand-dug wells, manual M0009",
+      "url": "https://files.peacecorps.gov/documents/M0009_Wells-Construction-Hand-Dug-And-Hand-Drilled.pdf",
+      "note": "Five workers dig and line about one metre a day in loose soil. The four-metre depth in the village is an assumption.",
+      "kind": "Recorded source"
+    },
     "trees": {
       "name": "Embrapa · Managed forestry",
       "url": "https://www.embrapa.br/en/web/florestas/busca-de-noticias/-/noticia/149106379/expedicao-silvicultura-revela-produtividade-florestal-e-concentracao-da-expansao-em-mato-grosso-do-sul",
@@ -55,6 +91,48 @@
       "url": "https://ead.senar.org.br/storage/senar-play/temp_zzpgvweijbxllsyjskspgunrvgglwrztcdgm/Cartilha-Completa-147.pdf",
       "note": "Context for hen care and egg production. The village uses simplified rations and flock output.",
       "kind": "Background"
+    },
+    "pullets": {
+      "name": "Oregon State University · Why did my chickens stop laying?",
+      "url": "https://extension.oregonstate.edu/catalog/pnw-565-why-did-my-chickens-stop-laying",
+      "note": "Pullets begin to lay at 18 to 20 weeks, and a broody hen stops. A chick hatched in the village lays 154 days after its egg was set: 21 under the hen and 19 weeks of growth.",
+      "kind": "Recorded source"
+    },
+    "kidding": {
+      "name": "Embrapa · Goat and sheep reproduction",
+      "url": "https://www.alice.cnptia.embrapa.br/bitstream/doc/917146/1/16Manejoreprodutivo.pdf18122011.pdf",
+      "note": "Gestation is about 150 days. A 12-month interval between births gives ten months of milk and two dry months. Mating young goats at eight months is an assumption within the seven to ten months Penn State Extension advises.",
+      "kind": "Recorded source"
+    },
+    "stingless": {
+      "name": "Embrapa · Stingless beekeeping",
+      "url": "https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1079116/1/CriacaoAbelhaSemFerrao.pdf",
+      "note": "Colonies make 1 to 10 kg of honey a year, depending on species and region. The village apiary gives 3 kg once a year.",
+      "kind": "Recorded source"
+    },
+    "reefs": {
+      "name": "Nature Communications · Sustainable reef fish yields, 2023",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10477311",
+      "note": "A median sustainable yield of 5.8 t per km² a year. Applied to an assumed 250 m half circle around a pier, that is about 1.5 kg a day.",
+      "kind": "Proxy"
+    },
+    "canoes": {
+      "name": "ICMBio CEPENE · Small canoe fishery",
+      "url": "https://www.icmbio.gov.br/cepene/images/stories/publicacoes/btc/vol19/art06-v19.pdf",
+      "note": "Small-mesh nets stay down for under two hours. Line and gillnet trips of 7 to 10 hours rarely land more than 20 kg. The village lands 2 kg by line or 5 kg by net on much shorter trips.",
+      "kind": "Recorded source"
+    },
+    "keeping": {
+      "name": "Clemson Extension · Drying vegetables",
+      "url": "https://hgic.clemson.edu/factsheet/drying-vegetables/",
+      "note": "Dried vegetables keep about three months at 27 °C. The village uses 90 days for all dry provisions, farinha included.",
+      "kind": "Recorded source"
+    },
+    "cooked": {
+      "name": "ANVISA · RDC 216/2004",
+      "url": "https://www.legisweb.com.br/legislacao/?id=100899",
+      "note": "Cooked food keeps at most five days at 4 °C. The village allows one day on the shelf and four in a powered fridge. This is a game rule, not food-safety advice.",
+      "kind": "Recorded source"
     },
     "goats": {
       "name": "Embrapa · Goat husbandry",
@@ -131,9 +209,10 @@
       "wallHours": {
         "adobe_bricks": 3,
         "blocks": 2.1,
-        "rammed": 3.8,
+        "rammed": 1,
         "lattice": 2.8
-      }
+      },
+      "roofHours": 1.5
     },
     "sources": [
       "sinapi",
@@ -185,7 +264,9 @@
     "electricity": {
       "baseReaisPerKwh": 0.739,
       "taxAllowance": 0.22,
-      "capacityKw": 4
+      "capacityKw": 4,
+      "uncompensatedReaisPerKwh": 0.1239,
+      "sharedDiscount": 0.2
     },
     "transport": {
       "gasolineReaisPerLiter": 6.42,
@@ -200,6 +281,81 @@
   },
   "shifts": {
     "fourHours": {
+      "joana": {
+        "name": "Plant nursery worker",
+        "hours": 4,
+        "pay": 58
+      },
+      "davi": {
+        "name": "Animal care assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "marina": {
+        "name": "Pump technician",
+        "hours": 4,
+        "pay": 58
+      },
+      "rafael": {
+        "name": "Masonry assistant",
+        "hours": 4,
+        "pay": 64
+      },
+      "teresa": {
+        "name": "Food processing assistant",
+        "hours": 4,
+        "pay": 52
+      },
+      "miguel": {
+        "name": "Marine repair assistant",
+        "hours": 4,
+        "pay": 64
+      },
+      "camila": {
+        "name": "Nature tutor",
+        "hours": 4,
+        "pay": 65
+      },
+      "antonio": {
+        "name": "Furniture restorer",
+        "hours": 4,
+        "pay": 64
+      },
+      "yara": {
+        "name": "Nursery assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "gabriel": {
+        "name": "Solar installer",
+        "hours": 4,
+        "pay": 58
+      },
+      "helena": {
+        "name": "Community centre tutor",
+        "hours": 4,
+        "pay": 65
+      },
+      "pedro": {
+        "name": "Equipment mechanic",
+        "hours": 4,
+        "pay": 64
+      },
+      "rosa": {
+        "name": "Kitchen assistant",
+        "hours": 4,
+        "pay": 52
+      },
+      "mateus": {
+        "name": "Tree nursery assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "beatriz": {
+        "name": "Music tutor",
+        "hours": 4,
+        "pay": 65
+      },
       "iara": {
         "name": "Plant nursery assistant",
         "hours": 4,
@@ -291,6 +447,18 @@
       "dailyUnits": 2,
       "regularPackReais": 32,
       "bulkPackReais": 24
+    },
+    "radish": {
+      "buyer": "Town produce stall",
+      "dailyUnits": 80,
+      "regularPackReais": 35,
+      "bulkPackReais": 28
+    },
+    "radish_seed": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 10,
+      "regularPackReais": 5,
+      "bulkPackReais": 4
     },
     "greens": {
       "buyer": "Town produce stall",
@@ -748,6 +916,12 @@
       "regularPackReais": 20,
       "bulkPackReais": 16
     },
+    "saplings": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 60,
+      "bulkPackReais": 48
+    },
     "bamboo_starts": {
       "buyer": "Smallholders’ cooperative",
       "dailyUnits": 8,
@@ -890,6 +1064,28 @@
       "retailPackPriceReais": 80,
       "kg": 2,
       "m3": 0.01,
+      "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "radish": {
+      "name": "Radishes",
+      "canonicalUnit": "kg",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 10,
+      "retailPackPriceReais": 70,
+      "kg": 1,
+      "m3": 0.002,
+      "priceBasis": "2026 retail estimate and pack assumptions in economy-food.md",
+      "physicalBasis": "Engineering pack estimate; equipment specifications vary"
+    },
+    "radish_seed": {
+      "name": "Radishes seed packets",
+      "canonicalUnit": "units",
+      "canonicalPerSavedUnit": 1,
+      "retailPackSavedUnits": 5,
+      "retailPackPriceReais": 10,
+      "kg": 0.05,
+      "m3": 0.0001,
       "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
       "physicalBasis": "Engineering pack estimate; equipment specifications vary"
     },
@@ -1854,8 +2050,8 @@
       "name": "Nursery saplings",
       "canonicalUnit": "units",
       "canonicalPerSavedUnit": 1,
-      "retailPackSavedUnits": null,
-      "retailPackPriceReais": 0,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 120,
       "kg": 4,
       "m3": 0.02,
       "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
@@ -1964,12 +2160,12 @@
   "biology": {
     "parameters": {
       "dry_produce": {
-        "days": 0.20833333333333334,
+        "days": 0.4166666666666667,
         "window": null,
         "seasonal": false
       },
       "dry_corn": {
-        "days": 0.25,
+        "days": 0.4166666666666667,
         "window": null,
         "seasonal": false
       },
@@ -2010,7 +2206,7 @@
         "plantingFraction": 0.75
       },
       "biomass": {
-        "days": 2,
+        "days": 14,
         "stage": "Drying",
         "window": null,
         "plantingFraction": 0.75
@@ -2022,7 +2218,7 @@
         "plantingFraction": 0.75
       },
       "air_clay": {
-        "days": 5,
+        "days": 10,
         "stage": "Drying",
         "window": null,
         "plantingFraction": 0.75
@@ -2089,7 +2285,13 @@
       },
       "tiles": {
         "stage": "Preparing, firing and cooling",
-        "days": 6.5,
+        "days": 11.5,
+        "window": null,
+        "plantingFraction": 0.75
+      },
+      "walls": {
+        "stage": "Curing",
+        "days": 28,
         "window": null,
         "plantingFraction": 0.75
       },
@@ -2117,12 +2319,13 @@
         "days": 120,
         "window": 14,
         "seasonal": true,
-        "establish": 610
+        "establish": 975
       },
       "bananas": {
-        "days": 270,
+        "days": 210,
         "window": 14,
-        "seasonal": true
+        "seasonal": true,
+        "establish": 155
       },
       "wood": {
         "days": 2190,
@@ -2133,10 +2336,31 @@
       "bamboo": {
         "days": 365,
         "window": null,
-        "seasonal": true
+        "seasonal": true,
+        "establish": 1460
       },
       "compost": {
-        "days": 60,
+        "days": 90,
+        "window": null,
+        "seasonal": false
+      },
+      "save_beans": {
+        "days": 4,
+        "window": null,
+        "seasonal": false
+      },
+      "save_cowpea": {
+        "days": 4,
+        "window": null,
+        "seasonal": false
+      },
+      "save_corn": {
+        "days": 4,
+        "window": null,
+        "seasonal": false
+      },
+      "save_pumpkin": {
+        "days": 7,
         "window": null,
         "seasonal": false
       },
@@ -2147,7 +2371,7 @@
       },
       "eggs": {
         "days": 3,
-        "window": 3,
+        "window": 15,
         "seasonal": false
       },
       "milk": {
@@ -2156,7 +2380,7 @@
         "seasonal": false
       },
       "honey": {
-        "days": 90,
+        "days": 330,
         "window": 30,
         "seasonal": true
       },
@@ -2223,7 +2447,7 @@
         "product": "eggs",
         "dailyOutput": 2,
         "batch": 6,
-        "shelfDays": 7
+        "shelfDays": 15
       },
       "goat_pasture": {
         "days": 1,
@@ -2251,7 +2475,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3,
-      "referenceDays": 0,
+      "referenceDays": 4,
       "massBalance": {
         "inputKg": 2,
         "outputKg": 1.4,
@@ -2275,7 +2499,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3,
-      "referenceDays": 0,
+      "referenceDays": 4,
       "massBalance": {
         "inputKg": 2,
         "outputKg": 1.4,
@@ -2299,7 +2523,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3,
-      "referenceDays": 0,
+      "referenceDays": 4,
       "massBalance": {
         "inputKg": 2,
         "outputKg": 1.4,
@@ -2324,7 +2548,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.4125,
-      "referenceDays": 0,
+      "referenceDays": 7,
       "massBalance": {
         "inputKg": 5,
         "outputKg": 4.2,
@@ -2348,7 +2572,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3375,
-      "referenceDays": 0.20833333333333334,
+      "referenceDays": 0.4166666666666667,
       "massBalance": {
         "inputKg": 6,
         "outputKg": 5,
@@ -2372,7 +2596,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3375,
-      "referenceDays": 0.25,
+      "referenceDays": 0.4166666666666667,
       "massBalance": {
         "inputKg": 6,
         "outputKg": 5,
@@ -2412,7 +2636,7 @@
         "food": 2
       },
       "waterL": 0,
-      "nominalResidentHours": 0.75,
+      "nominalResidentHours": 1.65,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2426,7 +2650,7 @@
         "food": 5
       },
       "waterL": 0,
-      "nominalResidentHours": 1.0875,
+      "nominalResidentHours": 1.8,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2442,7 +2666,35 @@
       },
       "output": {},
       "waterL": 0,
-      "nominalResidentHours": 0.9,
+      "nominalResidentHours": 3,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "refit_openings": {
+      "name": "Fit doors and windows",
+      "kind": "home",
+      "input": {
+        "joinery": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 4.000000000000001,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "refit_furniture": {
+      "name": "Add a bed and table set",
+      "kind": "home",
+      "input": {
+        "furniture": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 1.5,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2458,7 +2710,7 @@
       },
       "output": {},
       "waterL": 0,
-      "nominalResidentHours": 0.675,
+      "nominalResidentHours": 6,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2473,6 +2725,34 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.675,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "replant_tree": {
+      "name": "Replant with a native seedling",
+      "kind": "wild-tree",
+      "input": {
+        "tree_starts": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.3375,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "replant_sapling": {
+      "name": "Replant with a nursery sapling",
+      "kind": "wild-tree",
+      "input": {
+        "saplings": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2531,7 +2811,7 @@
         "frames": 1
       },
       "waterL": 0,
-      "nominalResidentHours": 0.225,
+      "nominalResidentHours": 1.0000000000000002,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 5,
@@ -2552,16 +2832,19 @@
         "walls": 2
       },
       "waterL": 0,
-      "nominalResidentHours": 0.225,
-      "referenceDays": 0,
+      "nominalResidentHours": 0.36000000000000004,
+      "referenceDays": 28,
+      "stage": "Curing",
       "massBalance": {
         "inputKg": 40,
         "outputKg": 36,
         "lossKg": 4,
         "sink": "Unrecovered earth trimmings"
       },
-      "sources": [],
-      "basis": "Scenario estimate. No measured production rate for this recipe."
+      "sources": [
+        "blocks"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
     "tiles": {
       "name": "Fire roof tiles",
@@ -2575,7 +2858,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 3,
-      "referenceDays": 6.5,
+      "referenceDays": 11.5,
       "stage": "Preparing, firing and cooling",
       "massBalance": {
         "inputKg": 52,
@@ -2593,7 +2876,8 @@
         "days": 1.5
       },
       "sources": [
-        "ipcc"
+        "ipcc",
+        "bricks"
       ],
       "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
@@ -2608,7 +2892,7 @@
         "scraps": 1
       },
       "waterL": 2,
-      "nominalResidentHours": 0.1875,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -2630,7 +2914,7 @@
         "scraps": 2
       },
       "waterL": 2,
-      "nominalResidentHours": 0.5625,
+      "nominalResidentHours": 1.125,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 8,
@@ -2652,7 +2936,7 @@
         "scraps": 2
       },
       "waterL": 2,
-      "nominalResidentHours": 0.5625,
+      "nominalResidentHours": 1.125,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 8,
@@ -2660,6 +2944,40 @@
         "lossKg": 2,
         "sink": "Drying moisture losses"
       },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "egg_meals": {
+      "name": "Cook eggs with vegetables",
+      "kind": "kitchen",
+      "input": {
+        "eggs": 4,
+        "food": 2
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 1
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.45,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "queijo": {
+      "name": "Make queijo fresco",
+      "kind": "kitchen",
+      "input": {
+        "milk": 4
+      },
+      "output": {
+        "meals": 2
+      },
+      "waterL": 2,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 0,
+      "massBalance": null,
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -2674,7 +2992,7 @@
         "scraps": 2
       },
       "waterL": 0,
-      "nominalResidentHours": 0.675,
+      "nominalResidentHours": 1.5,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 8,
@@ -2695,7 +3013,7 @@
       },
       "output": {},
       "waterL": 0,
-      "nominalResidentHours": 0.9,
+      "nominalResidentHours": 3,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2712,7 +3030,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3,
-      "referenceDays": 60,
+      "referenceDays": 90,
       "massBalance": {
         "inputKg": 4,
         "outputKg": 2,
@@ -2776,11 +3094,13 @@
         "earth": 12
       },
       "waterL": 0,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.6300000000000001,
       "referenceDays": 0,
       "massBalance": null,
-      "sources": [],
-      "basis": "Scenario estimate. No measured production rate for this recipe."
+      "sources": [
+        "digging"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
     "stone": {
       "name": "Extract stone",
@@ -2790,7 +3110,7 @@
         "stone": 8
       },
       "waterL": 0,
-      "nominalResidentHours": 0.375,
+      "nominalResidentHours": 0.615,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2878,7 +3198,7 @@
       },
       "waterL": 4,
       "nominalResidentHours": 0.2625,
-      "referenceDays": 270,
+      "referenceDays": 210,
       "massBalance": null,
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
@@ -2967,7 +3287,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.2625,
-      "referenceDays": 90,
+      "referenceDays": 330,
       "massBalance": null,
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
@@ -2999,7 +3319,7 @@
         "harvest-basket": 1
       },
       "waterL": 0,
-      "nominalResidentHours": 1.8,
+      "nominalResidentHours": 3,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -3202,6 +3522,45 @@
       "action": "collect",
       "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
     },
+    "farm_fit_ollas": {
+      "name": "Burying irrigation pots",
+      "kind": "cultivation",
+      "action": "fit_ollas",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
+    },
+    "farm_fit_pipes": {
+      "name": "Laying drainpipes",
+      "kind": "cultivation",
+      "action": "fit_pipes",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
+    },
+    "farm_fit_trellis": {
+      "name": "Raising a trellis",
+      "kind": "cultivation",
+      "action": "fit_trellis",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
+    },
+    "cook_radish": {
+      "name": "Cook radishes",
+      "kind": "kitchen",
+      "input": {
+        "radish": 4
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.45,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 4,
+        "lossKg": 2,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
     "cook_greens": {
       "name": "Cook leafy greens",
       "kind": "kitchen",
@@ -3212,7 +3571,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3233,7 +3592,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3254,7 +3613,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3275,7 +3634,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3296,7 +3655,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3317,7 +3676,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3338,13 +3697,35 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
         "outputKg": 4,
         "lossKg": 2,
         "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_cook_radish": {
+      "name": "Cook radishes on the camp stove",
+      "kind": "camp-kitchen",
+      "input": {
+        "radish": 4,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
       },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
@@ -3362,7 +3743,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3379,7 +3765,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3396,7 +3787,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3413,7 +3809,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3430,7 +3831,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3447,7 +3853,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3464,7 +3875,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3598,8 +4014,10 @@
         "lossKg": 24,
         "sink": "Moisture, trimmings and process losses"
       },
-      "sources": [],
-      "basis": "Scenario estimate. No measured production rate for this recipe."
+      "sources": [
+        "blocks"
+      ],
+      "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
     "sun_adobe": {
       "name": "Sun-dry adobe",
@@ -3622,7 +4040,8 @@
       },
       "sources": [
         "inmet",
-        "fao"
+        "fao",
+        "adobe"
       ],
       "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
@@ -3647,7 +4066,8 @@
       },
       "sources": [
         "inmet",
-        "fao"
+        "fao",
+        "adobe"
       ],
       "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
@@ -3735,7 +4155,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.25000000000000006,
-      "referenceDays": 2,
+      "referenceDays": 14,
       "stage": "Drying",
       "massBalance": {
         "inputKg": 5,
@@ -3802,7 +4222,7 @@
         "harvest-basket": 1
       },
       "waterL": 0,
-      "nominalResidentHours": 1.5,
+      "nominalResidentHours": 3,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 2.4000000000000004,
@@ -3844,7 +4264,7 @@
         "rope": 2
       },
       "waterL": 0,
-      "nominalResidentHours": 0.75,
+      "nominalResidentHours": 2.0000000000000004,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 3,
@@ -3865,7 +4285,7 @@
         "mats": 2
       },
       "waterL": 0,
-      "nominalResidentHours": 2.0000000000000004,
+      "nominalResidentHours": 6,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 5,
@@ -3977,7 +4397,7 @@
         "offcuts": 1
       },
       "waterL": 0,
-      "nominalResidentHours": 8.000000000000002,
+      "nominalResidentHours": 16.000000000000004,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 9.5,
@@ -4001,7 +4421,7 @@
         "dust": 2
       },
       "waterL": 0,
-      "nominalResidentHours": 8.000000000000002,
+      "nominalResidentHours": 16.000000000000004,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 11,
@@ -4220,7 +4640,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.5000000000000001,
-      "referenceDays": 5,
+      "referenceDays": 10,
       "stage": "Drying",
       "massBalance": {
         "inputKg": 64,
@@ -4230,7 +4650,8 @@
       },
       "sources": [
         "inmet",
-        "fao"
+        "fao",
+        "bricks"
       ],
       "basis": "Published context or proxy. Batch labour, conversion factors and losses are estimates."
     },
@@ -4571,7 +4992,7 @@
         "furniture": 1
       },
       "waterL": 0,
-      "nominalResidentHours": 8.000000000000002,
+      "nominalResidentHours": 12,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 11.8,
@@ -4600,6 +5021,425 @@
         "outputKg": 4,
         "lossKg": 1.8000000000000007,
         "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "porch_cord": {
+      "name": "Braid fibre cord",
+      "kind": "home",
+      "input": {
+        "fibre": 2
+      },
+      "output": {
+        "rope": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.0875,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2,
+        "outputKg": 1,
+        "lossKg": 1,
+        "sink": "Short fibres and frayed ends"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "split_logs": {
+      "name": "Split logs for fuel",
+      "kind": "woodpile",
+      "input": {
+        "logs": 1
+      },
+      "output": {
+        "fuel": 2,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5,
+        "lossKg": 1,
+        "sink": "Bark and loose chips"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "trim_boards": {
+      "name": "Saw usable planks from salvaged wood",
+      "kind": "shed",
+      "input": {
+        "reclaimed": 3
+      },
+      "output": {
+        "planks": 2,
+        "offcuts": 1,
+        "dust": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.8625,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4.5,
+        "outputKg": 4.5,
+        "lossKg": 0,
+        "sink": "Trimmings"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "crate_slats": {
+      "name": "Build a slatted produce crate",
+      "kind": "warehouse",
+      "input": {
+        "offcuts": 2,
+        "hardware": 1
+      },
+      "output": {
+        "produce-crates": 1,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.975,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4,
+        "outputKg": 3,
+        "lossKg": 1,
+        "sink": "Fastener waste and splinters"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "bind_basket": {
+      "name": "Weave a harvest basket",
+      "kind": "covered-storage",
+      "input": {
+        "strips": 2
+      },
+      "output": {
+        "harvest-basket": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 2.025,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 1.6,
+        "outputKg": 1,
+        "lossKg": 0.6000000000000001,
+        "sink": "Trimmed bamboo strips"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "fit_hoes": {
+      "name": "Fit handles to garden tools",
+      "kind": "tool-rack",
+      "input": {
+        "handles": 2,
+        "tool_heads": 1
+      },
+      "output": {
+        "garden-tools": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.675,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 3,
+        "lossKg": 0,
+        "sink": "Fitting waste"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "pumpkin_pot": {
+      "name": "Cook pumpkin and bean stew",
+      "kind": "kitchen",
+      "input": {
+        "pumpkin": 2,
+        "beans": 2
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 1
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.4125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5,
+        "lossKg": 1,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_pot": {
+      "name": "Cook corn and cowpeas over firewood",
+      "kind": "camp-kitchen",
+      "input": {
+        "corn": 2,
+        "cowpea": 2,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.6,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_planks": {
+      "name": "Dress salvaged boards",
+      "kind": "supply-5",
+      "input": {
+        "reclaimed": 3
+      },
+      "output": {
+        "planks": 2,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.2375,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4.5,
+        "outputKg": 4,
+        "lossKg": 0.5,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_handles": {
+      "name": "Carve tool handles",
+      "kind": "supply-5",
+      "input": {
+        "offcuts": 2
+      },
+      "output": {
+        "handles": 3,
+        "dust": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.7125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2,
+        "outputKg": 2,
+        "lossKg": 0,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_strips": {
+      "name": "Split bamboo",
+      "kind": "supply-5",
+      "input": {
+        "bamboo": 1
+      },
+      "output": {
+        "strips": 3,
+        "dust": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2.9000000000000004,
+        "lossKg": 0.09999999999999964,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_rope": {
+      "name": "Twist fibre rope",
+      "kind": "supply-5",
+      "input": {
+        "fibre": 3
+      },
+      "output": {
+        "rope": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 2.175,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2,
+        "lossKg": 1,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_bucket": {
+      "name": "Cooper a bucket",
+      "kind": "supply-5",
+      "input": {
+        "planks": 1,
+        "hardware": 1
+      },
+      "output": {
+        "bucket": 1,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.3125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3.5,
+        "outputKg": 2,
+        "lossKg": 1.5,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_watering-can": {
+      "name": "Assemble a watering can",
+      "kind": "supply-5",
+      "input": {
+        "plumbing": 1,
+        "hardware": 1
+      },
+      "output": {
+        "watering-can": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.05,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4,
+        "outputKg": 1,
+        "lossKg": 3,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_cleaning-kit": {
+      "name": "Bind a brush set",
+      "kind": "supply-5",
+      "input": {
+        "handles": 2,
+        "fibre": 1,
+        "rope": 1
+      },
+      "output": {
+        "cleaning-kit": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.0125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2,
+        "lossKg": 1,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_repair_supplies": {
+      "name": "Pack repair supplies",
+      "kind": "supply-5",
+      "input": {
+        "hardware": 1,
+        "offcuts": 1
+      },
+      "output": {
+        "repair_supplies": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5625,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2,
+        "lossKg": 1,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_trellis": {
+      "name": "Lash a garden trellis",
+      "kind": "supply-5",
+      "input": {
+        "strips": 3,
+        "rope": 1
+      },
+      "output": {
+        "trellis": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3.4000000000000004,
+        "outputKg": 3,
+        "lossKg": 0.40000000000000036,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_mats": {
+      "name": "Weave lining mats",
+      "kind": "supply-5",
+      "input": {
+        "fibre": 5
+      },
+      "output": {
+        "mats": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 6,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 5,
+        "outputKg": 4,
+        "lossKg": 1,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_lattice": {
+      "name": "Weave wall panels",
+      "kind": "supply-5",
+      "input": {
+        "strips": 6
+      },
+      "output": {
+        "lattice": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 2.25,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4.800000000000001,
+        "outputKg": 4,
+        "lossKg": 0.8000000000000007,
+        "sink": "Trimming and fitting losses"
       },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
@@ -4771,7 +5611,7 @@
         "hardware": 3,
         "wood": 96
       },
-      "residentHours": 324.01,
+      "residentHours": 347.05,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -4797,7 +5637,7 @@
               "wood": 96,
               "tiles": 192
             },
-            "hours": 63.36
+            "hours": 86.39999999999999
           },
           {
             "name": "Openings and basic fit-out",
@@ -4808,12 +5648,13 @@
             "hours": 48
           }
         ],
-        "hours": 324.01,
+        "hours": 347.05,
         "legacyWork": 924,
         "packWork": 1840,
         "area": 48,
         "wallArea": 58.24,
-        "roofArea": 57.599999999999994
+        "roofArea": 57.599999999999994,
+        "priorWork": 43201.33333333333
       }
     },
     "home-lane": {
@@ -4830,7 +5671,7 @@
         "hardware": 3,
         "wood": 120
       },
-      "residentHours": 389.94,
+      "residentHours": 418.74,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -4856,7 +5697,7 @@
               "wood": 120,
               "tiles": 240
             },
-            "hours": 79.2
+            "hours": 108
           },
           {
             "name": "Openings and basic fit-out",
@@ -4867,12 +5708,13 @@
             "hours": 60
           }
         ],
-        "hours": 389.94,
+        "hours": 418.74,
         "legacyWork": 924,
         "packWork": 1840,
         "area": 60,
         "wallArea": 66.56,
-        "roofArea": 72
+        "roofArea": 72,
+        "priorWork": 51992
       }
     },
     "home-garden": {
@@ -4889,7 +5731,7 @@
         "hardware": 4,
         "wood": 96
       },
-      "residentHours": 324.01,
+      "residentHours": 347.05,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -4915,7 +5757,7 @@
               "wood": 96,
               "tiles": 192
             },
-            "hours": 63.36
+            "hours": 86.39999999999999
           },
           {
             "name": "Openings and basic fit-out",
@@ -4926,12 +5768,13 @@
             "hours": 48
           }
         ],
-        "hours": 324.01,
+        "hours": 347.05,
         "legacyWork": 1232,
         "packWork": 2320,
         "area": 48,
         "wallArea": 58.24,
-        "roofArea": 57.599999999999994
+        "roofArea": 57.599999999999994,
+        "priorWork": 43201.33333333333
       }
     },
     "home-ochre": {
@@ -4948,7 +5791,7 @@
         "hardware": 4,
         "wood": 160
       },
-      "residentHours": 486.44,
+      "residentHours": 524.84,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -4974,7 +5817,7 @@
               "wood": 160,
               "tiles": 320
             },
-            "hours": 105.60000000000001
+            "hours": 144
           },
           {
             "name": "Openings and basic fit-out",
@@ -4985,12 +5828,13 @@
             "hours": 80
           }
         ],
-        "hours": 486.44,
+        "hours": 524.84,
         "legacyWork": 1232,
         "packWork": 2320,
         "area": 80,
         "wallArea": 74.88000000000001,
-        "roofArea": 96
+        "roofArea": 96,
+        "priorWork": 64858.66666666667
       }
     },
     "home-deep-porch": {
@@ -5007,7 +5851,7 @@
         "hardware": 4,
         "wood": 192
       },
-      "residentHours": 567.65,
+      "residentHours": 613.73,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5033,7 +5877,7 @@
               "wood": 192,
               "tiles": 384
             },
-            "hours": 126.72
+            "hours": 172.79999999999998
           },
           {
             "name": "Openings and basic fit-out",
@@ -5044,12 +5888,13 @@
             "hours": 96
           }
         ],
-        "hours": 567.65,
+        "hours": 613.73,
         "legacyWork": 1232,
         "packWork": 2320,
         "area": 96,
         "wallArea": 83.2,
-        "roofArea": 115.19999999999999
+        "roofArea": 115.19999999999999,
+        "priorWork": 75686.66666666669
       }
     },
     "home-blue-gallery": {
@@ -5066,7 +5911,7 @@
         "hardware": 5,
         "wood": 160
       },
-      "residentHours": 486.44,
+      "residentHours": 524.84,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5092,7 +5937,7 @@
               "wood": 160,
               "tiles": 320
             },
-            "hours": 105.60000000000001
+            "hours": 144
           },
           {
             "name": "Openings and basic fit-out",
@@ -5103,12 +5948,13 @@
             "hours": 80
           }
         ],
-        "hours": 486.44,
+        "hours": 524.84,
         "legacyWork": 1540,
         "packWork": 2800,
         "area": 80,
         "wallArea": 74.88000000000001,
-        "roofArea": 96
+        "roofArea": 96,
+        "priorWork": 64858.66666666667
       }
     },
     "home-paired": {
@@ -5125,7 +5971,7 @@
         "hardware": 6,
         "wood": 192
       },
-      "residentHours": 567.65,
+      "residentHours": 613.73,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5151,7 +5997,7 @@
               "wood": 192,
               "tiles": 384
             },
-            "hours": 126.72
+            "hours": 172.79999999999998
           },
           {
             "name": "Openings and basic fit-out",
@@ -5162,12 +6008,13 @@
             "hours": 96
           }
         ],
-        "hours": 567.65,
+        "hours": 613.73,
         "legacyWork": 1848,
         "packWork": 3280,
         "area": 96,
         "wallArea": 83.2,
-        "roofArea": 115.19999999999999
+        "roofArea": 115.19999999999999,
+        "priorWork": 75686.66666666669
       }
     },
     "home-broad-veranda": {
@@ -5184,7 +6031,7 @@
         "hardware": 7,
         "wood": 280
       },
-      "residentHours": 775.91,
+      "residentHours": 843.11,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5210,7 +6057,7 @@
               "wood": 280,
               "tiles": 560
             },
-            "hours": 184.8
+            "hours": 252
           },
           {
             "name": "Openings and basic fit-out",
@@ -5221,12 +6068,13 @@
             "hours": 140
           }
         ],
-        "hours": 775.91,
+        "hours": 843.11,
         "legacyWork": 2156,
         "packWork": 3760,
         "area": 140,
         "wallArea": 99.84000000000002,
-        "roofArea": 168
+        "roofArea": 168,
+        "priorWork": 103454.66666666667
       }
     },
     "home-shaded-retreat": {
@@ -5243,7 +6091,7 @@
         "hardware": 6,
         "wood": 336
       },
-      "residentHours": 902.97,
+      "residentHours": 983.61,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5269,7 +6117,7 @@
               "wood": 336,
               "tiles": 672
             },
-            "hours": 221.76000000000002
+            "hours": 302.4
           },
           {
             "name": "Openings and basic fit-out",
@@ -5280,12 +6128,13 @@
             "hours": 168
           }
         ],
-        "hours": 902.97,
+        "hours": 983.61,
         "legacyWork": 1848,
         "packWork": 3280,
         "area": 168,
         "wallArea": 108.16000000000003,
-        "roofArea": 201.6
+        "roofArea": 201.6,
+        "priorWork": 120396
       }
     },
     "home-ranch": {
@@ -5302,7 +6151,7 @@
         "hardware": 8,
         "wood": 256
       },
-      "residentHours": 730.07,
+      "residentHours": 791.51,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5328,7 +6177,7 @@
               "wood": 256,
               "tiles": 512
             },
-            "hours": 168.96
+            "hours": 230.39999999999998
           },
           {
             "name": "Openings and basic fit-out",
@@ -5339,12 +6188,13 @@
             "hours": 128
           }
         ],
-        "hours": 730.07,
+        "hours": 791.51,
         "legacyWork": 2464,
         "packWork": 4240,
         "area": 128,
         "wallArea": 99.84000000000002,
-        "roofArea": 153.6
+        "roofArea": 153.6,
+        "priorWork": 97342.66666666667
       }
     },
     "home-cottage": {
@@ -5361,7 +6211,7 @@
         "hardware": 4,
         "wood": 128
       },
-      "residentHours": 405.22,
+      "residentHours": 435.94,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5387,7 +6237,7 @@
               "wood": 128,
               "tiles": 256
             },
-            "hours": 84.48
+            "hours": 115.19999999999999
           },
           {
             "name": "Openings and basic fit-out",
@@ -5398,12 +6248,13 @@
             "hours": 64
           }
         ],
-        "hours": 405.22,
+        "hours": 435.94,
         "legacyWork": 1232,
         "packWork": 2320,
         "area": 64,
         "wallArea": 66.56,
-        "roofArea": 76.8
+        "roofArea": 76.8,
+        "priorWork": 54029.333333333336
       }
     },
     "home-longhouse": {
@@ -5420,7 +6271,7 @@
         "hardware": 7,
         "wood": 224
       },
-      "residentHours": 648.86,
+      "residentHours": 702.62,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5446,7 +6297,7 @@
               "wood": 224,
               "tiles": 448
             },
-            "hours": 147.84000000000003
+            "hours": 201.60000000000002
           },
           {
             "name": "Openings and basic fit-out",
@@ -5457,12 +6308,13 @@
             "hours": 112
           }
         ],
-        "hours": 648.86,
+        "hours": 702.62,
         "legacyWork": 2156,
         "packWork": 3760,
         "area": 112,
         "wallArea": 91.52000000000001,
-        "roofArea": 134.4
+        "roofArea": 134.4,
+        "priorWork": 86514.66666666666
       }
     },
     "groundwater-well": {
@@ -5477,7 +6329,7 @@
         "plumbing": 2,
         "tiles": 4
       },
-      "residentHours": 5.94,
+      "residentHours": 170,
       "economicSpec": null
     },
     "water-pump": {
@@ -5492,7 +6344,7 @@
         "electrical": 2,
         "hardware": 2
       },
-      "residentHours": 2.1450000000000005,
+      "residentHours": 8.000000000000002,
       "economicSpec": null
     },
     "fishing-pier": {
@@ -5506,7 +6358,7 @@
         "hardware": 4,
         "roofing": 2
       },
-      "residentHours": 3.96,
+      "residentHours": 60,
       "economicSpec": null
     },
     "home-family": {
@@ -5523,7 +6375,7 @@
         "hardware": 6,
         "wood": 240
       },
-      "residentHours": 679.42,
+      "residentHours": 737.02,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5549,7 +6401,7 @@
               "wood": 240,
               "tiles": 480
             },
-            "hours": 158.4
+            "hours": 216
           },
           {
             "name": "Openings and basic fit-out",
@@ -5560,12 +6412,13 @@
             "hours": 120
           }
         ],
-        "hours": 679.42,
+        "hours": 737.02,
         "legacyWork": 1848,
         "packWork": 3280,
         "area": 120,
         "wallArea": 91.52000000000001,
-        "roofArea": 144
+        "roofArea": 144,
+        "priorWork": 90589.33333333333
       }
     },
     "home-shared": {
@@ -5581,7 +6434,7 @@
         "tiles": 576,
         "wood": 288
       },
-      "residentHours": 849.6,
+      "residentHours": 918.72,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5606,7 +6459,7 @@
               "bamboo": 24,
               "tiles": 576
             },
-            "hours": 190.07999999999998
+            "hours": 259.2
           },
           {
             "name": "Openings and basic fit-out",
@@ -5616,12 +6469,13 @@
             "hours": 144
           }
         ],
-        "hours": 849.6,
+        "hours": 918.72,
         "legacyWork": 2904,
         "packWork": 3207.9999999999995,
         "area": 144,
         "wallArea": 99.84000000000002,
-        "roofArea": 172.79999999999998
+        "roofArea": 172.79999999999998,
+        "priorWork": 113280
       }
     },
     "road": {
@@ -5668,7 +6522,7 @@
         "hardware": 6,
         "roofing": 21
       },
-      "residentHours": 12.045,
+      "residentHours": 60,
       "economicSpec": null
     },
     "bridge": {
@@ -5681,7 +6535,7 @@
         "hardware": 8,
         "stone": 8
       },
-      "residentHours": 9.16,
+      "residentHours": 80,
       "economicSpec": {
         "version": 1,
         "basis": "Authored pack-based estimate",
@@ -5689,33 +6543,34 @@
           {
             "name": "Setting out and assembly preparation",
             "materials": {},
-            "hours": 1
+            "hours": 8.73362445414847
           },
           {
             "name": "Groundwork",
             "materials": {
               "stone": 8
             },
-            "hours": 0.96
+            "hours": 8.384279475982531
           },
           {
             "name": "Structure",
             "materials": {
               "wood": 32
             },
-            "hours": 4.8
+            "hours": 41.921397379912655
           },
           {
             "name": "Fasteners and utilities",
             "materials": {
               "hardware": 8
             },
-            "hours": 2.4
+            "hours": 20.960698689956327
           }
         ],
-        "hours": 9.16,
+        "hours": 80,
         "legacyWork": 1056,
-        "packWork": 1221.3333333333333
+        "packWork": 1221.3333333333333,
+        "priorWork": 1221.3333333333333
       }
     },
     "house": {
@@ -5732,7 +6587,7 @@
         "hardware": 5,
         "wood": 200
       },
-      "residentHours": 582.93,
+      "residentHours": 630.93,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5758,7 +6613,7 @@
               "wood": 200,
               "tiles": 400
             },
-            "hours": 132
+            "hours": 180
           },
           {
             "name": "Openings and basic fit-out",
@@ -5769,12 +6624,13 @@
             "hours": 100
           }
         ],
-        "hours": 582.93,
+        "hours": 630.93,
         "legacyWork": 1540,
         "packWork": 2800,
         "area": 100,
         "wallArea": 83.2,
-        "roofArea": 120
+        "roofArea": 120,
+        "priorWork": 77723.99999999999
       }
     },
     "shed": {
@@ -5789,7 +6645,7 @@
         "stone": 216,
         "earth": 72
       },
-      "residentHours": 137.52,
+      "residentHours": 154.8,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5813,7 +6669,7 @@
               "wood": 72,
               "tiles": 144
             },
-            "hours": 47.519999999999996
+            "hours": 64.8
           },
           {
             "name": "Openings and basic fit-out",
@@ -5823,12 +6679,13 @@
             "hours": 36
           }
         ],
-        "hours": 137.52,
+        "hours": 154.8,
         "legacyWork": 330,
         "packWork": 533.3333333333334,
         "area": 36,
         "wallArea": 0,
-        "roofArea": 43.199999999999996
+        "roofArea": 43.199999999999996,
+        "priorWork": 18336
       }
     },
     "orchard": {
@@ -5856,7 +6713,7 @@
         "plumbing": 1,
         "goats": 2
       },
-      "residentHours": 2.97,
+      "residentHours": 24,
       "economicSpec": null
     },
     "apiary": {
@@ -5886,7 +6743,7 @@
         "pumps": 1,
         "batteries": 1
       },
-      "residentHours": 2.97,
+      "residentHours": 40,
       "economicSpec": null
     },
     "eco_toilet": {
@@ -5902,7 +6759,7 @@
         "plumbing": 2,
         "hardware": 2
       },
-      "residentHours": 3.7950000000000004,
+      "residentHours": 40,
       "economicSpec": null
     },
     "banana_treatment": {
@@ -5918,7 +6775,7 @@
         "hardware": 2,
         "tree_starts": 2
       },
-      "residentHours": 4.785,
+      "residentHours": 24,
       "economicSpec": null
     },
     "wetland": {
@@ -5933,7 +6790,7 @@
         "plumbing": 3,
         "hardware": 2
       },
-      "residentHours": 2.97,
+      "residentHours": 40,
       "economicSpec": null
     },
     "biodigester": {
@@ -5948,7 +6805,7 @@
         "hardware": 3,
         "tiles": 2
       },
-      "residentHours": 3.3,
+      "residentHours": 40,
       "economicSpec": null
     },
     "warehouse": {
@@ -5966,7 +6823,7 @@
         "walls": 333,
         "wood": 160
       },
-      "residentHours": 486.44,
+      "residentHours": 524.84,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -5993,7 +6850,7 @@
               "bamboo": 12,
               "tiles": 320
             },
-            "hours": 105.60000000000001
+            "hours": 144
           },
           {
             "name": "Openings and basic fit-out",
@@ -6004,12 +6861,13 @@
             "hours": 80
           }
         ],
-        "hours": 486.44,
+        "hours": 524.84,
         "legacyWork": 1430,
         "packWork": 1642.6666666666667,
         "area": 80,
         "wallArea": 74.88000000000001,
-        "roofArea": 96
+        "roofArea": 96,
+        "priorWork": 64858.66666666667
       }
     },
     "solar_farm": {
@@ -6024,7 +6882,7 @@
         "batteries": 1,
         "electrical": 2
       },
-      "residentHours": 2.31,
+      "residentHours": 24,
       "economicSpec": null
     },
     "streetlight": {
@@ -6038,7 +6896,7 @@
         "electrical": 1,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 4.000000000000001,
       "economicSpec": null
     },
     "kitchen": {
@@ -6056,7 +6914,7 @@
         "hardware": 2,
         "wood": 240
       },
-      "residentHours": 679.42,
+      "residentHours": 737.02,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -6082,7 +6940,7 @@
               "wood": 240,
               "tiles": 480
             },
-            "hours": 158.4
+            "hours": 216
           },
           {
             "name": "Openings and basic fit-out",
@@ -6094,12 +6952,13 @@
             "hours": 120
           }
         ],
-        "hours": 679.42,
+        "hours": 737.02,
         "legacyWork": 528,
         "packWork": 1007.9999999999999,
         "area": 120,
         "wallArea": 91.52000000000001,
-        "roofArea": 144
+        "roofArea": 144,
+        "priorWork": 90589.33333333333
       }
     },
     "grove": {
@@ -6156,7 +7015,7 @@
         "plumbing": 2,
         "seedlings": 2
       },
-      "residentHours": 2.805,
+      "residentHours": 60,
       "economicSpec": null
     },
     "well": {
@@ -6172,7 +7031,7 @@
         "pumps": 1,
         "tank": 4
       },
-      "residentHours": 2.64,
+      "residentHours": 16.000000000000004,
       "economicSpec": null
     },
     "compost": {
@@ -6200,7 +7059,7 @@
         "wood": 4,
         "hardware": 2
       },
-      "residentHours": 3.96,
+      "residentHours": 40,
       "economicSpec": null
     },
     "workshop": {
@@ -6217,7 +7076,7 @@
         "wood": 6,
         "hardware": 3
       },
-      "residentHours": 5.444999999999999,
+      "residentHours": 120,
       "economicSpec": null
     },
     "coop": {
@@ -6232,7 +7091,7 @@
         "hardware": 1,
         "hens": 3
       },
-      "residentHours": 1.65,
+      "residentHours": 16.000000000000004,
       "economicSpec": null
     },
     "home-veranda": {
@@ -6249,7 +7108,7 @@
         "hardware": 5,
         "wood": 240
       },
-      "residentHours": 679.42,
+      "residentHours": 737.02,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -6275,7 +7134,7 @@
               "wood": 240,
               "tiles": 480
             },
-            "hours": 158.4
+            "hours": 216
           },
           {
             "name": "Openings and basic fit-out",
@@ -6286,12 +7145,13 @@
             "hours": 120
           }
         ],
-        "hours": 679.42,
+        "hours": 737.02,
         "legacyWork": 1540,
         "packWork": 2800,
         "area": 120,
         "wallArea": 91.52000000000001,
-        "roofArea": 144
+        "roofArea": 144,
+        "priorWork": 90589.33333333333
       }
     },
     "home-gable": {
@@ -6308,7 +7168,7 @@
         "hardware": 5,
         "wood": 200
       },
-      "residentHours": 582.93,
+      "residentHours": 630.93,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -6334,7 +7194,7 @@
               "wood": 200,
               "tiles": 400
             },
-            "hours": 132
+            "hours": 180
           },
           {
             "name": "Openings and basic fit-out",
@@ -6345,12 +7205,13 @@
             "hours": 100
           }
         ],
-        "hours": 582.93,
+        "hours": 630.93,
         "legacyWork": 1540,
         "packWork": 2800,
         "area": 100,
         "wallArea": 83.2,
-        "roofArea": 120
+        "roofArea": 120,
+        "priorWork": 77723.99999999999
       }
     },
     "home-courtyard": {
@@ -6367,7 +7228,7 @@
         "hardware": 6,
         "wood": 240
       },
-      "residentHours": 679.42,
+      "residentHours": 737.02,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -6393,7 +7254,7 @@
               "wood": 240,
               "tiles": 480
             },
-            "hours": 158.4
+            "hours": 216
           },
           {
             "name": "Openings and basic fit-out",
@@ -6404,12 +7265,13 @@
             "hours": 120
           }
         ],
-        "hours": 679.42,
+        "hours": 737.02,
         "legacyWork": 1848,
         "packWork": 3280,
         "area": 120,
         "wallArea": 91.52000000000001,
-        "roofArea": 144
+        "roofArea": 144,
+        "priorWork": 90589.33333333333
       }
     },
     "adobe-gable": {
@@ -6425,7 +7287,7 @@
         "tiles": 400,
         "wood": 200
       },
-      "residentHours": 631.6,
+      "residentHours": 679.6,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -6450,7 +7312,7 @@
               "bamboo": 20,
               "tiles": 400
             },
-            "hours": 132
+            "hours": 180
           },
           {
             "name": "Openings and basic fit-out",
@@ -6460,12 +7322,13 @@
             "hours": 100
           }
         ],
-        "hours": 631.6,
+        "hours": 679.6,
         "legacyWork": 2420,
         "packWork": 2740,
         "area": 100,
         "wallArea": 83.2,
-        "roofArea": 120
+        "roofArea": 120,
+        "priorWork": 84213.33333333333
       }
     },
     "adobe-veranda": {
@@ -6481,7 +7344,7 @@
         "tiles": 480,
         "wood": 240
       },
-      "residentHours": 732.9600000000002,
+      "residentHours": 790.56,
       "economicSpec": {
         "version": 2,
         "basis": "Area-based simple shell; engineering quantities and referenced wall labor",
@@ -6506,7 +7369,7 @@
               "bamboo": 20,
               "tiles": 480
             },
-            "hours": 158.4
+            "hours": 216
           },
           {
             "name": "Openings and basic fit-out",
@@ -6516,12 +7379,13 @@
             "hours": 120
           }
         ],
-        "hours": 732.96,
+        "hours": 790.56,
         "legacyWork": 2420,
         "packWork": 2740,
         "area": 120,
         "wallArea": 91.52000000000001,
-        "roofArea": 144
+        "roofArea": 144,
+        "priorWork": 97728
       }
     },
     "goat-pasture-empty": {
@@ -6535,7 +7399,7 @@
         "hardware": 2,
         "plumbing": 1
       },
-      "residentHours": 2.64,
+      "residentHours": 24,
       "economicSpec": null
     },
     "supply-0": {
@@ -6568,7 +7432,7 @@
       "materials": {
         "wood": 4
       },
-      "residentHours": 0.675,
+      "residentHours": 2.0000000000000004,
       "economicSpec": null
     },
     "supply-6": {
@@ -6580,7 +7444,7 @@
         "batteries": 1,
         "electrical": 1
       },
-      "residentHours": 0.675,
+      "residentHours": 3,
       "economicSpec": null
     },
     "rain-barrel": {
@@ -6592,7 +7456,7 @@
         "tank": 1,
         "plumbing": 1
       },
-      "residentHours": 0.675,
+      "residentHours": 1.5,
       "economicSpec": null
     },
     "tool-rack": {
@@ -6604,7 +7468,7 @@
         "wood": 4,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 2.0000000000000004,
       "economicSpec": null
     },
     "seedling-bench": {
@@ -6616,7 +7480,7 @@
         "wood": 4,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 2.0000000000000004,
       "economicSpec": null
     },
     "woodpile": {
@@ -6628,7 +7492,7 @@
         "wood": 4,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 2.0000000000000004,
       "economicSpec": null
     },
     "picnic-table": {
@@ -6640,7 +7504,7 @@
         "wood": 4,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 4.000000000000001,
       "economicSpec": null
     },
     "garden-bench": {
@@ -6652,7 +7516,7 @@
         "wood": 4,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 2.0000000000000004,
       "economicSpec": null
     },
     "clothesline": {
@@ -6664,7 +7528,7 @@
         "wood": 4,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 1.5,
       "economicSpec": null
     },
     "hammock": {
@@ -6688,7 +7552,7 @@
         "wood": 4,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 1.5,
       "economicSpec": null
     },
     "wash-station": {
@@ -6700,7 +7564,7 @@
         "wood": 4,
         "plumbing": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 2.0000000000000004,
       "economicSpec": null
     },
     "farm-gate": {
@@ -6712,7 +7576,7 @@
         "wood": 4,
         "hardware": 1
       },
-      "residentHours": 0.825,
+      "residentHours": 3,
       "economicSpec": null
     },
     "fire-circle": {
@@ -6776,7 +7640,7 @@
         "stone": 2,
         "hardware": 1
       },
-      "residentHours": 2.805,
+      "residentHours": 8.000000000000002,
       "economicSpec": null
     },
     "food-safe": {
@@ -6788,7 +7652,112 @@
         "wood": 6,
         "hardware": 1
       },
-      "residentHours": 1.155,
+      "residentHours": 4.000000000000001,
+      "economicSpec": null
+    },
+    "redario": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 10,
+        "bamboo": 6,
+        "tarp": 4
+      },
+      "residentHours": 10,
+      "economicSpec": null
+    },
+    "casa-jogos": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 16,
+        "tiles": 15,
+        "hardware": 4
+      },
+      "residentHours": 62,
+      "economicSpec": null
+    },
+    "cineclube": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 9,
+        "tarp": 3,
+        "hardware": 5,
+        "tools": 1
+      },
+      "residentHours": 10,
+      "economicSpec": null
+    },
+    "mirante": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 15,
+        "stone": 8,
+        "hardware": 3
+      },
+      "residentHours": 41,
+      "economicSpec": null
+    },
+    "coreto": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 20,
+        "tiles": 22,
+        "hardware": 6
+      },
+      "residentHours": 62,
+      "economicSpec": null
+    },
+    "campo-varzea": {
+      "footprint": [
+        7,
+        5
+      ],
+      "materials": {
+        "earth": 24,
+        "wood": 8,
+        "hardware": 2
+      },
+      "residentHours": 26,
+      "economicSpec": null
+    },
+    "deck-banho": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 16,
+        "bamboo": 5,
+        "hardware": 5
+      },
+      "residentHours": 30,
+      "economicSpec": null
+    },
+    "atelie": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 12,
+        "tiles": 16,
+        "tools": 3
+      },
+      "residentHours": 62,
       "economicSpec": null
     },
     "reading-room": {
@@ -6803,7 +7772,7 @@
         "hardware": 3,
         "tools": 2
       },
-      "residentHours": 8.415000000000001,
+      "residentHours": 120,
       "economicSpec": null
     },
     "outdoor-classroom": {
@@ -6817,7 +7786,7 @@
         "tiles": 24,
         "hardware": 4
       },
-      "residentHours": 8.91,
+      "residentHours": 128.00000000000003,
       "economicSpec": null
     },
     "community-hall": {
@@ -6832,7 +7801,7 @@
         "tiles": 30,
         "hardware": 6
       },
-      "residentHours": 14.520000000000001,
+      "residentHours": 300,
       "economicSpec": null
     },
     "music-gazebo": {
@@ -6846,7 +7815,7 @@
         "tiles": 16,
         "hardware": 3
       },
-      "residentHours": 6.105,
+      "residentHours": 62,
       "economicSpec": null
     },
     "painting-garden": {
@@ -6860,7 +7829,7 @@
         "tarp": 2,
         "tools": 1
       },
-      "residentHours": 2.31,
+      "residentHours": 6,
       "economicSpec": null
     },
     "domino-pavilion": {
@@ -6875,7 +7844,7 @@
         "hardware": 2,
         "stone": 4
       },
-      "residentHours": 5.94,
+      "residentHours": 62,
       "economicSpec": null
     },
     "dance-courtyard": {
@@ -6889,7 +7858,7 @@
         "stone": 6,
         "hardware": 2
       },
-      "residentHours": 5.28,
+      "residentHours": 30,
       "economicSpec": null
     },
     "exercise-garden": {
@@ -6902,7 +7871,7 @@
         "hardware": 4,
         "stone": 6
       },
-      "residentHours": 3.6300000000000003,
+      "residentHours": 16.000000000000004,
       "economicSpec": null
     },
     "volleyball-court": {
@@ -6916,7 +7885,7 @@
         "tarp": 2,
         "hardware": 4
       },
-      "residentHours": 5.61,
+      "residentHours": 28,
       "economicSpec": null
     },
     "earthworks": {
@@ -6929,7 +7898,7 @@
         "planks": 4,
         "tools": 1
       },
-      "residentHours": 1.485,
+      "residentHours": 3,
       "economicSpec": null
     },
     "adobe-yard": {
@@ -6941,7 +7910,7 @@
         "earth": 4,
         "wood": 2
       },
-      "residentHours": 0.99,
+      "residentHours": 4.000000000000001,
       "economicSpec": null
     },
     "drying-rack": {
@@ -6954,7 +7923,7 @@
         "roofing": 2,
         "hardware": 1
       },
-      "residentHours": 1.485,
+      "residentHours": 16.000000000000004,
       "economicSpec": null
     },
     "press": {
@@ -6967,7 +7936,7 @@
         "hardware": 4,
         "tools": 2
       },
-      "residentHours": 1.65,
+      "residentHours": 4.000000000000001,
       "economicSpec": null
     },
     "bamboo-tank": {
@@ -6980,7 +7949,7 @@
         "plumbing": 2,
         "wood": 4
       },
-      "residentHours": 1.155,
+      "residentHours": 4.000000000000001,
       "economicSpec": null
     },
     "weaving": {
@@ -6993,7 +7962,7 @@
         "roofing": 2,
         "tools": 1
       },
-      "residentHours": 1.485,
+      "residentHours": 16.000000000000004,
       "economicSpec": null
     },
     "carpentry": {
@@ -7006,7 +7975,7 @@
         "tiles": 6,
         "tools": 2
       },
-      "residentHours": 2.64,
+      "residentHours": 30,
       "economicSpec": null
     },
     "sorting": {
@@ -7019,7 +7988,7 @@
         "planks": 4,
         "tools": 1
       },
-      "residentHours": 1.485,
+      "residentHours": 6,
       "economicSpec": null
     },
     "kiln": {
@@ -7032,7 +8001,7 @@
         "stone": 6,
         "hardware": 2
       },
-      "residentHours": 3.3,
+      "residentHours": 40,
       "economicSpec": null
     },
     "calcadao": {
@@ -7048,7 +8017,7 @@
         "hardware": 4,
         "covering": 2
       },
-      "residentHours": 12.54,
+      "residentHours": 300,
       "economicSpec": null
     },
     "seed-house": {
@@ -7064,7 +8033,7 @@
         "planks": 4,
         "hardware": 2
       },
-      "residentHours": 7.92,
+      "residentHours": 60,
       "economicSpec": null
     },
     "solar-dryer": {
@@ -7078,7 +8047,7 @@
         "covering": 1,
         "hardware": 2
       },
-      "residentHours": 1.65,
+      "residentHours": 10,
       "economicSpec": null
     },
     "quintal": {
@@ -7127,7 +8096,7 @@
         "roofing": 6,
         "hardware": 2
       },
-      "residentHours": 1.725,
+      "residentHours": 8.000000000000002,
       "economicSpec": null
     },
     "tarp-stores": {

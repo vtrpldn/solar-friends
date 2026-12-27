@@ -1,13 +1,17 @@
-import {shelterGoats} from './animal-care.js';
+import {passesOver} from './resident-control.js';
+import {shelterGoats,herdOf,HERD_SIZE} from './animal-care.js';
 import {recoveryRate} from '../library/physical-calibration.js';
 import {eventSiteError} from './village-life.js';
 import {installedProjectMaterials} from './project-materials.js';
+import {fittedItems} from './field-fittings.js';
 import {nodesChanged} from './wild-land.js';
 // Dismantling conserves ownership: one project becomes recovered stock plus waste.
 export function removalYield(p,defs,recipes,mode){
  const items=installedProjectMaterials(p,defs);
  for(const recipe of [p.solarUpgrade&&'solar_upgrade',p.coldStorage&&'cold_storage',p.desalination&&'desalination'])if(recipe)for(const [id,n]of Object.entries(recipes[recipe].input))items[id]=(items[id]||0)+n;
+ for(const [id,n]of Object.entries(fittedItems(p.cultivation?.beds)))items[id]=(items[id]||0)+n;
  if(p.key==='goat-pasture-empty'&&p.stocked)items.goats=(items.goats||0)+2;
+ if(herdOf(p)>1){const goats=defs[p.key].kind==='goat_pasture';items[goats?'goats':'hens']=(items[goats?'goats':'hens']||0)+HERD_SIZE[goats?'goat_pasture':'coop'];}
  const recovered={},lost={};
  for(const [id,n]of Object.entries(items)){
   const living=['goats','hens','bees'].includes(id);
@@ -102,7 +106,7 @@ export function removalStep(s,r,dt,api){
  let p,spot;
  for(const site of s.projects){
   const job=site.removal;
-  if(!job||s.people.some(a=>a!==r&&a.removalJob===site.id&&!a.needTask&&!a.tentPhase&&a.energy>=25))continue;
+  if(!job||passesOver(r,site)||s.people.some(a=>a!==r&&a.removalJob===site.id&&!a.needTask&&!a.tentPhase&&a.energy>=25))continue;
   if(s.people.some(a=>a.restSite===site.id&&a.tentPhase)){job.status='Waiting for residents to leave';continue;}
   if(job.work>=job.required&&settlementBlocked(s,site,api))continue;
   spot=api.workSpot(s,r,site);
@@ -115,7 +119,7 @@ export function removalStep(s,r,dt,api){
  r.removalJob=p.id;r.job=null;r.action='build';
  if(!api.go(s,r,spot))return true;
  job.status=job.mode==='move'?'Preparing and relocating the structure':job.mode==='salvage'?'Carefully recovering materials':'Dismantling';
- const labor=Math.min(dt,job.required-job.work);job.work+=labor;r.work+=labor;r.energy=Math.max(0,r.energy-labor*.12);
+ const labor=Math.min(dt,job.required-job.work);job.work+=labor;r.work+=labor;r.energy=Math.max(0,r.energy-labor*.025);
  if(job.work<job.required)return true;
  if(settlementBlocked(s,p,api))return true;
  if(job.mode==='move'){
@@ -126,7 +130,7 @@ export function removalStep(s,r,dt,api){
  }
  const {recovered,lost}=removalYield(p,api.defs,api.recipes,job.mode);
  const remaining={...s,projects:s.projects.filter(a=>a.id!==p.id)};
- if(recovered.goats>=2&&s.mode!=="sandbox")shelterGoats(s,p);
+ if(s.mode!=="sandbox")for(let n=2;n<=(recovered.goats||0);n+=2)shelterGoats(s,p);
  for(const [id,n]of Object.entries(recovered))if(n)api.change(s,id,n);
  const sys=s.infrastructure,node=sys?.nodes[p.id];
  if(node){sys.account.waterLost+=node.water.reduce((a,b)=>a+b,0);sys.account.curtailed+=node.charge;delete sys.nodes[p.id];nodesChanged(sys.nodes);sys.links=sys.links.filter(l=>l.from!==p.id&&l.to!==p.id);}
@@ -142,6 +146,6 @@ export function removalStep(s,r,dt,api){
  api.invalidate(s);api.say(s,`${api.defs[p.key].name} removed. Recovered materials are back in stores.`);return true;
 }
 export function validRemovals(s,defs,materials){
- return s.projects.every(p=>!p.removal||(['salvage','demolish','move'].includes(p.removal.mode)&&!defs[p.key].natural&&(p.removal.mode!=='move'||(p.removal.target&&Number.isInteger(p.removal.target.x)&&Number.isInteger(p.removal.target.z)&&[p.removal.target.x,p.removal.target.z].every(n=>n>=-30&&n<=93)&&[0,1,2,3].includes(p.removal.target.rotation)))&&Number.isFinite(p.removal.work)&&p.removal.work>=0&&p.removal.work<=p.removal.required&&[p,undefined].some(site=>p.removal.required===removalLabor(defs[p.key],p.removal.mode,site))))&&
+ return s.projects.every(p=>!p.removal||(['salvage','demolish','move'].includes(p.removal.mode)&&!defs[p.key].natural&&(p.removal.mode!=='move'||(p.removal.target&&Number.isInteger(p.removal.target.x)&&Number.isInteger(p.removal.target.z)&&[p.removal.target.x,p.removal.target.z].every(n=>n>=-30&&n<=93)&&[0,1,2,3].includes(p.removal.target.rotation)))&&Number.isFinite(p.removal.work)&&p.removal.work>=0&&p.removal.work<=p.removal.required&&[p,undefined].some(site=>p.removal.required===removalLabor(defs[p.key],p.removal.mode,site)+(p.removal.mode==='move'&&p.removal.digging>0?p.removal.digging:0))))&&
  (s.buildingHistory===undefined||(Array.isArray(s.buildingHistory)&&s.buildingHistory.length<=64&&s.buildingHistory.every(e=>defs[e.key]&&['salvage','demolish'].includes(e.mode)&&Number.isFinite(e.time)&&e.time>=0&&e.time<=s.time&&[e.recovered,e.lost].every(a=>a&&Object.entries(a).every(([id,n])=>materials[id]&&Number.isInteger(n)&&n>=0)))))&&s.people.every(r=>r.removalJob===undefined||s.projects.some(p=>p.id===r.removalJob&&p.removal));
 }

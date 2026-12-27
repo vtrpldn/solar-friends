@@ -14,19 +14,80 @@ The calendar is shared with needs, billing and travel: 3,200 simulation seconds 
 | --- | ---: | --- |
 | Garden vegetables | 45 | Lower end of Embrapa's 45–60 day lettuce production reference; a representative crop group, not every vegetable |
 | Greenhouse vegetables | 40 | Engineering/game assumption |
-| Orchard fruit | 120 | Representative productive-tree interval; establishment age still needs refinement |
+| Mixed orchard fruit | 120 | Three pickings a year from different trees; the first about three years after planting |
+| Pequi and umbu orchards | 330 | One season a year with three pickings' worth of fruit; the first about three (pequi) and four (umbu) years after planting |
 | Coffee | 330 | One crop a year after a two-year establishment; authored smallholder estimate |
-| Bananas | 270 | Engineering/game assumption |
+| Bananas | 210 | First bunch 365 days after planting, then one every six to eight months |
 | Planted timber | 2,190 | Six-year plantation assumption; standing natural trees remain immediately selectable for cutting |
-| Bamboo | 365 | Annual managed stand assumption |
-| Compost | 60 | Engineering/game assumption |
+| Bamboo | 365 | First cut five years after planting, then once a year |
+| Compost | 90 | Turned heap; Embrapa's guides give about 90 days |
+| Seed drying | 4 or 7 | Beans, cowpeas and corn four days, wet pumpkin seed seven; Embrapa gives two days of sun as the minimum, the rest is an allowance for shade drying |
 | Hen care/collection | 3 | Six eggs from three hens per cycle, not eight eggs every few hours |
 | Goat care/milking | 1 | Up to four liters from two dairy goats per day. Each visit uses sixteen liters of water and three kg of feed. With grazing enabled, one kg can come from the pasture. See [animal care](farming.md#animal-care-and-compost). |
-| Honey | 90 | Seasonal managed-hive assumption |
+| Honey | 330 | One 3 kg harvest a year from a stingless colony; see below |
 
 [Embrapa lettuce guide](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1009227/1/DOC142.pdf) supplies the vegetable-cycle reference. [SENAR laying-hen guide](https://ead.senar.org.br/storage/senar-play/temp_zzpgvweijbxllsyjskspgunrvgglwrztcdgm/Cartilha-Completa-147.pdf) gives 115 g feed/bird/day in its example; the game's one kg for three hens over three days approximates that consumption. [Embrapa goat guidance](https://www.infoteca.cnptia.embrapa.br/bitstream/doc/54342/1/Doc85.pdf) notes dry-feed conditions can require eight liters/day. These references do not establish the remaining species yields or seasonal coefficients.
 
 Ripe produce has a harvest window, then loses recoverable output gradually over a second window of equal length. Lost field yield is not added as saleable inventory. Food storage's existing freshness clock starts when harvesting finishes. There is no automatic renewed crop output while the player waits; repeating work still requires inputs and a resident.
+
+### Sources for growing times
+
+Checked on 27 December 2026. Times are favourable days: outdoor plants take longer through a dry or cool season.
+
+| Time in the game | Source |
+| --- | --- |
+| Orange first harvest at 36 months | [Embrapa citrus study in Sergipe](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1132438/1/Porta-Enxertos-laranja.Bastos.-BPD-146.2021.pdf): first harvest in the third year; some varieties need four to six |
+| Grafted pequi two to three years, grafted umbu about four | [Embrapa Cerrados on grafted pequi](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/559889/1/bolpd51.pdf), [Embrapa Semiárido on umbu](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1010258/1/CartilhaUmbuzeiroNelsonEM12052015CB.pdf); umbu from seed takes about ten |
+| Banana 11 to 13 months, then every 6 to 8 | [Embrapa, Fruticultura Irrigada](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/897025/1/FruticulturaIrrigada2011p.140155.pdf) |
+| Bamboo partial harvest in the fifth year | Globo Rural with Embrapa Acre, reproduced in [Embrapa's archive](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1105149/1/26776.pdf); culms for building are three to four years old |
+| Compost 90 days | [Embrapa Arroz e Feijão](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1092422/1/CNPAF2018fd2.pdf) |
+| Forest seedling ready at 180 days | [Ciência Florestal study of native seedlings](https://www.scielo.br/j/cflo/a/ZqCyrDb6RmLsLFpfk4JY6ZK/?lang=en) |
+| Grass cut every 28 to 42 days | [Embrapa on *Brachiaria*](https://www.alice.cnptia.embrapa.br/alice/bitstream/doc/698926/1/Curva-de-Crescimento-1.pdf); wild forage uses 35 |
+| Pitanga fruits about twice a year | [Embrapa Tabuleiros Costeiros](https://www.alice.cnptia.embrapa.br/alice/bitstream/doc/1106305/1/Pitanga.pdf); the wild fruit thicket uses 180 days |
+| Fallow of 5 to 15 years | [Fallows in the eastern Amazon](https://www.alice.cnptia.embrapa.br/alice/bitstream/doc/1003995/1/Shimizuetal.pdf), and 7.8 years on average in [caiçara communities](https://www.redalyc.org/pdf/3940/394034984006.pdf). Resting perennial plots regain full fertility in seven (`FALLOW_DAYS`); a dose of compost restores 30 points at once |
+| Sliced fruit dries in 8 to 11 hours of sun | [Solar dryer trials for banana and mango](https://pmc.ncbi.nlm.nih.gov/articles/PMC9635968/); the dryer uses 10 equivalent full-sun hours, about two bright days |
+| Seed dried at least two days in the sun | [Embrapa on vegetable seed](https://www.infoteca.cnptia.embrapa.br/bitstream/doc/780879/1/cot54.pdf) |
+
+These were read through search extracts, not in full. Still authored: coffee's three years, the quintal's 70 days and all yields. Compost nutrients still reach a bed within about a month, which is quick for the slow part of its nitrogen. Bamboo stands and banana plots planted before these times keep their earlier schedule.
+
+## Animals, fish and food
+
+Reviewed on 27 December 2026. One game day is one real day here too.
+
+| Time or rate | Was | Now | Basis |
+| --- | --- | --- | --- |
+| Egg set to first egg laid | 60 days (unreleased) | 154 days: 21 in the nest, 133 growing | Laying starts at [18 to 20 weeks](https://extension.oregonstate.edu/catalog/pnw-565-why-did-my-chickens-stop-laying); [21 days' incubation](https://www.merckvetmanual.com/exotic-and-laboratory-animals/backyard-poultry/laying-and-reproduction-in-backyard-poultry) |
+| Goat's milk | Every day of the year | Ten months a year for each goat, two months dry | [Embrapa](https://www.alice.cnptia.embrapa.br/bitstream/doc/917146/1/16Manejoreprodutivo.pdf18122011.pdf), 12-month kidding interval |
+| Goat kid to first milk | Not possible | 395 days after birth | Mated at eight months ([7 to 10](https://extension.psu.edu/dairy-goat-production)), 150 days' gestation |
+| Bare goat paddock to full | 10 days | About 31 days at rest | [27 days' rest, 18–22 t of dry matter per hectare a year](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/913926/1/FolderPastejorotacionado.pdf) for Tanzânia grass, on 24 m² |
+| Honey, 3 kg | 90 days | 330 favourable days | [1 to 10 kg per colony a year](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1079116/1/CriacaoAbelhaSemFerrao.pdf) |
+| Empty fishing ground to full | 8 days | 24 days, 1.5 kg a day on a 32-cell ocean | [5.8 t/km² a year](https://pmc.ncbi.nlm.nih.gov/articles/PMC10477311) over an assumed 0.1 km² |
+| Line fishing, 2 kg | 45 min | 99 min plus rowing | [Small canoes](https://www.icmbio.gov.br/cepene/images/stories/publicacoes/btc/vol19/art06-v19.pdf) rarely land over 20 kg in 7 to 10 hours |
+| Net fishing, 5 kg | 65 min | 108 min plus rowing | Same source: small-mesh nets stay down for under two hours |
+| Picked mussel bed | 14 days | 180 days | *Perna perna* reaches 5 cm in [5.7 to 7 months](https://institutodepesca.org/index.php/bip/article/download/885/866) |
+| Eggs on the shelf | 7 days | 15 days | [Quality falls after 15 days](https://www.scielo.br/j/cab/a/4LB9h9dCHnWSjytTPx3yMmB/?lang=en) at room temperature |
+| Fish and shellfish on the shelf | 3 days | 1 day | Tropical fish spoil [about 25 times faster at 20–30 °C than on ice](https://www.fao.org/3/v7180e/V7180E07.HTM), where they keep 6 to 35 days |
+| Cooked meals on the shelf | 2 days | 1 day, or 4 in a powered fridge | [Five days at most at 4 °C](https://www.legisweb.com.br/legislacao/?id=100899) |
+| Dried food | 10 days | 90 days | [About three months at 27 °C](https://hgic.clemson.edu/factsheet/drying-vegetables/) |
+| Farinha | 30 days | 90 days | Assumed to keep like other dry food; no source found for a farinha-specific figure |
+| Cooking four portions | 11 to 18 min | 27 min | Estimate |
+| Fresh cheese from 4 L | 27 min, keeps 10 days (unreleased) | 90 min, keeps 3 days or 12 in a fridge | [40 min to set](https://ainfo.cnptia.embrapa.br/digital/bitstream/doc/1148965/1/CNPC-2023-Fabricacao-de-queijos.pdf), then draining and salting; ["a few days"](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/696798/1/TecnologiaFrescal.pdf) |
+| Farinha from 8 kg | 41 min | 90 min | [31 kg peeled an hour, 30 min to toast](https://www.rj.gov.br/pesagro/sites/default/files/arquivos_paginas/13.%20Produ%C3%A7%C3%A3o%20de%20farinha%20de%20mandioca%20na%20agricultura%20familiar.pdf), plus grating and pressing |
+
+Unchanged after review: two eggs a day from three hens, two litres a day from a goat in milk, hand milking and care visits, manure, and a day's shelf life for raw milk.
+
+Still simplified:
+
+- Kitchen-dried provisions count 68 minutes of hands-on work. The 4 to 18 hours in a dryer or oven are not shown, because a kitchen holds one job at a time.
+- Cheese skips the overnight press.
+- A neighbour's buck is assumed for goats and the hen needs a cockerel. Neither is shown or charged.
+- Cockerels, and kids the village doesn't keep, leave without payment.
+- Health recovers by five points a day and falls by fifteen without feed or water. These are estimates.
+- Fish recovery stands for fish moving in from nearby water as well as growth.
+
+Where the real time is long, grown hens and goats can be bought at any time.
+
+The five friends arrive with their 20 portions as packed dry food instead of cooked meals. Without a powered fridge, kitchens cook for the next sittings only, so meals are eaten in time.
 
 ## Optional outside contracts
 
@@ -50,15 +111,15 @@ Vegetable beds represent 16 m², greenhouse beds 24 m², orchards 64 m² and ban
 
 Garden and greenhouse harvests now use 2 kg of edible produce per square meter: 32 kg from 16 m² and 48 kg from 24 m², before missed-harvest losses. This conservative representative yield is informed by [Embrapa Circular Técnica 56 (2007)](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/780841/1/alface-organico-CT56-2007.pdf), which reports São Paulo's 2006 lettuce production of 129,077 tonnes over 6,570 hectares, about 1.96 kg/m². It is an explicit mixed-crop approximation, not a prediction for every vegetable or biome. Organic residues are modeled separately at 4/6 kg. Large harvests use multiple physical carrying trips with unchanged expiry dates.
 
-A new orchard's first cycle includes 610 establishment days plus its 120-day productive cycle: two years before the first harvest under favorable conditions. Later cycles use 120 days. This is an authored representative fruit-tree assumption; species-specific juvenile periods vary. Existing orchards migrate as established, preserving their current productive state. Timber stands consume two replacement seedlings after their first harvest; the original planting is included in the building bill. Bamboo is retained as a managed perennial stand, not replanted after each cut.
+A new orchard's first cycle includes 975 establishment days plus its 120-day productive cycle: three years before the first harvest under favorable conditions. Later cycles use 120 days. This is an authored representative fruit-tree assumption; species-specific juvenile periods vary. Existing orchards migrate as established, preserving their current productive state. Timber stands consume two replacement seedlings after their first harvest; the original planting is included in the building bill. Bamboo is retained as a managed perennial stand, not replanted after each cut.
 
 ### Grove seedlings and the nursery
 
-Wild groves raise their own seedlings. Each land has a few **grove seedling** patches in a free cell beside standing trees (`wild-seedlings` in `gathering.js`); a resident digs two tree seedlings per visit, the patch recovers in 120 days, and it stops for good once every tree within three cells has been felled. Residents gather them unasked while the village holds fewer than four tree seedlings, like other gathering.
+Wild groves raise their own seedlings. Each land has a few **grove seedling** patches in a free cell beside standing trees (`wild-seedlings` in `gathering.js`); a resident digs two tree seedlings per visit, the grove seeds the patch again once a year, and it stops for good once every tree within three cells has been felled. Residents gather them unasked while the village holds fewer than four tree seedlings, like other gathering.
 
-A **seedling bench** grows four tree seedlings on for 180 days into four nursery saplings (`BIOLOGY.saplings`). Saplings cannot be bought. An orchard planned while the stores hold four saplings takes them in place of the four bought seedlings, and its establishment is 430 days instead of 610: the 180 days on the bench count one for one (`NURSERY_HEAD_START`). The gain is that the bench can start in the first week, before there is earth, compost or water for an orchard, and that bench months do not slow in unfavourable seasons as field establishment does. These are authored assumptions. Bench saplings need no water yet and none die; coffee, bananas and timber stands do not use them.
+A **seedling bench** grows four tree seedlings on for 180 days into four nursery saplings (`BIOLOGY.saplings`). Town sells them too, at three times the price of seedlings (an authored price). An orchard planned while the stores hold four saplings takes them in place of the four bought seedlings, and its establishment is 795 days instead of 975: the 180 days on the bench count one for one (`NURSERY_HEAD_START`). The gain is that the bench can start in the first week, before there is earth, compost or water for an orchard, and that bench months do not slow in unfavourable seasons as field establishment does. These are authored assumptions. Bench saplings need no water yet and none die; coffee, bananas and timber stands do not use them.
 
-An orchard is planted with the fruit tree that belongs to its land (`NATIVE_ORCHARDS` in `biological-production.js`). In the Mata Atlântica it stays a mixed fruit orchard. In the Cerrado it is pequi and in the Caatinga umbu: the same two-year establishment, 120-day cycle and 12 kg harvest, but the trees draw 50% (pequi) or 25% (umbu) of the usual irrigation, survive 14 days of dry soil before damage and 60 more before total loss, as managed timber does, and keep at least 80% of their growth rate through the dry season. These factors are authored to express drought adaptation; they are not measured figures for either species, and real pequi and umbu trees take longer than two years to bear. Orchards in existing Cerrado and Caatinga villages become native orchards on load.
+An orchard is planted with the fruit tree that belongs to its land (`NATIVE_ORCHARDS` in `biological-production.js`). In the Mata Atlântica it stays a mixed fruit orchard. In the Cerrado it is pequi and in the Caatinga umbu. They bear one 36 kg crop a year, the first about three and four years after planting grafted trees. The trees draw 50% (pequi) or 25% (umbu) of the usual irrigation, survive 14 days of dry soil before damage and 60 more before total loss, as managed timber does, and keep at least 80% of their growth rate through the dry season. These factors are authored to express drought adaptation; they are not measured figures for either species. Orchards in existing Cerrado and Caatinga villages become native orchards on load.
 
 A coffee grove (`coffee` in `catalog-rules.js`) holds about forty shrubs under two shade trees on a 12 × 12 m plot. The first crop takes 730 establishment days plus a 330-day cycle, about three favorable years. Seasonal conditions can push the first harvest closer to four years in the Cerrado. Subsequent crops take 330 favorable days. Residents pick and sun-dry 24 kg of coffee and collect 12 kg of residues in one job. Dried coffee keeps indefinitely and the village sells it as a cash crop.
 

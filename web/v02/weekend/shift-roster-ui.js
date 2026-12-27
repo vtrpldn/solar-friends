@@ -1,0 +1,49 @@
+import {brl} from './money.js';
+import {OUTSIDE_JOBS} from './outside-work.js';
+import {applyRoster,setShift,shiftChoices,shiftHours,shiftNet,suggestRoster,weeklyWages} from './shift-roster.js';
+
+const el=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
+
+// One row per resident, so the whole village is set up in one place.
+export function shiftRoster(s,weeklyGroceries,refresh){
+  const section=el('section');
+  section.className='shift-roster';
+  const suggestion=suggestRoster(s,weeklyGroceries), earned=weeklyWages(s);
+  const working=s.people.filter(r=>shiftHours(r)).length;
+  const names=suggestion.people.map(r=>r.name).join(' and ');
+  const summary=el('p');
+  summary.setAttribute('role','status');
+  summary.append(el('strong',brl(earned)+' a week'),` after bus fares · groceries cost about ${brl(weeklyGroceries)} a week if all food is bought. `,
+    working?'':'Nobody is working in town, so savings pay for everything.');
+  const changed=focus=>{refresh();document.querySelector('.shift-roster '+focus)?.focus();};
+  const actions=el('div');
+  actions.className='shift-actions';
+  const suggest=el('button',`Send ${names} full-time · ${brl(suggestion.weekly)} a week`);
+  suggest.type='button';suggest.dataset.roster='suggest';
+  suggest.disabled=s.people.every(r=>shiftHours(r)===(suggestion.people.includes(r)?suggestion.hours:0));
+  suggest.onclick=()=>{applyRoster(s,suggestion);changed('select');};
+  const home=el('button','Everyone stays home');
+  home.type='button';home.dataset.roster='home';home.disabled=!working;
+  home.onclick=()=>{applyRoster(s,null);changed('[data-roster="suggest"]');};
+  actions.append(suggest,home);
+  const table=el('table');
+  const head=table.createTHead().insertRow();
+  for(const title of ['Resident','Job in town','Monday to Friday','After bus fare'])head.append(Object.assign(el('th',title),{scope:'col'}));
+  const body=table.createTBody();
+  for(const r of s.people){
+    const row=body.insertRow(), hours=shiftHours(r);
+    row.append(Object.assign(el('th',r.name),{scope:'row'}));
+    row.insertCell().textContent=OUTSIDE_JOBS[r.id].name;
+    const picker=el('select');
+    picker.setAttribute('aria-label',r.name+' weekday shift');
+    picker.dataset.shift=r.id;
+    for(const h of shiftChoices(r))picker.add(new Option(h?h+' hours':'Stays home',h));
+    picker.value=String(hours);
+    picker.onchange=()=>{setShift(s,r,Number(picker.value));changed('[data-shift="'+r.id+'"]');};
+    row.insertCell().append(picker);
+    row.insertCell().textContent=hours?brl(shiftNet(r,hours))+' a day':'–';
+  }
+  section.append(el('h3','Weekday town shifts'),summary,actions,table,
+    el('p','Residents leave from 08:00 to 11:00 when rested and free, and bring their wages home. Anyone teaching a course that day stays. Weekends are always free.'));
+  return section;
+}

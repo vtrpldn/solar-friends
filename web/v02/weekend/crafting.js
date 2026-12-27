@@ -21,7 +21,7 @@ export function validCraftSkills(resident) {
 }
 export const CRAFT_RULES={
  'craft_garden-tools':{motions:['saw', 'tighten', 'hammer'],skill:'woodworking',level:1,kind:'supply-5',tool:'carpentry-tools',work:180,stages:['Shape wooden handles','Fit purchased tool heads','Secure and inspect']},
- 'craft_harvest-basket':{motions:['split', 'weave', 'braid'],skill:'basketry',level:0,kind:'supply-5',tool:'carpentry-tools',work:240,stages:['Split and prepare bamboo','Weave body and base','Bind rim and handles']},
+ 'craft_harvest-basket':{motions:['split', 'weave', 'braid'],skill:'basketry',level:0,kind:'supply-5',tool:'carpentry-tools',work:400,stages:['Split and prepare bamboo','Weave body and base','Bind rim and handles']},
  'craft_produce-crates':{motions:['saw', 'hammer', 'hammer'],skill:'woodworking',level:0,kind:'supply-5',tool:'carpentry-tools',work:120,stages:['Cut planks to length','Assemble and fasten','Smooth and inspect']},
  'craft_wheelbarrow':{motions:['hammer', 'tighten', 'tighten'],skill:'woodworking',level:2,kind:'workshop',tool:'carpentry-tools',work:360,stages:['Build frame and tray','Fit purchased axle and wheel','Balance and load-test']},
 };
@@ -72,7 +72,7 @@ hand('handles','Carve tool handles',{offcuts:2},{handles:3,dust:1},95,'woodworki
 hand('strips','Split bamboo',{bamboo:1},{strips:3,dust:1},70,'basketry',0,null,
   ['Open the culm','Separate strips','Sort by width'],['split','braid','braid'],
   'Split one pole into flexible strips for woven panels and climbing supports.');
-hand('rope','Twist fibre rope',{fibre:3},{rope:2},110,'basketry',0,null,
+hand('rope','Twist fibre rope',{fibre:3},{rope:2},290,'basketry',0,null,
   ['Comb fibres','Twist strands','Splice the ends'],['braid','braid','braid'],
   'Bind trellises, tie roofing and lash together building frames.');
 hand('bucket','Cooper a bucket',{planks:1,hardware:1},{bucket:1,offcuts:1},175,'woodworking',1,saw,
@@ -87,7 +87,7 @@ hand('repair_supplies','Pack repair supplies',{hardware:1,offcuts:1},{repair_sup
 hand('trellis','Lash a garden trellis',{strips:3,rope:1},{trellis:1},120,'basketry',0,null,
   ['Lay out bamboo','Tie the crossings','Tension the frame'],['weave','braid','braid'],
   'Support climbing crops with a lashed bamboo frame.');
-hand('mats','Weave lining mats',{fibre:5},{mats:2},260,'basketry',1,null,
+hand('mats','Weave lining mats',{fibre:5},{mats:2},800,'basketry',1,null,
   ['Lay the warp','Interlace the fibres','Bind the edges'],['braid','weave','braid'],
   'Woven lining can replace a conventional finish in building plans.');
 hand('lattice','Weave wall panels',{strips:6},{lattice:2},300,'basketry',1,null,

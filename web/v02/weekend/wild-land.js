@@ -3,7 +3,8 @@
 // tree, so they walk the lists below instead of every project.
 //
 // What that relies on: a project whose kind is 'wild-tree' is only ever felled (felled,
-// felledAt) or taken out of s.projects. It never moves, is never cultivated, stocked with
+// felledAt), regrown in the same place (both fields removed, see replanting.js) or taken out of
+// s.projects. It never moves, is never cultivated, stocked with
 // animals, upgraded or serviced, and its utility node holds no water, power or switch.
 // Give trees any of that and they must leave these shortcuts.
 // verify-v02-wild-land.mjs runs villages with the shortcuts on and off and compares the saves.

@@ -3,7 +3,10 @@ import {calendar} from './weather.js';
 import {hobbyFor} from './personal-hobbies.js';
 import {scriptFor} from './resident-dialogue.js';
 import {foodPortions} from './food-storage.js';
-import {profileFor,leisureRank} from './resident-personality.js';
+import {profileFor,leisureRank,keeperOf} from './resident-personality.js';
+import {COMFORTS,SPEAK_UP,strainOf} from './wellbeing.js';
+import {currentDream,dreamsFor,dreamProgress,dreamsDone,fulfilled,readyForNext,validDreams} from './dreams.js';
+import {repairTalk,clearTheAir,shareTime,atOdds} from './friction.js';
 
 const PHYSICAL = ['hunger', 'hydration', 'bladder', 'bowels', 'hygiene'];
 const TOPICS = {
@@ -40,12 +43,14 @@ export function wantsConversation(s, r, initiator) {
 
 export function conversationPartners(s, r) {
   const interests = profileFor(r).interests;
+  // With a worry on their mind, people look for a friend rather than whoever is nearest.
+  const trust = concern(s, r) ? 6 : 20;
   const score = other => {
     const shared = profileFor(other).interests.filter(topic => interests.includes(topic)).length;
     // Seek out a lonely friend first, while respecting their existing
     // consent and quiet time. Friends also gravitate to familiar company.
-    return (other.needs.social<25?8:0) + (100 - other.needs.social) / 10 + (r.friendships?.[other.id] || 0) / 20 + shared * 2
-      - Math.hypot(other.x - r.x, other.z - r.z) / 3;
+    return (other.needs.social<25?8:0) + (100 - other.needs.social) / 10 + (r.friendships?.[other.id] || 0) / trust + shared * 2
+      - Math.hypot(other.x - r.x, other.z - r.z) / 3 - (atOdds(s,r,other)?12:0);
   };
   return s.people.filter(p => wantsConversation(s, p, r)).sort((a, b) => score(b) - score(a));
 }
@@ -58,21 +63,45 @@ export function concern(s, r) {
 }
 // What a friend would say to the others: about the village and how they are, not a passing bodily need.
 export function sharedConcern(s,r){
-  return meetingConcern(s,r)?.text??null;
+  return passingConcern(s,r)?.text??null;
 }
+// Wishing for a house or a hammock is for the roda, not for every conversation.
+const passingConcern=(s,r)=>CONCERNS.filter(topic=>!COMFORTS.includes(topic))
+  .map(topic=>meetingConcern(s,r,topic)).find(Boolean)??null;
+const CONCERNS=['rest','food','water','wash','social','fun','home','place'];
+const SAYS={
+  rest:'I am worn out. I need the pace to ease for a while.',
+  food:'The pantry is getting low. I want us to have enough to share.',
+  water:'We need reliable drinking water. I want to help sort it out.',
+  wash:'I would feel better if there were always time and water to wash up.',
+  social:'I would like a little company.',
+  fun:'I need a little time for something I enjoy.',
+  home:'I have been in a tent for weeks. I would like a door of my own.',
+  place:'There is nowhere here to just unwind at the end of a day.',
+};
+export function concernText(topic,r){
+  if(topic==='social' && profileFor(r).interests.includes('community'))return 'I miss sitting down with someone without rushing.';
+  return SAYS[topic];
+}
+// Anyone can raise anything that has been going on for them. Someone has to
+// notice a low pantry before it hurts, and that is whoever knows food best.
 export function meetingConcern(s,r,topic){
-  const wants=key=>!topic||key===topic;
-
-  if(wants('rest')&&(r.energy < 35))return {topic:'rest',text:'I am worn out. I need the pace to ease for a while.'};
-  if(wants('food')&&(r.id === 'iara' && foodPortions(s) < s.people.length))return {topic:'food',text:'The pantry is getting low. I want us to have enough to share.'};
-  if(wants('water')&&(r.id === 'caua' && s.infrastructure?.thirst))return {topic:'water',text:'We need reliable drinking water. I want to help sort it out.'};
-  if(wants('wash')&&(r.id === 'nina' && r.needs?.hygiene < 40))return {topic:'wash',text:'I would feel better after washing up.'};
-  if(wants('social')&&(r.needs?.social < 35))return {topic:'social',text:r.id === 'luz' ? 'I miss sitting down with someone without rushing.' : 'I would like a little company.'};
-  if(wants('fun')&&(r.needs?.fun < profileFor(r).temperament.breakAt))return {topic:'fun',text:'I need a little time for something I enjoy.'};
+  const now={
+    rest:()=>r.energy < 35,
+    food:()=>foodPortions(s) < s.people.length && keeperOf(s.people,'food')===r,
+    water:()=>s.infrastructure?.thirst && keeperOf(s.people,'water')===r,
+    wash:()=>r.needs?.hygiene < 30,
+    social:()=>r.needs?.social < 35,
+    fun:()=>r.needs?.fun < profileFor(r).temperament.breakAt,
+  };
+  for(const key of topic?[topic]:CONCERNS)
+    if(strainOf(r,key)>=SPEAK_UP || now[key]?.())return {topic:key,text:concernText(key,r)};
   return null;
 }
 
 export function conversationFor(s, a, b) {
+  const repair=repairTalk(s,a,b);
+  if(repair)return repair;
   const topic=conversationTopic(s,a,b);
   if(topic.kind!=='support')for(const [artist,friend] of [[a,b],[b,a]]){
     const album=artist.mind?.album;
@@ -86,7 +115,7 @@ export function conversationFor(s, a, b) {
 
 function conversationTopic(s, a, b) {
   const worried = [a, b].find(r => concern(s, r));
-  if (worried) return {kind: 'support', topic: 'how things are going', worried: worried.id, reason: concern(s, worried)};
+  if (worried) return {kind: 'support', topic: 'how things are going', worried: worried.id, reason: concern(s, worried), about: passingConcern(s, worried)?.topic};
   const shared = profileFor(a).interests.filter(topic => profileFor(b).interests.includes(topic));
   if (shared.length) {
     const count = (a.mind?.memories || []).filter(m => m.kind === 'conversation').length;
@@ -99,18 +128,18 @@ export function finishConversation(s, a, b, conversation) {
   const exchange = conversation || conversationFor(s, a, b);
   const album=(exchange.lead===a.id?a:b).mind?.album;
   if(exchange.album && album)album.shared=true;
+  const repaired=exchange.kind==='repair';
+  // A common interest and being listened to are meaningful in different ways.
+  shareTime(s,a,b,exchange.kind==='interest'?1.5:1,exchange.kind==='support'?exchange.worried:undefined);
+  if(repaired)clearTheAir(s,a,b);
   for (const [r, other] of [[a, b], [b, a]]) {
-    r.friendships ??= {};
-    // A common interest and being listened to are meaningful in different ways.
-    const gain = exchange.kind === 'interest' ? 7 : exchange.kind === 'support' && exchange.worried === r.id ? 8 : 4;
-    r.friendships[other.id] = Math.min(100, (r.friendships[other.id] || 0) + gain);
-    const text = exchange.kind === 'support'
+    const text = repaired ? `${other.name} and I talked over what had been bothering us.` : exchange.kind === 'support'
       ? exchange.worried === r.id ? `${other.name} listened when I said, “${exchange.reason || 'I could use some company.'}”` : `I listened to ${other.name} talk about how things are going.`
       : `I enjoyed talking with ${other.name} about ${exchange.topic}.`;
     if(exchange.kind==='support' && exchange.worried===r.id)
       r.needs.fun=Math.min(100,r.needs.fun+5);
     const line=exchange.lines?.[0];
-    const recollection=typeof line==='string' && line.length<=100
+    const recollection=!repaired && typeof line==='string' && line.length<=100
       ? (exchange.lead===r.id ? other.name+' listened when I said, “'+line+'”' : 'I listened to '+other.name+' say, “'+line+'”')
       : text;
     remember(s, r, 'conversation', recollection, other);
@@ -126,10 +155,9 @@ export function rememberShared(s, r, text) {
   remember(s, r, 'milestone', text);
 }
 
-export function rememberLeisure(s, a, b, memory) {
+export function rememberLeisure(s, a, b, memory, hours=.75) {
+  shareTime(s,a,b,hours);
   for(const [r,other] of [[a,b],[b,a]]){
-    r.friendships??={};
-    r.friendships[other.id]=Math.min(100,(r.friendships[other.id]||0)+2);
     const visit=r.downtime||r.needTask;
     if(visit?.circle||visit?.slot!=null||visit?.kind==='thermos')
       shareRitual(s,r,other,visit.circle?visit.kind:visit.kind==='thermos'?'thermos':'venue',
@@ -145,25 +173,35 @@ export function finishPersonalTime(s, r, label) {
   ensureMind(r).quietUntil = s.time + (100 - profileFor(r).temperament.acceptsAt);
 }
 
+// The dream someone holds now. After the last one, their final dream stays as done.
 export function aspirationStatus(s, r, catalog) {
-  const wish = profileFor(r).aspiration;
-  const projects = s.projects.filter(p => p.key === wish.key);
-  const complete = projects.some(p => p.work >= catalog[p.key].work);
-  return {...wish, status: complete ? 'Built' : projects.length ? 'Taking shape' : 'Hoping for this', complete};
+  const next = currentDream(r), wish = next || dreamsFor(r).at(-1);
+  if (!next) return {...wish, status: 'Came true', complete: true, done: dreamsDone(r)};
+  const progress = dreamProgress(s, r, wish, catalog), complete = fulfilled(progress);
+  const status = complete ? (wish.build ? 'Built' : 'Came true') : wish.build ? (progress.started ? 'Taking shape' : 'Hoping for this')
+    : `${progress.have} of ${progress.need} ${progress.unit}`;
+  return {...wish, status, complete, done: dreamsDone(r)};
 }
 
+// Returns a line for the village log when a dream comes true.
 export function noticeAspiration(s, r, catalog, sites=s.projects) {
-  const wish = profileFor(r).aspiration;
-  if (r.mind?.fulfilled === wish.key || !sites.some(p=>p.key===wish.key && p.work>=catalog[p.key].work)) return;
-  ensureMind(r).fulfilled = wish.key;
-  remember(s, r, 'milestone', `${wish.label} is built. ${wish.reason}`);
+  const wish = currentDream(r);
+  if (!wish || !readyForNext(s, r) || !fulfilled(dreamProgress(s, r, wish, catalog, sites))) return '';
+  const mind = ensureMind(r);
+  if (mind.fulfilled) mind.dreams = (mind.dreams || 0) + 1;
+  else mind.fulfilled = wish.key;
+  mind.dreamDay = calendar(s.time).absoluteDay;
+  if (r.needs) r.needs.fun = Math.min(100, r.needs.fun + 20); // a happy day, once
+  remember(s, r, 'milestone', wish.key ? `${wish.label} is built. ${wish.reason}` : `${wish.label}. It came true.`);
+  const next = currentDream(r);
+  return `${r.name}’s dream came true: ${wish.label.toLowerCase()}. ${next ? `Next, ${r.name} hopes for this: ${next.label.toLowerCase()}.` : `${r.name} has everything they hoped for here.`}`;
 }
 
 // Preferences only rank work within an already chosen category. They never
 // override food/water priorities, steal assignments, or create player blueprints.
 export function workPreference(r, key) {
   const profile = profileFor(r);
-  return (profile.aspiration.key === key ? 3 : 0) + (profile.strengths.includes(key) ? 2 : 0);
+  return (currentDream(r)?.build === key ? 3 : 0) + (profile.strengths.includes(key) ? 2 : 0);
 }
 
 export function leisurePreference(r, kind) {
@@ -181,9 +219,10 @@ export function currentThought(s, r, catalog) {
   const worry = concern(s, r);
   if (worry) return worry;
   const project = s.projects.find(p => p.id === r.job);
-  if (project && project.key === profileFor(r).aspiration.key) return profileFor(r).aspiration.reason;
+  const dream = currentDream(r);
+  if (project && dream?.build === project.key) return dream.reason;
   if (project && workPreference(r, project.key)) return 'This is work I know how to do. I want to do it well.';
-  return aspirationStatus(s, r, catalog).complete ? 'Something I hoped for is here. I want to enjoy it too.' : profileFor(r).aspiration.reason;
+  return dream && !aspirationStatus(s, r, catalog).complete ? dream.reason : 'Something I hoped for is here. I want to enjoy it too.';
 }
 
 export function validMind(r, people, time) {
@@ -199,7 +238,7 @@ export function validMind(r, people, time) {
   return !!m && typeof m === 'object' && !Array.isArray(m) &&
     Number.isFinite(m.quietUntil) && m.quietUntil >= 0 && m.quietUntil <= time + 100 &&
     (m.fulfilled === undefined || m.fulfilled === profileFor(r).aspiration.key) &&
-    Array.isArray(m.memories) && m.memories.length <= 6 && m.memories.every(memory =>
+    validDreams(m, r) && Array.isArray(m.memories) && m.memories.length <= 6 && m.memories.every(memory =>
       memory && ['conversation', 'personal', 'milestone'].includes(memory.kind) &&
       typeof memory.text === 'string' && memory.text.length > 0 && memory.text.length <= 300 &&
       Number.isFinite(memory.time) && memory.time >= 0 && memory.time <= time &&

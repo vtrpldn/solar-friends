@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {village,advance,advanceUntil,HOUR} from './fixtures.mjs';
+import {grow} from '../web/v02/weekend/friction.js';
 import {PROJECTS,route,tick,save,restore,removeProject,moveProject,walkSegmentClear} from '../web/v02/weekend/simulation.js';
 import {COMMUNITY} from '../web/v02/library/community-defs.js';
 import {capacity,inviteFriends,invited,leisurePlaces,leisureVisit,reserveLeisure,visitorsAt} from '../web/v02/weekend/leisure.js';
 import {eventSites,planEvent,communityVisitors,cancelEvent} from '../web/v02/weekend/village-life.js';
+import {feelOf} from '../web/v02/weekend/venue-feel.js';
 import {createScalePreview} from '../web/v02/weekend/scale-preview.js';
 import {buildingCategory} from '../web/v02/weekend/build-categories.js';
 import {weatherAt} from '../web/v02/weekend/weather.js';
@@ -42,7 +44,7 @@ for(const key of venues){
  s.rain=true;
  assert.equal(!!reserveLeisure(s,s.people[0],p,routeTo),COMMUNITY[key].sheltered);
  s.rain=false;
- assert.match(inviteFriends(s,p),/next break/);
+ assert.match(inviteFriends(s,p),/on the way.*3 game hours/);
  // One requested break shares the venue with autonomous leisure.
  s.people[0].needs.fun=5;
  tick(s,.1);
@@ -50,20 +52,21 @@ for(const key of venues){
  const here=()=>visitorsAt(s,p);
  assert.equal(here().length,capacity(p),key);
  assert.equal(new Set(here().map(r=>leisureVisit(r).slot)).size,capacity(p));
- assert(here().some(r=>r.downtime));
+ assert(here().every(r=>r.needTask),'invited friends come straight away');
+ assert.deepEqual(p.guests,here().map(r=>r.id));
  assert(here().every(r=>leisureVisit(r).elapsed===0));
  const loaded=restore(save(s));
  assert(loaded&&invited(loaded,loaded.projects.find(q=>q.id===p.id)));
  assert(loaded.people.every(a=>!leisureVisit(a)),'transient trips replan on load');
  const bad=JSON.parse(save(s));
- bad.projects.find(q=>q.id===p.id).inviteUntil=s.time+2*HOUR;
+ bad.projects.find(q=>q.id===p.id).inviteUntil=s.time+4*HOUR;
  assert.equal(restore(JSON.stringify(bad)),null);
  advanceUntil(s,()=>here().every(r=>leisureVisit(r).elapsed>0)&&here().length===capacity(p),{seconds:20,message:key+' arrivals'});
  const r=s.people[0],peer=here().find(a=>leisureVisit(a).slot===(leisureVisit(r).slot^1));
  const before=r.friendships?.[peer.id]||0;
  advance(s,{seconds:11});
- assert.equal(r.friendships[peer.id],before+2);
- assert.equal(peer.friendships[r.id],before+2);
+ assert(Math.abs(r.friendships[peer.id]-grow(before,feelOf(key).bond))<1e-9);
+ assert(Math.abs(peer.friendships[r.id]-grow(before,feelOf(key).bond))<1e-9);
  assert(r.mind.memories.some(m=>m.other===peer.id));
  assert(r.needs.social>91);
  assert(restore(save(s)));

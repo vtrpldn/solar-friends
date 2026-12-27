@@ -1,3 +1,4 @@
+import {HOME_REFITS} from './house-comfort.js';
 import {SITE_ACTIONS} from './site-actions.js';
 import {industryStock,localProcesses,workshopHeat} from "../library/local-industry.js";
 import {FISHING} from './marine.js';
@@ -140,7 +141,7 @@ const extraMaterials = {
   scraps: ["Organic residues", 4, 0, 0],
   seedlings: ["Vegetable seedlings", 4, 8, 24],
   tree_starts: ["Tree seedlings", 2, 4, 40],
-  saplings: ["Nursery saplings", 2, 0, 0],
+  saplings: ["Nursery saplings", 2, 4, 120],
   bamboo_starts: ["Bamboo starts", 2, 4, 80],
   coffee_starts: ["Coffee seedlings", 10, 10, 60],
   coffee: ["Dried coffee", 4, 10, 550],
@@ -277,9 +278,12 @@ export const PROCESSES = {
     output:{food:8,cowpea:8,scraps:4}, kind:'quintal', work:75,
   },
   ...FISHING,
-  desalination:{name:'Fit a seawater filter',kind:'water-pump',input:{pumps:1,plumbing:2,electrical:1},output:{},work:120,installation:true},
-  solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:90},
+  desalination:{name:'Fit a seawater filter',kind:'water-pump',input:{pumps:1,plumbing:2,electrical:1},output:{},work:400,installation:true},
+  ...HOME_REFITS,
+  solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:800},
   fell_tree:{name:'Fell selected tree',input:{},output:{logs:12},kind:'wild-tree',work:90},
+  replant_tree:{name:'Replant with a native seedling',input:{tree_starts:1},output:{},kind:'wild-tree',work:45},
+  replant_sapling:{name:'Replant with a nursery sapling',input:{saplings:1},output:{},kind:'wild-tree',work:60},
   saw_timber:{name:'Saw raw wood into timber',input:{logs:6},output:{wood:4},kind:'supply-5',work:240},
   saw_planks:{name:'Saw timber into planks',input:{wood:3},output:{planks:6},kind:'supply-5',work:160},
   frames: {
@@ -287,14 +291,14 @@ export const PROCESSES = {
     input: { planks: 2, hardware: 1 },
     output: { frames: 1 },
     kind: "workshop",
-    work: 30,
+    work: 60 / .45,
   },
   walls: {
     name: "Make earth walls",
     input: { earth: 2 },
     output: { walls: 2 },
     kind: "workshop",
-    work: 30,
+    work: 48,
   },
   tiles: {
     name: "Fire roof tiles",
@@ -309,7 +313,7 @@ export const PROCESSES = {
     input: { food: 4 },
     output: { meals: 4, scraps: 1 },
     kind: "kitchen",
-    work: 25,
+    work: 60,
     water: 2,
   },
   preserve_greens: {
@@ -317,9 +321,9 @@ export const PROCESSES = {
     input: {greens:6},
     output: {meals:4,scraps:2},
     kind: "kitchen",
-    work: 75,
+    work: 150,
     water: 2,
-    preservedDays: {meals:10},
+    preservedDays: {meals:90},
     biogas: .6,
   },
   preserve_meals: {
@@ -327,10 +331,29 @@ export const PROCESSES = {
     input: {food:6},
     output: {meals:4,scraps:2},
     kind: "kitchen",
-    work: 75,
+    work: 150,
     water: 2,
-    preservedDays: {meals:10},
+    preservedDays: {meals:90},
     biogas: .6,
+  },
+  // Four eggs alone make one portion; cooked with other ingredients they go further.
+  egg_meals: {
+    name: "Cook eggs with vegetables",
+    input: {eggs:4,food:2},
+    output: {meals:4,scraps:1},
+    kind: "kitchen",
+    work: 60,
+    water: 2,
+  },
+  // Forty minutes to set, then cutting, draining, moulding and salting.
+  queijo: {
+    name: "Make queijo fresco",
+    input: {milk:4},
+    output: {meals:2},
+    kind: "kitchen",
+    work: 200,
+    water: 2,
+    keepDays: {meals:3},
   },
   // Peeled, grated, pressed and toasted: the one way to keep a cassava harvest.
   farinha: {
@@ -338,10 +361,10 @@ export const PROCESSES = {
     input: {cassava:8},
     output: {meals:4,scraps:2},
     kind: "kitchen",
-    work: 90,
-    preservedDays: {meals:30},
+    work: 200,
+    preservedDays: {meals:90},
   },
-  cold_storage:{name:"Install kitchen cold storage",kind:"kitchen",input:{cooling:1,electrical:1,hardware:1},output:{},work:120,installation:true},
+  cold_storage:{name:"Install kitchen cold storage",kind:"kitchen",input:{cooling:1,electrical:1,hardware:1},output:{},work:400,installation:true},
   compost: {
     name: "Turn compost",
     input: { scraps: 4 },
@@ -378,7 +401,8 @@ export const PROCESSES = {
     input: {},
     output: { earth: 12 },
     kind: "supply-2",
-    work: 40,
+    // 240 kg at 1,500 kg/m³ and 3.96 h/m³ (SINAPI 93358).
+    work: 84,
     deposit: 240,
   },
   stone: {
@@ -386,7 +410,8 @@ export const PROCESSES = {
     input: {},
     output: { stone: 8 },
     kind: "supply-3",
-    work: 50,
+    // 160 kg at 0.8 m³ of rock per worker-day with sledge and chisel.
+    work: 82,
     deposit: 160,
   },
   baby_greens: {name:"Grow baby salad greens",input:{seedlings:1},output:{food:6,scraps:1},kind:"garden",work:35,water:3,renew:180},
@@ -477,8 +502,8 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
   if(rule) {recipe.craft=rule;recipe.kind=rule.kind;recipe.work=rule.work;}
 }
 
-for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Preparing a bed',plant:'Planting a bed',harvest:'Harvesting a bed',clear:'Clearing a bed',amend:'Working compost into a bed',collect:'Collecting crop residues'}[action],bedAction:action,kind:'cultivation',input:{compost:100,...Object.fromEntries(Object.keys(CROPS).map(id=>[seedId(id),100]))},output:{...Object.fromEntries(Object.keys(CROPS).map(id=>[id,100])),scraps:1000000,stalks:1000000},work:1};
-for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()}`,kind:'kitchen',input:{[id]:4},output:{meals:4},work:40,water:2};
+for(const action of FARM_ACTIONS)PROCESSES[`farm_${action}`]={name:{prepare:'Preparing a bed',plant:'Planting a bed',harvest:'Harvesting a bed',clear:'Clearing a bed',amend:'Working compost into a bed',collect:'Collecting crop residues',fit_ollas:'Burying irrigation pots',fit_pipes:'Laying drainpipes',fit_trellis:'Raising a trellis'}[action],bedAction:action,kind:'cultivation',input:{compost:100,ollas:100,pipes:100,trellis:100,...Object.fromEntries(Object.keys(CROPS).map(id=>[seedId(id),100]))},output:{...Object.fromEntries(Object.keys(CROPS).map(id=>[id,100])),scraps:1000000,stalks:1000000},work:1};
+for(const id of Object.keys(CROPS))PROCESSES[`cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()}`,kind:'kitchen',input:{[id]:4},output:{meals:4},work:60,water:2};
 // A camp stove cooks what the beds give, one pot at a time and on firewood.
 // It dries nothing and keeps nothing cold: that is what the kitchen is for.
 for(const id of Object.keys(CROPS))PROCESSES[`camp_cook_${id}`]={name:`Cook ${CROPS[id].name.toLowerCase()} on the camp stove`,kind:'camp-kitchen',input:{[id]:4,logs:1},output:{meals:4},work:70,loss:'Burnt firewood'};

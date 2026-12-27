@@ -50,7 +50,7 @@ for(const [day,season] of [[0,1],[140,.9]]){
  assert.equal(queueProduction(s,h.id,'honey'),'');
  const op=s.operations.at(-1);
  beginBiology(s,op,{});
- assert(op.status.includes((180/season).toFixed(1)));
+ assert(op.status.includes((660/season).toFixed(1)));
  op.growthRemaining=DAY;
  const event=upcomingMilestones(s,1,{projects:PROJECTS}).find(e=>e.title.startsWith('honey'));
  assert(!event.withinSkip);

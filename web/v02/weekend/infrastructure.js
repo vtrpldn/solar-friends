@@ -13,6 +13,9 @@ import {serviceFactor} from "./asset-upkeep.js";
 import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
 import {COLD_STORAGE} from './cold-storage.js';
 import {spendableMoney} from './procurement-budget.js';
+import {gridLive,validOutage} from './grid-outages.js';
+import {exportEnergy,settleCredits,validCredits} from './grid-credits.js';
+import {priorityRank,untouchable,validPriorities} from './power-priority.js';
 import {transact} from './finances.js';
 import {waterFactor} from './world-settings.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
@@ -62,6 +65,7 @@ function meterGrid(s, grid, dt) {
     if (bill.elapsed >= CYCLE - CLOCK_EPSILON) {
       bill.connected = Math.round(bill.connected * 1e5) / 1e5;
       bill.unpaid += gridBill(grid).topUp;
+      settleCredits(s, grid, bill.imported - GRID_POWER.minimumKwh);
       bill.elapsed = bill.connected = bill.imported = bill.carry = 0;
     }
   }
@@ -175,6 +179,13 @@ export function switchBuilding(sys, id) {
 export const treatsSewage = n => n.kind === "banana_treatment" || n.kind === "biodigester";
 export const isTrough = n => n.kind === 'goat_pasture' || n.kind === 'coop';
 const emptyPens = new WeakMap();
+// Running rates, in litres per hour unless noted. Sources: docs/economy-power.md.
+const WELL_RECOVERY = 250;       // WaterAid: a dug well with a handpump serves about 300 people
+const PIPE_FLOW = 800;           // 25 mm pipe, 60 m long, with 2 m of head
+const SEWAGE_TREATED = 100 / 24; // Embrapa: a five-person biodigester takes about 100 L a day
+const GAS_PER_LITRE = .005;      // about 25 L of gas per person per day at the village's 5.5 L of sewage
+const DIGESTION_HOURS = 20 * 24; // Embrapa: at least 20 days in the tanks
+const BATTERY_RATE = .5;         // share of its capacity a lithium battery takes or gives in an hour
 const CAPACITY = {
   earthworks:[40,0,0,0], press:[20,0,0,0], "bamboo-tank":[40,0,0,0],
   "supply-0": [120,0,0,0], "supply-1": [60,0,0,0],
@@ -200,6 +211,7 @@ const CAPACITY = {
   "rain-barrel": [60, 0, 0, 0],
   "wash-station": [8, 0, 24, 0],
 };
+export const siteCapacity = kind => CAPACITY[kind] || [0, 0, 0, 0];
 export function ensureInfrastructure(s) {
   const count=s.foundingCount??5, kits=Math.ceil(count/5);
   s.infrastructure ??= {
@@ -286,7 +298,7 @@ export function syncProjectNode(sys, p, defs) {
   // Collect from waste producers, leaving treatment inputs on site.
   if ((node.capacity[3] && !treatsSewage(node)) || (node.capacity[2] && kind !== "wetland"))
     node.maintainSanitation ??= true;
-  node.serviceFactor=serviceFactor(p);
+  node.serviceFactor=serviceFactor(p,kind);
   if(kind!=='home'){
     node.battery=battery;
     if(node.charge>battery){sys.account.curtailed+=node.charge-battery;node.charge=battery;}
@@ -494,6 +506,7 @@ function utilityNetwork(sys, index) {
   // The same index means the same nodes in the same order; only a live node's kind can differ.
   if (cached && cached.index === index && powerLinks.length === cached.links.length &&
       index.live.every((n,i) => n.id === cached.ids[i] && n.kind === cached.kinds[i]) &&
+      index.live.every((n,i) => n.priority === cached.priorities[i]) &&
       powerLinks.every((l,i) => l.from === cached.links[i].from && l.to === cached.links[i].to)) {
     return cached;
   }
@@ -518,7 +531,7 @@ function utilityNetwork(sys, index) {
       }
     }
     const demandOrder = component.length === 1 ? component : [...component].sort(
-      (a,b) => (powerPriority[a.kind] ?? 6) - (powerPriority[b.kind] ?? 6) || a.id - b.id,
+      (a,b) => priorityRank(a) - priorityRank(b) || (powerPriority[a.kind] ?? 6) - (powerPriority[b.kind] ?? 6) || a.id - b.id,
     );
     const passive = component.length === 1 && !hasBuiltInPower(root.kind);
     components.push({component, demandOrder, passive});
@@ -527,7 +540,7 @@ function utilityNetwork(sys, index) {
   const wells = waterProcessors.filter(n => n.kind === 'groundwater-well');
   const toilets = index.live.filter(n => n.kind === 'eco_toilet' || n.kind === 'home');
   const generators = index.live.filter(n => n.kind === 'hydro');
-  const network = {index, wells, toilets, generators, hasIrrigation: waterProcessors.some(n => n.kind === 'calcadao' || n.kind === 'wetland'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
+  const network = {index, wells, toilets, generators, hasIrrigation: waterProcessors.some(n => n.kind === 'calcadao' || n.kind === 'wetland'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind), priorities: index.live.map(n => n.priority),
     links: powerLinks.map(l => ({from:l.from, to:l.to})), components, active: components, settled: false, waterProcessors};
   utilityNetworks.set(sys, network);
   return network;
@@ -575,12 +588,14 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   );
   hydrologyStep(s,dt);
   sys.grid.importing = 0;
+  if (sys.grid.exporting) sys.grid.exporting = 0;
+  const live = gridLive(s);
   const network = utilityNetwork(sys, nodeIndex(sys)), {waterProcessors, wells, toilets} = network;
   const occupied=sun<LAMP_HEIGHT ? occupiedRooms(s) : null;
   // Recharge once before dispatch so build order cannot starve a pump.
   for (const n of wells) {
     if (!n.enabled) continue;
-    const add=extractWater(s,"groundwater",Math.min(n.capacity[0]-n.water[0],8*hours*waterFactor(s.worldSettings?.water)));
+    const add=extractWater(s,"groundwater",Math.min(n.capacity[0]-n.water[0],WELL_RECOVERY*hours*waterFactor(s.worldSettings?.water)));
     n.water[0]+=add;
     sys.account.waterReceived+=add;
   }
@@ -625,23 +640,29 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         capacity += n.battery;
       }
     }
-    const gridConnected = sys.grid.enabled && component.some(n => n.id === 0 && n.enabled);
+    const gridConnected = live && component.some(n => n.id === 0 && n.enabled);
     let gridAvailable = gridConnected ? GRID_POWER.capacity * hours : 0;
     const generated = generation * hours;
     let remainder = stored + generated,
       used = 0;
     const canImport = deficit => gridConnected && deficit > 0 && deficit <= gridAvailable + 1e-9 &&
       (s.mode === 'sandbox' || deficit * GRID_POWER.tariff <= spendableMoney(s));
+    const reserve = capacity * (sys.batteryReserve || 0);
+    // Batteries can only give and take so much at a time.
+    const outOfReach = Math.max(0, stored - capacity * BATTERY_RATE * hours);
     // Keep water services running before workshop equipment when supply is tight.
     for (const n of demandOrder) {
       const cycle = n.enabled && n.kind==='water-pump' && pumpCycle(s,n,wells,hours);
       if (cycle) n.demand = cycle.demand;
       const need = n.demand * hours;
-      const shortfall = Math.max(0, need - remainder);
+      // Batteries hold a reserve back for essential loads, which touch it only when the grid can't help.
+      let available = Math.max(0, remainder - Math.max(outOfReach, untouchable(n, stored, reserve)));
+      if (available < need && n.priority === 'essential' && !canImport(need - available)) available = Math.max(0, remainder - outOfReach);
+      const shortfall = Math.max(0, need - available);
       if (n.kind==='kitchen' || n.kind==='workshop') {
         // Lights and refrigeration alone draw less than the machine.
         const running = n.demand >= MACHINE_KW;
-        const deficit = need + (running ? 0 : MACHINE_KW * hours) - remainder;
+        const deficit = need + (running ? 0 : MACHINE_KW * hours) - available;
         const supplied = n.enabled && (deficit <= 1e-9 || canImport(deficit));
         dispatch.set(n, supplied ? (running ? 'running' : 'ready') : 'unpowered');
       }
@@ -654,8 +675,9 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         sys.grid.importing += hours ? shortfall / hours : 0;
         gridAvailable = Math.max(0, gridAvailable - shortfall);
         remainder += shortfall;
+        available += shortfall;
       }
-      n.power = n.enabled && remainder + 1e-9 >= need ? 1 : 0;
+      n.power = n.enabled && available + 1e-9 >= need ? 1 : 0;
       if (n.power) {
         remainder -= need;
         used += need;
@@ -684,11 +706,18 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     sys.account.consumed += used;
     // Charge only surplus energy. Existing stored energy is not repeatedly
     // discounted; the loss occurs once when new energy enters the battery.
-    const chargingInput=Math.min(Math.max(0,remainder-stored),Math.max(0,capacity-stored)/.9);
+    const chargingInput=Math.min(Math.max(0,remainder-stored),Math.max(0,Math.min(capacity-stored,capacity*BATTERY_RATE*hours))/.9);
     const conversionLoss=chargingInput*.1;
     remainder-=conversionLoss;sys.account.storageLosses+=conversionLoss;
-    sys.account.curtailed += Math.max(0, remainder - capacity);
-    remainder = Math.min(capacity, remainder);
+    const full = Math.min(capacity, stored + chargingInput * .9);
+    let surplus = Math.max(0, remainder - full);
+    if (gridConnected && surplus > 0) {
+      const sent = Math.min(surplus, GRID_POWER.capacity * hours);
+      exportEnergy(sys.grid, sent, hours);
+      surplus -= sent;
+    }
+    sys.account.curtailed += surplus;
+    remainder = Math.min(full, remainder);
     for (const n of component) {
       if (n.enabled)
         n.charge = capacity ? (remainder * n.battery) / capacity : 0;
@@ -709,10 +738,15 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       sys.account.waterLost += amount - kept;
     }
     if (n.enabled && treatsSewage(n)) {
-      const amount = Math.min(n.water[3], 8 * hours);
+      const amount = Math.min(n.water[3], SEWAGE_TREATED * hours);
       n.water[3] -= amount;
       sys.account.waterLost += amount;
-      if (n.kind === "biodigester") sys.biogas += amount * 0.15;
+      if (n.kind === "biodigester") {
+        // Gas comes off slowly while the sewage sits in the tanks.
+        const digesting = (n.digesting || 0) + amount, digested = digesting * Math.min(1, hours / DIGESTION_HOURS);
+        n.digesting = digesting - digested;
+        sys.biogas += digested * GAS_PER_LITRE;
+      }
     }
   }
   // Count recipients once per link, rather than scanning every link for each
@@ -757,13 +791,13 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     if (a.enabled && sys.nodes[l.to].enabled) {
       // A river is a manual source. Only a placed pump can extract automatically.
       if(a.kind==='river') continue;
-      transferWater(sys, l.from, l.to, l.kind, Math.min(24 * hours,shares.get(`${l.from}:${l.kind}`)||0));
+      transferWater(sys, l.from, l.to, l.kind, Math.min(PIPE_FLOW * hours,shares.get(`${l.from}:${l.kind}`)||0));
     }
   }
   if (troughs) for (const [from, destinations] of troughs) {
     const source = sys.nodes[from];
     if (!source.enabled || source.kind === 'river') continue;
-    const share = Math.min(24 * hours, troughSurplus(s, source) / destinations.length);
+    const share = Math.min(PIPE_FLOW * hours, troughSurplus(s, source) / destinations.length);
     if (share > 0) for (const to of destinations) transferWater(sys, from, to, 'fresh', share);
   }
   sys.thirst=s.people.some(r=>r.outsideWork?.phase!=='away'&&(r.needs?.hydration??100)<30);
@@ -786,6 +820,7 @@ export function validInfrastructure(s) {
     return false;
   if (sys.grid && (typeof sys.grid.enabled !== "boolean" || !validGridBill(sys.grid) ||
       [sys.grid.imported, sys.grid.spent, sys.grid.importing].some(v => !Number.isFinite(v) || v < 0))) return false;
+  if (sys.grid && (!validOutage(sys.grid) || !validCredits(sys.grid)) || !validPriorities(sys)) return false;
   if (Object.values(sys.account).some((v) => !Number.isFinite(v) || v < 0))
     return false;
   for (const n of Object.values(sys.nodes))
@@ -793,6 +828,7 @@ export function validInfrastructure(s) {
       ![n.x, n.z, n.charge, n.battery].every(Number.isFinite) ||
       n.charge < 0 ||
       n.charge > n.battery + 1e-6 ||
+      (n.digesting !== undefined && !(Number.isFinite(n.digesting) && n.digesting >= 0)) ||
       n.water?.length !== 4 ||
       n.capacity?.length !== 4 ||
       (n.kind === 'calcadao' && (

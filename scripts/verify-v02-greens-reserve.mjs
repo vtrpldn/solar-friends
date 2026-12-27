@@ -29,7 +29,7 @@ function setup(){
   foodChange(s,'greens',-1);
   assert(!holdInGround(s,bed),'no drying batch left');
   foodChange(s,'greens',1);
-  foodChange(s,'meals',-4);
+  foodChange(s,'meals',-10);
   assert(!holdInGround(s,bed),'bring in the crop while short of food');
   assert.equal(plan(),'cook_greens','cook a more efficient fresh batch first');
 }
@@ -45,7 +45,7 @@ function setup(){
   const lot=op.foodOutput.meals[0];
   assert(lot.preserved);
   assert.equal(lot.n,4);
-  assert(Math.abs(lot.expires-s.time-10*DAY)<1e-6);
+  assert(Math.abs(lot.expires-s.time-90*DAY)<1e-6);
   const loaded=restore(save(s));
   assert(loaded);
   advanceUntil(loaded,()=>loaded.foodStorage.lots.meals.some(l=>l.preserved&&l.expires===lot.expires),

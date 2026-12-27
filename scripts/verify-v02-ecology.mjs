@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {POLLINATION,FRUIT_SET} from '../web/v02/weekend/nature-benefits.js';
+import {YOUNG,daysToFull,treeGrowth} from '../web/v02/weekend/replanting.js';
 import {ensureCultivation,cultivationStep,finishFarmJob} from '../web/v02/weekend/cultivation.js';
 import {biologicalStep} from '../web/v02/weekend/biological-production.js';
 import {riverCenter} from '../web/v02/weekend/river-layout.js';
@@ -89,7 +91,7 @@ function pumpkin(pollen,browsed=false){
  return {kg:(op.harvestOutput.pumpkin||0)+p.harvestRemainder.pumpkin,lost:s.nature.lost};
 }
 const rich=pumpkin(1),bare=pumpkin(0),browsed=pumpkin(1,true);
-assert(Math.abs(rich.kg/bare.kg-1.12)<.00001);
+assert(Math.abs(rich.kg/bare.kg-(1+POLLINATION.pumpkin))<.00001);
 assert(Math.abs(browsed.kg+browsed.lost-rich.kg)<.00001&&browsed.lost>0);
 function fruit(pollen){
  const {s,sites:[p]}=village({seed:93,buildings:['orchard']});
@@ -97,7 +99,7 @@ function fruit(pollen){
  biologicalStep(s,10,()=>true);
  return DAY-s.operations[0].growthRemaining;
 }
-assert(Math.abs(fruit(1)/fruit(0)-1.1)<1e-6);
+assert(Math.abs(fruit(1)/fruit(0)-(1+FRUIT_SET.fruit))<1e-6);
 {
  const {s}=village({seed:29});
  applySettings(s,{...DEFAULT_SETTINGS,biome:'pantanal'});
@@ -106,7 +108,14 @@ assert(Math.abs(fruit(1)/fruit(0)-1.1)<1e-6);
  pen.animalCare={manureKg:12};s.rain=true;s.time=HOUR+.1;sample(s);
  const polluted=s.nature.quality;
  assert(polluted<1);
- pen.animalCare.manureKg=0;s.time+=HOUR;sample(s);assert(s.nature.quality>polluted);
+ // Clean water returns within days; the life in the river takes months.
+ for(let h=0;h<24;h++){s.time+=HOUR;sample(s);}
+ pen.animalCare.manureKg=0;s.rain=false;
+ for(let h=0;h<24*10;h++){s.time+=HOUR;sample(s);}
+ assert(s.nature.clean>.98);
+ const low=s.nature.quality;assert(low<polluted&&low<.98);
+ for(let h=0;h<24*30;h++){s.time+=HOUR;sample(s);}
+ assert(s.nature.quality>low&&s.nature.quality<low+.35*(1-low),'a month brings back a part of it');
 }
 {
  const {s}=village({seed:7});
@@ -117,7 +126,9 @@ assert(Math.abs(fruit(1)/fruit(0)-1.1)<1e-6);
  for(let i=1;i<=24*30&&!s.nature.seeds.length;i++){s.time=i*HOUR+.05;sample(s);}
  assert(s.nature.seeds.length,'a frugivore disperses seed near a cut tree');
  const site=s.projects.find(p=>p.id===s.nature.seeds[0].site);
- s.time+=731*DAY;sample(s);assert(s.nature.cover>trees.length-8);
+ const seed=s.nature.seeds[0],wait=daysToFull(seed,site)*YOUNG;
+ assert(wait>=365*2,'an unplanted tree needs years to give cover');
+ s.time+=(wait+1)*DAY;sample(s);assert(s.nature.cover>trees.length-8);
  addSite(s,'road',{x:site.x,z:site.z});s.time+=HOUR;sample(s);
  assert(!s.nature.seeds.some(k=>k.site===site.id));
 }

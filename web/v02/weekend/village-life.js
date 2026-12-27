@@ -3,8 +3,13 @@ import {calendar, DAY, HOUR} from './weather.js';
 import {transact} from './finances.js';
 import {foodChange, eatMeal} from './food-storage.js';
 import {meetingConcern, rememberShared} from './resident-mind.js';
+import {holdRoda, rodaStep, spoken, validRoda} from './roda.js';
+import {departuresStep} from './departures.js';
+import {wellbeingStep, validWellbeing} from './wellbeing.js';
 import {profileFor} from './resident-personality.js';
 import {brl} from './money.js';
+import {countMoment} from './dreams.js';
+import {requestStep, validRequest} from './goodwill.js';
 
 // Life with the neighbours: mutirões, courses, festas and the weekly roda.
 // Everything here is an event on a day at a place. Neighbours' goodwill is the
@@ -304,6 +309,7 @@ function finish(s, e, defs, say) {
       const paid = transact(s, total, 'courses', `${COURSES[e.teacher]}: ${e.here} participants`);
       c.goodwill = clamp(c.goodwill + 1, 0, 100);
       text = 'Course finished. '+e.here+' participants, '+lunches+' lunches. Village income was '+brl(paid||total)+'.';
+      if (teacher) countMoment(teacher, 'taught');
       if (teacher) rememberShared(s, teacher, `Taught ${COURSES[e.teacher].toLowerCase()} to ${e.here} people. They asked good questions.`);
     }
   }
@@ -320,16 +326,18 @@ function finish(s, e, defs, say) {
     else if (hungry > 0) text += ` Only ${served} of ${attendance} people ate.`;
     if (gain > 0) text += ' People will talk about it warmly.';
     if (gain < 0) text += ' People went home hungry.';
+    for (const r of s.people) if (e.present?.[r.id] > HOUR / 2) countMoment(r, 'festas');
     for (const r of s.people) if (e.present?.[r.id] > HOUR / 2) rememberShared(s, r, `The ${e.title}${e.fire ? ' by the fire' : ''}. ${profileFor(r).temperament.socialAt >= 45 ? 'I did not want it to end.' : 'I stayed longer than I meant to.'}`);
   }
   if (e.kind === 'roda') {
     const present = s.people.filter(r => e.present?.[r.id] > HOUR / 6);
-    const said = present.map(r => ({id:r.id,...meetingConcern(s,r)})).filter(v => v.text);
+    const said = spoken(s, present);
     const followUp=(c.minutes?.said||[]).map(line=>{
       const resident=s.people.find(r=>r.id===line.id);
       return {...line,open:!!(resident&&meetingConcern(s,resident,line.topic))};
     });
     c.minutes = {day:e.day,present:present.map(r=>r.id),said,followUp};
+    if (present.length > 1) holdRoda(s, c, present, {say, note: fieldNote});
     text = said.length>6 ? `Roda: ${present.length} friends attended. ${said.length} concerns are recorded in the minutes.` : present.length < 2 ? 'The roda did not happen this week: the friends were at work, away or asleep.'
       : `Roda: ${present.length} friends sat together. ${said.length ? said.map(v => `${s.people.find(r => r.id === v.id).name}: “${v.text}”`).join(' ') : 'Nobody had a worry to raise.'}`;
   }
@@ -342,10 +350,13 @@ function finish(s, e, defs, say) {
 // `api.ready(project)` says whether a site's materials have all been carried to it.
 export function communityStep(s, dt, defs, api) {
   if (s.stage !== 'playing') return;
-  const c = ensureCommunity(s), now = clock(s.time);
+  const c = ensureCommunity(s), now = clock(s.time), voices = {say: api.say, note: fieldNote};
+  departuresStep(s, c, voices);
+  wellbeingStep(s, defs, voices);
   // Goodwill is kept up, not banked: each week it drifts toward plain acquaintance.
   const week = Math.floor(now.absoluteDay / 7);
   if (c.week === undefined) c.week = week;
+  requestStep(s, api.say);
   while (c.week < week) { c.week++; c.goodwill = clamp(c.goodwill > GOODWILL_REST ? c.goodwill - (c.goodwill - GOODWILL_REST) * GOODWILL_FADE : c.goodwill + 1, 0, 100); }
   if (c.roda && weekend(now.absoluteDay) && now.absoluteDay % 7 === 6 && c.lastRodaDay !== now.absoluteDay && now.hour >= EVENT_KINDS.roda.from && now.hour < EVENT_KINDS.roda.to &&
       !c.events.some(e => e.phase === 'running')) {
@@ -377,6 +388,7 @@ export function communityStep(s, dt, defs, api) {
     if (s.time >= e.until) finish(s, e, defs, api.say);
   }
   if (c.events.some(e => e.phase === 'done')) c.events = c.events.filter(e => e.phase !== 'done');
+  rodaStep(s, c, voices);
 }
 export function validCommunity(s, defs) {
   const c = s.community;
@@ -387,6 +399,7 @@ export function validCommunity(s, defs) {
   if (!c.history.every(h => h && EVENT_KINDS[h.kind] && Number.isInteger(h.day) && typeof h.text === 'string' && h.text.length <= 900)) return false;
   if (c.minutes !== undefined && !(c.minutes && Number.isInteger(c.minutes.day) && Array.isArray(c.minutes.present) && Array.isArray(c.minutes.said) &&
       c.minutes.said.every(v => v && s.people.some(r => r.id === v.id) && typeof v.text === 'string' && v.text.length <= 300))) return false;
+  if (!validWellbeing(s) || !validRoda(s) || !validRequest(s)) return false;
   if (!s.people.every(r => r.favourBooked === undefined || typeof r.favourBooked === 'boolean')) return false;
   return c.events.every(e => e && EVENT_KINDS[e.kind] && Number.isInteger(e.id) && e.id > 0 && e.id < c.nextId && Number.isInteger(e.day) && e.day >= 0 &&
     Number.isInteger(e.guests) && e.guests >= 0 && e.guests <= 14 && ['planned', 'running'].includes(e.phase) && s.projects.some(p => p.id === e.site && defs[p.key]) &&

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {grow} from '../web/v02/weekend/friction.js';
 import {tick,save,restore,PROJECTS,requiredLoads,enableFastNavigation,prioritize} from '../web/v02/weekend/simulation.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {chooseNeed,advanceNeed,cancelNeed,inviteConversation} from '../web/v02/weekend/resident-needs.js';
@@ -41,7 +42,7 @@ for(const profile of Object.values(PROFILES)){
  assert(!iara.friendships && !bento.mind);
  bento.x=60;advanceNeed(s,iara,30,api);assert.equal(iara.needTask.elapsed,0);assert(!iara.friendships);
  bento.x=31;advanceNeed(s,iara,18,api);
- assert.equal(iara.friendships.bento,8);assert.equal(bento.friendships.iara,4,'listening and being heard have different effects');
+ assert.equal(iara.friendships.bento,grow(0,1.5));assert.equal(bento.friendships.iara,grow(0,1),'listening and being heard have different effects');
  assert.equal(iara.needHistory.social,1);assert.equal(bento.needHistory.social,1);
  assert(!iara.needTask && !bento.needTask);assert(iara.mind.memories[0].text.includes('listen'));
  assert(!wantsConversation(s,bento,iara),'quiet interval after company');
@@ -65,11 +66,11 @@ for(const profile of Object.values(PROFILES)){
  bento.needs.fun=44;luz.needs.fun=44;
  chooseNeed(s,bento,1,api);assert(!bento.needTask,'Bento is comfortable working longer');
  chooseNeed(s,luz,2,api);assert.equal(luz.needTask.kind,'fun','Luz wants a break sooner');
- advanceNeed(s,luz,22,api);assert.equal(luz.mind.memories[0].kind,'personal');
+ advanceNeed(s,luz,luz.needTask.duration,api);assert.equal(luz.mind.memories[0].kind,'personal');
  const p={id:s.nextId++,key:'orchard',x:40,z:40,work:0,delivered:0};s.projects.push(p);
  noticeAspiration(s,iara,PROJECTS);assert(!iara.mind,'blueprint is not a fulfilled hope');
  p.work=PROJECTS.orchard.work;p.delivered=requiredLoads('orchard');noticeAspiration(s,iara,PROJECTS);
- assert(aspirationStatus(s,iara,PROJECTS).complete);noticeAspiration(s,iara,PROJECTS);assert.equal(iara.mind.memories.length,1);
+ assert.equal(iara.mind.fulfilled,'orchard');assert.equal(aspirationStatus(s,iara,PROJECTS).done,1,'the next dream takes its place');noticeAspiration(s,iara,PROJECTS);assert.equal(iara.mind.memories.length,1);
  for(let i=0;i<20;i++){s.time++;finishPersonalTime(s,iara,'Enjoying the garden');}
  assert.equal(iara.mind.memories.length,6,'bounded memory across long games');
  assert(restore(save(s)));

@@ -3,6 +3,8 @@
 import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
 import {powerShortages,waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
 import {foodReserve} from './food-storage.js';
+import {gridDown, outageText} from './grid-outages.js';
+import {lineOffer} from './utility-lines.js';
 import {farmAlerts} from './farm-alerts.js';
 import {nodeIndex, tendedProjects} from './wild-land.js';
 import {wasteWarnings} from './session-ui.js';
@@ -10,8 +12,11 @@ import {spendableMoney} from './procurement-budget.js';
 import {activeTrips, purchaseQuantity} from './trip-state.js';
 import {equipmentSummary} from './equipment.js';
 import {projectLabel} from './project-names.js';
+import {stalledRepairs} from './service-alerts.js';
+import {pickupFare} from './physical-trade.js';
 import {clock} from './village-life.js';
 import {HOUR} from './weather.js';
+import {undecided} from './roda-choices.js';
 
 const names = residents => residents.map(r => r.name).join(', ');
 
@@ -80,9 +85,9 @@ export function villageAlerts(s, needs) {
     const site = tank || tanks[0];
     const text = site && (wasteWarnings(site).join(' · ') || 'Latrine needs service');
     const hint = tank ? 'Queue waste collection.' : site ? 'Check the queued collection.' : 'Check toilet access and wash water.';
-    // Routine tank service takes 45 simulation seconds plus the walk there.
-    // Escalate sooner when somebody actually needs the facility.
-    const delay = tank ? 0 : waiting.length ? 30 : 90;
+    // Emptying a tank is routine: 45 simulation seconds, the walk there, and whatever its
+    // collector was finishing. It becomes news when nobody has it in hand, or when it drags on.
+    const delay = tank ? 0 : waiting.length ? 90 : 240;
     const who = waiting.length ? names(waiting) + (waiting.length === 1 ? ' is waiting. ' : ' are waiting. ') : '';
     add('sanitation', blocked, blocked ? 'Sanitation blocked' : 'Waste tank filling',
       who + (site ? label(site.id) + ' · ' + text + '. ' : '') + hint,
@@ -91,7 +96,9 @@ export function villageAlerts(s, needs) {
   if (status('power') === 'alert') {
     const short = powerShortages(s,nodes);
     const site = short.sort((a,b) => a.power - b.power)[0];
-    add('power', true, 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + ' Check cables and supply.',
+    const cut = s.infrastructure.grid.enabled && gridDown(s);
+    const apart = !cut && !!lineOffer(s, site.id, 'power');
+    add('power', !apart, cut ? 'Power cut' : apart ? 'No power line' : 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + (cut ? ' The grid is ' + outageText(s) + '. Mark essentials and keep a battery backup for the next one.' : apart ? ' Run a cable, build generation nearby or switch it off.' : ' Check cables and supply.'),
       'Check power', 'power', {siteId: site.id, filter: 'attention'},site.demand>0?0:15);
   }
   if (story) {
@@ -105,6 +112,12 @@ export function villageAlerts(s, needs) {
     if (cars && !s.deliveryOnly)
       add('cars', cars === 2, cars === 2 ? 'Both cars are out of service' : 'A car is out of service',
         'Check the maintenance budget and spare parts to restore town pickups.', 'Review upkeep', 'finances', {section: 'budgets'});
+    const repairs = stalledRepairs(s, MATERIALS, {fare: pickupFare(s)});
+    if (repairs) {
+      const {job, count, hint} = repairs;
+      add('repairs', false, count === 1 ? 'A repair is waiting for parts' : count + ' repairs are waiting for parts',
+        (job.vehicle === undefined ? label(job.target) : 'Car ' + (job.vehicle + 1)) + ' · ' + hint, 'Review budgets', 'finances', {section: 'budgets'});
+    }
     const broken = Object.keys(s.equipment?.wear || {}).filter(id => {
       const {owned, broken, repairing} = equipmentSummary(s, id);
       return owned && owned === broken && !repairing;
@@ -112,6 +125,16 @@ export function villageAlerts(s, needs) {
     if (broken.length) add('equipment', false, 'Equipment needs repair',
       broken.map(id => MATERIALS[id].name).join(', ') + ' · No working spares left. Queue a repair at a workshop.',
       'Review repairs', 'crafting', {section: 'repair'});
+  }
+  if (story) {
+    const leaving = s.people.find(r => r.wellbeing?.leaving && !r.farewell), waiting = undecided(s);
+    if (leaving) add('leaving', true, leaving.name + ' is thinking about leaving',
+      'They will decide on Day ' + (leaving.wellbeing.leaving.decide + 1) + ' unless things get better.', 'See what they need', 'neighbours', {section: 'roda'});
+    else if (waiting.length) add('roda', false, waiting.length === 1 ? 'The roda has a question for you' : 'The roda has ' + waiting.length + ' questions for you',
+      names(waiting.map(item => s.people.find(r => r.id === item.speaker))) + ' asked for a decision before next Sunday.', 'Answer', 'neighbours', {section: 'roda'});
+    const ill = s.people.filter(r => r.wellbeing?.ill);
+    if (ill.length) add('illness', false, ill.length === 1 ? ill[0].name + ' is ill' : ill.length + ' residents are ill',
+      names(ill) + (ill.length === 1 ? ' works' : ' work') + ' slowly until rested, fed and watered.', 'Check needs', ill.some(r => ['food', 'rest'].includes(r.wellbeing.ill.cause)) ? 'food' : 'water');
   }
   const stranded = sites.filter(p => p.noAccessUntil > s.time && !p.removal && !p.natural && !PROJECTS[p.key].natural);
   if (stranded.length) {

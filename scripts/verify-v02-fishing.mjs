@@ -5,6 +5,7 @@ import {PROJECTS,route,plan,placementError,buildingOperatingStatus,queueProducti
   materialCount,save,restoreWithReason,enableFastNavigation} from '../web/v02/weekend/simulation.js';
 import {coastAt,TIDE_PERIOD} from '../web/v02/weekend/coast-layout.js';
 import {pierRow,onPier,fishStock,netOpen,netWindow} from '../web/v02/weekend/marine.js';
+import {fishRecovery} from '../web/v02/weekend/nature-benefits.js';
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
 import {autoConnectUtilities} from '../web/v02/weekend/auto-utilities.js';
 
@@ -24,7 +25,7 @@ assert.equal(plan(s,key,x,z),'');
 const pier=s.projects.at(-1);
 assert.match(placementError(s,'hydro',x,z-6),/buoy/);
 assert.equal(route(s,s.stock,deck),null);
-advanceUntil(s,()=>pier.work>=PROJECTS[key].work,{seconds:3*DAY,dt:.5,message:'build fishing pier'});
+advanceUntil(s,()=>pier.work>=PROJECTS[key].work,{seconds:12*DAY,dt:.5,message:'build fishing pier'});
 assert(route(s,s.stock,deck));
 assert.equal(route(s,deck,{...deck,z:deck.z+1}),null,'cannot walk off the pier into the ocean');
 
@@ -68,6 +69,8 @@ assert.equal(reserved,7);
 
 for(const [site,amount] of [[first,2],[second,5]]){
   const net=site===second,p=s.projects.find(p=>p.id===site);
+  // A tired crew turns back, which the retreat below covers on its own.
+  for(const r of s.people)r.energy=Math.max(r.energy,70);
   const crew=()=>s.people.find(r=>r.canoe?.site===site),stage=()=>crew()?.canoe?.stage;
   function reach(step){
     advanceUntil(s,()=>stage()===step,{seconds:step==='board'?DAY:30,dt:.5,message:step});
@@ -187,7 +190,8 @@ for(const [site,amount] of [[first,2],[second,5]]){
 }
 
 s.time=s.fishery.at+DAY;
-assert.equal(fishStock(s).stock,s.fishery.kg+capacity/8);
-s.time+=8*DAY;
+// How fast the stock returns follows river health and bank cover (nature-benefits.js).
+assert.equal(fishStock(s).stock,Math.min(capacity,s.fishery.kg+capacity/24*fishRecovery(s)));
+s.time+=60*DAY;
 assert.equal(fishStock(s).available,capacity);
 console.log('PASS pier construction, canoe trips, fishing reservations, tides, physical delivery, reload and recovery');

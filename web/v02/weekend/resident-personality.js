@@ -137,7 +137,10 @@ for(const [id,n] of Object.entries(newcomers)){
   };
 }
 export const profileFor=r=>PROFILES[r.id]||PROFILES.iara;
-export function workMultiplier(r,key){return hydrationWorkFactor(r)*(profileFor(r).strengths.includes(key)?1.25:1)*(1+Math.min(.15,Math.max(0,r.work||0)/10000));}
+// A year of full-time work, 2,000 hours in sim seconds, for the whole 15% bonus.
+export const FULL_EXPERIENCE=2000*400/3;
+export const experienceBonus=r=>.15*Math.min(1,Math.max(0,r.work||0)/FULL_EXPERIENCE);
+export function workMultiplier(r,key){return hydrationWorkFactor(r)*(profileFor(r).strengths.includes(key)?1.25:1)*(1+experienceBonus(r));}
 export function friendshipLabel(score){return score>=64?'Close friends':score>=24?'Growing closer':'Getting to know each other';}
 
 const relatedPastime={
@@ -147,4 +150,21 @@ const relatedPastime={
 };
 export function leisureRank(favorites,kind){
   return favorites.indexOf(relatedPastime[kind]||kind);
+}
+
+// Who in this village speaks for a shared subject: whoever knows and cares
+// most about it, whichever residents happen to live here.
+const KEEPERS={
+  food:{interests:['growing','food'],strengths:['garden','kitchen']},
+  water:{interests:[],strengths:['water','well','rain-barrel','water-pump','bamboo-tank']},
+  wash:{interests:[],strengths:['toilet','eco_toilet','banana_treatment','wetland','sorting']},
+  orchard:{interests:['growing'],strengths:['orchard','quintal','grove']},
+  shelter:{interests:['home'],strengths:['house','home-shared','tarp-stores','sorting']},
+  company:{interests:['community','stories'],strengths:['gathering','community-hall']},
+};
+export function keeperOf(people,subject){
+  const {interests,strengths}=KEEPERS[subject];
+  const score=r=>profileFor(r).interests.filter(v=>interests.includes(v)).length+
+    profileFor(r).strengths.filter(v=>strengths.includes(v)).length;
+  return people.reduce((best,r)=>!best||score(r)>score(best)?r:best,undefined);
 }
