@@ -11,20 +11,25 @@ const exercises={
  nest:['What can you learn by observing a nest from a distance?', 'When adults return with food', 'The size of the entire population', 'One nest reveals behaviour in one family. Population estimates need repeated observations across many sites.'],
  crop:['Why do leafcutters carry pieces of plants?', 'To grow food in the nest', 'To build a roof of dry leaves', 'The ants tend a fungus garden. Cutting leaves supplies fresh plant material to the fungus.']
 };
-export function fieldQuestion(host,f){
+// `saved` is the earlier answer (true, false or undefined); answered(right) records a new one.
+export function fieldQuestion(host,f,saved,answered){
  const [question,right,other,answer]=exercises[f.habitat];
  const heading=document.createElement('summary');heading.textContent='Field question · '+question;
  const result=document.createElement('p');result.setAttribute('role','status');result.hidden=true;
  host.append(heading);
+ let chosen;
  for(const candidate of (f.id.length%2?[right,other]:[other,right])){
   const button=document.createElement('button');
   button.textContent=candidate;
-  button.onclick=()=>{
+  const choose=()=>{
    result.hidden=false;
    result.textContent=(candidate===right?'Correct. ':'Consider this. ')+answer;
    for(const b of host.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));
   };
+  button.onclick=()=>{choose();answered(candidate===right);};
   host.append(button);
+  if(saved===(candidate===right))chosen=choose;
  }
  host.append(result);
+ chosen?.();
 }

@@ -1,0 +1,19 @@
+/* Weather that needs a decision, and what the forecast says about it. */
+#storm-card { position:fixed; z-index:6; top:112px; left:50%; transform:translateX(-50%); width:480px; padding:20px 24px; border-top:7px solid #6f8794; }
+#storm-card h2 { margin:2px 0 6px; }
+#storm-card p { margin:0 0 12px; line-height:1.45; }
+.storm-options { display:grid; gap:8px; }
+.storm-options button { display:flex; justify-content:space-between; align-items:baseline; gap:14px; margin:0; padding:10px 14px; text-align:left; }
+.storm-options span { font-size:12px; font-weight:500; text-align:right; }
+.storm-repeat { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; }
+.storm-repeat input { width:auto; margin:0; }
+
+.weather-forecast .weather-card { position:absolute; z-index:30; right:0; top:calc(100% + 8px); width:24rem; max-width:70vw; padding:14px 16px; border:2px solid var(--edge); border-radius:var(--radius-card); background:var(--paper); color:var(--ink); box-shadow:0 5px 0 #947c5080,0 9px 22px #3c482326; white-space:normal; font-size:14px; line-height:1.5; }
+.weather-forecast .weather-card p { position:static; width:auto; max-width:none; padding:0; border:0; background:none; box-shadow:none; }
+.storm-outlook { margin-top:10px; padding-top:10px; border-top:1px solid var(--edge); }
+.storm-outlook label { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:6px; }
+.storm-outlook select { width:auto; margin:0; }
+
+.journal-study { margin:0 0 10px; font-size:13px; }
+.journal-steps { display:flex; flex-wrap:wrap; gap:6px 18px; margin:0 0 10px; font-size:13px; font-weight:600; }
+.journal-replant { display:flex; align-items:center; gap:12px; }

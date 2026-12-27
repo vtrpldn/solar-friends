@@ -127,7 +127,7 @@ assert.equal(daysToHarvest(garden,plot,growing),Infinity);
   assert.equal(bed.crop,'beans');
   assert(restore(save(s)),`reload after pumpkin bed ${i+1}`);
  }
- s.operations.at(-1).harvestOutput.pumpkin=6;
+ s.operations.at(-1).harvestOutput.pumpkin=7;
  assert.equal(restore(save(s)),null,'reject more than a fully pollinated bed plus carry');
 }
 console.log('PASS crop rotation, delivery across reload, rest and resume, legume fertility, resizing and seasonal harvest estimates');

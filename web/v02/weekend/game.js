@@ -40,7 +40,7 @@ import {basicNeeds,renderBasicNeeds} from './basic-needs.js';
 import {installAlerts} from './alert-center.js';
 import {installAccessibility,reducedMotion} from './accessibility.js';
 import {createVillageScreens} from './village-screen.js';
-import {forecast,weatherText,HOUR} from './weather.js';
+import {weatherText,HOUR} from './weather.js';
 import {environmentInfo} from './environment-info.js';
 import {createDiagnostics,copyDiagnostics} from './diagnostics.js';
 import {bedWorld,ensureCultivation} from './cultivation.js';
@@ -117,7 +117,11 @@ import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
 import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
-import { terraform, undoTerrainEdit } from "./terraform.js";
+import { gradingText, shapeLand, strokeQuote, undoShaping } from "./earthworks.js";
+import { createStormUI, outlookText } from "./storm-ui.js";
+import { setStandingOrder } from "./storms.js";
+import { REPLANT, replantSites, seedlingAt, stumpText } from "./replanting.js";
+import { confirmSighting, recordAnswer } from "./field-study.js";
 import { roadLine } from "./placement-helpers.js";
 import { prepareHouseLighting, updateHouseLighting, selectBuildingLights } from "./house-lighting.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
@@ -213,6 +217,9 @@ import {
   cancelProject, cancelProjectError,
   supplyRun,
   resolveRain,
+  chooseStorm,
+  chooseDrySpell,
+  siteGrading,
   finished,
   tick,
   save,
@@ -1606,6 +1613,10 @@ function previewMapAction(e) {
       });
       terrainBrush.geometry.dispose();
       terrainBrush.geometry = new THREE.BufferGeometry().setFromPoints(points);
+      const tool = $("terrain-tool").value;
+      const quote = strokeQuote(s,point.x,point.z,tool,radius,tool==="flatten" ? flattenLevel ?? point.y : null);
+      $("terrain-cost").textContent = !quote ? "This ground is protected or already in shape."
+        : quote.cost ? `This stroke: ${Math.max(1,Math.round(quote.volume))} m³ · ${brl(quote.cost)}` : "This stroke is free.";
     }
     return;
   }
@@ -1738,6 +1749,10 @@ function updatePlacementPreview() {
       placementInfo={name:quoteName,key:placing,issue:siteIssue,count:quoteCount};
       refreshQuote();
     }
+    if (!error && placing!=="road") {
+      const grading=gradingText(siteGrading(s,placing,cell.x,cell.z,placementRotation));
+      if (grading) hint = hint ? `${grading}. ${hint}` : grading;
+    }
     message(
       hint ||
         `${PROJECTS[placing].name} · Site ${siteDimensions(size)} · ${placementRotation * 90}° · ${placing === "road" ? "Shift-click extends roads" : `${keyLabel('rotate')} rotates · Shift-click repeats · Gold: entrance · Blue: work access`}`,
@@ -1787,16 +1802,17 @@ function activateMap(e) {
   const {x,z}=placementCell(p);
   if (openPanel === "terrain-panel") {
     if (terrainStroke) terrainStroke.point = p;
-    const old = s.terrainPads.find(p=>p.terraform);
     const tool = $("terrain-tool").value;
     if (tool === "flatten" && flattenLevel === null) flattenLevel = p.y;
-    if (terraform(s,p.x,p.z,tool,Number($("terrain-radius").value),flattenLevel)) {
-      terrainHistory.push(old);
+    const shaped = shapeLand(s,p.x,p.z,tool,Number($("terrain-radius").value),flattenLevel);
+    if (!shaped.error) {
+      terrainHistory.push(shaped.undo);
       if (terrainHistory.length>20) terrainHistory.shift();
       $("terrain-undo").disabled = false;
       syncTerrain(); syncBuildings(); persist();
-      message("Terrain updated · no materials, money or resident work used.");
-    } else message("No change here. Try open ground away from protected areas.");
+      message(shaped.cost ? `Moved ${Math.max(1,Math.round(shaped.volume))} m³ of earth for ${brl(shaped.cost)}.` : "Terrain updated.");
+      refreshUI();
+    } else message(shaped.error);
     $("terrain-level").textContent = flattenLevel === null ? "Flatten uses the height of your first click." : `Flatten height: ${flattenLevel.toFixed(1)} m`;
     return;
   }
@@ -1867,7 +1883,9 @@ function activateMap(e) {
           x < p.x + footprint(p)[0] &&
           z >= p.z &&
           z < p.z + footprint(p)[1],
-      )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id || null;
+      )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id ||
+      s.projects.find(p=>p.felled && p.x===x && p.z===z)?.id || null;
+    openedStump = s.projects.find(p=>p.id===selected)?.felled ? selected : null;
     if (!selected && coastAt(x,z,0,s.landSeed))message(tideText(s.time)+' · Click the tide beside the clock to visit the shore.');
     if (selected && lenses.active && openPanel) setPanel(null);
     renderUI();
@@ -2182,6 +2200,18 @@ $("uphill").onclick = () => {
   message(s.log[0]);
   renderUI();
 };
+const stormUI = createStormUI({
+  defs: PROJECTS,
+  count: id => materialCount(s, id),
+  act(kind, choice) {
+    const error = kind === "storm" ? chooseStorm(s, choice) : chooseDrySpell(s, choice);
+    message(error || {secure:"Roofs, panels and tanks are tied down.",crops:"The crop beds are covered.",mulch:"The beds are mulched.",none:"The village will take the weather as it comes."}[choice]);
+    persist();
+    refreshUI();
+    return error;
+  },
+  order(choice) { setStandingOrder(s, choice); persist(); refreshUI(); },
+});
 let catchUpSeconds = 0;
 const pace = createPace();
 function updatePauseButton() {
@@ -2550,6 +2580,7 @@ function renderUtilityNetwork(sys) {
 function batchOptions(state,p){
   return Object.entries(PROCESSES)
     .filter(([id,d])=>d.kind===PROJECTS[p.key].kind && !d.muck && !d.bedAction &&
+      (d.kind!=='wild-tree' || (id===REPLANT)===!!p.felled) &&
       (id!=='desalination'||seaIntake(p.x,p.z,state.landSeed)) &&
       !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
     .map(([id,d])=>[id,d.name]);
@@ -2580,7 +2611,7 @@ function renderUtilityUI() {
   $("production-activity").hidden = !activity;
   $("production-controls").hidden = !$("production").value;
   const upgrade = p && $("production").value === "solar_upgrade" ? upgradeAction(p, s.operations || []) : null;
-  $("queue-production").textContent = p && PROJECTS[p.key].kind==='wild-tree' ? 'Cut this tree' : p && PROJECTS[p.key].natural ? 'Gather resources' : 'Start batch';
+  $("queue-production").textContent = p?.felled ? 'Plant a seedling' : p && PROJECTS[p.key].kind==='wild-tree' ? 'Cut this tree' : p && PROJECTS[p.key].natural ? 'Gather resources' : 'Start batch';
   if(p?.key==='fishing-pier')$('queue-production').textContent=fishingAction($('production').value,s.time);
   if(p?.key==='wild-shellfish')$('queue-production').textContent=tideAt(s.time).low?'Gather shellfish':'Queue for low tide';
   if($('production').value==='desalination')$('queue-production').textContent=p.desalination?'Filter installed':'Fit seawater filter';
@@ -2608,7 +2639,8 @@ function renderUtilityUI() {
   if(p && PROJECTS[p.key].kind==='wild-tree' && !op && !p.felled){
     const z=(p.z-32)*2;
     const metres=Math.abs((p.x-32)*2-riverCenter(z,s.landSeed))-riverWidth(z,s.landSeed);
-    $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling removes the canopy. Dispersed seeds may return to a clear gap.';
+    $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling removes the canopy. You can replant the stump with a native seedling.';
+  }else if(p?.felled){$("building-service").textContent=op?.status||'';
   }else if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent;$("building-service").textContent=facts(`${status.state}: ${status.reason}`,rest);}
   const recipe=PROCESSES[$("production").value];
   if(p?.key==='fishing-pier')$('building-service').textContent=fishSummary(s)+(batchBlocker&&!activity?' · '+batchBlocker:'');
@@ -2706,7 +2738,7 @@ $("terrain-tool").onchange = $("terrain-pick").onclick = () => {
   $("terrain-level").textContent = "Flatten uses the height of your first click.";
 };
 $("terrain-undo").onclick = () => {
-  const result = undoTerrainEdit(s, terrainHistory);
+  const {result, refund} = undoShaping(s, terrainHistory);
   if (result === 'empty') return;
   // A pending path-cancellation notice must not replace this newer result.
   latestMessage = s.log[0];
@@ -2719,7 +2751,8 @@ $("terrain-undo").onclick = () => {
   $("terrain-undo").disabled = !terrainHistory.length;
   message(result === 'partial'
     ? "Open ground restored. Protected ground is pending. Retry when clear, before reloading."
-    : "Terrain edit undone.");
+    : refund ? `Terrain edit undone. ${brl(refund)} returned.` : "Terrain edit undone.");
+  refreshUI();
 };
 // Where focus lands when a panel opens, and where it returns when it closes.
 let panelOpener = null;
@@ -2777,11 +2810,12 @@ $("people").addEventListener('close',()=>{
 });
 $("toggle-build-list").onclick = () => setPanel(null);
 filterBuildings();
-let arrivalMessageShown = false;
+let arrivalMessageShown = false, openedStump = null;
 function renderUI() {
   // Felled trees stay in the land history, but their work controls and
   // outline must disappear before rendering the next selection.
-  if (selected !== null && s.projects.find(p => p.id === selected)?.felled) {
+  // A stump clicked on afterwards opens again, to replant it.
+  if (selected !== null && selected !== openedStump && s.projects.find(p => p.id === selected)?.felled) {
     selected = null;
     inspectionOrigin = null;
   }
@@ -2818,6 +2852,8 @@ function renderUI() {
     s.rainSeen,
     s.rainResolved,
     s.ties?.hour, s.ties?.asked.length,
+    s.storms,
+    s.nature?.seeds.length,
     selected,
     placing,
     s.log,
@@ -2986,7 +3022,8 @@ function renderClockAndWeather() {
     $('locate-pier').hidden=!s.projects.some(p=>p.key==='fishing-pier');
     for(const id of ['locate-bed','site-pump','site-tidal','site-pier','locate-pier'])$(id).disabled=!uiActive();
   }
-  $("weather-forecast").textContent=forecast(s).map(d=>`Day ${d.day}: ${d.rain}, ${d.temperature}`).join(" · ");
+  $("weather-forecast").textContent=outlookText(s);
+  stormUI.render(s, uiActive() && !arrivalPreview && !openPanel && !placing && !selected);
   const environment=environmentInfo(s);
   $("calendar-date").textContent=environment.date;
   $("calendar-date").title=`Year ${environment.year} · ${environment.season} · 365-day game calendar`;
@@ -3502,6 +3539,10 @@ function renderSelection() {
     if(PROJECTS[p.key].kind==='kitchen'&&p.condition<70)$('selected-benefit').textContent+=' Worn equipment slows cooking. Service restores full speed.';
     if(isTidalGenerator(s,p))$('selected-benefit').textContent='Tidal current · '+tidalPower(s.time).toFixed(2)+' kW available now. Peaks at 1.2 kW between tides. The built-in battery covers slack water.';
     if(p.key==='fishing-pier')$('selected-benefit').textContent='Residents take this canoe offshore and bring the catch home. Line fishing yields 2 kg anytime. Nets yield 5 kg around high tide.';
+    if(p.felled){
+      $('selected-benefit').textContent=stumpText(s,p);
+      $('selected-state').textContent=seedlingAt(s,p.id)?'Young tree':'Cleared tree';
+    }
     if(PROJECTS[p.key].kind==='wild-tree'&&!p.felled){
       $('selected-benefit').textContent=fieldNote(s,p,PROJECTS);
       if(!productionActivity(s,p,PROCESSES))$('selected-state').textContent='Wild tree';
@@ -3584,6 +3625,7 @@ management = createManagement({
   build: (key) => { setPanel(null); document.querySelector(".view-menu").open = false; startPlacement(key); },
   beforeOpen: () => { releaseAnimal();if(farmingUI.placingField()) $("close-farm").click(); if (placing) cancel(); $("systems-menu").open = $("almanac-menu").open = false; viewMenu.open = false; if (lenses.menuOpen) lenses.closeMenu(); },
   watchWildlife(visit,live){
+    if(live&&confirmSighting(s,visit.id))persist();
     setPanel(null);selected=null;
     focus(visit);
     if(live){
@@ -3596,6 +3638,26 @@ management = createManagement({
     camera.zoom=live?6:2.4;camera.updateProjectionMatrix();controls.update();
     requestSceneRender();
     refreshUI();
+  },
+  answerFieldQuestion(id,right){
+    if(recordAnswer(s,id,right))persist();
+  },
+  // Up to a dozen stumps at a time, as many as there are seedlings for.
+  replanting: {
+    plan(){
+      const stock=materialCount(s,'tree_starts'),open=replantSites(s,PROJECTS,footprint).length;
+      return {stock,sites:Math.min(12,open,s.mode==='sandbox'?12:stock),error:!s.nature?'Wait for the first survey of the land.':!open?'No cleared places need trees now.':!stock&&s.mode!=='sandbox'?'No native seedlings in store. Raise some on a seedling bench or order them in town.':''};
+    },
+    run(){
+      let planted=0,error='';
+      for(const p of replantSites(s,PROJECTS,footprint,this.plan().sites)){
+        error=queueProduction(s,p.id,REPLANT);
+        if(error)break;
+        planted++;
+      }
+      persist();refreshUI();
+      return planted?`${planted} ${planted===1?'seedling':'seedlings'} queued. Residents will plant them.`:error;
+    },
   },
   trends: () => lastResourceTrends,
   directoryState: villageScreens.directoryState,

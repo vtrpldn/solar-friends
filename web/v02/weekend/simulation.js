@@ -7,7 +7,7 @@ import {assemblyHours} from '../library/physical-calibration.js';
 import {designBill,plannedBill,runOrders,validIndustry,restFactor} from './production-plan.js';
 import {clock,planEvent,eventDays} from './village-life.js';
 import {canoeTurn,netTripPossible,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
-import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
+import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,settleFishery,validFishery} from './marine.js';
 import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
 import { projectName, projectLabel, numberProject, numberProjects } from "./project-names.js";
 import { brl } from "./money.js";
@@ -15,6 +15,12 @@ import {shelterGoats,rehouseGoats,ensureAnimalCare,animalAvailable,collectAnimal
 import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {riverPowerPreview} from './river-power.js';
 import {survey,validNature} from './ecology.js';
+import {REPLANT,plantSeedling,regrowTrees,replantError} from './replanting.js';
+import {prepareForStorm,prepareForDrySpell,stormStep,validStorms} from './storms.js';
+import {fishRecovery} from './nature-benefits.js';
+import {studyStep,validStudy} from './field-study.js';
+import {slopeFactor,roadSlopeFactor,STEEPEST} from './slope.js';
+import {gradingQuote,gradingText,payGrading,refundGrading,validGrading} from './earthworks.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
@@ -277,8 +283,8 @@ function troddenAt(s,x,z){
 // changing the speed of anyone walking or carrying supplies.
 const ROAD_SPEED_COST=.65, PAVING_COST=.54;
 function surfaceCost(s,x,z,planning=false){
-  if(roadAt(s,x,z))return planning&&!accessRoadAt(x,z)?PAVING_COST:ROAD_SPEED_COST;
-  return troddenAt(s,x,z) ? .8 : 1;
+  if(roadAt(s,x,z))return (planning&&!accessRoadAt(x,z)?PAVING_COST:ROAD_SPEED_COST)*roadSlopeFactor(s,x,z);
+  return (troddenAt(s,x,z) ? .8 : 1)*slopeFactor(s,x,z);
 }
 function roadAtUncached(s, x, z) {
   return (
@@ -551,7 +557,7 @@ export function resizeField(s,id,size){
   invalidateNavigation(s);return '';
 }
 export function productionBlocker(s, site, recipe) {
-  const p = s.projects.find((p) => p.id === Number(site) && !p.felled),
+  const p = s.projects.find((p) => p.id === Number(site) && (!p.felled || recipe === REPLANT)),
     def = PROCESSES[recipe];
   if(def?.bedAction)return 'Choose a cultivation bed for this job.';
   if (
@@ -567,6 +573,10 @@ export function productionBlocker(s, site, recipe) {
     if(!(p.animalCare?.manureKg>=1))return 'Wait for at least 1 kg of manure.';
   }
   if(def.craft && s.infrastructure.nodes[p.id]?.enabled === false)return 'Workspace is switched off. Switch it on to start work.';
+  if(recipe===REPLANT){
+    const reason=replantError(s,p,PROJECTS,footprint);
+    if(reason)return reason;
+  }
   if(isFishing(recipe)){
     const reason=fishBlocker(s,recipe);
     if(reason)return reason;
@@ -1503,6 +1513,12 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
     op.foodOutput=Object.fromEntries(Object.entries(op.harvestOutput||recipe.output).filter(([id,n])=>FOOD_DAYS[id]&&n>0).map(([id,n])=>[id,freshLots(s,id,n,recipe)]));
     if(animalCollection)op.foodOutput[op.recipe]=animalCollection.lots;
     if(recipe.kind==='wild-tree'){p.felled=true;p.felledAt=s.time;invalidateNavigation(s);}
+    if(op.recipe===REPLANT){
+      plantSeedling(s,p);
+      op.work=recipe.work;op.done=true;r.operation=null;r.target=null;r.cargo=false;
+      say(s,`${r.name} planted a native seedling where a tree was cleared.`,'replanted');
+      return true;
+    }
     if(op.recipe==='cold_storage'){p.coldStorage=true;p.coolingEnabled=true;}
     if(op.recipe==='solar_upgrade')p.solarUpgrade=true;
     if(op.recipe==='desalination'){
@@ -2385,6 +2401,11 @@ function gradeFoundation(s, key, x, z, rotation = 0) {
   )
     s.terrainPads.push(pad);
 }
+// What levelling this site would move and cost; nothing for sites that need no foundation.
+export function siteGrading(s, key, x, z, rotation = 0) {
+  const [w, d] = footprint({ key, rotation });
+  return gradingQuote(s, needsFoundation(s,key,x,z,[w,d]) ? foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads) : null);
+}
 export function plan(s, key, x, z, rotation = 0) {
   return planSite(s,key,x,z,rotation,false);
 }
@@ -2405,6 +2426,8 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
   const bill = planMaterials(s, key);
   const purchase = blueprintQuote(s, key);
   if (purchase.error) return purchase.error;
+  const grading=siteGrading(s,key,x,z,rotation);
+  if(grading.cost&&grading.cost>Math.max(0,purchase.remaining))return `${gradingText(grading)}. Free up savings or choose flatter ground.`;
   if(!reserveSupplier(s,purchase.items,MATERIALS))return supplierError(s,purchase.items,MATERIALS);
   for (const r of s.people)
     if (
@@ -2437,9 +2460,11 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
   }
   const name=projectName({key,x,z},PROJECTS,s);
   transact(s,-purchase.cost,"construction",`Materials for ${name}${purchase.cost && !inRoadStroke ? ' · '+quoteText(purchase) : ''}`);
+  payGrading(s,grading,name);
   gradeFoundation(s, key, x, z, rotation);
   const instant = key !== "road" && s.mode === "sandbox" && s.instantBuild !== false;
   s.projects.push({
+    ...(grading.cost && {grading:{cost:grading.cost,pad:grading.pad}}),
     id: s.nextId++,
     number: numberProject(s, {key}, PROJECTS).number,
     key,
@@ -2584,6 +2609,9 @@ export function moveProject(s, id, x, z, rotation = undefined) {
   if (error) return error;
   if(s.operations?.some(o=>!o.done&&o.site===id))return "Finish the active batch or water job before moving.";
   if(s.people.some(r=>r.job===id&&r.cargo))return "Wait for the current material delivery to finish.";
+  const grading=siteGrading(s,p.key,x,z,rotation);
+  if(grading.cost>spendableMoney(s))return `${gradingText(grading)}. Free up savings or choose flatter ground.`;
+  payGrading(s,grading,PROJECTS[p.key].name);
   p.removal={mode:'move',target:{x,z,rotation},work:0,required:removalLabor(PROJECTS[p.key],'move',p),status:'Waiting for residents to relocate the structure'};
   for(const r of s.people)if(r.job===id){r.job=null;r.workSpot=null;r.target=null;r.walk=[];}
   say(s,`${PROJECTS[p.key].name} relocation queued. Residents will do the work; the destination is reserved.`);
@@ -2680,6 +2708,7 @@ export function cancelProject(s, id, silent=false) {
       if(pending && p.supplierDay===s.suppliers?.[material]?.day && p.supplierDay!==undefined)s.suppliers[material].units=Math.max(0,s.suppliers[material].units-pending);
       if (pending) refund += pending * MATERIALS[material].price / MATERIALS[material].quantity;
     }
+    refundGrading(s,p,PROJECTS[p.key].name);
     refund = Math.ceil(refund * 100) / 100;
     if (refund) transact(s, refund, 'construction', `Cancelled materials for ${PROJECTS[p.key].name}`);
   }
@@ -2906,7 +2935,7 @@ function prepareNavigation(s){
   const campSignature=JSON.stringify([s.landSeed,s.worldSettings,s.camp,s.campSite,s.gear?.map(g=>[g.site,g.destination])]);
   // landIndex checks project identity and order. Only felling changes a wild
   // tree's footprint, so keep just that flag for the forest.
-  let same=cache?.land.tended===land.tended && cache.projects.length===land.tended.length && cache.campSignature===campSignature;
+  let same=cache?.pads===s.terrainPads && cache?.padCount===s.terrainPads?.length && cache?.land.tended===land.tended && cache.projects.length===land.tended.length && cache.campSignature===campSignature;
   if(same)for(let i=0;i<cache.trees.length;i++){
     if(cache.trees[i].felled!==cache.felled[i]){same=false;break;}
   }
@@ -2928,7 +2957,7 @@ function prepareNavigation(s){
     }
     const tended=new Set(land.tended);
     const trees=s.projects.filter(p=>!tended.has(p));
-    cache={campSignature,land,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:cellAnswers(),terrain:cellAnswers(),routes:new Map(),roads:cellAnswers(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
+    cache={campSignature,pads:s.terrainPads,padCount:s.terrainPads?.length,land,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:cellAnswers(),terrain:cellAnswers(),routes:new Map(),roads:cellAnswers(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
   }
   cache.tick=tick;
   return cache;
@@ -3229,7 +3258,7 @@ export function walkBy(s,r,dx,dz,running=true,jog=false) {
 
 function simplifySurface(s, from, path, surface) {
   const roadClear = (a, b) => {
-    if (surface===1) return true;
+    if (surface>=STEEPEST) return true;
     const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) * 3);
     for (let i = 0; i <= steps; i++) {
       const t = steps ? i / steps : 0;
@@ -4136,7 +4165,8 @@ const TICK_STEPS = [
   ['clock', clockStep],
   ['upkeep', upkeepTickStep, SLOW],
   ['infrastructure', infrastructureTickStep, SLOW],
-  ['wildlife', s=>survey(s,PROJECTS,footprint,campLocation(s)), SLOW],
+  ['wildlife', natureStep, SLOW],
+  ['storms', s=>stormStep(s,PROJECTS,weatherApi(s)), SLOW],
   ['crops', cropStep, SLOW],
   ['food storage', foodStoreStep, SLOW],
   ['delivery', deliveryTickStep],
@@ -4147,6 +4177,31 @@ const TICK_STEPS = [
   ['trips', tripStep],
   ['residents', residentsStep],
 ];
+
+// Hourly wildlife survey, trees growing back, and what the journal has earned.
+function natureStep(s) {
+  const slot=s.nature?.slot,recovery=fishRecovery(s);
+  survey(s,PROJECTS,footprint,campLocation(s));
+  if(s.nature?.slot===slot)return;
+  settleFishery(s,recovery);
+  const grown=regrowTrees(s,PROJECTS,footprint);
+  if(grown.length)invalidateNavigation(s);
+  if(grown.length)say(s,`${grown.length===1?`A ${PROJECTS[grown[0].key].name.toLowerCase()} has`:`${grown.length} trees have`} grown back on cleared ground.`);
+  studyStep(s,{
+    give:(id,n)=>changeMaterial(s,id,n,undefined,'seed network'),
+    earn:(amount,text)=>transact(s,amount,'guidedWalks',text),
+    say:text=>say(s,text),
+  });
+}
+const weatherApi=s=>({
+  count:id=>materialCount(s,id),
+  change:(id,n,reason)=>changeMaterial(s,id,n,undefined,reason),
+  landChanged:()=>invalidateNavigation(s),
+  say:text=>say(s,text),
+});
+// The player's decision about a coming storm ('secure', 'crops', 'none') or dry spell ('mulch', 'none').
+export const chooseStorm=(s,choice)=>prepareForStorm(s,choice,PROJECTS,weatherApi(s));
+export const chooseDrySpell=(s,choice)=>prepareForDrySpell(s,choice,PROJECTS,weatherApi(s));
 
 // Lazily created land and finances; sandbox supplies are topped up every tick.
 function worldStep(s, ctx) {
@@ -5449,6 +5504,9 @@ function restoreState(text, fail) {
       ['FoodPolicy', () => validFoodPolicy(s)],
       ['AnimalCare', () => validAnimalCare(s,PROJECTS)],
       ['Naturalist journal', () => validNature(s)],
+      ['Field study', () => validStudy(s)],
+      ['Storms', () => validStorms(s)],
+      ['Site levelling', () => validGrading(s)],
       ['Hydrology', () => validHydrology(s)],
       ['Weather', () => validWeather(s)],
       ['Cultivation', () => validCultivation(s)],

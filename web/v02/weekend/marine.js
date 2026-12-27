@@ -6,6 +6,7 @@ import {DAY,HOUR} from './weather.js';
 import {seaIntake, shoreZ, isCoastal, tideAt, TIDE_PERIOD} from './coast-layout.js';
 import {riverBankAt} from './river-layout.js';
 import {settingsFor} from './world-settings.js';
+import {fishRecovery} from './nature-benefits.js';
 
 export function isTidalGenerator(s,p){
   return (p.kind==='hydro'||p.key==='hydro') && seaIntake(p.x+1,p.z+1,s.landSeed) &&
@@ -64,12 +65,18 @@ export const fishingAction=(id,time)=>id==='tide_net'
 export const isFishing=id=>Object.hasOwn(FISHING,id);
 export function fishStock(s){
   const reach=settingsFor(s.landSeed).oceanReach;
-  const capacity=10+Math.floor(reach*.8), daily=capacity/8;
+  const capacity=10+Math.floor(reach*.8), daily=capacity/8*fishRecovery(s);
   const stock=s.fishery ? Math.min(capacity,s.fishery.kg+daily*(s.time-s.fishery.at)/DAY) : capacity;
   let reserved=0;
   for(const op of s.operations||[])if(!op.done && op.phase!=='return' && isFishing(op.recipe))
     reserved+=FISHING[op.recipe].output.food;
   return {capacity,daily,stock,reserved,available:Math.max(0,stock-reserved)};
+}
+// The recovery rate follows the river. Bank what has grown at the old rate before it changes.
+export function settleFishery(s,rate){
+  if(!s.fishery||fishRecovery(s)===rate)return;
+  const {capacity}=fishStock(s);
+  s.fishery={kg:Math.min(capacity,s.fishery.kg+capacity/8*rate*(s.time-s.fishery.at)/DAY),at:s.time};
 }
 export function fishBlocker(s,id){
   const {available,daily}=fishStock(s);
