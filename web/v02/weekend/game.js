@@ -99,13 +99,14 @@ import {installAudio} from './audio.js';
 import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_REACH} from './world-settings.js';
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
-import {profileFor,friendshipLabel} from './resident-personality.js';
+import {profileFor} from './resident-personality.js';
+import {renderRelationships,renderDream} from './relationships-ui.js';
 import {siteMotion} from './site-actions.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
 import {residentPlan,disciplines,level} from './resident-decisions.js';
-import {currentThought,aspirationStatus} from './resident-mind.js';
+import {currentThought} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
@@ -2803,6 +2804,7 @@ function renderUI() {
     s.rain,
     s.rainSeen,
     s.rainResolved,
+    s.ties?.hour, s.ties?.asked.length,
     selected,
     placing,
     s.log,
@@ -3177,9 +3179,8 @@ function renderResidents() {
         choices.lastElementChild.append(document.createElement('br'),follow);
         detail.append(choices);
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
-        const wish=aspirationStatus(s,r,PROJECTS);
         for(const e of (s.fieldNotes?.entries||[]).filter(e=>e.people.includes(r.id)).slice(0,3))paragraph(e.text);
-        paragraph('A personal hope','h3');paragraph(`${wish.label} · ${wish.status}`);paragraph(wish.reason);
+        renderDream(detail,s,r,PROJECTS);
         paragraph('About '+r.name,'h3');paragraph(profile.bio);
         paragraph(profile.effect);paragraph(`Enjoys ${profile.hobby.toLowerCase()}.`);
         const hobby=hobbyFor(r);
@@ -3269,18 +3270,7 @@ function renderResidents() {
         }
         detail.append(skills);
       } else {
-        paragraph('Growing together','h3');paragraph('Residents make time for willing friends, shared interests, and listening. Sleep, urgent needs, and quiet time come first.');
-        for(const friend of s.people.filter(p=>p!==r)){
-          const score=r.friendships?.[friend.id]||0,row=document.createElement('div');row.className='relationship-row';
-          const img=document.createElement('img');illustrate(img,friend.id);img.alt='';
-          const text=document.createElement('div');const n=document.createElement('strong');n.textContent=friend.name;
-          const label=document.createElement('p');label.textContent=friendshipLabel(score);
-          const bar=document.createElement('progress');bar.max=100;bar.value=score;bar.setAttribute('aria-label',`Friendship with ${friend.name}`);
-          text.append(n,label,bar);
-          const memory=r.mind?.memories.find(m=>m.other===friend.id);
-          if(memory){const note=document.createElement('p');note.textContent=memory.text;text.append(note);}
-          row.append(img,text);detail.append(row);
-        }
+        renderRelationships(detail,s,r,{illustrate,changed:text=>{message(text);uiSignature='';persist();renderUI();}});
       }
       $("resident-detail").append(detail);
     }

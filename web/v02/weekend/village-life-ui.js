@@ -12,6 +12,8 @@ import {
   FESTA_PLACES_TEXT, goodwillText, dayName, clock, mutiraoShare, HELPER_PACE, EVENT_KINDS, COURSES, COURSE_FEE, COURSE_FEE_NO_LUNCH, COURSE_SEATS, FESTA_WOOD,
 } from './village-life.js';
 
+import {goodwillPerks, nextTier, requestText, requestAction, requestError, requestReward, answerRequest, declineRequest, weeklyLetters} from './goodwill.js';
+
 // The Neighbours screen: what is coming up, what the village owes, and the
 // three things the friends can call. Every figure comes from village-life.js.
 const el = (tag, text, parent, className) => {
@@ -71,7 +73,27 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
 
   const note=el('details',undefined,screen);
   el('summary',goodwillText(c.goodwill)+' How goodwill works',note);
-  el('p','Goodwill sets how many people will come. Hosting a festa or returning a day of work raises it. Turning people away hungry or without work lowers it.',note);
+  el('p','Goodwill sets how many people will come. Hosting a festa, returning a day of work or helping when asked raises it. Turning people away hungry or without work lowers it.',note);
+  for(const perk of goodwillPerks(s))el('p',perk,note);
+  if(nextTier(s))el('p','Better terms start at '+nextTier(s)+' goodwill.',note);
+
+  if(c.request){
+    const ask=card('A neighbour asks');
+    el('p','“'+requestText(c.request)+'”',ask);
+    const left=c.request.until-clock(s.time).absoluteDay;
+    el('p',(left>0?'They need an answer within '+(left===1?'a day':left+' days'):'They need an answer today')+'. Helping adds '+requestReward(c.request)+' goodwill. Saying no costs nothing.',ask);
+    const error=requestError(s),give=el('button',requestAction(c.request),ask);
+    give.type='button';give.dataset.neighbour='request';give.disabled=!!error;
+    if(error)el('p',error,ask,'neighbour-blocked');
+    give.onclick=()=>{
+      const failed=answerRequest(s);
+      notify(failed||'The neighbours are grateful. Goodwill is now '+Math.round(c.goodwill)+'.');
+      again();
+    };
+    const no=el('button','Not this time',ask);
+    no.type='button';no.dataset.neighbour='cancel-request';
+    no.onclick=()=>{declineRequest(s);again();};
+  }
 
   const coming = card('Coming up');
   coming.classList.add('neighbour-summary');
@@ -203,7 +225,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const pool=applicants(s);
   const full=s.people.length===CAST.length;
   el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':
-    unlimited?'Invite anyone with a free bed.':'Up to three letters arrive each Monday. Membership is permanent.'),invite);
+    unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. Goodwill brings more. Membership is permanent.'),invite);
   if(!pool.length&&!full)el('p','You’ve welcomed everyone who wrote this week.',invite);
   if(pool.length){
     const id=picker(invite,'Letters','candidate',pool.map(id=>[id,names[id]+' · '+newcomers[id].role])).value;

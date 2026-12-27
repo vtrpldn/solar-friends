@@ -3,6 +3,7 @@ import {FOOD_SERVINGS,foodPortions,reserveDays} from './food-storage.js';
 import {stockClaims} from './stock-claims.js';
 import { protectedEquipment } from './equipment.js';
 import {buyerQuote} from './local-market.js';
+import {priceFactor} from './goodwill.js';
 import {exportSlots,saleCancelledToday} from './physical-trade.js';
 // Shared by the simulation and the resource dialog; policies never create stock.
 export const WORK_GROUPS={food:'Food & water',maintenance:'Sanitation & maintenance',production:'Production & harvesting',construction:'Construction'};
@@ -30,7 +31,7 @@ export function salePreview(s,id,materials,recipes,count,reserves){
  const accepted=Math.min(quantity,item.quantity*slots,Math.floor(remaining/item.quantity)*item.quantity);
  // Reservations are made one whole batch at a time, just as the preview shows.
  let cents=0;
- for(let n=0;n<accepted;n+=item.quantity)cents+=buyerQuote(id,item,used+n).cents;
+ for(let n=0;n<accepted;n+=item.quantity)cents+=buyerQuote(id,item,used+n,item.quantity,priceFactor(s)).cents;
  return {quantity:accepted,revenue:cents/100,reserve,day,reason:accepted?'Ready to sell':!slots?'Sale queue full':quantity?'Buyer demand exhausted':stock<=Math.max(p.above,reserve)?'Reserve protected':'Daily limit or batch size'};
 }
 export function validatePolicies(s,materials){

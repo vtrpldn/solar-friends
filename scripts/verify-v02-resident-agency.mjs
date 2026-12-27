@@ -69,7 +69,7 @@ for(const profile of Object.values(PROFILES)){
  const p={id:s.nextId++,key:'orchard',x:40,z:40,work:0,delivered:0};s.projects.push(p);
  noticeAspiration(s,iara,PROJECTS);assert(!iara.mind,'blueprint is not a fulfilled hope');
  p.work=PROJECTS.orchard.work;p.delivered=requiredLoads('orchard');noticeAspiration(s,iara,PROJECTS);
- assert(aspirationStatus(s,iara,PROJECTS).complete);noticeAspiration(s,iara,PROJECTS);assert.equal(iara.mind.memories.length,1);
+ assert.equal(iara.mind.fulfilled,'orchard');assert.equal(aspirationStatus(s,iara,PROJECTS).done,1,'the next dream takes its place');noticeAspiration(s,iara,PROJECTS);assert.equal(iara.mind.memories.length,1);
  for(let i=0;i<20;i++){s.time++;finishPersonalTime(s,iara,'Enjoying the garden');}
  assert.equal(iara.mind.memories.length,6,'bounded memory across long games');
  assert(restore(save(s)));

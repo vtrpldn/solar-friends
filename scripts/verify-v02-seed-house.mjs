@@ -72,7 +72,7 @@ for(const crop of SEED_CROPS){
   assert.equal(exchange(other,'borrow'),'');
   assert.equal(s.materials.beans_seed,3);
   assert.deepEqual(materialReconciliation(s),{});
-  for(const loans of [{beans:0},{beans:2},{coffee:3},[],null]){
+  for(const loans of [{beans:0},{beans:4},{coffee:3},[],null]){
     s.seedLoans=loans;
     assert.match(restoreWithReason(save(s)).reason,/Seed loans/);
   }

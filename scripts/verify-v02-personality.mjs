@@ -13,7 +13,7 @@ assert(workMultiplier(bento,'house')>workMultiplier(luz,'house'));
 const base=workMultiplier(bento,'house');bento.work=10000;
 assert.equal(workMultiplier(bento,'house'),base*1.15);
 finishConversation(s,iara,bento,{kind:'catch-up',topic:'life in the village'});assert.equal(iara.friendships.bento,4);assert.equal(bento.friendships.iara,4);
-for(let i=0;i<30;i++)finishConversation(s,iara,bento,{kind:'catch-up',topic:'life in the village'});
+for(let i=0;i<60;i++)finishConversation(s,iara,bento,{kind:'catch-up',topic:'life in the village'});
 assert.equal(iara.friendships.bento,100);
 const loaded=restore(save(s));assert(loaded);assert.equal(loaded.people[0].friendships.bento,100);assert.equal(loaded.people[1].work,10000);
 iara.friendships.bento=101;assert.equal(restore(save(s)),null);
