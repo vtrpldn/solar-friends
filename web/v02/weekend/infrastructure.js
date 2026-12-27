@@ -106,6 +106,11 @@ export const drinkingReserve = (s, node) => Math.min(node.capacity[0], Math.max(
 export const troughSurplus = (s, source) =>
   Math.max(0, source.water[0] - (source.maintainFresh ? drinkingReserve(s, source) : 0));
 
+// These use electricity for lamps alone. Everything else they offer works by day without it.
+const LIGHT_ONLY = new Set(['shed', 'square', 'warehouse', 'coop', 'reading-room', 'community-hall',
+  'domino-pavilion', 'music-gazebo', 'dance-courtyard', 'painting-garden']);
+export const lightOnly = kind => LIGHT_ONLY.has(kind);
+
 export const PORCH_KW = .005;
 // Full loads include any exterior fittings. Door lights stay on when the
 // room is vacant. Open shelters, gardens and street lamps are all exterior.

@@ -2907,13 +2907,20 @@ function renderArrivalMessages() {
   if (active && arrivalMessageShown) message("");
   arrivalMessageShown = !active;
   if(s.arrivalAnimating) message("Our friends are arriving…");
-  else if(s.stage === "arrival") message(s.gear?"Choose Camp gear to place items or use Auto-layout. R turns the preview.":"Move over the land to try a camp site. R turns it; click to pitch the tents.");
+  else if(s.stage === "arrival") message(s.gear?"Pitch camp: click dry ground to place each item, or let Auto-layout do it. R turns the preview.":"Move over the land to try a camp site. R turns it; click to pitch the tents.");
 }
 
 // Auto-buy and sandbox toggles, dock buttons and which side panel is open.
 let campDismissed = false;
 $("hide-camp").onclick=()=>{campDismissed=true;$("camp-progress").hidden=true;};
+// The goals name the first builds and why they matter. Without them, open the catalog.
 $("camp-essentials").onclick=()=>{
+  if(s.mode!=='sandbox'&&!s.goals?.hidden){
+    campDismissed=true;
+    refreshUI();
+    $("village-goals").querySelector('.goal-list li:not(.reached) button')?.focus({preventScroll:true});
+    return;
+  }
   $("build-category").value="Camp essentials";
   $("build-search").value="";
   filterBuildings();
@@ -2933,8 +2940,8 @@ function renderCampProgress() {
   $("camp-guidance").textContent=latrine&&!latrine.site
     ? "A screened latrine is included. Place it in Camp gear or use Auto-layout."
     : latrine&&!s.unpack.delivered.includes(s.gear.indexOf(latrine))
-      ? "Residents will set up the included latrine. A private toilet is optional."
-      : unplaced ? "Choose Camp gear to place the remaining items." : "Builders join projects automatically.";
+      ? "Unpacking takes about half an hour, latrine included. You can already plan what to build first."
+      : unplaced ? "Choose Camp gear to place the remaining items." : "Residents start building once the camp is unpacked.";
   $("camp-loads").textContent=`${outOf(s.unpack.delivered.length, campLoads(s).length)} loads delivered · ${crew ? crew+" unpacking" : unplaced?unplaced+" still to place":"More to unload"}`;
 }
 // What to aim for next. The camp card has this corner until everything is unpacked.

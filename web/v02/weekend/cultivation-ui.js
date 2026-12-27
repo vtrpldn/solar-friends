@@ -1,5 +1,5 @@
 import { brl } from "./money.js";
-import {amount} from './amounts.js';
+import {amount, counted} from './amounts.js';
 import {cropCondition} from './crop-stress.js';
 import {renderCultivationOverview,autoBuyToggle,cropPlanControl,stages,bedStage} from './cultivation-overview.js';
 import {fieldPlanner} from './field-planner.js';
@@ -10,7 +10,7 @@ import {pausePlanting,queueBedJob,configureBed,resizeField,plantingPurchase,PROJ
 function harvestTime(s,p,b){
  const days=daysToHarvest(s,p,b);
  if(!Number.isFinite(days))return 'Growth paused until the soil gets water.';
- const estimate=days<1?`${Math.max(1,Math.ceil(days*24))}h`:`${amount(days)} days`;
+ const estimate=days<1?`${Math.max(1,Math.ceil(days*24))}h`:counted(days,'day');
  return `About ${estimate} to harvest at current conditions.`;
 }
 function workHint(s,p,b,stage,job){
@@ -24,7 +24,7 @@ function workHint(s,p,b,stage,job){
   if(s.mode==='sandbox'){
    const hours=Math.ceil((sandboxPickAt(b)-s.time)/HOUR);
    if(hours<=0)return 'Ready for automatic harvest.';
-   return `Automatic harvest in about ${hours>24?Math.ceil(hours/24)+' days':hours+'h'}. You can harvest now.`;
+   return `Automatic harvest in about ${hours>24?counted(Math.ceil(hours/24),'day'):hours+'h'}. You can harvest now.`;
   }
   return CROPS[b.crop].window>=30?'Ripe. It keeps in the ground for weeks, so residents lift it as the stores run low. You can harvest it now.':'Residents will harvest this bed before starting lower-priority work.';
  case 'failed':return 'Residents will clear this failed crop and replant the bed.';

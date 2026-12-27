@@ -1,5 +1,5 @@
 import {roomFor,used,receivingStock} from './stores.js';
-import {outOf} from './amounts.js';
+import {outOf, counted} from './amounts.js';
 import {projectLabel} from './project-names.js';
 import {pendingExports} from './physical-trade.js';
 import {quantityText} from './material-measures.js';
@@ -29,7 +29,7 @@ export function storagePanel(s,defs,materials,inspect,open,onToggle,capacity){
   panel.ontoggle=()=>{if(panel.isConnected)onToggle(panel.open);};
   const {sites, receiving, shared, reserved, base} = storageBreakdown(s, defs, capacity);
   const title=document.createElement('summary');
-  title.textContent='Storage locations · '+sites.length+' buildings';
+  title.textContent='Storage locations · '+counted(sites.length,'building');
   panel.append(title);
   function row(name,items,site){
     const line=document.createElement('div');

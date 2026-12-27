@@ -1,4 +1,5 @@
 // A quote, never a reservation. Use the same split, fare and cents as automatic shopping.
+import {counted} from './amounts.js';
 import {foodOrderQuote,usefulFoodOrder,groceryBlocker,PROJECTS,PROCESSES,MATERIALS} from './simulation.js';
 import {foodPortions,foodReserve,countPortions} from './food-storage.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
@@ -17,8 +18,8 @@ export function provisions(s){
   const planned=plannedFood(copy,PROJECTS,PROCESSES);
   const plan=pantryForecast(copy,s.foodReserveDays,planned);
   const ready=foodPortions(s),moving=foodReserve(s)-ready;
-  const stock=ready+' portions in stores · '+moving+' more moving between stores · '+incoming.length+' incoming food orders. '+
-    s.people.length+' people usually need '+s.people.length*3+' portions a day.';
+  const stock=counted(ready,'portion')+' in stores · '+moving+' more moving between stores · '+counted(incoming.length,'incoming food order')+'. '+
+    counted(s.people.length,'person usually needs','people usually need')+' '+s.people.length*3+' portions a day.';
   const q=foodOrderQuote(s,incoming,plan.served);
   const lines=[stock];
   const returning={};
@@ -26,7 +27,7 @@ export function provisions(s){
     for(const [id,lots] of Object.entries(op.foodOutput||{}))
       returning[id]=(returning[id]||0)+lots.reduce((total,l)=>total+l.n,0);
   const portions=countPortions(returning);
-  if(portions)lines.push(portions+' portions coming from local production. Wait for delivery before counting them as ready.');
+  if(portions)lines.push(counted(portions,'portion')+' coming from local production. Wait for delivery before counting them as ready.');
   if(ready&&s.people.some(r=>r.needs?.hunger<25))lines.push('Check access to the stores before ordering more.');
   const cooking=planned.find(t=>t.planned)?.foodLots.reduce((n,l)=>n+l.n,0);
   if(cooking)lines.push('Residents can cook '+cooking+' more portions from crops in stores. Groceries wait for those.');
@@ -56,7 +57,7 @@ export function outlook(s){
     result.push('Savings '+brl(s.money)+' · protected freight '+(Number.isFinite(freight)?brl(freight):'unresolved')+' · spendable '+brl(spendableMoney(s))+'.');
     result.push(weekAheadText(s,weekAhead(s,PROJECTS,PROCESSES,MATERIALS)));
     result.push(f.days?'By past days alone, '+brl(f.low)+' to '+brl(f.high)+' after a week if the lowest or highest daily operating result repeats. Based on '+f.days+' complete days, excluding construction.':'No complete days of operating records yet.');
-    result.push(foodPortions(s)+' portions in stores · '+inboundFood(s).length+' food orders in transit.');
+    result.push(counted(foodPortions(s),'portion')+' in stores · '+counted(inboundFood(s).length,'food order')+' in transit.');
     const supply=pantryForecast({...s,materials:{...s.materials},foodStorage:structuredClone(s.foodStorage)},7);
     result.push(supply.served+' of '+supply.target+' portions over seven days at even use, allowing for known deliveries and expiry. No future cooking, cooling, shopping or harvests assumed.');
     const offers=s.people.map(r=>({...dayShiftOffer(s,r),name:r.name}));

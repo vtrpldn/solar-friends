@@ -4,6 +4,7 @@ import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulatio
 import {powerShortages,waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
 import {foodReserve} from './food-storage.js';
 import {gridDown, outageText} from './grid-outages.js';
+import {lightOnly} from './infrastructure.js';
 import {lineOffer} from './utility-lines.js';
 import {farmAlerts} from './farm-alerts.js';
 import {nodeIndex, tendedProjects} from './wild-land.js';
@@ -105,11 +106,12 @@ export function villageAlerts(s, needs) {
       {keys: waiting.length ? waiting.map(r => 'r' + r.id) : ['site' + site?.id], brief: !site});
   }
   if (status('power') === 'alert') {
-    const short = powerShortages(s,nodes);
-    const site = short.sort((a,b) => a.power - b.power)[0];
     const cut = s.infrastructure.grid.enabled && gridDown(s);
-    const apart = !cut && !!lineOffer(s, site.id, 'power');
-    add('power', !apart, cut ? 'Power cut' : apart ? 'No power line' : 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + (cut ? ' The grid is ' + outageText(s) + '. Mark essentials and keep a battery backup for the next one.' : apart ? ' Run a cable, build generation nearby or switch it off.' : ' Check cables and supply.'),
+    // A table or a coop beyond the cables is only dark in the evening. Its own panel says so.
+    const short = powerShortages(s,nodes).filter(n => cut || !lightOnly(n.kind) || !lineOffer(s, n.id, 'power'));
+    const site = short.sort((a,b) => a.power - b.power)[0];
+    const apart = site && !cut && !!lineOffer(s, site.id, 'power');
+    if (site) add('power', !apart, cut ? 'Power cut' : apart ? 'No power line' : 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + (cut ? ' The grid is ' + outageText(s) + '. Mark essentials and keep a battery backup for the next one.' : apart ? ' Run a cable, build generation nearby or switch it off.' : ' Check cables and supply.'),
       'Check power', 'power', {siteId: site.id, filter: 'attention'}, cut ? 0 : apart ? HOUR : 30, {brief: !(site.demand>0)});
   }
   if (story) {

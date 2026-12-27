@@ -1,3 +1,4 @@
+import {counted} from './amounts.js';
 import {campLoads} from './portable-camp.js';
 import {calendar,HOUR,weatherAt} from './weather.js';
 import {foodPortions} from './food-storage.js';
@@ -162,7 +163,7 @@ export function residentPlan(s,r,defs,recipes){
     let days=Infinity;
     for(const p of sites)if(!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false)
       for(const b of p.cultivation?.beds||[])if(b.stage==='growing')days=Math.min(days,daysToHarvest(s,p,b));
-    return suggestion('We have '+portionCount+' portions.'+(Number.isFinite(days)?' The next growing crop may take '+days.toFixed(1)+' days.':'')+' Check the kitchen and food reserve.','food');
+    return suggestion('We have '+counted(portionCount,'portion')+'.'+(Number.isFinite(days)?' The next growing crop may take '+counted(days,'day')+'.':'')+' Check the kitchen and food reserve.','food');
   }
   if(water<s.people.length*2.5)return suggestion('We have about '+Math.floor(water)+' L of clean water. Let’s check the tanks.','water');
   const worn=sites.find(p=>!p.removal&&p.condition>=70&&p.condition<73);
