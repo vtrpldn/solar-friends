@@ -10,7 +10,7 @@ export const FOOD_DAYS={...Object.fromEntries(Object.entries(CROPS).map(([id,c])
 export const reserveDays=s=>s.foodReserveDays??1.5;
 const FOOD_IDS=Object.keys(FOOD_DAYS);
 const day=3200;
-export function freshLots(s,id,n,recipe){const duration=recipe?.preservedDays?.[id]||recipe?.keepDays?.[id]||FOOD_DAYS[id];return duration&&n>0?[{n,expires:s.time+duration*day,...(recipe?.preservedDays?.[id]?{preserved:true}:{})}]:[];}
+export function freshLots(s,id,n,recipe,origin){const duration=recipe?.preservedDays?.[id]||recipe?.keepDays?.[id]||FOOD_DAYS[id];return duration&&n>0?[{n,...(origin?{origin}:{}),expires:s.time+duration*day,...(recipe?.preservedDays?.[id]?{preserved:true}:{})}]:[];}
 export function refreshSandboxFood(s){
  if(s.mode==='sandbox'&&s.foodStorage)for(const id of FOOD_IDS)s.foodStorage.lots[id]=freshLots(s,id,s.materials[id]||0);
 }
@@ -28,7 +28,7 @@ export function ensureFoodStorage(s){
 function merge(lots){
  const result=[];for(const lot of lots.sort((a,b)=>a.expires-b.expires)){
   // Hour-sized buckets retain the earliest expiry, never making old food fresh.
-  const last=result.at(-1);if(last&&last.site===lot.site&&!!last.preserved===!!lot.preserved&&!!last.chilled===!!lot.chilled&&lot.expires-last.expires<day/24)last.n+=lot.n;else result.push({...lot});
+  const last=result.at(-1);if(last&&JSON.stringify(last.origin)===JSON.stringify(lot.origin)&&last.site===lot.site&&!!last.preserved===!!lot.preserved&&!!last.chilled===!!lot.chilled&&lot.expires-last.expires<day/24)last.n+=lot.n;else result.push({...lot});
  }return result;
 }
 // Only sell the surplus of each meal type. Expiry still orders eligible lots.
@@ -154,7 +154,7 @@ export function validFoodStorage(s,recipes={},materials={}){
  const f=s.foodStorage;if(f===undefined)return true;
  if(f?.wasteRemainderKg!==undefined&&(!Number.isFinite(f.wasteRemainderKg)||f.wasteRemainderKg<0||f.wasteRemainderKg>=1))return false;
  if(!f||f.version!==1||!f.lots||!f.spoiled)return false;
- const valid=lots=>Array.isArray(lots)&&lots.length<=100000&&lots.every(l=>l&&Number.isFinite(l.n)&&l.n>0&&Number.isFinite(l.expires)&&l.expires>=0&&(l.preserved===undefined||typeof l.preserved==='boolean')&&(l.chilled===undefined||typeof l.chilled==='boolean')&&(l.site===undefined||Number.isSafeInteger(l.site)&&l.site>0));
+ const valid=lots=>Array.isArray(lots)&&lots.length<=100000&&lots.every(l=>l&&validOrigin(l.origin)&&Number.isFinite(l.n)&&l.n>0&&Number.isFinite(l.expires)&&l.expires>=0&&(l.preserved===undefined||typeof l.preserved==='boolean')&&(l.chilled===undefined||typeof l.chilled==='boolean')&&(l.site===undefined||Number.isSafeInteger(l.site)&&l.site>0));
  if(Object.keys(f.lots).some(id=>!FOOD_DAYS[id])||Object.entries(f.spoiled).some(([id,n])=>!FOOD_DAYS[id]||!Number.isFinite(n)||n<0))return false;
  for(const id of FOOD_IDS)if(!valid(f.lots[id])||Math.abs(f.lots[id].reduce((n,l)=>n+l.n,0)-(s.materials[id]||0))>1e-6)return false;
  for(const r of s.people||[]){
@@ -242,7 +242,7 @@ export function shelfMeal(s,site){
  }
  return best;
 }
-export function eatMeal(s,shelf,dockOnly=false){
+export function eatMeal(s,shelf,dockOnly=false,resident=true){
  const site=shelf?.id??(dockOnly?0:undefined);
  let meal;
  if(site===undefined)meal=nextMeal(s);
@@ -253,7 +253,29 @@ export function eatMeal(s,shelf,dockOnly=false){
   if(choice)meal={id:choice[0],quantity:choice[1]};
  }
  if(!meal)return false;
- foodChange(s,meal.id,-meal.quantity,undefined,'resident meal',{preferred:site});
+ const eaten=foodChange(s,meal.id,-meal.quantity,undefined,resident?'resident meal':'guest meal',{preferred:site});
+ if(resident&&s.mode!=='sandbox'){
+  const row=s.diet??={};
+  for(const lot of eaten)for(const [source,share] of Object.entries(lot.origin||{unknown:1}))
+   row[source]=(row[source]||0)+share*lot.n/meal.quantity;
+ }
  addOrganicWaste(s,meal.id==='eggs'?.024:meal.id==='milk'?0:.2);
  return true;
+}
+
+const sources=['grown','bought','gathered','animal','starting','unknown'];
+function validOrigin(o){
+ return o===undefined||!!o&&typeof o==='object'&&Object.keys(o).every(k=>sources.includes(k)&&Number.isFinite(o[k])&&o[k]>=0)&&Math.abs(Object.values(o).reduce((a,b)=>a+b,0)-1)<1e-6;
+}
+// Allocate cooked servings by the edible input mass actually withdrawn.
+export function batchOrigin(op){
+ const shares={};let total=0;
+ for(const [id,lots] of Object.entries(op.foodInput||{}))for(const lot of lots){
+  const mass=materialMass({[id]:lot.n});
+  for(const [key,fraction] of Object.entries(lot.origin||{unknown:1}))
+   shares[key]=(shares[key]||0)+mass*fraction;
+  total+=mass;
+ }
+ if(!total)return op.farm||op.recipe==='orchard'?{grown:1}:{gathered:1};
+ return Object.fromEntries(Object.entries(shares).map(([k,v])=>[k,v/total]));
 }

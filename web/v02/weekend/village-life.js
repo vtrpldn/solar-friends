@@ -213,7 +213,7 @@ export function attend(s, r, id, dt) {
     e.present ??= {};
     if (e.kind === 'festa' && !Object.hasOwn(e.present, r.id)) {
       if (!e.here && !Object.keys(e.present).length) prepareFire(s, e);
-      if (feed(s, 1)) {
+      if (feed(s, 1, true)) {
         e.friendsFed = (e.friendsFed || 0) + 1;
         r.lastMealAt = s.time;
         r.needs.hunger = Math.max(r.needs.hunger, 90);
@@ -241,10 +241,10 @@ export function communityVisitors(s) {
 }
 
 // Guests eat as the friends do: a portion of whatever the stores hold, oldest first.
-function feed(s, people) {
+function feed(s, people, resident=false) {
   if (s.mode === 'sandbox') return people;
   let served = 0;
-  while (served < people && eatMeal(s)) served++;
+  while (served < people && eatMeal(s,undefined,false,resident)) served++;
   return served;
 }
 // A friends-only festa uses its supplies when the first person arrives.
@@ -343,6 +343,7 @@ function finish(s, e, defs, say) {
       : `Roda: ${present.length} friends sat together. ${said.length ? said.map(v => `${s.people.find(r => r.id === v.id).name}: “${v.text}”`).join(' ') : 'Nobody had a worry to raise.'}`;
   }
   fieldNote(s,'gathering',text.slice(0,400),s.people.filter(r=>e.present?.[r.id]>HOUR/6).map(r=>r.id).slice(0,20));
+  if(e.here>0&&(e.kind!=='course'||e.taught>=.4*(EVENT_KINDS.course.to-EVENT_KINDS.course.from)*HOUR))c.guestsHosted=(c.guestsHosted||0)+e.here;
   e.phase = 'done'; delete e.centre; delete e.here; delete e.present;
   recordEvent(c, e, text);
   say(s, text);

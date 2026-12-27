@@ -1,6 +1,7 @@
 // What to aim for next, from the first evening to a village that feeds itself. Goals are outcomes
 // read from the village as it stands: nothing is locked behind them, any order works, and a village
 // saved before they existed starts with whatever it has already achieved ticked off.
+import {BUILDING} from './finances.js';
 import {openingProgress} from './opening.js';
 import {tendedProjects} from './wild-land.js';
 import {calendar} from './weather.js';
@@ -52,14 +53,14 @@ export const CHAPTERS=[
     {id:'newcomer',title:'Welcome someone new',why:'A spare bed in a home lets you answer a letter.',done:v=>v.joined||v.people>v.founders,act:{screen:'neighbours',label:'Read the letters'}},
   ]},
   {id:'stand',title:'Stand on our own feet',goals:[
-    {id:'local',title:'Grow half of what we eat',why:'Over seven days, buy less than half of the portions the village needs.',done:v=>v.localShare>=.5,
+    {id:'local',title:'Grow half of what we eat',why:'Over seven days, serve village crops in at least half the portions eaten.',done:v=>v.localShare>=.5,
       progress:v=>v.localShare==null?null:steps(v.localShare,.5,Math.round(v.localShare*100)+'% grown here in the last seven days'),act:{screen:'food',label:'Review food'}},
-    {id:'power',title:'Make our own power',why:'Over seven days, generate at least as much as the village uses.',done:v=>v.powerShare>=1,
-      progress:v=>v.powerShare==null?null:steps(v.powerShare,1,Math.round(v.powerShare*100)+'% generated here'),act:{screen:'power',label:'Review power'}},
+    {id:'power',title:'Make our own power',why:'Over seven days, supply all electricity consumed from local sources.',done:v=>v.powerShare>=1,
+      progress:v=>v.powerShare==null?null:steps(v.powerShare,1,Math.round(v.powerShare*100)+'% supplied locally'),act:{screen:'power',label:'Review power'}},
     {id:'beds',title:'A bed for everyone',why:'The tents were only ever for now.',done:v=>v.housed>=v.people,
       progress:v=>steps(v.housed,v.people,v.housed+' of '+count(v.people,'resident')+' housed'),act:{category:'Homes & shelter',label:'Compare homes'}},
-    {id:'black',title:'Four weeks in the black',why:'Earn more than everyday life costs over 28 days. Building does not count.',done:v=>v.margin!=null&&v.margin>=0,
-      progress:v=>v.margin==null?steps(v.ledgerDays,28,v.ledgerDays+' of 28 days recorded'):steps(v.margin>=0?1:0,1,brl(v.margin)+' over 28 days'),act:{screen:'finances',label:'See finances'}},
+    {id:'black',title:'Four weeks in the black',why:'Earn more than everyday life costs over 28 days. Building does not count.',done:v=>v.margin!=null&&v.margin>0,
+      progress:v=>v.margin==null?steps(v.ledgerDays,28,v.ledgerDays+' of 28 days recorded'):steps(v.margin>0?1:0,1,brl(v.margin)+' over 28 days'),act:{screen:'finances',label:'See finances'}},
   ]},
 ];
 const ALL=CHAPTERS.flatMap(c=>c.goals);
@@ -81,8 +82,12 @@ export function look(s,defs,prices){
   const j=s.fieldNotes, week=recentDays(s,WEEK), full=week.length===WEEK;
   let fedDays=0;
   for(let i=week.length-1;i>=0&&!week[i].hungry;i--)fedDays++;
-  const portions=week.reduce((n,d)=>n+d.people*PORTIONS,0), bought=week.reduce((n,d)=>n+d.imports,0);
-  const used=full?week.at(-1).used-week[0].used:0, made=full?week.at(-1).generated-week[0].generated:0;
+  const portions=week.reduce((n,d)=>n+Object.values(d.diet||{}).reduce((a,b)=>a+b,0),0);
+  const grown=week.reduce((n,d)=>n+(d.diet?.grown||0),0);
+  const measured=full&&week.every(d=>d.complete&&d.diet&&!d.diet.unknown);
+  const interval=recentDays(s,WEEK+1);
+  const used=interval.length===8?interval.at(-1).used-interval[0].used:0;
+  const imported=interval.length===8?interval.at(-1).grid-interval[0].grid:0;
   const ledger=s.finances, start=today(s)-28;
   const since=ledger?calendar(ledger.dailySince??ledger.since??0).absoluteDay+1:today(s);
   const cash=(from,keep)=>(ledger?.daily||[]).filter(d=>d.day>=from&&d.day<today(s))
@@ -99,11 +104,11 @@ export function look(s,defs,prices){
     groceries:prices.dailyGroceries*WEEK,homeCost:prices.homeCost,money:prices.money,
     sown:growing.length>0,ripeness:growing.length?Math.max(...growing.map(b=>b.stage==='harvestable'?1:b.growth)):null,
     harvested:!!j&&(j.harvest>0||j.days.some(d=>d.harvest>0)),
-    fedDays,met:!!s.community?.history.some(e=>e.kind!=='roda'&&!/(missed|called off)/.test(e.text)),
-    localShare:full&&portions?Math.max(0,1-bought/portions):null,
-    powerShare:full&&used>1?Math.min(1,made/used):null,
+    fedDays,met:s.community?.guestsHosted>0,
+    localShare:measured&&portions?grown/portions:null,
+    powerShare:used>0?Math.max(0,Math.min(1,1-imported/used)):null,
     ledgerDays:Math.max(0,Math.min(28,today(s)-since)),
-    margin:since<=start?cash(start,k=>k!=='construction'):null,
+    margin:since<=start?cash(start,k=>!BUILDING.includes(k)):null,
   };
 }
 

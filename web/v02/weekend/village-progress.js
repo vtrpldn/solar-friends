@@ -47,11 +47,12 @@ export function observeDay(s){
   const grid=s.infrastructure?.grid?.imported??0;
   const used=s.infrastructure?.account?.consumed??0;
   const record={
-    day:j.day,meals:j.meals,food,people,water,grid,used,
+    day:j.day,diet:s.diet||{},complete:j.since<=s.time-DAY+1e-6,meals:j.meals,food,people,water,grid,used,
     generated:s.infrastructure?.account?.generated??0,
     hungry:!!j.hungry,unmet:!!j.unmet,cover:s.nature?.corridor??0,
     money:s.money,imports:j.imports,harvest:j.harvest
   };
+  delete s.diet;
   j.days.push(record);
   if(j.days.length>365)j.days.shift();
   Object.assign(j,{meals:0,hungry:false,unmet:false,imports:0,harvest:0,day});

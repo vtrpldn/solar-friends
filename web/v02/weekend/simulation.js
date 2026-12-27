@@ -1197,7 +1197,7 @@ export function foodOrderQuote(s,incoming,served,marketTrip=null){
   return {day,spent,remaining,cash,pack,quantity,cost:Math.round((pack.price+fare)*100),fare,split};
 }
 export function usefulFoodOrder(s,incoming,served,shortfall,quantity){
-  const order={material:'food',foodLots:freshLots(s,'food',quantity)};
+  const order={material:'food',foodLots:freshLots(s,'food',quantity,null,{bought:1})};
   const gain=pantryForecast(s,s.foodReserveDays,[...incoming,order]).served-served;
   return gain>0&&(served<s.people.length*3||gain>=Math.min(quantity,shortfall));
 }
@@ -1621,8 +1621,8 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
     else if(BIOLOGY[op.recipe]){op.harvestOutput=harvestOutput(s,op,recipe);p.harvestCount=(p.harvestCount||0)+1;}
     if(recipe.gasYield&&s.mode!=='sandbox')s.infrastructure.biogas+=recipe.gasYield;
     recordProduction(s,op.recipe,op.load?PROCESSES[op.recipe]:recipe,op.load);
-    op.foodOutput=Object.fromEntries(Object.entries(op.harvestOutput||recipe.output).filter(([id,n])=>FOOD_DAYS[id]&&n>0).map(([id,n])=>[id,freshLots(s,id,n,recipe)]));
-    if(animalCollection)op.foodOutput[op.recipe]=animalCollection.lots;
+    op.foodOutput=Object.fromEntries(Object.entries(op.harvestOutput||recipe.output).filter(([id,n])=>FOOD_DAYS[id]&&n>0).map(([id,n])=>[id,freshLots(s,id,n,recipe,batchOrigin(op))]));
+    if(animalCollection)op.foodOutput[op.recipe]=animalCollection.lots.map(l=>({...l,origin:{animal:1}}));
     if(op.recipe==='fell_tree'&&p.young)op.harvestOutput={logs:timberFrom(s,p,recipe.output.logs)};
     if(recipe.kind==='wild-tree'){p.felled=true;delete p.young;p.felledAt=s.time;invalidateNavigation(s);}
     if(isReplant(op.recipe)){
@@ -2991,7 +2991,7 @@ function addReturnPickup(s,trip,material,item){
  transact(s,-item.price,purchaseCategory(material),`Bought ${item.quantity} ${item.name} on the existing town trip`);
  trip.material=material;trip.saleOnly=false;
  if(item.quantity!==MATERIALS[material].quantity)trip.quantity=item.quantity;
- if(FOOD_DAYS[material])trip.foodLots=freshLots(s,material,item.quantity);
+ if(FOOD_DAYS[material])trip.foodLots=freshLots(s,material,item.quantity,null,{bought:1});
  say(s,trip.tradeSettled
    ? `Market earnings helped buy ${materialText(material,item.quantity)} for ${brl(item.price)} on the way home.`
    : `Added ${item.name} to the existing town trip. No extra fuel charge.`);
@@ -3083,7 +3083,7 @@ function startSupplyRun(s,material,project,saleOnly,item) {
     boardingFare:fare,
   };
   if(item.quantity!==MATERIALS[material].quantity)s.trip.quantity=item.quantity;
-  if(!project&&!saleOnly&&FOOD_DAYS[material])s.trip.foodLots=freshLots(s,material,item.quantity);
+  if(!project&&!saleOnly&&FOOD_DAYS[material])s.trip.foodLots=freshLots(s,material,item.quantity,null,{bought:1});
   loadExports(s,s.trip);
   r.job = null;
   r.target = null;
@@ -4684,7 +4684,7 @@ function goalStep(s) {
   if (s.mode==='sandbox' || s.stage!=='playing') return;
   for (const goal of noteGoals(s,look(s,PROJECTS,goalPrices(s,PROJECTS,MATERIALS,blueprintQuote)))) {
     const end=chapterFinished(s,goal);
-    say(s,'Goal reached · '+goal.title+'.'+(end ? ' '+end.chapter.title+' is complete.'+(end.next ? ' Next: '+end.next.title+'.' : ' The village stands on its own.') : ''));
+    say(s,'Goal reached · '+goal.title+'.'+(end ? ' '+end.chapter.title+' is complete.'+(end.next ? ' Next: '+end.next.title+'.' : ' Review your community commitments at the roda.') : ''));
   }
 }
 
@@ -5975,3 +5975,5 @@ function restoreState(text, fail) {
     return fail(`threw: ${error.message}`);
   }
 }
+
+import {batchOrigin} from './food-storage.js';

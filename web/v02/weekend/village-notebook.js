@@ -30,7 +30,7 @@ export function register(s,filter=''){
       const sums={};
       for(const d of ledger.daily)if(d.day>=start&&d.day<j.day)
         for(const [k,v] of Object.entries(d.categories))sums[k]=(sums[k]||0)+v;
-      const cost=Object.entries(sums).reduce((n,[k,v])=>k==='construction'?n:n+Math.max(0,-v),0);
+      const cost=Object.entries(sums).reduce((n,[k,v])=>['construction','freight'].includes(k)?n:n+Math.max(0,-v),0);
       if(start<j.day)rows.push((j.day-start)+' days · wages '+brl((sums.outsideWork||0)/100)+' · sales '+brl((sums.sales||0)/100)+' · net operating costs '+brl(cost/100)+' excluding construction.');
     }
   }
