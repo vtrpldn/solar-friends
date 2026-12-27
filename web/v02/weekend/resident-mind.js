@@ -5,7 +5,7 @@ import {scriptFor} from './resident-dialogue.js';
 import {foodPortions} from './food-storage.js';
 import {profileFor,leisureRank,keeperOf} from './resident-personality.js';
 import {COMFORTS,SPEAK_UP,strainOf} from './wellbeing.js';
-import {currentDream,dreamsFor,dreamProgress,dreamsDone,fulfilled,readyForNext,validDreams} from './dreams.js';
+import {currentDream,dreamsFor,dreamFulfilled,dreamProgress,dreamsDone,fulfilled,readyForNext,validDreams} from './dreams.js';
 import {repairTalk,clearTheAir,shareTime,atOdds} from './friction.js';
 
 const PHYSICAL = ['hunger', 'hydration', 'bladder', 'bowels', 'hygiene'];
@@ -186,7 +186,7 @@ export function aspirationStatus(s, r, catalog) {
 // Returns a line for the village log when a dream comes true.
 export function noticeAspiration(s, r, catalog, sites=s.projects) {
   const wish = currentDream(r);
-  if (!wish || !readyForNext(s, r) || !fulfilled(dreamProgress(s, r, wish, catalog, sites))) return '';
+  if (!wish || !readyForNext(s, r) || !dreamFulfilled(s, r, wish, catalog, sites)) return '';
   const mind = ensureMind(r);
   if (mind.fulfilled) mind.dreams = (mind.dreams || 0) + 1;
   else mind.fulfilled = wish.key;

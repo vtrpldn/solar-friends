@@ -1,6 +1,7 @@
 import {profileFor} from './resident-personality.js';
 import {CLOSE} from './friction.js';
 import {calendar} from './weather.js';
+import {sitesWhere} from './wild-land.js';
 
 // What a resident hopes for once their first building stands. Each person has
 // two further dreams, one after the other. Every condition is read from the
@@ -74,6 +75,19 @@ export function dreamProgress(s, r, dream, catalog, sites = s.projects) {
   return {have: Math.min(have, need), need, unit, started: have > 0};
 }
 export const fulfilled = progress => progress.have >= progress.need;
+// The same answer as fulfilled(dreamProgress(…)). Every resident asks on every tick, and most wait
+// for a building, so look only at the buildings that would do. A garden is any planted site, which
+// can change, so that wish looks through them all.
+const wishes = new Map();
+export function dreamFulfilled(s, r, dream, catalog, sites = s.projects) {
+  const key = dream.build;
+  if (!key) return fulfilled(dreamProgress(s, r, dream, catalog, sites));
+  if (key !== 'garden') {
+    if (!wishes.has(key)) wishes.set(key, (def, p) => p.key === key || key === 'house' && def?.kind === 'home');
+    sites = sitesWhere(s, catalog, wishes.get(key));
+  }
+  return sites.some(p => answers(p, key, catalog) && !p.removal && p.work >= catalog[p.key].work);
+}
 
 // People live with what they have for a season before hoping for the next thing.
 export const DREAM_GAP = 30;
