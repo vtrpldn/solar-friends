@@ -82,9 +82,10 @@ export const HINTS = {
   'village-needs': {title: 'Village needs', text: () => [
     'The big number is what the village can use now. The small one beside it is the change per hour, measured over the last game hour.',
     'Select a reading to see what feeds it and what drains it.']},
-  time: {title: 'Time', text: () => [
+  time: {title: 'Time', text: s => [
     `One game day takes about ${Math.round(DAY / 60)} minutes at 1×.`,
-    `Residents start new jobs between ${hour(WORKDAY_START)} and ${hour(WORKDAY_END)}, up to ${WORKDAY_HOURS} hours a day. Rain stops routine outdoor work.`]},
+    `Residents start new jobs between ${hour(WORKDAY_START)} and ${hour(WORKDAY_END)}, up to ${WORKDAY_HOURS} hours a day. Rain stops routine outdoor work.`,
+    ...(s.mode === 'sandbox' ? [] : ['Nobody has fixed days off. After a week or two of full days, residents take a day for themselves.'])]},
   weather: {title: 'Weather', text: () => [
     'Rain fills cisterns, waters open beds and tops up the river and groundwater. It also pauses building. Cloud cuts solar power.',
     'Strong storms can damage buildings and crops and cut the grid. You get a day’s warning to prepare, and nearby trees break the wind.']},
@@ -119,7 +120,7 @@ export const HINTS = {
 
   // Money and work
   spendable: {title: 'Available to spend', story: true, text: () => [
-    'This is savings minus fuel already set aside for trips to town.',
+    'This is savings minus fuel already set aside for trips to town. One drive brings back everything on order that fits in the car, except food, so the fare is paid once.',
     'Automatic building orders also leave your cash reserve alone. You can still spend it by hand.']},
   'town-shifts': {title: 'Weekday shifts', story: true, text: () => [
     'Wages are the steadiest income, but someone in town cannot build, cook or farm that day. They come home tired.',
@@ -189,6 +190,9 @@ export const HINTS = {
   building: {title: 'How building works', text: () => [
     'Placing a building makes a plan. Residents carry every load to the site, then put it up. Missing materials are bought if village auto-buy is on.',
     'Sites close to the stores need less walking. Think of power and water too: far from both, it needs its own line.']},
+  'build-queue': {title: 'What gets built first', text: () => [
+    'Your own order always wins. After that come shortages of water, food, beds, toilets and power, then missing basics, then everything else.',
+    'A building that another one depends on goes just before it. Between similar jobs, residents pick by taste and skill. If a site waits for materials, builders start the next one.']},
   construction: {title: 'Deliveries and assembly', text: () => [
     'Deliveries counts loads carried to the site. Assembly is the building work, and it starts once every load has arrived.',
     'If a site stands still, look for missing supplies, a blocked path, rain or residents who are busy elsewhere.']},

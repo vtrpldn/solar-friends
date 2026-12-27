@@ -2,7 +2,7 @@
 // at its door and only credits a load once the carrier reaches receiving.
 import {materialMeasure} from './material-measures.js';
 import {HAND_LOAD} from './production-hauling.js';
-import {purchaseQuantity, returnedFoodQuantity} from './trip-state.js';
+import {purchaseQuantity, leadQuantity, returnedFoodQuantity} from './trip-state.js';
 import {equipmentSummary, finishBarrowLoad} from './equipment.js';
 import {receiveBlueprintShipment} from './physical-trade.js';
 import {takeFoodLots} from './food-storage.js';
@@ -35,7 +35,7 @@ function nextLoad(s,t,materials,limit) {
     const n=manifestLeg(t,limit);
     return n ? {n,project:true} : null;
   }
-  const bought=order ? 0 : purchaseQuantity(t,materials);
+  const bought=order ? 0 : leadQuantity(t,materials);
   if(!bought && !order)return null;
   const id=order ? order.material : t.material;
   const unit=materialMeasure(id);
@@ -86,7 +86,7 @@ export function putDownLoad(s,t,materials,deliver) {
   }else if(load){
     const order=load.order && s.trade.orders.find(o=>o.id===load.order);
     const lots=order ? order.foodLots : t.foodLots;
-    const left=order ? sum(lots) : purchaseQuantity(t,materials);
+    const left=order ? sum(lots) : leadQuantity(t,materials);
     const n=Math.min(load.n,left);
     if(n>0)deliver(load.id,n,lots?takeFoodLots(lots,n):undefined);
     if(order)order.returnFood=!!order.foodLots.length;
@@ -114,7 +114,7 @@ export function validUnload(s,t,materials) {
     if(t.load.order){
       if(!t.exports?.includes(t.load.order) || !s.trade?.orders.some(o=>o.id===t.load.order && o.returnFood && o.material===id))return false;
     }else if(id!==t.material || t.saleOnly || t.shipments || t.project)return false;
-    if(!t.foodLots && !t.load.order && t.load.n>purchaseQuantity(t,materials))return false;
+    if(!t.foodLots && !t.load.order && t.load.n>leadQuantity(t,materials))return false;
     const unit=materialMeasure(id),limit=t.barrow?BARROW:HAND_LOAD;
     if(t.load.n>1 && (t.load.n*unit.kg>limit.kg+1e-8 || t.load.n*unit.m3>limit.m3+1e-8))return false;
   }
