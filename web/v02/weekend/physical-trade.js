@@ -1,7 +1,8 @@
 import {quantityText} from './material-measures.js';
+import {FOOD_DAYS} from './food-storage.js';
 import {buyerQuote,BUYERS} from './local-market.js';
 import {priceFactor} from './goodwill.js';
-import {activeTrips} from "./trip-state.js";
+import {activeTrips,boughtItems} from "./trip-state.js";
 import {ECONOMY_REFERENCE,tripEstimate} from "./economy-reference.js";
 import {materialMeasure as cargoUnit} from './material-measures.js';
 // Trade quantities remain the existing authored packs. Their cargo measurements
@@ -196,7 +197,22 @@ export function receiveBlueprintShipment(s,trip){
 }
 
 export function returnPickup(s){return s.deliveryOnly?null:activeTrips(s).find(t=>t.saleOnly&&!t.tradeSettled&&['boarding','outbound','away'].includes(t.phase));}
-export function pickupFare(s){return returnPickup(s)?0:transportCost(s);}
+// Whoever is already driving to town can be asked to bring something else back, until they set off
+// for home. A car still at camp may yet be repacked with building parts, so those wait until it leaves.
+export const canAdd=t=>!t.saleOnly&&(t.also?.length||0)<32&&(t.project||t.shipments?['outbound','away']:['boarding','outbound','away']).includes(t.phase);
+// Food keeps its own dated lots and is not added this way.
+export function openTrip(s,id,materials){
+ const item=materials[id];
+ if(s.deliveryOnly||!item?.quantity||FOOD_DAYS[id])return null;
+ return activeTrips(s).find(t=>{
+  if(!canAdd(t))return false;
+  const cargo=boughtItems(t,materials);
+  for(const part of t.shipments||[])for(const [key,n] of Object.entries(part.items))cargo[key]=(cargo[key]||0)+n;
+  cargo[id]=(cargo[id]||0)+item.quantity;
+  return fitsCargo(cargo);
+ })||null;
+}
+export function pickupFare(s,id,materials){return returnPickup(s)||id&&openTrip(s,id,materials)?0:transportCost(s);}
 
 // Allow enough whole orders to feed everyone for a day, even if each needs
 // its own trip. A manually chosen limit (including zero) always wins.
