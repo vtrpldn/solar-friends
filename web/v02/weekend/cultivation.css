@@ -70,6 +70,7 @@ body[data-cultivation-open] #selection { visibility: hidden; }
 #cultivation-panel .farm-danger { color: #974b35; border-color: #c8a48e; }
 #farm-resize { margin-top: 10px; }
 #cultivation-panel .farm-auto-buy { display:grid; gap:5px; margin-top:14px; font-size:14px; color:var(--ink); }
+#cultivation-panel .farm-fittings { margin-top:18px; }
 #cultivation-panel .farm-auto-buy select { width:100%; }
 #cultivation-panel .farm-intro { margin-bottom: 16px; }
 #field-summary { padding: 14px 0; }
