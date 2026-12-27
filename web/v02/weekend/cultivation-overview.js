@@ -190,7 +190,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
  <div class="farm-stage-list">${Object.entries(stages).filter(([stage])=>counts[stage]).map(([stage,label])=>`<div><span>${label}</span><strong>${counts[stage]}</strong></div>`).join('')}</div>
  <p id="farm-feedback" role="status"></p></section>
  <button id="farm-inspect-bed" class="farm-inspect">Inspect an individual bed</button>
- <section class="farm-settings"><h4>Planting & care</h4><p class="farm-intro">${planting.length?`Set the crop and spacing for ${planting.length} available bed${planting.length===1?'':'s'}.`:'All beds are in use. You can still plan the next crop.'}</p>
+ <section class="farm-settings"><h4 data-hint="crop-care">Planting & care</h4><p class="farm-intro">${planting.length?`Set the crop and spacing for ${planting.length} available bed${planting.length===1?'':'s'}.`:'All beds are in use. You can still plan the next crop.'}</p>
  <div class="farm-control-pair"><label>Crop<select id="farm-crop" ${planting.length?'':'disabled'}>${options(planting,'crop',Object.keys(CROPS).map(id=>[id,CROPS[id].name]))}</select></label><label>Spacing<select id="farm-density" ${planting.length?'':'disabled'}>${options(planting,'density',[[.5,'Wide'],[1,'Standard'],[1.5,'Dense']])}</select></label></div>${CROPS[common(planting,'crop')]?`<p class="farm-crop-facts">${CROPS[common(planting,'crop')].local} · ${cropFacts(common(planting,'crop'))}</p>`:''}
  <div id="farm-plan-slot"></div>
  <label class="farm-check"><input id="farm-irrigation" type="checkbox" ${care.length?'':'disabled'}><span>Irrigate from village supplies</span></label>

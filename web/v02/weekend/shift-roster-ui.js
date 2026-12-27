@@ -43,7 +43,9 @@ export function shiftRoster(s,weeklyGroceries,refresh){
     row.insertCell().append(picker);
     row.insertCell().textContent=hours?brl(shiftNet(r,hours))+' a day':'–';
   }
-  section.append(el('h3','Weekday town shifts'),summary,actions,table,
+  const title=el('h3','Weekday town shifts');
+  title.dataset.hint='town-shifts';
+  section.append(title,summary,actions,table,
     el('p','Residents leave from 08:00 to 11:00 when rested and free, and bring their wages home. Anyone teaching a course that day stays. Weekends are always free.'));
   return section;
 }

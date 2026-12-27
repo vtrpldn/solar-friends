@@ -116,14 +116,14 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
    }
   }
  }
- const controls=make(panel,'fieldset');controls.className='food-policy-controls';make(controls,'legend','Kitchen policy');
+ const controls=make(panel,'fieldset');controls.className='food-policy-controls';make(controls,'legend','Kitchen policy').dataset.hint='cooking';
  const toggle=make(controls,'button',policy.automatic?'Automatic food management: on':'Automatic food management: off');toggle.dataset.action='food-policy';toggle.setAttribute('aria-pressed',String(policy.automatic));toggle.disabled=s.mode==='sandbox';toggle.dataset.disabledReason='Food automation is inactive in sandbox, where food is unlimited.';toggle.onclick=()=>{policy.automatic=!policy.automatic;refresh();};
  for(const [key,label]of [['freshDays','Fresh-meal target (days)'],['provisionDays','Dried-provision target (days)']]){
   const field=make(controls,'label',label),input=make(field,'input');input.setAttribute('aria-label',label);input.type='number';input.min=0;input.max=7;input.step=.5;input.value=policy[key];input.disabled=s.mode==='sandbox';input.dataset.disabledReason='Food reserve targets are inactive in sandbox, where food is unlimited.';
   input.onchange=()=>{policy[key]=Math.max(0,Math.min(7,Number(input.value)||0));refresh();};
  }
  make(controls,'p',s.mode==='sandbox'?'Food automation and spoilage forecasts are inactive in sandbox.':'Plan for three portions per resident each day and a day in reserve. Cooked meals keep for one day, so a kitchen without a powered fridge cooks about half a day ahead. With automation on, residents sell surplus at the market. Commuters take small baskets. Drivers can bring back needed ingredients.');
- const cooling=make(panel,'fieldset');make(cooling,'legend','Refrigeration');
+ const cooling=make(panel,'fieldset');make(cooling,'legend','Refrigeration').dataset.hint='cold-storage';
  const label=make(cooling,'label','Chill first'),select=make(label,'select');
  for(const [value,text]of [['expiry','Earliest expiry'],['meals','Prepared meals'],['ingredients','Ingredients']])select.add(new Option(text,value));select.value=policy.coolingPriority;
  select.setAttribute('aria-label','Chill first');
@@ -132,7 +132,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
  const cold=coolingStatus(s);if(cold.powered<cold.installed)make(cooling,'p','Some refrigeration is switched off or without power. That food ages at its normal rate.');
  const soon=Object.entries(storage.lots).filter(([,lots])=>lots.some(l=>l.expires<=s.time+3200)).map(([id,lots])=>`${quantityText(id,lots.filter(l=>l.expires<=s.time+3200).reduce((n,l)=>n+l.n,0))} ${materials[id].name}`);
  if(s.mode!=='sandbox'&&soon.length)make(panel,'p',`Use within a day · ${soon.join(', ')}. Cook, preserve or sell what you can.`).className='pantry-status warning';
- make(panel,'h3','On the shelves').id='food-shelves';
+ Object.assign(make(panel,'h3','On the shelves'),{id:'food-shelves'}).dataset.hint='spoilage';
  const table=make(panel,'table');table.className='food-stock-table';table.setAttribute('aria-labelledby','food-shelves');
  const header=make(make(table,'thead'),'tr');for(const title of ['Food','Available','Use within','Chilled'])make(header,'th',title).scope='col';
  const body=make(table,'tbody');

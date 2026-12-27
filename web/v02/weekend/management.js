@@ -354,6 +354,7 @@ export function createManagement({
     const s = state();
     dialog.dataset.screen = view;
     $("management-title").textContent = SCREENS[view].title;
+    $("management-title").dataset.hint = view;
     $("management-intro").textContent = SCREENS[view].intro;
     if(['food','directory','finances'].includes(view)){
       const outlook=document.createElement('button');

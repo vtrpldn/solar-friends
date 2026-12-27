@@ -11,7 +11,7 @@ const add = (parent, tag, text) => {
 };
 // The Relationships tab of a resident: how close they are, what is between them, and who to nudge.
 export function renderRelationships(detail, s, r, {illustrate, changed}) {
-  add(detail, 'h3', 'Growing together');
+  add(detail, 'h3', 'Growing together').dataset.hint = 'friendship';
   add(detail, 'p', 'Friendship takes weeks of talks, meals and evenings together. Friends sit together, confide in each other and look in on whoever is low. Most quarrels pass by themselves, with time and an apology.');
   const wish = homeWish(s, r);
   if (wish) add(detail, 'p', wish);
@@ -38,7 +38,7 @@ export function renderRelationships(detail, s, r, {illustrate, changed}) {
 // The current hope, with the ones before it.
 export function renderDream(detail, s, r, catalog) {
   const wish = aspirationStatus(s, r, catalog), all = dreamsFor(r), done = dreamsDone(r);
-  add(detail, 'h3', done < all.length ? 'A personal hope' : 'Everything hoped for');
+  add(detail, 'h3', done < all.length ? 'A personal hope' : 'Everything hoped for').dataset.hint = 'dreams';
   add(detail, 'p', `${wish.label} · ${wish.status}`);
   add(detail, 'p', wish.reason);
   if (done) add(detail, 'p', `Came true: ${all.slice(0, done).map(d => d.label.toLowerCase()).join(', ')}.`);

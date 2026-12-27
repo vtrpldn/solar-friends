@@ -101,6 +101,8 @@ import { createPlannedSites } from "./planned-sites.js";
 import { BUILD_CATEGORIES, buildingCategory, inBuildCategory, isBuildOption } from "./build-categories.js";
 import {createResourceTrends,resourceSnapshot,formatTrend} from './resource-trends.js';
 import {materialTooltip} from './material-tooltip.js';
+import {installHints} from './hints.js';
+import {BUILDING_HINTS} from './hint-texts.js';
 import {createWildlife} from './wildlife.js';
 import {createStreetLife,activityOffset} from './neighbourhood-scene.js';
 import {installAudio} from './audio.js';
@@ -3243,10 +3245,10 @@ function renderResidents() {
         tabs.append(tab);
       }
       detail.append(tabs);
-      const paragraph=(text,kind='p')=>{const el=document.createElement(kind);el.textContent=text;detail.append(el);};
+      const paragraph=(text,kind='p',hint)=>{const el=document.createElement(kind);el.textContent=text;if(hint)el.dataset.hint=hint;detail.append(el);};
       if(residentTab==='Overview'){
         const activity=document.createElement('div');activity.className='resident-activity';activity.textContent=status.textContent;detail.append(activity);
-        paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3');
+        paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3','needs');
         paragraph('Full bars mean needs are met.','small');
         detail.append(needs);
         const plan=residentPlan(s,r,PROJECTS,PROCESSES);
@@ -3264,7 +3266,7 @@ function renderResidents() {
         choices.lastElementChild.append(document.createElement('br'),follow);
         detail.append(choices);
         const wellbeing=wellbeingLines(s,r);
-        if(wellbeing.length){paragraph('How life here is going','h3');wellbeing.forEach(line=>paragraph(line));}
+        if(wellbeing.length){paragraph('How life here is going','h3','mood');wellbeing.forEach(line=>paragraph(line));}
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
         for(const e of (s.fieldNotes?.entries||[]).filter(e=>e.people.includes(r.id)).slice(0,3))paragraph(e.text);
         renderDream(detail,s,r,PROJECTS);
@@ -3321,7 +3323,7 @@ function renderResidents() {
           stored.onclick=()=>{setPanel(null);campUI.inspectGear(s.gear.findIndex(g=>g.packed));};
           detail.append(stored);
         }
-        paragraph('Home','h3');
+        paragraph('Home','h3','housing');
         const homePicker=document.createElement('select');
         homePicker.setAttribute('aria-label',`Assign home for ${r.name}`);
         const campOption=document.createElement('option');campOption.value='';campOption.textContent='Unassigned · use available shelter';homePicker.append(campOption);
@@ -3357,7 +3359,7 @@ function renderResidents() {
         paragraph('Learning by doing','h3');paragraph(`+${Math.floor(bonus)}% speed on all work`);
         const progress=document.createElement('progress');progress.max=15;progress.value=bonus;progress.setAttribute('aria-label','Experience bonus');detail.append(progress);
         paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus after a year of full-time work.');
-        paragraph('Practical skills','h3');
+        paragraph('Practical skills','h3','skills');
         paragraph(`The basics of a skill take ${SKILL_HOURS[1]} hours of practice, a trade course ${SKILL_HOURS[2]} and mastery ${SKILL_HOURS[5].toLocaleString('en')}.`);
         paragraph('Trading helps decide who drives to town. Each level in other skills adds 2% work speed. Building alongside a more experienced friend speeds up learning.');
         const skills=document.createElement('div');
@@ -3491,7 +3493,7 @@ function renderScreens() {
 // The selected building panel.
 function renderPath(p){
   const path=pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p));
-  $("selected-name").textContent="Village path";
+  $("selected-name").textContent="Village path";$("selected-name").dataset.hint='';
   $("selected-state").textContent=p.removal ? "Lifting surface · "+p.removal.status
     : path.head ? path.laid*2+" / "+path.count*2+" m laid · "+constructionProgress(s,path.head,PROJECTS.road,requiredLoads(path.head)).phase
     : path.count*2+" m · Open for walking";
@@ -3529,6 +3531,7 @@ function renderSelection() {
     $("road-edit").hidden=p.key!=="road" || !!placing;
     if(p.key==="road")return renderPath(p);
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
+    $("selected-name").dataset.hint = p.work >= PROJECTS[p.key].work ? BUILDING_HINTS[PROJECTS[p.key].kind] || '' : '';
     const changed=text=>{message(text);persist();refreshUI();};
     renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
     renderSeedHouse($('seed-house'),s,p,PROJECTS[p.key],changed);
@@ -4390,3 +4393,4 @@ const whistle=installAudio();
 const streetLife=createStreetLife(scene,world);
 
 installDisabledInfo();
+installHints(() => s);

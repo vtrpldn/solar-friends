@@ -53,7 +53,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const c = ensureCommunity(s), focused = document.activeElement?.dataset?.neighbour;
   screen.replaceChildren();
   const again = () => { refresh(); renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready}); };
-  const card = (title) => { const section = el('section', undefined, screen, 'day-shift neighbour-card'); el('h3', title, section); return section; };
+  const card = (title, hint = '') => { const section = el('section', undefined, screen, 'day-shift neighbour-card'); el('h3', title, section).dataset.hint = hint; return section; };
   const picker = (parent, label, key, options) => {
     const wrap = el('label', label, parent), select = el('select', undefined, wrap);
     select.dataset.neighbour = key;
@@ -85,7 +85,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   if(nextTier(s))el('p','Better terms start at '+nextTier(s)+' goodwill.',note);
 
   if(c.request){
-    const ask=card('A neighbour asks');
+    const ask=card('A neighbour asks','requests');
     el('p','“'+requestText(c.request)+'”',ask);
     const left=c.request.until-clock(s.time).absoluteDay;
     el('p',(left>0?'They need an answer within '+(left===1?'a day':left+' days'):'They need an answer today')+'. Helping adds '+requestReward(c.request)+' goodwill. Saying no costs nothing.',ask);
@@ -133,7 +133,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     send.onclick = () => { if (bookFavour(s, resident)) notify(`${resident.name} will go the next morning they are rested and free.`); again(); };
   }
 
-  const mutirao = card('Call a mutirão');
+  const mutirao = card('Call a mutirão', 'mutirao');
   el('p', `Weekend · ${hours('mutirao')} · Neighbours help with one building. Have its materials on site, provide lunch at noon and return one day of work.`, mutirao);
   if (!siteOptions('mutirao').length) el('p', 'There is no building under construction to work on.', mutirao, 'neighbour-blocked');
   else {
@@ -146,7 +146,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     call(mutirao, 'mutirao-call', 'Call the mutirão', 'mutirao', {site: Number(site.value), day: Number(day.value), guests: Number(count.value)});
   }
 
-  const course = card('Offer a weekend course');
+  const course = card('Offer a weekend course', 'course');
   el('p', `Weekend · ${hours('course')} · One resident teaches instead of working that day. Up to ${COURSE_SEATS} visitors pay ${brl(COURSE_FEE)} each with lunch or ${brl(COURSE_FEE_NO_LUNCH)} without. Goodwill attracts students. The region fills one course every two weeks.`, course);
   if (!siteOptions('course').length) el('p', 'A course needs a finished outdoor classroom or community hall.', course, 'neighbour-blocked');
   else {
@@ -155,7 +155,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     call(course, 'course-call', 'Announce the course', 'course', {site: Number(site.value), day: Number(day.value), teacher: teacher.value});
   }
 
-  const festa = card('Hold a festa');
+  const festa = card('Hold a festa', 'festa');
   el('p', `Evening · ${hours('festa')} · Residents eat on arrival. Neighbours eat at 18:00. Allow one portion each and ${FESTA_WOOD} pieces of timber for the bonfire.`, festa);
   const hosting=el('details',undefined,festa);
   el('summary','Dancing, rainy days and festa junina',hosting);
@@ -168,7 +168,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), guests: Number(count.value)});
   }
 
-  const roda = card('The weekly roda');
+  const roda = card('The weekly roda', 'roda');
   function reply(key,label,action){
     const button=el('button',label,roda);
     button.type='button';
@@ -246,7 +246,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     };
     reply('leave-offer','Leave it there',()=>acknowledge(s,offer));
   }
-  const invite=card('Welcome a neighbour');
+  const invite=card('Welcome a neighbour', 'invitations');
   const pool=applicants(s);
   const full=s.people.length===CAST.length;
   el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':

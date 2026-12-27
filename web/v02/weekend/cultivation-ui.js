@@ -37,7 +37,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
  const reopen=document.createElement('button');reopen.textContent='Manage cultivation beds';reopen.hidden=true;document.getElementById('selection').append(reopen);
  const panel=document.createElement('aside');panel.id='cultivation-panel';panel.hidden=true;
  panel.setAttribute('aria-label','Cultivation beds');
- panel.innerHTML='<header class="farm-heading"><div><small>FOOD & FARMING</small><h2 id="farm-title">Cultivation</h2></div><button id="close-farm" aria-label="Close cultivation">×</button></header><div id="farm-content"></div>';document.body.append(panel);
+ panel.innerHTML='<header class="farm-heading"><div><small>FOOD & FARMING</small><h2 id="farm-title" data-hint="garden">Cultivation</h2></div><button id="close-farm" aria-label="Close cultivation">×</button></header><div id="farm-content"></div>';document.body.append(panel);
  const openSections=new Set();panel.addEventListener('toggle',e=>{if(e.target.matches('details[data-section]')){if(e.target.open)openSections.add(e.target.dataset.section);else openSections.delete(e.target.dataset.section);}},true);
  let hiddenSite=null,bedId=0,lastSite=null,lastRender=null,wholeSite=true,bulkFeedback='';
  const content=panel.querySelector('#farm-content');
@@ -72,6 +72,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   const stage=bedStage(b,s.time),expired=stage==='expired';
   const condition=Math.min(b.elapsed?1-b.stress/b.elapsed:1,1-(b.droughtDamage||0)),max=harvestYield(b,s.time);
   document.getElementById('farm-title').textContent=`${p.key==='field'?'Field':p.key==='greenhouse'?'Greenhouse':'Garden'}${p.number?` ${p.number}`:''}`;
+  document.getElementById('farm-title').dataset.hint=p.key==='greenhouse'?'greenhouse':'garden';
   if(wholeSite){
    renderCultivationOverview({content,s,p,confirmClear,feedback:bulkFeedback,changed:()=>{lastRender=null;changed();refresh();},message:text=>{bulkFeedback=text;message(text);},inspect:()=>{wholeSite=false;lastRender=null;refresh();content.scrollTop=0;}});
    return;
@@ -86,8 +87,8 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   ${standing?`<div class="farm-growth"><div><span>Growth</span><strong>${Math.round(b.growth*100)}%</strong></div><progress value="${b.growth}" max="1" aria-label="Crop growth"></progress></div>`:''}
   <section class="farm-work">${stage==='growing'?`<p id="farm-harvest-time">${harvestTime(s,p,b)}</p>`:''}
   <p>${workHint(s,p,b,stage,job)}</p><div id="farm-actions"></div><p id="farm-feedback" role="status"></p></section>
-  <section class="farm-soil"><h4>Soil conditions</h4><div class="farm-metrics">${metric('Moisture',b.moisture)}${metric('Fertility',b.fertility)}${metric('Ground cover',b.cover)}<div class="farm-metric"><span>Organic matter</span><strong>${Math.round(b.organic*100)}<small> /100</small></strong><meter min="0" max="1" value="${b.organic}" aria-label="Organic matter index"></meter></div></div>${conditionText.length?`<p class="farm-constraint">${conditionText.join(' ')}</p>`:''}</section>
-  <section class="farm-settings"><h4>Planting & care</h4><div class="farm-control-pair"><label for="farm-crop">Crop<select id="farm-crop" ${locked?'disabled':''}>${Object.keys(CROPS).map(id=>`<option value="${id}">${cropLabel(id)}</option>`).join('')}</select></label><label for="farm-density">Spacing<select id="farm-density" ${locked?'disabled':''}><option value="0.5">Wide</option><option value="1">Standard</option><option value="1.5">Dense</option></select></label></div><p class="farm-crop-facts">${cropFacts(b.crop)}</p>
+  <section class="farm-soil"><h4 data-hint="soil">Soil conditions</h4><div class="farm-metrics">${metric('Moisture',b.moisture)}${metric('Fertility',b.fertility)}${metric('Ground cover',b.cover)}<div class="farm-metric"><span>Organic matter</span><strong>${Math.round(b.organic*100)}<small> /100</small></strong><meter min="0" max="1" value="${b.organic}" aria-label="Organic matter index"></meter></div></div>${conditionText.length?`<p class="farm-constraint">${conditionText.join(' ')}</p>`:''}</section>
+  <section class="farm-settings"><h4 data-hint="crop-care">Planting & care</h4><div class="farm-control-pair"><label for="farm-crop">Crop<select id="farm-crop" ${locked?'disabled':''}>${Object.keys(CROPS).map(id=>`<option value="${id}">${cropLabel(id)}</option>`).join('')}</select></label><label for="farm-density">Spacing<select id="farm-density" ${locked?'disabled':''}><option value="0.5">Wide</option><option value="1">Standard</option><option value="1.5">Dense</option></select></label></div><p class="farm-crop-facts">${cropFacts(b.crop)}</p>
   <div id="farm-plan-slot"></div>
   <label class="farm-check"><input type="checkbox" id="farm-irrigation" ${b.irrigation?'checked':''} ${job?'disabled':''}><span>Irrigate from village supplies</span></label>
   <label class="farm-residues-label" for="farm-residues">Crop residues<select id="farm-residues" ${job?'disabled':''}><option value="leave">Leave residues as cover</option><option value="collect">Collect for compost</option></select></label><div id="farm-auto-buy-slot"></div></section>

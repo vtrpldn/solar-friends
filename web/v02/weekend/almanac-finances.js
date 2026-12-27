@@ -56,7 +56,7 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
   const layout=add(page,'div','','finance-columns');
   const cash=add(layout,'div');
   const sandbox=s.mode==='sandbox';
-  add(cash,'h3',sandbox?'Unlimited funds':'Available to spend');
+  add(cash,'h3',sandbox?'Unlimited funds':'Available to spend').dataset.hint='spendable';
   if(sandbox) {
     add(cash,'p','Sandbox supplies and funds are unlimited. Purchases do not affect savings.');
   } else {
@@ -98,11 +98,11 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
 }
 function budgets(page,s,{open,inspect,persist}) {
   const service=upkeep(s);
-  add(page,'h3','Protect everyday supplies');
+  add(page,'h3','Protect everyday supplies').dataset.hint='budgets';
   amount(page,'Cash reserve','Automatic building orders leave this much for everyday expenses. Bills and manual purchases can still use it.',
     'Cash to keep before buying building materials',s,'expansionReserve');
   const line=add(page,'div','','finance-line');
-  add(line,'h3','Asset upkeep');
+  add(line,'h3','Asset upkeep').dataset.hint='upkeep';
   const toggle=action(line,'',()=>{
     service.automatic=!service.automatic;
     sync();

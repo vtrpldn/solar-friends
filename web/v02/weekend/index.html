@@ -46,6 +46,7 @@
     <link rel="stylesheet" href="./alerts.css" />
     <link rel="stylesheet" href="./first-person.css" />
     <link rel="stylesheet" href="./resident-bubbles.css" />
+    <link rel="stylesheet" href="./hints.css" />
   <style>
 #world-loading{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:14px;background:#e4edda;color:#234337;font:bold 20px Outfit,system-ui}
 #world-loading progress{accent-color:#315943;width:190px}
@@ -111,13 +112,13 @@
           ><button id="speed" data-shortcut="1–4" aria-keyshortcuts="1 2 3 4">1×</button><button id="time-skip" aria-haspopup="dialog">Advance days…</button>
         </div>
         <div class="environment-info" aria-label="Date and weather">
-          <span id="calendar-date"></span>
+          <span><span id="calendar-date"></span><span data-hint="time"></span></span>
           <button id="ocean-view" hidden popovertarget="coast-info" aria-label="Visit ocean coast">
             <svg width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
               <path d="M1 4q2 2 4 0t4 0t4 0t4 0M1 9q2 2 4 0t4 0t4 0t4 0"/>
             </svg><span id="tide-label"></span>
           </button>
-          <details class="weather-forecast"><summary id="weather-summary"><span id="weather"></span> · <span id="temperature" title="Current simulated ambient temperature."></span></summary><div class="weather-card"><p id="weather-forecast"></p></div></details>
+          <details class="weather-forecast"><summary id="weather-summary"><span id="weather"></span> · <span id="temperature" title="Current simulated ambient temperature."></span></summary><div class="weather-card"><p id="weather-forecast"></p><span data-hint="weather"></span></div></details>
         </div>
       </div>
     </header>
@@ -153,7 +154,7 @@
       <strong id="tide-window"></strong>
       <strong id="net-window"></strong>
       <div class="shore-section">
-        <h3>Coastal fish</h3>
+        <h3 data-hint="pier">Coastal fish</h3>
         <progress id="fish-meter" aria-label="Fish population"></progress>
         <span id="fish-stock"></span>
         <p>Each pier has a canoe. A line catches 2 kg anytime. Nets bring in 5 kg around high tide. All piers share this stock.</p>
@@ -174,7 +175,7 @@
     </section>
       <aside id="terrain-panel" class="paper" hidden>
         <button class="panel-close" data-close-panel aria-label="Close terrain tools">×</button>
-        <h2>Shape the land</h2>
+        <h2 data-hint="terrain">Shape the land</h2>
         <small class="paused-note">Ⅱ Village paused</small>
         <p>A hired backhoe works at once for R$6 per m³, free in Sandbox. Click the ground or press Enter at the reticle. Hold Enter while panning to paint a stroke.</p>
         <label for="terrain-tool">Tool</label>
@@ -201,7 +202,7 @@
       <button class="panel-close" data-close-panel aria-label="Close projects">
         ×</button
       ><small>VILLAGE WORK</small>
-      <h2>Projects</h2>
+      <h2 data-hint="construction">Projects</h2>
       <small class="paused-note">Ⅱ Village paused</small>
       <button id="open-directory" aria-haspopup="dialog">Find &amp; compare buildings</button>
       <div id="tasks"></div>
@@ -217,7 +218,7 @@
     <dialog id="people" aria-labelledby="residents-title">
       <button class="panel-close" data-close-panel aria-label="Close residents">
         ×</button
-      ><small>COMMUNITY</small><h2 id="residents-title">Residents</h2>
+      ><small>COMMUNITY</small><h2 id="residents-title" data-hint="residents">Residents</h2>
       <small class="paused-note">Ⅱ Village paused</small>
       <section id="community-view" aria-label="Community overview">
         <p></p>
@@ -251,7 +252,7 @@
       <button id="schedule-service" hidden>Schedule service</button>
       <div id="service-rule" class="utility-planning" hidden></div>
       <div id="local-shelves" hidden>
-        <strong></strong>
+        <strong data-hint="shelves"></strong>
         <meter min="0" aria-label="Occupied supply spaces"></meter>
         <p></p>
         <button></button>
@@ -273,7 +274,7 @@
         <button id="path-lift">Lift this section</button>
       </div>
       <div id="construction-summary" hidden>
-        <strong id="construction-detail"></strong>
+        <strong id="construction-detail" data-hint="construction"></strong>
         <div class="construction-meters">
           <label><span id="load-text"></span><progress id="load-progress" max="1"></progress></label>
           <label><span id="assembly-text"></span><progress id="construction-progress" max="1" value="0"></progress></label>
@@ -298,13 +299,13 @@
       </section>
       <section id="husbandry" aria-label="Animal care" hidden>
         <div class="pen-row pen-title"><strong id="pen-stock"></strong><strong id="pen-health"></strong></div>
-        <div class="pen-row"><h3>Troughs</h3><strong id="pen-time"></strong></div>
+        <div class="pen-row"><h3 data-hint="troughs">Troughs</h3><strong id="pen-time"></strong></div>
         <div class="pen-gauges">
           <div>Feed <b id="pen-feed"></b><progress id="pen-feed-level" aria-label="Feed in trough"></progress></div>
           <div>Water <b id="pen-water"></b><progress id="pen-water-level" aria-label="Water in trough"></progress></div>
         </div>
         <div id="pen-pasture">
-          <div class="pen-row"><h3>Pasture</h3><b id="pen-rate"></b></div>
+          <div class="pen-row"><h3 data-hint="pasture">Pasture</h3><b id="pen-rate"></b></div>
           <div class="pen-row"><progress id="pen-grass-level" aria-label="Grass available"></progress><strong id="pen-grass"></strong></div>
           <div class="pen-buttons" role="group" aria-label="Feeding policy">
             <button id="pen-rest">Rest pasture</button><button id="pen-graze">Allow grazing</button>
@@ -312,13 +313,13 @@
           <p id="pen-grass-note"></p>
         </div>
         <div id="pen-hens">
-          <div class="pen-row"><h3>Daytime</h3></div>
+          <div class="pen-row"><h3 data-hint="ranging">Daytime</h3></div>
           <div class="pen-buttons" role="group" aria-label="Where the hens spend the day">
             <button id="pen-run">Stay in the run</button><button id="pen-range">Range under trees</button>
           </div>
           <p id="pen-range-note"></p>
         </div>
-        <div class="pen-row"><h3>Herd</h3><b id="pen-places"></b></div>
+        <div class="pen-row"><h3 data-hint="herd">Herd</h3><b id="pen-places"></b></div>
         <p id="pen-herd-note"></p>
         <div id="pen-herd" class="pen-buttons">
           <button id="pen-more">Buy more</button><button id="pen-hatch">Hatch chicks</button><button id="pen-fewer">Move out</button>
@@ -328,7 +329,7 @@
           <p id="pen-reserves"></p>
           <div class="pen-row"><p id="pen-care"></p><button id="pen-refill">Refill early</button></div>
         </div>
-        <div class="pen-row"><h3>Collection</h3><b id="pen-forecast"></b></div>
+        <div class="pen-row"><h3 data-hint="collection">Collection</h3><b id="pen-forecast"></b></div>
         <p id="pen-season"></p>
         <div class="pen-row"><strong id="pen-ready"></strong><span>Manure <b id="pen-manure"></b></span></div>
         <div id="pen-work" class="pen-buttons">
@@ -370,7 +371,7 @@
       <section id="build" hidden>
         <div class="build-toolbar">
           <label for="build-search">Let’s build</label
-          ><select id="build-category" hidden></select
+          ><span data-hint="building"></span><select id="build-category" hidden></select
           ><input
             id="build-search"
             type="search"
@@ -422,7 +423,7 @@
       <details id="systems-menu">
         <summary>Systems</summary>
         <div class="almanac-choices paper">
-          <strong>Village needs</strong>
+          <strong data-hint="village-needs">Village needs</strong>
           <div id="supplies" role="group" aria-label="Village needs">
             <button class="resource" data-manage="food" data-panel="food" data-label="Food"><b></b><small>Food portions</small><em class="resource-trend"></em></button>
             <button class="resource" data-manage="power" data-panel="power" data-label="Power"><b></b><small>Usable · kWh</small><em class="resource-trend"></em></button>
@@ -432,7 +433,7 @@
             <button class="resource" data-need="storage"><b></b><small>Storage</small><em class="need-status"></em></button>
           </div>
           <section id="wellbeing" aria-label="Resident wellbeing" hidden>
-            <strong>Resident wellbeing</strong>
+            <strong data-hint="needs">Resident wellbeing</strong>
             <div></div>
           </section>
           <strong>Management</strong>
@@ -563,7 +564,7 @@
           <section id="network-screen" hidden>
             <section id="grid-power-panel" class="network-node" hidden>
               <h3>Electricity from town</h3>
-              <p id="grid-power-status"></p>
+              <p id="grid-power-status" data-hint="grid"></p>
               <p class="hint" id="grid-tariff-description"></p>
               <button id="toggle-grid-power" type="button">Disconnect grid power</button>
               <div id="power-plan" class="utility-planning" hidden></div>
@@ -626,7 +627,7 @@
     </dialog>
     <dialog id="time-skip-dialog" aria-labelledby="skip-title">
       <form id="skip-form">
-        <h2 id="skip-title">Advance days</h2>
+        <h2 id="skip-title" data-hint="advance-days">Advance days</h2>
         <p id="skip-status"></p>
         <label for="skip-days">Days to simulate</label>
         <input id="skip-days" type="number" min="1" max="365" step="1" value="1" required>

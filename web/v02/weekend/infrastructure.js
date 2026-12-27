@@ -180,12 +180,12 @@ export const treatsSewage = n => n.kind === "banana_treatment" || n.kind === "bi
 export const isTrough = n => n.kind === 'goat_pasture' || n.kind === 'coop';
 const emptyPens = new WeakMap();
 // Running rates, in litres per hour unless noted. Sources: docs/economy-power.md.
-const WELL_RECOVERY = 250;       // WaterAid: a dug well with a handpump serves about 300 people
+export const WELL_RECOVERY = 250;       // WaterAid: a dug well with a handpump serves about 300 people
 const PIPE_FLOW = 800;           // 25 mm pipe, 60 m long, with 2 m of head
-const SEWAGE_TREATED = 100 / 24; // Embrapa: a five-person biodigester takes about 100 L a day
+export const SEWAGE_TREATED = 100 / 24; // Embrapa: a five-person biodigester takes about 100 L a day
 const GAS_PER_LITRE = .005;      // about 25 L of gas per person per day at the village's 5.5 L of sewage
 const DIGESTION_HOURS = 20 * 24; // Embrapa: at least 20 days in the tanks
-const BATTERY_RATE = .5;         // share of its capacity a lithium battery takes or gives in an hour
+export const BATTERY_RATE = .5;         // share of its capacity a lithium battery takes or gives in an hour
 const CAPACITY = {
   earthworks:[40,0,0,0], press:[20,0,0,0], "bamboo-tank":[40,0,0,0],
   "supply-0": [120,0,0,0], "supply-1": [60,0,0,0],

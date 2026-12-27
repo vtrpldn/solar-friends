@@ -95,10 +95,11 @@ export const villageServiceRule = (s, changed) => choice('Service buildings', se
 });
 
 // A line of the grid panel: what it means on the left, the choice on the right.
-function planRow(title, note, control) {
-  const row = element('div'), text = element('div');
+function planRow(title, note, control, hint) {
+  const row = element('div'), text = element('div'), heading = element('p', title);
+  heading.dataset.hint = hint;
   row.className = 'plan-row';
-  text.append(element('p', title), element('small', note));
+  text.append(heading, element('small', note));
   row.append(text, control);
   return row;
 }
@@ -119,7 +120,7 @@ export function renderPowerPlan(host, s, battery, changed) {
         (grid.earned ? ' · ' + brl(grid.earned) + ' earned' : ''),
       sharing ? 'Spare credits pay ' + brl(outlook.shared) + ' at the next bill, at ' + brl(SHARED_CREDIT_PRICE) + '/kWh.'
         : 'Credits take ' + brl(CREDIT_VALUE) + '/kWh off imports above the minimum. Neighbours would pay ' + brl(SHARED_CREDIT_PRICE) + '/kWh for the rest.',
-      share));
+      share, 'credits'));
   }
   if (battery.capacity > 0) {
     const select = element('select');
@@ -130,7 +131,7 @@ export function renderPowerPlan(host, s, battery, changed) {
       setReserve(s.infrastructure, Number(select.value));
       changed('Battery backup updated.');
     };
-    rows.push(planRow('Battery backup for power cuts', 'Only buildings marked essential can use it, and only when the grid can’t supply them.', select));
+    rows.push(planRow('Battery backup for power cuts', 'Only buildings marked essential can use it, and only when the grid can’t supply them.', select, 'power-priority'));
   }
   const key = rows.map(r => r.textContent + (r.querySelector('select')?.value ?? '')).join('|');
   host.hidden = !rows.length;

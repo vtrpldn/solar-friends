@@ -53,7 +53,7 @@ function renderTarget(host,s,p,recipeId,changed){
   const key=JSON.stringify([p.id,recipeId,p.replenish]);
   if(host.dataset.key!==key){
     host.dataset.key=key;
-    host.innerHTML='<strong></strong><p class="target-state"></p><div class="target-entry"><label>Keep in stock <input type="number" min="1" step="1" max="10000" required></label></div><p class="target-help"></p>';
+    host.innerHTML='<strong data-hint="stock-target"></strong><p class="target-state"></p><div class="target-entry"><label>Keep in stock <input type="number" min="1" step="1" max="10000" required></label></div><p class="target-help"></p>';
     const input=host.querySelector('input'),entry=host.querySelector('.target-entry');
     entry.hidden=!valid;
     if(valid){

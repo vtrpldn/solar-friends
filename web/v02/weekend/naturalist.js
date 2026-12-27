@@ -113,7 +113,7 @@ export function showJournal(host,s,{locate,answered,replant}){
   ${r?'<button class="journal-find">'+(v?'Watch on map':'Visit last location')+'</button>':''}</div>
   <div class="journal-steps"></div>
   ${v?'':'<p class="journal-outlook">'+outlook+'</p>'}
-  <div class="journal-trend"><strong>Population index</strong> · ${trend}<div aria-label="Daily habitat-based estimates">${series.map(value=>'<i title="'+value+' / 100" style="height:'+Math.max(2,value)+'%"></i>').join('')}</div></div>
+  <div class="journal-trend"><strong data-hint="population">Population index</strong> · ${trend}<div aria-label="Daily habitat-based estimates">${series.map(value=>'<i title="'+value+' / 100" style="height:'+Math.max(2,value)+'%"></i>').join('')}</div></div>
   <small>Hourly village surveys include time advanced. The index estimates habitat support and seasonality on a scale of 0–100. It does not count individual animals.</small>`;
   const button=page.querySelector('.journal-find');
   if(button)button.onclick=()=>locate(v||{id:f.id,x:r.x,z:r.z},!!v);

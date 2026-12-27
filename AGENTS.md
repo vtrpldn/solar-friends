@@ -41,6 +41,7 @@ The playable game is `web/v02/weekend/` (served at `/v2/`; the folder name is hi
   - **Models:** `compactModel` leaves one mesh per material; `mergeTreeColours` (`natural-look.js`) then bakes a wild tree's colours into its vertices, so a tree is one mesh whose material colour is white. Anything that recolours a tree must write its `color` attribute, as `shapeTree` does.
   - **Animation:** `frame` steps the simulation, then calls one function per kind of animation (`animateResidents`, `placeVehicles`, `animateBuildings`, `updateSkyAndShadows`…).
   - **URL flags:** `url-flags.js` lists every URL flag; a preview scene goes in `PREVIEWS`.
+  - **ⓘ hints:** `hint-texts.js` holds the words. Put `data-hint="id"` on a heading and `hints.js` adds the button; `BUILDING_HINTS` maps a building kind to its hint. When a rule changes, change its hint too, and take numbers from the constants. `verify-v02-hints.mjs` checks that ids match and texts stay short.
   - **Management screens:** `SCREENS` in `management.js`. A new screen also needs both `data-manage` button rows in `index.html` and a binding in `keyboard-shortcuts.js`; `verify-v02-screens.mjs` checks that they agree.
 - **Some checks read hub source text** and must change when that code moves:
   - `verify-v02-keyboard-shortcuts.mjs` reads `shortcutActions` in `game.js`.
