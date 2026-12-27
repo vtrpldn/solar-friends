@@ -240,7 +240,7 @@ export function installCampUI({
   document.body.append(card);
   const skip = document.createElement("button");
   skip.id = "skip-arrival-button";
-  skip.textContent = "Skip · Esc";
+  skip.textContent = "Skip arrival";
   skip.hidden = true;
   const move = document.createElement("button");
   move.id = "move-camp";

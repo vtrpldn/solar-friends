@@ -136,7 +136,7 @@ export function installLenses({state,camera,world,focus,inspect,showLocations}) 
       }
     }
     const count=data.marks.length,connections=data.lines.length;
-    let summary=`${count} location${count===1?'':'s'}${connections?` · ${connections} connections / paths`:''}`;
+    let summary=`${count} location${count===1?'':'s'}${connections?` · ${connections} ${connections===1?'connection / path':'connections / paths'}`:''}`;
     if(!count)summary='Nothing to show yet. This lens updates as your village grows.';
     if(active==='work'){
       const {active:running,queued,blocked,idle}=data.workCounts;

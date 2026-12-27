@@ -64,7 +64,7 @@ for (const [name, source] of [['game.js', game], ['lenses.js', lensesSource]]) {
 
 // Hints: every control named by the table exists, and static markup agrees with it.
 const targets = [...hintTargets(), ...hintTargets(BINDINGS, 'quiet')];
-const dynamic = ['#lens-toggle', '#network-search', '#directory-search']; // created by scripts
+const dynamic = ['#lens-toggle', '#network-search', '#directory-search', '#skip-arrival-button']; // created by scripts
 assert.match(await read('almanac-network.js'),/search\.id\s*=\s*'network-search'/);
 assert.match(await read('village-screen.js'),/queryBox\.id\s*=\s*'directory-search'/);
 for (const [selectors] of targets) for (const selector of selectors.split(',').map(s => s.trim())) {

@@ -75,7 +75,7 @@ export const BINDINGS = [
   {id: 'view-options', group: 'Help & options', label: 'V', text: 'View & options: camera buttons, saves, sound', key: ['v'], hint: '.view-menu > summary'},
   {id: 'help', group: 'Help & options', label: '?', text: 'This list of keyboard and camera controls', key: ['?'], shift: 'any', modal: 'controls-dialog', quiet: '#show-controls'},
 
-  {id: 'skip-arrival', group: 'Arrival & camp', label: 'Esc', alt: 'Enter or Space', text: 'Skip the drive in', note: true},
+  {id: 'skip-arrival', group: 'Arrival & camp', label: 'Esc', alt: 'Enter or Space', text: 'Skip the drive in', note: true, hint: '#skip-arrival-button'},
   {id: 'rotate-camp', group: 'Arrival & camp', label: 'R', alt: 'Shift + R', text: 'Turn the camp while choosing where to pitch it', note: true},
   {id: 'keep-camp', group: 'Arrival & camp', label: 'Esc', text: 'Keep the camp where it is while moving it', note: true},
 
