@@ -2899,14 +2899,14 @@ export function prioritize(s, id) {
 // Move a building up (-1) or down (1) the list the player sees.
 export function moveInQueue(s, id, by) {
   if (!shiftQueued(s,PROJECTS,id,by)) return false;
-  reassignBuilders(s);
+  shiftBuilders(s);
   say(s, 'Build queue updated. Residents follow your order.');
   return true;
 }
 // Hand one building, or the whole queue, back to the residents.
 export function releaseFromQueue(s, id) {
   unqueue(s, id);
-  reassignBuilders(s);
+  shiftBuilders(s);
   say(s, 'Residents decide ' + (id===undefined ? 'the build order' : 'where this building comes') + ' again.');
 }
 // When something urgent or placed by the player can start, builders on lesser jobs go over to it.

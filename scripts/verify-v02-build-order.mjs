@@ -49,7 +49,7 @@ const setUp=o=>{
   const court=ready(s,'volleyball-court'),sun=ready(s,'solar_farm'),pump=ready(s,'water-pump');
   s.infrastructure.nodes[0].maintainFresh=false;dry(s);advance(s,{seconds:1});
   assert.deepEqual(keys(s),['solar_farm','water-pump','volleyball-court']);
-  assert.match(buildQueue(s)[0].reason,/^Powers the Water pump/);
+  assert.match(buildQueue(s)[0].reason,/^Powers the water pump/);
   // Behind the player's own choice, unless that cannot start without it.
   prioritize(s,pump.id);assert.deepEqual(keys(s),['water-pump','solar_farm','volleyball-court']);
   prioritize(s,court.id);assert.deepEqual(keys(s),['volleyball-court','water-pump','solar_farm']);

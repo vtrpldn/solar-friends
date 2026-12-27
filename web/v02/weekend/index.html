@@ -46,6 +46,7 @@
     <link rel="stylesheet" href="./alerts.css" />
     <link rel="stylesheet" href="./first-person.css" />
     <link rel="stylesheet" href="./resident-bubbles.css" />
+    <link rel="stylesheet" href="./build-queue.css" />
   <style>
 #world-loading{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:14px;background:#e4edda;color:#234337;font:bold 20px Outfit,system-ui}
 #world-loading progress{accent-color:#315943;width:190px}
@@ -201,7 +202,7 @@
       <button class="panel-close" data-close-panel aria-label="Close projects">
         ×</button
       ><small>VILLAGE WORK</small>
-      <h2>Projects</h2>
+      <h2>Build queue</h2>
       <small class="paused-note">Ⅱ Village paused</small>
       <button id="open-directory" aria-haspopup="dialog">Find &amp; compare buildings</button>
       <div id="tasks"></div>
@@ -273,6 +274,7 @@
         <button id="path-lift">Lift this section</button>
       </div>
       <div id="construction-summary" hidden>
+        <p id="queue-place"></p>
         <strong id="construction-detail"></strong>
         <div class="construction-meters">
           <label><span id="load-text"></span><progress id="load-progress" max="1"></progress></label>

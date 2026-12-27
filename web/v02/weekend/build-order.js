@@ -14,6 +14,7 @@ import {foodReserve} from './food-storage.js';
 import {POWER_LOAD,nodeIndex} from './infrastructure.js';
 import {strainOf,SPEAK_UP} from './wellbeing.js';
 import {pathRoutes,pathId} from './path-work.js';
+import {inSentence} from './project-names.js';
 import {tendedProjects,WILD_KIND} from './wild-land.js';
 import {HOUR} from './weather.js';
 
@@ -264,9 +265,10 @@ export function explainOrder(s,defs,stores,label){
   const now=villageShortages(s,defs,stores);
   return buildOrder(s,defs).map(row=>{
     const def=defs[row.p.key];
-    const reason=row.place>=0?row.place===0?'You put this first.':'You placed this here.':
-      row.by==='link'?LINKS[row.why](label(row.link)):
-      row.need?now[row.need].text||EASED[row.need]:
+    const lack=row.need&&(now[row.need].text||EASED[row.need]);
+    const reason=row.place>=0?(row.place===0?'You put this first.':'Part of your order.')+(lack?' '+lack:''):
+      row.by==='link'?LINKS[row.why](inSentence(label(row.link))):
+      lack?lack:
       def.kind==='home'?'Everyone has a home already.':
       LEISURE_KINDS.includes(def.kind)?'Nice to have. Nobody is short of company or fun.':'Nothing is running short without it.';
     return {...row,reason};

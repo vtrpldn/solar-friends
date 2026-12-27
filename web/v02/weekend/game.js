@@ -53,6 +53,7 @@ import {reviewClearing, reviewParking, reviewRemoval, showPlacementQuote} from '
 import {renderGoals} from './goals-ui.js';
 import {setShift} from './shift-roster.js';
 import {constructionReason} from './build-wait.js';
+import {renderBuildQueue,queuePlace} from './build-queue-ui.js';
 import {purchaseWarning} from './money-ahead.js';
 import {undoRemoval,canUndoRemoval} from './building-lifecycle.js';
 import {returnPickup,openTrip,pickupFare} from './physical-trade.js';
@@ -113,7 +114,8 @@ import {siteMotion} from './site-actions.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
-import {residentPlan,disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
+import {residentPlan} from './resident-task.js';
+import {disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
 import {currentThought} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import {wellbeingLines} from './wellbeing.js';
@@ -217,7 +219,7 @@ import {
   plan,
   planRoadLine, planRoadStroke, pathErasePreview, erasePathStroke, cancelPath, removeProject,
   moveProject,
-  prioritize,
+  prioritize, moveInQueue, releaseFromQueue,
   cancelProject, cancelProjectError,
   supplyRun,
   resolveRain,
@@ -1940,9 +1942,8 @@ $("show-controls").onclick = () => {
 $("close-controls").onclick = () => $("controls-dialog").close();
 $("controls-dialog").addEventListener('close', () => releasePause(controlsWasPaused));
 $("priority").onclick = () => {
-  prioritize(s, selected);
-  message(s.log[0]);
-  renderUI();
+  const p=s.projects.find(p=>p.id===selected);
+  if(p) changeQueue(p.prioritized ? 'release' : 'first', p);
 };
 $("remove-building").onclick = () => {
   const p = s.projects.find(p=>p.id===selected);
@@ -3047,58 +3048,38 @@ function renderClockAndWeather() {
 }
 
 // Projects panel: planned work and the buildings around the village.
+const inspectFromProjects = p => {
+  inspectionOrigin={view:"projects-panel", site:p.id,scroll:$("projects-panel").scrollTop};
+  selected = p.id;
+  renderUI();
+  $("selection").scrollTop=0;
+  $("selection").focus({preventScroll:true});
+};
+// Every change to the build queue, from any panel.
+function changeQueue(kind,p,by) {
+  if (kind==='first') prioritize(s,p.id);
+  else if (kind==='move') { if(!moveInQueue(s,p.id,by)) return; }
+  else releaseFromQueue(s,p?.id);
+  message(s.log[0]);
+  persist();
+  refreshUI();
+}
 function renderProjectLists() {
-  $("tasks").replaceChildren();
+  renderBuildQueue($("tasks"),s,{illustrate,select:inspectFromProjects,act:changeQueue});
   $("completed-tasks").replaceChildren();
-  const builtCount = s.projects.filter(
-    (p) => !p.natural && p.key!=="road" && p.work >= PROJECTS[p.key].work,
-  ).length;
-  $("completed-panel").hidden = builtCount === 0;
-  $("completed-title").textContent = `Around the village · ${builtCount} built`;
-  const paths = pathRoutes(s.projects,PROJECTS.road.work);
-  for (const p of s.projects) {
-    if(p.natural)continue;
-    const path=p.key==="road" && paths.get(pathId(p));
-    if(p.key==="road" && path?.head!==p)continue;
-    const d = PROJECTS[p.key],
-      div = document.createElement("div");
-    div.className = "task";
+  const built = s.projects.filter(p => !p.natural && p.key!=="road" && p.work >= PROJECTS[p.key].work);
+  $("completed-panel").hidden = built.length === 0;
+  $("completed-title").textContent = `Around the village · ${built.length} built`;
+  for (const p of built) {
+    const d = PROJECTS[p.key], div = document.createElement("div");
+    div.className = "task complete";
     const b = document.createElement("button");
-    const done = p.work >= d.work;
-    div.classList.toggle("complete", done);
-    const construction = constructionProgress(s, p, d, requiredLoads(p));
-    b.innerHTML = `<img alt=""/><span>${projectLabel(p, PROJECTS,s)}</span><em>${done ? "✓" : construction.phase}</em>`;
+    b.innerHTML = `<img alt=""/><span>${projectLabel(p, PROJECTS,s)}</span><em>✓</em>`;
     illustrate(b.querySelector("img"), d.asset);
-    if(path){
-      b.querySelector("span").textContent="Village path";
-      b.querySelector("em").textContent=path.laid*2+" / "+path.count*2+" m";
-    }
     b.dataset.project=p.id;
-    b.onclick = () => {
-      inspectionOrigin={view:"projects-panel", site:p.id,scroll:$("projects-panel").scrollTop};
-      selected = p.id;
-      renderUI();
-      $("selection").scrollTop=0;
-      $("selection").focus({preventScroll:true});
-    };
+    b.onclick = () => inspectFromProjects(p);
     div.append(b);
-    if(path){
-      const progress=document.createElement("progress");
-      progress.max=path.count;
-      progress.value=path.laid+p.work/d.work;
-      progress.setAttribute("aria-label","Path laid");
-      const status=document.createElement("small");
-      status.className="task-work-status";
-      status.textContent=construction.phase+" · "+construction.workers;
-      div.append(progress,status);
-    }else if (!done) {
-      div.append(constructionMeters(p, d, requiredLoads(p)));
-      const workStatus = document.createElement("small");
-      workStatus.className = "task-work-status";
-      workStatus.textContent = `${construction.detail} · ${construction.workers}`;
-      div.append(workStatus);
-    }
-    $(done ? "completed-tasks" : "tasks").append(div);
+    $("completed-tasks").append(div);
   }
 }
 
@@ -3189,6 +3170,9 @@ function renderResidents() {
     const pick=document.createElement('button');pick.className='resident-picker';
     pick.setAttribute('aria-pressed',String(chosen));pick.setAttribute('aria-label',`View ${r.name}`);
     pick.append(portrait,name,status,energy);
+    const plan=residentPlan(s,r,PROJECTS,PROCESSES,requiredLoads);
+    const why=document.createElement('span');why.className='resident-why';why.textContent=plan.why;
+    if(!r.farewell&&!r.welcome)pick.append(why);
     pick.onclick=()=>{expandedResident=r.id;refreshUI();$("resident-detail").scrollTop=0;$("roster").querySelector(`[data-resident="${r.id}"] button`)?.focus();};
     div.append(pick);
     if(chosen){
@@ -3249,7 +3233,6 @@ function renderResidents() {
         paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3');
         paragraph('Full bars mean needs are met.','small');
         detail.append(needs);
-        const plan=residentPlan(s,r,PROJECTS,PROCESSES);
         const choices=document.createElement('dl');
         choices.className='resident-plan';
         for(const [label,text] of [['Why',plan.why],['Up next',plan.next],['Suggestion',plan.suggestion]]){
@@ -3500,12 +3483,14 @@ function renderPath(p){
   $("road-edit").dataset.tile = p.id;
   showRoadEdit(roadFinish(p));
   $("path-surface").hidden=!!p.removal;
-  $("path-priority").hidden=!!p.removal || !path?.head || !!path.head.prioritized;
+  $("path-priority").hidden=!!p.removal || !path?.head;
+  $("path-priority").textContent=path?.head?.prioritized?"✓ Doing this next · Undo":"Do this next";
+  $("path-priority").setAttribute("aria-pressed",String(!!path?.head?.prioritized));
   $("path-cancel").hidden=!!p.removal || !path?.head || path.count-path.laid===1 && path.head.work>0;
   $("path-erase").hidden=!!p.removal;
   $("path-lift").hidden=p.removal ? p.removal.work>0 : p.work<PROJECTS.road.work;
   $("path-lift").textContent=p.removal?"Keep this section":"Lift this section";
-  $("path-priority").onclick=()=>{prioritize(s,p.id);message(s.log[0]);persist();refreshUI();};
+  $("path-priority").onclick=()=>changeQueue(path.head.prioritized?"release":"first",path.head);
   $("path-cancel").onclick=()=>{
     const error=cancelPath(s,p);
     if(error)return message(error);
@@ -3588,9 +3573,12 @@ function renderSelection() {
     const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
       `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : p.localSupply ? "Residents are making the rest of the materials." : "Materials reserved."} ${p.localSupply ? "Full bill" : "Reserved bill"}: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
-    disabledReason($("priority"), p.work < PROJECTS[p.key].work ? "Residents already build this first." : "Construction is complete; this building no longer needs construction priority.");
-    $("priority").disabled = p.work >= PROJECTS[p.key].work || !!p.prioritized;
-    $("priority").textContent = p.prioritized && p.work < PROJECTS[p.key].work ? "✓ Next in line" : "Do this next";
+    const building = p.work < PROJECTS[p.key].work && !p.removal;
+    $("queue-place").textContent = building ? queuePlace(s,p) : "";
+    $("priority").hidden = !building;
+    $("priority").setAttribute("aria-pressed", String(!!p.prioritized));
+    $("priority").textContent = p.prioritized ? "✓ Doing this next · Undo" : "Do this next";
+    $("priority").title = p.prioritized ? "You put this first. Press to let residents decide again." : "Put this first in the build queue.";
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;
     const cancelError = cancelProjectError(s, p.id);
     $("cancel-project").disabled = !!cancelError;

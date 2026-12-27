@@ -28,7 +28,8 @@ function goalRow(s,goal,act,open){
   const site=goal.act.build&&s.projects.find(p=>p.key===goal.act.build&&!p.removal&&p.work<PROJECTS[p.key].work);
   if(site){
     row.append(el('small',projectLabel(site,PROJECTS,s)+' · '+constructionReason(s,site)));
-    if(!site.prioritized){
+    if(site.prioritized)row.append(el('small','✓ First in the build queue'));
+    else{
       const first=el('button','Do this next');
       first.type='button';first.dataset.goalAct='first';first.onclick=()=>act({prioritize:site.id});
       row.append(first);

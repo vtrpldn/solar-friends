@@ -9,6 +9,8 @@ export function projectLabel(project, definitions, state) {
   const name = projectName(project, definitions, state);
   return project.number ? `${name} ${project.number}` : name;
 }
+// The same name inside a sentence: "Help build the water pump."
+export const inSentence = label => /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
 const numbered = (project, definitions) =>
   !project.natural && !definitions[project.key]?.natural;
 export function numberProject(s, project, definitions) {
