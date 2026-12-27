@@ -33,7 +33,7 @@ try {
   assert.match(await page.locator('.roda-question').first().innerText(), /Agreed · Cook ahead/);
   assert.match(await page.locator('#neighbours-screen').innerText(), /In force · Cook ahead/);
   await page.locator('[data-page-section=invite]').click();
-  assert.match(await page.locator('#neighbours-screen').innerText(), /Hoping for/);
+  assert.match(await page.locator('#neighbours-screen').innerText(), /likes what they see|would not move in yet/);
   await page.screenshot({path: 'artifacts/roda/visit.png'});
   await page.keyboard.press('Escape');
   await page.keyboard.press('n');

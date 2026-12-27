@@ -69,7 +69,7 @@ Story only. Sandbox has none of this.
 
 **Illness.** About a day of hunger, thirst, no washing or exhaustion can make someone ill. They work at 60% pace until they have had 30 hours of food, water and rest, sooner when resting. At most half the village is ill at once, and nobody dies.
 
-**Applicants** (`newcomer-visit.js`) look around before accepting a bed: a day of food and 3 L of water each with them included, a working toilet, a village mood of 50 or more and nobody on notice. Each also hopes for one thing. Having it means a happier first two weeks.
+**Applicants** (`newcomer-visit.js`) look around before accepting a bed: a day of food and 3 L of water each with them included, a working toilet, a village mood of 50 or more and nobody on notice.
 
 All thresholds are authored estimates. Check with `node scripts/verify-v02-roda-wellbeing.mjs` and `node scripts/verify-v02-roda-browser.mjs`.
 

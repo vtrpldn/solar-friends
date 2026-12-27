@@ -267,11 +267,10 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       if(friend&&s.people.some(p=>p.id===friend))el('p','I know '+names[friend]+'. '+text,letter);
     }
     const homes=welcomeHomes(s,id);
-    const visit=lookAround(s,id,defs);
+    const visit=lookAround(s,id);
     if(visit.checks.length){
       el('strong',visit.blockers.length?names[id]+' would not move in yet':names[id]+' likes what they see',invite);
       for(const check of visit.checks)el('p',(check.ok?'✓ ':'✗ ')+check.text,invite,check.ok?undefined:'neighbour-blocked');
-      el('p',(visit.hope.met?'✓ ':'· ')+'Hoping for '+visit.hope.text+(visit.hope.met?'. They will settle in happily.':'. They would come without it.'),invite);
     }
     if(!homes.length)el('p','Open a reachable home with a spare bed to invite '+names[id]+'.',invite,'neighbour-blocked');
     else{

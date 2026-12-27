@@ -93,7 +93,7 @@ import {workMultiplier,profileFor,keeperOf} from './resident-personality.js';
 import {BUS_STOP as ROAD_EXIT} from './outside-work.js';
 import {workPace,tirePace,waterAhead} from './wellbeing.js';
 import {farewellTurn,awayTooRecently,cameBack} from './departures.js';
-import {visitRefusal,settleIn} from './newcomer-visit.js';
+import {visitRefusal} from './newcomer-visit.js';
 import {assignmentScore,discipline,level,practise,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
 import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation } from "./resident-needs.js";
@@ -3780,7 +3780,7 @@ export function welcomeResident(s,id,homeId){
     return 'This invitation is no longer available.';
   const place=welcomeHomes(s,id).find(p=>p.home.id===homeId);
   if(!place)return 'Choose a reachable, open home with a free bed.';
-  const refusal=visitRefusal(s,id,names[id],PROJECTS);
+  const refusal=visitRefusal(s,id,names[id]);
   if(refusal)return refusal;
   const r=createResidentState(id,s.stock.x,s.stock.z);
   cameBack(s,id);
@@ -3788,7 +3788,6 @@ export function welcomeResident(s,id,homeId){
   r.home=homeId;
   s.people.push(r);
   fieldNote(s,'arrival',r.name+' moved in. The household now needs about '+s.people.length*3+' portions a day.',[id]);
-  settleIn(s,r,PROJECTS);
   recognize(s.people);
   beginWelcome(s,r,place.home);
   return '';

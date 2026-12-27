@@ -137,7 +137,7 @@ function noticed() {
 // Applicants look before they move in.
 {
   const {s, sites: [home]} = village({buildings: ['home-shared']});
-  assert.deepEqual(lookAround(s, 'joana', PROJECTS).blockers, []);
+  assert.deepEqual(lookAround(s, 'joana').blockers, []);
   const {materials} = s, meals = materials.meals, food = materials.food;
   materials.meals = materials.food = 0;
   assert.match(welcomeResident(s, 'joana', home.id), /day of food/); assert.equal(s.people.length, 5);
@@ -145,9 +145,8 @@ function noticed() {
   for (const r of s.people) strain(r, 'food', 72), r.wellbeing.ignored = 3;
   assert.match(welcomeResident(s, 'joana', home.id), /mood/);
   for (const r of s.people) delete r.wellbeing;
-  addSite(s, 'orchard', {index: 3});
   assert.equal(welcomeResident(s, 'joana', home.id), '');
-  assert(s.people.at(-1).wellbeing.heardUntil > s.time, 'a hope already met makes for a happy arrival');
+  assert.equal(s.people.at(-1).wellbeing?.heardUntil, undefined, 'nobody arrives with a head start');
   reload(s, 'welcomed');
 }
 console.log('PASS shared concerns, answers with effects, notice, staying, leaving and returning, illness, applicants’ visits and saves at each stage');
