@@ -1,5 +1,5 @@
 import {animalAvailable, ANIMAL_RATIONS, MANURE_CAPACITY, HERD_SIZE, raisingDays, raisingStage, goatsInMilk, daysToKids, daysToMilkChange, headCount, herdOf, rationFor, daysOfCare, pastureStatus, setGrazing} from './animal-care.js';
-import {amount, outOf} from './amounts.js';
+import {amount, outOf, counted} from './amounts.js';
 import {animalCareError, queueAnimalCare} from './asset-upkeep.js';
 import {animalProductionDays} from './time-skip-milestones.js';
 import {DAY} from './weather.js';
@@ -83,7 +83,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
     button.onclick=()=>changed(run());
   }
   function raisingText(){
-    const left=Math.ceil(a.brood.left)+' days of good care',stage=raisingStage(p,kind);
+    const left=counted(Math.ceil(a.brood.left),'day')+' of good care',stage=raisingStage(p,kind);
     if(stage==='unborn')return goats?'The next kids stay. They are grown and in milk in about '+left+'.':
       'A hen is sitting on the eggs and not laying. Pullets lay in about '+left+'.';
     return (goats?'Kids':'Chicks')+' growing, grown in about '+left+'. They eat half a ration.'+
@@ -98,7 +98,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
       a?.clutch?'Residents are leaving eggs in the nest. '+Math.min(ready,CLUTCH)+' of '+CLUTCH+' saved.':
       full?'Full pen. Feed, water and produce are twice those of '+n+' '+animals+'.':
       n+' more '+animals+' double the feed, water and '+(goats?'milk':'eggs')+'. '+(goats
-        ? 'Or keep the kids due in '+Math.ceil(daysToKids(a))+' days: grown and in milk '+raisingDays(kind)+' days later. They eat half a ration as they grow.'
+        ? 'Or keep the kids due in '+counted(Math.ceil(daysToKids(a)),'day')+': grown and in milk '+raisingDays(kind)+' days later. They eat half a ration as they grow.'
         : 'Chicks from '+CLUTCH+' eggs lay after '+raisingDays(kind)+' days and eat half a ration as they grow.');
     $('more').hidden=full||!!pending||!!a?.brood;
     action('more',stocked?'Move in '+n+' from stores':'Buy '+n+' · '+brl(item.price+pickupFare(s,animals,MATERIALS)),growError(s,p,kind),
@@ -122,7 +122,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
   $('forecast').textContent=ready?'First expires in '+duration((a.lots[0].expires-s.time)/DAY):
     next!=null&&next<=days?'Next '+(goats?'litre':'egg')+' in '+duration(next):'Needs another ration';
   $('season').hidden=!goats;
-  if(goats)$('season').textContent=(goatsInMilk(a)>1?'All in milk':'Half in milk, half resting before kidding')+' · changes in '+Math.ceil(daysToMilkChange(a))+' days';
+  if(goats)$('season').textContent=(goatsInMilk(a)>1?'All in milk':'Half in milk, half resting before kidding')+' · changes in '+counted(Math.ceil(daysToMilkChange(a)),'day');
   $('manure').textContent=outOf(manure,MANURE_CAPACITY,'kg');
   const activity=productionActivity(s,p,PROCESSES);
   $('activity').hidden=!activity;

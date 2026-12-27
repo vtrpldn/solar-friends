@@ -1,5 +1,5 @@
 import {renderSources} from "./sources-ui.js";
-import {amount, outOf} from './amounts.js';
+import {amount, outOf, counted} from './amounts.js';
 import {industryPanel} from "./industry-ui.js";
 import {showJournal} from './naturalist.js';
 import {fishSummary,fishingAction} from './marine.js';
@@ -634,7 +634,7 @@ export function createManagement({
           const card=document.createElement('article');card.className='production-site';card.dataset.cultivationSite=p.id;
           const img=document.createElement('img');illustrate(img,PROJECTS[p.key].asset);
           const title=document.createElement('strong');title.textContent=name;
-          const detail=document.createElement('p');detail.textContent=`${beds.length} beds · ${beds.filter(b=>b.stage==='harvestable'&&!harvestExpired(b,s.time)).length} ready to harvest · ${beds.filter(restingBed).length} resting · ${(s.operations||[]).filter(o=>o.site===p.id&&!o.done).length} jobs pending. Choose crops, rotations and irrigation for one bed or the whole site.`;
+          const detail=document.createElement('p');detail.textContent=`${counted(beds.length,'bed')} · ${beds.filter(b=>b.stage==='harvestable'&&!harvestExpired(b,s.time)).length} ready to harvest · ${beds.filter(restingBed).length} resting · ${(s.operations||[]).filter(o=>o.site===p.id&&!o.done).length} jobs pending. Choose crops, rotations and irrigation for one bed or the whole site.`;
           const manage=document.createElement('button');manage.textContent='Manage cultivation beds';manage.onclick=()=>{dialog.close();inspect(p.id);};
           card.append(img,title,detail,manage);$('production-sites').append(card);continue;
         }

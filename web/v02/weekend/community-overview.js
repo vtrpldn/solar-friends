@@ -1,3 +1,4 @@
+import {counted} from './amounts.js';
 import {applicants,welcomeHomes,PROJECTS} from './simulation.js';
 import {needMeters} from './resident-needs.js';
 import {profileFor} from './resident-personality.js';
@@ -48,7 +49,7 @@ export function renderCommunity(s,view){
   const intake=s.people.length===MAX_RESIDENTS?'Village full':
     letters+' in Neighbours'+(s.mode==='sandbox'?'':' · next letters in '+(7-clock(s.time).absoluteDay%7)+'d');
   view.querySelector('p').textContent=[
-    s.people.filter(needsHelp).length+' need help',beds+' free beds',
+    counted(s.people.filter(needsHelp).length,'needs help','need help'),counted(beds,'free bed'),
     s.people.filter(filters.work).length+' on village tasks',s.people.filter(filters.town).length+' on town trips',
     welcome.length?'Settling in · '+welcome.join(', '):intake,
     ...(s.community?.arrivals||[]).map(a=>names[a.id]+' moves in on Day '+(a.day+1)),

@@ -1237,8 +1237,9 @@ function message(t) {
   if ($("message").textContent !== t) $("message").textContent = t;
   $("message").hidden = !t;
   $("management-message").textContent = t;
+  $("people-message").textContent = t; // The residents window covers the message bar.
   if (t && !placing && s.stage !== 'arrival' && !s.arrivalAnimating)
-    messageTimer = setTimeout(() => { $("message").textContent = ''; $("message").hidden = true; }, 6000);
+    messageTimer = setTimeout(() => { $("message").textContent = $("people-message").textContent = ''; $("message").hidden = true; }, 6000);
 }
 let activeSaveSlot;
 try { activeSaveSlot=villageSaves.active(s.mode||"story"); } catch {}
@@ -1838,6 +1839,7 @@ function activateMap(e) {
       refreshUI();
     } else message(shaped.error);
     $("terrain-level").textContent = flattenLevel === null ? "Flatten uses the height of your first click." : `Flatten height: ${flattenLevel.toFixed(1)} m`;
+    updateFlattenPick();
     return;
   }
   if (placing) {
@@ -2710,6 +2712,7 @@ $("queue-production").onclick = () => {
 };
 $("toggle-building").onclick = () => {
   if (!switchBuilding(s.infrastructure,selected)) return;
+  message(s.infrastructure.nodes[selected].enabled ? "Power switched on." : "Power switched off. This building stops working until you switch it on again.");
   if (lenses.active === 'power') lenses.update(performance.now(), true);
   persist();
   renderUI();
@@ -2756,10 +2759,19 @@ let openPanel = null, flattenLevel = null, residentsWasPaused = false, trayWasPa
 const terrainHistory = [];
 const terrainBrush = new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffe1a0,depthTest:false}));
 terrainBrush.visible = false; terrainBrush.renderOrder = 10; scene.add(terrainBrush);
-$("terrain-tool").onchange = $("terrain-pick").onclick = () => {
+function resetFlatten() {
   flattenLevel = null;
   $("terrain-level").textContent = "Flatten uses the height of your first click.";
-};
+  updateFlattenPick();
+}
+function updateFlattenPick() {
+  const button = $("terrain-pick");
+  button.hidden = $("terrain-tool").value !== "flatten";
+  button.disabled = flattenLevel === null;
+  button.textContent = flattenLevel === null ? "Next click sets the height" : "Pick a new flatten height";
+}
+$("terrain-tool").onchange = $("terrain-pick").onclick = resetFlatten;
+updateFlattenPick();
 $("terrain-undo").onclick = () => {
   const {result, refund} = undoShaping(s, terrainHistory);
   if (result === 'empty') return;
@@ -2799,6 +2811,7 @@ function setPanel(panel) {
     if(!$("people").open){
       $("community-view").querySelector('input').value='';
       $("community-view").querySelector('select').value='all';
+      $("people-message").textContent='';
       residentsWasPaused=holdPause();$("people").showModal();}
   } else if($("people").open) $("people").close();
   openPanel = panel;
@@ -2916,13 +2929,20 @@ function renderArrivalMessages() {
   if (active && arrivalMessageShown) message("");
   arrivalMessageShown = !active;
   if(s.arrivalAnimating) message("Our friends are arriving…");
-  else if(s.stage === "arrival") message(s.gear?"Choose Camp gear to place items or use Auto-layout. R turns the preview.":"Move over the land to try a camp site. R turns it; click to pitch the tents.");
+  else if(s.stage === "arrival") message(s.gear?"Pitch camp: click dry ground to place each item, or let Auto-layout do it. R turns the preview.":"Move over the land to try a camp site. R turns it; click to pitch the tents.");
 }
 
 // Auto-buy and sandbox toggles, dock buttons and which side panel is open.
 let campDismissed = false;
 $("hide-camp").onclick=()=>{campDismissed=true;$("camp-progress").hidden=true;};
+// The goals name the first builds and why they matter. Without them, open the catalog.
 $("camp-essentials").onclick=()=>{
+  if(s.mode!=='sandbox'&&!s.goals?.hidden){
+    campDismissed=true;
+    refreshUI();
+    $("village-goals").querySelector('.goal-list li:not(.reached) button')?.focus({preventScroll:true});
+    return;
+  }
   $("build-category").value="Camp essentials";
   $("build-search").value="";
   filterBuildings();
@@ -2942,15 +2962,16 @@ function renderCampProgress() {
   $("camp-guidance").textContent=latrine&&!latrine.site
     ? "A screened latrine is included. Place it in Camp gear or use Auto-layout."
     : latrine&&!s.unpack.delivered.includes(s.gear.indexOf(latrine))
-      ? "Residents will set up the included latrine. A private toilet is optional."
-      : unplaced ? "Choose Camp gear to place the remaining items." : "Builders join projects automatically.";
+      ? "Unpacking takes about half an hour, latrine included. You can already plan what to build first."
+      : unplaced ? "Choose Camp gear to place the remaining items." : "Residents start building once the camp is unpacked.";
   $("camp-loads").textContent=`${outOf(s.unpack.delivered.length, campLoads(s).length)} loads delivered · ${crew ? crew+" unpacking" : unplaced?unplaced+" still to place":"More to unload"}`;
 }
 // What to aim for next. The camp card has this corner until everything is unpacked.
 function runGoal(action) {
   if (action.unhide) { delete s.goals.hidden; persist(); refreshUI(); return; }
   if (action.hide) { s.goals.hidden=true; message('Goals hidden. Find them again in Almanac → Overview.'); persist(); refreshUI(); $("world").focus({preventScroll:true}); }
-  else if (action.prioritize) { prioritize(s,action.prioritize); message(s.log[0]); persist(); refreshUI(); }
+  else if (action.prioritize) changeQueue('first',{id:action.prioritize});
+  else if (action.release) changeQueue('release',{id:action.release});
   else if (action.build) { setPanel(null); startPlacement(action.build); }
   else if (action.category) { $("build-category").value=action.category; $("build-search").value=""; filterBuildings(); setPanel("build"); }
   else if (action.roster) {
@@ -3614,7 +3635,7 @@ const villageScreens=createVillageScreens({
   goal:action=>{
     if (action.build||action.category) $("management").close();
     runGoal(action);
-    if (action.prioritize) management.open('overview');
+    if (action.prioritize||action.release) management.open('overview');
   },
   changed:text=>{persist();refreshUI();message(text);},
   open:(screen,options)=>management.open(screen,options),

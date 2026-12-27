@@ -1,3 +1,4 @@
+import {counted} from './amounts.js';
 import {calendar, DAY} from './weather.js';
 import {foodPortions, foodChange, eatMeal} from './food-storage.js';
 
@@ -48,7 +49,7 @@ export function requestError(s) {
   const c = s.community, r = c?.request;
   if (!r) return 'Nobody is asking for anything now.';
   if (s.mode === 'sandbox') return '';
-  if (r.kind === 'meals' && foodPortions(s) < r.amount) return `You have ${foodPortions(s)} portions in stores.`;
+  if (r.kind === 'meals' && foodPortions(s) < r.amount) return `You have ${counted(foodPortions(s),'portion')} in stores.`;
   if (r.kind === 'timber' && (s.wood || 0) < r.amount) return `You have ${Math.floor(s.wood || 0)} pieces of timber.`;
   if (r.kind === 'hands' && c.owed >= 2) return 'You already owe the neighbours two days of work.';
   return '';

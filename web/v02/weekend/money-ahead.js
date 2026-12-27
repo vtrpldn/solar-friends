@@ -6,6 +6,7 @@ import {transportCost} from './physical-trade.js';
 import {spendableMoney} from './procurement-budget.js';
 import {calendar} from './weather.js';
 import {brl} from './money.js';
+import {counted} from './amounts.js';
 import {shiftHours,shiftNet} from './shift-roster.js';
 import {OUTSIDE_JOBS,COMMUTE_FARE,FULL_DAY_HOURS} from './outside-work.js';
 import {departureDay,teachingOn} from './village-life.js';
@@ -96,7 +97,7 @@ export function weekAheadLines(week){
   return [
     ['Town wages, after travel',week.wages],
     ['Sales waiting to be collected',week.sales],
-    [`Groceries · ${week.portions} portions`,-week.groceries],
+    [`Groceries · ${counted(week.portions,'portion')}`,-week.groceries],
     ['Grid power',-week.power],
     ['Feed, seeds and repairs, at the recent pace',-week.supplies],
   ].filter(([,amount])=>amount);
@@ -106,7 +107,7 @@ export function weekAheadText(s,week){
   const lines=weekAheadLines(week).map(([label,amount])=>label.toLowerCase()+' '+signed(amount)).join('; ');
   return `Next seven days · from ${brl(week.available)}`+(lines?`: ${lines}. `:'. ')+
     (week.workers?'':'Nobody has town work ahead. ')+
-    (week.harvest?`Ripening crops should cover ${week.harvest} portions. `:'')+
+    (week.harvest?`Ripening crops should cover ${counted(week.harvest,'portion')}. `:'')+
     (week.after<0?`That is ${brl(-week.after)} more than the village has`:`That would leave about ${brl(week.after)}`)+
     (week.runsOut?`, and money runs out in about ${week.runsOut} ${week.runsOut===1?'day':'days'}`:'')+', before new building.';
 }

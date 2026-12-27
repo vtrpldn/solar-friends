@@ -1,5 +1,5 @@
 import { brl } from "./money.js";
-import {amount} from './amounts.js';
+import {amount, counted} from './amounts.js';
 import {cropCondition} from './crop-stress.js';
 import {renderCultivationOverview,autoBuyToggle,cropPlanControl,stages,bedStage} from './cultivation-overview.js';
 import {fieldPlanner} from './field-planner.js';
@@ -10,7 +10,7 @@ import {pausePlanting,queueBedJob,configureBed,resizeField,plantingPurchase,PROJ
 function harvestTime(s,p,b){
  const days=daysToHarvest(s,p,b);
  if(!Number.isFinite(days))return 'Growth paused until the soil gets water.';
- const estimate=days<1?`${Math.max(1,Math.ceil(days*24))}h`:`${amount(days)} days`;
+ const estimate=days<1?`${Math.max(1,Math.ceil(days*24))}h`:counted(days,'day');
  return `About ${estimate} to harvest at current conditions.`;
 }
 function workHint(s,p,b,stage,job){
@@ -24,7 +24,7 @@ function workHint(s,p,b,stage,job){
   if(s.mode==='sandbox'){
    const hours=Math.ceil((sandboxPickAt(b)-s.time)/HOUR);
    if(hours<=0)return 'Ready for automatic harvest.';
-   return `Automatic harvest in about ${hours>24?Math.ceil(hours/24)+' days':hours+'h'}. You can harvest now.`;
+   return `Automatic harvest in about ${hours>24?counted(Math.ceil(hours/24),'day'):hours+'h'}. You can harvest now.`;
   }
   return CROPS[b.crop].window>=30?'Ripe. It keeps in the ground for weeks, so residents lift it as the stores run low. You can harvest it now.':'Residents will harvest this bed before starting lower-priority work.';
  case 'failed':return 'Residents will clear this failed crop and replant the bed.';
@@ -52,7 +52,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
  }
  button.onclick=planner.start;
  reopen.onclick=()=>{hiddenSite=null;lastRender=null;refresh();};
- panel.querySelector('#close-farm').onclick=()=>{hiddenSite=selected();stop();};
+ panel.querySelector('#close-farm').onclick=()=>{hiddenSite=selected();stop();reopen.hidden=false;reopen.focus({preventScroll:true});};
  function refresh(requestedBed){
   if(planner.placingField())return;
   const s=state(),p=s.projects.find(p=>p.id===selected());
@@ -61,7 +61,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   if(lastSite!==p.id){lastSite=p.id;bedId=0;hiddenSite=null;wholeSite=true;bulkFeedback='';content.scrollTop=0;}
   const farm=ensureCultivation(s,p);if(!farm){panel.hidden=true;delete document.body.dataset.cultivationOpen;return;}
   if(farm.beds[requestedBed]){bedId=requestedBed;wholeSite=false;content.scrollTop=0;}
-  panel.hidden=false;document.body.dataset.cultivationOpen='true';
+  panel.hidden=false;reopen.hidden=true;document.body.dataset.cultivationOpen='true';
   const signature=JSON.stringify([Math.floor(s.time/(3200/24)),p.id,bedId,wholeSite,p.fieldSize,s.infrastructure?.nodes[p.id]?.enabled,s.expansionReserve,s.deliveryOnly,s.people.map(r=>r.operation),Object.keys(CROPS).map(id=>s.materials[`${id}_seed`]),s.materials.compost,s.money,farmAutoBuy(s,p),s.trip?.material,s.secondTrip?.material,s.delivery?.material,farm.beds.map(b=>[b.crop,b.rotation,b.legumeCredit,b.stage,harvestExpired(b,s.time),harvestYield(b,s.time),b.density,b.irrigation,b.residues,Math.floor((b.droughtDamage||0)*100),Math.floor(b.growth*100),Math.floor(b.moisture*100),Math.floor(b.fertility*100),Math.floor(b.cover*100),Math.floor(b.residueKg*10),Math.floor(b.irrigated)]),(s.operations||[]).filter(o=>o.site===p.id&&!o.done).map(o=>[o.id,o.status,Math.floor(o.work)])]);
   if(signature===lastRender)return;
   // Preserve focused controls while simulation updates the inspection text.

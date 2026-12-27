@@ -1,3 +1,4 @@
+import {counted} from './amounts.js';
 import {supplyTrail,toolTrail} from './craft-trace.js';
 import {note} from './village-progress.js';
 import {craftAllowance} from './craft-shopping.js';
@@ -163,7 +164,7 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
     if(selected.order){
       const order=selected.order, index=s.craftOrders.indexOf(order);
       const next=craftOrderStatus(s,order);
-      add(body,'p','Order '+order.ref+' · '+(order.total-order.left)+' batches started');
+      add(body,'p','Order '+order.ref+' · '+counted(order.total-order.left,'batch','batches')+' started');
       add(body,'h4',order.total===1?'1 batch waiting':order.left+' of '+order.total+' batches still to start');
       const short=craftShortages(s,recipe);
       if(short)add(body,'p','Short for the next batch · '+short,'craft-shortage');

@@ -184,7 +184,7 @@
         <select id="terrain-radius"><option value="4">Small · 2 cells</option><option value="8" selected>Medium · 4 cells</option><option value="12">Large · 6 cells</option></select>
         <p id="terrain-cost" role="status">Point at the ground to see the price.</p>
         <p id="terrain-level">Flatten uses the height of your first click.</p>
-        <button id="terrain-pick">Pick a new flatten height</button>
+        <button id="terrain-pick" data-disabled-reason="Click the ground first. That height is used until you pick another." hidden>Next click sets the height</button>
         <button id="terrain-undo" data-disabled-reason="There are no terrain edits to undo in this session." disabled>Undo terrain edit</button>
         <p class="hint">Undo before unpausing returns the money. Steep hillsides are slow to walk. Riverbanks, roads, supplies and foundations stay protected. Esc closes these tools.</p>
       </aside>
@@ -194,7 +194,7 @@
       <strong>Setting up camp</strong>
       <div id="camp-loads"></div>
       <div id="camp-guidance">Builders join projects automatically.</div>
-      <button id="camp-essentials">Browse optional builds</button>
+      <button id="camp-essentials">Choose first builds</button>
       <small>1–4 change speed · Space pauses</small>
     </aside>
     <aside id="village-goals" class="paper" aria-label="Village goals" hidden></aside>
@@ -229,6 +229,7 @@
         </select>
         <output aria-live="polite"></output>
       </section>
+      <p id="people-message" role="status"></p>
       <div class="residents-layout"><div id="roster"></div><div id="resident-detail"></div></div>
     </dialog>
     <section id="rain" class="paper" hidden>

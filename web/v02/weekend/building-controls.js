@@ -1,5 +1,5 @@
 import {PROJECTS,PROCESSES,MATERIALS,materialText,prioritize,releaseFromQueue,setBuildingTarget,residentWorkPlan} from './simulation.js';
-import {facts} from './amounts.js';
+import {facts, counted} from './amounts.js';
 import {acceptsTarget,mainProduct} from './building-policy.js';
 import {productionStock} from './food-planning.js';
 import {productionAction,runProductionAction} from './food-controls.js';
@@ -245,7 +245,7 @@ export function createInspector(){
       notes.push('Condition '+Math.floor(assetCondition(p))+'%'+wearText(def.kind,p));
       if(!job)notes.push(s.upkeep?.automatic===false?'Automatic upkeep is off.':'Residents schedule service below '+serviceRule(s,p)+'%.');
     }
-    if(p.batteryAgeDays!==undefined)notes.push('Battery age '+Math.floor(p.batteryAgeDays)+' days');
+    if(p.batteryAgeDays!==undefined)notes.push('Battery age '+counted(Math.floor(p.batteryAgeDays),'day'));
     if(job){
       const person=s.people.find(r=>r.id===job.person);
       notes.push([person?.name,job.status||'Service queued'].filter(Boolean).join(' · '));

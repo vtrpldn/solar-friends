@@ -19,6 +19,8 @@
 #people .resident-tabs button:not([aria-pressed=true]) { border-color:transparent; }
 #people .resident-actions button { box-shadow:none; }
 #people .resident-actions button:nth-child(2):enabled { color:var(--panel-green); background:var(--panel-button); border-color:var(--panel-button-edge); }
+#people-message { margin:0 0 8px; padding:8px 12px; background:#e9eed6; border-radius:6px; color:#304432; font-size:14px; }
+#people-message:empty { display:none; }
 #people .paused-note { margin:-4px 0 10px; }
 :is(#management,#people) :is(select,input):where(:not([type=checkbox],[type=radio],#almanac-search)) {
   min-height:38px; padding:8px 10px; border:1px solid var(--panel-field-edge); border-radius:var(--radius-field);

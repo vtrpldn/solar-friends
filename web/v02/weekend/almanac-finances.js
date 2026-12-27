@@ -1,3 +1,4 @@
+import {counted} from './amounts.js';
 import {craftAllowance} from './craft-shopping.js';
 import {financeSummary,financeTime,recentDays,BUILDING} from './finances.js';
 import {gridBill} from './infrastructure.js';
@@ -96,7 +97,7 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
     action(policy,'Food budget',()=>open('food',{budget:true}));
   }
   const queued=(s.trade?.orders||[]).filter(o=>['queued','loaded'].includes(o.status));
-  reading(page,`Exports awaiting payment · ${queued.length} batches`,brl(queued.reduce((n,o)=>n+o.cents/100,0))+' gross');
+  reading(page,`Exports awaiting payment · ${counted(queued.length,'batch','batches')}`,brl(queued.reduce((n,o)=>n+o.cents/100,0))+' gross');
   add(page,'p','Resident export trip · '+tripEstimateText(s.worldSettings?.town));
 }
 function budgets(page,s,{open,inspect,persist}) {

@@ -1,4 +1,5 @@
 import {layLine, MATERIALS, PROJECTS} from './simulation.js';
+import {lightOnly} from './infrastructure.js';
 import {lineOffer, lineQuote, LINE_KINDS, metres, placementLines, REACH} from './utility-lines.js';
 import {PRIORITIES, priorityOf, setPriority, RESERVES, setReserve} from './power-priority.js';
 import {SERVICE_RULES, serviceRule, setServiceRule} from './asset-upkeep.js';
@@ -143,6 +144,9 @@ export function renderPowerPlan(host, s, battery, changed) {
 export function placementHint(s, key, spot, moving) {
   const needs = placementLines(s, PROJECTS[key].kind || key, spot, moving);
   if (!needs.length) return '';
+  // A table or a shed works all day without a cable. Say what is missing, not what is wrong.
+  if (lightOnly(PROJECTS[key].kind || key) && needs.every(n => n.kind === 'power'))
+    return 'Works without power. Evening light would need a ' + metres(needs[0].cells) + ' m cable.';
   return needs.map(({kind, cells}) => metres(cells) + ' m from the nearest ' + (kind === 'power' ? 'power connection' : 'pipe') +
     ' (free up to ' + metres(REACH[kind]) + ' m)').join(' · ') + ' · You can run a line once it is built.';
 }
