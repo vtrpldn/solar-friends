@@ -10,7 +10,7 @@ Open **Resources → Local production** with **I**. The village pauses while you
 4. Mould six wet adobe packs with six prepared packs, two fibre and 20 L of water. Residents carry water if there is no pipe.
 5. Dry the six packs. An open yard takes 21 equivalent dry days. A covered rack takes 24 and continues at 55% of the current weather-adjusted rate during rain. Residents leave during drying and return for unloading.
 
-Yards, racks, tanks and benches hold several batches at once. An open yard takes 20 batches, or 120 packs, about what a 24 m² yard holds with bricks on edge. A covered rack takes ten. The quantities, labour and waiting time of each batch stay as referenced; only the room on the site is larger. Residents move big loads with an 80 kg handcart and wait a short while for a fuller load when more is on its way. The sizes are in `batch-loads.js`.
+Yards, racks, tanks and benches hold several batches at once. An open yard takes 20 batches, or 120 packs, about what a 24 m² yard holds with bricks lying flat. After four dry days residents set them on edge in covered stacks beside the yard, up to 600 packs, and the next load takes the floor. The stacks finish the remaining 17 days. A covered rack takes ten batches at a time. Pressed blocks, wall units, clay blanks and workshop tiles also finish in stacks. The quantities, labour and waiting time of each batch stay as referenced; only the room on the site is larger. Residents move big loads with an 80 kg handcart and wait a short while for a fuller load when more is on its way. The sizes are in `batch-loads.js`.
 
 ## Fit out a field
 
@@ -31,7 +31,7 @@ Targets count stock units. A full batch can take stock above the target. Orders 
 
 Choose a home or warehouse. For homes, select the foundation, structure, walls, roof, finish and fittings. **Use regional design** suggests woven walls with bamboo framing in Mata Atlântica, rammed earth in Cerrado and adobe in Caatinga. Every choice is available everywhere.
 
-Expand the bill and batch list to see missing materials, work sites, active labour and process water. Estimates count pending outputs and reusable formwork. Each process lists its passive wait with the loads and sites standing now. The adobe walls of a family house take 281 batches: 15 loads, or 315 equivalent dry days on one yard and 168 on two. Estimates exclude walking, seasonal delays, water for growing crops and final construction labour. The plan lists assembly hours separately. **Apply to next build** affects one placement of the matching building. Choose its location in Build. Other blueprints retain their usual bills.
+Expand the bill and batch list to see missing materials, work sites, active labour and process water. Estimates count pending outputs and reusable formwork. Each process lists its passive wait with the loads and sites standing now. The adobe walls of a family house take 281 batches: 15 loads, or 77 equivalent dry days on one yard and 49 on two. [Construction times](construction-times.md) lists every duration with its source. Estimates exclude walking, seasonal delays, water for growing crops and final construction labour. The plan lists assembly hours separately. **Apply to next build** affects one placement of the matching building. Choose its location in Build. Other blueprints retain their usual bills.
 
 - **Buy missing supplies** uses stock first and quotes the remaining purchases at placement.
 - **Make what we can** makes each part that your finished workshops can produce from supplies within reach, in at most 120 days of waiting and 1,000 hours of work. It buys the rest at placement. The plan lists both.
@@ -45,7 +45,7 @@ A requested mutirão books two neighbours for the next eligible weekend when the
 
 ## Materials and tradeoffs
 
-- The manual press uses 120 kg of prepared earth, 6 kg of cement and 12 L of water per batch. Blocks cure for 28 days. Pressed wall assembly takes an estimated 2.1 person-hours/m². Rammed earth uses reusable formwork and takes 3.8 person-hours/m².
+- The manual press uses 120 kg of prepared earth, 6 kg of cement and 12 L of water per batch. Blocks cure for 28 days. Pressed wall assembly takes an estimated 2.1 person-hours/m². Rammed earth uses reusable formwork and takes 1 person-hour/m² to set up and finish; tamping is counted in the wall sections.
 - Soak poles for seven days in a bamboo tank and season them on a covered rack for 56 equivalent dry days. Split untreated poles for basketry, trellises and panels. A carpenter can make frames, openings, furniture and handles. Only untreated cuttings enter fuel and compost recipes.
 - A powered workshop mills logs into timber, offcuts and sawdust. The timber workbench still works without electricity.
 - Separate clay from building earth, shape blanks and air-dry them. A community kiln uses six dry fuel bundles for two tile packs and fourteen for eight packs. Each firing includes 16 hours of heating and 20 hours of cooling. It can also fire bricks, drainage pipes, jars and porous irrigation pots. Eight jars add 64 warehouse spaces.
