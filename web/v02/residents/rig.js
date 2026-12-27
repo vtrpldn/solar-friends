@@ -395,7 +395,7 @@ export function createResident(id = "resident") {
     ...arms.flatMap((a) => [a.shoulder, a.elbow]),
     hemPivot,
   ];
-  const rig = { root, hips, head, legs, arms, cargo, can, stream, bowl, food, book, axe, joints, hemPivot, expression };
+  const rig = { root, hips, head, legs, arms, cargo, can, stream, bowl, food, book, axe, joints, hemPivot, expression, hat: !!look.hat };
   root.rig = rig;
   root.name = id;
   const i = RESIDENT_IDS.indexOf(id) - 1;

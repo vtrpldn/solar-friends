@@ -4340,6 +4340,16 @@ function animateResidents(seconds, visual, arrivalTime) {
         arm.shoulder.rotation.x=.48;arm.elbow.rotation.x=-.65;
       }
     }
+    // Caught out in the rain: chin down, and a hand over the head for anyone without a hat.
+    const wet=g.userData.wet=THREE.MathUtils.damp(g.userData.wet||0,s.rain && motion==='walk' && !g.rig.plate ? 1 : 0,4,seconds);
+    if(wet>.01){
+      const arm=g.rig.arms[i%2];
+      g.rig.head.rotation.x+=.2*wet;
+      if(!g.rig.hat){
+        arm.shoulder.rotation.x=THREE.MathUtils.lerp(arm.shoulder.rotation.x,-2.35,wet);
+        arm.elbow.rotation.x=THREE.MathUtils.lerp(arm.elbow.rotation.x,-1.25,wet);
+      }
+    }
     if(motion==='work' && r.needs?.fun>80 && r.energy>55)
       g.rig.head.rotation.z+=.07*Math.sin(visual.time*4+i);
     if(['look','idle','listen'].includes(motion) && s.people.some(p=>p!==r &&
