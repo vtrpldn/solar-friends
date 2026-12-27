@@ -4098,10 +4098,11 @@ function arrivalsStep(s){
   for(const a of list.filter(a=>a.day<=today)){
     list.splice(list.indexOf(a),1);
     const homes=welcomeHomes(s,a.id),home=(homes.find(h=>h.home.id===a.home)||homes[0])?.home;
-    if(home&&(!s.commons||!visitRefusal(s,a.id,names[a.id])))moveIn(s,a.id,home,a.week);
+    const refusal=home&&s.commons?visitRefusal(s,a.id,names[a.id]):'';
+    if(home&&!refusal)moveIn(s,a.id,home,a.week);
     else if((a.waits||0)<4){
       list.push({...a,day:today+7,waits:(a.waits||0)+1});
-      say(s,`${names[a.id]} is ready to move in, but housing or supplies need review. They will ask again in a week.`);
+      say(s,`${refusal||`${names[a.id]} is ready to move in, but no bed is free.`} They will ask again in a week.`);
     }else say(s,`${names[a.id]} found somewhere else to live.`);
   }
 }

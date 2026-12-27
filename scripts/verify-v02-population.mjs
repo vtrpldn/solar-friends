@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {CAST,FOUNDERS,validRoster} from '../web/v02/residents/roster.js';
+import {found} from '../web/v02/weekend/commons.js';
 import {grow} from '../web/v02/weekend/friction.js';
 import {PROJECTS,createWeekend,createSandbox,chooseCamp,tick,enableFastNavigation,save,restoreWithReason} from '../web/v02/weekend/simulation.js';
 import {conversationFor,finishConversation} from '../web/v02/weekend/resident-mind.js';
@@ -94,6 +95,16 @@ for(const id of ['iara','joana','bento']){
     s.community.arrivals[0].day=0;tick(s,.1);
   }
   assert.equal(s.community.arrivals.length,0);assert.equal(s.people.length,5);
+}
+// Under a village agreement they look around again on the day, and say what put them off.
+{
+  const {s,sites:[home]}=village({buildings:['home-shared']});
+  assert.equal(welcomeResident(s,'joana',home.id),'');
+  assert(found(s));
+  s.materials.food=0;s.materials.meals=0;s.foodStorage=undefined;
+  s.community.arrivals[0].day=0;tick(s,.1);
+  assert.equal(s.people.length,5);
+  assert.match(s.log.join(' '),/Joana wants to see this first\. .*day of food.*They will ask again in a week/);
 }
 {
   const {s,sites:[home]}=village({buildings:['home-studio']});
