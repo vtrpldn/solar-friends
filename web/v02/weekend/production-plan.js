@@ -2,6 +2,7 @@ import { shell, wallArea } from '../library/physical-calibration.js';
 import { industryUnits, localProcesses } from '../library/local-industry.js';
 import { seasonAt } from './biological-production.js';
 import { protectedStock } from './economy-policies.js';
+import { carriedStock } from './stores.js';
 import { tendedProjects } from './wild-land.js';
 
 export const choices = {
@@ -93,6 +94,11 @@ export function designBill(def, design) {
   if (['joinery', 'furniture'].includes(design.fittings)) bill.joinery = 1;
   if (design.fittings === 'furniture') bill.furniture = def.beds || 1;
   return bill;
+}
+// Materials gathered for the active local building, until every piece is in store.
+export function plannedBill(s, defs) {
+  const plan = s.industry;
+  return plan?.active && plan.key && plan.route !== 'buy' ? designBill(defs[plan.key], plan.design) : {};
 }
 export function restFactor(s, r) {
   const house = r.restSite && s.projects.find((p) => p.id === r.restSite);
@@ -215,7 +221,7 @@ export function runOrders(s, defs, recipes, count, queue, room) {
           : (o.haulRemaining || o.returnItems || o.harvestOutput || recipes[o.recipe]?.output)?.[id] || 0),
       0,
     );
-    if (order.mode !== 'once' && count(s, id) + pending >= order.target) continue;
+    if (order.mode !== 'once' && count(s, id) + carriedStock(s, id) + pending >= order.target) continue;
     if (
       order.mode === 'surplus' &&
       Object.entries(r.input).some(([k, n]) => count(s, k) - n < Math.max(n, protectedStock(s, k, recipes)))

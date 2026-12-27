@@ -3,6 +3,7 @@ import {activeTrips,purchaseQuantity} from './trip-state.js';
 import {supplierAvailable} from './supplier-stock.js';
 import {spendableMoney} from './procurement-budget.js';
 import {marketOpen} from './surplus-trade.js';
+import {carriedStock} from './stores.js';
 import {tendedProjects} from './wild-land.js';
 import {PARTS} from './craft-orders.js';
 import {villageCraftNeeds} from './craft-needs.js';
@@ -48,11 +49,11 @@ export function shopForCrafts(s,defs,recipes,materials,api){
     const target=p.replenish,r=recipes[target?.recipe];
     if(!r?.craft)continue;
     const id=Object.keys(r.output)[0];
-    if(api.count(s,id)<target.target && !incoming.has(id))
+    if(api.count(s,id)+carriedStock(s,id)<target.target && !incoming.has(id))
       requests.push({key:target.recipe,priority:-5,site:p.id});
   }
   const qualified=r=>s.people.some(person=>skillLevel(person,r.craft.skill)>=r.craft.level);
-  const has=(id,n)=>api.count(s,id)>=n || incoming.has(id);
+  const has=(id,n)=>api.count(s,id)+carriedStock(s,id)>=n || incoming.has(id);
   const canMake=(r,batches,direct)=>qualified(r) && (!r.craft.tool||has(r.craft.tool,1)) &&
     Object.entries(r.input).every(([id,n])=>spare(id,n*batches+(direct[id]||0))||incoming.has(id));
   const cash=cents(spendableMoney(s));
@@ -73,7 +74,7 @@ export function shopForCrafts(s,defs,recipes,materials,api){
       if(has(id,n))continue;
       const part=recipes[id==='repair_supplies'?'craft_repair_supplies':PARTS[id]];
       if(part && (parts||r.equipmentRepair)){
-        const batches=Math.ceil((n-api.count(s,id))/part.output[id]);
+        const batches=Math.ceil((n-api.count(s,id)-carriedStock(s,id))/part.output[id]);
         if(sites.some(p=>defs[p.key].kind===part.kind && !p.replenish) && canMake(part,batches,r.input))continue;
       }
       if(parts && !auto && part){

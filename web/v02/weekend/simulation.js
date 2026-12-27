@@ -3,7 +3,7 @@ import {validStops} from './advance-watch.js';
 import {pathRoutes, pathId, coveredRoadCells} from './path-work.js';
 import {onFoot,setOnFoot} from './resident-control.js';
 import {assemblyHours} from '../library/physical-calibration.js';
-import {designBill,runOrders,validIndustry,restFactor} from './production-plan.js';
+import {designBill,plannedBill,runOrders,validIndustry,restFactor} from './production-plan.js';
 import {clock,planEvent,eventDays} from './village-life.js';
 import {canoeTurn,netTripPossible,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
 import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
@@ -31,7 +31,7 @@ import {foodPortions,countPortions,shelfMeal,FOOD_SERVINGS} from './food-storage
 import {quantityText} from './material-measures.js';
 import {supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
-import {roomFor,storeDestinations,receivingStock,stockJob,transferable,validStores} from './stores.js';
+import {roomFor,storeDestinations,receivingStock,stockJob,transferable,carriedStock,validStores} from './stores.js';
 import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from './car-unloading.js';
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
@@ -324,6 +324,13 @@ export function sellMaterial(s, id, holdForPickup=false, allowance) {
   if(reserved && holdForPickup) s.trade.orders.at(-1).holdForPickup=true;
   return reserved;
 }
+// What sales must leave in store: building targets, plus the pieces already
+// gathered for a local building. The trade preview reads the same figures.
+export function saleReserves(s,pools){
+  const levels=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES,pools);
+  for(const [id,n] of Object.entries(plannedBill(s,PROJECTS)))levels[id]=(levels[id]||0)+n;
+  return levels;
+}
 export function automaticSales(s) {
   if(s.stage!=='playing'||s.mode==='sandbox')return;
   const policies=economyPolicies(s);
@@ -331,7 +338,7 @@ export function automaticSales(s) {
   const pools={};
   for(const [id,p]of Object.entries(policies.sales)) {
     if(!p.enabled||saleCancelledToday(s,id))continue;
-    reserves??=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES,pools);
+    reserves??=saleReserves(s,pools);
     const allowance=id==="meals"?mealAllowance(s,pools):null;
     const offer=salePreview(s,id,MATERIALS,PROCESSES,materialCount,reserves);
     if(p.day!==offer.day){p.day=offer.day;p.sold=0;}
@@ -415,7 +422,7 @@ const inputText=id=>id==='compost'?'compost':MATERIALS[id].name.toLowerCase();
 // Orders already on the way can fill a request. Earlier jobs have first claim.
 export function plantingPacks(s,id,n) {
  const waiting=(s.operations||[]).reduce((sum,o)=>sum+(!o.done&&o.waitingSeeds?o.input[id]||0:0),0);
- const shortage=Math.max(0,n+waiting-(materialCount(s,id)||0)-incomingSeeds(s,id));
+ const shortage=Math.max(0,n+waiting-(materialCount(s,id)||0)-carriedStock(s,id)-incomingSeeds(s,id));
  return Math.ceil(shortage/MATERIALS[id].quantity);
 }
 export function plantingPurchase(s,b,p=null,action='plant') {
@@ -441,6 +448,7 @@ function arrangePlantingSeeds(s) {
   }
   const what=inputText(id),autoBuy=farmAutoBuy(s,projectById(s,PROJECTS,op.site));
   op.status=incomingSeeds(s,id)>0?`Waiting for ${what} to arrive`:!autoBuy?`Waiting for ${what} · Auto-buy is off`:`Waiting for a ${id==='compost'?'compost':'seed'} purchase and collection`;
+  if((materialCount(s,id)||0)+carriedStock(s,id)>=n){op.status=`Waiting for ${what} to reach a shelf`;continue;}
   if(!autoBuy||incomingSeeds(s,id)>0||attempted.has(id))continue;
   attempted.add(id);
   const item=MATERIALS[id];
@@ -594,7 +602,7 @@ const autonomyApi={blocker:productionBlocker,queue:(s,site,recipe,why)=>{
     if(why)op.craftReason=why;
   }
   return error;
-},stored:storedMaterials,capacity:storageCapacity,count:materialCount,walk:walkFromStores};
+},stored:committedStorage,capacity:storageCapacity,count:materialCount,walk:walkFromStores};
 export function setBuildingTarget(s,id,policy){
   const p=s.projects.find(p=>p.id===id);
   if(!p || p.removal || s.stage!=='playing')return 'This building is unavailable.';
@@ -916,7 +924,7 @@ function scheduleFarmWork(s) {
           // Restock a pack without locking a growing bed in a waiting job.
           // Harvest can still go ahead if the compost arrives too late.
           pendingInputs.add(id);
-          if (!incomingSeeds(s,id) && !plantingPurchase(s,bed,site,action).error) supplyRun(s,id);
+          if (!incomingSeeds(s,id) && plantingPacks(s,id,n) && !plantingPurchase(s,bed,site,action).error) supplyRun(s,id);
         } else {
           // Retry a declined quote next round, not for every bed in the row.
           pendingInputs.add(id);
@@ -943,7 +951,7 @@ function restockUpkeep(s) {
   for (const job of jobs) {
     for (const [id,needed] of Object.entries(serviceParts(job))) {
       const item = MATERIALS[id];
-      if (!item?.quantity || materialCount(s,id) >= needed || incoming.some(t=>t.material===id)) continue;
+      if (!item?.quantity || materialCount(s,id) + carriedStock(s,id) >= needed || incoming.some(t=>t.material===id)) continue;
       const localBatch = s.operations?.some(op => !op.done && !op.water && !op.waitingSeeds &&
         !op.accessRetryAt && PROCESSES[op.recipe]?.output[id] > 0);
       if (localBatch) continue;
@@ -1083,7 +1091,7 @@ export function maintainWater(s) {
         if(person.action==='fetch-water' || (drained && person.action==='produce')){person.action='idle';person.walk=[];person.target=null;}
       }
     }
-    if(op.done||op.droughtDamage>=1||(op.waterPaid&&op.phase!=="growing")||!recipe?.water||!n||s.operations.some(o=>!o.done&&o.water&&o.site===n.id))continue;
+    if(op.done||op.droughtDamage>=1||(op.waterPaid&&op.phase!=="growing")||!recipe?.water||!n?.enabled||s.operations.some(o=>!o.done&&o.water&&o.site===n.id))continue;
     if(availableWater(sys,n)>=recipe.water)continue;
     if(n.capacity[0])queueWater(s,waterSource(sys,n),n.id);
   }
@@ -2651,6 +2659,9 @@ export function inboundStock(s){
   const baskets=s.people.reduce((n,r)=>n+(r.outsideWork?.exports?returnedFoodQuantity(s,r.outsideWork):0),0);
   return activeTrips(s).reduce((n,t)=>n+purchaseQuantity(t,MATERIALS)+returnedFoodQuantity(s,t),baskets+purchaseQuantity(s.delivery,MATERIALS));
 }
+// Work stops with "Storage full" once arrivals need the space, so planners
+// must count the same goods before they start a batch.
+export function committedStorage(s){return storedMaterials(s)+inboundStock(s);}
 export function supplyRun(s,material="wood",project=null,saleOnly=false){
  return orderSupplies(s,material,project,saleOnly,MATERIALS[material]);
 }
@@ -4039,8 +4050,8 @@ function planningStep(s, ctx) {
   maintainWater(s);
   if(checkSupplies)dispatchCraftOrders(s,PROCESSES,craftApi);
   if(checkSupplies)runTargets(s,PROJECTS,PROCESSES,autonomyApi);
-  manageKitchens(s,PROJECTS,PROCESSES,{blocker:productionBlocker,queue:queueProduction,stored:storedMaterials,capacity:storageCapacity});
-  if(checkSupplies&&s.industry)runOrders(s,PROJECTS,PROCESSES,materialCount,queueProduction,storageCapacity(s)-storedMaterials(s));
+  manageKitchens(s,PROJECTS,PROCESSES,{blocker:productionBlocker,queue:queueProduction,stored:committedStorage,capacity:storageCapacity});
+  if(checkSupplies&&s.industry)runOrders(s,PROJECTS,PROCESSES,materialCount,queueProduction,storageCapacity(s)-committedStorage(s));
   if (checkSupplies) {
     startAutonomousWork(s,PROCESSES,PROJECTS,autonomyApi);
     const purchase=shopForCrafts(s,PROJECTS,PROCESSES,MATERIALS,craftShoppingApi);

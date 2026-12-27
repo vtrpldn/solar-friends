@@ -1,16 +1,12 @@
 import {mealAllowance} from './food-storage.js';
 import {buyerQuote} from './local-market.js';
 import {protectedStock} from './economy-policies.js';
-import {pendingExports,reserveExport,tradeDay,TRADE_RULES,transportCost} from './physical-trade.js';
+import {saleCancelledToday,pendingExports,reserveExport,tradeDay,TRADE_RULES,transportCost} from './physical-trade.js';
 import {townDuration} from './world-settings.js';
 import {DRIVE_DURATION} from './town-trip.js';
 import {HOUR,calendar} from './weather.js';
 
-// Quotes are locked when packed. A cancelled automatic lot stays home for
-// the rest of the market day, even if the next planner sees the same excess.
-export function saleCancelledToday(s,id,day=tradeDay(s)){
-  return s.trade?.orders.some(o=>o.material===id && o.cancelledDay===day);
-}
+export {saleCancelledToday};
 
 export function marketOpen(s){
   const {hour}=calendar(s.time);

@@ -1,6 +1,6 @@
 import {inboundFood,pantryForecast} from './food-planning.js';
 import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
-import {ensureFoodStorage,FOOD_DAYS,FOOD_SERVINGS} from './food-storage.js';
+import {ensureFoodStorage,FOOD_DAYS,FOOD_SERVINGS,reserveDays} from './food-storage.js';
 import {coolingStatus,coolingText} from './cold-storage.js';
 import {inventoryOwnership} from './economy-inventory.js';
 import {quantityText} from './material-measures.js';
@@ -72,7 +72,7 @@ export function foodPlanText(s, forecast = pantryForecast(s)) {
   for (const {stockRun: job} of s.people)
     if (job?.picked && FOOD_SERVINGS[job.id]) moving += job.n / FOOD_SERVINGS[job.id];
   const amount = n => Number(n.toFixed(2));
-  const horizon = s.foodReserveDays ?? 1.5;
+  const horizon = reserveDays(s);
   return `${forecast.target} portions needed for ${horizon} ${horizon === 1 ? 'day' : 'days'} · ${amount(stored)} in stores · ${amount(moving)} on local deliveries. ` +
     `${forecast.served} of ${forecast.target} planned portions usable before expiry.` + inboundText(s)+' '+
     (forecast.shortfall ? `${forecast.shortfall} portions short. ${reserveTip(horizon)}` : 'Your chosen reserve is covered.');
@@ -86,7 +86,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
  if(s.mode!=='sandbox') {
   const status=make(panel,'p');
   status.className='pantry-status'+(forecast.shortfall?' warning':'');
-  const horizon=s.foodReserveDays??1.5;
+  const horizon=reserveDays(s);
   if (forecast.target) {
    make(status,'strong',forecast.shortfall?`${forecast.shortfall} portions short. `:'Reserve covered. ');
    status.append(`${forecast.served} of ${forecast.target} planned portions can be eaten before expiry over the next ${horizon} ${horizon===1?'day':'days'}.`);

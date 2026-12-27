@@ -48,6 +48,7 @@ import {
   PROCESSES,
   materialCount, committedMaterials,
   storedMaterials,
+  committedStorage,
   storageCapacity,
   queueWater, queueSanitation, sanitationBlocker, say, requiredLoads,
 } from "./simulation.js";
@@ -681,7 +682,7 @@ export function createManagement({
         if(op && op.phase!=='growing' && !s.people.some(r=>r.operation===op.id && !r.needTask && !r.tentPhase))status.textContent=`${op.status?.startsWith('Waiting')?op.status:'Waiting for an available resident'} · residents may be resting or doing higher-priority work`;
         const idleKitchen = view==='food' && KITCHEN_KINDS.includes(kind) && !op;
         if (idleKitchen) {
-          const plan = kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity},kind);
+          const plan = kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:committedStorage,capacity:storageCapacity},kind);
           // A shortage from the last candidate is not a requirement for every batch.
           const summary = plan.reason.startsWith('Missing ') ? 'No batch ready with current supplies.' : plan.reason;
           status.textContent = 'Automatic cooking · ' + summary;

@@ -2,6 +2,7 @@ import {spendableMoney} from './procurement-budget.js';
 import { brl } from "./money.js";
 import {physicalUnit,stockQuantity,quantityText} from './material-measures.js';
 import {logisticsPolicy} from './logistics-policy.js';
+import {saleReserves} from './simulation.js';
 import {foodChange} from './food-storage.js';
 import {pendingExports,cancelExport,transportCost} from './physical-trade.js';
 import {economyPolicies,salePreview,WORK_GROUPS} from './economy-policies.js';
@@ -38,7 +39,7 @@ export function economyControls(root,s,materials,recipes,count,refresh){
    const label=make(trade,'label',`${name} (${unit.unit})`),input=make(label,'input');input.type='number';input.min=0;input.max=100000*unit.factor;input.step=unit.factor;input.value=p[key]*unit.factor;
    input.oninput=()=>{p[key]=Math.max(0,Math.min(100000,stockQuantity(selected,Number(input.value)||0)));p.above=Math.max(p.above,p.keep);};input.onchange=()=>refresh();
  }
- const offer=salePreview(s,selected,materials,recipes,count);
+ const offer=salePreview(s,selected,materials,recipes,count,saleReserves(s));
  make(trade,'p',s.mode==='sandbox'?'Automatic sales are disabled in sandbox. These settings apply to normal villages.':`${quantityText(selected,offer.quantity)} could be queued for ${brl(offer.revenue)} now. Protected reserve: ${quantityText(selected,offer.reserve)}. ${offer.quantity?'':offer.reason+'.'} Sales use whole trade batches. Set production targets at least one trade batch above the protected reserve.`);
  make(trade,'p','Already committed materials cannot be sold. Food reserves and active building stock targets stay protected. Automatic sales reserve goods for town trips. Payment arrives in town, subject to buyer demand. Transport costs are shared across batches.');
  const toggle=make(trade,'button',p.enabled?'Automatic sales: on':'Enable automatic sales');toggle.setAttribute('aria-pressed',String(p.enabled));toggle.onclick=()=>{p.enabled=!p.enabled;refresh();};
