@@ -45,7 +45,7 @@ export function createRain(ground) {
   const elapsed = {value:0}, streak = {value:new THREE.Vector2()};
   const daylit = new THREE.Color('#dbe8ec');
   const paint = () => new THREE.MeshBasicMaterial({
-    color:daylit, transparent:true, opacity:.5, depthWrite:false, side:THREE.DoubleSide, fog:false,
+    color:daylit, transparent:true, opacity:.5, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true, fog:false,
   });
   // Each drop is a thin streak that tapers upwards and always faces the camera.
   // Animate all corners together so a wrapping drop never draws a tall line.
