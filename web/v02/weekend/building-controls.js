@@ -7,7 +7,7 @@ import {canSwitchBuilding,switchBuilding} from './infrastructure.js';
 import {roomFor} from './stores.js';
 import {SITE_ACTIONS} from './site-actions.js';
 import {renderUtilityPlanning,renderServiceRule} from './utility-planning-ui.js';
-import {serviceFactor,serviceRule,OVERHAUL_BELOW,BREAKS_BELOW,INTERVALS,assetCondition,serviceParts,pausedRepair,requestService} from './asset-upkeep.js';
+import {serviceFactor,serviceRule,OVERHAUL_BELOW,INTERVALS,assetCondition,serviceParts,pausedRepair,requestService} from './asset-upkeep.js';
 import {LEAKS_BELOW} from './wear-effects.js';
 import {quantityText} from './material-measures.js';
 
@@ -93,7 +93,7 @@ function actionDetail(el,id){
 export function wearText(kind,p){
   const condition=assetCondition(p);
   if(['water-pump','solar_farm','hydro'].includes(kind))
-    return condition<BREAKS_BELOW?' · Broken down':' · '+Math.round(serviceFactor(p)*100)+'% output';
+    return serviceFactor(p,kind)?' · '+Math.round(serviceFactor(p,kind)*100)+'% output':' · Broken down';
   if(['kitchen','workshop'].includes(kind)&&condition<95)
     return ' · Works at '+Math.round((.5+.5*serviceFactor(p))*100)+'% speed';
   if(condition<LEAKS_BELOW&&['home','shed','warehouse'].includes(kind))return ' · Roof leaks when it rains';

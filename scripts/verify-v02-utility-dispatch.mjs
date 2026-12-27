@@ -97,16 +97,16 @@ console.log('PASS shared well dispatch, pump duty, energy priorities, sanitation
   near(camp.water[0],50);
   camp.maintainFresh=false;
   step();
-  near(camp.water[0],2);
+  near(camp.water[0],0);
   near(first.water[0]+second.water[0]+camp.water[0],70);
 }
 {
   const {s,sites:[tank,home,coop],sys} = village({buildings:['well','house','coop']});
   autoConnectUtilities(s, PROJECTS);
   const source = sys.nodes[tank.id];
-  source.water[0]=84;
+  source.water[0]=120;
   infrastructureStep(s,PROJECTS,HOUR,sys);
-  near(sys.nodes[0].water[0],64);
+  near(sys.nodes[0].water[0],100);
   near(sys.nodes[home.id].water[0],8);
   near(sys.nodes[coop.id].water[0],2);
   near(source.water[0],50);

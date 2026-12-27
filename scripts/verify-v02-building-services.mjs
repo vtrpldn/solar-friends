@@ -27,7 +27,9 @@ console.log('PASS resident washing and toilet use consume water or create waste 
 {
  const s=village({sandbox:true}).s,digester=built(s,'biodigester'),kitchen=built(s,'kitchen');
  s.infrastructure.grid.enabled=false;s.infrastructure.nodes[digester.id].water[3]=12;s.infrastructure.nodes[kitchen.id].water[0]=6;
- infrastructureStep(s,PROJECTS,60);assert(s.infrastructure.biogas>.2);assert.equal(queueProduction(s,kitchen.id,'meals'),'');
+ // Three weeks of toilets: gas comes off slowly while the sewage sits in the tanks.
+ for(let h=0;h<21*24;h++){s.infrastructure.nodes[digester.id].water[3]=4;infrastructureStep(s,PROJECTS,3200/24);}
+ assert(s.infrastructure.biogas>.2);assert.equal(queueProduction(s,kitchen.id,'meals'),'');
  until(s,1000,()=>s.operations[0].done);assert(s.operations[0].biogas,'the resident uses sewage-derived cooking fuel');assert(restore(save(s)));
 }
 {

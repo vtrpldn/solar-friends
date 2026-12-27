@@ -73,8 +73,8 @@ const batch=(n,days)=>[n,[{n,expires:days*DAY}]];
 
 // Eating the oldest servings first frees kitchen capacity for all three
 // batches over two days. With only one day to expiry, the smaller fresh
-// target still leaves the third batch for market.
-for(const [shelfDays,freshDays,batches] of [[1,1,2],[1,2,3],[2,1,3],[2,2,3]]){
+// target keeps one batch and leaves the rest for market.
+for(const [shelfDays,freshDays,batches] of [[1,1,1],[1,2,3],[2,1,3],[2,2,3]]){
   const {s}=village({seed:0,camp:'clearing',buildings:['kitchen'],emergencyFood:false,food:{beans:batch(15,shelfDays)}});
   foodPolicy(s).freshDays=freshDays;
   advance(s,{seconds:2*DAY+200,dt:1});

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {village,advance,advanceUntil} from './fixtures.mjs';
-import {supplyRun,plan,cancelProject,save,restoreWithReason,enableFastNavigation,inboundStock,tick,MATERIALS,sellMaterial,queueWater,PROCESSES} from '../web/v02/weekend/simulation.js';
+import {supplyRun,plan,cancelProject,save,restoreWithReason,enableFastNavigation,inboundStock,tick,MATERIALS,sellMaterial,queueWater,PROCESSES,PROJECTS} from '../web/v02/weekend/simulation.js';
 import {equipmentSummary} from '../web/v02/weekend/equipment.js';
 import {depotLoadCount} from '../web/v02/weekend/construction-logistics.js';
+import {autoConnectUtilities} from '../web/v02/weekend/auto-utilities.js';
 import {freshLots} from '../web/v02/weekend/food-storage.js';
 
 function fresh(opts={}){
@@ -117,6 +118,9 @@ assert.equal(depotLoadCount({wood:8,hardware:4},MATERIALS,1,4),4);
 {
   const s=fresh({buildings:['garden'],materials:{'watering-can':1}});
   const p=s.projects[0];
+  // Leave the pipe shut so somebody has to carry the water.
+  autoConnectUtilities(s,PROJECTS);
+  for(const l of s.infrastructure.links)if(l.to===p.id)l.enabled=false;
   assert.equal(queueWater(s,0,p.id),'');
   advanceUntil(s,()=>equipmentSummary(s,'watering-can').wear>0,{seconds:300});
   assert(!sellMaterial(s,'watering-can'));

@@ -5,8 +5,8 @@ import {transact} from './finances.js';
 import {spendableMoney} from './procurement-budget.js';
 import {reserveSupplier, supplierError} from './supplier-stock.js';
 import {deliveryFare} from './physical-trade.js';
-import {tripEstimate} from './economy-reference.js';
-import {HOUR} from './weather.js';
+import {tripEstimate, LABOURER_RATE} from './economy-reference.js';
+import {DAY, HOUR, calendar} from './weather.js';
 
 // One grid cell is 2 m on a side.
 const CELL = 2;
@@ -17,11 +17,15 @@ const CELL = 2;
 // Buildings pass the service along, so a row of houses needs one line, not one each.
 export const REACH = Object.freeze({power: 30 / CELL, pipe: 60 / CELL}); // grid cells
 export const LINE_KINDS = Object.freeze({
-  power: {name: 'cable', material: 'electrical'},
-  pipe: {name: 'pipe', material: 'plumbing'},
+  power: {name: 'cable', material: 'electrical', hours: 8},
+  pipe: {name: 'pipe', material: 'plumbing', hours: 5},
 });
-const CELLS_PER_PART = 4;       // one supply pack covers 8 m
-const WORK_PER_PART = HOUR;     // digging, posts and joints: about one person-hour each
+// One supply pack covers 8 m. `hours` above is the person-hours to bury it by hand: SINAPI allows
+// 3.96 h to dig and 0.79 h to refill a cubic metre, for a trench 30 cm wide, 70 cm deep for cable
+// and 40 cm for pipe.
+const CELLS_PER_PART = 4;
+// Two hired labourers instead of residents. They need a day's notice and keep working hours.
+const CREW = Object.freeze({people: 2, from: 8, until: 16, notice: DAY});
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const metres = cells => Math.round(cells * CELL);
 
@@ -84,22 +88,23 @@ export function ensureLines(sys, index) {
 }
 
 function newLine(sys, kind, {from, to, cells}, done = false) {
-  const required = partsFor(cells) * WORK_PER_PART;
+  const required = partsFor(cells) * LINE_KINDS[kind].hours * HOUR;
   return {id: sys.nextLink++, kind, from: from.id, to: to.id, a: {x: from.x, z: from.z}, b: {x: to.x, z: to.z}, work: done ? required : 0, required};
 }
 const partsFor = cells => Math.max(1, Math.ceil(cells / CELLS_PER_PART));
 
 // Supplies come from the stores first. The rest is bought and dropped off by the supplier truck.
-export function lineQuote(s, kind, cells, materials) {
-  const id = LINE_KINDS[kind].material, item = materials[id], parts = partsFor(cells);
-  if (s.mode === 'sandbox') return {id, parts, own: parts, buy: 0, cost: 0, hours: parts, error: ''};
+export function lineQuote(s, kind, cells, materials, crew = false) {
+  const id = LINE_KINDS[kind].material, item = materials[id], parts = partsFor(cells), hours = parts * LINE_KINDS[kind].hours;
+  if (s.mode === 'sandbox') return {id, parts, own: parts, buy: 0, cost: 0, wages: 0, hours, error: ''};
   const own = Math.min(parts, Math.floor(s.materials[id] || 0)), short = parts - own;
   const buy = Math.ceil(short / item.quantity) * item.quantity;
   const goods = buy / item.quantity * item.price, fare = buy ? deliveryFare(s, [{items: {[id]: buy}}]) : 0;
-  const cost = Math.round((goods + fare) * 100) / 100;
+  const wages = crew ? Math.round(hours * LABOURER_RATE * 100) / 100 : 0;
+  const cost = Math.round((goods + fare + wages) * 100) / 100;
   const error = buy && supplierError(s, {[id]: buy}, materials) ||
-    (cost > spendableMoney(s) ? 'Not enough available money for the missing supplies.' : '');
-  return {id, parts, own, buy, goods, fare, cost, hours: parts, error};
+    (cost > spendableMoney(s) ? crew ? 'Not enough available money for the crew and supplies.' : 'Not enough available money for the missing supplies.' : '');
+  return {id, parts, own, buy, goods, fare, wages, cost, hours, error};
 }
 
 // The line that would join this building to the nearest other group, or null when it needs none.
@@ -116,13 +121,13 @@ export function lineOffer(s, id, kind) {
   return {...pair, kind, pending, alone: own.length === 1};
 }
 
-export function layLine(s, id, kind, materials, changeMaterial) {
+export function layLine(s, id, kind, materials, changeMaterial, crew = false) {
   if (s.stage !== 'playing') return 'Choose a camp first.';
   if (!Object.hasOwn(LINE_KINDS, kind)) return 'Unknown connection type.';
   const offer = lineOffer(s, id, kind);
   if (!offer) return 'This building is already connected.';
   if (offer.pending) return 'This line is already planned.';
-  const quote = lineQuote(s, kind, offer.cells, materials), sys = s.infrastructure;
+  const quote = lineQuote(s, kind, offer.cells, materials, crew), sys = s.infrastructure;
   if (quote.error) return quote.error;
   if (quote.buy) {
     if (!reserveSupplier(s, {[quote.id]: quote.buy}, materials)) return 'The supplier is out of stock today.';
@@ -133,14 +138,30 @@ export function layLine(s, id, kind, materials, changeMaterial) {
     if (spare) changeMaterial(s, quote.id, spare);
   }
   if (s.mode !== 'sandbox' && quote.own) changeMaterial(s, quote.id, -quote.own);
+  if (quote.wages) transact(s, -quote.wages, 'construction', 'Hired crew for a ' + LINE_KINDS[kind].name);
   const line = newLine(sys, kind, offer);
   if (quote.buy) line.arrives = s.time + (360 + tripEstimate(s.worldSettings?.town).minutes) / 60 * HOUR;
+  if (crew) {
+    line.crew = true;
+    line.arrives = Math.max(line.arrives || 0, s.time + CREW.notice);
+  }
   sys.lines.push(line);
   return '';
 }
+// Hired crews dig during the day. Returns the lines they finished.
+export function crewStep(s, dt) {
+  const lines = s.infrastructure?.lines?.filter(l => l.crew && !installed(l) && !(l.arrives > s.time));
+  if (!lines?.length) return [];
+  const {hour} = calendar(s.time);
+  if (hour < CREW.from || hour >= CREW.until) return [];
+  return lines.filter(l => {
+    l.work = Math.min(l.required, l.work + CREW.people * dt);
+    return installed(l);
+  });
+}
 
 // Lines waiting for a resident, in the shape the installation job uses.
-export const linesToInstall = s => (s.infrastructure.lines || []).filter(l => !installed(l) &&
+export const linesToInstall = s => (s.infrastructure.lines || []).filter(l => !installed(l) && !l.crew &&
   !(l.arrives > s.time) && s.infrastructure.nodes[l.from]);
 export const findInstallation = (sys, id) => sys.links.find(l => l.id === id) || sys.lines?.find(l => l.id === id);
 // A planned line whose buildings both went away has nobody to serve.
@@ -175,6 +196,7 @@ export function validLines(s) {
     ids.add(l.id);
     return Number.isInteger(l.from) && Number.isInteger(l.to) && spot(l.a) && spot(l.b) &&
       Number.isFinite(l.required) && l.required > 0 && Number.isFinite(l.work) && l.work >= 0 && l.work <= l.required &&
+      (l.crew === undefined || l.crew === true) &&
       (l.arrives === undefined || Number.isFinite(l.arrives) && l.arrives >= 0);
   });
 }

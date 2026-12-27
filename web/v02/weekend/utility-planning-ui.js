@@ -39,7 +39,7 @@ function lineRow(s, id, kind, changed) {
   if (offer.pending) {
     const {pending} = offer, waiting = pending.arrives > s.time;
     row.append(element('p', (kind === 'power' ? 'Cable' : 'Pipe') + ' planned · ' + length + ' · ' +
-      (waiting ? 'Supplies on the way' : Math.floor(100 * pending.work / pending.required) + '% installed')));
+      (waiting ? pending.crew ? 'Crew booked' : 'Supplies on the way' : Math.floor(100 * pending.work / pending.required) + '% installed')));
     return [row];
   }
   const quote = lineQuote(s, kind, offer.cells, MATERIALS), button = element('button', (kind === 'power' ? 'Run a cable · ' : 'Lay a pipe · ') + length);
@@ -48,6 +48,15 @@ function lineRow(s, id, kind, changed) {
   button.disabled = !!quote.error;
   button.onclick = () => changed(layLine(s, id, kind) || 'Line planned. ' + (quote.buy ? 'Work starts when the supplies arrive.' : 'A resident will install it.'));
   row.append(element('p', advice[kind]), button, element('small', quote.error || 'Uses ' + lineBill(quote) + '.'));
+  if (s.mode !== 'sandbox') {
+    const hired = lineQuote(s, kind, offer.cells, MATERIALS, true), hire = element('button', 'Hire a crew · ' + brl(hired.cost));
+    hire.type = 'button';
+    hire.dataset.action = 'hire-' + kind;
+    hire.disabled = !!hired.error;
+    hire.title = hired.error;
+    hire.onclick = () => changed(layLine(s, id, kind, true) || 'Crew booked. Two people start tomorrow and work from 8:00 to 16:00.');
+    row.append(hire, element('small', 'Two people, ' + Math.ceil(hired.hours / 16) + (hired.hours > 16 ? ' working days' : ' working day') + '. Leaves residents free.'));
+  }
   return [row];
 }
 

@@ -1,10 +1,12 @@
 import {DAY, HOUR, calendar, weatherAt} from './weather.js';
 
 // Power cuts on the district line. ANEEL counts 4.66 interruptions and 9.3 hours without power per
-// consumer in 2025; a village at the end of a rural feeder is assumed to see about twice as many.
+// consumer in 2025, about two hours each. A village at the end of a rural feeder is assumed to do
+// somewhat worse: about five ordinary cuts and two storm cuts a year, 20 hours in all.
 // Every draw depends only on the land seed and the date, so a reload or Advance days meets the
 // same cuts. See docs/economy-power.md.
-export const OUTAGES = Object.freeze({firstDay: 10, wetDay: .05, dryDay: .015, minHours: .5, maxHours: 6});
+export const OUTAGES = Object.freeze({firstDay: 10, wetDay: .022, dryDay: .01, minHours: .3, maxHours: 4.5,
+  stormFrom: .4, stormMinHours: 2, stormMaxHours: 10});
 
 function draw(seed, index, salt) {
   let x = (seed | 0) ^ Math.imul(index | 0, 0x45d9f3b) ^ salt;
@@ -45,13 +47,14 @@ export function outageStep(s) {
     delete grid.cut;
     return 'restored';
   }
-  // One storm brings the line down at most once, and a stronger one is likelier to.
+  // The stronger the storm, the likelier it brings the line down and the longer the repair.
   const storm = s.storms?.active;
   if (storm && s.time >= storm.start && s.time < storm.end && grid.stormSeen !== storm.start) {
     grid.stormSeen = storm.start;
-    if (draw(s.landSeed || 0, Math.floor(storm.start / HOUR), 827) < .25 + .75 * storm.severity) {
+    const force = (storm.severity - OUTAGES.stormFrom) / (1 - OUTAGES.stormFrom);
+    if (draw(s.landSeed || 0, Math.floor(storm.start / HOUR), 827) < force) {
       const already = gridDown(s);
-      if (cutGrid(s, 2 + 10 * storm.severity, 'storm') && !already) return 'cut';
+      if (cutGrid(s, OUTAGES.stormMinHours + (OUTAGES.stormMaxHours - OUTAGES.stormMinHours) * force, 'storm') && !already) return 'cut';
     }
   }
   const {absoluteDay, hour} = calendar(s.time), now = absoluteDay * 24 + Math.floor(hour);

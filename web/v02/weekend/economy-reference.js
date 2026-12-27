@@ -11,6 +11,8 @@ export const ECONOMY_REFERENCE = Object.freeze({
 });
 export const GRID_TARIFF = Math.round(ECONOMY_REFERENCE.electricity.baseReaisPerKwh /
   (1-ECONOMY_REFERENCE.electricity.taxAllowance)*100)/100;
+// An hour of a general labourer with all charges: SINAPI 88316, national average, October 2026.
+export const LABOURER_RATE = 32.18;
 // What one exported kWh is worth on the bill: the tariff less the part of the distribution charge
 // (60% of "Fio B" in 2026) that Lei 14.300/2022 no longer compensates.
 export const CREDIT_VALUE = Math.round((GRID_TARIFF - ECONOMY_REFERENCE.electricity.uncompensatedReaisPerKwh /
