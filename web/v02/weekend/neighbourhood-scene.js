@@ -1,3 +1,4 @@
+import {ball as lump,eyes,finish,foot,joint,sides,skin,tube} from '../library/animal-builder.js';
 import {playScene} from './play-scene.js';
 import * as THREE from 'three';
 import {ball,beam,box,cylinder} from '../workshop/models.js';
@@ -59,30 +60,32 @@ export function activityOffset(a,entry,offset,target,lag,yaw){
   return yaw;
 }
 
+// The caramelo of every Brazilian street: lean, short-haired and the colour of toffee.
 function caramelo(){
-  const dog=new THREE.Group();
-  ball(dog,.221,'timberLight',0,.385,0,[.84,.90,1.72]);
-  ball(dog,.152,'plaster',0,.382,.211,[.82,.95,.94]);
-  const head=new THREE.Group();head.position.set(0,.561,.278);dog.add(head);
-  ball(head,.18,'timberLight',0,.04,.025,[1,1,1.08]);
-  ball(head,.108,'timberLight',0,-.01,.179,[1,.78,1.23]);
-  ball(head,.049,'hair',0,.01,.286,[1,.67,.65]);
-  ball(head,.047,'tile',0,-.082,.224,[.73,1.2,.52]);
-  cylinder(dog,.154,.154,.052,'teal',0,.49,.245);
-  const tail=new THREE.Group();dog.add(tail);tail.position.set(0,.42,-.266);
-  beam(tail,[0,0,0],[0,.23,-.17],.067,'timberLight');
-  beam(tail,[0,.23,-.17],[0,.33,-.14],.047,'plaster');
-  const legs=[];
-  for(const side of [-1,1]){
-    ball(head,.024,'hair',.085*side,.072,.167);
-    ball(head,.09,'earth',.164*side,.07,-.015,[.61,1.52,.9]).rotation.z=side*.38;
-    for(const end of [-1,1]){
-      const leg=new THREE.Group();dog.add(leg);leg.position.set(.109*side,.36,end*.225);
-      cylinder(leg,.062,.039,.297,'timberLight',0,-.145,0,7);
-      ball(leg,.064,'plaster',0,-.306,.022,[.82,.76,1.31]);
-      legs.push({leg,side,end});
-    }
+  const dog=new THREE.Group(),body=joint(dog),coat=0xc08a4c,dark=0x4a3427,pale=0xeedcb8;
+  tube(body,[[.45,-.36,.035,.05],[.455,-.3,.085,.1],[.46,-.14,.085,.095],[.435,.06,.105,.135],[.45,.2,.095,.125],[.5,.28,.06,.085]],
+    ({up,z})=>up<-.4&&z>0?pale:coat);
+  const head=joint(dog,0,.5,.22);
+  tube(head,[[.49,.2,.07,.095],[.585,.28,.056,.066],[.635,.31,.052,.06]],({z})=>z>.24&&z<.3?0x397c72:coat);
+  tube(head,[[.65,.24,.055,.058],[.675,.31,.078,.073],[.665,.38,.056,.052],[.64,.46,.034,.035],[.635,.51,.026,.026]],({ring})=>ring>1?dark:coat);
+  lump(head,0x231c1a,[0,.65,.515],[.021,.017,.014]);
+  lump(head,0xc0564a,[0,.607,.475],[.014,.022,.024]);
+  eyes(head,.053,.695,.375,.013);
+  for(const s of sides){
+    // Ears stand at the root and fold over at the tip.
+    skin(head,s,0x8f6236,[[s*.03,.735,.315],[s*.075,.71,.32],[s*.11,.755,.3],[s*.07,.785,.29]]);
+    skin(head,s,0x7d5530,[[s*.07,.785,.29],[s*.11,.755,.3],[s*.125,.7,.345],[s*.09,.725,.35]]);
   }
+  const tail=joint(dog,0,.5,-.34);
+  tube(tail,[[.77,-.4,.008,.01],[.72,-.475,.018,.02],[.6,-.46,.024,.024],[.49,-.33,.026,.028]],({ring})=>ring?coat:pale,6);
+  const legs=[];
+  for(const side of sides)for(const end of [-1,1]){
+    const x=.065*side,z=end*.185-.02,hind=end<0,leg=joint(dog,x,.42,z);
+    tube(leg,[[.44,z,.045,hind?.08:.055,x],[.23,z+(hind?.035:-.01),.026,.032,x],[.13,z-(hind?.035:0),.02,.023,x],[.03,z,.019,.021,x]],({ring})=>ring>1?pale:coat,6);
+    foot(leg,pale,x,z,.025,.035,.022,.055);
+    legs.push({leg,side,end});
+  }
+  finish(dog);
   // Reuse the resident's walked route. Cut the trail at teleports, trips
   // and building entries rather than interpolating through walls or water.
   let trail=[],length=0,step=0;

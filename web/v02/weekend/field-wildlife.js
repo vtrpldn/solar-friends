@@ -10,8 +10,10 @@ import {createAsset,compactModel,disposeModel} from '../library/catalog.js';
 
 const groups={fish:4,firefly:5,ant:5,parakeet:2,macaw:2,sandpiper:3,capybara:2,bee:2};
 const metres=n=>(n-32)*2;
+// Otters and caimans are modelled around the surface they swim in (river.js).
+const WATERLINE=.06;
 const fireMaterial=new THREE.MeshBasicMaterial({color:0xfffa87});
-const lightShape=new THREE.IcosahedronGeometry(.046,1);
+const lightShape=new THREE.IcosahedronGeometry(.04,1);
 export function fieldWildlife(scene,s,buildings,plants,defs){
  const root=new THREE.Group();root.name='Field observations';scene.add(root);
  const actors=[],young=new Map(),seed=s.landSeed;
@@ -48,7 +50,7 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
       root.add(rig.root);
       if(id==='firefly'){
         const light=new THREE.Mesh(lightShape,fireMaterial);
-        light.position.z=-.032;rig.root.add(light);rig.light=light;
+        light.position.set(...rig.lantern);rig.root.add(light);rig.light=light;
       }
       actors.push({rig,id,h,x,z,tree:visit.tree,flower,index:i-(count-1)/2,phase:i*1.73+slot*.73,base:rig.root.scale.x});
     }
@@ -74,7 +76,7 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
     const dx=(riverCenter(z+.3,seed)-riverCenter(z-.3,seed))*dz/.6-Math.min(w*.38,1.2)*Math.sin(t*.35);
     yaw=Math.atan2(dx,dz);
     const jump=Math.max(0,Math.sin(t*1.46)-.66)/.34;
-    y=dolphin?-.09+.23*Math.sin(t*1.7):fish?.093+.41*jump:.031;
+    y=dolphin?-.09+.23*Math.sin(t*1.7):fish?.093+.41*jump:WATERLINE;
     if(fish)tilt=-Math.cos(t*1.46)*jump*1.7;
     if(dolphin)tilt=-.23*Math.cos(t*1.7);
     walk=1;
@@ -93,8 +95,12 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
     }
     const sloth=id==='sloth',sway=Math.sin(t*(sloth?.18:.52));
     x+=.83+sway*.24;z+=.67;
-    y=perch?a.top-(h==='nest'?.46:sloth?1.12:.61)+sway*.08:ground(x,z);
-    if(sloth&&perch)roll=Math.PI;
+    y=perch?a.top-(h==='nest'?.46:sloth?1.88:.61)+sway*.08:ground(x,z);
+    // The sloth hangs from a branch of its own. On the ground it stands on the same claws.
+    if(sloth){
+     rig.branch.visible=!!perch;
+     if(!perch){roll=Math.PI;y+=.75;}
+    }
     yaw=.9+sway*.62;walk=sloth?.27:id==='toucan'||h==='nest'?0:.34;
    }else if(h==='flower'||id==='dragonfly'||id==='firefly'){
     const f=a.flower?.plant?.visible?a.flower:null;
