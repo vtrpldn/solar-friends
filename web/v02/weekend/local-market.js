@@ -16,7 +16,7 @@ export function buyerFor(id){
 // Reais per sale pack. See docs/economy-calibration.md for wholesale
 // references and the village's assumed terms for unquoted products.
 export const FOOD_OFFERS=Object.freeze({
- greens:62.50,beans:123.10,corn:20,cassava:17.40,sweet_potato:35,pumpkin:25,
+ radish:35,greens:62.50,beans:123.10,corn:20,cassava:17.40,sweet_potato:35,pumpkin:25,
  cowpea:60,eggs:5.63,milk:36,honey:116,coffee:275,meals:72,food:60,
 });
 // A partial order can cross the last full-price batch. Price both sides

@@ -48,6 +48,10 @@ import {cultivationSignature,harvestSignature,createCultivationModel} from './cu
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import {reviewClearing, reviewParking, reviewRemoval, showPlacementQuote} from './building-decisions.js';
+import {renderGoals} from './goals-ui.js';
+import {setShift} from './shift-roster.js';
+import {constructionReason} from './build-wait.js';
+import {purchaseWarning} from './money-ahead.js';
 import {undoRemoval,canUndoRemoval} from './building-lifecycle.js';
 import {returnPickup,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
@@ -55,7 +59,7 @@ import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
 import {marketJourney} from './market-activity.js';
 import {riverPowerPreview} from './river-power.js';
-import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
+import {OUTSIDE_JOBS, FULL_DAY_HOURS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
@@ -1632,10 +1636,11 @@ function refreshQuote() {
   if (!placementInfo || placementInfo.key !== placing) return;
   const {name,issue,count} = placementInfo;
   const quote = blueprintQuote(s,placing,count);
-  const signature=JSON.stringify([name,issue,quote]);
+  const caution=issue||quote.error?'':purchaseWarning(s,quote.total,PROJECTS,PROCESSES,MATERIALS);
+  const signature=JSON.stringify([name,issue,quote,caution]);
   if (placementInfo.signature!==signature) {
     placementInfo.signature=signature;
-    showPlacementQuote($("placement-quote"),name,quote,issue,s.mode==="sandbox");
+    showPlacementQuote($("placement-quote"),name,quote,issue,s.mode==="sandbox",caution);
     ghost.material.color.set(issue || quote.error ? "#c26847" : "#d9eda5");
   }
   positionQuote();
@@ -2820,6 +2825,7 @@ function renderUI() {
   renderArrivalMessages();
   renderVillageControls();
   renderCampProgress();
+  renderVillageGoals();
   renderSupplyCounters(needs);
   alerts.render(needs, uiActive() && !arrivalPreview && s.stage === "playing");
   renderClockAndWeather();
@@ -2870,6 +2876,24 @@ function renderCampProgress() {
       ? "Residents will set up the included latrine. A private toilet is optional."
       : unplaced ? "Choose Camp gear to place the remaining items." : "Builders join projects automatically.";
   $("camp-loads").textContent=`${outOf(s.unpack.delivered.length, campLoads(s).length)} loads delivered · ${crew ? crew+" unpacking" : unplaced?unplaced+" still to place":"More to unload"}`;
+}
+// What to aim for next. The camp card has this corner until everything is unpacked.
+function runGoal(action) {
+  if (action.unhide) { delete s.goals.hidden; persist(); refreshUI(); return; }
+  if (action.hide) { s.goals.hidden=true; message('Goals hidden. Find them again in Almanac → Overview.'); persist(); refreshUI(); $("world").focus({preventScroll:true}); }
+  else if (action.prioritize) { prioritize(s,action.prioritize); message(s.log[0]); persist(); refreshUI(); }
+  else if (action.build) { setPanel(null); startPlacement(action.build); }
+  else if (action.category) { $("build-category").value=action.category; $("build-search").value=""; filterBuildings(); setPanel("build"); }
+  else if (action.roster) {
+    management.open('finances',{section:'cash'});
+    document.querySelector('.shift-roster')?.scrollIntoView({block:'start'});
+    document.querySelector('.shift-roster button:enabled')?.focus({preventScroll:true});
+  }
+  else management.open(action.screen,action.options);
+}
+function renderVillageGoals() {
+  const free=uiActive()&&!arrivalPreview&&s.stage==='playing'&&s.mode!=='sandbox'&&$("camp-progress").hidden;
+  renderGoals($("village-goals"),s,free&&!selected&&!openPanel&&!placing&&!farmingUI?.placingField()&&(!s.unpack||campDismissed),runGoal);
 }
 function renderVillageControls() {
   const active = uiActive();
@@ -3212,6 +3236,19 @@ function renderResidents() {
           const job = OUTSIDE_JOBS[r.id];
           schedule.append(repeat, `Repeat a ${job.hours}-hour shift on weekdays (${brl(job.pay)} gross)`);
           work.append(schedule);
+          const longer = document.createElement('label');
+          const full = document.createElement('input');
+          full.type = 'checkbox';
+          full.dataset.fullDay = '';
+          full.checked = !!r.outsideFullDay;
+          full.disabled = !r.outsideJobEnabled;
+          full.onchange = () => {
+            setShift(s, r, full.checked ? FULL_DAY_HOURS : job.hours);
+            refreshWork();
+            $('resident-detail').querySelector('[data-full-day]')?.focus();
+          };
+          longer.append(full, `Make it ${FULL_DAY_HOURS} hours (${brl(job.pay * FULL_DAY_HOURS / job.hours)} gross)`);
+          work.append(longer);
           detail.append(work);
         }
         if(s.gear?.some(g=>g.packed)){
@@ -3475,6 +3512,7 @@ function renderSelection() {
     $("construction-summary").hidden = p.work >= PROJECTS[p.key].work;
     $("construction-detail").textContent = construction.detail;
     $("construction-workers").textContent = construction.workers;
+    $("construction-reason").textContent = p.work < PROJECTS[p.key].work && s.mode !== "sandbox" ? constructionReason(s,p) : "";
     if (p.work < PROJECTS[p.key].work)
       constructionMeters(p, PROJECTS[p.key], requiredLoads(p), $("construction-summary").querySelector(".construction-meters"));
     const livestock =
@@ -3489,8 +3527,9 @@ function renderSelection() {
     const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
       `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
-    disabledReason($("priority"), "Construction is complete; this building no longer needs construction priority.");
-    $("priority").disabled = p.work >= PROJECTS[p.key].work;
+    disabledReason($("priority"), p.work < PROJECTS[p.key].work ? "Residents already build this first." : "Construction is complete; this building no longer needs construction priority.");
+    $("priority").disabled = p.work >= PROJECTS[p.key].work || !!p.prioritized;
+    $("priority").textContent = p.prioritized && p.work < PROJECTS[p.key].work ? "✓ Next in line" : "Do this next";
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;
     const cancelError = cancelProjectError(s, p.id);
     $("cancel-project").disabled = !!cancelError;
@@ -3515,6 +3554,11 @@ for (const group of RESOURCE_GROUPS) {
 }
 const villageScreens=createVillageScreens({
   panel:$("village-screen"),illustrate,batchOptions,
+  goal:action=>{
+    if (action.build||action.category) $("management").close();
+    runGoal(action);
+    if (action.prioritize) management.open('overview');
+  },
   changed:text=>{persist();refreshUI();message(text);},
   open:(screen,options)=>management.open(screen,options),
   inspect:id=>{

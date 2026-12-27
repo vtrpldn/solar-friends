@@ -1,5 +1,5 @@
 import {reserveDays} from './food-storage.js';
-import {PROJECTS, MATERIALS, materialText, storageCapacity, storedMaterials} from './simulation.js';
+import {PROJECTS, PROCESSES, MATERIALS, materialText, storageCapacity, storedMaterials} from './simulation.js';
 import {amount, outOf} from './amounts.js';
 import {siteJobs} from './lens-data.js';
 import {basicNeeds, batteryReserve, waterReserve, formatPower} from './basic-needs.js';
@@ -8,6 +8,7 @@ import {buildingCategory} from './build-categories.js';
 import {roomFor, used} from './stores.js';
 import {wasteWarnings} from './session-ui.js';
 import {pantryForecast} from './food-planning.js';
+import {plannedFood} from './money-ahead.js';
 import {spendableMoney} from './procurement-budget.js';
 import {brl} from './money.js';
 
@@ -61,10 +62,11 @@ export function villageReport(s) {
   const battery=batteryReserve(s),water=waterReserve(s);
   // Before the first tick a preset may have no expiry ledger yet. Let the
   // forecast fill in missing stock and lot keys without changing a paused save.
-  const forecast=sandbox?null:pantryForecast({
+  const pantry={
     ...s, materials:{...s.materials},
     foodStorage:s.foodStorage && {...s.foodStorage,lots:{...s.foodStorage.lots}},
-  });
+  };
+  const forecast=sandbox?null:pantryForecast(pantry,undefined,plannedFood(pantry,PROJECTS,PROCESSES));
   const needs=basicNeeds(s);
   const power=needs.find(n=>n.id==='power'),sanitation=needs.find(n=>n.id==='sanitation');
   const stock=storedMaterials(s),capacity=storageCapacity(s);

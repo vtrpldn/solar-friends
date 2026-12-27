@@ -8,7 +8,7 @@ import {spendableMoney} from './procurement-budget.js';
 import {brl} from './money.js';
 
 const presets = [
-  {name:'Quick greens', crops:['greens'], art:`
+  {name:'Quick greens', crops:['radish','greens'], art:`
     <path fill="#adc76a" d="M32 35Q8 35 6 23Q1 16 10 15Q8 7 17 10Q28 9 32 35"/>
     <path fill="#74914d" d="M32 35Q20 26 25 10Q27 2 33 6Q40 3 42 11Q45 22 32 35"/>
     <path fill="#90b663" d="M32 35Q37 11 48 13Q56 7 56 17Q65 19 57 25Q51 34 32 35"/>

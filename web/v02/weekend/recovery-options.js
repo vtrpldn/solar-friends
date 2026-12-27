@@ -1,10 +1,11 @@
 // A quote, never a reservation. Use the same split, fare and cents as automatic shopping.
-import {foodOrderQuote,usefulFoodOrder,groceryBlocker,PROJECTS,MATERIALS} from './simulation.js';
+import {foodOrderQuote,usefulFoodOrder,groceryBlocker,PROJECTS,PROCESSES,MATERIALS} from './simulation.js';
 import {foodPortions,foodReserve,countPortions} from './food-storage.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
 import {purchaseQuantity} from './trip-state.js';
 import {dayShiftOffer} from './outside-work.js';
 import {brl} from './money.js';
+import {plannedFood,weekAhead,weekAheadText} from './money-ahead.js';
 import {upcomingMilestones,milestoneTime} from './time-skip-milestones.js';
 import {financeForecast} from './finances.js';
 import {spendableMoney,collectionBudget} from './procurement-budget.js';
@@ -13,7 +14,8 @@ export function provisions(s){
   const incoming=inboundFood(s);
   // Forecasting can initialize missing lots on older villages.
   const copy={...s,materials:{...s.materials},foodStorage:structuredClone(s.foodStorage)};
-  const plan=pantryForecast(copy,s.foodReserveDays,incoming);
+  const planned=plannedFood(copy,PROJECTS,PROCESSES);
+  const plan=pantryForecast(copy,s.foodReserveDays,planned);
   const ready=foodPortions(s),moving=foodReserve(s)-ready;
   const stock=ready+' portions in stores · '+moving+' more moving between stores · '+incoming.length+' incoming food orders. '+
     s.people.length+' people usually need '+s.people.length*3+' portions a day.';
@@ -26,6 +28,8 @@ export function provisions(s){
   const portions=countPortions(returning);
   if(portions)lines.push(portions+' portions coming from local production. Wait for delivery before counting them as ready.');
   if(ready&&s.people.some(r=>r.needs?.hunger<25))lines.push('Check access to the stores before ordering more.');
+  const cooking=planned.find(t=>t.planned)?.foodLots.reduce((n,l)=>n+l.n,0);
+  if(cooking)lines.push('Residents can cook '+cooking+' more portions from crops in stores. Groceries wait for those.');
   if(!plan.target)lines.push('No food reserve target. Set a horizon in Food if you want automatic coverage.');
   if(plan.shortfall){
     lines.push(plan.served+' of '+plan.target+' planned portions usable before expiry, including expected deliveries.');
@@ -33,7 +37,7 @@ export function provisions(s){
     if(q.cash<q.cost)lines.push('Short '+brl((q.cost-q.cash)/100)+' after protected freight. Check paid work or local ingredients.');
     if(q.remaining<q.cost)lines.push('Review the daily purchase limit in Food. Raising it adds no money.');
     if(s.emergencyFood===false)lines.push('Automatic food buying is off.');
-    if(!usefulFoodOrder(copy,incoming,plan.served,plan.shortfall,q.quantity))
+    if(!usefulFoodOrder(copy,planned,plan.served,plan.shortfall,q.quantity))
       lines.push('Automatic buying waits until enough of a fresh order can be used before expiry.');
     const reason=groceryBlocker(s,q.pack);
     if(reason)lines.push(reason);
@@ -50,7 +54,8 @@ export function outlook(s){
     const f=financeForecast({...s,finances:{...s.finances}});
     const freight=collectionBudget(s).cost;
     result.push('Savings '+brl(s.money)+' · protected freight '+(Number.isFinite(freight)?brl(freight):'unresolved')+' · spendable '+brl(spendableMoney(s))+'.');
-    result.push(f.days?'After seven days, '+brl(f.low)+' to '+brl(f.high)+' if the lowest or highest daily operating result repeats. Based on '+f.days+' complete days, excluding construction.':'No complete days of operating records yet.');
+    result.push(weekAheadText(s,weekAhead(s,PROJECTS,PROCESSES,MATERIALS)));
+    result.push(f.days?'By past days alone, '+brl(f.low)+' to '+brl(f.high)+' after a week if the lowest or highest daily operating result repeats. Based on '+f.days+' complete days, excluding construction.':'No complete days of operating records yet.');
     result.push(foodPortions(s)+' portions in stores · '+inboundFood(s).length+' food orders in transit.');
     const supply=pantryForecast({...s,materials:{...s.materials},foodStorage:structuredClone(s.foodStorage)},7);
     result.push(supply.served+' of '+supply.target+' portions over seven days at even use, allowing for known deliveries and expiry. No future cooking, cooling, shopping or harvests assumed.');

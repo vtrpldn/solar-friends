@@ -2,7 +2,7 @@
 
 Choose **Build → Food & farming → Cultivated field**. The village pauses while you draw. Drag on the map or click two opposite corners. The keyboard map cursor can mark each corner with Enter. Drag a corner to resize, drag the middle to move, or press **R** to switch row direction without changing the boundary. **Redraw** keeps your crops. **Esc** cancels the plan.
 
-**Quick greens** repeats leafy greens. **Kitchen mix** plants sweet corn and bush beans in alternating rows. **Dry season** pairs cassava with cowpeas. Both pairs switch crops after each successful harvest. Customize either crop and choose what happens after harvest. The preview shows bed count, growing days, potential yield and daily water demand. Story also estimates the first planting cost, including transport, after counting stores, incoming supplies and other queued orders. A quote does not reserve money or stock.
+**Quick greens** alternates radishes, ready in four weeks, with leafy greens. **Kitchen mix** plants sweet corn and bush beans in alternating rows. **Dry season** pairs cassava with cowpeas. The pairs switch crops after each successful harvest. Customize either crop and choose what happens after harvest. The preview shows bed count, growing days, potential yield and daily water demand. Story also estimates the first planting cost, including transport, after counting stores, incoming supplies and other queued orders. A quote does not reserve money or stock.
 
 Choose **Place field** to return to the previous game speed and pause state. As soon as play resumes, residents prepare the soil, collect planting stock, sow, irrigate, add compost to depleted soil, harvest, carry produce to storage and follow the planting plan. They also clear failed crops and try again. Players can leave the site alone. Open it to see the next task, who's working, and shortages or access problems. Fields, gardens and greenhouses share bed-level controls. Manual orders are optional.
 
@@ -51,6 +51,7 @@ One game day is 3,200 simulation seconds. `crops.js` is the only place a crop is
 
 | Crop | Growth days | Plants/m² | Potential fresh harvest kg/m² | Dry-weather demand L/m²/day | Harvest window days | Keeps (days) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Radishes (rabanete) | 28 | 40 | 0.5 | 3 | 4 | 5 |
 | Leafy greens (couve e alface) | 45 | 12 | 2 | 3 | 4 | 3 |
 | Bush beans (feijão) | 60 | 8 | 1.2 | 3 | 7 | 5 |
 | Sweet corn (milho verde) | 85 | 4 | 1.5 | 4 | 5 | 3 |
@@ -59,7 +60,9 @@ One game day is 3,200 simulation seconds. `crops.js` is the only place a crop is
 | Pumpkin (abóbora) | 100 | 1 | 1.5 | 3.5 | 14 | 30 |
 | Cowpeas (feijão-de-corda) | 70 | 6 | 0.5 | 2 | 7 | 4 |
 
-Calendar choices for the first three crops lie within the broad ranges in [University of Minnesota Extension's vegetable climate resources](https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/climate-resilience-resources-for-vegetable-growers-in-minnesota). The [University of Maryland sweet-corn guide](https://extension.umd.edu/resource/growing-sweet-corn-home-garden) provides a spacing reference. These sources do not establish local Brazilian crop performance: cultivar, soil and climate vary.
+Radishes are the quick first harvest of a new field. Their 28 days sit within Embrapa's commonly quoted 25–30, and an [Embrapa Agrobiologia trial](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/624194/1/cot048.pdf) harvested at 26 days. The 0.5 kg/m² yield rounds two Brazilian trials: [4.16 t/ha](https://periodicos.ufmg.br/index.php/ccaufmg/article/download/16063/18763/133520?inline=1) and 5.17 t/ha. Spacing, water demand and shelf life are authored estimates like the other crops.
+
+Calendar choices for greens, beans and corn lie within the broad ranges in [University of Minnesota Extension's vegetable climate resources](https://extension.umn.edu/agriculture/specialty-crops/vegetable-farming/climate-resilience-resources-for-vegetable-growers-in-minnesota). The [University of Maryland sweet-corn guide](https://extension.umd.edu/resource/growing-sweet-corn-home-garden) provides a spacing reference. These sources do not establish local Brazilian crop performance: cultivar, soil and climate vary.
 
 Cassava, sweet potato, pumpkin and cowpeas are staples of Brazilian smallholdings. Their cycle lengths, yields, water demand, shelf lives and town prices are authored estimates in the range commonly quoted for family farming (an eight-to-twelve-month cassava cycle, a four-month sweet potato); none has a cited reference in the calibration register yet. Three of them differ from the first crops in kind, not only in numbers:
 

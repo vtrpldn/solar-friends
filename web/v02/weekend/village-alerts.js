@@ -80,9 +80,9 @@ export function villageAlerts(s, needs) {
     const site = tank || tanks[0];
     const text = site && (wasteWarnings(site).join(' · ') || 'Latrine needs service');
     const hint = tank ? 'Queue waste collection.' : site ? 'Check the queued collection.' : 'Check toilet access and wash water.';
-    // Routine tank service takes 45 simulation seconds plus the walk there.
-    // Escalate sooner when somebody actually needs the facility.
-    const delay = tank ? 0 : waiting.length ? 30 : 90;
+    // Emptying a tank is routine: 45 simulation seconds, the walk there, and whatever its
+    // collector was finishing. It becomes news when nobody has it in hand, or when it drags on.
+    const delay = tank ? 0 : waiting.length ? 90 : 240;
     const who = waiting.length ? names(waiting) + (waiting.length === 1 ? ' is waiting. ' : ' are waiting. ') : '';
     add('sanitation', blocked, blocked ? 'Sanitation blocked' : 'Waste tank filling',
       who + (site ? label(site.id) + ' · ' + text + '. ' : '') + hint,

@@ -75,7 +75,7 @@ function renderVillageUpdate(panel,s,report,open,artwork) {
 }
 
 import {notebook} from './village-notebook.js';
-function renderOverview(panel,s,trends,open,illustrate) {
+function renderOverview(panel,s,trends,open,illustrate,act) {
   const report=villageReport(s), {issues,readings,sandbox}=report;
   function artwork(asset) {
     const img=el('img');
@@ -130,7 +130,7 @@ function renderOverview(panel,s,trends,open,illustrate) {
     around.append(link);
   }
   work.append(priorities,around);
-  panel.replaceChildren(reserve,note,notebook(s,open,PROJECTS,panel),work);
+  panel.replaceChildren(reserve,note,notebook(s,open,PROJECTS,panel,act),work);
 }
 
 const order=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
@@ -171,7 +171,7 @@ function comparisonTable(chosen,label,visit,differencesOnly) {
   return table;
 }
 
-export function createVillageScreens({panel,open,inspect,illustrate,batchOptions,changed}) {
+export function createVillageScreens({panel,open,inspect,illustrate,batchOptions,changed,goal}) {
   const selected=new Set();
   let managing=null;
 
@@ -374,7 +374,7 @@ export function createVillageScreens({panel,open,inspect,illustrate,batchOptions
     return {query,category,filter,sort,compare,differencesOnly,selected:[...selected],positions:{...positions}};
   }
   return {directoryState,render(view,s,trends,options) {
-    if(view==='overview'){managing=null;renderOverview(panel,s,trends,navigate,illustrate);}
+    if(view==='overview'){managing=null;renderOverview(panel,s,trends,navigate,illustrate,goal);}
     else if(view==='directory') {
       const searching=typeof options?.query==='string';
       if(options?.directory) {

@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="./quintal.css" />
     <link rel="stylesheet" href="./basic-needs.css" />
     <link rel="stylesheet" href="./camp.css" />
+    <link rel="stylesheet" href="./goals.css" />
     <link rel="stylesheet" href="./interface.css" />
     <link rel="stylesheet" href="./village-screen.css" />
     <link rel="stylesheet" href="./almanac-stores.css" />
@@ -190,6 +191,7 @@
       <button id="camp-essentials">Browse optional builds</button>
       <small>1–4 change speed · Space pauses</small>
     </aside>
+    <aside id="village-goals" class="paper" aria-label="Village goals" hidden></aside>
     <aside id="projects-panel" class="paper" hidden>
       <button class="panel-close" data-close-panel aria-label="Close projects">
         ×</button
@@ -271,6 +273,7 @@
           <label><span id="assembly-text"></span><progress id="construction-progress" max="1" value="0"></progress></label>
         </div>
         <small id="construction-workers"></small>
+        <p id="construction-reason"></p>
       </div>
       <p id="selected-benefit" class="hint" hidden></p>
       <section class="farm-readings" id="quintal-controls" aria-label="Farm management" hidden></section>

@@ -17,6 +17,8 @@
 //           through the dry season that slows the others
 // legume    can improve fertility for a following non-legume
 export const CROPS={
+ radish:{name:'Radishes',local:'rabanete',days:28,window:4,plants:40,yieldKg:.5,water:3,residue:.1,height:.2,shelf:5,price:70,start:['seed packets',.05,10],measure:['kg radishes',.002],
+  note:'The first harvest of a new field: small, crisp and ready in four weeks.'},
  greens:{name:'Leafy greens',local:'couve e alface',days:45,window:4,plants:12,yieldKg:2,water:3,residue:.3,height:.28,shelf:3,price:90,start:['seed packets',.02,10],measure:['kg leafy greens',.004],
   note:'Quick and productive, but thirsty and gone in three days.'},
  beans:{name:'Bush beans',local:'feijão',legume:true,days:60,window:7,plants:8,yieldKg:1.2,water:3,residue:.6,height:.65,shelf:5,price:160,start:['seed packets',.1,10],measure:['kg fresh beans',.002],

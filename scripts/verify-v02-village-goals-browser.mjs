@@ -1,0 +1,56 @@
+// The goals card in play: opens buildings and shifts, hides, comes back from the Almanac.
+import assert from 'node:assert/strict';
+import {launchBrowser} from './browser.mjs';
+import {serve} from './serve.mjs';
+import {village,seedSave,advanceUntil,addSite} from './fixtures.mjs';
+import {prepareCamp,arrangeGear} from '../web/v02/weekend/simulation.js';
+
+const {s}=village({camp:false});
+prepareCamp(s);
+arrangeGear(s);
+advanceUntil(s,()=>!s.unpack,{seconds:150});
+s.view={paused:true,speed:1,position:[20,35,20],target:[1,2,3],zoom:1};
+const site=addSite(s,'gathering',{x:36,z:30,built:false});
+const server=await serve(0),browser=await launchBrowser();
+const shot=(page,name)=>process.env.GOAL_CAPTURES&&page.screenshot({path:process.env.GOAL_CAPTURES+'/'+name+'.png'});
+try {
+  const page=await browser.newPage({viewport:{width:1280,height:800}});
+  page.setDefaultTimeout(12000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await seedSave(page,s,{once:true});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/v2/?mode=story');
+  const at=id=>page.locator(id), card=at('#village-goals');
+  await at('#world-loading').waitFor({state:'detached'});
+  await card.waitFor();
+  assert.match(await card.innerText(),/Settle in/);
+  await shot(page,'card');
+  assert.match(await card.locator('[data-goal="seats"]').innerText(),/loads carried over/,'a site says what it is waiting for');
+  await card.locator('[data-goal-act="first"]').click();
+  await card.locator('[data-goal-act="first"]').waitFor({state:'detached'});
+  await card.locator('[data-goal-act="open-stove"]').click();
+  await card.locator('[data-goal-act="stove"]').click();
+  await page.mouse.move(620,470);await page.mouse.move(640,480);
+  await at('#placement-quote').waitFor();
+  assert(await card.isHidden(),'placing has the screen to itself');
+  await shot(page,'placing');
+  await page.keyboard.press('Escape');
+  await card.locator('[data-goal-act="open-income"]').click();
+  await card.locator('[data-goal-act="income"]').click();
+  await page.locator('[data-roster="suggest"]').click();
+  assert.match(await page.locator('.shift-roster').innerText(),/8 hours/);
+  await shot(page,'shifts');
+  await page.keyboard.press('Escape');
+  await card.locator('[data-goal="income"].reached').waitFor();
+  await card.locator('.goals-hide').click();
+  assert(await card.isHidden());
+  await page.keyboard.press('h');
+  const goals=page.locator('.notebook [data-page="goals"]');
+  await goals.locator('summary').click();
+  await shot(page,'almanac');
+  await goals.getByText('Show goals beside the village').click();
+  await page.keyboard.press('Escape');
+  await card.waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('Village goals browser check passed.');
+} finally {await browser.close();server.close();}

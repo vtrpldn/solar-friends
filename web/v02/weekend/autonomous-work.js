@@ -6,6 +6,7 @@ import {FOOD_SERVINGS} from './food-storage.js';
 import {ITEMS} from './items.js';
 import {protectedStock} from './economy-policies.js';
 import {ANIMAL_CARE} from './asset-upkeep.js';
+import {FUEL,fuelTarget} from './home-cooking.js';
 
 // Residents start building work themselves. They keep a working stock of what
 // each completed building can make, and stop before shared storage fills.
@@ -116,6 +117,7 @@ export function autonomousWorkPlan(s,p,recipes,defs,api,batches=WORKING_BATCHES)
       reason=r.name+': materials held for another order or reserve.';
       continue;
     }
+    if (r.input[FUEL] && api.count(s,FUEL)-r.input[FUEL] < fuelTarget(s,defs,recipes)) { reason = r.name+': raw wood is kept for the camp stove.'; continue; }
     const blocked = api.blocker(s,p.id,id);
     if (blocked) { reason = `${r.name}: ${blocked}`; continue; }
     const batch = Object.values(r.output).reduce((a,b) => a+b, 0) - Object.values(r.input).reduce((a,b) => a+b, 0);

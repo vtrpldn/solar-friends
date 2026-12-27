@@ -4,6 +4,7 @@ import {basicNeeds,waterReserve} from './basic-needs.js';
 import {calendar} from './weather.js';
 import {eventSites} from './village-life.js';
 import {brl} from './money.js';
+import {goalChapter,goalList} from './goals-ui.js';
 
 const day=t=>calendar(t).absoluteDay+1;
 const decimal=n=>Number(n.toFixed(2));
@@ -39,7 +40,7 @@ export function register(s,filter=''){
   return rows;
 }
 
-export function notebook(s,open,defs,previous){
+export function notebook(s,open,defs,previous,act){
   const section=document.createElement('section');
   section.className='notebook';
   const add=(parent,tag,label)=>{
@@ -59,6 +60,15 @@ export function notebook(s,open,defs,previous){
     const story=s.mode!=='sandbox', supply=story?provisions(s):null, water=waterReserve(s);
     const first=story&&day(s.time)<=7&&!!s.gear&&!s.hideGuide;
     const guide=page('guide',first?'Around camp':story?'Camp guidance':'Living arrangements',first);
+    const chapter=act&&goalChapter(s);
+    if(chapter){
+      const goals=page('goals','Goals · '+chapter.title+' · '+(chapter.goals.length-chapter.left)+' of '+chapter.goals.length,!first);
+      if(s.goals?.hidden){
+        const show=add(goals,'button','Show goals beside the village');
+        show.type='button';show.onclick=()=>{act({unhide:true});show.remove();goals.querySelector('summary').focus();};
+      }
+      goals.append(goalList(s,chapter,act,true));
+    }
     let hide;
     if(first){
       hide=add(guide,'button','Hide introductory guidance');

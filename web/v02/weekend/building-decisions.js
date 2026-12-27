@@ -97,7 +97,7 @@ export function reviewParking(s,key,quote,issue,commit,afterClose) {
   show();
 }
 
-export function showPlacementQuote(card,name,quote,issue,sandbox) {
+export function showPlacementQuote(card,name,quote,issue,sandbox,caution='') {
   card.hidden=false;
   card.classList.toggle('blocked',!!issue || !!quote.error);
   const lines=[element('strong',name)];
@@ -108,5 +108,6 @@ export function showPlacementQuote(card,name,quote,issue,sandbox) {
       element('b',`Total · ${brl(quote.total)}`),
       element('span',`${brl(quote.remaining)} available after`));
   } else if(!quote.error)lines.push(element('span',sandbox?'Free in sandbox':'Materials in stock'));
+  if(caution)lines.push(element('span',caution,'decision-warning'));
   card.replaceChildren(...lines);
 }
