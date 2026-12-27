@@ -7,6 +7,7 @@ import {needMeters} from "./resident-needs.js";
 import {riverAccess} from "./river-layout.js";
 import {residentProject} from "./project-ui.js";
 import {projectLabel} from "./project-names.js";
+import {walkTasks} from "./walk-tasks.js";
 import {beginWalk,endWalk,walkBy,campLocation,carryingLoad,PROJECTS,footprint} from "./simulation.js";
 
 // Keep the orbit camera intact, including its saved framing and zoom.
@@ -31,6 +32,21 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
   };
 
   const picker=home.querySelector("select"), clock=hud.querySelector(".walk-clock");
+  const speed=hud.querySelector(".walk-speed"), jog=hud.querySelector(".walk-jog");
+  const speeds=Object.values(binding("speed").values);
+  // Each walk starts at a stroll, whatever speed the village was watched at.
+  let pace=1;
+  const setPace=value=>{pace=value;refreshAt=0;};
+  speed.onclick=()=>{setPace(speeds[(speeds.indexOf(pace)+1)%speeds.length]);canvas.focus();};
+  const tasks=walkTasks(hud,{paused,refocus:()=>canvas.focus(),onChange(){
+    if(!resident)return;
+    // Point the compass at the job while there is one, then back where the player had it.
+    const [name,,id]=destinations[picker.selectedIndex]||[];
+    if(tasks.working && name!=="Work")before=id??name;
+    landmarks(state(),resident,tasks.working?"Work":name==="Work"?before:id??name);
+    refreshAt=0;
+  }});
+  let before;
   const bell=hud.querySelector(".walk-alert"), care=hud.querySelector(".walk-care");
   const meters=hud.querySelector(".walk-needs"), actions=hud.querySelector(".walk-actions");
   let destinations=[], sites=[], refreshAt=0, lastActions="";
@@ -48,13 +64,18 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
     const job=residentProject(s,r);
     destinations=[["Camp",camp],["Commons",square?point(square):s.stock],["River",riverAccess(s.landSeed)]];
     if(house)destinations.push(["Home",point(house)]);
-    if(job)destinations.push(["Work",point(job)]);
+    if(job || tasks.working)destinations.push(["Work",job?point(job):r]);
     const options=sites.map(p=>[projectLabel(p,PROJECTS,s),point(p),p.id]).sort(([a],[b])=>a.localeCompare(b));
     destinations.push(["Map pin",mapPin()],...options);
     picker.replaceChildren(...destinations.map(([name],i)=>new Option(name,i)));
     const index=destinations.findIndex(([name,,id])=>(id??name)===selection);
     picker.selectedIndex=index>=0?index:square?1:0;
   }
+  // A job in hand moves its own destination: from the shelf to the site and back.
+  const bound=()=>{
+    const [name,place]=destinations[picker.selectedIndex];
+    return name==="Work" && tasks.goal || place;
+  };
   picker.onchange=()=>{refreshAt=0;canvas.focus();};
   const pause=()=>{togglePause();refreshAt=0;canvas.focus();};
   clock.onclick=pause;
@@ -70,13 +91,13 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
     const now=performance.now();
     if(now<refreshAt)return;
     refreshAt=now+200;
-    const goal=destinations[picker.selectedIndex][1];
+    const goal=bound();
     const dx=goal.x-r.x,dz=goal.z-r.z;
     const range=Math.round(Math.hypot(dx,dz)*METRES_PER_CELL);
     distance.textContent=range<2?"Here":range+" m";
     arrow.style.visibility=range<2?"hidden":"";
     const time=Math.floor(540+s.time*.45)%1440;
-    clock.textContent=String(Math.floor(time/60)).padStart(2,"0")+":"+String(time%60).padStart(2,"0")+(paused()?" · Paused · Resume":" · 1× · Pause");
+    clock.textContent=String(Math.floor(time/60)).padStart(2,"0")+":"+String(time%60).padStart(2,"0")+(paused()?" · Paused · Resume":" · "+pace+"× · Pause");
     const issues=urgent();
     bell.hidden=!issues.length;
     if(issues.length)bell.textContent=issues.length+" urgent · "+issues[0].title;
@@ -98,6 +119,8 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
     const dist=p=>Math.hypot(r.x-p.x,r.z-p.z);
     const friend=s.people.filter(p=>p!==r && !p.tentPhase && !p.canoe && p.action!=="town" && !p.outsideWork &&
       !(p.needTask?.private && p.needTask.elapsed>0) && dist(p)<2.5).sort((a,b)=>dist(a)-dist(b))[0];
+    jog.hidden=carryingLoad(r);
+    tasks.update(friend);
     const species=wildlife().nearby(camera.position);
     const signature=[nearest?.id,friend?.id,species].join("/");
     if(lastActions===signature)return;
@@ -120,6 +143,7 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
     session.abort();
     clear();
     endWalk(r);
+    tasks.end();
     resident=null;
     hud.hidden=true;
     canvas.setAttribute("aria-label",villageLabel);
@@ -141,6 +165,8 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
     if(event.type==="keyup")keys.delete(event.code);
     else if(binding("back").code.includes(event.code))leave();
     else if(binding("pause").code.includes(event.code)){if(!event.repeat)pause();}
+    else if(event.code in binding("speed").values)setPace(binding("speed").values[event.code]);
+    else if(binding("walk-act").walk.includes(event.code)){if(!event.repeat)tasks.press();}
     else keys.add(event.code);
   }
 
@@ -150,12 +176,13 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
     resident=r;
     lastActions='';refreshAt=0;
     camp=campLocation(s) || s.stock;
-    landmarks(s,r);
+    tasks.begin(s,r);
+    setPace(1);
+    landmarks(s,r,tasks.working?"Work":undefined);
     yaw=Math.atan2(camp.x-r.x,r.z-camp.z);
     pitch=-.09;
     stride=0;
     hud.querySelector("strong").textContent=r.name;
-    hud.querySelector(".walk-jog").hidden=carryingLoad(r);
     hud.hidden=false;
     canvas.setAttribute("aria-label","First person · "+r.name);
     canvas.setAttribute("aria-describedby",hud.id);
@@ -196,6 +223,12 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
     // Split the map's two panning clusters into walking and looking.
     const held=(direction,cluster=0)=>Number(keys.has(HELD[direction][cluster]));
     yaw+=(held("right",1)-held("left",1))*dt*1.85;
+    // Turn to a friend as they come over. Once the talk begins the player may look around.
+    const company=tasks.company;
+    if(company && dragging===null && !(r.needTask?.elapsed>1)){
+      const turn=Math.atan2(company.x-r.x,r.z-company.z)-yaw;
+      yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*5));
+    }
     pitch=clampPitch(pitch+(held("forward",1)-held("back",1))*dt*1.25);
     const right=held("right")-held("left"), forward=held("forward")-held("back");
     const fast=HELD.fast.some(code=>keys.has(code));
@@ -216,7 +249,7 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
       camera.position.x!==point.x || camera.position.z!==point.z || Math.abs(camera.position.y-eyeHeight-bounce)>.00001;
     if(changed || !dt)camera.position.set(point.x,eyeHeight+bounce,point.z);
     instruments(s,r);
-    const goal=destinations[picker.selectedIndex][1];
+    const goal=bound();
     arrow.style.transform="rotate("+(Math.atan2(goal.x-r.x,r.z-goal.z)-yaw)+"rad)";
     if(!changed && dt)return false;
     camera.rotation.set(pitch,-yaw,0,"YXZ");
@@ -229,5 +262,5 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
   }
 
   hud.querySelector(".walk-exit").onclick=()=>leave();
-  return {camera,enter,update,get resident(){return resident;}};
+  return {camera,enter,update,get resident(){return resident;},get pace(){return pace;}};
 }

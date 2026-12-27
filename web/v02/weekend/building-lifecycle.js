@@ -1,3 +1,4 @@
+import {passesOver} from './resident-control.js';
 import {shelterGoats} from './animal-care.js';
 import {recoveryRate} from '../library/physical-calibration.js';
 import {eventSiteError} from './village-life.js';
@@ -102,7 +103,7 @@ export function removalStep(s,r,dt,api){
  let p,spot;
  for(const site of s.projects){
   const job=site.removal;
-  if(!job||s.people.some(a=>a!==r&&a.removalJob===site.id&&!a.needTask&&!a.tentPhase&&a.energy>=25))continue;
+  if(!job||passesOver(r,site)||s.people.some(a=>a!==r&&a.removalJob===site.id&&!a.needTask&&!a.tentPhase&&a.energy>=25))continue;
   if(s.people.some(a=>a.restSite===site.id&&a.tentPhase)){job.status='Waiting for residents to leave';continue;}
   if(job.work>=job.required&&settlementBlocked(s,site,api))continue;
   spot=api.workSpot(s,r,site);

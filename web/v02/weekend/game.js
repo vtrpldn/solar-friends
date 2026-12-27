@@ -3860,7 +3860,7 @@ function frame(now) {
       accumulator = result.accumulator;
       previousMotion = captureMotion(s);
     }
-    accumulator = simulationFrame(accumulator, wall, () => walk.resident ? 1 : simulationSpeed(s, speed), step => {
+    accumulator = simulationFrame(accumulator, wall, () => walk.resident ? walk.pace : simulationSpeed(s, speed), step => {
       previousMotion = captureMotion(s);
       tick(s, step, step, frameTicks++ > 0);
     }, undefined, pace);
