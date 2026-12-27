@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sound room · Solar Friends</title>
+<link rel="stylesheet" href="sound-room.css">
+<script type="module" src="sound-room.js"></script>
+</head>
+<body>
+<header><a href="./menu.html">☀ &nbsp; Solar Friends</a><span>Developer tools</span></header>
+<main>
+<h1>Sound room</h1>
+<p>These are the game’s own sounds at the game’s own levels, as heard right beside the camera. The volumes here start at the game’s defaults and are not saved.</p>
+<div class="volumes">
+ <label>Village sounds <input id="village" type="range" min="0" max="100" value="40"><output></output></label>
+ <label>Interaction sounds <input id="effects" type="range" min="0" max="100" value="45"><output></output></label>
+</div>
+<section><h2>Scenes</h2><p>Each scene runs the game’s listening rules on a small invented village.</p><div id="scenes" class="cards"></div></section>
+<div id="sounds"></div>
+<p id="status" role="status"></p>
+</main>
+</body>
+</html>

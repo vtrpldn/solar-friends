@@ -4036,7 +4036,12 @@ function frame(now) {
   const residentSeconds=paused || document.hidden ? 0
     : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
   animateResidents(residentSeconds, visual, arrivalTime);
-  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL);
+  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL,PROJECTS);
+  if(!scalePreview&&!menuPreview){
+    const view=walk.resident?walk.camera:camera,side=view.matrixWorld.elements;
+    whistle.village({s,actors,paused,defs:PROJECTS,metres:METRES_PER_CELL,focus:walk.resident?view.position:controls.target,
+      right:{x:side[0],z:side[2]},zoom:walk.resident?1:camera.zoom},dt);
+  }
   if(!scalePreview && !menuPreview)streetLife(s,actors,visual,residentSeconds,whistle,walk.resident?walk.camera.position:controls.target);
   visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
