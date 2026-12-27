@@ -47,7 +47,7 @@ export const HINTS = {
   // Almanac and Systems pages
   overview: {title: 'Village overview', text: () => [
     'Everything here is read from the village as it stands. Goals unlock nothing and can be met in any order.',
-    'The seven-day outlook assumes today’s habits continue, so check it after changing shifts, purchases or crops.']},
+    'The seven-day outlook counts rostered shifts, groceries, crops about to ripen, agreed sales and bills. It leaves out new building, so check it before you start one.']},
   directory: {title: 'Buildings', text: () => [
     'A building works when residents can walk to it, it has the supplies, power or water it needs, and it is switched on.',
     'Shelves close to where people live and work save them walking.']},
