@@ -10,6 +10,7 @@ export const LOADS={
   fibres:6,biomass:4,air_clay:8,briquettes:4,
   // A bench holds about a day of one resident's work.
   sift:8,mould:8,ram:5,plaster_mix:8,wash:6,shape:3,
+  walls:20,tiles:8,
   split:4,panels_woven:3,
   carbon:3,mature:3,mulch:3,
 };

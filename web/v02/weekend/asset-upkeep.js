@@ -1,4 +1,5 @@
 import {passesOver} from './resident-control.js';
+import {replacementHours} from '../library/construction-times.js';
 import {weathering} from './house-comfort.js';
 import {practise} from './resident-decisions.js';
 import {STARTING_BUDGETS} from './starting-budgets.js';
@@ -161,7 +162,7 @@ export function serviceParts(job){
  return job.replacementParts||job.overhaul||(job.soil?{compost:job.compost}:job.battery?{batteries:1,electrical:1}:{tools:1,hardware:1});
 }
 export const serviceCost=(parts,materials)=>Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
-export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWater,workSpot,careOnly=false,serviceShelf){
+export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWater,workSpot,careOnly=false,serviceShelf,defs={}){
  const u=upkeep(s);if(r.cargo||r.removalJob||r.outsideWork||(r.operation&&r.action!=='service'))return false;
  const ready=j=>{
   if(passesOver(r,j))return false;
@@ -229,7 +230,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  if(!go(s,r,target))return true;
  if(care&&!job.waterPaid){if(!useWater(s,p.id,care.water,false)){job.status='Waiting for animal drinking water';return true;}job.waterPaid=true;}
  job.status=care?'Feeding and caring for animals':job.soil?'Spreading compost over the planting area':job.replacementParts?'Replacing worn equipment or roof materials':job.battery?'Replacing the battery':job.overhaul?'Overhauling a neglected building':'Resident servicing equipment';job.work+=dt*practise(s,r,care?'animals':job.soil?'farming':'utilities',dt);r.work+=dt;r.energy=Math.max(0,r.energy-dt*.12);
- if(job.work>=(care?.work||(job.replacementParts?1800:job.soil?60:job.battery?360:job.overhaul?480:240))){
+ if(job.work>=(care?.work||(job.replacementParts?replacementHours(defs[p.key],job.replacementParts)*60/.45:job.soil?60:job.battery?360:job.overhaul?480:240))){
   if(care){
    const a=ensureAnimalCare(s,p,job.care);
    if(job.graze)a.grassKg-=1;
@@ -245,7 +246,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  }
  return true;
 }
-export function upkeepText(s){const u=upkeep(s);return `${u.jobs.length} service jobs · ${brl(u.used)} / ${brl(u.dailyBudget)} daily materials allowance. Routine service uses one tool pack, one fastener pack and 108 resident-minutes. Below 40% condition a building needs an overhaul with more parts and twice the work. Battery replacement uses a battery unit, one electrical pack and 162 resident-minutes; capacity falls to 80% over eight years. Pumps are replaced after 10 years, roofs after 20 and panels after 25; these use the actual replacement parts and 13.5 resident-hours. Supplies must already be in stores. ${u.jobs.some(j=>j.status?.startsWith('Needs'))?'Service is waiting for materials or budget.':''}`;}
+export function upkeepText(s){const u=upkeep(s);return `${u.jobs.length} service jobs · ${brl(u.used)} / ${brl(u.dailyBudget)} daily materials allowance. Routine service uses one tool pack, one fastener pack and 108 resident-minutes. Below 40% condition a building needs an overhaul with more parts and twice the work. Battery replacement uses a battery unit, one electrical pack and 162 resident-minutes; capacity falls to 80% over eight years. Pumps are replaced after 10 years, roofs after 20 and panels after 25; these use the actual replacement parts and take hours in proportion, about 1.5 per m² of roof. Supplies must already be in stores. ${u.jobs.some(j=>j.status?.startsWith('Needs'))?'Service is waiting for materials or budget.':''}`;}
 function validCareJobs(s,jobs){
  const reserved=new Set();
  for(const j of jobs){

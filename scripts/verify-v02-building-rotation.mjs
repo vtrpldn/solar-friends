@@ -42,7 +42,7 @@ for (const key of ["workshop","home-cottage","home-longhouse",...HOME_DESIGNS.ma
   // validate the reserved destination and its serialized rotation above.
   if(key==='workshop'&&rotation===0){
     enableFastNavigation(s);
-    advance(s,{seconds:6400,until:()=>!p.removal});
+    advance(s,{seconds:32000,dt:.5,until:()=>!p.removal});
     assert.equal(p.removal, undefined, "residents finish relocation");
     assert.equal(p.rotation, (rotation + 1) % 4);
   }

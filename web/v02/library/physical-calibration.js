@@ -12,7 +12,10 @@ export const shell = {
   standardWallKg: 80,
   // Installed thickness (m) and effective dry density (kg/m³).
   walls: { adobe_bricks: [0.2, 1750], blocks: [0.14, 1850], rammed: [0.3, 1900], bricks: [0.09, 900] },
-  wallHours: { adobe_bricks: 3, blocks: 2.1, rammed: 3.8, lattice: 2.8 },
+  // Rammed sections already carry their tamping, so this covers forms and lifts.
+  wallHours: { adobe_bricks: 3, blocks: 2.1, rammed: 1, lattice: 2.8 },
+  // Rafters and battens 0.80 (SINAPI 92541), clay tiles 0.70 (SINAPI 94201).
+  roofHours: 1.5,
 };
 export const masonryHours = shell.masonHours + shell.helperHours;
 export const wallArea = ([x, z]) => 2 * (x + z) * 2 * shell.height * (1 - shell.openingFraction);

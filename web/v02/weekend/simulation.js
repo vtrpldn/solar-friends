@@ -67,6 +67,8 @@ import {coolStoredFood} from './cold-storage.js';
 import {shadeStoredFood} from './camp-buildings.js';
 import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,foodStorageStep,mealAllowance,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
 import {recordProduction,validProductionAccounting} from './production-accounting.js';
+import {applyConstructionTimes} from '../library/construction-times.js';
+import {holdsSite,validStacks} from './curing-stacks.js';
 import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSION} from './construction-specs.js';
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
 import {returnPickup,pickupFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
@@ -225,6 +227,7 @@ registerGathering(PROJECTS,PROCESSES);
 Object.assign(PROJECTS, OPENING_PROJECTS);
 PROJECTS.well.materials={...PROJECTS.well.materials,tank:4};
 applyConstructionSpecs(PROJECTS);
+applyConstructionTimes(PROJECTS);
 PROJECTS.well.legacyMaterials={...PROJECTS.well.materials,tank:1};
 // Preserve the pre-calibration paid quantities for older unsnapshotted projects.
 PROJECTS.solar_farm.legacyMaterials={...PROJECTS.solar_farm.materials};
@@ -607,7 +610,7 @@ export function productionBlocker(s, site, recipe) {
   if(def.equipmentRepair && equipmentSummary(s,def.equipmentRepair).borrowers.length>0)return 'Return borrowed equipment before repairing it.';
   if(def.equipmentRepair && equipmentSummary(s,def.equipmentRepair).wear<=0)return 'This equipment does not need repair.';
   if(recipe==='solar_upgrade' && p.solarUpgrade)return 'Rooftop solar is already installed.';
-  if ((s.operations || []).some((o) => o.site === p.id && !o.done && !o.water &&
+  if ((s.operations || []).some((o) => o.site === p.id && holdsSite(o) &&
     !(restoresTools(recipe) && stalledForTools(s,o,PROCESSES))))
     return "This site already has a job.";
   if ((p.noAccessUntil || 0) > s.time)
@@ -4963,7 +4966,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       // Off duty: what is in hand was finished above. Animals, a hungry or thirsty village
       // and, in rain, work under a roof still get done; everything else waits.
       if (pending.offDuty && !r.cargo && !r.outsideWork) {
-        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf)) continue;
+        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf,PROJECTS)) continue;
         // Feeding needs fresh water even when rain or night stops field work.
         if (animalCarePending && operationsPending && operationalWork(s,r,i,dt,true)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
@@ -4976,7 +4979,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         continue;
       }
       if (!r.cargo && !r.operation && !r.outsideWork && !r.removalJob && r.action !== 'service') {
-        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf)) continue;
+        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf,PROJECTS)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
         if(!r.job && pending.topUp && operationalWork(s,r,i,dt,false,'drink'))continue;
@@ -4996,7 +4999,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         outsideWorkStep(s,r,dt,go,say,materialText);
         continue;
       }
-      if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf))continue;
+      if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf,PROJECTS))continue;
       const activeOperation = operationsPending && s.operations.find(o => o.id === r.operation && !o.done);
       if(activeOperation && !r.job && operationalWork(s,r,i,dt,false,workGroup(activeOperation,PROCESSES))) continue;
       if (s.infrastructure.lines?.length && installLine(s, r, dt)) continue;
@@ -5643,6 +5646,7 @@ function restoreState(text, fail) {
       ['field plans',()=>s.projects.every(p=>validFieldPlan(p.plantingPlan))],
       ['Local supplies', () => s.projects.every(validLocalSupply)],
       ['Batch loads', () => validLoads(s)],
+      ['Curing stacks', () => validStacks(s)],
       ['Local production', () => validIndustry(s,PROJECTS)],
       ['Biology', () => validBiology(s,PROCESSES)],
       ['OutsideWork', () => validOutsideWork(s)],

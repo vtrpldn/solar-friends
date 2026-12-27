@@ -25,7 +25,7 @@ assert.equal(plan(s,key,x,z),'');
 const pier=s.projects.at(-1);
 assert.match(placementError(s,'hydro',x,z-6),/buoy/);
 assert.equal(route(s,s.stock,deck),null);
-advanceUntil(s,()=>pier.work>=PROJECTS[key].work,{seconds:3*DAY,dt:.5,message:'build fishing pier'});
+advanceUntil(s,()=>pier.work>=PROJECTS[key].work,{seconds:12*DAY,dt:.5,message:'build fishing pier'});
 assert(route(s,s.stock,deck));
 assert.equal(route(s,deck,{...deck,z:deck.z+1}),null,'cannot walk off the pier into the ocean');
 

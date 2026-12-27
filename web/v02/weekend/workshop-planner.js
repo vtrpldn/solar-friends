@@ -1,5 +1,6 @@
 import {forecastBill,designBill} from './production-plan.js';
 import {loadSize} from './batch-loads.js';
+import {chainDays,holdsSite} from './curing-stacks.js';
 import {seasonAt} from './biological-production.js';
 import {protectedStock} from './economy-policies.js';
 import {carriedStock} from './stores.js';
@@ -98,7 +99,7 @@ export function runWorkshops(s,defs,recipes,{count,queue,room}){
   const busy=new Set(),coming={};
   for(const o of s.operations||[]){
     if(o.done||o.water)continue;
-    busy.add(o.site);
+    if(holdsSite(o))busy.add(o.site);
     const items=pendingOf(o,recipes);
     room-=volume(items);
     for(const [id,n] of Object.entries(items))coming[id]=(coming[id]||0)+n;
@@ -187,9 +188,9 @@ export function waitingDays(steps,s,defs,recipes,biology){
   for(const [key,n] of Object.entries(steps)){
     const days=biology[key]?.days;
     const sites=tendedProjects(s,defs).filter(p=>!p.removal&&defs[p.key].kind===recipes[key].kind&&p.work>=defs[p.key].work).length;
-    const loads=Math.ceil(n/loadSize(key)),rounds=Math.ceil(loads/Math.max(1,sites));
-    rows.push({key,n,loads,sites,days:days?rounds*days:0});
-    if(days)longest=Math.max(longest,rounds*days);
+    const loads=Math.ceil(n/loadSize(key)),wait=days?chainDays(key,days,n,sites,loadSize(key)):0;
+    rows.push({key,n,loads,sites,days:wait});
+    longest=Math.max(longest,wait);
   }
   return {rows,longest};
 }
