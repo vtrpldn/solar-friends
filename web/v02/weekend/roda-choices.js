@@ -57,8 +57,8 @@ const CHOICES = {
   },
   company: {label: 'Stop work to talk', effect: () => 'For a week, people pause their work for a conversation much sooner.'},
   play: {label: 'Free afternoons', effect: () => 'For a week, people break for something they enjoy sooner. Work slows a little.'},
-  promise_home: {label: 'Promise them a home', promise: 28, effect: () => 'They will wait four weeks for a permanent bed. A broken promise hurts more than no answer.'},
-  promise_place: {label: 'Promise somewhere to unwind', promise: 21, effect: () => 'They will wait three weeks for a leisure place such as a hammock. A broken promise hurts.'},
+  promise_home: {label: 'Promise them a home', promise: 90, effect: () => 'They will wait three months for a permanent bed. A broken promise hurts more than no answer.'},
+  promise_place: {label: 'Promise somewhere to unwind', promise: 30, effect: () => 'They will wait a month for a leisure place such as a hammock. A broken promise hurts.'},
   leave: {label: 'Not this week', effect: () => 'Nothing changes. They will remember.'},
 };
 const OFFERED = {
@@ -90,7 +90,7 @@ export function choose(s, item, id, defs) {
   for (const r of s.people) if (askers.includes(r.id)) {
     const w = wellbeing(r);
     w.heardUntil = s.time + 7 * DAY; w.ignored = Math.max(0, w.ignored - 1);
-    // An answer buys someone with notice another week to see it work.
+    // An answer buys someone with notice more time to see it work.
     if (w.leaving?.topic === item.topic) w.leaving.answered = true;
   }
   return '';

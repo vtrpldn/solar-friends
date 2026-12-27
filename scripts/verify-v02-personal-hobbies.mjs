@@ -20,7 +20,7 @@ tick(s,.1);
 assert.equal(artist.needTask?.animation,'sketch');
 advance(s,{seconds:5});
 assert(!artist.mind?.album);
-advance(s,{seconds:32});
+advance(s,{seconds:45});
 assert.equal(artist.mind.album.pages,1);
 assert(!personalVisit(s,artist,null));
 const copy=restore(save(s));

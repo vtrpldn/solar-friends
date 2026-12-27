@@ -30,6 +30,7 @@ const quiet = {say() {}, note() {}};
   assert(job, 'the cable is offered: ' + jobsInReach(v, r).map(j => j.label));
   assert.match(job.label, /^Lay the cable from /);
   assert.equal(takeUpWork(v, r, job), '');
+  line.work = line.required - 600; // two days of cable, most of it already in
   for (let i = 0; i < 20000 && line.work < line.required; i++) {
     const w = workStep(v, r);
     assert(w, 'the job stays in hand');
@@ -53,6 +54,10 @@ const quiet = {say() {}, note() {}};
   assert(!tieBetween(s, iara, bento), 'what lay between two people goes with the one who leaves');
   assert(!reached());
   assert.equal(welcomeResident(s, 'joana', home.id), '');
+  assert.equal(s.people.length, 4, 'they have a home to pack up first');
+  assert(!reached(), 'saying yes is not yet living here');
+  s.community.arrivals[0].day = 0;
+  advance(s, {seconds: 1});
   assert.equal(s.people.length, 5);
   assert(reached());
   reload(s);

@@ -1,7 +1,7 @@
 import {campLoads} from './portable-camp.js';
 import {calendar,HOUR,weatherAt} from './weather.js';
 import {foodPortions} from './food-storage.js';
-import {profileFor} from './resident-personality.js';
+import {profileFor,FULL_EXPERIENCE} from './resident-personality.js';
 import {atOdds} from './friction.js';
 import {workPreference,aspirationStatus} from './resident-mind.js';
 import {nodeIndex,tendedProjects} from './wild-land.js';
@@ -21,7 +21,29 @@ export function discipline(op,recipe){
   if(['workshop','supply-5'].includes(recipe?.kind))return 'carpentry';
   if(['garden','orchard','greenhouse','grove','quintal','coffee','seed-house'].includes(recipe?.kind))return 'farming';
 }
-export const level=(r,field)=>Math.floor((r.practice?.[field]||0)/300);
+// Hands-on time behind each level, in sim seconds. The basics take 20 hours and a
+// trade course 160. Level 5 is a full apprenticeship. Sources: docs/people-times.md.
+export const SKILL_HOURS=[0,20,160,1000,4000,8000];
+const LEVELS=SKILL_HOURS.map(h=>h*HOUR), MASTERY=LEVELS.at(-1);
+export const level=(r,field)=>{
+  const time=r.practice?.[field]||0;
+  let rank=0;while(rank<5&&time>=LEVELS[rank+1])rank++;
+  return rank;
+};
+// How far along the present level someone is, 0 to 1.
+export function levelProgress(r,field){
+  const rank=level(r,field);
+  return rank===5?1:((r.practice?.[field]||0)-LEVELS[rank])/(LEVELS[rank+1]-LEVELS[rank]);
+}
+// Older saves counted a level every 300 seconds, and a full work bonus after
+// 1,500. Keep what each resident had reached on the new scale.
+export function migratePractice(r){
+  for(const [field,n] of Object.entries(r.practice||{})){
+    const rank=Math.min(5,Math.floor(n/300));
+    r.practice[field]=rank===5?MASTERY:LEVELS[rank]+(n/300-rank)*(LEVELS[rank+1]-LEVELS[rank]);
+  }
+  r.work=Math.max(r.work,Math.min(1,r.work/1500)*FULL_EXPERIENCE);
+}
 // Five levels. A more experienced friend working alongside a learner
 // accelerates learning, never the consumption or creation of materials.
 export function practise(s,r,field,dt){
@@ -32,17 +54,7 @@ export function practise(s,r,field,dt){
       p.action===r.action && !p.walk.length && Math.hypot(p.x-r.x,p.z-r.z)<=4 &&
       (p.job!=null && p.job===r.job || p.operation!=null && p.operation===r.operation));
     r.practice??={};
-    let practice=r.practice[field]||0, time=dt*(teacher?1.5:1);
-    // Frequent field work earns the first level normally. Each later level
-    // takes twice as much hands-on time. Apply the new rate at each boundary.
-    if(field==='farming'){
-      for(let i=rank;i<5 && time>0;i++){
-        const cost=2**i, remaining=(i+1)*300-practice;
-        practice+=Math.min(remaining,time/cost);
-        time-=remaining*cost;
-      }
-      r.practice[field]=practice;
-    }else r.practice[field]=Math.min(1500,practice+time);
+    r.practice[field]=Math.min(MASTERY,(r.practice[field]||0)+dt*(teacher?1.5:1));
   }
   return (1+rank*.02)*restedPace(s,r);
 }
@@ -53,7 +65,7 @@ export function rememberAssignment(s,r){
 export function validDecisions(r,time){
   const p=r.practice,h=r.resumeWork;
   return (p===undefined || !!p && typeof p==='object' && !Array.isArray(p) &&
-    Object.entries(p).every(([field,n])=>Object.hasOwn(disciplines,field)&&Number.isFinite(n)&&n>=0&&n<=1500)) &&
+    Object.entries(p).every(([field,n])=>Object.hasOwn(disciplines,field)&&Number.isFinite(n)&&n>=0&&n<=MASTERY)) &&
     (h===undefined || !!h && ['operation','project'].includes(h.kind) &&
      Number.isSafeInteger(h.id) && h.id>=0 && Number.isFinite(h.until) && h.until>=0 && h.until<=time+2*HOUR+.001);
 }

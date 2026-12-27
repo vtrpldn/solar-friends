@@ -66,13 +66,13 @@ export function shareLunch(s,r,task,dt){
     const place=visit.lunch.seat||other;
     return Math.hypot(seat.x-place.x,seat.z-place.z)<2.5;
   });
-  r.needs.fun=Math.min(100,r.needs.fun+dt*.08*lunch.comfort);
+  r.needs.fun=Math.min(100,r.needs.fun+dt*.02*lunch.comfort);
   if(!company.length)return;
-  r.needs.social=Math.min(100,r.needs.social+dt*(.22+.08*lunch.comfort));
+  r.needs.social=Math.min(100,r.needs.social+dt*(.055+.02*lunch.comfort));
   if((lunch.together=(lunch.together||0)+dt)>=6&&!lunch.bonded){
     lunch.bonded=true;
     // Each of the two counts their half of a meal together.
-    for(const p of company)shareTime(s,r,p,.375);
+    for(const p of company)shareTime(s,r,p,.28);
     for(const p of company)shareRitual(s,r,p,'lunch',lunch.label,lunch.key);
   }
 }

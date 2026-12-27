@@ -224,7 +224,7 @@ export function outsideWorkStep(s, r, dt, go, say, format) {
     }
   } else if (work.phase === 'away') {
     r.action = 'outside';
-    r.energy = Math.max(25, r.energy - dt * .06);
+    r.energy = Math.max(25, r.energy - dt * .04);
     for (const key of ['hunger', 'bladder', 'bowels', 'hydration']) r.needs[key] = Math.max(55, r.needs[key]);
     if (work.exports && !work.tradeSettled && s.time >= marketArrival(s, job, work)) {
       settleExports(s, work, transact, format);

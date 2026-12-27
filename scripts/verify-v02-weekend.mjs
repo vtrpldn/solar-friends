@@ -21,7 +21,7 @@ function place(s,key){
 for(const camp of ['shade','entrance','clearing']){
  const s=fresh(camp);assert.equal(s.money,STARTING_CAPITAL.modest);
  for(const key of ['gathering','shelter','tarp-stores'])place(s,key);
- assert(!canFinish(s));runUntil(s,6400,()=>canFinish(s));
+ assert(!canFinish(s));runUntil(s,6*3200,()=>canFinish(s));
  for(const key of ['gathering','shelter','tarp-stores'])assert(finished(s,key),`${camp}: ${key}`);
  assert(s.people.every(r=>Number.isFinite(r.x)&&Number.isFinite(r.z)&&r.energy>=0&&r.energy<=100));
  assert(s.people.some(r=>r.work>0),'residents actually supply and construct the camp');

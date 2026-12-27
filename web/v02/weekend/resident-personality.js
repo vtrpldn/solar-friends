@@ -137,7 +137,10 @@ for(const [id,n] of Object.entries(newcomers)){
   };
 }
 export const profileFor=r=>PROFILES[r.id]||PROFILES.iara;
-export function workMultiplier(r,key){return hydrationWorkFactor(r)*(profileFor(r).strengths.includes(key)?1.25:1)*(1+Math.min(.15,Math.max(0,r.work||0)/10000));}
+// A year of full-time work, 2,000 hours in sim seconds, for the whole 15% bonus.
+export const FULL_EXPERIENCE=2000*400/3;
+export const experienceBonus=r=>.15*Math.min(1,Math.max(0,r.work||0)/FULL_EXPERIENCE);
+export function workMultiplier(r,key){return hydrationWorkFactor(r)*(profileFor(r).strengths.includes(key)?1.25:1)*(1+experienceBonus(r));}
 export function friendshipLabel(score){return score>=64?'Close friends':score>=24?'Growing closer':'Getting to know each other';}
 
 const relatedPastime={

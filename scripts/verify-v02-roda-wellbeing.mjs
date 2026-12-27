@@ -4,7 +4,7 @@ import {village, addSite, advance, DAY, HOUR} from './fixtures.mjs';
 import {PROJECTS, applicants, welcomeResident, save, restoreWithReason, tick} from '../web/v02/weekend/simulation.js';
 import {ensureCommunity} from '../web/v02/weekend/village-life.js';
 import {mood, moodLabel, workPace, wellbeing, wellbeingStep, wellbeingLines, breakThreshold} from '../web/v02/weekend/wellbeing.js';
-import {holdRoda, rodaStep, LEAVE_STRAIN} from '../web/v02/weekend/roda.js';
+import {holdRoda, rodaStep, patience, noticeDays, LEAVE_STRAIN} from '../web/v02/weekend/roda.js';
 import {choicesFor, choose} from '../web/v02/weekend/roda-choices.js';
 import {lookAround} from '../web/v02/weekend/newcomer-visit.js';
 import {removeResident} from '../web/v02/weekend/departures.js';
@@ -110,6 +110,18 @@ function noticed() {
   const weeks = new Set(); for (let w = 0; w < 24; w++) { s.time += 7 * DAY; applicants(s).forEach(id => weeks.add(id)); }
   assert(weeks.has('bento'), 'in time they may ask to come home');
 }
+// Loneliness is not hunger: a month of silence and a month's notice.
+{
+  const {s} = village({buildings: ['gathering'], time: SUNDAY}), c = ensureCommunity(s), r = s.people[1];
+  assert.equal(patience('social'), 4); assert.equal(noticeDays('food'), 7);
+  for (let week = 0; week < 5; week++) {
+    assert(!r.wellbeing?.leaving, 'week ' + week);
+    strain(r, 'social', 60); holdRoda(s, c, [], voices);
+    if (week < 4) s.time += 7 * DAY;
+  }
+  const {leaving} = r.wellbeing;
+  assert.equal(leaving.topic, 'social'); assert.equal(leaving.decide - leaving.since, 30);
+}
 // Never below three residents, never on comforts alone, never in Sandbox.
 {
   const {s} = village({time: SUNDAY}), c = ensureCommunity(s);
@@ -131,7 +143,9 @@ function noticed() {
   const ill = s.people.filter(r => r.wellbeing.ill);
   assert.equal(ill.length, 2); assert(workPace(s, ill[0]) < .7); reload(s, 'illness');
   assert(villageAlerts(s).some(a => a.id === 'illness'));
-  hours(60, {hunger: 90, hydration: 90});
+  hours(24, {hunger: 90, hydration: 90});
+  assert(ill.every(r => r.wellbeing.ill), 'a day is not enough');
+  hours(36, {hunger: 90, hydration: 90});
   assert(!s.people.some(r => r.wellbeing.ill)); reload(s, 'recovered');
 }
 // Applicants look before they move in.
@@ -146,6 +160,7 @@ function noticed() {
   assert.match(welcomeResident(s, 'joana', home.id), /mood/);
   for (const r of s.people) delete r.wellbeing;
   assert.equal(welcomeResident(s, 'joana', home.id), '');
+  s.community.arrivals[0].day = 0; tick(s, .1);
   assert.equal(s.people.at(-1).wellbeing?.heardUntil, undefined, 'nobody arrives with a head start');
   reload(s, 'welcomed');
 }

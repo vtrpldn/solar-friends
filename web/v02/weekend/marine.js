@@ -86,7 +86,7 @@ export function fishStock(s){
 export function settleFishery(s,rate){
   if(!s.fishery||fishRecovery(s)===rate)return;
   const {capacity}=fishStock(s);
-  s.fishery={kg:Math.min(capacity,s.fishery.kg+capacity/8*rate*(s.time-s.fishery.at)/DAY),at:s.time};
+  s.fishery={kg:Math.min(capacity,s.fishery.kg+capacity/STOCK_DAYS*rate*(s.time-s.fishery.at)/DAY),at:s.time};
 }
 export function fishBlocker(s,id){
   const {available,daily}=fishStock(s);

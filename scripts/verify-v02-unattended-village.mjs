@@ -12,7 +12,9 @@ assert.equal(planField(village, 35, 24, [2, 2]), '');
 for (const resident of village.people) setOutsideWork(village, resident, true);
 village.autoBuy = true;
 // Use the default daily allowance so 12-portion orders can cover 15 meals.
-const startingCash = village.money;
+// Groceries come in orders of 12 portions at R$120, so count the stock left on the last day too.
+const portions = () => village.materials.food + village.materials.meals;
+const startingCash = village.money, startingFood = portions();
 let hungryHours = 0;
 let thirstyHours = 0;
 for (let day = 0; day < 14; day++) {
@@ -26,10 +28,11 @@ for (let day = 0; day < 14; day++) {
     if (village.people.some(r => r.needs.hydration < 10)) thirstyHours++;
   }
 }
-console.log('Two-week cash change', (village.money-startingCash).toFixed(2), 'hourly samples below threshold', {hungryHours,thirstyHours});
+const change = village.money - startingCash, stocked = (portions() - startingFood) * 10;
+console.log('Two-week cash change', change.toFixed(2), 'change in food stock', stocked, 'hourly samples below threshold', {hungryHours,thirstyHours});
 assert.equal(hungryHours, 0, 'residents avoid critical hunger at every hourly sample');
 assert.equal(thirstyHours, 0, 'residents avoid critical thirst at every hourly sample');
-assert(village.money >= startingCash, 'outside wages cover recurring costs over two full weeks');
+assert(change + stocked >= 0, 'outside wages cover recurring costs over two full weeks');
 assert(village.projects.find(p => p.key === 'field').cultivation.beds.every(b => b.stage === 'growing'));
 assert(restore(save(village)), 'unattended village can be reloaded');
 console.log('PASS two unattended weeks with paid food, growing crops, solvent finances and hourly hunger and hydration checks');

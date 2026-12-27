@@ -55,12 +55,18 @@ try {
   await story.click('[data-page-section=invite]');
   assert.equal(await story.locator('[data-neighbour=candidate] option').count(),3);
   await story.click('[data-neighbour=welcome]');
-  await story.waitForSelector('#neighbours-screen-invite:has-text("6 / 20 residents")');
+  // In Story they give notice and pack before they come.
+  await story.waitForSelector('#neighbours-screen-invite:has-text("Joana is moving in on Day 31")');
+  assert.match(await story.innerText('#neighbours-screen-invite'),/5 \/ 20 residents/);
   assert.equal(await story.locator('[data-neighbour=candidate] option').count(),2);
+  if(process.env.SOLAR_EVIDENCE_DIR)await story.screenshot({path:process.env.SOLAR_EVIDENCE_DIR+'/moving-in.png'});
   await story.keyboard.press('Escape');
   await story.click('[data-panel-toggle=people]');
-  await story.click('[data-resident=joana] button');
-  assert.equal(await story.innerText('#resident-detail h2'),'Joana');
+  assert.match(await story.innerText('#community-view'),/Joana moves in on Day 31/);
+  await story.click('[data-resident=iara] button');
+  await story.click('[data-resident-tab=Skills]').catch(()=>story.click('button:text-is("Skills")'));
+  assert.match(await story.innerText('#resident-detail'),/Farming · 0\/5 · 0 h/);
+  if(process.env.SOLAR_EVIDENCE_DIR)await story.screenshot({path:process.env.SOLAR_EVIDENCE_DIR+'/skills.png'});
   assert.deepEqual(errors,[]);
   console.log('PASS group picker, auto-layout, reload, profile search, invitations and live roster updates');
 } finally {

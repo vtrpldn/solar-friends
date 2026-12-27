@@ -82,7 +82,7 @@ console.log('PASS: separate pee/bowel needs, toilet waste, camp fallback, home a
 }
 {
  const s=fresh(),r=s.people[0];r.energy=10;
- let inside=false;assert(run(s,300,()=>{inside ||=r.tentPhase==='inside';return inside&&!r.tentPhase&&r.energy>=60;}),'low-energy resident sleeps and wakes');
+ let inside=false;assert(run(s,400,()=>{inside ||=r.tentPhase==='inside';return inside&&!r.tentPhase&&r.energy>=60;}),'low-energy resident sleeps and wakes');
 }
 {
  const s=fresh(),r=s.people[0];r.needs.hunger=5;assert.equal(plan(s,'gathering',29,35),'');
