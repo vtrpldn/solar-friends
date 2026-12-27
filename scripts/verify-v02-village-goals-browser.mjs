@@ -26,6 +26,8 @@ try {
   assert.match(await card.innerText(),/Settle in/);
   await shot(page,'card');
   assert.match(await card.locator('[data-goal="seats"]').innerText(),/loads carried over/,'a site says what it is waiting for');
+  assert.equal(await card.locator('[data-goal-act="roof"]').count(),1,'with the table under way, the card moves on to the next goal');
+  await card.locator('[data-goal-act="open-seats"]').click();
   await card.locator('[data-goal-act="first"]').click();
   await card.locator('[data-goal-act="first"]').waitFor({state:'detached'});
   await card.locator('[data-goal-act="open-stove"]').click();

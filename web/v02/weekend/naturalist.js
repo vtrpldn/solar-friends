@@ -90,6 +90,7 @@ export function showJournal(host,s,{locate,answered,replant}){
   const {sites,stock,error}=replant.plan(),button=planting.firstChild;
   button.textContent=sites?'Replant '+sites+' cleared '+(sites===1?'place':'places'):'Replant cleared places';
   button.disabled=!!error||!sites;
+  button.dataset.disabledReason=error||'No cleared places to replant yet.';
   planting.lastChild.textContent=error||stock+' native seedlings in store. Gaps beside standing trees come first.';
  }
  planting.firstChild.onclick=()=>{const text=replant.run();offerReplanting();planting.lastChild.textContent=text;};

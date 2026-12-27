@@ -1227,8 +1227,9 @@ function message(t) {
   if ($("message").textContent !== t) $("message").textContent = t;
   $("message").hidden = !t;
   $("management-message").textContent = t;
+  $("people-message").textContent = t; // The residents window covers the message bar.
   if (t && !placing && s.stage !== 'arrival' && !s.arrivalAnimating)
-    messageTimer = setTimeout(() => { $("message").textContent = ''; $("message").hidden = true; }, 6000);
+    messageTimer = setTimeout(() => { $("message").textContent = $("people-message").textContent = ''; $("message").hidden = true; }, 6000);
 }
 let activeSaveSlot;
 try { activeSaveSlot=villageSaves.active(s.mode||"story"); } catch {}
@@ -1828,6 +1829,7 @@ function activateMap(e) {
       refreshUI();
     } else message(shaped.error);
     $("terrain-level").textContent = flattenLevel === null ? "Flatten uses the height of your first click." : `Flatten height: ${flattenLevel.toFixed(1)} m`;
+    updateFlattenPick();
     return;
   }
   if (placing) {
@@ -2701,6 +2703,7 @@ $("queue-production").onclick = () => {
 };
 $("toggle-building").onclick = () => {
   if (!switchBuilding(s.infrastructure,selected)) return;
+  message(s.infrastructure.nodes[selected].enabled ? "Power switched on." : "Power switched off. This building stops working until you switch it on again.");
   if (lenses.active === 'power') lenses.update(performance.now(), true);
   persist();
   renderUI();
@@ -2747,10 +2750,19 @@ let openPanel = null, flattenLevel = null, residentsWasPaused = false, trayWasPa
 const terrainHistory = [];
 const terrainBrush = new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffe1a0,depthTest:false}));
 terrainBrush.visible = false; terrainBrush.renderOrder = 10; scene.add(terrainBrush);
-$("terrain-tool").onchange = $("terrain-pick").onclick = () => {
+function resetFlatten() {
   flattenLevel = null;
   $("terrain-level").textContent = "Flatten uses the height of your first click.";
-};
+  updateFlattenPick();
+}
+function updateFlattenPick() {
+  const button = $("terrain-pick");
+  button.hidden = $("terrain-tool").value !== "flatten";
+  button.disabled = flattenLevel === null;
+  button.textContent = flattenLevel === null ? "Next click sets the height" : "Pick a new flatten height";
+}
+$("terrain-tool").onchange = $("terrain-pick").onclick = resetFlatten;
+updateFlattenPick();
 $("terrain-undo").onclick = () => {
   const {result, refund} = undoShaping(s, terrainHistory);
   if (result === 'empty') return;
@@ -2790,6 +2802,7 @@ function setPanel(panel) {
     if(!$("people").open){
       $("community-view").querySelector('input').value='';
       $("community-view").querySelector('select').value='all';
+      $("people-message").textContent='';
       residentsWasPaused=holdPause();$("people").showModal();}
   } else if($("people").open) $("people").close();
   openPanel = panel;
