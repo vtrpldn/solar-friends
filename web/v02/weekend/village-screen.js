@@ -5,6 +5,8 @@ import {canSwitchBuilding} from './infrastructure.js';
 import {setSearchHint} from './keyboard-shortcuts.js';
 import {buildingRows,normalizeSearch,villageReport} from './village-report.js';
 import {formatTrend} from './resource-trends.js';
+import {brl} from './money.js';
+import {lastDay} from './finances.js';
 import {campLoads} from './portable-camp.js';
 import {PROJECTS,requiredLoads,buildQueue} from './simulation.js';
 import {constructionProgress} from './construction-logistics.js';
@@ -89,8 +91,12 @@ function renderOverview(panel,s,trends,open,illustrate,act) {
     card.append(heading,el('strong',row.value),el('span',row.text));
     const free=sandbox && ['money','meals'].includes(row.key);
     const rate=trends?.[row.key];
-    if(!free && rate!=null) {
-      const trend=formatTrend(rate,row.key==='money',row.unit?' '+row.unit:'');
+    if(!free && row.key==='money') {
+      // Wages and groceries come in lumps, so money is a daily total rather than an hourly rate.
+      const {everyday}=lastDay(s);
+      if(everyday)card.append(el('b',(everyday<0?'−':'+')+brl(Math.abs(everyday))+' in 24 h, without building',everyday<0?'falling':''));
+    } else if(!free && rate!=null) {
+      const trend=formatTrend(rate,row.unit?' '+row.unit:'');
       card.append(el('b',trend,rate<-.05?'falling':''));
     }
     reserve.append(card);

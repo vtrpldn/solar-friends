@@ -9,7 +9,7 @@ import {roomFor, used} from './stores.js';
 import {wasteWarnings} from './session-ui.js';
 import {pantryForecast} from './food-planning.js';
 import {plannedFood} from './money-ahead.js';
-import {spendableMoney} from './procurement-budget.js';
+import {buildingMoney} from './procurement-budget.js';
 import {brl} from './money.js';
 
 const pair = (n,max,unit) => max ? outOf(n,max,unit) : '';
@@ -90,14 +90,14 @@ export function villageReport(s) {
   const stalled=rows.filter(r=>r.attention);
   if(stalled.length) add(false,stalled.length+' building'+(stalled.length===1?' needs':'s need')+' attention',
     stalled[0].name+' · '+(stalled[0].detail || stalled[0].status),'Show buildings','directory',{filter:'attention'});
-  if(!sandbox && spendableMoney(s)<=(s.expansionReserve??0)) add(false,'Little cash for new plans',
+  if(!sandbox && buildingMoney(s)===0) add(false,'Little cash for new plans',
     'Review reserved funds and town shifts before ordering materials.','See finances','finances');
   issues.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
   const readings=[
     {name:'Drinking water',value:amount(water.litres)+' L',text:sandbox?'Hydration maintained':water.hours==null?'No local demand':(water.hours>=48?amount(water.hours/24)+' days':amount(water.hours)+' h')+' at current use',key:'water',unit:'L',screen:'water'},
     {name:'Ready food',value:sandbox?'Unlimited':amount(forecast.portions)+' portions',text:sandbox?'Sandbox':forecast.served+' / '+forecast.target+' over '+amount(reserveDays(s))+' days',key:'meals',unit:'portions',screen:'food'},
     {name:'Usable battery',value:amount(battery.available)+' kWh',text:battery.disconnected?amount(battery.disconnected)+' kWh switched off':power.summary,key:'power',unit:'kWh',screen:'power'},
-    {name:'Savings',value:sandbox?'Unlimited':brl(s.money),text:sandbox?'Sandbox':brl(spendableMoney(s))+' available',key:'money',unit:'',screen:'finances'}
+    {name:'Savings',value:sandbox?'Unlimited':brl(s.money),text:sandbox?'Sandbox':brl(buildingMoney(s))+' for building',key:'money',unit:'',screen:'finances'}
   ];
   return {issues,readings,sandbox,stock,capacity,built:rows.filter(r=>!r.building).length,
     building:rows.filter(r=>r.building).length,sanitation,stalled:stalled.length};

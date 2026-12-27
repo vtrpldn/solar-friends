@@ -213,6 +213,17 @@ export function openTrip(s,id,materials){
  })||null;
 }
 export function pickupFare(s,id,materials){return returnPickup(s)||id&&openTrip(s,id,materials)?0:transportCost(s);}
+// Transport for several packs, {material: packs}. One drive brings all that fits in the car, and a
+// drive already under way costs nothing more. A supplier truck charges for every order.
+export function errandFare(s,packs,materials){
+ const wanted=Object.entries(packs).filter(([,n])=>n>0);
+ if(!wanted.length)return 0;
+ if(s.deliveryOnly)return wanted.reduce((n,[,count])=>n+count,0)*transportCost(s);
+ const {kg,m3}=cargoSize(Object.fromEntries(wanted.map(([id,n])=>[id,n*materials[id].quantity])));
+ const drives=Math.max(1,Math.ceil(Math.max(kg/TRADE_RULES.cargoKg,m3/TRADE_RULES.cargoM3)-1e-8));
+ const riding=wanted.every(([id])=>!pickupFare(s,id,materials));
+ return (drives-(riding?1:0))*transportCost(s);
+}
 
 // Allow enough whole orders to feed everyone for a day, even if each needs
 // its own trip. A manually chosen limit (including zero) always wins.

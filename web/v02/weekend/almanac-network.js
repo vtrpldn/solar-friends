@@ -77,7 +77,7 @@ function renderWatershed(root, s, trends) {
     row.append(label, level);
     if (rate != null) {
       const change = document.createElement('span');
-      change.textContent = formatTrend(rate, false, ' L');
+      change.textContent = formatTrend(rate, ' L');
       if (rate <= -.05) change.className = 'network-warning';
       row.append(change);
     }

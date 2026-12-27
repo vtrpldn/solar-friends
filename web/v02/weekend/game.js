@@ -68,7 +68,8 @@ import {comfortText} from './house-comfort.js';
 import {renderLocalParts} from './local-parts-ui.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
-import {spendableMoney} from './procurement-budget.js';
+import {buildingMoney,spendableMoney} from './procurement-budget.js';
+import {lastDay} from './finances.js';
 import {tradeQuote,transportCost,pendingExports} from './physical-trade.js';
 import {installLenses} from './lenses.js';
 import {simulationSpeed, simulationFrame, catchUpFrame, createPace, resetPace, laggingSpeed, restoredView, wasteWarnings, operationalStatus, buildingBenefit} from './session-ui.js';
@@ -79,6 +80,7 @@ import {renderCommunity,suggestBed} from './community-overview.js';
 import { homeReachable, availableHomes, homeResidents, assignHome } from './simulation.js';
 import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
+import { dryingSignature, looksYoung, seedlingModel, seedlingStep, sizeStand, standSize, youngAsset, youngScale } from './growth-look.js';
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
 import { bridgeWidthScale, siteDimensions, projectDescription } from './site-space.js';
@@ -100,7 +102,7 @@ import {fieldWildlife} from "./field-wildlife.js";
 import { constructionProgress } from "./construction-logistics.js";
 import { createPlannedSites } from "./planned-sites.js";
 import { BUILD_CATEGORIES, buildingCategory, inBuildCategory, isBuildOption } from "./build-categories.js";
-import {createResourceTrends,resourceSnapshot,formatTrend} from './resource-trends.js';
+import {createResourceTrends,resourceSnapshot} from './resource-trends.js';
 import {materialTooltip} from './material-tooltip.js';
 import {installHints} from './hints.js';
 import {BUILDING_HINTS} from './hint-texts.js';
@@ -454,7 +456,7 @@ scene.add(ground);
 const horizon=walkingHills(ground,s.landSeed);
 scene.add(horizon.mesh);
 const rain = createRain(ground);
-scene.add(rain.mesh);
+scene.add(rain.mesh, rain.splashes);
 const finishStatic = model => compactModel(paintVillageModel(model));
 let accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
 scene.add(accessRoad);
@@ -537,14 +539,15 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes} = {}) {
+function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes, stand, young} = {}) {
   const model=tidalStage!==null ? createTidalStation(tidalStage) :
     createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed), production);
+  if(stand)sizeStand(model,stand.key,stand.size);
   if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
   const g = id==='clothesline'||id==='hammock'?paintVillageModel(model):finishStatic(model);
-  if(TREE_SPECIES[id])foliageWind.apply(mergeTreeColours(g));
+  if(TREE_SPECIES[id]||young)foliageWind.apply(mergeTreeColours(g));
   g.position.copy(world(x, z));
   g.rotation.y = rotation;
   scene.add(g);
@@ -879,6 +882,8 @@ function natureModel(p, def, depositKind) {
   const [w, d] = footprint(p), centre = world(p.x + (w - 1) / 2, p.z + (d - 1) / 2);
   const ground = (x, z) => elevationAt(centre.x + x, centre.z + z, s.elevationSeed, s.terrainPads) - centre.y;
   const raw = depositKind ? depositModel(depositKind, s.landSeed, p, depositStep(s.landSeed, p, PROCESSES[depositKind]), ground) : stumpModel(s, p, def.asset);
+  const seedling = depositKind ? null : seedlingStep(s, p);
+  if (seedling !== null) raw.add(seedlingModel(def.asset, seedling));
   const root = finishStatic(raw);
   scene.add(root);
   return root;
@@ -902,7 +907,7 @@ function syncBuildings() {
   }
   syncTerrain();
   ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
-    p => treeLook(s, PROJECTS, p));
+    p => treeLook(s, PROJECTS, p), p => heightShare(treeGrowth(p, calendar(s.time).absoluteDay)));
   syncNatureScatter();
   groundWear?.settle(s.projects,PROJECTS,footprint);
   autoConnectUtilities(s, PROJECTS);
@@ -917,7 +922,9 @@ function syncBuildings() {
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
     const harvest=fraction>=1&&(p.key==='quintal'||p.key==='solar-dryer');
-    const farmSignature=harvest?harvestSignature(p,s):cultivation&&cultivationSignature(p,s);
+    const stand=fraction>=1?standSize(s,p):1;
+    const drying=fraction>=1&&dryingSignature(s,p);
+    const farmSignature=drying||(stand<1?`stand:${stand}`:harvest?harvestSignature(p,s):cultivation&&cultivationSignature(p,s));
     let id = def.asset;
     if(GATHERING[p.key]&&(p.readyAt>s.time||(GATHERING[p.key].gatherLimit&&(p.extracted||0)>=GATHERING[p.key].gatherLimit)))id+='-gathered';
     if (p.key === "goat-pasture-empty" && p.stocked) id = "goat_pasture";
@@ -928,7 +935,8 @@ function syncBuildings() {
     const depositKind = natureLook && p.natural ? {'supply-2':'earth','supply-3':'stone'}[p.key] : null;
     const stump = natureLook && p.felled && def.kind === 'wild-tree';
     if (depositKind) id += `@${depositStep(s.landSeed, p, PROCESSES[depositKind])}`;
-    if (stump) id += stumpIsFresh(s, p) ? '@fresh-stump' : '@stump';
+    if (stump) id += (stumpIsFresh(s, p) ? '@fresh-stump' : '@stump') + (seedlingStep(s, p) ?? '');
+    if (def.kind === 'wild-tree' && looksYoung(s, p)) id = youngAsset(id);
     if (
       fraction < 1 &&
       assets.has(`${id}-construction-${fraction < 0.5 ? 0 : 1}`)
@@ -956,7 +964,7 @@ function syncBuildings() {
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
-        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
+        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest||drying?farmSignature:undefined, stand:stand<1?{key:p.key,size:stand}:null, young:!!p.young,
           tidalStage:isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null},
       );
       if (p.key === "road" && !finishedRoad) {
@@ -1005,7 +1013,7 @@ function syncBuildings() {
       const look = treeLook(s, PROJECTS, p);
       applyTreeLook(entry.root, look, (x, z) => elevationAt(x, z, s.elevationSeed, s.terrainPads));
       entry.growing = !!p.young;
-      if (p.young) entry.root.scale.multiplyScalar(heightShare(treeGrowth(p, calendar(s.time).absoluteDay)));
+      if (p.young) entry.root.scale.multiplyScalar(youngScale(s, p, def.asset));
       if (menuPreview && !p.felled) entry.root.scale.multiplyScalar(1.7);
       if (!p.felled && !entry.shaped) { shapeTree(entry.root, look); entry.shaped = true; }
       if (p.felled) {
@@ -3002,13 +3010,13 @@ function renderSupplyCounters(needs) {
     disabledReason(button, "Wait for the residents to arrive and choose a campsite to manage village supplies.");
     button.disabled = !active;
   }
-  const rate=trends?.money??null;
+  const flow=sandbox?null:lastDay(s);
+  const signed=n=>(n<0?'−':n>0?'+':'')+brl(Math.abs(n));
   const trend=savings.querySelector('.resource-trend');
-  trend.textContent=sandbox?'Unlimited':rate===null?'':formatTrend(rate,true);
-  trend.dataset.direction=rate>.05?'up':rate<-.05?'down':'flat';
-  savings.title='Open finances. '+(sandbox?'Unlimited in sandbox.':rate===null?
-    'The hourly trend appears after five in-game minutes.':
-    `Savings: ${trend.textContent} net change over the last in-game hour, or time observed since loading. Includes spending and deliveries.`);
+  trend.textContent=sandbox?'Unlimited':flow.everyday?signed(flow.everyday)+' in 24 h':'';
+  trend.dataset.direction=flow?.everyday>0?'up':flow?.everyday<0?'down':'flat';
+  savings.title='Open finances. '+(sandbox?'Unlimited in sandbox.':`Last 24 hours: ${signed(flow.everyday)||brl(0)} from everyday life, such as wages, food and bills`+
+    (flow.building?`, and ${signed(flow.building)} on building.`:'. Nothing spent on building.')+` ${brl(buildingMoney(s))} is free for building.`);
   applyShortcutHints(document);
   renderBasicNeeds(supplies,s,needs);
   if ($("systems-menu").open) renderSystemsSummary();
@@ -3452,7 +3460,7 @@ function renderBuildCatalog() {
     const blocked = s.mode !== "sandbox" && missing.length > 0 && !!purchase.error;
     const footprint = PROJECTS[key].size.join("×");
     const total = purchase.total;
-    const shortfall = (s.expansionReserve ?? 0)-purchase.remaining;
+    const shortfall = -purchase.remaining;
     b.querySelector(".build-cost").textContent = s.mode === "sandbox" ? `Free · ${footprint}`
       : !missing.length ? `Materials in stock · ${footprint}`
       : s.autoBuy === false ? `Missing materials · auto-buy off · ${footprint}`
@@ -4032,7 +4040,12 @@ function frame(now) {
   const residentSeconds=paused || document.hidden ? 0
     : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
   animateResidents(residentSeconds, visual, arrivalTime);
-  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL);
+  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL,PROJECTS);
+  if(!scalePreview&&!menuPreview){
+    const view=walk.resident?walk.camera:camera,side=view.matrixWorld.elements;
+    whistle.village({s,actors,paused,defs:PROJECTS,metres:METRES_PER_CELL,focus:walk.resident?view.position:controls.target,
+      right:{x:side[0],z:side[2]},zoom:walk.resident?1:camera.zoom},dt);
+  }
   if(!scalePreview && !menuPreview)streetLife(s,actors,visual,residentSeconds,whistle,walk.resident?walk.camera.position:controls.target);
   visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
@@ -4040,7 +4053,7 @@ function frame(now) {
   riverTime += ambientMotion ? dt : 0;
   river.update(riverTime);
   if(ocean)ocean.update(riverTime,tideAt(visual.time).level);
-  rain.update(s.rain && !reducedMotion(), dt, walk.resident ? 1 : camera.zoom);
+  rain.update(s.rain && !reducedMotion(), dt, walk.resident ? 1 : camera.zoom, lightingAt(visual.time).sun.daylight);
   updateSunlight(visual.time, dt);
   if (!menuPreview && now - lastUI > 450) {
     if (s.log[0] !== latestMessage) {
@@ -4323,6 +4336,16 @@ function animateResidents(seconds, visual, arrivalTime) {
     if(motion==='walk' && r.downtime?.kind==='walk'){
       for(const arm of g.rig.arms){
         arm.shoulder.rotation.x=.48;arm.elbow.rotation.x=-.65;
+      }
+    }
+    // Caught out in the rain: chin down, and a hand over the head for anyone without a hat.
+    const wet=g.userData.wet=THREE.MathUtils.damp(g.userData.wet||0,s.rain && motion==='walk' && !g.rig.plate ? 1 : 0,4,seconds);
+    if(wet>.01){
+      const arm=g.rig.arms[i%2];
+      g.rig.head.rotation.x+=.2*wet;
+      if(!g.rig.hat){
+        arm.shoulder.rotation.x=THREE.MathUtils.lerp(arm.shoulder.rotation.x,-2.35,wet);
+        arm.elbow.rotation.x=THREE.MathUtils.lerp(arm.elbow.rotation.x,-1.25,wet);
       }
     }
     if(motion==='work' && r.needs?.fun>80 && r.energy>55)

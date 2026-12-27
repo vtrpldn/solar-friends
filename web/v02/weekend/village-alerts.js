@@ -8,6 +8,7 @@ import {lineOffer} from './utility-lines.js';
 import {farmAlerts} from './farm-alerts.js';
 import {nodeIndex, tendedProjects} from './wild-land.js';
 import {wasteWarnings} from './session-ui.js';
+import {toiletOpen} from './sanitation.js';
 import {spendableMoney} from './procurement-budget.js';
 import {activeTrips, purchaseQuantity} from './trip-state.js';
 import {equipmentSummary} from './equipment.js';
@@ -77,7 +78,7 @@ export function villageAlerts(s, needs) {
   }
   // A working camp latrine and residents briefly waiting their turn are normal.
   const service = new Set(s.operations?.filter(o => !o.done && o.water?.service).map(o => o.site));
-  const tanks = nodes.filter(n => wasteWarnings(n).length || n.id === 0 && n.capacity[3] && n.capacity[3] - n.water[3] < 1.5);
+  const tanks = nodes.filter(n => wasteWarnings(n).length || n.id === 0 && n.capacity[3] && !toiletOpen(n));
   const tank = tanks.find(n => !service.has(n.id));
   const blocked = status('sanitation') === 'alert';
   if (tank || blocked) {
@@ -85,7 +86,7 @@ export function villageAlerts(s, needs) {
     const site = tank || tanks[0];
     const text = site && (wasteWarnings(site).join(' · ') || 'Latrine needs service');
     const hint = tank ? 'Queue waste collection.' : site ? 'Check the queued collection.' : 'Check toilet access and wash water.';
-    // Emptying a tank is routine: 45 simulation seconds, the walk there, and whatever its
+    // Emptying a tank is routine: under a minute of simulation, the walk there, and whatever its
     // collector was finishing. It becomes news when nobody has it in hand, or when it drags on.
     const delay = tank ? 0 : waiting.length ? 90 : 240;
     const who = waiting.length ? names(waiting) + (waiting.length === 1 ? ' is waiting. ' : ' are waiting. ') : '';
@@ -112,7 +113,7 @@ export function villageAlerts(s, needs) {
     if (cars && !s.deliveryOnly)
       add('cars', cars === 2, cars === 2 ? 'Both cars are out of service' : 'A car is out of service',
         'Check the maintenance budget and spare parts to restore town pickups.', 'Review upkeep', 'finances', {section: 'budgets'});
-    const repairs = stalledRepairs(s, MATERIALS, {fare: pickupFare(s)});
+    const repairs = stalledRepairs(s, MATERIALS, {fare: id => pickupFare(s, id, MATERIALS)});
     if (repairs) {
       const {job, count, hint} = repairs;
       add('repairs', false, count === 1 ? 'A repair is waiting for parts' : count + ' repairs are waiting for parts',

@@ -3,8 +3,8 @@ import {bedLayout, fieldSizeValid, seedUnits, farmAutoBuy} from './cultivation.j
 import {fieldPlanting} from './field-plan.js';
 import {createFieldPreview, FIELD_TINTS} from './field-preview.js';
 import {fieldPlacementError, planField, MATERIALS, plantingPacks} from './simulation.js';
-import {transportCost} from './physical-trade.js';
-import {spendableMoney} from './procurement-budget.js';
+import {errandFare} from './physical-trade.js';
+import {buildingMoney} from './procurement-budget.js';
 import {brl} from './money.js';
 
 const presets = [
@@ -59,16 +59,17 @@ function seedEstimate(s,beds,ids,plan) {
     const id = seedId(ids[i]);
     needed[id] = (needed[id]||0) + seedUnits({...b,density:1});
   });
-  let cost=0, trips=0;
+  const buying={};
+  let cost=0;
   for (const [id,amount] of Object.entries(needed)) {
     const packs=plantingPacks(s,id,amount);
     cost+=packs*MATERIALS[id].price;
-    trips+=packs;
+    if(packs)buying[id]=packs;
   }
-  if (!trips) return 'First planting covered by stores and deliveries.';
+  if (!cost) return 'First planting covered by stores and deliveries.';
   if (!(plan.autoBuy??farmAutoBuy(s))) return 'Planting will wait for supplies. Auto-buy is off.';
-  const total=cost+trips*transportCost(s);
-  const waiting=total+(s.expansionReserve??0)>spendableMoney(s);
+  const total=cost+errandFare(s,buying,MATERIALS);
+  const waiting=total>buildingMoney(s);
   return `First planting ≈ ${brl(total)} incl. transport${waiting?' · May wait for funds':''}`;
 }
 

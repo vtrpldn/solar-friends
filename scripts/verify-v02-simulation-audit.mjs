@@ -38,6 +38,8 @@ assert.equal(fridge.foodStorage.lots.meals.find(l=>l.chilled).n,40);
 
 const sanitation=await fixture('starved-catalog');
 enableFastNavigation(sanitation);
+tick(sanitation,.1);
+{const n=sanitation.infrastructure.nodes[100];n.water[2]=0;n.water[3]=n.capacity[3];}
 for(let i=0;i<100;i++)tick(sanitation,.1);
 assert(sanitation.operations.some(o=>o.site===100 && o.water?.service),'full sewage tank requests service independently of greywater');
 console.log('PASS automatic cooking with pending bed work, parked pickup cancellation, fridge overflow and full sewage service');

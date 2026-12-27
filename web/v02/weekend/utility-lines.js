@@ -2,7 +2,7 @@ import {hasPowerService, POWER_LOAD, siteCapacity} from './infrastructure.js';
 import {nodeIndex} from './wild-land.js';
 import {withdraw} from './stores.js';
 import {transact} from './finances.js';
-import {spendableMoney} from './procurement-budget.js';
+import {buildingMoney} from './procurement-budget.js';
 import {reserveSupplier, supplierError} from './supplier-stock.js';
 import {deliveryFare} from './physical-trade.js';
 import {tripEstimate, LABOURER_RATE} from './economy-reference.js';
@@ -103,7 +103,7 @@ export function lineQuote(s, kind, cells, materials, crew = false) {
   const wages = crew ? Math.round(hours * LABOURER_RATE * 100) / 100 : 0;
   const cost = Math.round((goods + fare + wages) * 100) / 100;
   const error = buy && supplierError(s, {[id]: buy}, materials) ||
-    (cost > spendableMoney(s) ? crew ? 'Not enough available money for the crew and supplies.' : 'Not enough available money for the missing supplies.' : '');
+    (cost > buildingMoney(s) ? crew ? 'Not enough available money for the crew and supplies.' : 'Not enough available money for the missing supplies.' : '');
   return {id, parts, own, buy, goods, fare, wages, cost, hours, error};
 }
 
@@ -132,7 +132,7 @@ export function layLine(s, id, kind, materials, changeMaterial, crew = false) {
   if (quote.buy) {
     if (!reserveSupplier(s, {[quote.id]: quote.buy}, materials)) return 'The supplier is out of stock today.';
     transact(s, -quote.goods, 'construction', 'Supplies for a ' + LINE_KINDS[kind].name);
-    transact(s, -quote.fare, 'transport', 'Supplier delivery freight');
+    transact(s, -quote.fare, 'freight', 'Supplier delivery freight');
     // Packs are sold whole. The spare ones go to the stores.
     const spare = quote.buy - (quote.parts - quote.own);
     if (spare) changeMaterial(s, quote.id, spare);

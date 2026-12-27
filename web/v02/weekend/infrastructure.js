@@ -14,9 +14,10 @@ import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
 import {COLD_STORAGE} from './cold-storage.js';
 import {spendableMoney} from './procurement-budget.js';
 import {gridLive,validOutage} from './grid-outages.js';
-import {exportEnergy,settleCredits,validCredits} from './grid-credits.js';
+import {creditOutlook,exportEnergy,settleCredits,validCredits} from './grid-credits.js';
 import {priorityRank,untouchable,validPriorities} from './power-priority.js';
 import {transact} from './finances.js';
+import {CAMP_TANK_L,isToilet,toiletCapacity,toiletOpen} from './sanitation.js';
 import {waterFactor} from './world-settings.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
 // v2 port of v1 electricity and water ownership rules. No renderer dependency.
@@ -32,6 +33,23 @@ export function gridBill(grid) {
   const minimum = GRID_POWER.minimumKwh * GRID_TARIFF * (connected / CYCLE);
   return {imported, minimum, topUp: Math.max(0, minimum - imported * GRID_TARIFF),
     unpaid, daysLeft: Math.max(1, Math.ceil((CYCLE - elapsed - CLOCK_EPSILON) / DAY))};
+}
+
+// Grid money for the next few days: imports at this cycle's pace, plus whatever falls due.
+export function gridCostAhead(s, days) {
+  const grid = s.infrastructure?.grid, bill = grid?.bill;
+  if (s.mode === 'sandbox' || !bill) return 0;
+  const elapsed = bill.elapsed / DAY, left = GRID_POWER.cycleDays - elapsed;
+  // The first hours of a cycle say little about a day.
+  const perDay = grid.enabled && elapsed >= .5 ? bill.imported / elapsed : 0;
+  let cost = bill.unpaid + perDay * days * GRID_TARIFF;
+  if (left <= days) {
+    const imported = bill.imported + perDay * left, connected = bill.connected / DAY + (grid.enabled ? left : 0);
+    cost += Math.max(0, GRID_POWER.minimumKwh * connected / GRID_POWER.cycleDays - imported) * GRID_TARIFF;
+    const {saving, shared} = creditOutlook(grid, imported - GRID_POWER.minimumKwh);
+    cost -= saving + (grid.shareCredits ? shared : 0);
+  }
+  return cost;
 }
 
 function validGridBill(grid) {
@@ -183,7 +201,7 @@ const emptyPens = new WeakMap();
 export const WELL_RECOVERY = 250;       // WaterAid: a dug well with a handpump serves about 300 people
 const PIPE_FLOW = 800;           // 25 mm pipe, 60 m long, with 2 m of head
 export const SEWAGE_TREATED = 100 / 24; // Embrapa: a five-person biodigester takes about 100 L a day
-const GAS_PER_LITRE = .005;      // about 25 L of gas per person per day at the village's 5.5 L of sewage
+const GAS_PER_LITRE = .015;      // about 25 L of gas per person per day at the village's 1.7 L of sewage
 const DIGESTION_HOURS = 20 * 24; // Embrapa: at least 20 days in the tanks
 export const BATTERY_RATE = .5;         // share of its capacity a lithium battery takes or gives in an hour
 const CAPACITY = {
@@ -193,9 +211,9 @@ const CAPACITY = {
   'water-pump':[12,0,0,0],
   well: [2000, 0, 0, 0],
   "water-storage": [500, 0, 0, 0],
-  home: [8, 0, 24, 16],
+  home: [8, 0, 24, toiletCapacity('home')],
   kitchen: [6, 0, 24, 0],
-  eco_toilet: [8, 0, 16, 16],
+  eco_toilet: [8, 0, 16, toiletCapacity('eco_toilet')],
   garden: [16, 0, 0, 0],
   quintal: [240, 0, 0, 0],
   calcadao: [0, CALCADAO.capacity, 0, 0],
@@ -238,13 +256,15 @@ export function ensureInfrastructure(s) {
     kind: "camp",
     x: s.stock.x,
     z: s.stock.z,
-    capacity: [100*kits, 0, 120*kits, 8*kits],
+    capacity: [100*kits, 0, 120*kits, CAMP_TANK_L*kits],
     water: [8*count, 0, 0, 0],
     charge: 0,
     battery: 0,
     enabled: true,
     power: 0,
   };
+  // Older saves carry the former, smaller latrine tank.
+  if (sys.nodes[0].capacity[3] < CAMP_TANK_L*kits) sys.nodes[0].capacity[3] = CAMP_TANK_L*kits;
   sys.nodes[0].maintainFresh ??= true;
   sys.nodes[0].maintainSanitation ??= true;
   sys.nodes[-1] ??= {
@@ -294,7 +314,10 @@ export function syncProjectNode(sys, p, defs) {
     node.irrigationUsed ??= 0;
   }
   if(kind === "water-storage" || kind === "well")node.maintainFresh ??= true;
-  if (kind === "home" && node.capacity[3] === 0) node.capacity = [...CAPACITY.home];
+  if (isToilet(kind)) {
+    if (node.capacity[3] === 0) node.capacity = [...CAPACITY[kind]];
+    node.capacity[3] = Math.max(toiletCapacity(kind, p.key), node.water[3]);
+  }
   // Collect from waste producers, leaving treatment inputs on site.
   if ((node.capacity[3] && !treatsSewage(node)) || (node.capacity[2] && kind !== "wetland"))
     node.maintainSanitation ??= true;
@@ -802,7 +825,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   }
   sys.thirst=s.people.some(r=>r.outsideWork?.phase!=='away'&&(r.needs?.hydration??100)<30);
   sys.sanitationBlocked = toilets.some(n => n.enabled) &&
-    toilets.every(n => !n.enabled || n.capacity[3] - n.water[3] < 1.5);
+    toilets.every(n => !n.enabled || !toiletOpen(n));
   sys.sun = sun;
 }
 export function validInfrastructure(s) {

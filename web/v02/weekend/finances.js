@@ -1,5 +1,7 @@
 import {GRID_TARIFF} from "./economy-reference.js";
-import {collectionBudget,spendableMoney} from './procurement-budget.js';
+import {buildingMoney,collectionBudget,spendableMoney} from './procurement-budget.js';
+// Building materials and the trips that bring them. One-off costs, never part of a daily rate.
+export const BUILDING=['construction','freight'];
 // Record actual cash movements; old saves start a ledger at their current balance.
 export function ensureFinances(s) {
   const f=s.finances ??= {since:s.time || 0, opening:s.money, income:0, expenses:0, categories:{}, entries:[]};
@@ -13,7 +15,7 @@ export function recordMoney(s, amount, category, description) {
   const cents=Math.round(amount*100);
   // A cancelled blueprint reverses materials and unused fuel. Keep both
   // receipts visible without counting the same cash as new earnings.
-  const returned=cents>0 && (category==='construction'||category==='transport')
+  const returned=cents>0 && BUILDING.includes(category)
     ? Math.min(cents, f.expenseCents, Math.max(0,-Math.round((f.categories[category]||0)*100))) : 0;
   f.incomeCents+=Math.max(0,cents)-returned;
   f.expenseCents+=Math.max(0,-cents)-returned;
@@ -33,17 +35,39 @@ export function financeTime(time) {
   const minutes=Math.floor(9*60+time*.45);
   return `Day ${Math.floor(minutes/1440)+1} · ${String(Math.floor(minutes/60)%24).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
 }
-export function financeForecast(s){
+// What everyday life has cost or earned lately, from complete days on record. Quiet days count as
+// zero and building is left out. A record, not a forecast: see money-ahead.js for the week to come.
+export function recentDays(s,count=7){
  const f=ensureFinances(s),day=Math.floor((540+(s.time||0)*.45)/1440);
- // Only complete days since recording began; quiet days count as zero.
- const first=Math.max(Math.floor((540+f.dailySince*.45)/1440)+1,day-7);
- const values=[];for(let d=first;d<day;d++){
-  const row=f.daily?.find(r=>r.day===d)?.categories||{};
-  values.push(Object.entries(row).filter(([k])=>k!=='construction').reduce((n,[,c])=>n+c/100,0));
+ const first=Math.max(Math.floor((540+f.dailySince*.45)/1440)+1,day-count);
+ const values=[],categories={};
+ for(let d=first;d<day;d++){
+  let total=0;
+  for(const [k,c] of Object.entries(f.daily?.find(r=>r.day===d)?.categories||{}))if(!BUILDING.includes(k)){
+   total+=c;categories[k]=(categories[k]||0)+c/100;
+  }
+  values.push(total/100);
  }
- const available=spendableMoney(s);
- if(!values.length)return {days:0,low:available,high:available,mean:0};
- return {days:values.length,low:available+Math.min(...values)*7,high:available+Math.max(...values)*7,mean:values.reduce((a,b)=>a+b,0)/values.length};
+ return {days:values.length,mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:0,
+  low:values.length?Math.min(...values):0,high:values.length?Math.max(...values):0,categories};
+}
+// Money in and out over the last 24 hours. Groceries and wages arrive in lumps, so an hourly rate
+// would swing wildly; building is reported apart because it is not a running cost.
+export function lastDay(s){
+ const DAY=3200,from=(s.time||0)-DAY,day=(540+(s.time||0)*.45)/1440,today=Math.floor(day);
+ let everyday=0,building=0;
+ for(const e of s.finances?.entries||[]){
+  if(e.category==='electricity'){
+   // One line per calendar day. Take the part of yesterday's that falls inside the window.
+   const on=Math.floor((540+e.time*.45)/1440);
+   if(on===today)everyday+=e.amount;
+   else if(on===today-1)everyday+=e.amount*(1-(day-today));
+  }else if(e.time>from){
+   if(BUILDING.includes(e.category))building+=e.amount;
+   else everyday+=e.amount;
+  }
+ }
+ return {everyday:Math.round(everyday*100)/100,building:Math.round(building*100)/100};
 }
 // Fold legacy hourly entries for display without rewriting ledger totals.
 export function transactionHistory(entries) {
@@ -58,7 +82,7 @@ export function transactionHistory(entries) {
 }
 export function financeSummary(s) {
   const f=ensureFinances(s);
-  return {...f,entries:transactionHistory(f.entries),balance:s.money,committed:collectionBudget(s).cost,available:spendableMoney(s),net:Math.round((f.income-f.expenses)*100)/100,gridRate:(s.infrastructure?.grid?.importing||0)*GRID_TARIFF};
+  return {...f,entries:transactionHistory(f.entries),balance:s.money,committed:collectionBudget(s).cost,available:spendableMoney(s),building:buildingMoney(s),net:Math.round((f.income-f.expenses)*100)/100,gridRate:(s.infrastructure?.grid?.importing||0)*GRID_TARIFF};
 }
 
 // Whole centavos are posted; sub-cent utility consumption accumulates rather
@@ -70,7 +94,7 @@ export function transact(s,amount,category,description){
  const cents=Math.trunc(raw+(raw<0?-1:1)*1e-8);
  const opening=Math.round(s.money*100);
  if(opening+cents<0)return 0;
- if(cents<0&&!['construction','transport'].includes(category)&&-cents>Math.round(spendableMoney(s)*100))return 0;
+ if(cents<0&&![...BUILDING,'transport'].includes(category)&&-cents>Math.round(spendableMoney(s)*100))return 0;
  f.fractions[category]=raw-cents;
  recordMoney(s,cents/100,category,description);
  s.money=(opening+cents)/100;

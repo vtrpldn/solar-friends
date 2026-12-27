@@ -255,7 +255,12 @@ export function createPaintedView(renderer) {
           float back = (centerDepth - depthAt(paintUV - offset)) * depthRange;
           float nearest = max(front, back);
           float crease = smoothstep(.25, .85, front + back);
-          occlusion += crease * (1.0 - smoothstep(1.05, 2.1, nearest));
+          // The miniature style shades only the join itself: a soft line where a
+          // wall, post or stem meets what is right behind it. Reaching further up
+          // drew dark sleeves around posts and an ink outline around every flower.
+          occlusion += (!studies && edition==1)
+            ? .5 * smoothstep(.06, .5, front + back) * (1.0 - smoothstep(.22, .8, nearest))
+            : crease * (1.0 - smoothstep(1.05, 2.1, nearest));
 
           if (clearAir) continue;
           // Balance the filter across both screen axes.

@@ -15,7 +15,7 @@ export function orderDelivery(s,id,project,materials,stored,capacity,item=materi
  if(Math.round((project?s.money:spendableMoney(s))*100)<Math.round((fare+cost)*100))return false;
  if(!project&&!reserveSupplier(s,{[id]:item.quantity},materials))return false;
  if(cost)transact(s,-cost,purchaseCategory(id),`Supplier delivery: ${item.name}`);
- transact(s,-fare,'transport','Supplier delivery freight');
+ transact(s,-fare,project?'freight':'transport','Supplier delivery freight');
  const duration=(360+tripEstimate(s.worldSettings?.town).minutes)/.45;
  s.delivery={material:id,quantity:project?0:item.quantity,left:duration,duration,...(shipments?{shipments}:{})};
  if(!project&&FOOD_DAYS[id])s.delivery.foodLots=freshLots(s,id,item.quantity);

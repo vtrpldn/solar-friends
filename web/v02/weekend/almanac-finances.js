@@ -1,5 +1,5 @@
 import {craftAllowance} from './craft-shopping.js';
-import {financeSummary,financeTime,financeForecast} from './finances.js';
+import {financeSummary,financeTime,recentDays,BUILDING} from './finances.js';
 import {gridBill} from './infrastructure.js';
 import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {brl} from './money.js';
@@ -11,7 +11,7 @@ import {quantityText} from './material-measures.js';
 import {tripEstimateText, STARTING_ENDOWMENT} from './economy-reference.js';
 import {dayShiftControls} from './day-shift-ui.js';
 import {shiftRoster} from './shift-roster-ui.js';
-import {weekAhead,weekAheadText} from './money-ahead.js';
+import {weekAhead,weekAheadLines} from './money-ahead.js';
 import {projectLabel} from './project-names.js';
 import {MATERIALS,PROJECTS,PROCESSES} from './simulation.js';
 import {pageSections} from './almanac-sections.js';
@@ -28,6 +28,7 @@ function reading(parent,label,value) {
   add(row,'span',label);
   add(row,'strong',value);
 }
+const signed=n=>(n<0?'−':n>0?'+':'')+brl(Math.abs(n));
 function action(parent,text,onclick) {
   const button=add(parent,'button',text);
   button.type='button';
@@ -56,25 +57,27 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
   const layout=add(page,'div','','finance-columns');
   const cash=add(layout,'div');
   const sandbox=s.mode==='sandbox';
-  add(cash,'h3',sandbox?'Unlimited funds':'Available to spend').dataset.hint='spendable';
+  add(cash,'h3',sandbox?'Unlimited funds':'Available for building').dataset.hint='spendable';
   if(sandbox) {
     add(cash,'p','Sandbox supplies and funds are unlimited. Purchases do not affect savings.');
   } else {
-    add(cash,'strong',brl(f.available),'finance-balance');
+    add(cash,'strong',brl(f.building),'finance-balance');
+    reading(cash,'Savings',brl(f.balance));
     reading(cash,'Held for collection trips',brl(f.committed));
-    add(cash,'p','Trip costs come out of savings when each vehicle leaves.');
+    reading(cash,'Cash reserve for food and bills',brl(Math.min(f.available,s.expansionReserve??0)));
+    add(cash,'p','Building plans use what is left. Food and bills can use the reserve too. Change it under Budgets & upkeep.');
     add(cash,'h3','Seven-day outlook');
     const week=weekAhead(s,PROJECTS,PROCESSES,MATERIALS);
-    add(cash,'p',weekAheadText(s,week));
-    const forecast=financeForecast(s);
-    if(forecast.days) {
-      add(cash,'strong',brl(forecast.low)+' – '+brl(forecast.high),'finance-range');
-      add(cash,'p',`Average operating change of ${brl(forecast.mean)} per day. The range repeats the lowest and highest daily change from the last ${forecast.days} complete ${forecast.days===1?'day':'days'}, excluding new construction.`);
-    } else add(cash,'p','The first forecast appears after a full day of records. Future harvests and unpaid exports are excluded.');
+    add(cash,'strong',week.after<0?brl(-week.after)+' short':'About '+brl(week.after)+' left','finance-range');
+    reading(cash,'Savings not held for trips',brl(week.available));
+    for(const [label,value] of weekAheadLines(week))reading(cash,label,signed(value));
+    if(week.runsOut)add(cash,'p',`Money runs out in about ${week.runsOut} ${week.runsOut===1?'day':'days'} unless something changes.`);
+    if(week.harvest)add(cash,'p',`Ripening crops should cover ${week.harvest} portions.`);
+    add(cash,'p','Counts shifts on the roster, food the stores will not cover, crops about to ripen, agreed sales and the grid bill. New building, courses and other sales are left out.');
+    const past=recentDays(s);
+    if(past.days)reading(cash,`Average day so far · last ${past.days} complete ${past.days===1?'day':'days'}, without building`,signed(past.mean));
     const packs=Math.ceil(s.people.length*3*7/MATERIALS.food.quantity);
     const grocery=packs*(MATERIALS.food.price+transportCost(s));
-    reading(cash,`Seven days of groceries · ${packs} separate orders`,brl(grocery));
-    add(cash,'p','Assumes every portion comes from town. Weekend meals still cost money. Harvests, shared trips and extra shifts can close a gap.');
     const work=add(layout,'div');
     work.append(shiftRoster(s,grocery,refresh),dayShiftControls(s,resident,refresh,choose));
   }
@@ -148,10 +151,10 @@ function budgets(page,s,{open,inspect,persist}) {
 function transactions(page,f) {
   add(page,'h3','Recent transactions');
   add(page,'p',`Savings were ${brl(f.opening)} when records began on ${financeTime(f.since)}.`);
-  const categories={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity',energy:'Shared energy credits'};
+  const categories={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',freight:'Bringing building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity',energy:'Shared energy credits'};
   const totals=add(page,'details');
   add(totals,'summary','Totals by category');
-  for(const [key,label] of Object.entries(categories))reading(totals,label,brl(Math.abs(f.categories[key]||0)));
+  for(const [key,label] of Object.entries(categories))reading(totals,label,signed(f.categories[key]||0));
   if(!f.entries.length) {
     add(page,'p','No transactions recorded yet.');
     return;
@@ -173,8 +176,9 @@ function assetsPage(page,s,f) {
   for(const [key,title] of Object.entries({available:'In stores',reserved:'Reserved for projects or sales',processing:'In production',transit:'In transit',installed:'Installed materials'}))reading(left,title,brl(assets[key]));
   add(left,'p','Estimates exclude land, cars, labour and depreciation. Resale prices may differ.');
   add(right,'h3','Village investment');
-  reading(right,'Construction paid',brl(Math.abs(f.categories.construction||0)));
-  reading(right,'Other spending',brl(Math.max(0,f.expenses-Math.abs(f.categories.construction||0))));
+  const built=-BUILDING.reduce((n,k)=>n+(f.categories[k]||0),0);
+  reading(right,'Building materials and their delivery',brl(built));
+  reading(right,'Other spending',brl(Math.max(0,f.expenses-built)));
   add(right,'p',`The village already owned the land and ${STARTING_ENDOWMENT.vehicles} cars, estimated at ${brl(STARTING_ENDOWMENT.bookValuePerVehicle)} each. Only cash savings can be spent.`);
   add(page,'h3','Store movements');
   const ledger=materialLedger(s),differences=materialReconciliation(s);

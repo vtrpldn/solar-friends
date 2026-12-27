@@ -106,7 +106,7 @@ console.log('PASS advance-days summary: real savings, food, water, building, har
  const v=fresh(),start=snapshotVillage(v);v.time+=DAY;
  const note=(text,count=1)=>v.events.unshift({text,time:v.time-10,count});
  v.events??=[];
- note('Iara serviced the sealed waste tanks for off-site treatment.',3);note('Nina serviced the sealed waste tanks for off-site treatment.');
+ note('Iara serviced the sealed waste tanks and buried the waste in a covered pit away from water.',3);note('Nina serviced the sealed waste tanks and buried the waste in a covered pit away from water.');
  note('Cook a meal batch: supplies delivered to storage from Community kitchen 1.',2);note('Vegetable garden 1: bed 2 planted with Leafy greens.');
  note('A storm broke the fence.');
  const rows=find(summarizeSkip(start,v,options),'notes').rows;

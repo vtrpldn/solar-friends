@@ -1,3 +1,4 @@
+import {setChosenWork} from '../web/v02/weekend/resident-control.js';
 import assert from 'node:assert/strict';
 import {village,addSite,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {DEFAULT_SETTINGS,applySettings} from '../web/v02/weekend/world-settings.js';
@@ -40,7 +41,11 @@ const reload=()=>{
   assert(state,reason);
   s=state;
   enableFastNavigation(s);
+  hold();
 };
+// One trip at a time: with free hands, the net could go out during the line trip.
+let lineOnly=false;
+const hold=()=>{for(const r of s.people)setChosenWork(r,lineOnly?{thing:job(first)}:null);};
 
 // Avoid extra catches from automatic food orders during this check.
 s.foodReserveDays=0;
@@ -71,6 +76,7 @@ for(const [site,amount] of [[first,2],[second,5]]){
   const net=site===second,p=s.projects.find(p=>p.id===site);
   // A tired crew turns back, which the retreat below covers on its own.
   for(const r of s.people)r.energy=Math.max(r.energy,70);
+  lineOnly=!net;hold();
   const crew=()=>s.people.find(r=>r.canoe?.site===site),stage=()=>crew()?.canoe?.stage;
   function reach(step){
     advanceUntil(s,()=>stage()===step,{seconds:step==='board'?DAY:30,dt:.5,message:step});

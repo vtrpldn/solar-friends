@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {save,restore,sellMaterial,supplyRun,PROCESSES,say} from '../web/v02/weekend/simulation.js';
-import {financeForecast,recordMoney} from '../web/v02/weekend/finances.js';
+import {recentDays,recordMoney} from '../web/v02/weekend/finances.js';
 import {productionActivity} from '../web/v02/weekend/project-ui.js';
 import {BIOLOGY} from '../web/v02/weekend/biological-production.js';
 import {village} from './fixtures.mjs';
@@ -16,7 +16,7 @@ const f={time:0,money:1000,mode:'story'};
 for(let hour=0;hour<24;hour++){f.time=hour*60/.45;recordMoney(f,-.01,'electricity','Grid');if(hour===8)recordMoney(f,100,'outsideWork','Shift');}
 assert.equal(f.finances.entries.filter(e=>e.category==='electricity').length,2,'Calendar days aggregate even across wages');
 assert.equal(f.finances.entries.find(e=>e.category==='outsideWork').amount,100);
-const restored=JSON.parse(JSON.stringify(f));assert.deepEqual(financeForecast(restored),financeForecast(f));
+const restored=JSON.parse(JSON.stringify(f));assert.deepEqual(recentDays(restored),recentDays(f));
 console.log('PASS partial sale persistence, quiet water, town opening hours, autonomous growth labels, faster crop choice and daily utility history');
 const {transactionHistory}=await import('../web/v02/weekend/finances.js');
 const legacyEntries=[{time:100,category:'electricity',amount:-.03},{time:90,category:'outsideWork',amount:80},{time:50,category:'electricity',amount:-.02}];

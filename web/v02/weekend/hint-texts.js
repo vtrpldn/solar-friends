@@ -8,6 +8,7 @@ import {amount} from './amounts.js';
 import {brl} from './money.js';
 import {DAY, HOUR} from './weather.js';
 import {REACH, LINE_KINDS, metres} from './utility-lines.js';
+import {SERVICE_AT} from './sanitation.js';
 import {CALCADAO, GRID_POWER, WELL_RECOVERY, SEWAGE_TREATED, BATTERY_RATE} from './infrastructure.js';
 import {CREDIT_VALUE, GRID_TARIFF} from './economy-reference.js';
 import {COLD_STORAGE, FOOD_SAFE} from './food-preservation.js';
@@ -119,9 +120,9 @@ export const HINTS = {
     'All wells share one groundwater reserve. If you draw it faster than rain refills it, every well slows down.']},
 
   // Money and work
-  spendable: {title: 'Available to spend', story: true, text: () => [
-    'This is savings minus fuel already set aside for trips to town. One drive brings back everything on order that fits in the car, except food, so the fare is paid once.',
-    'Automatic building orders also leave your cash reserve alone. You can still spend it by hand.']},
+  spendable: {title: 'Available for building', story: true, text: () => [
+    'This is savings minus fuel for trips already set aside and minus your cash reserve, which food and bills may still use.',
+    'One drive brings back everything on order that fits in the car, except food, so the fare is paid once.']},
   'town-shifts': {title: 'Weekday shifts', story: true, text: () => [
     'Wages are the steadiest income, but someone in town cannot build, cook or farm that day. They come home tired.',
     'Compare the weekly pay with the grocery bill, and keep enough people here for the work you want done.']},
@@ -256,10 +257,10 @@ export const HINTS = {
     'Without somewhere to drain, washbasins and kitchens stop when their tanks fill up.']},
   sewage: {title: 'How sewage treatment works', text: () => [
     `It takes about ${Math.round(SEWAGE_TREATED * 24)} L a day. Toilets close when their tank is full, so more people need more treatment.`,
-    'Connected toilets drain by pipe. Residents carry sealed tanks from the others. A biodigester also gives cooking gas after some weeks.']},
+    'Connected toilets drain by pipe. Residents empty the others by hand. A biodigester also gives cooking gas after some weeks.']},
   toilet: {title: 'How toilets work', text: () => [
-    'Every use fills the tank. It has to drain to a banana bed or biodigester, or be carried there.',
-    'When it is full nobody can use it, so keep treatment close.']},
+    'Solids stay in the tank and urine soaks away. A pipe to a biodigester or banana bed takes both. Nobody can use a toilet with a full tank.',
+    `Residents empty a tank once it is ${percent(SERVICE_AT)} full and bury the waste in a covered pit away from water.`]},
   kitchen: {title: 'How kitchens work', text: () => [
     'Residents bring ingredients, water and fuel or power, then cook a batch. With automatic food management they choose the recipe and the moment.',
     `Cooked meals keep ${FOOD_DAYS.meals} day. Dry the surplus or cook smaller batches.`]},

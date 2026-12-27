@@ -19,6 +19,6 @@ assert(!s.hydrology, 'rendering a paused village leaves hydrology untouched');
 assert.equal(sample(0, opening), null);
 s.hydrology = {groundwater:opening.groundwater-7, river:opening.river+2};
 const rates = sample(hour/2, resourceSnapshot(s));
-assert.equal(formatTrend(rates.groundwater,false,' L'),'−14 L/h');
-assert.equal(formatTrend(rates.river,false,' L'),'+4 L/h');
+assert.equal(formatTrend(rates.groundwater,' L'),'−14 L/h');
+assert.equal(formatTrend(rates.river,' L'),'+4 L/h');
 console.log('PASS: warmup, hourly normalization, interpolated rolling baseline, time reset and rounding.');

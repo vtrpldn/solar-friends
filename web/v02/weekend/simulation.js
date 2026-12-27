@@ -70,8 +70,9 @@ import {recordProduction,validProductionAccounting} from './production-accountin
 import {applyConstructionTimes} from '../library/construction-times.js';
 import {holdsSite,validStacks} from './curing-stacks.js';
 import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSION} from './construction-specs.js';
+import {emptyTanks,emptyingWork,needsEmptying,toiletOpen,toiletSpace,toiletWaste} from './sanitation.js';
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
-import {returnPickup,openTrip,pickupFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
+import {returnPickup,openTrip,pickupFare,errandFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
 import {recordEvent} from './event-history.js';
 import {footfallBefore,recordFootfall,recordStride,repairFootfall,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
@@ -218,7 +219,7 @@ export const PROJECTS = {
     materials: { wood: 16, hardware: 2, roofing: 2, sanitation: 1 },
     work: 534,
     description:
-      "Assemble a temporary screened toilet around a purchased dry-toilet kit. About 4 person-hours, plus carrying; permanent sanitation comes later.",
+      "Assemble a screened dry toilet around a purchased kit. Urine goes to a soakaway, so five people fill its 50 L container in about three weeks. The camp latrine needs emptying every two days. About 4 person-hours, plus carrying.",
   },
 };
 expandMaterials(MATERIALS);
@@ -474,7 +475,7 @@ export function plantingPurchase(s,b,p=null,action='plant') {
  if(!batches)return {cost:0,error:''};
  if(!farmAutoBuy(s,p))return {cost,error:`Auto-buy is off. Buy ${inputText(id)} in Resources first.`};
  const error=supplierError(s,{[id]:batches*item.quantity},MATERIALS);
- const total=cost+batches*transportCost(s)+(s.expansionReserve??0);
+ const total=cost+errandFare(s,{[id]:batches},MATERIALS)+(s.expansionReserve??0);
  return {cost,error:error||(!Number.isFinite(s.money)||total>spendableMoney(s)?`Not enough shared savings for ${id==='compost'?'compost':'seeds'} and collection while keeping the essentials reserve.`:'')};
 }
 function arrangePlantingSeeds(s) {
@@ -1020,7 +1021,7 @@ function buyFittings(s,p,sites) {
   if (s.mode==='sandbox' || !farmAutoBuy(s,p)) return;
   for (const [id,n] of Object.entries(fittingsNeeded(p))) {
     if (materialCount(s,id)>=n || madeHere(id,sites,PROJECTS) || incomingSeeds(s,id)>0 || carriedStock(s,id)>0) continue;
-    if (spendableMoney(s) < MATERIALS[id].price+transportCost(s)+(s.expansionReserve??0)) continue;
+    if (spendableMoney(s) < MATERIALS[id].price+pickupFare(s,id,MATERIALS)+(s.expansionReserve??0)) continue;
     if (supplyRun(s,id)) return;
   }
 }
@@ -1233,7 +1234,7 @@ export function maintainWater(s) {
     if(n.maintainFresh && n.capacity[0] && n.water[0]<reserve-Math.min(12,reserve*.25) &&
       !s.operations?.some(o=>!o.done && o.water && o.site===n.id)) queueWater(s,waterSource(sys,n),n.id);
     // Existing saves can still carry the old automatic default on processors.
-    if(n.maintainSanitation && !treatsSewage(n) && [2,3].some(i=>n.capacity[i]>0 && n.water[i]>=n.capacity[i]*.5))queueSanitation(s,n.id);
+    if(n.maintainSanitation && !treatsSewage(n) && needsEmptying(n))queueSanitation(s,n.id);
   }
 }
 export function utilitySpot(s, node, r) {
@@ -1642,7 +1643,7 @@ function waterOperation(s, r, dt, op, node, sys) {
       }else dest=utilitySpot(s,node,r);
       if(!dest || !go(s,r,dest))return true;
       op.work+=dt*useEquipment(s,r,'cleaning-kit',`op:${op.id}`,dt);r.energy=Math.max(0,r.energy-dt*TIRING.service);
-      if(op.work>=45){const amount=node.water[2]+node.water[3];node.water[2]=0;node.water[3]=0;sys.account.wasteRemoved=(sys.account.wasteRemoved||0)+amount;op.done=true;r.operation=null;say(s,`${r.name} serviced the sealed waste tanks for off-site treatment.`);}
+      if(op.work>=emptyingWork(node)){const amount=emptyTanks(node);sys.account.wasteRemoved=(sys.account.wasteRemoved||0)+amount;op.done=true;r.operation=null;say(s,`${r.name} serviced the sealed waste tanks and buried the waste in a covered pit away from water.`);}
       return true;
     }
     if (op.phase === "pickup") {
@@ -1843,14 +1844,15 @@ export function blueprintQuote(s,key,count=1) {
   const freight=purchase.cost && purchase.transport ? Math.round((purchase.transport-prior)*100)/100 : 0;
   const total=Math.round((purchase.cost+freight)*100)/100;
   const method=purchase.truck ? (freight?'Supplier truck':'Shared truck') : (freight?'Resident pickup':'Shared pickup');
-  const remaining=Math.round((s.money-prior-total)*100)/100;
+  // Negative when the plan would eat into the cash reserve.
+  const remaining=Math.round((s.money-prior-total-(s.expansionReserve??0))*100)/100;
   return {...purchase,freight,total,method,remaining};
 }
 export function quoteText(quote) {
   if(quote.error)return quote.error;
   if(Object.keys(quote.make||{}).length)return `${quote.cost?brl(quote.total)+' to buy · ':''}${Object.keys(quote.make).length} ${Object.keys(quote.make).length===1?'material':'materials'} made here first`;
   if(!quote.cost)return 'Materials in stock';
-  return `${brl(quote.total)} total · Materials ${brl(quote.cost)} · ${quote.method} ${brl(quote.freight)} · ${brl(quote.remaining)} available after`;
+  return `${brl(quote.total)} total · Materials ${brl(quote.cost)} · ${quote.method} ${brl(quote.freight)} · ${brl(Math.max(0,quote.remaining))} left for building`;
 }
 function dispatchBlueprintPickup(s,sites) {
   let pending=uncollectedProjects(s,null,sites);
@@ -2811,7 +2813,7 @@ export function cancelProject(s, id, silent=false) {
       trip.saleOnly = true;
     } else {
       const driver = s.people.find(r => r.id === trip.person);
-      if(trip.boardingFare>0)transact(s,trip.boardingFare,'transport','Unused pickup fuel refunded');
+      if(trip.boardingFare>0)transact(s,trip.boardingFare,'freight','Unused pickup fuel refunded');
       if (driver) { driver.action = 'idle'; driver.target = null; driver.walk = []; }
       s[key] = null;
     }
@@ -3023,7 +3025,7 @@ function startSupplyRun(s,material,project,saleOnly,item) {
   if(!r)return false;
   if(!project&&!saleOnly&&!reserveSupplier(s,{[material]:item.quantity},MATERIALS))return false;
   if (!project && !saleOnly) transact(s,-item.price,purchaseCategory(material),`Bought ${item.quantity} ${item.name}`);
-  transact(s,-fare,"transport","Town trip fuel");
+  transact(s,-fare,project?"freight":"transport","Town trip fuel");
 
   packDrinkingWater(s,r,drinkingAllowance,source);
   s.nextTripVehicle = 1 - vehicle;
@@ -4915,7 +4917,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       // to service it instead of waking them on every tick.
       const toiletUrgent=Math.min(r.needs.bladder,r.needs.bowels)<10 &&
         nodeIndex(s.infrastructure).live.some(n=>n.enabled&&['camp','home','eco_toilet'].includes(n.kind)&&
-          n.capacity[3]-n.water[3]>=(r.needs.bladder<10?.5:1.5)&&
+          toiletSpace(n)>=toiletWaste(s.infrastructure,n,r.needs.bladder<10?'bladder':'bowels')&&
           (n.kind!=='camp'||!s.gear||!(r.sleepUntil||r.tentPhase==='inside')||freeLatrine(s,r)));
       const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && foodPortions(s)>=1);
       if((r.sleepUntil || r.tentPhase==='inside') && urgent) {
@@ -5085,7 +5087,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         continue;
       }
       if(operationsPending&&!r.cargo&&!r.job&&!r.outsideWork&&
-        s.infrastructure.nodes[0].capacity[3]-s.infrastructure.nodes[0].water[3]<1.5&&
+        !toiletOpen(s.infrastructure.nodes[0])&&
         operationalWork(s,r,i,dt,false,'sanitation'))continue;
       if (s.unpack && unpackStep(s, r, dt)) continue;
       if (
@@ -5108,7 +5110,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
         const camp = s.infrastructure.nodes[0];
-        if (operationsPending && camp.capacity[3] - camp.water[3] < 1.5 && operationalWork(s,r,i,dt,false,'sanitation')) continue;
+        if (operationsPending && !toiletOpen(camp) && operationalWork(s,r,i,dt,false,'sanitation')) continue;
         if (operationsPending && pending.offDuty === 'rain' && operationalWork(s,r,i,dt,false,'indoor')) continue;
         r.job = null; r.workSpot = null; r.supplyGoal = null; r.operation = null; r.linkJob = null;
         relax(s, r, i, dt, needApi);

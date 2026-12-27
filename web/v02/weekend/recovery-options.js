@@ -7,8 +7,8 @@ import {dayShiftOffer} from './outside-work.js';
 import {brl} from './money.js';
 import {plannedFood,weekAhead,weekAheadText} from './money-ahead.js';
 import {upcomingMilestones,milestoneTime} from './time-skip-milestones.js';
-import {financeForecast} from './finances.js';
-import {spendableMoney,collectionBudget} from './procurement-budget.js';
+import {recentDays} from './finances.js';
+import {buildingMoney,collectionBudget} from './procurement-budget.js';
 
 export function provisions(s){
   const incoming=inboundFood(s);
@@ -51,14 +51,15 @@ export function provisions(s){
 export function outlook(s){
   const result=[];
   if(s.mode!=='sandbox'){
-    const f=financeForecast({...s,finances:{...s.finances}});
+    const f=recentDays({...s,finances:{...s.finances}});
     const freight=collectionBudget(s).cost;
-    result.push('Savings '+brl(s.money)+' · protected freight '+(Number.isFinite(freight)?brl(freight):'unresolved')+' · spendable '+brl(spendableMoney(s))+'.');
+    result.push('Savings '+brl(s.money)+' · protected freight '+(Number.isFinite(freight)?brl(freight):'unresolved')+' · for building '+brl(buildingMoney(s))+'.');
     result.push(weekAheadText(s,weekAhead(s,PROJECTS,PROCESSES,MATERIALS)));
-    result.push(f.days?'By past days alone, '+brl(f.low)+' to '+brl(f.high)+' after a week if the lowest or highest daily operating result repeats. Based on '+f.days+' complete days, excluding construction.':'No complete days of operating records yet.');
+    if(f.days)result.push('Last '+f.days+' complete '+(f.days===1?'day':'days')+' · '+brl(Math.abs(f.mean))+(f.mean<0?' spent':' earned')+' a day on average, without building.');
     result.push(foodPortions(s)+' portions in stores · '+inboundFood(s).length+' food orders in transit.');
-    const supply=pantryForecast({...s,materials:{...s.materials},foodStorage:structuredClone(s.foodStorage)},7);
-    result.push(supply.served+' of '+supply.target+' portions over seven days at even use, allowing for known deliveries and expiry. No future cooking, cooling, shopping or harvests assumed.');
+    const copy={...s,materials:{...s.materials},foodStorage:structuredClone(s.foodStorage)};
+    const supply=pantryForecast(copy,7,plannedFood(copy,PROJECTS,PROCESSES));
+    result.push(supply.served+' of '+supply.target+' portions for seven days are in stores, on their way or can be cooked from stored crops. The estimate buys the rest.');
     const offers=s.people.map(r=>({...dayShiftOffer(s,r),name:r.name}));
     const available=offers.filter(o=>o.available).sort((a,b)=>a.day-b.day);
     const pending=offers.filter(o=>['queued','outbound','away','inbound'].includes(o.status));
@@ -66,7 +67,7 @@ export function outlook(s){
       result.push(o.name+' · '+o.job+' · Day '+(o.day+1)+' · '+o.hours+' hours · '+brl(o.pay)+' gross less '+brl(o.fare)+' travel, '+brl(o.pay-o.fare)+' net if completed. '+o.reason);
     }
     if(!available.length&&!pending.length&&offers.length)result.push('No current shift offer. '+offers[0].name+' · '+offers[0].reason);
-    result.push('Offers, listed exports and harvests are conditional. They are not added to this estimate.');
+    result.push('The shift offer above is not in the estimate until you book it.');
   }
   for(const trip of [s.trip,s.secondTrip,s.delivery]){
     if(trip&&!trip.saleOnly&&!trip.project&&!trip.shipments&&!purchaseQuantity(trip,MATERIALS)){
