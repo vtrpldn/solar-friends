@@ -30,7 +30,7 @@ On **Fresh land**, open **Starting group** in the bottom row. Keep the five foun
 
 Skip the arrival with Esc, Enter, Space or a click on the land. **Camp gear** lets you mark each site individually. Turn with R and check the walk to the cars before placing. Residents can carry a marked item while you choose the next spot. **Auto-layout** fills in remaining sites. The gear tray disappears once every site is marked. Click a tent or facility to move it or pack unused equipment into storage. To reuse stored gear, select it there or open **Residents → Work & home → Reuse stored camp equipment**. Assign people to permanent beds before taking down their sleeping tents.
 
-In **Neighbours → Invitations**, Story offers up to three letters each Monday. Sandbox offers everyone who has yet to join. Choose a reachable bed in an open home and review the supply warnings. Membership is permanent. Open **Residents** with N to search by name or specialty, check work and wellbeing, or change housemates in **Work & home**. The game suggests homes using friendships and bedtimes.
+In **Neighbours → Invitations**, Story offers up to three letters each Monday. Sandbox offers everyone who has yet to join. Choose a reachable bed in an open home. In Story, applicants check food, water, toilets and the village mood before they accept. Open **Residents** with N to search by name or specialty, check work and wellbeing, or change housemates in **Work & home**. The game suggests homes using friendships and bedtimes.
 
 At lunchtime residents can bring plates to a shared table, the folding chairs or a picnic spot. Company improves social wellbeing while eating. Work outside the village still follows each resident’s job settings.
 
@@ -132,7 +132,7 @@ Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations i
 
 ## Neighbours
 
-**Neighbours** (O) is where the friends call a Saturday mutirão, offer a weekend course or hold a festa. The neighbours' goodwill decides how many people come; help received is repaid with a day of a resident's work. On Sundays the friends sit down for a roda. Rules, numbers and limits are in [village life](../../../docs/village-life.md); check with `node scripts/verify-v02-village-life.mjs`.
+**Neighbours** (O) is where the friends call a Saturday mutirão, offer a weekend course or hold a festa. The neighbours' goodwill decides how many people come; help received is repaid with a day of a resident's work. On Sundays the friends sit down for a roda and bring lasting problems to you for a decision. Someone ignored for weeks may leave. Rules, numbers and limits are in [village life](../../../docs/village-life.md); check with `node scripts/verify-v02-village-life.mjs`.
 
 ## Water, power and sanitation
 

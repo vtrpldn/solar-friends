@@ -3,6 +3,7 @@
 import {calendar,DAY,HOUR} from './weather.js';
 import {foodPortions} from './food-storage.js';
 import {waterReserve} from './basic-needs.js';
+import {keeperOf} from './resident-personality.js';
 
 const dayOf=s=>calendar(s.time).absoluteDay;
 export function journal(s){
@@ -21,7 +22,7 @@ export function suggestion(s){
   const recent=j.entries.find(e=>e.kind==='welcome');
   const options=[
     food?.met!==undefined&&{id:'pantry',time:food.at,speaker:food.speaker},
-    j.orchard!==undefined&&{id:'orchard',time:j.orchard,speaker:'iara'},
+    j.orchard!==undefined&&{id:'orchard',time:j.orchard,speaker:keeperOf(s.people,'orchard')?.id},
     recent&&{id:'welcome',time:recent.time,speaker:recent.people[0]}
   ];
   return options.filter(x=>x&&s.people.some(r=>r.id===x.speaker)&&

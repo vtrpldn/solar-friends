@@ -148,3 +148,20 @@ const relatedPastime={
 export function leisureRank(favorites,kind){
   return favorites.indexOf(relatedPastime[kind]||kind);
 }
+
+// Who in this village speaks for a shared subject: whoever knows and cares
+// most about it, whichever residents happen to live here.
+const KEEPERS={
+  food:{interests:['growing','food'],strengths:['garden','kitchen']},
+  water:{interests:[],strengths:['water','well','rain-barrel','water-pump','bamboo-tank']},
+  wash:{interests:[],strengths:['toilet','eco_toilet','banana_treatment','wetland','sorting']},
+  orchard:{interests:['growing'],strengths:['orchard','quintal','grove']},
+  shelter:{interests:['home'],strengths:['house','home-shared','tarp-stores','sorting']},
+  company:{interests:['community','stories'],strengths:['gathering','community-hall']},
+};
+export function keeperOf(people,subject){
+  const {interests,strengths}=KEEPERS[subject];
+  const score=r=>profileFor(r).interests.filter(v=>interests.includes(v)).length+
+    profileFor(r).strengths.filter(v=>strengths.includes(v)).length;
+  return people.reduce((best,r)=>!best||score(r)>score(best)?r:best,undefined);
+}

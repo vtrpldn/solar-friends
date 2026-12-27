@@ -8,6 +8,7 @@ import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
 import {profileFor,leisureRank} from './resident-personality.js';
+import {breakThreshold} from './wellbeing.js';
 import {enjoyHobby,committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
 import {ensureHydrology,extractWater} from './hydrology.js';
 import {nodeIndex} from './wild-land.js';
@@ -96,7 +97,7 @@ export function chooseNeed(s,r,i,api) {
  // The usual between-meal threshold still applies at every hour.
  const earlyMeal=mealTime(s,r) && (s.mode==='sandbox' || !s.foodPolicy?.automatic ||
    foodPortions(s)>=4*s.people.length);
- const threshold=k=>k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt : k==='hunger' && earlyMeal ? 80 : 30;
+ const threshold=k=>breakThreshold(s,r,k,k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt : k==='hunger' && earlyMeal ? 80 : 30);
  const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n);
  const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
    (k!=='social' || (r.mind?.quietUntil||0)<=s.time))

@@ -35,7 +35,7 @@ export const OUTSIDE_JOBS = {
 export const COMMUTE_FARE = 2 * 6; // Two Bilhete Único Comum fares, outside the transfer window.
 const BUS_KMH = 20;
 const BUS_WAIT_MINUTES = 6; // Each way.
-const BUS_STOP = {x: 29, z: CELL_MIN + 1};
+export const BUS_STOP = {x: 29, z: CELL_MIN + 1};
 
 function shiftHours(job, fullDay) {
   return fullDay ? DAY_SHIFT_HOURS : job.hours;

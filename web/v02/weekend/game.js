@@ -111,6 +111,7 @@ import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
 import {residentPlan,disciplines,level} from './resident-decisions.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
+import {wellbeingLines} from './wellbeing.js';
 import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
 import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
@@ -3043,6 +3044,7 @@ function renderProjectLists() {
 
 // Residents panel: the roster and the selected resident's tabs.
 function renderResidents() {
+  if(!s.people.some(r=>r.id===expandedResident))expandedResident=s.people[0].id;
   $("roster").replaceChildren();
   $("resident-detail").replaceChildren();
   for (const r of s.people) {
@@ -3110,6 +3112,7 @@ function renderResidents() {
     const jobProject = residentProject(s, r);
     if (jobProject) status.textContent += ` · ${projectLabel(jobProject, PROJECTS,s)}`;
     if(r.needBlocked && !r.needTask) status.textContent += ` · ${r.needBlocked}`;
+    if(r.farewell)status.textContent='Saying goodbye';
     if(r.welcome)status.textContent=r.id===r.welcome.guest?'Settling in':'Showing a neighbour home';
     status.className = "resident-status";
     const needs=document.createElement('div');
@@ -3200,6 +3203,8 @@ function renderResidents() {
         follow.onclick=()=>{setPanel(null);management.open(plan.screen);};
         choices.lastElementChild.append(document.createElement('br'),follow);
         detail.append(choices);
+        const wellbeing=wellbeingLines(s,r);
+        if(wellbeing.length){paragraph('How life here is going','h3');wellbeing.forEach(line=>paragraph(line));}
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
         const wish=aspirationStatus(s,r,PROJECTS);
         for(const e of (s.fieldNotes?.entries||[]).filter(e=>e.people.includes(r.id)).slice(0,3))paragraph(e.text);
@@ -3947,6 +3952,7 @@ function frame(now) {
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
   if(followingFauna)trackAnimal();
   const arrivalTime=visual.arrivalElapsed;
+  syncActors();
   drawCamp(Math.max(0,s.time-visual.time));
   if (!placing) entranceMarker.visible = false;
   const selectedModel = buildings.get(selected)?.root;
@@ -4062,9 +4068,14 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
   animateResident(g.rig,action,time,initial ? 1 : seconds,look,clock);
 }
 
+// Figures stay in the residents' order, so one who leaves is taken out in place.
+function syncActors() {
+  for(let i=actors.length-1;i>=0;i--)if(!s.people.some(r=>r.id===actors[i].userData.residentId))scene.remove(actors.splice(i,1)[0]);
+  while(actors.length<s.people.length)actors.push(makeActor(s.people[actors.length],actors.length));
+}
+
 // Residents: position, pose, carried items and labels, from the interpolated state.
 function animateResidents(seconds, visual, arrivalTime) {
-  while(actors.length<s.people.length)actors.push(makeActor(s.people[actors.length],actors.length));
   const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
     const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
