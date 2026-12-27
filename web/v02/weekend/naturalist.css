@@ -1,7 +1,7 @@
 #management .management-tabs {overflow-y:auto;min-height:0}
 #management[data-screen=journal] .management-main {padding-right:0}
 .field-book {display:grid;grid-template-columns:minmax(212px,29%) 1fr;gap:18px;color:#364634;font-size:14px;line-height:1.45}
-#wild-watch {position:fixed;left:50%;bottom:147px;transform:translateX(-50%);z-index:8;background:#214939;color:#fff7da;border:2px solid #ffedb3;box-shadow:0 2px 8px #18281950;border-radius:22px;padding:10px 18px;font-size:14px}
+#wild-watch {position:fixed;left:50%;bottom:147px;translate:-50%;z-index:8;font-size:14px}
 #journal-screen .species-list button[aria-pressed=true] small {color:#f2f0cb}
 .species-index {position:sticky;top:0;align-self:start;min-width:0}
 .journal-filters {display:flex;gap:6px;margin-bottom:9px}

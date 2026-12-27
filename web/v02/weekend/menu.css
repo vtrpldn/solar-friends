@@ -170,9 +170,8 @@ body {
   max-width: 300px;
   font-size: 13px;
 }
-#replace-save { max-width: 520px; }
+#replace-save { max-width: 560px; }
 #replace-save .dialog-actions { flex-wrap: wrap; }
-#replace-save button { font-size: 14px; }
 .corner small {
   color: inherit;
   opacity: 0.8;
@@ -200,22 +199,22 @@ body {
     transition: none;
   }
 }
-#world-setup { width: min(1000px,calc(100vw - 64px)); max-width: none; max-height: calc(100vh - 64px); overflow: auto; background: #fff7df; padding: 28px; border-radius: 24px; }
+#world-setup { width: min(1000px,calc(100vw - 64px)); max-width: none; max-height: calc(100vh - 64px); overflow: auto; padding: 24px 28px; }
 #world-setup h2 { margin: 0 0 6px; }
 #world-setup #setup-description { margin: 0; font-size: 15px; }
 #world-setup #setup-summary { white-space: pre-line; margin: 12px 0 18px; font-size: 15px; line-height: 1.6; }
-#setup-details { border-top: 1px solid #d9c9a0; }
-#setup-details summary { color: #305837; padding: 14px 0; font-weight: 650; font-size: 16px; }
+#setup-details { border-top: 1px solid var(--rule); }
+#setup-details summary { color: var(--ink); padding: 14px 0; font-weight: 650; font-size: 16px; }
 #setup-details summary:hover { text-decoration: underline; text-underline-offset: 3px; }
 #setup-details[open] summary { padding-bottom: 2px; }
 #setup-details input, #setup-details select { font-size: 14px; }
 #world-setup #setup-preset { font-size: 16px; font-weight: 600; }
 #world-setup button { font-size: 14px; margin-right: 0; }
 #world-setup #setup-error:empty { display: none; }
-#world-setup #setup-error { color: #8e371d; }
+#world-setup #setup-error { color: var(--danger); font-weight: 600; }
 .land-picture { text-align: center; align-self: start; }
 .setup-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 20px 0; }
-#world-setup label { display: grid; gap: 5px; font-size: 13px; margin: 10px 0; }
+#world-setup label { display: grid; gap: 5px; font-size: 14px; margin: 10px 0; }
 #world-setup select,#world-setup input { width: 100%; padding: 8px; }
 #land-preview { width: 100%; max-height: 330px; object-fit: contain; border-radius: 16px; background: #a4b184; }
 #world-setup p { font-size: 13px; line-height: 1.5; }
@@ -229,12 +228,9 @@ body {
 #world-setup #setup-fields > div { min-width: 0; }
 #world-setup .setup-layout { margin: 12px 0 8px; }
 #world-setup .setup-actions {
-  position: sticky; bottom: -28px; margin: 0 -28px -28px; padding: 14px 28px;
-  background: #fff7df; border-top: 1px solid #d9c9a0; z-index: 1;
+  position: sticky; bottom: -24px; margin: 0 -28px -24px; padding: 14px 28px;
+  background: var(--paper); border-top: 1px solid var(--rule); z-index: 1;
 }
-#world-setup .setup-primary { background: #3f5a44; color: #fff7df; border-color: #2f4634; }
-#world-setup .setup-primary:hover { background: #4a6a50; }
-#world-setup :focus-visible { outline: 3px solid #bb663d; outline-offset: 2px; }
 
 #world-setup [hidden] { display: none; }
 .start-options { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 14px 0 20px; }
@@ -248,14 +244,14 @@ body {
 #ocean-reach-value { color: #1c645e; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #world-setup #setup-ocean-reach {
   grid-column: 1 / -1; margin: 0; padding: 0; height: 21px;
-  border: none; background: transparent; cursor: pointer; accent-color: #24776e;
+  border: none; background: transparent; cursor: pointer;
 }
 #world-setup #setup-ocean-reach:focus-visible { outline-offset: -1px; }
 #map-type { display: flex; align-items: center; gap: 10px; }
 #world-setup #map-type label { margin: 0; }
 #world-setup #setup-coast { width: auto; font-weight: 600; }
 #land-caption { max-width: 340px; margin: 10px auto; text-wrap: balance; }
-#world-setup button[aria-pressed=true] { transition: none; background: #3f5a44; color: #fff7df; border-color: #2f4634; }
+#world-setup button[aria-pressed=true] { --control: var(--primary); --control-hover: var(--primary-hover); --control-shadow: var(--primary-shadow); transition: none; color: var(--on-primary); border-color: var(--primary-edge); }
 #villages { display: grid; grid-template-columns: 60% 1fr; align-items: center; gap: 24px; margin: 20px 0; }
 #villages small { color: #246454; font-weight: 700; }
 .village-picture { position: relative; }
@@ -272,13 +268,13 @@ body {
 #shape-tools {padding:2px 16px 12px;background:#ede8cd;border-radius:14px;margin-top:12px}
 #world-setup #shape-tools label {display:flex;justify-content:space-between;margin-bottom:1px}
 #shape-tools output {color:#3b674a;font-variant-numeric:tabular-nums}
-#world-setup #shape-tools input {height:16px;accent-color:#447358;border:0;background:transparent;padding:0;cursor:pointer;margin:0}
+#world-setup #shape-tools input {height:16px;border:0;background:transparent;padding:0;cursor:pointer;margin:0}
 #world-setup #land-preview {cursor:crosshair;max-width: min(418px,46vh);max-height:none;box-shadow:0 0 0 2px #bbab7a}
 #land-stats {font-size:14px;font-weight:600;color:#42624a;margin:8px auto 12px}
 #world-setup #setup-summary {font-size:13px;line-height:1.45;margin:10px 0}
 #world-setup .land-picture {position:sticky;top:0}
 #map-tools {display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-#world-setup #map-tools button {padding:7px 8px;font-size:12px;min-width:0}
+#world-setup #map-tools button {padding:6px 9px;font-size:13px;min-width:0}
 #world-setup #land-caption {margin:10px auto 6px}
 #world-setup #height-source {width:100%;box-sizing:border-box}
 #height-status {font-size:13px;overflow-wrap:anywhere}
@@ -299,11 +295,9 @@ body {
 #river-meter {position:absolute;right:9px;top:9px;padding:5px 9px;border-radius:8px;background:#103f43eb;color:#fff9da;font-size:13px;pointer-events:none}
 #river-tools {margin:8px 0;padding:3px 16px 11px;border-radius:14px;background:#dfede4;color:#1b5655}
 #world-setup #river-tools label {display:flex;justify-content:space-between;margin:4px 0 1px;color:inherit}
-#world-setup #river-tools input {accent-color:#287773;height:16px;border:none;background:transparent;padding:0;margin:0;cursor:pointer}
+#world-setup #river-tools input {height:16px;border:none;background:transparent;padding:0;margin:0;cursor:pointer}
 #river-buttons {display:flex;gap:7px;margin:6px 0 2px}
-#world-setup #river-buttons button {flex:1;padding:6px 3px;min-width:0;color:#205555;border-color:#93b6a8;background:#ffffef;font-size:13px;box-shadow:0 2px #93b6a8}
-#world-setup #river-buttons button[aria-pressed=true] {background:#176461;color:#fffbe0;border-color:#154e4a;box-shadow:0 2px #154e4a}
-#world-setup #river-buttons button:hover {border-color:#176461}
+#world-setup #river-buttons button {flex:1;padding:6px 3px;min-width:0;font-size:13px}
 #river-sliders {display:grid;grid-template-columns:1fr 1fr;gap:22px}
 #world-setup #river-sliders input {width:100%;min-width:0}
 #world-setup #land-caption {min-height:34px}
@@ -312,14 +306,14 @@ body {
 
 body:has(#starting-group[open]:not([hidden])) .disabled-info[popover] { visibility:hidden; }
 #starting-group { margin:0; padding:0; border:0; align-self:center; font-size:14px; }
-#starting-group summary { padding:8px 12px; border:1px solid #b9aa84; border-radius:12px; background:#f6ebcd; }
-#starting-group .group-sheet { position:absolute; left:16px; right:16px; bottom:100%; padding:12px 16px; max-height:calc(100dvh - 175px); overflow:auto; background:#f6ebcd; border:2px solid #b9aa84; border-radius:16px; box-shadow:0 4px 15px #4c392632; }
-#starting-group summary { cursor: pointer; font-weight: bold; }
+#starting-group summary { padding:8px 12px; color:var(--ink); border:2px solid var(--edge); border-radius:var(--radius-control); background:var(--control); }
+#starting-group .group-sheet { position:absolute; left:16px; right:16px; bottom:100%; padding:12px 16px; max-height:calc(100dvh - 175px); overflow:auto; background:var(--paper); border:2px solid var(--edge); border-radius:var(--radius-panel); box-shadow:0 5px 0 #947c5080, 0 9px 22px #3c482326; }
+#starting-group summary { cursor: pointer; font-weight: 600; }
 #starting-group output { margin-left:12px; color: #275143; }
 #starting-group .candidates { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; }
-#world-setup #starting-group .candidates label { display:flex; align-items:center; padding:5px 10px; background:#fff8e6; border:2px solid transparent; border-radius:10px; cursor:pointer; margin:0; }
-#world-setup #starting-group label:has(:checked) { border-color:#47745b; background:#e1ecd4; }
+#world-setup #starting-group .candidates label { display:flex; align-items:center; padding:5px 10px; background:var(--field); border:2px solid var(--rule); border-radius:var(--radius-field); cursor:pointer; margin:0; }
+#world-setup #starting-group label:has(:checked) { border-color:var(--selected-edge); background:var(--selected); }
 #starting-group small { font-size:12px; font-weight:400; }
-#world-setup #starting-group input[type=checkbox] { width:16px; accent-color:#295946; }
-#world-setup #starting-group input[type=range] { width:50%; vertical-align:middle; accent-color:#295946; }
+#world-setup #starting-group input[type=checkbox] { width:16px; }
+#world-setup #starting-group input[type=range] { width:50%; padding:0; border:0; background:transparent; vertical-align:middle; }
 #world-setup #starting-group button { padding:6px 12px; margin:6px 0 12px 16px; }

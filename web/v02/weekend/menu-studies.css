@@ -76,12 +76,11 @@ body > nav a, .menu-dev-tools > summary {
   padding: 6px 16px;
   border-radius: 24px;
   text-decoration: none;
-  text-transform: capitalize;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--cream);
 }
-.menu-dev-tools { right: 20px; bottom: 18px; }
-.menu-dev-tools > summary { background: var(--forest); }
+.menu-dev-tools { margin: 0; padding: 0; border: 0; }
+.menu-dev-tools > summary { font-weight: 600; background: #052f2dec; border: 1px solid #fff5; }
 body > nav a:hover { text-decoration: underline; }
 body > nav a[aria-current] { background: var(--cream); color: var(--forest); }
 :is(.welcome, nav, .gallery) :is(button, a):focus-visible {
@@ -258,15 +257,6 @@ body > nav a[aria-current] { background: var(--cream); color: var(--forest); }
   color: var(--cream);
   margin-inline: auto;
 }
-.motion {
-  position: fixed;
-  bottom: 18px;
-  left: 20px;
-  border: 1px solid #fff3;
-  font: 500 14px Outfit, sans-serif;
-  cursor: pointer;
-}
-.motion:hover { background: var(--forest); }
 
 @media (max-height: 800px) {
   [data-study="live"] .welcome:has(.menu-actions button[id^="continue-"]:not([hidden])) .menu-actions {

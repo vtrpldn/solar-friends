@@ -96,7 +96,7 @@ footer { bottom: var(--ui-gap); max-width: calc(100vw - 2 * var(--ui-gap)); }
 /* Desktop weather disclosure stays compact beside the game clock. */
 .time .weather-forecast { position: relative; font-size: .8rem; margin: 0; padding: 0; border: 0; }
 .time .weather-forecast summary { cursor: pointer; white-space: nowrap; margin: 0; padding: 4px; border: 0; }
-.weather-forecast p { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); white-space: normal; width: 24rem; max-width: 70vw; padding: 1rem; margin: 0; border: 1px solid #64765b; border-radius: .5rem; background: #f6f0dd; color: #273525; box-shadow: 0 6px 20px #0003; line-height: 1.5; }
+.weather-forecast p { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); white-space: normal; width: 24rem; max-width: 70vw; padding: 14px 16px; margin: 0; border: 2px solid var(--edge); border-radius: var(--radius-card); background: var(--paper); color: var(--ink); box-shadow: 0 5px 0 #947c5080, 0 9px 22px #3c482326; font-size: 14px; line-height: 1.5; }
 
 /* Selected building: sit below the Lenses button, stop above the
    dock, and keep the header compact so its actions fit without scrolling. */

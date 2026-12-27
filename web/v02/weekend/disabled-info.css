@@ -17,7 +17,7 @@ input.has-disabled-info:is([type=checkbox], [type=radio]) { margin-right: 24px !
 .disabled-action-tooltip[popover] {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box;
   width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 12px 14px;
-  background: #35482e; color: #fff9e7; border: 1px solid #72834d; border-radius: 10px;
-  box-shadow: 0 5px 18px #0003; font: 13px/1.5 system-ui, sans-serif;
+  background: var(--tooltip); color: #fff9e7; border: 1px solid #72834d; border-radius: var(--radius-field);
+  box-shadow: 0 5px 18px #0003; font: 14px/1.5 Outfit, system-ui, sans-serif;
   pointer-events: none;
 }

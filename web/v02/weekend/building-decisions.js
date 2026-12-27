@@ -24,7 +24,7 @@ function decision(title,keep,afterClose) {
   cancel.autofocus=true;
   cancel.onclick=()=>dialog.close();
   footer.append(cancel);
-  dialog.append(element('small','VILLAGE PAUSED'),heading,content,footer);
+  dialog.append(heading,element('small','Ⅱ Village paused','paused-note'),content,footer);
   dialog.onclose=()=>{dialog.remove();afterClose();};
   document.body.append(dialog);
   return {dialog,content,footer,cancel,show:()=>{dialog.showModal();cancel.focus();}};

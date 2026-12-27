@@ -1,35 +1,27 @@
 /* A shared reading and motion panel in the village and on the title screen. */
-body[data-study] > #accessibility {
+body[data-study] > :is(#accessibility, .motion) {
   position: fixed; left: 20px; bottom: 18px;
-  background: #052f2dec; color: #fff2cc; padding: 8px 16px;
+  background: #052f2dec; color: #fff2cc; padding: 8px 16px; font: 600 14px Outfit, system-ui, sans-serif;
   border: 1px solid #fff5; border-radius: 20px; box-shadow: none;
 }
-body[data-study="live"] > #accessibility { left: 166px; }
-body[data-study] > #accessibility:hover { background:#175850; }
-#village-actions .controls > #accessibility { text-align:left; padding:6px 12px; box-shadow:none; }
-#accessibility-dialog { width: 555px; padding:24px 28px; }
-#accessibility-dialog h2 { margin:0; font-size:26px; }
-#accessibility-dialog > p, #accessibility-dialog [role="status"] { font-size:14px; color:#526346; }
+body[data-study="live"] > #accessibility { left: 152px; }
+body[data-study] > :is(#accessibility, .motion):hover { background:#175850; box-shadow:none; }
+#accessibility-dialog { width: 555px; max-width: none; }
+#accessibility-dialog h2 { margin:0; }
+#accessibility-dialog > p, #accessibility-dialog [role="status"] { font-size:14px; color:var(--muted); }
 #accessibility-dialog label {
   display:grid; grid-template-columns:minmax(0,1fr) 172px; align-items:center;
-  gap:18px; padding:12px 0; border-top:1px solid #c9b892; font-size:16px; font-weight:650;
+  gap:18px; padding:12px 0; border-top:1px solid var(--rule); font-size:16px; font-weight:650;
 }
 #accessibility-dialog small {
   display:block; font-weight:400; font-size:14px; line-height:1.35;
   letter-spacing:normal; margin-top:3px; color:#585c40;
 }
-#accessibility-dialog select {
-  width:100%; background:#fffdf5; padding:9px;
-  border:1px solid #847a59; border-radius:9px; font-weight:500; font-size:15px;
-}
+#accessibility-dialog select { width:100%; font-weight:500; font-size:15px; }
 #accessibility-dialog [role="status"] {
-  background:#e2ecd3; margin:4px 0 0; padding:8px 12px; border-radius:8px; font-weight:600;
+  background:#e8edcf; margin:4px 0 0; padding:8px 12px; border-radius:var(--radius-field); font-weight:600;
 }
-#accessibility-dialog button { font-size:15px; }
 #accessibility-dialog .primary-action { min-width:114px; }
-#accessibility-dialog :focus-visible, body[data-study] > #accessibility:focus-visible {
-  outline:3px solid #b45321; outline-offset:2px;
-}
 
 /* Scale the interface surfaces rather than the WebGL canvas. Keeping the
    canvas at native size also preserves world picking and map overlays. */

@@ -85,7 +85,7 @@ import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,mergeTreeColours,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
 import {saveSlots} from "./save-slots.js";
-import {installSaveDialog} from "./save-dialog.js";
+import {installSaveDialog, savedAt} from "./save-dialog.js";
 import {fauna} from './fauna.js';
 import {fieldWildlife} from "./field-wildlife.js";
 import { constructionProgress } from "./construction-logistics.js";
@@ -1995,7 +1995,7 @@ function describeSave(){
       return;
     }
     status.textContent=label+' · '+(stored?.name||'Unnamed autosave')+
-      (stored?.updated?' · Last stored '+new Date(stored.updated).toLocaleString():' · No confirmed write time');
+      (stored?.updated?' · Last saved '+savedAt(stored.updated):' · Not saved yet');
   }catch{status.textContent=label+' · Storage unavailable. Export in Save & load before leaving.';}
 }
 viewMenu.addEventListener('toggle',describeSave);
@@ -2008,7 +2008,7 @@ function stepBack(e) {
     field.dispatchEvent(new Event('input', {bubbles: true}));
     return;
   }
-  const popup = document.querySelector('#systems-menu[open], #almanac-menu[open]');
+  const popup = document.querySelector('#systems-menu[open], #almanac-menu[open], .weather-forecast[open]');
   if (popup) {
     popup.open = false;
     popup.querySelector("summary").focus();
@@ -2879,7 +2879,7 @@ function renderVillageControls() {
   $("auto-buy").textContent=`Village auto-buy · ${s.autoBuy===false?'off':'on'} ↗`;
   $("sandbox-instant").hidden = s.mode !== "sandbox";
   $("sandbox-instant").textContent =
-    `Instant buildings: ${s.instantBuild === false ? "off" : "on"}`;
+    `Instant build · ${s.instantBuild === false ? "off" : "on"}`;
   $("sandbox-instant").title = "Roads always require resident construction.";
   $("sandbox-instant").setAttribute(
     "aria-pressed",
