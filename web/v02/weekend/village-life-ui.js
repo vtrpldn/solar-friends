@@ -74,7 +74,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       again();
     };
   };
-  const siteOptions = kind => eventSites(s, kind, defs).map(p => [p.id, kind === 'mutirao' ? `${projectLabel(p, defs)} · ${Math.round(p.work / defs[p.key].work * 100)}% built` : projectLabel(p, defs)]);
+  const siteOptions = kind => eventSites(s, kind, defs).map(p => [p.id, kind === 'mutirao' ? `${projectLabel(p, defs)} · ${Math.floor(p.work / defs[p.key].work * 100)}% built` : projectLabel(p, defs)]);
   const dayOptions = kind => eventDays(s, kind).map(day => [day, dayText(s, day)]);
   const meals = foodReserve(s), unlimited = s.mode === 'sandbox';
 

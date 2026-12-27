@@ -6,6 +6,7 @@ import {tendedProjects} from './wild-land.js';
 import {calendar} from './weather.js';
 import {weeklyWages} from './shift-roster.js';
 import {brl} from './money.js';
+import {BUILDING} from './finances.js';
 
 const today=s=>calendar(s.time).absoluteDay;
 const count=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
@@ -58,8 +59,8 @@ export const CHAPTERS=[
       progress:v=>v.powerShare==null?null:steps(v.powerShare,1,Math.round(v.powerShare*100)+'% generated here'),act:{screen:'power',label:'Review power'}},
     {id:'beds',title:'A bed for everyone',why:'The tents were only ever for now.',done:v=>v.housed>=v.people,
       progress:v=>steps(v.housed,v.people,v.housed+' of '+count(v.people,'resident')+' housed'),act:{category:'Homes & shelter',label:'Compare homes'}},
-    {id:'black',title:'Four weeks in the black',why:'Earn more than everyday life costs over 28 days. Building does not count.',done:v=>v.margin!=null&&v.margin>=0,
-      progress:v=>v.margin==null?steps(v.ledgerDays,28,v.ledgerDays+' of 28 days recorded'):steps(v.margin>=0?1:0,1,brl(v.margin)+' over 28 days'),act:{screen:'finances',label:'See finances'}},
+    {id:'black',title:'Four weeks in the black',why:'Earn more than everyday life costs over 28 days. Building does not count.',done:v=>v.margin>0,
+      progress:v=>v.margin==null?steps(v.ledgerDays,28,v.ledgerDays+' of 28 days recorded'):steps(v.margin>0?1:0,1,brl(v.margin)+' over 28 days'),act:{screen:'finances',label:'See finances'}},
   ]},
 ];
 const ALL=CHAPTERS.flatMap(c=>c.goals);
@@ -103,7 +104,7 @@ export function look(s,defs,prices){
     localShare:full&&portions?Math.max(0,1-bought/portions):null,
     powerShare:full&&used>1?Math.min(1,made/used):null,
     ledgerDays:Math.max(0,Math.min(28,today(s)-since)),
-    margin:since<=start?cash(start,k=>k!=='construction'):null,
+    margin:since<=start?cash(start,k=>!BUILDING.includes(k)):null,
   };
 }
 

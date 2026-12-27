@@ -1149,6 +1149,23 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
   }
 }
 
+// Wild food keeps for a day or two and takes months to grow back, so residents pick
+// from the nearest patches and only as much as the plan is short of.
+function gatherWildFood(s,shortfall){
+  const wild=p=>{const id=foodRecipesByKind.get(PROJECTS[p.key].kind);return id&&PROCESSES[id].gathering?id:null;};
+  const portions=id=>Object.entries(PROCESSES[id].output).reduce((n,[m,kg])=>n+(FOOD_SERVINGS[m]?kg/FOOD_SERVINGS[m]:0),0);
+  // Loads on the way home are already part of the forecast.
+  let missing=shortfall;
+  for(const op of s.operations||[])if(!op.done&&op.phase!=='return'&&PROCESSES[op.recipe]?.gathering)missing-=portions(op.recipe);
+  if(missing<=0)return;
+  const patches=tendedProjects(s,PROJECTS)
+    .filter(p=>wild(p)&&!s.operations?.some(o=>!o.done&&o.site===p.id)&&!productionBlocker(s,p.id,wild(p)))
+    .map(p=>({p,walk:walkFromStores(s,p)})).filter(v=>v.walk<Infinity).sort((a,b)=>a.walk-b.walk||a.p.id-b.p.id);
+  for(const {p} of patches){
+    if(missing<=0)return;
+    if(!queueProduction(s,p.id,wild(p)))missing-=portions(wild(p));
+  }
+}
 function maintainFood(s) {
   if(s.time<(s.nextFoodCheck||0))return;
   s.nextFoodCheck=s.time+10;
@@ -1159,8 +1176,10 @@ function maintainFood(s) {
   for(const p of s.projects) {
     const recipe=p.key==='fishing-pier'?pickCatch(s):foodRecipesByKind.get(PROJECTS[p.key].kind);
     if(ANIMAL_CARE[PROJECTS[p.key].kind] && s.mode!=='sandbox' && !collectable(p))continue;
-    if(recipe&&!p.replenish&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
+    if(recipe&&PROCESSES[recipe].gathering)continue;
+    if(recipe&&!p.replenish&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water))queueProduction(s,p.id,recipe);
   }
+  gatherWildFood(s,shortfall);
   buyNeededFood(s,incoming,served,shortfall);
 }
 
@@ -1890,11 +1909,11 @@ export function blueprintQuote(s,key,count=1) {
   const remaining=Math.round((s.money-prior-total-(s.expansionReserve??0))*100)/100;
   return {...purchase,freight,total,method,remaining};
 }
-export function quoteText(quote) {
+export function quoteText(quote,levelling=0) {
   if(quote.error)return quote.error;
   if(Object.keys(quote.make||{}).length)return `${quote.cost?brl(quote.total)+' to buy · ':''}${Object.keys(quote.make).length} ${Object.keys(quote.make).length===1?'material':'materials'} made here first`;
   if(!quote.cost)return 'Materials in stock';
-  return `${brl(quote.total)} total · Materials ${brl(quote.cost)} · ${quote.method} ${brl(quote.freight)} · ${brl(Math.max(0,quote.remaining))} left for building`;
+  return `${brl(quote.total+levelling)} total · Materials ${brl(quote.cost)}${levelling?` · Levelling ${brl(levelling)}`:''} · ${quote.method} ${brl(quote.freight)} · ${brl(Math.max(0,quote.remaining-levelling))} left for building`;
 }
 function dispatchBlueprintPickup(s,sites) {
   let pending=uncollectedProjects(s,null,sites);
@@ -2634,9 +2653,9 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
     s,
     s.mode === "sandbox"
       ? `${name} ${instant ? "built" : "queued for resident construction"}. No materials spent.`
-      : purchase.cost ? `${name} planned · ${quoteText(purchase)}`
+      : purchase.cost ? `${name} planned · ${quoteText(purchase,grading.cost)}`
       : purchase.make&&Object.keys(purchase.make).length ? `${name} planned. Residents will make its materials here before building.`
-      : `${name} planned. Materials reserved; friends will bring them over.`,
+      : `${name} planned. ${grading.cost?`Levelling the site cost ${brl(grading.cost)}. `:''}Materials reserved; friends will bring them over.`,
   );
   return "";
 }
