@@ -110,14 +110,13 @@ export function cameHome(s, r, say) {
   }
 }
 
-// Once a week people notice who has carried the work. Anyone who spent part of it in
-// town, or arrived midway, is left out of the comparison.
+// Compare actual hours, including shifts. Legacy records lacked town time.
 const NOTICEABLE = 10 * HOUR;
 function weighTheWeek(s, today, say) {
   const week = s.ties.week;
   if (week && today - week.day < 7) return;
   if (week) {
-    const done = s.people.filter(r => Object.hasOwn(week.work, r.id)).map(r => ({r, work: (r.contributed??r.work) - week.work[r.id]}));
+    const done = s.people.filter(r => Object.hasOwn(week.work, r.id) && (r.contributed!==undefined||!week.away.includes(r.id))).map(r => ({r, work: (r.contributed??r.work) - week.work[r.id]}));
     for (const {r, work} of done) {
       const others = done.filter(d => d.r !== r);
       if (others.length < 2) break;

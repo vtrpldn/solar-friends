@@ -19,5 +19,5 @@ export function surveyReaches(s,trees,loads){
 }
 export function validReaches(s){
  return (!s.nature?.reaches||Object.entries(s.nature.reaches).every(([id,r])=>Number.isInteger(+id)&&+id>=-4&&+id<12&&r&&[r.clean,r.quality,r.buffer].every(n=>Number.isFinite(n)&&n>=0&&n<=1)&&Number.isFinite(r.load)&&r.load>=0))&&
- (!s.disposal||Object.values(s.disposal).every(p=>p&&[p.x,p.z,p.since,p.litres].every(Number.isFinite)&&p.litres>=0&&p.litres<=p.capacity&&p.capacity===240));
+ (!s.disposal||Object.values(s.disposal).every(p=>p&&[p.x,p.z,p.since,p.litres].every(Number.isFinite)&&p.litres>=0&&p.litres<=p.capacity&&Number.isFinite(p.capacity)&&p.capacity>0));
 }

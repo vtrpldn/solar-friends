@@ -28,7 +28,7 @@ export function advanceWatch(s,options,defs,readTroubles){
   const troubles=readTroubles&&troubleWatch(s,options,readTroubles);
   const tests=[];
   if(s.mode!=='sandbox'){
-    if(options.council)tests.push(['council',()=>s.commons?.queue.some(p=>!p.delegate)]);
+    if(options.council)tests.push(['council',()=>s.commons?.queue.filter(p=>!p.delegate).map(p=>p.id+'/'+p.revision).join(',')]);
     if(options.food)tests.push(['food',()=>foodReserve(s)===0]);
     if(options.water)tests.push(['water',()=>waterReserve(s).empty]);
     if(options.cash!=null)tests.push(['cash',()=>spendableMoney(s)<=options.cash]);
@@ -46,7 +46,10 @@ export function advanceWatch(s,options,defs,readTroubles){
     const reasons=[];
     for(let i=0;i<tests.length;i++){
       const now=tests[i][1]();
-      if(now&&!seen[i])reasons.push(label(tests[i]));
+      if(tests[i][0]==='council'){
+        const previous=new Set((seen[i]||'').split(','));
+        for(const key of (now||'').split(','))if(key&&!previous.has(key))reasons.push(label(tests[i])+' #'+key);
+      }else if(now&&!seen[i])reasons.push(label(tests[i]));
       seen[i]=now;
     }
     if(troubles)reasons.push(...troubles.crossing());

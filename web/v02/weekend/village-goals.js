@@ -10,7 +10,7 @@ import {brl} from './money.js';
 
 const today=s=>calendar(s.time).absoluteDay;
 const count=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
-const WEEK=7,PORTIONS=3;
+const WEEK=7;
 const FOOD_KINDS=['coop','goat_pasture','orchard','quintal','fishing-pier','apiary','greenhouse'];
 const TANK_KINDS=['well','water-storage','rain-barrel','groundwater-well'];
 
@@ -120,6 +120,7 @@ export function noteGoals(s,view){
   if(!active(s))return [];
   const quiet=!s.goals&&today(s)>0;
   const goals=s.goals??={version:1,done:{}}, fresh=[];
+  goals.evidence=1;
   for(const g of ALL)if(goals.done[g.id]===undefined&&g.done(view)){goals.done[g.id]=s.time;fresh.push(g);}
   return quiet?[]:fresh;
 }
@@ -139,6 +140,7 @@ export function chapterFinished(s,goal){
 export function validGoals(s){
   const g=s.goals;
   if(g===undefined)return true;
-  return !!g&&g.version===1&&!!g.done&&typeof g.done==='object'&&!Array.isArray(g.done)&&(g.hidden===undefined||typeof g.hidden==='boolean')&&
+  return !!g&&g.version===1&&(g.evidence===undefined||g.evidence===1)&&
+    (g.archived===undefined||g.archived&&typeof g.archived==='object'&&!Array.isArray(g.archived)&&Object.entries(g.archived).every(([id,t])=>ALL.some(x=>x.id===id)&&Number.isFinite(t)&&t>=0&&t<=s.time))&&!!g.done&&typeof g.done==='object'&&!Array.isArray(g.done)&&(g.hidden===undefined||typeof g.hidden==='boolean')&&
     Object.entries(g.done).every(([id,t])=>ALL.some(x=>x.id===id)&&Number.isFinite(t)&&t>=0&&t<=s.time);
 }

@@ -13,7 +13,7 @@ import {profileFor} from './resident-personality.js';
 
 const EASE=2.5, ENOUGH=30, RESTORED=5, STARTS_BEFORE=10;
 export const wearyAt=r=>ENOUGH*48/profileFor(r).temperament.breakAt;
-const enjoying=r=>r.downtime?.arrived||['fun','social','gather'].includes(r.needTask?.kind)&&r.needTask.elapsed>0;
+const enjoying=r=>r.downtime?.arrived||!r.needTask?.duty&&['fun','social','gather'].includes(r.needTask?.kind)&&r.needTask.elapsed>0;
 
 export function countWeariness(s,r,dt,working,settled){
   if(!inStory(s))return;

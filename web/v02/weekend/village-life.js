@@ -147,7 +147,7 @@ export function planEvent(s, kind, options, defs) {
   const error = planError(s, kind, options, defs);
   if (error) return error;
   const c = ensureCommunity(s), {site, day, guests = 0, teacher} = options;
-  c.events.push({id: c.nextId++, kind, site, day, guests: kind === 'course' ? 0 : guests, phase: 'planned', ...(kind === 'course' ? {teacher} : {})});
+  c.events.push({id: c.nextId++, kind, site, day, guests: kind === 'course' ? 0 : guests, phase: 'planned', ...(kind==='festa'&&options.host?{host:options.host}:{}), ...(kind === 'course' ? {teacher} : {})});
   fieldNote(s,'gathering',EVENT_KINDS[kind].name+' planned for Day '+(day+1)+'.');
   return '';
 }
@@ -208,7 +208,14 @@ export function gatheringFor(s, r) {
 export function attend(s, r, id, dt) {
   const e = running(s).find(e => e.id === id);
   if (!e) return false;
-  if (e.kind === 'course') {e.taught = (e.taught || 0) + dt; recordDuty(s,r,'teaching',dt);if(r.workday)r.workday.time+=dt;}
+  if(e.kind==='festa')e.host??=r.id;
+  const duty=e.kind==='course'?'teaching':e.host===r.id?'hosting':null;
+  if(r.needTask)r.needTask.duty=duty;
+  if(duty){
+    recordDuty(s,r,duty,dt);
+    if(r.workday)r.workday.time+=dt;
+  }
+  if (e.kind === 'course') {e.taught = (e.taught || 0) + dt;}
   else {
     // A renewed visit or a save during the party must never serve the same friend twice.
     e.present ??= {};

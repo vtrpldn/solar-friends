@@ -18,6 +18,7 @@ export function register(s,filter=''){
     }
     for(const pit of Object.values(s.disposal||{}))rows.push('Covered pit at '+pit.x+', '+pit.z+' · '+decimal(pit.litres)+' / '+pit.capacity+' L · replacement from Day '+(day(pit.since)+90));
   }
+  for(const key of Object.keys(s.goals?.archived||{}))rows.push('Historical award · '+key+' · previous evidence unverified.');
   if(j.camp!==undefined&&!j.entries.some(e=>e.kind==='arrival'&&!e.people.length))rows.push('Day '+day(j.camp)+' · Camp established.');
   if(j.orchard!==undefined&&!j.entries.some(e=>e.kind==='orchard'))rows.push('Day '+day(j.orchard)+' · First recorded orchard delivery.');
   if(s.mode==='sandbox')rows.push('Sandbox has unlimited supplies. Meal coverage, imports and household costs cannot measure self-sufficiency here.');
@@ -26,6 +27,13 @@ export function register(s,filter=''){
     const food=days.slice(-30), end=days.at(-1), first=days.at(-90)??days[0];
     const sum=(items,key)=>decimal(items.reduce((a,d)=>a+d[key],0));
     if(s.mode!=='sandbox'&&(!filter||filter==='food'))rows.push(food.length+' days · '+sum(food,'meals')+' individual pantry meals, excluding group meals · '+sum(food,'imports')+' food units received from town across ingredients and prepared foods. '+food.filter(d=>d.hungry).length+' days with acute hunger at home. '+food.filter(d=>d.food>=3*d.people).length+' nights with a day’s portions in store.');
+    if(!filter||filter==='food'){
+      for(const n of [7,28]){
+        const observed=days.slice(-n),diet={};
+        for(const d of observed)for(const [key,value] of Object.entries(d.diet||{}))diet[key]=(diet[key]||0)+value;
+        rows.push(observed.length+' of '+n+' days · resident servings including shared meals · '+(Object.entries(diet).map(([k,v])=>decimal(v)+' '+k).join(', ')||'no origins recorded')+' · '+decimal(sum(observed.map(d=>({v:d.hungryTime||0})),'v')*24/3200)+' h with someone acutely hungry.');
+      }
+    }
     if(end.day>first.day){
       if(!filter||filter==='power')rows.push('Over '+(end.day-first.day)+' days · '+decimal(end.grid-first.grid)+' kWh imported, '+decimal(end.generated-first.generated)+' kWh generated locally, '+decimal(end.used-first.used)+' kWh consumed. Storage and losses affect totals. '+days.slice(-90).slice(1).filter(d=>d.unmet).length+' days with power shortages.');
       if(!filter||filter==='habitat')rows.push('Largest connected patch · '+first.cover+' → '+end.cover+' trees. Field and orchard deliveries · '+sum(days.slice(-90).slice(1),'harvest')+' kg.');
