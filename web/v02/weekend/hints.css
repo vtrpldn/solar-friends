@@ -12,6 +12,7 @@
 .hint-dot:not(#a#b#c):is(:hover, [aria-expanded=true]) { color: #fff9e7; background: #4c6540; border-color: #4c6540; }
 .hint-dot:not(#a#b#c):focus-visible { outline: 2px solid #72834d; outline-offset: 2px; }
 [data-high-contrast] .hint-dot:not(#a#b#c) { color: #26382a; }
+.alerts-heading .hint-dot:not(#a#b#c) { color: #dfe8cc; }
 
 .hint-note[popover] {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 16px));
