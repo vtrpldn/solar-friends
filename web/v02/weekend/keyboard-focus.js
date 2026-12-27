@@ -14,7 +14,8 @@ document.addEventListener('keydown', event => {
 
   const origin = current.getBoundingClientRect();
   const [x, y] = direction;
-  const usable = candidate => candidate !== current && candidate.tabIndex >= 0 &&
+  // Hints are reached with Tab: an arrow goes to the next thing to do, not to the ⓘ on the way.
+  const usable = candidate => candidate !== current && candidate.tabIndex >= 0 && !candidate.classList.contains('hint-dot') &&
     !candidate.closest('[inert],[aria-hidden="true"]') && candidate.checkVisibility({visibilityProperty: true});
   const nearestIn = (scope, cone) => {
     let nearest, distance = Infinity;

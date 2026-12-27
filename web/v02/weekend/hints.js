@@ -1,8 +1,8 @@
 // ⓘ buttons that explain how a system works. Any element with data-hint="id" gets one at its end,
 // also when a screen draws that element again; the words live in hint-texts.js.
 //
-// Mouse: hover shows the note, a click keeps it open. Keyboard: focus shows it, Escape hides it and
-// leaves the screen behind it open. Touch: a tap opens and closes it.
+// Mouse: hover shows the note, a click keeps it open. Keyboard: focus shows it, Enter keeps it open.
+// Touch: a tap opens and closes it. Escape hides a kept note and leaves the screen behind it open.
 //
 // Put data-hint on a heading or an empty <span>. Buttons, labels and summaries have their own click,
 // so give those a <span> beside them instead.
@@ -113,8 +113,9 @@ export function installHints(state) {
   addEventListener('resize', hide);
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !dot) return;
-    // Only a note the player opened takes the key. One that is merely under the pointer lets it pass.
-    if (kept || document.activeElement === dot) { e.preventDefault(); e.stopPropagation(); }
+    // Only a note the player opened takes the key. One that hover or focus brought up lets it pass,
+    // so Escape still leaves a screen at the first press.
+    if (kept) { e.preventDefault(); e.stopPropagation(); }
     hide();
   }, true);
 }
