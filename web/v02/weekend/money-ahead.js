@@ -1,12 +1,20 @@
-// What the next week is likely to cost and earn, from what is known today. Unlike the ledger
-// forecast, which repeats past days, this sees groceries nobody has had to buy yet.
+// What the next week is likely to cost and earn, from what is planned and due: shifts, groceries
+// nobody has had to buy yet, crops about to ripen, agreed sales and the grid bill.
 import {pantryForecast,inboundFood} from './food-planning.js';
-import {homeMeals} from './home-cooking.js';
+import {homeMeals,harvestMeals} from './home-cooking.js';
 import {transportCost} from './physical-trade.js';
 import {spendableMoney} from './procurement-budget.js';
 import {calendar} from './weather.js';
 import {brl} from './money.js';
+import {counted} from './amounts.js';
 import {shiftHours,shiftNet} from './shift-roster.js';
+import {OUTSIDE_JOBS,COMMUTE_FARE,FULL_DAY_HOURS} from './outside-work.js';
+import {departureDay,teachingOn} from './village-life.js';
+import {reserveDays} from './food-storage.js';
+import {gridCostAhead} from './infrastructure.js';
+
+// People leave between 08:00 and 11:00 and spend about an hour and a half on the way there and back.
+const LEAVES=8.5, COMMUTE_HOURS=1.5;
 
 const cents=n=>Math.round(n*100)/100;
 // Forecasting may create missing food lots, so it always works on a copy.
@@ -19,27 +27,89 @@ export const plannedFood=(s,projects,recipes)=>[...inboundFood(s),...homeMeals(s
 export function groceryPrice(s,materials){
   return (materials.food.price+transportCost(s))/materials.food.quantity;
 }
-export const weekdaysAhead=(s,days=7)=>{
-  const {absoluteDay,hour}=calendar(s.time);
-  // Shifts leave until 11:00; after that today's bus has gone.
-  const first=absoluteDay+(hour<11?0:1);
-  return Array.from({length:days},(_,i)=>first+i).filter(d=>d%7<5).length;
-};
+// Pay that reaches the village within `days`: [{in: days from now, amount}]. Follows the weekday
+// roster, single shifts already booked and anyone in town now, and leaves out days given to
+// teaching or to a neighbour.
+export function payAhead(s,r,days=7){
+  const {absoluteDay:today,hour}=calendar(s.time), pays=[], work=r.outsideWork;
+  const add=(day,hours,amount)=>{
+    const at=day-today+(LEAVES+hours+COMMUTE_HOURS-hour)/24;
+    if(at<=days)pays.push({in:Math.max(0,at),amount});
+  };
+  if(work&&!work.favour){
+    const job=OUTSIDE_JOBS[r.id], hours=work.fullDay?FULL_DAY_HOURS:job.hours;
+    add(work.day,hours,job.pay*hours/job.hours-(work.fareDue?COMMUTE_FARE:0));
+  }
+  const booked=r.dayShiftBooked||r.favourBooked?departureDay(s,r):null;
+  // Shifts leave until 11:00. After that, or once someone has gone, today is spoken for.
+  const first=today+(hour<11&&!work&&r.lastOutsideDay!==today?0:1);
+  for(let day=first;day<=today+days;day++){
+    if(teachingOn(s,r,day)||day===booked&&r.favourBooked)continue;
+    const hours=day===booked?FULL_DAY_HOURS:day%7<5?shiftHours(r):0;
+    if(hours)add(day,hours,shiftNet(r,hours));
+  }
+  return pays;
+}
+
+// Feed, seeds, repairs and tools at the recent pace. The dearest day is left out, so that a single
+// purchase is not taken for a habit.
+function suppliesAhead(s,days){
+  const day=calendar(s.time).absoluteDay, since=s.finances?.dailySince??s.time;
+  const spent=[];
+  for(let d=Math.max(day-7,Math.floor((540+since*.45)/1440)+1);d<day;d++)
+    spent.push(-(s.finances?.daily?.find(r=>r.day===d)?.categories.purchases||0)/100);
+  if(spent.length<3)return 0;
+  spent.sort((a,b)=>a-b).pop();
+  return Math.max(0,spent.reduce((a,b)=>a+b,0)/spent.length*days);
+}
 
 export function weekAhead(s,projects,recipes,materials,days=7){
   const copy=copyFood(s), plan=pantryForecast(copy,days,plannedFood(copy,projects,recipes));
-  const price=groceryPrice(s,materials);
-  const groceries=cents(plan.shortfall*price);
-  const worked=weekdaysAhead(s,days);
-  const wages=cents(s.people.reduce((n,r)=>n+shiftNet(r,shiftHours(r))*worked,0));
-  const available=spendableMoney(s);
-  return {days,portions:plan.shortfall,groceries,wages,available,after:cents(available+wages-groceries),
-    dailyGroceries:cents(s.people.length*3*price),workers:s.people.filter(r=>shiftHours(r)).length};
+  const perDay=s.people.length*3;
+  // Fresh crops only replace portions still missing after the day they are cooked.
+  // Employers feed people at work, so every shift saves a portion at home.
+  const pays=s.people.flatMap(r=>payAhead(s,r,days)), wages=cents(pays.reduce((n,p)=>n+p.amount,0));
+  let short=Math.max(0,plan.shortfall-pays.length), harvest=0;
+  for(const {day,meals} of harvestMeals(copy,projects,recipes,days)){
+    const used=Math.min(meals,short,Math.max(0,Math.floor((days-day)*perDay)-harvest));
+    harvest+=used;short-=used;
+  }
+  // Automatic buying also keeps the chosen reserve on the shelf at the end of the week.
+  const reserve=s.emergencyFood===false?0:Math.max(0,Math.ceil(Math.min(7,reserveDays(s))*perDay)-plan.left);
+  const pack=materials.food.quantity, orders=Math.ceil((short+reserve)/pack);
+  const price=groceryPrice(s,materials), groceries=cents(orders*pack*price);
+  const sales=cents((s.trade?.orders||[]).filter(o=>['queued','loaded'].includes(o.status)).reduce((n,o)=>n+o.cents,0)/100);
+  const power=cents(gridCostAhead(s,days)), supplies=cents(suppliesAhead(s,days));
+  const available=spendableMoney(s), after=cents(available+wages+sales-groceries-power-supplies);
+  // Shopping starts when the shelf no longer covers the reserve, and goes on to the end of the week.
+  const shopFrom=Math.min(days-1,Math.max(0,Math.floor(plan.served/Math.max(1,perDay)-reserveDays(s))));
+  let runsOut=null;
+  for(let d=1;d<=days&&runsOut===null;d++){
+    const bought=groceries*Math.max(0,d-shopFrom)/(days-shopFrom);
+    const paid=pays.reduce((n,p)=>n+(p.in<=d?p.amount:0),0);
+    if(available+paid-bought-(power+supplies)*d/days<0)runsOut=d;
+  }
+  return {days,portions:short+reserve,harvest,groceries,wages,sales,power,supplies,available,after,runsOut,
+    dailyGroceries:cents(perDay*price),workers:s.people.filter(r=>payAhead(s,r,days).length).length};
+}
+// The same figures for the Finances page and the notebook, one line each. Costs are negative.
+export function weekAheadLines(week){
+  return [
+    ['Town wages, after travel',week.wages],
+    ['Sales waiting to be collected',week.sales],
+    [`Groceries · ${counted(week.portions,'portion')}`,-week.groceries],
+    ['Grid power',-week.power],
+    ['Feed, seeds and repairs, at the recent pace',-week.supplies],
+  ].filter(([,amount])=>amount);
 }
 export function weekAheadText(s,week){
-  const income=week.workers?`${week.workers} on weekday town shifts bring in about ${brl(week.wages)}.`:'Nobody is on regular town shifts.';
-  return `Next seven days · about ${brl(week.groceries)} of groceries for ${week.portions} portions not in stores yet. ${income} `+
-    (week.after<0?`That is ${brl(-week.after)} more than the village has.`:`That would leave about ${brl(week.after)}, before building and repairs.`);
+  const signed=n=>(n<0?'−':'+')+brl(Math.abs(n));
+  const lines=weekAheadLines(week).map(([label,amount])=>label.toLowerCase()+' '+signed(amount)).join('; ');
+  return `Next seven days · from ${brl(week.available)}`+(lines?`: ${lines}. `:'. ')+
+    (week.workers?'':'Nobody has town work ahead. ')+
+    (week.harvest?`Ripening crops should cover ${counted(week.harvest,'portion')}. `:'')+
+    (week.after<0?`That is ${brl(-week.after)} more than the village has`:`That would leave about ${brl(week.after)}`)+
+    (week.runsOut?`, and money runs out in about ${week.runsOut} ${week.runsOut===1?'day':'days'}`:'')+', before new building.';
 }
 
 // A warning for a purchase that would eat the grocery money. Nothing when a week stays covered.
@@ -48,6 +118,6 @@ export function purchaseWarning(s,total,projects,recipes,materials){
   if(s.mode==='sandbox'||!(total>0))return '';
   const week=weekAhead(s,projects,recipes,materials,SAFE_DAYS), left=week.after-total;
   if(left>=0)return '';
-  const daily=Math.max(.01,(week.groceries-week.wages)/SAFE_DAYS), days=Math.max(0,Math.floor((week.available-total)/daily));
+  const daily=Math.max(.01,(week.available-week.after)/SAFE_DAYS), days=Math.max(0,Math.floor((week.available-total)/daily));
   return `Leaves food money for about ${days} ${days===1?'day':'days'}.`+(week.workers?'':' Nobody works in town yet.');
 }

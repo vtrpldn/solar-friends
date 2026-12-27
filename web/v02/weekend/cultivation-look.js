@@ -173,6 +173,24 @@ const cropGeometry=(id,mature)=>geometry[`${id}:${mature}`]??=MODELS[id](mature)
 const FAR={radish:['#679d44',.11,.16],greens:['#74a745',.19,.2],beans:['#51893c',.2,.62],corn:['#688f42',.26,1.9],cassava:['#548d40',.42,1.8],sweet_potato:['#52904a',.3,.16],pumpkin:['#548f44',.48,.4],cowpea:['#5a9545',.24,.6]};
 const dummy=new THREE.Object3D(),tint=new THREE.Color();
 const noise=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+const FINISH={
+ path:()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-4}),
+ leaf:()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,flatShading:true}),
+ tuft:()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}),
+ stubble:()=>new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1}),
+};
+// One of everything a field is painted with. The game compiles these as it opens, so that the
+// first bed, sowing and harvest do not stop it. Nothing here is ever drawn.
+export function cropSample(){
+ const root=new THREE.Group(),still=()=>{},shape=channels=>{
+  const geo=new THREE.PlaneGeometry(1,1);
+  return channels?geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(4*channels),channels)):geo;
+ };
+ root.add(new THREE.Mesh(shape(4),FINISH.path()),new THREE.Mesh(shape(3),FINISH.leaf()),
+  instanced(shape(3),FINISH.leaf(),[0],still),instanced(shape(3),FINISH.tuft(),[0],still),instanced(shape(0),FINISH.stubble(),[0],still));
+ root.traverse(o=>{if(o.material)applyMatteFinish(o.material);});
+ return root;
+}
 function instanced(geo,material,items,place){
  const mesh=new THREE.InstancedMesh(geo,material,items.length);mesh.userData.ownedMaterial=true;
  items.forEach((item,i)=>{place(item,i);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,tint);});
@@ -207,7 +225,7 @@ export function createCultivationModel(p,state){
    colors.set([path.r*shade,path.g*shade,path.b*shade,worked[Math.round(z+depth/2)*nx+Math.round(x+width/2)]],i*4);
   }
   apron.setAttribute('color',new THREE.BufferAttribute(colors,4));apron.computeVertexNormals();
-  const earth=new THREE.Mesh(apron,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-4}));
+  const earth=new THREE.Mesh(apron,FINISH.path());
   earth.userData.ownedMaterial=true;earth.receiveShadow=true;earth.name='field-earth';root.add(earth);
  }
 
@@ -303,10 +321,10 @@ export function createCultivationModel(p,state){
   }
  }
 
- const beds3d=new THREE.Mesh(earth.build(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,flatShading:true}));
+ const beds3d=new THREE.Mesh(earth.build(),FINISH.leaf());
  beds3d.userData.ownedMaterial=true;beds3d.castShadow=true;beds3d.receiveShadow=true;beds3d.name='field-beds';root.add(beds3d);
  if(stubble.length){
-  const detail=instanced(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1}),stubble,m=>{dummy.position.set(m.x,m.y,m.z);dummy.rotation.set(0,0,0);dummy.scale.set(m.w,m.h,m.d);tint.set(m.color).multiplyScalar(m.tone);});
+  const detail=instanced(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),FINISH.stubble(),stubble,m=>{dummy.position.set(m.x,m.y,m.z);dummy.rotation.set(0,0,0);dummy.scale.set(m.w,m.h,m.d);tint.set(m.color).multiplyScalar(m.tone);});
   detail.castShadow=false;root.add(detail);
  }
 
@@ -317,14 +335,14 @@ export function createCultivationModel(p,state){
   for(const mature of [false,true]){
    const group=items.filter(plant=>(plant.growth>.65&&!plant.failed)===mature);
    if(!group.length)continue;
-   near.add(instanced(cropGeometry(id,mature),new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,flatShading:true}),group,plant=>{
+   near.add(instanced(cropGeometry(id,mature),FINISH.leaf(),group,plant=>{
     // Seedlings keep some width so young beds read as planted rows.
     const g=plant.growth,spread=(.3+.7*g)*(.9+plant.vary*.2),tall=g*(.9+plant.vary*.2)*(plant.failed?.7:1);
     dummy.position.set(plant.x,plant.y,plant.z);dummy.rotation.set(plant.failed?.25:0,plant.rotation,0);dummy.scale.set(spread,Math.max(.12,tall),spread);colour(plant);
    }));
   }
   const [farColor,farRadius,farHeight]=FAR[id];
-  const distant=instanced(tuft(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}),items,plant=>{
+  const distant=instanced(tuft(),FINISH.tuft(),items,plant=>{
    const g=plant.growth;
    dummy.position.set(plant.x,plant.y,plant.z);dummy.rotation.set(0,plant.rotation,0);dummy.scale.set(farRadius*(.3+.7*g),Math.max(.05,farHeight*g),farRadius*(.3+.7*g));
    colour(plant);tint.multiply(new THREE.Color(farColor));

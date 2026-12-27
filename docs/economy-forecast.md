@@ -4,15 +4,22 @@
 
 A growing crop or a queued export is not money available to spend. Players need to distinguish sunk construction costs, operating costs and the uncertainty of future cash flow.
 
-Finances now keeps up to 91 daily totals in centavos in addition to the bounded transaction list. The seven-day outlook uses up to seven **complete** observed days, including days without transactions. It excludes construction purchases and projects the lowest and highest observed daily operating change for seven more days. This is a scenario range, not a confidence interval or a guarantee. New saves and older saves without daily records wait for complete observations; past activity is not invented.
+Finances keeps up to 91 daily totals in centavos in addition to the bounded transaction list. The seven-day outlook (`money-ahead.js`) starts from savings not held for collection trips and adds what is planned or due:
 
-The screen separately shows construction investment and other cash expenses. Inventory and installed buildings are explicitly not cash. The forecast assumes unchanged purchasing, outside work, bills and exports, so it does not anticipate seasonal harvests or new projects.
+- wages after travel for the weekday roster, single booked shifts and anyone in town now, leaving out days of teaching or helping a neighbour;
+- groceries, in whole packs with transport, for portions the stores will not cover, plus the food reserve automatic buying refills. Each town shift saves one portion because employers feed people at work;
+- crops due to ripen within the week, only up to the meals still missing once they are cooked, and only with a working kitchen;
+- sales already agreed and waiting for a trip;
+- grid imports at this cycle's pace, the monthly minimum if the cycle ends within the week, and overdue bills;
+- feed, seeds and repairs at the recent pace, without the dearest day, once three complete days are on record.
 
-Verification: `scripts/verify-v02-forecast.mjs` checks complete versus partial days, quiet days, construction exclusion, persistence and malformed totals. This does not replace long-run economic balance validation.
+New building, courses and later sales are left out. It also says when money would run out. Past days appear next to it as a plain average, not as a forecast.
+
+**Building and everyday money.** Building materials (`construction`) and the trips that bring them (`freight`) are kept apart from running costs. The figure under Savings is everyday money over the last 24 hours, never an hourly rate stretched from one purchase. "Available for building" is savings less held trips less the cash reserve, and is the same in Finances, the build catalog, site levelling and pipe or cable lines (`buildingMoney`).
+
+Measured in five simulated weeks (`scripts/verify-v02-money-figures.mjs` repeats two): with nobody in town the estimate matched the result, and with two people on full days it was within R$ 25. A week with a harvest ended R$ 259 better than estimated, because the surplus was sold.
 
 Finances also derives a replacement-cost breakdown for available stores, project/export reservations, processing inputs, travelling goods and installed building materials. Project pickup manifests are references to already-owned materials and are not counted twice. Land, vehicles, labor, depreciation and separately installed upgrades are excluded and explicitly labeled in the screen.
-
-The Finances screen also compares a week of scheduled part-time pay after bus fares with seven days of purchased ingredients in whole packs. This is a planning comparison. The seven-day forecast above continues to use recorded cash movements.
 
 Food replenishment uses a reserve in days and a daily cap including transport. The default allows enough whole orders for three portions per resident per day, rounded up to the next R$10. The standard five-person camp has a R$260 cap for car pickups or R$330 for deliveries. A manually entered limit, including zero, takes priority. If fewer than two meals per resident are covered and no food is coming, the grocer can split a 12 kg sack when funds or budget are short. The six-portion order costs R$60 plus the same fare. The budget sets no money aside. Only freight for outstanding project orders is committed.
 

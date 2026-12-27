@@ -1,4 +1,5 @@
 // Arrival skip, camp-site preview and the camp as it is carried over and set up.
+import {URINE_L} from './sanitation.js';
 import * as THREE from "three";
 import {
   campLocation,
@@ -288,8 +289,11 @@ export function installCampUI({
   function controlsForGear(){
     const s=state();
     // Once the last site is marked, leave the map clear even during hauling.
-    tray.hidden=!s.gear||arriving()||placing()||(!tray.open&&!s.gear.some(g=>!g.site&&!g.packed));
-    if(tray.hidden)return;
+    const away=!s.gear||arriving()||placing()||(!tray.open&&!s.gear.some(g=>!g.site&&!g.packed));
+    // This runs every frame, and writing the flag again, even unchanged, has the whole page's
+    // disabled controls measured anew (disabled-info.js watches for it).
+    if(tray.hidden!==away)tray.hidden=away;
+    if(away)return;
     if(!tray.open&&!editing&&gearSignature)return;
     function readyLabel(g,i){
       if(g.beds)return s.people.filter(p=>p.tentPhase&&p.restTent===i).length+' / '+g.beds+' beds in use';
@@ -299,7 +303,7 @@ export function installCampUI({
       const tank=s.infrastructure.nodes[0];
       if(!tank?.enabled)return 'tank offline';
       const space=tank.capacity[3]-tank.water[3];
-      return space<.5?'tank full':space<1.5?'pee only · service tank':'available';
+      return space<URINE_L?'tank full':'available';
     }
     const labels=s.gear.map((g,i)=>g.name+(g.beds&&!pitched(s,g)?' · '+g.beds+' beds':'')+' · '+(g.packed?'stored':g.destination?'moving':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?readyLabel(g,i):'marked'));
     const signature=labels.join('|');
@@ -539,9 +543,9 @@ export function installCampUI({
       controlsForGear();
       const busy = syncCamp(now,lag);
       syncLoads();
-      skip.hidden = !s.arrivalAnimating;
+      if (skip.hidden !== !s.arrivalAnimating) skip.hidden = !s.arrivalAnimating;
       const canMove = !s.arrivalAnimating && !placing() && canRepitchCamp(s);
-      move.hidden = !canMove;
+      if (move.hidden === canMove) move.hidden = !canMove;
       if (!pitching() && preview.visible) hide();
       if (preview.visible) place();
       return busy || preview.visible;

@@ -14,10 +14,13 @@ import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
 import {COLD_STORAGE} from './cold-storage.js';
 import {spendableMoney} from './procurement-budget.js';
 import {gridLive,validOutage} from './grid-outages.js';
-import {exportEnergy,settleCredits,validCredits} from './grid-credits.js';
+import {creditOutlook,exportEnergy,settleCredits,validCredits} from './grid-credits.js';
 import {priorityRank,untouchable,validPriorities} from './power-priority.js';
 import {transact} from './finances.js';
+import {CAMP_TANK_L,isToilet,toiletCapacity,toiletOpen} from './sanitation.js';
 import {waterFactor} from './world-settings.js';
+import {pickSites} from './wild-land.js';
+import {INTERVALS} from './asset-upkeep.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
 // v2 port of v1 electricity and water ownership rules. No renderer dependency.
 // A residential single-phase meter bills the greater of imports and a minimum.
@@ -32,6 +35,23 @@ export function gridBill(grid) {
   const minimum = GRID_POWER.minimumKwh * GRID_TARIFF * (connected / CYCLE);
   return {imported, minimum, topUp: Math.max(0, minimum - imported * GRID_TARIFF),
     unpaid, daysLeft: Math.max(1, Math.ceil((CYCLE - elapsed - CLOCK_EPSILON) / DAY))};
+}
+
+// Grid money for the next few days: imports at this cycle's pace, plus whatever falls due.
+export function gridCostAhead(s, days) {
+  const grid = s.infrastructure?.grid, bill = grid?.bill;
+  if (s.mode === 'sandbox' || !bill) return 0;
+  const elapsed = bill.elapsed / DAY, left = GRID_POWER.cycleDays - elapsed;
+  // The first hours of a cycle say little about a day.
+  const perDay = grid.enabled && elapsed >= .5 ? bill.imported / elapsed : 0;
+  let cost = bill.unpaid + perDay * days * GRID_TARIFF;
+  if (left <= days) {
+    const imported = bill.imported + perDay * left, connected = bill.connected / DAY + (grid.enabled ? left : 0);
+    cost += Math.max(0, GRID_POWER.minimumKwh * connected / GRID_POWER.cycleDays - imported) * GRID_TARIFF;
+    const {saving, shared} = creditOutlook(grid, imported - GRID_POWER.minimumKwh);
+    cost -= saving + (grid.shareCredits ? shared : 0);
+  }
+  return cost;
 }
 
 function validGridBill(grid) {
@@ -92,7 +112,8 @@ function meterGrid(s, grid, dt) {
 // Only these three classes can be piped or carried. Slot 1 is reserved for
 // calçadão irrigation, outside the fresh water and sanitation networks.
 export const LIQUIDS = ["fresh", "greywater", "sewage"];
-export const liquidIndex = kind => ({fresh: 0, greywater: 2, sewage: 3})[kind] ?? -1;
+const LIQUID_SLOT = {fresh: 0, greywater: 2, sewage: 3};
+export const liquidIndex = kind => LIQUID_SLOT[kind] ?? -1;
 export const POWER_LOAD = {
   'water-pump': .18, shed: .015, kitchen: .025, workshop: .025,
   greenhouse: .02, square: .025, warehouse: .02,
@@ -105,6 +126,11 @@ export const POWER_LOAD = {
 export const drinkingReserve = (s, node) => Math.min(node.capacity[0], Math.max(24, s.people.length * 10));
 export const troughSurplus = (s, source) =>
   Math.max(0, source.water[0] - (source.maintainFresh ? drinkingReserve(s, source) : 0));
+
+// These use electricity for lamps alone. Everything else they offer works by day without it.
+const LIGHT_ONLY = new Set(['shed', 'square', 'warehouse', 'coop', 'reading-room', 'community-hall',
+  'domino-pavilion', 'music-gazebo', 'dance-courtyard', 'painting-garden']);
+export const lightOnly = kind => LIGHT_ONLY.has(kind);
 
 export const PORCH_KW = .005;
 // Full loads include any exterior fittings. Door lights stay on when the
@@ -180,12 +206,12 @@ export const treatsSewage = n => n.kind === "banana_treatment" || n.kind === "bi
 export const isTrough = n => n.kind === 'goat_pasture' || n.kind === 'coop';
 const emptyPens = new WeakMap();
 // Running rates, in litres per hour unless noted. Sources: docs/economy-power.md.
-const WELL_RECOVERY = 250;       // WaterAid: a dug well with a handpump serves about 300 people
+export const WELL_RECOVERY = 250;       // WaterAid: a dug well with a handpump serves about 300 people
 const PIPE_FLOW = 800;           // 25 mm pipe, 60 m long, with 2 m of head
-const SEWAGE_TREATED = 100 / 24; // Embrapa: a five-person biodigester takes about 100 L a day
-const GAS_PER_LITRE = .005;      // about 25 L of gas per person per day at the village's 5.5 L of sewage
+export const SEWAGE_TREATED = 100 / 24; // Embrapa: a five-person biodigester takes about 100 L a day
+const GAS_PER_LITRE = .015;      // about 25 L of gas per person per day at the village's 1.7 L of sewage
 const DIGESTION_HOURS = 20 * 24; // Embrapa: at least 20 days in the tanks
-const BATTERY_RATE = .5;         // share of its capacity a lithium battery takes or gives in an hour
+export const BATTERY_RATE = .5;         // share of its capacity a lithium battery takes or gives in an hour
 const CAPACITY = {
   earthworks:[40,0,0,0], press:[20,0,0,0], "bamboo-tank":[40,0,0,0],
   "supply-0": [120,0,0,0], "supply-1": [60,0,0,0],
@@ -193,9 +219,9 @@ const CAPACITY = {
   'water-pump':[12,0,0,0],
   well: [2000, 0, 0, 0],
   "water-storage": [500, 0, 0, 0],
-  home: [8, 0, 24, 16],
+  home: [8, 0, 24, toiletCapacity('home')],
   kitchen: [6, 0, 24, 0],
-  eco_toilet: [8, 0, 16, 16],
+  eco_toilet: [8, 0, 16, toiletCapacity('eco_toilet')],
   garden: [16, 0, 0, 0],
   quintal: [240, 0, 0, 0],
   calcadao: [0, CALCADAO.capacity, 0, 0],
@@ -238,13 +264,15 @@ export function ensureInfrastructure(s) {
     kind: "camp",
     x: s.stock.x,
     z: s.stock.z,
-    capacity: [100*kits, 0, 120*kits, 8*kits],
+    capacity: [100*kits, 0, 120*kits, CAMP_TANK_L*kits],
     water: [8*count, 0, 0, 0],
     charge: 0,
     battery: 0,
     enabled: true,
     power: 0,
   };
+  // Older saves carry the former, smaller latrine tank.
+  if (sys.nodes[0].capacity[3] < CAMP_TANK_L*kits) sys.nodes[0].capacity[3] = CAMP_TANK_L*kits;
   sys.nodes[0].maintainFresh ??= true;
   sys.nodes[0].maintainSanitation ??= true;
   sys.nodes[-1] ??= {
@@ -294,7 +322,10 @@ export function syncProjectNode(sys, p, defs) {
     node.irrigationUsed ??= 0;
   }
   if(kind === "water-storage" || kind === "well")node.maintainFresh ??= true;
-  if (kind === "home" && node.capacity[3] === 0) node.capacity = [...CAPACITY.home];
+  if (isToilet(kind)) {
+    if (node.capacity[3] === 0) node.capacity = [...CAPACITY[kind]];
+    node.capacity[3] = Math.max(toiletCapacity(kind, p.key), node.water[3]);
+  }
   // Collect from waste producers, leaving treatment inputs on site.
   if ((node.capacity[3] && !treatsSewage(node)) || (node.capacity[2] && kind !== "wetland"))
     node.maintainSanitation ??= true;
@@ -344,11 +375,22 @@ export function retireUntreatedWater(s) {
   sys.waterVersion = 2;
 }
 const syncedLands = new WeakMap(), syncedNodes = new WeakMap();
+// Tanks, wear and batteries are put right on every sync. A bench or a lamp has none of them: its
+// node is written whole when the site is finished, and then only differs from it if it is moved.
+const nodeVaries = (def, p) => {
+  const kind = def.kind || p.key;
+  return !!(CAPACITY[kind] || INTERVALS[kind]) || kind === 'supply-6' || (p.billOfMaterials || def.materials)?.batteries > 0;
+};
+const nodeSettles = (def, p) => p.key !== 'road' && !nodeVaries(def, p);
 export function syncInfrastructure(s, defs) {
   const sys = ensureInfrastructure(s);
   // Wild trees are synced once; after that only a change to the project list brings them back.
   const land = landIndex(s, defs), settled = syncedLands.get(sys.nodes) === land;
-  for (const p of settled ? land.tended : s.projects) syncProjectNode(sys, p, defs);
+  for (const p of settled ? pickSites(land, defs, nodeVaries) : s.projects) syncProjectNode(sys, p, defs);
+  if (settled) for (const p of pickSites(land, defs, nodeSettles)) {
+    const node = sys.nodes[p.id];
+    if (!node || node.x !== p.x || node.z !== p.z || p.condition !== undefined) syncProjectNode(sys, p, defs);
+  }
   if (!settled) syncedLands.set(sys.nodes, land);
   // Old saves may contain a passive structure disabled by the former blanket
   // switch. Restore its availability now that it no longer has such a control.
@@ -461,7 +503,8 @@ export function availableWater(sys, node) {
   return total;
 }
 export function useWater(s, node, amount, irrigation = false) {
-  const sys = ensureInfrastructure(s),
+  // Every thirsty bed asks on every step. A site already on the network needs no setting up.
+  const sys = s.infrastructure?.nodes[node] ? s.infrastructure : ensureInfrastructure(s),
     n = sys.nodes[node];
   if (!n || !Number.isFinite(amount) || amount < 0) return false;
   const drinking = ["coop", "goat_pasture"].includes(n.kind), i = 0;
@@ -751,6 +794,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   }
   // Count recipients once per link, rather than scanning every link for each
   // node and liquid. Compute all shares before transfers to preserve ordering.
+  // A key is the source's id and the liquid's slot (0 to 3) as one number: text keys cost more than the water.
   const counts=new Map(),shares=new Map();
   let covered = network.hasIrrigation ? new Set() : null;
   // A failed perennial cannot recover while waiting for clearing.
@@ -779,19 +823,17 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       covered.add(to.id);
       continue;
     }
-    const key=`${l.from}:${l.kind}`;counts.set(key,(counts.get(key)||0)+1);
+    const key=l.from*4+i;counts.set(key,(counts.get(key)||0)+1);
   }
-  for(const [key,count] of counts){
-    const [id,kind]=key.split(':');
-    shares.set(key,sys.nodes[id].water[liquidIndex(kind)]/count);
-  }
+  for(const [key,count] of counts)shares.set(key,sys.nodes[Math.floor(key/4)].water[key&3]/count);
   for (const l of sys.links) {
     if (l.kind === "power" || !l.enabled || l.work < l.required || (l.kind === "fresh" && (covered?.has(l.to) || isTrough(sys.nodes[l.to])))) continue;
     const a = sys.nodes[l.from];
     if (a.enabled && sys.nodes[l.to].enabled) {
       // A river is a manual source. Only a placed pump can extract automatically.
       if(a.kind==='river') continue;
-      transferWater(sys, l.from, l.to, l.kind, Math.min(PIPE_FLOW * hours,shares.get(`${l.from}:${l.kind}`)||0));
+      const share=shares.get(l.from*4+liquidIndex(l.kind));
+      if(share)transferWater(sys, l.from, l.to, l.kind, Math.min(PIPE_FLOW * hours,share));
     }
   }
   if (troughs) for (const [from, destinations] of troughs) {
@@ -802,7 +844,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   }
   sys.thirst=s.people.some(r=>r.outsideWork?.phase!=='away'&&(r.needs?.hydration??100)<30);
   sys.sanitationBlocked = toilets.some(n => n.enabled) &&
-    toilets.every(n => !n.enabled || n.capacity[3] - n.water[3] < 1.5);
+    toilets.every(n => !n.enabled || !toiletOpen(n));
   sys.sun = sun;
 }
 export function validInfrastructure(s) {

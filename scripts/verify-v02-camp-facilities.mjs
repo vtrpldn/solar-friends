@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {addSite,advance,advanceUntil,village} from './fixtures.mjs';
-import {residentPlan} from '../web/v02/weekend/resident-decisions.js';
+import {residentPlan} from '../web/v02/weekend/resident-task.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {PROJECTS,PROCESSES,enableFastNavigation,arrangeGear,packGear,pitchGear,prepareCamp,queueSanitation,restore,restingDoor,save} from '../web/v02/weekend/simulation.js';
 import {basicNeeds} from '../web/v02/weekend/basic-needs.js';
@@ -28,8 +28,8 @@ advanceUntil(s,()=>!s.unpack,{seconds:150});
   one.needs.bladder=two.needs.bladder=5;
   advanceUntil(both,()=>[one,two].some(p=>p.needTask?.site===toilet.id)&&[one,two].some(p=>p.needTask?.latrine!=null),{seconds:30});
   advanceUntil(both,()=>one.needs.bladder>90&&two.needs.bladder>90,{seconds:90});
-  assert.equal(both.infrastructure.nodes[toilet.id].water[3],.5);
-  assert.equal(both.infrastructure.nodes[0].water[3],.5);
+  assert.equal(both.infrastructure.nodes[toilet.id].water[3],0,'a dry toilet leads urine to its soakaway');
+  assert.equal(both.infrastructure.nodes[0].water[3],.3);
   both.infrastructure.nodes[0].enabled=false;
   assert.equal(read().facilities,'1 toilet');
 }
@@ -46,7 +46,8 @@ assert.equal(b.needTask?.latrine,undefined);
 assert.match(packGear(s,index),/free/);
 assert(atDoor(a),'visitor reaches the latrine');
 advanceUntil(s,()=>a.needs.bladder>90&&b.needs.bladder>90,{seconds:90});
-assert.equal(tank.water[3],1);
+assert.equal(tank.water[3],.6);
+tank.water[3]=5;
 assert.equal(queueSanitation(s,0),'');
 const job=s.operations.find(op=>op.water?.service);
 advanceUntil(s,()=>job.work>0,{seconds:90});

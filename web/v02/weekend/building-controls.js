@@ -1,5 +1,5 @@
-import {PROJECTS,PROCESSES,MATERIALS,materialText,prioritize,setBuildingTarget,residentWorkPlan} from './simulation.js';
-import {facts} from './amounts.js';
+import {PROJECTS,PROCESSES,MATERIALS,materialText,prioritize,releaseFromQueue,setBuildingTarget,residentWorkPlan} from './simulation.js';
+import {facts, counted} from './amounts.js';
 import {acceptsTarget,mainProduct} from './building-policy.js';
 import {productionStock} from './food-planning.js';
 import {productionAction,runProductionAction} from './food-controls.js';
@@ -53,7 +53,7 @@ function renderTarget(host,s,p,recipeId,changed){
   const key=JSON.stringify([p.id,recipeId,p.replenish]);
   if(host.dataset.key!==key){
     host.dataset.key=key;
-    host.innerHTML='<strong></strong><p class="target-state"></p><div class="target-entry"><label>Keep in stock <input type="number" min="1" step="1" max="10000" required></label></div><p class="target-help"></p>';
+    host.innerHTML='<strong data-hint="stock-target"></strong><p class="target-state"></p><div class="target-entry"><label>Keep in stock <input type="number" min="1" step="1" max="10000" required></label></div><p class="target-help"></p>';
     const input=host.querySelector('input'),entry=host.querySelector('.target-entry');
     entry.hidden=!valid;
     if(valid){
@@ -114,10 +114,11 @@ export function directoryActions(host,s,p,recipes,changed){
   const node=s.infrastructure?.nodes[p.id];
   if(p.removal)return;
   if(p.work<PROJECTS[p.key].work){
-    const priority=button(p.prioritized?'✓ Next in line':'Do this next',()=>{
-      prioritize(s,p.id);changed('Construction prioritized.');
+    const priority=button(p.prioritized?'✓ Doing this next · Undo':'Do this next',()=>{
+      if(p.prioritized)releaseFromQueue(s,p.id);else prioritize(s,p.id);
+      changed(s.log[0]);
     });
-    priority.disabled=!!p.prioritized;
+    priority.setAttribute('aria-pressed',String(!!p.prioritized));
     host.append(priority);
     return;
   }
@@ -244,7 +245,7 @@ export function createInspector(){
       notes.push('Condition '+Math.floor(assetCondition(p))+'%'+wearText(def.kind,p));
       if(!job)notes.push(s.upkeep?.automatic===false?'Automatic upkeep is off.':'Residents schedule service below '+serviceRule(s,p)+'%.');
     }
-    if(p.batteryAgeDays!==undefined)notes.push('Battery age '+Math.floor(p.batteryAgeDays)+' days');
+    if(p.batteryAgeDays!==undefined)notes.push('Battery age '+counted(Math.floor(p.batteryAgeDays),'day'));
     if(job){
       const person=s.people.find(r=>r.id===job.person);
       notes.push([person?.name,job.status||'Service queued'].filter(Boolean).join(' · '));

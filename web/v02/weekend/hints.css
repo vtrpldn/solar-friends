@@ -1,0 +1,28 @@
+/* The ⓘ beside a heading, and the note it opens. The note shares its look with the disabled-action
+   tooltip. The mark is drawn here, not written in the page, so a heading's text stays its own.
+   :not(#a#b#c) matches every one of them; it outranks the button rules each screen has under its id. */
+.hint-dot:not(#a#b#c) {
+  all: unset; position: relative; display: inline-block; box-sizing: border-box; flex: none;
+  width: 17px; height: 17px; margin: 0 2px 0 7px; vertical-align: middle; border: 1.5px solid currentColor; border-radius: 50%;
+  color: #6b7a5e; cursor: help; text-align: center; line-height: 1; text-transform: none;
+}
+.hint-dot:not(#a#b#c)::before { content: 'i'; font: 700 11px/14px Outfit, system-ui, sans-serif; letter-spacing: 0; display: block; }
+/* A finger or a shaky hand gets more room than the mark shows. */
+.hint-dot:not(#a#b#c)::after { content: ''; position: absolute; inset: -6px; background: none; border: 0; }
+.hint-dot:not(#a#b#c):is(:hover, [aria-expanded=true]) { color: #fff9e7; background: #4c6540; border-color: #4c6540; }
+.hint-dot:not(#a#b#c):focus-visible { outline: 2px solid #72834d; outline-offset: 2px; }
+[data-high-contrast] .hint-dot:not(#a#b#c) { color: #26382a; }
+.alerts-heading .hint-dot:not(#a#b#c) { color: #dfe8cc; }
+
+.hint-note[popover] {
+  position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 16px));
+  padding: 12px 15px; background: var(--tooltip); color: #fff9e7; border: 1px solid #72834d; border-radius: var(--radius-field);
+  box-shadow: 0 5px 18px #0003; font: 400 14px/1.5 Outfit, system-ui, sans-serif; letter-spacing: normal; text-align: left; text-transform: none;
+}
+.hint-note strong { display: block; font-size: 15px; margin: 0 0 4px; color: inherit; }
+.hint-note p { margin: 0 0 6px; color: inherit; font-size: 14px; line-height: 1.5; }
+.hint-note p:last-child { margin: 0; }
+[data-large-text] .hint-note :is(strong, p) { font-size: 17px; }
+.hint-note .hint-sandbox { opacity: .85; font-style: italic; }
+/* The forecast text is rewritten in place, so its hint sits beside it rather than inside. */
+.weather-forecast .weather-card p { display: inline; }

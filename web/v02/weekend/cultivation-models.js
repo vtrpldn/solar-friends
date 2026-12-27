@@ -1,6 +1,6 @@
 // Farm models: the signature decides when a plot is rebuilt; the look lives in cultivation-look.js.
 import {BIOLOGY,GAME_DAY} from './biological-production.js';
-export {createCultivationModel} from './cultivation-look.js';
+export {createCultivationModel,cropSample} from './cultivation-look.js';
 // Stable visual stages. Empty trays, freshly sown beds and visible pods
 // change geometry only on delivery, growth milestones and collection.
 export function harvestSignature(p,s){

@@ -29,7 +29,7 @@ assert.equal(resumed(urgent,end+3).fresh.length,0,'short fluctuations stay quiet
 resumed(warning,end+4);
 assert.equal(resumed(urgent,end+HOUR+2).fresh.length,1,'a later escalation is announced again');
 const clear=end+HOUR+3;
-assert.deepEqual(resumed([],clear).resolved,[{id:'food',title:'No ready food',time:clear}]);
+assert.deepEqual(resumed([],clear).resolved,[{id:'food',title:'No ready food',time:clear,since:start}]);
 assert.equal(resumed([],clear+1).resolved.length,1);
 const again=watchAlerts(resumed.snapshot(),clear+1);
 const brief=again(urgent,clear+2);

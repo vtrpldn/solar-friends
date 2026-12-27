@@ -1,5 +1,5 @@
 import {CROPS,LEGUME_CREDIT,cropPlan,setCropPlan,restingBed,farmAutoBuy,farmJobError,seedUnits,harvestExpired,daysToHarvest} from './cultivation.js';
-import {amount} from './amounts.js';
+import {amount, counted} from './amounts.js';
 import {fittingsControl} from './field-fittings-ui.js';
 import {cropFacts} from './crops.js';
 import {configureBed,queueBedJob,plantingPurchase,holdInGround} from './simulation.js';
@@ -190,7 +190,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
  <div class="farm-stage-list">${Object.entries(stages).filter(([stage])=>counts[stage]).map(([stage,label])=>`<div><span>${label}</span><strong>${counts[stage]}</strong></div>`).join('')}</div>
  <p id="farm-feedback" role="status"></p></section>
  <button id="farm-inspect-bed" class="farm-inspect">Inspect an individual bed</button>
- <section class="farm-settings"><h4>Planting & care</h4><p class="farm-intro">${planting.length?`Set the crop and spacing for ${planting.length} available bed${planting.length===1?'':'s'}.`:'All beds are in use. You can still plan the next crop.'}</p>
+ <section class="farm-settings"><h4 data-hint="crop-care">Planting & care</h4><p class="farm-intro">${planting.length?`Set the crop and spacing for ${planting.length} available bed${planting.length===1?'':'s'}.`:'All beds are in use. You can still plan the next crop.'}</p>
  <div class="farm-control-pair"><label>Crop<select id="farm-crop" ${planting.length?'':'disabled'}>${options(planting,'crop',Object.keys(CROPS).map(id=>[id,CROPS[id].name]))}</select></label><label>Spacing<select id="farm-density" ${planting.length?'':'disabled'}>${options(planting,'density',[[.5,'Wide'],[1,'Standard'],[1.5,'Dense']])}</select></label></div>${CROPS[common(planting,'crop')]?`<p class="farm-crop-facts">${CROPS[common(planting,'crop')].local} · ${cropFacts(common(planting,'crop'))}</p>`:''}
  <div id="farm-plan-slot"></div>
  <label class="farm-check"><input id="farm-irrigation" type="checkbox" ${care.length?'':'disabled'}><span>Irrigate from village supplies</span></label>
@@ -222,7 +222,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
  const irrigation=content.querySelector('#farm-irrigation');irrigation.checked=common(care,'irrigation')==='true';irrigation.indeterminate=care.length>0&&common(care,'irrigation')==='';
  for(const [id,key]of [['farm-crop','crop'],['farm-density','density'],['farm-irrigation','irrigation'],['farm-residues','residues']])content.querySelector('#'+id).onchange=e=>{
   const value=key==='irrigation'?e.target.checked:key==='density'?Number(e.target.value):e.target.value;
-  const result=configureCultivation(s,p,{[key]:value});e.target.blur();message(`Updated ${result.updated} beds.${result.skipped?` ${result.skipped} busy or planted beds unchanged.`:''}`);changed();
+  const result=configureCultivation(s,p,{[key]:value});e.target.blur();message(`Updated ${counted(result.updated,'bed')}.${result.skipped?` ${counted(result.skipped,'busy or planted bed')} unchanged.`:''}`);changed();
  };
  // Eligibility checks scale with both bed and operation counts. Defer
  // that work until somebody actually opens the optional orders.
@@ -236,7 +236,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
    const button=document.createElement('button');button.dataset.farmAction=action;button.textContent=`${label} · ${available} bed${available===1?'':'s'}`;if(action==='clear')button.className='farm-danger';
    const order=()=>{
     const result=queueCultivation(s,p,action);
-    message(`${label} · ${result.queued} beds queued.${result.skipped?` ${result.skipped} beds skipped.`:''}${result.errors.size?` ${[...result.errors].join(' ')}`:''}`);changed();
+    message(`${label} · ${counted(result.queued,'bed')} queued.${result.skipped?` ${counted(result.skipped,'bed')} skipped.`:''}${result.errors.size?` ${[...result.errors].join(' ')}`:''}`);changed();
    };
    button.onclick=action==='clear'?()=>confirmClear(available,order):order;
    content.querySelector(secondary?'#farm-secondary-actions':'#farm-bulk-actions').append(button);

@@ -20,10 +20,11 @@ export function shiftRoster(s,weeklyGroceries,refresh){
   actions.className='shift-actions';
   const suggest=el('button',`Send ${names} full-time · ${brl(suggestion.weekly)} a week`);
   suggest.type='button';suggest.dataset.roster='suggest';
+  suggest.dataset.disabledReason='These shifts are already set.';
   suggest.disabled=s.people.every(r=>shiftHours(r)===(suggestion.people.includes(r)?suggestion.hours:0));
   suggest.onclick=()=>{applyRoster(s,suggestion);changed('select');};
   const home=el('button','Everyone stays home');
-  home.type='button';home.dataset.roster='home';home.disabled=!working;
+  home.type='button';home.dataset.roster='home';home.disabled=!working;home.dataset.disabledReason='Nobody has a weekday shift yet.';
   home.onclick=()=>{applyRoster(s,null);changed('[data-roster="suggest"]');};
   actions.append(suggest,home);
   const table=el('table');
@@ -43,7 +44,9 @@ export function shiftRoster(s,weeklyGroceries,refresh){
     row.insertCell().append(picker);
     row.insertCell().textContent=hours?brl(shiftNet(r,hours))+' a day':'–';
   }
-  section.append(el('h3','Weekday town shifts'),summary,actions,table,
+  const title=el('h3','Weekday town shifts');
+  title.dataset.hint='town-shifts';
+  section.append(title,summary,actions,table,
     el('p','Residents leave from 08:00 to 11:00 when rested and free, and bring their wages home. Anyone teaching a course that day stays. Weekends are always free.'));
   return section;
 }

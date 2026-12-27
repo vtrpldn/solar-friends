@@ -55,9 +55,12 @@ const wait=(s,test,message)=>advanceUntil(s,test,{seconds:5000,dt:.5,message});
   assert.equal(s.craftOrders.length,1);
   wait(s,()=>s.materials['garden-tools']===1,'pick up tools and both inputs, then finish the waiting order');
   assert.equal(s.craftOrders.length,0);
-  assert.equal(s.craftPurchases.spent,s.craftBudget);
+  // One drive brings all three, so two of the three fares are never paid.
+  assert.equal(s.craftPurchases.spent,Number((s.craftBudget-2*transportCost(s)).toFixed(2)));
   assert.equal(s.materials['carpentry-tools'],1);
-  assert.equal(s.wood,MATERIALS.wood.quantity-2);
+  // The timber is carried in before the tool heads, so spare pieces may be sawn meanwhile.
+  const sawn=s.operations.filter(o=>o.recipe==='saw_planks').reduce((n,o)=>n+o.input.wood,0);
+  assert.equal(s.wood,MATERIALS.wood.quantity-2-sawn);
   assert.equal(s.materials.tool_heads,MATERIALS.tool_heads.quantity-1);
 }
 {
@@ -99,7 +102,7 @@ const wait=(s,test,message)=>advanceUntil(s,test,{seconds:5000,dt:.5,message});
   s.craftBudget=200;
   assert.equal(orderCraft(s,bench.id,'craft_trellis',1,true),'');
   wait(s,()=>s.materials.trellis===1,'prepare bamboo strips and rope from purchased inputs');
-  assert.equal(s.craftPurchases.spent,MATERIALS.bamboo.price+MATERIALS.fibre.price+2*transportCost(s));
+  assert.equal(s.craftPurchases.spent,MATERIALS.bamboo.price+MATERIALS.fibre.price+transportCost(s),'one drive brings both');
 }
 {
   const {s,bench}=fixture();

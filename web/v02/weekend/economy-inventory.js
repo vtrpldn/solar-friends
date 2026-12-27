@@ -1,5 +1,5 @@
 import {fittedItems} from './field-fittings.js';
-import {purchaseQuantity} from './trip-state.js';
+import {boughtItems} from './trip-state.js';
 import {physicalUnit} from './material-measures.js';
 import {installedProjectMaterials} from './project-materials.js';
 import {herdOf,HERD_SIZE} from './animal-care.js';
@@ -27,7 +27,7 @@ export function inventoryOwnership(s,projects,recipes,materials){
  for(const job of s.upkeep?.jobs||[])if(job.partsPaid&&!job.done)add(serviceParts(job),'processing');
  for(const o of s.trade?.orders||[])if(['queued','loaded'].includes(o.status))add({[o.material]:o.quantity},o.status==='queued'?'reserved':'transit');
  for(const o of s.trade?.orders||[])if(o.returnFood&&o.status==="spoiled")add({[o.material]:o.foodLots.reduce((n,l)=>n+l.n,0)},"transit");
- for(const t of [s.trip,s.secondTrip,s.delivery].filter(Boolean))if(!t.shipments&&!t.project&&!t.saleOnly)add({[t.material]:purchaseQuantity(t,materials)},'transit');
+ for(const t of [s.trip,s.secondTrip,s.delivery].filter(Boolean))add(boughtItems(t,materials),'transit');
  const values={available:0,reserved:0,processing:0,transit:0,installed:0};
  for(const [id,row]of Object.entries(rows)){const price=(materials[id].price||0)/(materials[id].quantity||1);for(const k of Object.keys(values))values[k]+=row[k]*price;}
  return {rows,values};

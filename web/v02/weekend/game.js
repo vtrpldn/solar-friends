@@ -46,16 +46,17 @@ import {calendar,weatherText,HOUR} from './weather.js';
 import {environmentInfo} from './environment-info.js';
 import {createDiagnostics,copyDiagnostics} from './diagnostics.js';
 import {bedWorld,ensureCultivation} from './cultivation.js';
-import {cultivationSignature,harvestSignature,createCultivationModel} from './cultivation-models.js';
+import {cropSample,cultivationSignature,harvestSignature,createCultivationModel} from './cultivation-models.js';
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import {reviewClearing, reviewParking, reviewRemoval, showPlacementQuote} from './building-decisions.js';
 import {renderGoals} from './goals-ui.js';
 import {setShift} from './shift-roster.js';
 import {constructionReason} from './build-wait.js';
+import {renderBuildQueue,queuePlace} from './build-queue-ui.js';
 import {purchaseWarning} from './money-ahead.js';
 import {undoRemoval,canUndoRemoval} from './building-lifecycle.js';
-import {returnPickup,pickupFare} from './physical-trade.js';
+import {returnPickup,openTrip,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
@@ -67,7 +68,8 @@ import {comfortText} from './house-comfort.js';
 import {renderLocalParts} from './local-parts-ui.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
-import {spendableMoney} from './procurement-budget.js';
+import {buildingMoney,spendableMoney} from './procurement-budget.js';
+import {lastDay} from './finances.js';
 import {tradeQuote,transportCost,pendingExports} from './physical-trade.js';
 import {installLenses} from './lenses.js';
 import {simulationSpeed, simulationFrame, catchUpFrame, createPace, resetPace, laggingSpeed, restoredView, wasteWarnings, operationalStatus, buildingBenefit} from './session-ui.js';
@@ -78,6 +80,7 @@ import {renderCommunity,suggestBed} from './community-overview.js';
 import { homeReachable, availableHomes, homeResidents, assignHome } from './simulation.js';
 import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
+import { dryingSignature, looksYoung, seedlingModel, seedlingStep, sizeStand, standSize, youngAsset, youngScale } from './growth-look.js';
 import { createScalePreview } from './scale-preview.js';
 import { METRES_PER_CELL } from '../library/scale.js';
 import { bridgeWidthScale, siteDimensions, projectDescription } from './site-space.js';
@@ -92,6 +95,9 @@ import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
 import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,mergeTreeColours,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
+import {createStaticBatches,isShown} from './static-batches.js';
+import {watchLayout} from './layout-watch.js';
+import {keepShaders} from './keep-shaders.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog, savedAt} from "./save-dialog.js";
 import {fauna} from './fauna.js';
@@ -99,8 +105,10 @@ import {fieldWildlife} from "./field-wildlife.js";
 import { constructionProgress } from "./construction-logistics.js";
 import { createPlannedSites } from "./planned-sites.js";
 import { BUILD_CATEGORIES, buildingCategory, inBuildCategory, isBuildOption } from "./build-categories.js";
-import {createResourceTrends,resourceSnapshot,formatTrend} from './resource-trends.js';
+import {createResourceTrends,resourceSnapshot} from './resource-trends.js';
 import {materialTooltip} from './material-tooltip.js';
+import {installHints} from './hints.js';
+import {BUILDING_HINTS} from './hint-texts.js';
 import {createWildlife} from './wildlife.js';
 import {createStreetLife,activityOffset} from './neighbourhood-scene.js';
 import {installAudio} from './audio.js';
@@ -113,7 +121,8 @@ import {siteMotion} from './site-actions.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
-import {residentPlan,disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
+import {residentPlan} from './resident-task.js';
+import {disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
 import {currentThought} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import {wellbeingLines} from './wellbeing.js';
@@ -217,7 +226,7 @@ import {
   plan,
   planRoadLine, planRoadStroke, pathErasePreview, erasePathStroke, cancelPath, removeProject,
   moveProject,
-  prioritize,
+  prioritize, moveInQueue, releaseFromQueue,
   cancelProject, cancelProjectError,
   supplyRun,
   resolveRain,
@@ -356,9 +365,12 @@ const scene = new THREE.Scene();
 const foliageWind=createFoliageWind();
 scene.background = new THREE.Color("#98c9dd");
 scene.fog = new THREE.Fog("#98c9dd", 90, 200);
+// The village is smoothed and depth-tested in the painted view's own target, and
+// the canvas only receives the finished picture. The menu draws straight to it.
 const renderer = new THREE.WebGLRenderer({
   canvas: $("world"),
-  antialias: true,
+  antialias: menuPreview,
+  depth: menuPreview,
 });
 if (!menuPreview) renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -366,8 +378,9 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
+const keepNewShaders = keepShaders(renderer);
 // Both playable cameras share the selected art treatment.
-const renderPaintedView = menuPreview ? null : createPaintedView(renderer);
+const renderPaintedView = menuPreview ? null : createPaintedView(renderer, cropSample);
 const camera = menuPreview
   ? new THREE.PerspectiveCamera(44, innerWidth / innerHeight, .25, 180)
   : new THREE.OrthographicCamera(-26, 26, 20, -20, 0.1, 300);
@@ -450,10 +463,13 @@ scene.add(ground);
 const horizon=walkingHills(ground,s.landSeed);
 scene.add(horizon.mesh);
 const rain = createRain(ground);
-scene.add(rain.mesh);
+scene.add(rain.mesh, rain.splashes);
 const finishStatic = model => compactModel(paintVillageModel(model));
+// What stands still is drawn from shared meshes; each model stays for clicks and measuring.
+const staticBatches = createStaticBatches(scene, foliageWind);
 let accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
 scene.add(accessRoad);
+staticBatches.place(accessRoad);
 const river = createRiver(s.landSeed);
 let riverTime=0;
 scene.add(finishStatic(river.root), paintVillageModel(river.current));
@@ -533,14 +549,15 @@ function world(x, z) {
     (z - 32) * METRES_PER_CELL,
   );
 }
-function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes} = {}) {
+function prop(id, x, z, rotation = 0, {desalination, tidalStage = null, solar, production, finishes, stand, young} = {}) {
   const model=tidalStage!==null ? createTidalStation(tidalStage) :
     createAsset(id, Math.round(x * 971 + z * 7919 + s.landSeed), production);
+  if(stand)sizeStand(model,stand.key,stand.size);
   if(finishes)applyLocalFinishes(model,finishes);
   if(desalination)model.add(createDesalinationKit());
   if(solar)installRoofSolar(model);
   const g = id==='clothesline'||id==='hammock'?paintVillageModel(model):finishStatic(model);
-  if(TREE_SPECIES[id])foliageWind.apply(mergeTreeColours(g));
+  if(TREE_SPECIES[id]||young)foliageWind.apply(mergeTreeColours(g));
   g.position.copy(world(x, z));
   g.rotation.y = rotation;
   scene.add(g);
@@ -568,14 +585,15 @@ if (menuPreview) {
   scene.add(menuHills(world(s.stock.x, s.stock.z + 1), new THREE.Color("#9daea1")));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
+staticBatches.place(entrance);
 scenery.add(prop("garden-bench", s.stock.x - 2, s.stock.z + 1));
 let sceneryMesh = compactModel(scenery);
 scene.add(sceneryMesh);
 scene.remove(scenery);
-// Organic look: growth and loose stone gathered around groves and outcrops.
-// Pieces a building or road now covers are left out when the batch is rebuilt.
+// Organic look: growth and loose stone gathered around groves and outcrops,
+// drawn from the shared meshes. A piece a building or road now covers is hidden.
 const natureItems = [];
-let natureMesh = null, natureSignature = null, plants, pathCheckAt = 0;
+let natureSignature = null, plants, pathCheckAt = 0;
 if (natureLook) {
   plants=createPlantLayer(plantColonies(s,PROJECTS,settingsFor(s.landSeed).biome),foliageWind);
   scene.add(plants.root);
@@ -589,16 +607,18 @@ if (natureLook) {
       model.rotation.y = item.rotation;
     }
     model.scale.multiplyScalar(item.scale);
-    scene.remove(model);
+    // The scene can do without a model that the shared meshes draw whole.
+    if (staticBatches.takesAll(model)) scene.remove(model);
+    else scene.add(model);
     natureItems.push({...item, model});
   }
 }
-function syncNatureScatter() {
+function syncNatureScatter(moved) {
   if (!natureLook) return;
-  const built = s.projects.filter(p => !p.natural && !PROJECTS[p.key].natural && !p.felled);
-  const camp=campLocation(s);
-  const signature = built.map(p => `${p.id}:${p.x}:${p.z}:${p.rotation || 0}:${p.fieldSize || ''}`).join('|') +
-    `|${s.terrainPads?.length || 0}|${camp?.x}:${camp?.z}:${camp?.rotation}`;
+  const camp=campLocation(s), ground=`|${s.terrainPads?.length || 0}|${camp?.x}:${camp?.z}:${camp?.rotation}`;
+  const signature = !moved && natureSignature?.endsWith(ground) ? natureSignature :
+    s.projects.filter(p => !p.natural && !PROJECTS[p.key].natural && !p.felled)
+      .map(p => `${p.id}:${p.x}:${p.z}:${p.rotation || 0}:${p.fieldSize || ''}`).join('|') + ground;
   if (signature === natureSignature) {
     if(s.time>=pathCheckAt){plants.update(s,world);pathCheckAt=s.time+120;}
     return;
@@ -607,15 +627,11 @@ function syncNatureScatter() {
   const clear=plantingSpace(s,PROJECTS,footprint,camp);
   plants.update(s,world,clear);
   pathCheckAt=s.time+120;
-  if (natureMesh) { scene.remove(natureMesh); natureMesh.traverse(o => o.geometry?.dispose()); }
-  const staging = new THREE.Group();
-  for (const item of natureItems) {
-    if (!clear(item.x,item.z)) continue;
-    item.model.position.copy(world(item.x, item.z));
-    staging.add(item.model);
+  for (const {model, x, z} of natureItems) {
+    model.visible = clear(x, z);
+    model.position.copy(world(x, z));
+    staticBatches.place(model);
   }
-  natureMesh = compactModel(staging);
-  scene.add(natureMesh);
 }
 // A simple arrival car and camping tents use the same flat materials and metre scale.
 function box(g, w, h, d, color, x, y, z) {
@@ -784,8 +800,8 @@ function updateUtilityLighting() {
   for (const [id, {houseLighting,root}] of emitters) {
     const node=sys.nodes[id];
     const powered=root.visible && (dreamPreview || (node?.enabled && node.power && node.lightKW>0));
-    updateHouseLighting(houseLighting,powered ? night : 0,
-      !dreamPreview && !!node && exteriorOnly(node));
+    if(updateHouseLighting(houseLighting,powered ? night : 0,
+      !dreamPreview && !!node && exteriorOnly(node)))staticBatches.relight(root);
   }
   updateGroundLights(emitters,night);
   // Fade the point contribution near the ninth emitter so crossing the
@@ -811,6 +827,12 @@ function updateUtilityLighting() {
   }
 }
 const buildings = new Map();
+function discardBuilding(id, {root}) {
+  staticBatches.discard(root);
+  root.removeFromParent();
+  disposeModel(root);
+  buildings.delete(id);
+}
 const selectionOutline = new THREE.BoxHelper(new THREE.Object3D(), '#3b6545');
 selectionOutline.material.depthTest = false;
 selectionOutline.renderOrder = 20;
@@ -827,17 +849,15 @@ function syncTerrain() {
   terrainLayer = s.terrainPads;
   terrainPadCount = s.terrainPads.length;
   updateTerrain(ground, s.elevationSeed, s.terrainPads);
+  staticBatches.discard(accessRoad);
   scene.remove(accessRoad);
   disposeModel(accessRoad);
   accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
   scene.add(accessRoad);
+  staticBatches.place(accessRoad);
   for (const p of s.projects.filter((p) => p.key === "road")) {
     const entry = buildings.get(p.id);
-    if (entry) {
-      scene.remove(entry.root);
-      disposeModel(entry.root);
-      buildings.delete(p.id);
-    }
+    if (entry) discardBuilding(p.id, entry);
   }
   const points = grid.geometry.attributes.position;
   for (let i = 0; i < points.count; i++)
@@ -875,6 +895,8 @@ function natureModel(p, def, depositKind) {
   const [w, d] = footprint(p), centre = world(p.x + (w - 1) / 2, p.z + (d - 1) / 2);
   const ground = (x, z) => elevationAt(centre.x + x, centre.z + z, s.elevationSeed, s.terrainPads) - centre.y;
   const raw = depositKind ? depositModel(depositKind, s.landSeed, p, depositStep(s.landSeed, p, PROCESSES[depositKind]), ground) : stumpModel(s, p, def.asset);
+  const seedling = depositKind ? null : seedlingStep(s, p);
+  if (seedling !== null) raw.add(seedlingModel(def.asset, seedling));
   const root = finishStatic(raw);
   scene.add(root);
   return root;
@@ -882,25 +904,32 @@ function natureModel(p, def, depositKind) {
 function firstMealTable(){
   return s.projects.find(p => p.key==="gathering" && p.work>=PROJECTS.gathering.work);
 }
-let lastBuildingTime, lastBuildingState;
+let lastBuildingTime, lastBuildingState, connections, coveredRoads, standing = 0, shadedDay;
+const layoutMoved = watchLayout(PROJECTS);
 function syncBuildings() {
   lastBuildingTime=s.time;
   emitters.clear();
   lastBuildingState=s;
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
-  const connections = roadConnections(s.projects, PROJECTS.road.work);
-  const coveredRoads = coveredRoadCells(s.projects, footprint);
-  const ids = new Set(s.projects.map(p => p.id));
-  for (const [id, entry] of buildings) if (!ids.has(id)) {
-    scene.remove(entry.root);
-    disposeModel(entry.root);
-    buildings.delete(id);
+  const moved = layoutMoved(s), terrain = terrainRevision;
+  if (moved) {
+    connections = roadConnections(s.projects, PROJECTS.road.work);
+    coveredRoads = coveredRoadCells(s.projects, footprint);
+    const ids = new Set(s.projects.map(p => p.id));
+    for (const [id, entry] of buildings) if (!ids.has(id)) discardBuilding(id, entry);
   }
   syncTerrain();
-  ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
-    p => treeLook(s, PROJECTS, p));
-  syncNatureScatter();
-  groundWear?.settle(s.projects,PROJECTS,footprint);
+  // Finished roads and stumps stay as they are until the layout or the land under them changes.
+  if (moved || terrain !== terrainRevision) standing++;
+  // Trees grow by the day, and their shade on the ground with them.
+  const day = calendar(s.time).absoluteDay;
+  if (moved || day !== shadedDay) {
+    shadedDay = day;
+    ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
+      p => treeLook(s, PROJECTS, p), p => heightShare(treeGrowth(p, day)));
+  }
+  if (moved) groundWear?.settle(s.projects,PROJECTS,footprint);
+  syncNatureScatter(moved);
   autoConnectUtilities(s, PROJECTS);
   const mealTable = s.meal && firstMealTable();
   for (const p of s.projects) {
@@ -910,10 +939,13 @@ function syncBuildings() {
     // and use the normal replacement path as soon as it becomes a stump.
     if(def.kind==='wild-tree' && !p.felled && !p.young && entry?.standingTree===p && !entry.growing &&
        entry.terrainRevision===terrainRevision)continue;
+    if(entry?.standing===standing && (!p.felled || entry.fresh===stumpIsFresh(s,p) && entry.seedling===seedlingStep(s,p)))continue;
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
     const harvest=fraction>=1&&(p.key==='quintal'||p.key==='solar-dryer');
-    const farmSignature=harvest?harvestSignature(p,s):cultivation&&cultivationSignature(p,s);
+    const stand=fraction>=1?standSize(s,p):1;
+    const drying=fraction>=1&&dryingSignature(s,p);
+    const farmSignature=drying||(stand<1?`stand:${stand}`:harvest?harvestSignature(p,s):cultivation&&cultivationSignature(p,s));
     let id = def.asset;
     if(GATHERING[p.key]&&(p.readyAt>s.time||(GATHERING[p.key].gatherLimit&&(p.extracted||0)>=GATHERING[p.key].gatherLimit)))id+='-gathered';
     if (p.key === "goat-pasture-empty" && p.stocked) id = "goat_pasture";
@@ -924,7 +956,8 @@ function syncBuildings() {
     const depositKind = natureLook && p.natural ? {'supply-2':'earth','supply-3':'stone'}[p.key] : null;
     const stump = natureLook && p.felled && def.kind === 'wild-tree';
     if (depositKind) id += `@${depositStep(s.landSeed, p, PROCESSES[depositKind])}`;
-    if (stump) id += stumpIsFresh(s, p) ? '@fresh-stump' : '@stump';
+    if (stump) id += (stumpIsFresh(s, p) ? '@fresh-stump' : '@stump') + (seedlingStep(s, p) ?? '');
+    if (def.kind === 'wild-tree' && looksYoung(s, p)) id = youngAsset(id);
     if (
       fraction < 1 &&
       assets.has(`${id}-construction-${fraction < 0.5 ? 0 : 1}`)
@@ -943,16 +976,13 @@ function syncBuildings() {
       entry.farmSignature !== farmSignature ||
       entry.groundKey !== groundKey
     ) {
-      if (entry) {
-        scene.remove(entry.root);
-        disposeModel(entry.root);
-      }
+      if (entry) discardBuilding(p.id, entry);
       const root = finishedRoad ? villageRoad(world(p.x,p.z),mask,s.elevationSeed,s.terrainPads,finish)
         : cultivation ? createCultivationModel(p,s) : depositKind || stump ? natureModel(p, def, depositKind) : prop(
         id,
         p.x + (footprint(p)[0] - 1) / 2,
         p.z + (footprint(p)[1] - 1) / 2,
-        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest?farmSignature:undefined,
+        0, {finishes:p.localDesign&&def.kind==="home"?p.billOfMaterials:null, desalination:p.desalination, solar:fraction>=1 && p.solarUpgrade, production:harvest||drying?farmSignature:undefined, stand:stand<1?{key:p.key,size:stand}:null, young:!!p.young,
           tidalStage:isTidalGenerator(s,p) ? (fraction>=1?2:fraction<.5?0:1) : null},
       );
       if (p.key === "road" && !finishedRoad) {
@@ -964,7 +994,11 @@ function syncBuildings() {
           previous.dispose();
         });
       }
-      if(cultivation || finishedRoad)scene.add(cultivation ? paintVillageModel(root) : root);
+      if(cultivation)scene.add(paintVillageModel(root));
+      // Nothing ever joins a standing tree or a finished road, so the scene can do without those
+      // the shared meshes draw whole.
+      if(def.kind==='wild-tree' && !p.felled && staticBatches.takesAll(root))root.removeFromParent();
+      if(finishedRoad && !staticBatches.takesAll(root))scene.add(root);
       root.userData.projectId = p.id;
       entry = {
         root,
@@ -1001,7 +1035,7 @@ function syncBuildings() {
       const look = treeLook(s, PROJECTS, p);
       applyTreeLook(entry.root, look, (x, z) => elevationAt(x, z, s.elevationSeed, s.terrainPads));
       entry.growing = !!p.young;
-      if (p.young) entry.root.scale.multiplyScalar(heightShare(treeGrowth(p, calendar(s.time).absoluteDay)));
+      if (p.young) entry.root.scale.multiplyScalar(youngScale(s, p, def.asset));
       if (menuPreview && !p.felled) entry.root.scale.multiplyScalar(1.7);
       if (!p.felled && !entry.shaped) { shapeTree(entry.root, look); entry.shaped = true; }
       if (p.felled) {
@@ -1045,6 +1079,9 @@ function syncBuildings() {
     }
     if(fraction>=1 && p.key==='hydro' && isTidalGenerator(s,p) && !entry.marine)
       entry.marine=equipGenerator(entry.root,p,s.landSeed);
+    staticBatches.place(entry.root,entry.deck);
+    if(stump){entry.fresh=stumpIsFresh(s,p);entry.seedling=seedlingStep(s,p);}
+    if(finishedRoad||stump)entry.standing=standing;
   }
   plannedSites.sync(s, atmosphere.lamps);
 }
@@ -1227,8 +1264,9 @@ function message(t) {
   if ($("message").textContent !== t) $("message").textContent = t;
   $("message").hidden = !t;
   $("management-message").textContent = t;
+  $("people-message").textContent = t; // The residents window covers the message bar.
   if (t && !placing && s.stage !== 'arrival' && !s.arrivalAnimating)
-    messageTimer = setTimeout(() => { $("message").textContent = ''; $("message").hidden = true; }, 6000);
+    messageTimer = setTimeout(() => { $("message").textContent = $("people-message").textContent = ''; $("message").hidden = true; }, 6000);
 }
 let activeSaveSlot;
 try { activeSaveSlot=villageSaves.active(s.mode||"story"); } catch {}
@@ -1828,6 +1866,7 @@ function activateMap(e) {
       refreshUI();
     } else message(shaped.error);
     $("terrain-level").textContent = flattenLevel === null ? "Flatten uses the height of your first click." : `Flatten height: ${flattenLevel.toFixed(1)} m`;
+    updateFlattenPick();
     return;
   }
   if (placing) {
@@ -1866,11 +1905,7 @@ function activateMap(e) {
     // inside homes must not intercept clicks on the village behind them.
     const roots=[...actors,...[...buildings.values()].map(b=>b.root)];
     if(s.gear)roots.push(campGroup);
-    const modelHit=ray.intersectObjects(roots,true).find(hit=>{
-      if(!hit.object.isMesh)return false;
-      for(let object=hit.object;object;object=object.parent)if(!object.visible)return false;
-      return true;
-    });
+    const modelHit=ray.intersectObjects(roots,true).find(hit=>hit.object.isMesh&&isShown(hit.object));
     let picked=modelHit?.object;
     while(picked && picked.parent!==campGroup && picked.userData.residentId===undefined && !picked.userData.projectId)picked=picked.parent;
     if(picked?.parent===campGroup&&Number.isInteger(picked.userData.load)){
@@ -1940,9 +1975,8 @@ $("show-controls").onclick = () => {
 $("close-controls").onclick = () => $("controls-dialog").close();
 $("controls-dialog").addEventListener('close', () => releasePause(controlsWasPaused));
 $("priority").onclick = () => {
-  prioritize(s, selected);
-  message(s.log[0]);
-  renderUI();
+  const p=s.projects.find(p=>p.id===selected);
+  if(p) changeQueue(p.prioritized ? 'release' : 'first', p);
 };
 $("remove-building").onclick = () => {
   const p = s.projects.find(p=>p.id===selected);
@@ -2701,6 +2735,7 @@ $("queue-production").onclick = () => {
 };
 $("toggle-building").onclick = () => {
   if (!switchBuilding(s.infrastructure,selected)) return;
+  message(s.infrastructure.nodes[selected].enabled ? "Power switched on." : "Power switched off. This building stops working until you switch it on again.");
   if (lenses.active === 'power') lenses.update(performance.now(), true);
   persist();
   renderUI();
@@ -2747,10 +2782,19 @@ let openPanel = null, flattenLevel = null, residentsWasPaused = false, trayWasPa
 const terrainHistory = [];
 const terrainBrush = new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffe1a0,depthTest:false}));
 terrainBrush.visible = false; terrainBrush.renderOrder = 10; scene.add(terrainBrush);
-$("terrain-tool").onchange = $("terrain-pick").onclick = () => {
+function resetFlatten() {
   flattenLevel = null;
   $("terrain-level").textContent = "Flatten uses the height of your first click.";
-};
+  updateFlattenPick();
+}
+function updateFlattenPick() {
+  const button = $("terrain-pick");
+  button.hidden = $("terrain-tool").value !== "flatten";
+  button.disabled = flattenLevel === null;
+  button.textContent = flattenLevel === null ? "Next click sets the height" : "Pick a new flatten height";
+}
+$("terrain-tool").onchange = $("terrain-pick").onclick = resetFlatten;
+updateFlattenPick();
 $("terrain-undo").onclick = () => {
   const {result, refund} = undoShaping(s, terrainHistory);
   if (result === 'empty') return;
@@ -2790,6 +2834,7 @@ function setPanel(panel) {
     if(!$("people").open){
       $("community-view").querySelector('input').value='';
       $("community-view").querySelector('select').value='all';
+      $("people-message").textContent='';
       residentsWasPaused=holdPause();$("people").showModal();}
   } else if($("people").open) $("people").close();
   openPanel = panel;
@@ -2907,13 +2952,20 @@ function renderArrivalMessages() {
   if (active && arrivalMessageShown) message("");
   arrivalMessageShown = !active;
   if(s.arrivalAnimating) message("Our friends are arriving…");
-  else if(s.stage === "arrival") message(s.gear?"Choose Camp gear to place items or use Auto-layout. R turns the preview.":"Move over the land to try a camp site. R turns it; click to pitch the tents.");
+  else if(s.stage === "arrival") message(s.gear?"Pitch camp: click dry ground to place each item, or let Auto-layout do it. R turns the preview.":"Move over the land to try a camp site. R turns it; click to pitch the tents.");
 }
 
 // Auto-buy and sandbox toggles, dock buttons and which side panel is open.
 let campDismissed = false;
 $("hide-camp").onclick=()=>{campDismissed=true;$("camp-progress").hidden=true;};
+// The goals name the first builds and why they matter. Without them, open the catalog.
 $("camp-essentials").onclick=()=>{
+  if(s.mode!=='sandbox'&&!s.goals?.hidden){
+    campDismissed=true;
+    refreshUI();
+    $("village-goals").querySelector('.goal-list li:not(.reached) button')?.focus({preventScroll:true});
+    return;
+  }
   $("build-category").value="Camp essentials";
   $("build-search").value="";
   filterBuildings();
@@ -2933,15 +2985,16 @@ function renderCampProgress() {
   $("camp-guidance").textContent=latrine&&!latrine.site
     ? "A screened latrine is included. Place it in Camp gear or use Auto-layout."
     : latrine&&!s.unpack.delivered.includes(s.gear.indexOf(latrine))
-      ? "Residents will set up the included latrine. A private toilet is optional."
-      : unplaced ? "Choose Camp gear to place the remaining items." : "Builders join projects automatically.";
+      ? "Unpacking takes about half an hour, latrine included. You can already plan what to build first."
+      : unplaced ? "Choose Camp gear to place the remaining items." : "Residents start building once the camp is unpacked.";
   $("camp-loads").textContent=`${outOf(s.unpack.delivered.length, campLoads(s).length)} loads delivered · ${crew ? crew+" unpacking" : unplaced?unplaced+" still to place":"More to unload"}`;
 }
 // What to aim for next. The camp card has this corner until everything is unpacked.
 function runGoal(action) {
   if (action.unhide) { delete s.goals.hidden; persist(); refreshUI(); return; }
   if (action.hide) { s.goals.hidden=true; message('Goals hidden. Find them again in Almanac → Overview.'); persist(); refreshUI(); $("world").focus({preventScroll:true}); }
-  else if (action.prioritize) { prioritize(s,action.prioritize); message(s.log[0]); persist(); refreshUI(); }
+  else if (action.prioritize) changeQueue('first',{id:action.prioritize});
+  else if (action.release) changeQueue('release',{id:action.release});
   else if (action.build) { setPanel(null); startPlacement(action.build); }
   else if (action.category) { $("build-category").value=action.category; $("build-search").value=""; filterBuildings(); setPanel("build"); }
   else if (action.roster) {
@@ -2999,13 +3052,13 @@ function renderSupplyCounters(needs) {
     disabledReason(button, "Wait for the residents to arrive and choose a campsite to manage village supplies.");
     button.disabled = !active;
   }
-  const rate=trends?.money??null;
+  const flow=sandbox?null:lastDay(s);
+  const signed=n=>(n<0?'−':n>0?'+':'')+brl(Math.abs(n));
   const trend=savings.querySelector('.resource-trend');
-  trend.textContent=sandbox?'Unlimited':rate===null?'':formatTrend(rate,true);
-  trend.dataset.direction=rate>.05?'up':rate<-.05?'down':'flat';
-  savings.title='Open finances. '+(sandbox?'Unlimited in sandbox.':rate===null?
-    'The hourly trend appears after five in-game minutes.':
-    `Savings: ${trend.textContent} net change over the last in-game hour, or time observed since loading. Includes spending and deliveries.`);
+  trend.textContent=sandbox?'Unlimited':flow.everyday?signed(flow.everyday)+' in 24 h':'';
+  trend.dataset.direction=flow?.everyday>0?'up':flow?.everyday<0?'down':'flat';
+  savings.title='Open finances. '+(sandbox?'Unlimited in sandbox.':`Last 24 hours: ${signed(flow.everyday)||brl(0)} from everyday life, such as wages, food and bills`+
+    (flow.building?`, and ${signed(flow.building)} on building.`:'. Nothing spent on building.')+` ${brl(buildingMoney(s))} is free for building.`);
   applyShortcutHints(document);
   renderBasicNeeds(supplies,s,needs);
   if ($("systems-menu").open) renderSystemsSummary();
@@ -3047,58 +3100,38 @@ function renderClockAndWeather() {
 }
 
 // Projects panel: planned work and the buildings around the village.
+const inspectFromProjects = p => {
+  inspectionOrigin={view:"projects-panel", site:p.id,scroll:$("projects-panel").scrollTop};
+  selected = p.id;
+  renderUI();
+  $("selection").scrollTop=0;
+  $("selection").focus({preventScroll:true});
+};
+// Every change to the build queue, from any panel.
+function changeQueue(kind,p,by) {
+  if (kind==='first') prioritize(s,p.id);
+  else if (kind==='move') { if(!moveInQueue(s,p.id,by)) return; }
+  else releaseFromQueue(s,p?.id);
+  message(s.log[0]);
+  persist();
+  refreshUI();
+}
 function renderProjectLists() {
-  $("tasks").replaceChildren();
+  renderBuildQueue($("tasks"),s,{illustrate,select:inspectFromProjects,act:changeQueue});
   $("completed-tasks").replaceChildren();
-  const builtCount = s.projects.filter(
-    (p) => !p.natural && p.key!=="road" && p.work >= PROJECTS[p.key].work,
-  ).length;
-  $("completed-panel").hidden = builtCount === 0;
-  $("completed-title").textContent = `Around the village · ${builtCount} built`;
-  const paths = pathRoutes(s.projects,PROJECTS.road.work);
-  for (const p of s.projects) {
-    if(p.natural)continue;
-    const path=p.key==="road" && paths.get(pathId(p));
-    if(p.key==="road" && path?.head!==p)continue;
-    const d = PROJECTS[p.key],
-      div = document.createElement("div");
-    div.className = "task";
+  const built = s.projects.filter(p => !p.natural && p.key!=="road" && p.work >= PROJECTS[p.key].work);
+  $("completed-panel").hidden = built.length === 0;
+  $("completed-title").textContent = `Around the village · ${built.length} built`;
+  for (const p of built) {
+    const d = PROJECTS[p.key], div = document.createElement("div");
+    div.className = "task complete";
     const b = document.createElement("button");
-    const done = p.work >= d.work;
-    div.classList.toggle("complete", done);
-    const construction = constructionProgress(s, p, d, requiredLoads(p));
-    b.innerHTML = `<img alt=""/><span>${projectLabel(p, PROJECTS,s)}</span><em>${done ? "✓" : construction.phase}</em>`;
+    b.innerHTML = `<img alt=""/><span>${projectLabel(p, PROJECTS,s)}</span><em>✓</em>`;
     illustrate(b.querySelector("img"), d.asset);
-    if(path){
-      b.querySelector("span").textContent="Village path";
-      b.querySelector("em").textContent=path.laid*2+" / "+path.count*2+" m";
-    }
     b.dataset.project=p.id;
-    b.onclick = () => {
-      inspectionOrigin={view:"projects-panel", site:p.id,scroll:$("projects-panel").scrollTop};
-      selected = p.id;
-      renderUI();
-      $("selection").scrollTop=0;
-      $("selection").focus({preventScroll:true});
-    };
+    b.onclick = () => inspectFromProjects(p);
     div.append(b);
-    if(path){
-      const progress=document.createElement("progress");
-      progress.max=path.count;
-      progress.value=path.laid+p.work/d.work;
-      progress.setAttribute("aria-label","Path laid");
-      const status=document.createElement("small");
-      status.className="task-work-status";
-      status.textContent=construction.phase+" · "+construction.workers;
-      div.append(progress,status);
-    }else if (!done) {
-      div.append(constructionMeters(p, d, requiredLoads(p)));
-      const workStatus = document.createElement("small");
-      workStatus.className = "task-work-status";
-      workStatus.textContent = `${construction.detail} · ${construction.workers}`;
-      div.append(workStatus);
-    }
-    $(done ? "completed-tasks" : "tasks").append(div);
+    $("completed-tasks").append(div);
   }
 }
 
@@ -3189,6 +3222,9 @@ function renderResidents() {
     const pick=document.createElement('button');pick.className='resident-picker';
     pick.setAttribute('aria-pressed',String(chosen));pick.setAttribute('aria-label',`View ${r.name}`);
     pick.append(portrait,name,status,energy);
+    const plan=residentPlan(s,r,PROJECTS,PROCESSES,requiredLoads);
+    const why=document.createElement('span');why.className='resident-why';why.textContent=plan.why;
+    if(!r.farewell&&!r.welcome)pick.append(why);
     pick.onclick=()=>{expandedResident=r.id;refreshUI();$("resident-detail").scrollTop=0;$("roster").querySelector(`[data-resident="${r.id}"] button`)?.focus();};
     div.append(pick);
     if(chosen){
@@ -3243,13 +3279,12 @@ function renderResidents() {
         tabs.append(tab);
       }
       detail.append(tabs);
-      const paragraph=(text,kind='p')=>{const el=document.createElement(kind);el.textContent=text;detail.append(el);};
+      const paragraph=(text,kind='p',hint)=>{const el=document.createElement(kind);el.textContent=text;if(hint)el.dataset.hint=hint;detail.append(el);};
       if(residentTab==='Overview'){
         const activity=document.createElement('div');activity.className='resident-activity';activity.textContent=status.textContent;detail.append(activity);
-        paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3');
+        paragraph(`Lowest need · ${lowest[0]} ${Math.round(lowest[1])}%`,'h3','needs');
         paragraph('Full bars mean needs are met.','small');
         detail.append(needs);
-        const plan=residentPlan(s,r,PROJECTS,PROCESSES);
         const choices=document.createElement('dl');
         choices.className='resident-plan';
         for(const [label,text] of [['Why',plan.why],['Up next',plan.next],['Suggestion',plan.suggestion]]){
@@ -3264,7 +3299,7 @@ function renderResidents() {
         choices.lastElementChild.append(document.createElement('br'),follow);
         detail.append(choices);
         const wellbeing=wellbeingLines(s,r);
-        if(wellbeing.length){paragraph('How life here is going','h3');wellbeing.forEach(line=>paragraph(line));}
+        if(wellbeing.length){paragraph('How life here is going','h3','mood');wellbeing.forEach(line=>paragraph(line));}
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
         for(const e of (s.fieldNotes?.entries||[]).filter(e=>e.people.includes(r.id)).slice(0,3))paragraph(e.text);
         renderDream(detail,s,r,PROJECTS);
@@ -3321,7 +3356,7 @@ function renderResidents() {
           stored.onclick=()=>{setPanel(null);campUI.inspectGear(s.gear.findIndex(g=>g.packed));};
           detail.append(stored);
         }
-        paragraph('Home','h3');
+        paragraph('Home','h3','housing');
         const homePicker=document.createElement('select');
         homePicker.setAttribute('aria-label',`Assign home for ${r.name}`);
         const campOption=document.createElement('option');campOption.value='';campOption.textContent='Unassigned · use available shelter';homePicker.append(campOption);
@@ -3357,7 +3392,7 @@ function renderResidents() {
         paragraph('Learning by doing','h3');paragraph(`+${Math.floor(bonus)}% speed on all work`);
         const progress=document.createElement('progress');progress.max=15;progress.value=bonus;progress.setAttribute('aria-label','Experience bonus');detail.append(progress);
         paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus after a year of full-time work.');
-        paragraph('Practical skills','h3');
+        paragraph('Practical skills','h3','skills');
         paragraph(`The basics of a skill take ${SKILL_HOURS[1]} hours of practice, a trade course ${SKILL_HOURS[2]} and mastery ${SKILL_HOURS[5].toLocaleString('en')}.`);
         paragraph('Trading helps decide who drives to town. Each level in other skills adds 2% work speed. Building alongside a more experienced friend speeds up learning.');
         const skills=document.createElement('div');
@@ -3382,15 +3417,16 @@ function renderResidents() {
 // Town trips, purchases, sales and journeys under way.
 function renderTownAndTrade() {
   const purchase = MATERIALS[$("purchase").value];
+  const riding = returnPickup(s) || openTrip(s,$("purchase").value,MATERIALS), fare = riding ? 0 : pickupFare(s);
   $("town").textContent =
-    `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl((purchase.price + pickupFare(s)))} ${returnPickup(s)?"· existing trip, no extra fuel":"incl. transport"}`;
+    `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl(purchase.price + fare)} ${riding?"· existing trip, no extra fuel":"incl. transport"}`;
   const townHour=((540+s.time*.45)/60)%24;
   const supplierIssue=(townHour<7||townHour>=18) ? "Town opens at 07:00; pickups stop departing at 18:00. Planned construction and food pickups retry automatically." : supplierError(s,{[$("purchase").value]:purchase.quantity},MATERIALS);
   const missingSpace = Math.ceil(storedMaterials(s) + inboundStock(s) + purchase.quantity - storageCapacity(s));
   const storageIssue = missingSpace > 0 ? `Free ${missingSpace} storage ${missingSpace===1?'space':'spaces'} for this order. Incoming supplies already have space reserved.` : '';
   disabledReason($("town"), supplierIssue || storageIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
   $("town").disabled =
-    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
+    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!riding)) || spendableMoney(s) < purchase.price + fare || s.stage !== "playing";
   $("inventory").textContent = Object.keys(MATERIALS)
     .map((id) => materialText(id, materialCount(s, id)))
     .join(" · ");
@@ -3466,7 +3502,7 @@ function renderBuildCatalog() {
     const blocked = s.mode !== "sandbox" && missing.length > 0 && !!purchase.error;
     const footprint = PROJECTS[key].size.join("×");
     const total = purchase.total;
-    const shortfall = (s.expansionReserve ?? 0)-purchase.remaining;
+    const shortfall = -purchase.remaining;
     b.querySelector(".build-cost").textContent = s.mode === "sandbox" ? `Free · ${footprint}`
       : !missing.length ? `Materials in stock · ${footprint}`
       : s.autoBuy === false ? `Missing materials · auto-buy off · ${footprint}`
@@ -3491,7 +3527,7 @@ function renderScreens() {
 // The selected building panel.
 function renderPath(p){
   const path=pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p));
-  $("selected-name").textContent="Village path";
+  $("selected-name").textContent="Village path";$("selected-name").dataset.hint='';
   $("selected-state").textContent=p.removal ? "Lifting surface · "+p.removal.status
     : path.head ? path.laid*2+" / "+path.count*2+" m laid · "+constructionProgress(s,path.head,PROJECTS.road,requiredLoads(path.head)).phase
     : path.count*2+" m · Open for walking";
@@ -3499,12 +3535,14 @@ function renderPath(p){
   $("road-edit").dataset.tile = p.id;
   showRoadEdit(roadFinish(p));
   $("path-surface").hidden=!!p.removal;
-  $("path-priority").hidden=!!p.removal || !path?.head || !!path.head.prioritized;
+  $("path-priority").hidden=!!p.removal || !path?.head;
+  $("path-priority").textContent=path?.head?.prioritized?"✓ Doing this next · Undo":"Do this next";
+  $("path-priority").setAttribute("aria-pressed",String(!!path?.head?.prioritized));
   $("path-cancel").hidden=!!p.removal || !path?.head || path.count-path.laid===1 && path.head.work>0;
   $("path-erase").hidden=!!p.removal;
   $("path-lift").hidden=p.removal ? p.removal.work>0 : p.work<PROJECTS.road.work;
   $("path-lift").textContent=p.removal?"Keep this section":"Lift this section";
-  $("path-priority").onclick=()=>{prioritize(s,p.id);message(s.log[0]);persist();refreshUI();};
+  $("path-priority").onclick=()=>changeQueue(path.head.prioritized?"release":"first",path.head);
   $("path-cancel").onclick=()=>{
     const error=cancelPath(s,p);
     if(error)return message(error);
@@ -3529,6 +3567,7 @@ function renderSelection() {
     $("road-edit").hidden=p.key!=="road" || !!placing;
     if(p.key==="road")return renderPath(p);
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
+    $("selected-name").dataset.hint = p.work >= PROJECTS[p.key].work ? BUILDING_HINTS[PROJECTS[p.key].kind] || '' : '';
     const changed=text=>{message(text);persist();refreshUI();};
     renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
     renderSeedHouse($('seed-house'),s,p,PROJECTS[p.key],changed);
@@ -3587,9 +3626,12 @@ function renderSelection() {
     const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
       `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : p.localSupply ? "Residents are making the rest of the materials." : "Materials reserved."} ${p.localSupply ? "Full bill" : "Reserved bill"}: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
-    disabledReason($("priority"), p.work < PROJECTS[p.key].work ? "Residents already build this first." : "Construction is complete; this building no longer needs construction priority.");
-    $("priority").disabled = p.work >= PROJECTS[p.key].work || !!p.prioritized;
-    $("priority").textContent = p.prioritized && p.work < PROJECTS[p.key].work ? "✓ Next in line" : "Do this next";
+    const building = p.work < PROJECTS[p.key].work && !p.removal;
+    $("queue-place").textContent = building ? queuePlace(s,p) : "";
+    $("priority").hidden = !building;
+    $("priority").setAttribute("aria-pressed", String(!!p.prioritized));
+    $("priority").textContent = p.prioritized ? "✓ Doing this next · Undo" : "Do this next";
+    $("priority").title = p.prioritized ? "You put this first. Press to let residents decide again." : "Put this first in the build queue.";
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;
     const cancelError = cancelProjectError(s, p.id);
     $("cancel-project").disabled = !!cancelError;
@@ -3617,7 +3659,7 @@ const villageScreens=createVillageScreens({
   goal:action=>{
     if (action.build||action.category) $("management").close();
     runGoal(action);
-    if (action.prioritize) management.open('overview');
+    if (action.prioritize||action.release) management.open('overview');
   },
   changed:text=>{persist();refreshUI();message(text);},
   open:(screen,options)=>management.open(screen,options),
@@ -4040,7 +4082,12 @@ function frame(now) {
   const residentSeconds=paused || document.hidden ? 0
     : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);
   animateResidents(residentSeconds, visual, arrivalTime);
-  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL);
+  if(!scalePreview&&!menuPreview)whistle.environment(now,s,walk.resident?walk.camera.position:controls.target,walk.resident?1:camera.zoom,paused,PROCESSES,METRES_PER_CELL,PROJECTS);
+  if(!scalePreview&&!menuPreview){
+    const view=walk.resident?walk.camera:camera,side=view.matrixWorld.elements;
+    whistle.village({s,actors,paused,defs:PROJECTS,metres:METRES_PER_CELL,focus:walk.resident?view.position:controls.target,
+      right:{x:side[0],z:side[2]},zoom:walk.resident?1:camera.zoom},dt);
+  }
   if(!scalePreview && !menuPreview)streetLife(s,actors,visual,residentSeconds,whistle,walk.resident?walk.camera.position:controls.target);
   visitors.update(s, visual.time, residentSeconds);
   const ambientMotion = !paused && !document.hidden && !reducedMotion();
@@ -4048,7 +4095,7 @@ function frame(now) {
   riverTime += ambientMotion ? dt : 0;
   river.update(riverTime);
   if(ocean)ocean.update(riverTime,tideAt(visual.time).level);
-  rain.update(s.rain && !reducedMotion(), dt, walk.resident ? 1 : camera.zoom);
+  rain.update(s.rain && !reducedMotion(), dt, walk.resident ? 1 : camera.zoom, lightingAt(visual.time).sun.daylight);
   updateSunlight(visual.time, dt);
   if (!menuPreview && now - lastUI > 450) {
     if (s.log[0] !== latestMessage) {
@@ -4071,6 +4118,7 @@ function frame(now) {
     updateUtilityLighting();
     const view=walk.resident ? walk.camera : camera;
     plants?.frame(view);
+    staticBatches.sync();
     if (menuPreview) renderer.render(scene, camera);
     else {
       const flatLens=atmosphere.artStyle==="kaleidoscope" && !mirroredView();
@@ -4081,6 +4129,7 @@ function frame(now) {
     }
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");
+    keepNewShaders();
     $("world-loading")?.remove();
     renderOwed = false;
   }
@@ -4106,6 +4155,7 @@ function animateBuildings(dt,visual) {
     if (entry.marine) entry.marine(s,riverTime,elapsed,visual);
   }
   entrance.position.copy(world(s.stock.x, s.stock.z));
+  staticBatches.place(entrance);
 }
 
 // Cars at the camp or on the road, and the supplier truck.
@@ -4333,6 +4383,16 @@ function animateResidents(seconds, visual, arrivalTime) {
         arm.shoulder.rotation.x=.48;arm.elbow.rotation.x=-.65;
       }
     }
+    // Caught out in the rain: chin down, and a hand over the head for anyone without a hat.
+    const wet=g.userData.wet=THREE.MathUtils.damp(g.userData.wet||0,s.rain && motion==='walk' && !g.rig.plate ? 1 : 0,4,seconds);
+    if(wet>.01){
+      const arm=g.rig.arms[i%2];
+      g.rig.head.rotation.x+=.2*wet;
+      if(!g.rig.hat){
+        arm.shoulder.rotation.x=THREE.MathUtils.lerp(arm.shoulder.rotation.x,-2.35,wet);
+        arm.elbow.rotation.x=THREE.MathUtils.lerp(arm.elbow.rotation.x,-1.25,wet);
+      }
+    }
     if(motion==='work' && r.needs?.fun>80 && r.energy>55)
       g.rig.head.rotation.z+=.07*Math.sin(visual.time*4+i);
     if(['look','idle','listen'].includes(motion) && s.people.some(p=>p!==r &&
@@ -4390,3 +4450,4 @@ const whistle=installAudio();
 const streetLife=createStreetLife(scene,world);
 
 installDisabledInfo();
+installHints(() => s);

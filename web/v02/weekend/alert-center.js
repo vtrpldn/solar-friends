@@ -1,5 +1,7 @@
 import {villageAlerts, watchAlerts} from './village-alerts.js';
 import {eventTime, eventHistory} from './event-history.js';
+import {counted} from './amounts.js';
+import {HOUR} from './weather.js';
 import {keyLabel} from './keyboard-shortcuts.js';
 
 const $ = id => document.getElementById(id);
@@ -16,7 +18,7 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
   const banner = $('alert-banner'), read = $('read-alert'), preference = $('alert-preference');
   const views = dialog.querySelectorAll('[data-alert-view]');
   let owner = state(), watch = watchAlerts(owner.view?.alerts, owner.time);
-  let active = [], resolved = [], bannerId, timer;
+  let active = [], resolved = [], bannerId, cleared = false, timer;
   const pending = new Set();
   try {
     const saved = localStorage.getItem(preferenceKey);
@@ -31,6 +33,7 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     if (banner.contains(document.activeElement)) bell.focus({preventScroll:true});
     banner.hidden = true;
     bannerId = null;
+    cleared = false;
     $('alert-announcement').textContent = '';
   }
   function finishBanner() {
@@ -43,7 +46,17 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
   // takes focus, pauses play, or replaces the current placement instructions.
   function expire() {
     clearTimeout(timer);
-    if (!banner.matches(':hover, :focus-within')) timer = setTimeout(finishBanner, 8500);
+    if (!banner.matches(':hover, :focus-within')) timer = setTimeout(finishBanner, cleared ? 5000 : 8500);
+  }
+  // Fast speeds can solve a problem while its banner is being read, or just as it is clicked.
+  // It stays long enough to say so, and a click then opens what has been resolved.
+  function clearBanner() {
+    if (cleared) return;
+    cleared = true;
+    banner.dataset.severity = 'cleared';
+    read.firstElementChild.textContent = 'Resolved';
+    read.title = 'Open resolved alerts.';
+    expire();
   }
   banner.onpointerenter = () => clearTimeout(timer);
   banner.addEventListener('focusin', () => clearTimeout(timer));
@@ -55,10 +68,11 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     if (!pending.size || document.hidden || document.querySelector('dialog[open]')) return;
     const next = active.find(a => pending.has(a.id) && allowed(a));
     // A warning arriving behind an urgent banner still gets a turn if it persists.
-    if (next && !banner.hidden && banner.dataset.severity === 'urgent' && next.severity !== 'urgent') return;
+    if (next && !banner.hidden && !cleared && banner.dataset.severity === 'urgent' && next.severity !== 'urgent') return;
     pending.clear();
     if (!next) return;
     bannerId = next.id;
+    cleared = false;
     banner.dataset.severity = next.severity;
     banner.hidden = false;
     renderBanner(next);
@@ -98,10 +112,14 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     const status = active.length ? active.length + ' active, ' + urgent + ' urgent' : 'No active alerts';
     bell.setAttribute('aria-label', 'Village alerts. ' + status);
     bell.title = 'Village alerts · ' + status + ' · ' + keyLabel('alerts');
-    if (bannerId) {
+    if (bannerId && !cleared) {
       const current = active.find(a => a.id === bannerId);
-      if (!current || current.severity !== banner.dataset.severity) dismiss();
-      else renderBanner(current);
+      if (!current) clearBanner();
+      else if (!allowed(current)) dismiss();
+      else {
+        banner.dataset.severity = current.severity;
+        renderBanner(current);
+      }
     }
     // A dialog can outlive the incident. Don't transfer its queued banner
     // to a recurrence that is still within the cooldown.
@@ -134,11 +152,12 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
       }
     } else {
       const history = view === 'log' ? eventHistory(state()) : resolved;
-      if (view === 'resolved') entries.append(element('p','Problems cleared during this session.'));
+      if (view === 'resolved') entries.append(element('p','Problems cleared since you opened this village.'));
       for (const item of history) {
         const row = element('div','');
         row.className = 'alert-history';
-        const when = eventTime(item.time) + (item.count > 1 ? ' · ×' + item.count : '');
+        const lasted = item.since === undefined ? 0 : (item.time - item.since) / HOUR;
+        const when = eventTime(item.time) + (item.count > 1 ? ' · ×' + item.count : '') + (lasted >= 1 ? ' · lasted ' + counted(Math.round(lasted), 'hour') : '');
         row.append(element('time',when), element('p',item.text ?? '✓ ' + item.title));
         entries.append(row);
       }
@@ -163,11 +182,12 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     if ($('alert-slot').hidden) return;
     beforeOpen();
     const resume = holdPause();
+    const view = cleared ? 'resolved' : 'active';
     pending.clear();
     dismiss();
     views[0].querySelector('b').textContent = active.length;
     views[1].querySelector('b').textContent = resolved.length;
-    showList('active');
+    showList(view);
     dialog.addEventListener('close', () => releasePause(resume), {once:true});
     dialog.showModal();
   }

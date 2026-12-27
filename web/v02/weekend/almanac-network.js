@@ -77,13 +77,14 @@ function renderWatershed(root, s, trends) {
     row.append(label, level);
     if (rate != null) {
       const change = document.createElement('span');
-      change.textContent = formatTrend(rate, false, ' L');
+      change.textContent = formatTrend(rate, ' L');
       if (rate <= -.05) change.className = 'network-warning';
       row.append(change);
     }
     return row;
   };
   const note = document.createElement('small');
+  note.dataset.hint = 'watershed';
   note.textContent = trends
     ? 'Net changes cover the last game hour or time observed since loading. Rain replenishes the groundwater shared by all wells.'
     : 'Net changes appear after five game minutes. Rain replenishes the groundwater shared by all wells.';

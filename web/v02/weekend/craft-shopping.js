@@ -1,5 +1,5 @@
-import {tradeDay,returnPickup,transportCost,deliveryFare} from './physical-trade.js';
-import {activeTrips,purchaseQuantity} from './trip-state.js';
+import {tradeDay,returnPickup,openTrip,canAdd,transportCost,deliveryFare} from './physical-trade.js';
+import {activeTrips,boughtItems} from './trip-state.js';
 import {supplierAvailable} from './supplier-stock.js';
 import {spendableMoney} from './procurement-budget.js';
 import {marketOpen} from './surplus-trade.js';
@@ -30,12 +30,12 @@ export function shopForCrafts(s,defs,recipes,materials,api){
       !marketOpen(s) || s.unpack && (!s.gear||s.gear.some((g,i)=>g.site&&!s.unpack.delivered.includes(i))))return;
   const {day,left,spent}=craftAllowance(s);
   const ride=returnPickup(s);
-  if(!left || (s.deliveryOnly ? s.delivery : !ride && s.trip && s.secondTrip))return;
+  if(!left || (s.deliveryOnly ? s.delivery : !ride && s.trip && s.secondTrip && !activeTrips(s).some(t=>canAdd(t))))return;
   const sites=tendedProjects(s,defs).filter(p=>['supply-5','workshop'].includes(defs[p.key]?.kind) &&
     !p.removal && p.work>=defs[p.key].work && s.infrastructure.nodes[p.id]?.enabled && !(p.noAccessUntil>s.time));
   if(!sites.length)return;
   const incoming=new Set();
-  for(const t of [...activeTrips(s),s.delivery])if(purchaseQuantity(t,materials)>0)incoming.add(t.material);
+  for(const t of [...activeTrips(s),s.delivery])for(const id of Object.keys(boughtItems(t,materials)))incoming.add(id);
   const active=(s.operations||[]).filter(o=>!o.done && !o.water);
   for(const op of active)for(const id of Object.keys(op.haulRemaining||op.returnItems||op.harvestOutput||recipes[op.recipe]?.output||{}))incoming.add(id);
   const {needs,spare}=villageCraftNeeds(s,recipes,defs,api.count);
@@ -89,7 +89,7 @@ export function shopForCrafts(s,defs,recipes,materials,api){
     if(impossible || short.some(id=>!materials[id]?.quantity))continue;
     for(const id of short){
       const item=materials[id];
-      const fare=ride ? 0 : s.deliveryOnly ? deliveryFare(s,[{items:{[id]:item.quantity}}]) : transportCost(s);
+      const fare=ride || openTrip(s,id,materials) ? 0 : s.deliveryOnly ? deliveryFare(s,[{items:{[id]:item.quantity}}]) : transportCost(s);
       const cost=cents(item.price)+cents(fare);
       if(cost>cents(left)||cost>(auto&&!r.equipmentRepair&&!restoresTools(key)?aboveReserve:cash)||supplierAvailable(s,id,materials)<item.quantity)continue;
       // A failed free pickup must never fall back to an unbudgeted car trip.

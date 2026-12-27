@@ -86,7 +86,7 @@ export async function seedSave(page, s, {mode = 'story', mute = true, once = fal
   await page.addInitScript(({key, value, mute, once}) => {
     if (once && sessionStorage.getItem('fixture-seeded')) return;
     localStorage.setItem(key, value);
-    if (mute) localStorage.setItem('solar-friends-audio', '{"music":0,"effects":0}');
+    if (mute) localStorage.setItem('solar-friends-audio', '{"music":0,"effects":0,"ambience":0}');
     if (once) sessionStorage.setItem('fixture-seeded', '1');
   }, {key: mode === 'sandbox' ? SANDBOX_SAVE : STORY_SAVE, value: save(s), mute, once});
 }

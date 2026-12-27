@@ -1,3 +1,4 @@
+import {counted} from './amounts.js';
 import * as THREE from 'three';
 import {speciesFor,fauna,habitatNames,periods,inSeason} from './fauna.js';
 import {animalRig,releaseRig} from './fauna-models.js';
@@ -89,6 +90,7 @@ export function showJournal(host,s,{locate,answered,replant}){
   const {sites,stock,error}=replant.plan(),button=planting.firstChild;
   button.textContent=sites?'Replant '+sites+' cleared '+(sites===1?'place':'places'):'Replant cleared places';
   button.disabled=!!error||!sites;
+  button.dataset.disabledReason=error||'No cleared places to replant yet.';
   planting.lastChild.textContent=error||stock+' native seedlings in store. Gaps beside standing trees come first.';
  }
  planting.firstChild.onclick=()=>{const text=replant.run();offerReplanting();planting.lastChild.textContent=text;};
@@ -103,7 +105,7 @@ export function showJournal(host,s,{locate,answered,replant}){
    (series.at(-1)??0)<35?'Limited habitat here. See the habitat notes below.':
    f.rare?'Suitable conditions. Sightings remain rare.':'Conditions are favourable. Check the next hourly survey.';
   const change=series.at(-1)-series[0];
-  const trend=series.length<2?'Collecting daily samples':(change>0?'Rising':change<0?'Falling':'Steady')+' · '+series.length+' days';
+  const trend=series.length<2?'Collecting daily samples':(change>0?'Rising':change<0?'Falling':'Steady')+' · '+counted(series.length,'day');
   page.innerHTML=`<div class="journal-tag">${BIOMES[world.biome].name} · ${v?'Here now':r?'Recorded':'Field guide'}${f.rare?' · Elusive':''}</div>
   <h3>${f.name} <em>${f.local}</em></h3>
   <div class="journal-profile"><figure><canvas width="600" height="400" tabindex="0" aria-label="${f.name}. Drag or use arrow keys to turn the model."></canvas><figcaption>Drag to turn · Model enlarged</figcaption></figure>
@@ -113,7 +115,7 @@ export function showJournal(host,s,{locate,answered,replant}){
   ${r?'<button class="journal-find">'+(v?'Watch on map':'Visit last location')+'</button>':''}</div>
   <div class="journal-steps"></div>
   ${v?'':'<p class="journal-outlook">'+outlook+'</p>'}
-  <div class="journal-trend"><strong>Population index</strong> · ${trend}<div aria-label="Daily habitat-based estimates">${series.map(value=>'<i title="'+value+' / 100" style="height:'+Math.max(2,value)+'%"></i>').join('')}</div></div>
+  <div class="journal-trend"><strong data-hint="population">Population index</strong> · ${trend}<div aria-label="Daily habitat-based estimates">${series.map(value=>'<i title="'+value+' / 100" style="height:'+Math.max(2,value)+'%"></i>').join('')}</div></div>
   <small>Hourly village surveys include time advanced. The index estimates habitat support and seasonality on a scale of 0–100. It does not count individual animals.</small>`;
   const button=page.querySelector('.journal-find');
   if(button)button.onclick=()=>locate(v||{id:f.id,x:r.x,z:r.z},!!v);

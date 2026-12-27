@@ -395,7 +395,7 @@ export function createResident(id = "resident") {
     ...arms.flatMap((a) => [a.shoulder, a.elbow]),
     hemPivot,
   ];
-  const rig = { root, hips, head, legs, arms, cargo, can, stream, bowl, food, book, axe, joints, hemPivot, expression };
+  const rig = { root, hips, head, legs, arms, cargo, can, stream, bowl, food, book, axe, joints, hemPivot, expression, hat: !!look.hat };
   root.rig = rig;
   root.name = id;
   const i = RESIDENT_IDS.indexOf(id) - 1;
@@ -577,6 +577,7 @@ export function animateResident(rig,action,time,dt,turn=0,clock=time) {
   if(rig.motion?.action!==action)rig.motion=transition(rig,action);
   const motion=rig.motion;
   motion.elapsed+=Math.max(0,dt);
+  motion.time=time; // The village's sounds follow the same gesture.
   samplePose(rig,action,time,1,turn);
   rig.expression(action,time,clock);
   if(motion.elapsed<motion.duration) {

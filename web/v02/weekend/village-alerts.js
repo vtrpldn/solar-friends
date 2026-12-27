@@ -1,13 +1,16 @@
 // A condition can last hours. Read the current problem, independently of the
 // action log and without running a planner or modifying the save.
+import {onFoot} from './resident-control.js';
 import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
 import {powerShortages,waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
 import {foodReserve} from './food-storage.js';
 import {gridDown, outageText} from './grid-outages.js';
+import {lightOnly} from './infrastructure.js';
 import {lineOffer} from './utility-lines.js';
 import {farmAlerts} from './farm-alerts.js';
 import {nodeIndex, tendedProjects} from './wild-land.js';
 import {wasteWarnings} from './session-ui.js';
+import {toiletOpen} from './sanitation.js';
 import {spendableMoney} from './procurement-budget.js';
 import {activeTrips, purchaseQuantity} from './trip-state.js';
 import {equipmentSummary} from './equipment.js';
@@ -42,8 +45,11 @@ export function storageProblem(s, sites = tendedProjects(s, PROJECTS)) {
 export function villageAlerts(s, needs) {
   if (s.stage !== 'playing' || s.arrivalAnimating || !s.infrastructure?.nodes) return [];
   const alerts = [];
-  const add = (id, urgent, title, detail, action, screen, options, delay = 0) => {
-    alerts.push({id, severity: urgent ? 'urgent' : 'warning', title, detail, action, screen, options, delay});
+  // `delay` is how long a problem must last before it is news: long enough for residents to deal
+  // with what they always deal with. `keys` name what must last (these people, this site), so that
+  // five short waits in a row are not taken for one long one. `brief` marks a passing wait.
+  const add = (id, urgent, title, detail, action, screen, options, delay = 0, {keys, brief} = {}) => {
+    alerts.push({id, severity: urgent ? 'urgent' : 'warning', title, detail, action, screen, options, delay, ...(keys && {keys}), ...(brief && {brief})});
   };
   const nodes = nodeIndex(s.infrastructure).live;
   const sites = tendedProjects(s, PROJECTS);
@@ -53,6 +59,7 @@ export function villageAlerts(s, needs) {
     return p ? projectLabel(p, PROJECTS, s) : id === 0 ? 'Camp' : 'River';
   };
   const story = s.mode !== 'sandbox';
+  // Residents see to their own hunger and thirst. The one you walk as waits for you.
   const {low, empty, thirsty, litres} = waterReserve(s, nodes);
   if (low || thirsty.length) {
     const problem = empty ? 'No drinking water' : thirsty.length ? 'Residents are thirsty' : 'Low drinking water';
@@ -60,7 +67,7 @@ export function villageAlerts(s, needs) {
     const who = thirsty.length ? names(thirsty) + (thirsty.length === 1 ? ' needs' : ' need') + ' a drink.' : '';
     add('water', empty || thirsty.length, problem, [who, amount,
       low ? 'Carry water to a tank or check the pumps.' : 'Check the path to a stocked tank.'].filter(Boolean).join(' '),
-      'Review water', 'water', {filter: low ? 'attention' : 'all'});
+      'Review water', 'water', {filter: low ? 'attention' : 'all'}, low || thirsty.some(onFoot) ? 0 : 60, low ? {} : {keys: thirsty.map(r => r.id)});
   }
   needs ??= basicNeeds(s);
   const status = id => needs.find(n => n.id === id).status;
@@ -72,38 +79,47 @@ export function villageAlerts(s, needs) {
       const amount = portions + ' ready portion' + (portions === 1 ? '' : 's') + '.';
       const hint = hungry.length && portions ? 'Check access to food stores.' : 'Check kitchen supplies, incoming food and the grocery budget in Food.';
       add('food', !portions || hungry.length, problem, (hungry.length ? names(hungry) + (hungry.length === 1 ? ' needs' : ' need') + ' a meal. ' : '') + amount + ' ' + hint,
-        'Review food', 'food');
+        'Review food', 'food', undefined, portions && hungry.length && !hungry.some(onFoot) ? 60 : 0, portions && hungry.length ? {keys: hungry.map(r => r.id)} : {});
     }
   }
   // A working camp latrine and residents briefly waiting their turn are normal.
   const service = new Set(s.operations?.filter(o => !o.done && o.water?.service).map(o => o.site));
-  const tanks = nodes.filter(n => wasteWarnings(n).length || n.id === 0 && n.capacity[3] && n.capacity[3] - n.water[3] < 1.5);
+  const tanks = nodes.filter(n => wasteWarnings(n).length || n.id === 0 && n.capacity[3] && !toiletOpen(n));
   const tank = tanks.find(n => !service.has(n.id));
   const blocked = status('sanitation') === 'alert';
   if (tank || blocked) {
     const waiting = s.people.filter(r => r.outsideWork?.phase !== 'away' && waitingForSanitation(r));
     const site = tank || tanks[0];
     const text = site && (wasteWarnings(site).join(' · ') || 'Latrine needs service');
-    const hint = tank ? 'Queue waste collection.' : site ? 'Check the queued collection.' : 'Check toilet access and wash water.';
-    // Emptying a tank is routine: 45 simulation seconds, the walk there, and whatever its
-    // collector was finishing. It becomes news when nobody has it in hand, or when it drags on.
-    const delay = tank ? 0 : waiting.length ? 90 : 240;
+    const toilet = !waiting.length || waiting.some(r => r.needs.bladder < 30 || r.needs.bowels < 30);
+    const automatic = tank && tank.maintainSanitation !== false;
+    const hint = tank ? automatic ? 'Residents have not started emptying it. Queue a collection to put it first.' : 'Queue a waste collection.'
+      : site ? 'A collection is queued, but nobody has finished it yet.'
+      : toilet ? 'Every toilet is taken or out of reach. Another toilet would shorten the queue.'
+      : 'Washing takes fresh water at camp or in a building, and room for the greywater.';
+    // Emptying a tank is routine: under a minute of simulation, the walk there, and whatever its collector
+    // was finishing, or the rest of the night. So is a queue for the latrine after breakfast, which
+    // clears within the hour. It becomes news when nobody has it in hand, or when it drags on.
+    const delay = tank && !automatic ? 0 : waiting.length ? 1.5 * HOUR : (tank ? 3 : 4) * HOUR;
     const who = waiting.length ? names(waiting) + (waiting.length === 1 ? ' is waiting. ' : ' are waiting. ') : '';
-    add('sanitation', blocked, blocked ? 'Sanitation blocked' : 'Waste tank filling',
+    const title = blocked ? !toilet ? 'Nowhere to wash' : waiting.length ? 'Waiting for a toilet' : 'No toilet in service' : 'Waste tank filling';
+    add('sanitation', blocked, title,
       who + (site ? label(site.id) + ' · ' + text + '. ' : '') + hint,
-      'Review sanitation', 'water', {siteId: site?.id, filter: site ? 'attention' : 'all'}, delay);
+      'Review sanitation', 'water', {siteId: site?.id, filter: site ? 'attention' : 'all'}, delay,
+      {keys: waiting.length ? waiting.map(r => 'r' + r.id) : ['site' + site?.id], brief: !site});
   }
   if (status('power') === 'alert') {
-    const short = powerShortages(s,nodes);
-    const site = short.sort((a,b) => a.power - b.power)[0];
     const cut = s.infrastructure.grid.enabled && gridDown(s);
-    const apart = !cut && !!lineOffer(s, site.id, 'power');
-    add('power', !apart, cut ? 'Power cut' : apart ? 'No power line' : 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + (cut ? ' The grid is ' + outageText(s) + '. Mark essentials and keep a battery backup for the next one.' : apart ? ' Run a cable, build generation nearby or switch it off.' : ' Check cables and supply.'),
-      'Check power', 'power', {siteId: site.id, filter: 'attention'},site.demand>0?0:15);
+    // A table or a coop beyond the cables is only dark in the evening. Its own panel says so.
+    const short = powerShortages(s,nodes).filter(n => cut || !lightOnly(n.kind) || !lineOffer(s, n.id, 'power'));
+    const site = short.sort((a,b) => a.power - b.power)[0];
+    const apart = site && !cut && !!lineOffer(s, site.id, 'power');
+    if (site) add('power', !apart, cut ? 'Power cut' : apart ? 'No power line' : 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + (cut ? ' The grid is ' + outageText(s) + '. Mark essentials and keep a battery backup for the next one.' : apart ? ' Run a cable, build generation nearby or switch it off.' : ' Check cables and supply.'),
+      'Check power', 'power', {siteId: site.id, filter: 'attention'}, cut ? 0 : apart ? HOUR : 30, {brief: !(site.demand>0)});
   }
   if (story) {
     const storage = storageProblem(s, sites);
-    if (storage) add('storage', storage.urgent, storage.title, storage.detail, 'Review stores', 'resources');
+    if (storage) add('storage', storage.urgent, storage.title, storage.detail, 'Review stores', 'resources', undefined, storage.urgent ? 60 : HOUR);
     alerts.push(...farmAlerts(s));
     if (spendableMoney(s) === 0)
       add('funds', false, 'No spending money', 'Book a town shift or sell surplus stock to pay for new purchases.',
@@ -112,11 +128,11 @@ export function villageAlerts(s, needs) {
     if (cars && !s.deliveryOnly)
       add('cars', cars === 2, cars === 2 ? 'Both cars are out of service' : 'A car is out of service',
         'Check the maintenance budget and spare parts to restore town pickups.', 'Review upkeep', 'finances', {section: 'budgets'});
-    const repairs = stalledRepairs(s, MATERIALS, {fare: pickupFare(s)});
+    const repairs = stalledRepairs(s, MATERIALS, {fare: id => pickupFare(s, id, MATERIALS)});
     if (repairs) {
       const {job, count, hint} = repairs;
       add('repairs', false, count === 1 ? 'A repair is waiting for parts' : count + ' repairs are waiting for parts',
-        (job.vehicle === undefined ? label(job.target) : 'Car ' + (job.vehicle + 1)) + ' · ' + hint, 'Review budgets', 'finances', {section: 'budgets'});
+        (job.vehicle === undefined ? label(job.target) : 'Car ' + (job.vehicle + 1)) + ' · ' + hint, 'Review budgets', 'finances', {section: 'budgets'}, HOUR);
     }
     const broken = Object.keys(s.equipment?.wear || {}).filter(id => {
       const {owned, broken, repairing} = equipmentSummary(s, id);
@@ -163,12 +179,15 @@ export function watchAlerts(saved, now=0) {
   const pending = new Map(), announced = new Map(), continuing = new Map();
   // Restore timing only. Titles, actions and destinations always come from
   // live conditions. Resolved history intentionally belongs to this session.
+  const started = (keys, time) => new Map(keys.map(k => [k, time]));
   const validTime=t=>Number.isFinite(t)&&t>=0&&t<=now;
   const validLevel=level=>level==='warning'||level==='urgent';
   if(Array.isArray(saved))for(const row of saved.slice(0,32)){
     if(typeof row?.id!=='string'||!row.id.length||row.id.length>48)continue;
     if(validTime(row.since)&&validLevel(row.severity))continuing.set(row.id,row);
-    if(validTime(row.pending))pending.set(row.id,row.pending);
+    const keys=Array.isArray(row.keys)?row.keys.slice(0,32).filter(k=>Array.isArray(k)&&typeof k[0]==='string'&&validTime(k[1])):[];
+    if(keys.length)pending.set(row.id,new Map(keys));
+    else if(validTime(row.pending))pending.set(row.id,started([''],row.pending));
     if(validTime(row.last)&&validLevel(row.level))announced.set(row.id,{time:row.last,severity:row.level});
   }
 
@@ -181,15 +200,18 @@ export function watchAlerts(saved, now=0) {
     const current = new Set(observed.map(a => a.id));
     for (const id of pending.keys()) if (!current.has(id)) pending.delete(id);
     for (const a of active) if (!current.has(a.id)) {
-      resolved.unshift({title: a.title, time, id: a.id});
+      resolved.unshift({title: a.title, time, id: a.id, since: a.since});
       resolved.length = Math.min(resolved.length, 12);
     }
     const fresh = new Set();
     active = [];
     for (const a of observed) {
       const old = previous.get(a.id) || continuing.get(a.id);
-      if (!pending.has(a.id)) pending.set(a.id, time);
-      if (!old && a.delay && time - pending.get(a.id) < a.delay) continue;
+      // Each cause keeps its own start. One that went away and came back starts again.
+      const keys = (a.keys || ['']).map(String), before = pending.get(a.id);
+      const waits = new Map(keys.map(k => [k, before?.get(k) ?? time]));
+      pending.set(a.id, waits);
+      if (!old && a.delay && time - Math.min(...waits.values()) < a.delay) continue;
       active.push({...a, since: old?.since ?? time});
       const last = announced.get(a.id);
       const cooled = !last || time - last.time >= HOUR;
@@ -205,8 +227,8 @@ export function watchAlerts(saved, now=0) {
   }
   observe.snapshot=()=>{
     const rows=new Map();
-    for(const [id,time] of pending)rows.set(id,{id,pending:time});
-    for(const {id,since,severity} of [...continuing.values(),...active])rows.set(id,{id,since,severity});
+    for(const [id,waits] of pending)rows.set(id,{id,pending:Math.min(...waits.values()),...(!waits.has('')&&{keys:[...waits]})});
+    for(const {id,since,severity} of [...continuing.values(),...active])rows.set(id,{...rows.get(id),id,since,severity});
     for(const [id,last] of announced)if(lastTime-last.time<HOUR){
       rows.set(id,{...rows.get(id),id,last:last.time,level:last.severity});
     }

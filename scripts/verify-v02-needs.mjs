@@ -22,37 +22,37 @@ for(const kind of ['bladder','bowels']) {
  let inside=false;
  assert(run(s,300,()=>{inside ||= r.needTask?.site===p.id && r.needTask.elapsed>0;return r.needHistory?.[kind];}),kind);
  assert(inside,'resident actually visits the toilet');assert(r.needs[kind]>90);
- assert(s.infrastructure.nodes[p.id].water[3]>0,'toilet produces sewage');
+ assert.equal(s.infrastructure.nodes[p.id].water[3]>0,kind==='bowels','the vault takes faeces; urine soaks away');
 }
 {
  const s=fresh(),r=s.people[0];r.needs.bowels=5;
  assert(run(s,300,()=>r.needHistory?.bowels),'no-toilet fallback completes');
  const camp=s.infrastructure.nodes[0];
- assert.equal(camp.water[3],1.5);assert.equal(camp.capacity[3],8);
- assert.match(basicNeeds(s).find(n=>n.id==='sanitation').detail,/Temporary camp latrine.*1\.5 \/ 8 L used/);
- assert.equal(restore(save(s)).infrastructure.nodes[0].water[3],1.5);
+ assert.equal(camp.water[3],.2);assert.equal(camp.capacity[3],21);
+ assert.match(basicNeeds(s).find(n=>n.id==='sanitation').detail,/Temporary camp latrine.*0\.2 \/ 21 L used/);
+ assert.equal(restore(save(s)).infrastructure.nodes[0].water[3],.2);
 }
 {
  const s=fresh(),r=s.people[0],camp=syncInfrastructure(s,PROJECTS).nodes[0];
  camp.maintainFresh=false;camp.maintainSanitation=false;
- camp.water[3]=8;r.needs.bowels=5;
+ camp.water[3]=21;r.needs.bowels=5;
  assert(!run(s,75,()=>r.needHistory?.bowels),'no relief from a full tank');
  const sanitation=basicNeeds(s).find(n=>n.id==='sanitation');
  assert.equal(sanitation.status,'alert');assert.match(sanitation.detail,/Service the waste tanks at camp/);
  assert.equal(queueSanitation(s,0),'');
  assert(run(s,240,()=>r.needHistory?.bowels),'service restores the fallback');
- assert.equal(s.infrastructure.account.wasteRemoved,8);
- assert.equal(camp.water[3],1.5);
+ assert.equal(s.infrastructure.account.wasteRemoved,21);
+ assert.equal(camp.water[3],.2);
 }
 {
  const s=fresh(),camp=syncInfrastructure(s,PROJECTS).nodes[0];
  s.time=11*60/.45;delete s.opening;
  assert.equal(offDuty(s),'evening');
- camp.maintainFresh=false;camp.water[3]=7;
+ camp.maintainFresh=false;camp.water[3]=20.9;
  s.people[0].needs.bowels=5;
  assert(run(s,300,()=>s.people[0].needHistory?.bowels),'full tank gets priority at night');
- assert.equal(s.infrastructure.account.wasteRemoved,7);
- assert.equal(camp.water[3],1.5);
+ assert.equal(s.infrastructure.account.wasteRemoved,20.9);
+ assert.equal(camp.water[3],.2);
 }
 for(const where of ['home','river']) {
  const s=fresh(),r=s.people[0];r.needs.hygiene=5;

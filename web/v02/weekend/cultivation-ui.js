@@ -1,5 +1,5 @@
 import { brl } from "./money.js";
-import {amount} from './amounts.js';
+import {amount, counted} from './amounts.js';
 import {cropCondition} from './crop-stress.js';
 import {renderCultivationOverview,autoBuyToggle,cropPlanControl,stages,bedStage} from './cultivation-overview.js';
 import {fieldPlanner} from './field-planner.js';
@@ -10,7 +10,7 @@ import {pausePlanting,queueBedJob,configureBed,resizeField,plantingPurchase,PROJ
 function harvestTime(s,p,b){
  const days=daysToHarvest(s,p,b);
  if(!Number.isFinite(days))return 'Growth paused until the soil gets water.';
- const estimate=days<1?`${Math.max(1,Math.ceil(days*24))}h`:`${amount(days)} days`;
+ const estimate=days<1?`${Math.max(1,Math.ceil(days*24))}h`:counted(days,'day');
  return `About ${estimate} to harvest at current conditions.`;
 }
 function workHint(s,p,b,stage,job){
@@ -24,7 +24,7 @@ function workHint(s,p,b,stage,job){
   if(s.mode==='sandbox'){
    const hours=Math.ceil((sandboxPickAt(b)-s.time)/HOUR);
    if(hours<=0)return 'Ready for automatic harvest.';
-   return `Automatic harvest in about ${hours>24?Math.ceil(hours/24)+' days':hours+'h'}. You can harvest now.`;
+   return `Automatic harvest in about ${hours>24?counted(Math.ceil(hours/24),'day'):hours+'h'}. You can harvest now.`;
   }
   return CROPS[b.crop].window>=30?'Ripe. It keeps in the ground for weeks, so residents lift it as the stores run low. You can harvest it now.':'Residents will harvest this bed before starting lower-priority work.';
  case 'failed':return 'Residents will clear this failed crop and replant the bed.';
@@ -37,7 +37,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
  const reopen=document.createElement('button');reopen.textContent='Manage cultivation beds';reopen.hidden=true;document.getElementById('selection').append(reopen);
  const panel=document.createElement('aside');panel.id='cultivation-panel';panel.hidden=true;
  panel.setAttribute('aria-label','Cultivation beds');
- panel.innerHTML='<header class="farm-heading"><div><small>FOOD & FARMING</small><h2 id="farm-title">Cultivation</h2></div><button id="close-farm" aria-label="Close cultivation">×</button></header><div id="farm-content"></div>';document.body.append(panel);
+ panel.innerHTML='<header class="farm-heading"><div><small>FOOD & FARMING</small><h2 id="farm-title" data-hint="garden">Cultivation</h2></div><button id="close-farm" aria-label="Close cultivation">×</button></header><div id="farm-content"></div>';document.body.append(panel);
  const openSections=new Set();panel.addEventListener('toggle',e=>{if(e.target.matches('details[data-section]')){if(e.target.open)openSections.add(e.target.dataset.section);else openSections.delete(e.target.dataset.section);}},true);
  let hiddenSite=null,bedId=0,lastSite=null,lastRender=null,wholeSite=true,bulkFeedback='';
  const content=panel.querySelector('#farm-content');
@@ -52,7 +52,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
  }
  button.onclick=planner.start;
  reopen.onclick=()=>{hiddenSite=null;lastRender=null;refresh();};
- panel.querySelector('#close-farm').onclick=()=>{hiddenSite=selected();stop();};
+ panel.querySelector('#close-farm').onclick=()=>{hiddenSite=selected();stop();reopen.hidden=false;reopen.focus({preventScroll:true});};
  function refresh(requestedBed){
   if(planner.placingField())return;
   const s=state(),p=s.projects.find(p=>p.id===selected());
@@ -61,7 +61,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   if(lastSite!==p.id){lastSite=p.id;bedId=0;hiddenSite=null;wholeSite=true;bulkFeedback='';content.scrollTop=0;}
   const farm=ensureCultivation(s,p);if(!farm){panel.hidden=true;delete document.body.dataset.cultivationOpen;return;}
   if(farm.beds[requestedBed]){bedId=requestedBed;wholeSite=false;content.scrollTop=0;}
-  panel.hidden=false;document.body.dataset.cultivationOpen='true';
+  panel.hidden=false;reopen.hidden=true;document.body.dataset.cultivationOpen='true';
   const signature=JSON.stringify([Math.floor(s.time/(3200/24)),p.id,bedId,wholeSite,p.fieldSize,s.infrastructure?.nodes[p.id]?.enabled,s.expansionReserve,s.deliveryOnly,s.people.map(r=>r.operation),Object.keys(CROPS).map(id=>s.materials[`${id}_seed`]),s.materials.compost,s.money,farmAutoBuy(s,p),s.trip?.material,s.secondTrip?.material,s.delivery?.material,farm.beds.map(b=>[b.crop,b.rotation,b.legumeCredit,b.stage,harvestExpired(b,s.time),harvestYield(b,s.time),b.density,b.irrigation,b.residues,Math.floor((b.droughtDamage||0)*100),Math.floor(b.growth*100),Math.floor(b.moisture*100),Math.floor(b.fertility*100),Math.floor(b.cover*100),Math.floor(b.residueKg*10),Math.floor(b.irrigated)]),(s.operations||[]).filter(o=>o.site===p.id&&!o.done).map(o=>[o.id,o.status,Math.floor(o.work)])]);
   if(signature===lastRender)return;
   // Preserve focused controls while simulation updates the inspection text.
@@ -72,6 +72,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   const stage=bedStage(b,s.time),expired=stage==='expired';
   const condition=Math.min(b.elapsed?1-b.stress/b.elapsed:1,1-(b.droughtDamage||0)),max=harvestYield(b,s.time);
   document.getElementById('farm-title').textContent=`${p.key==='field'?'Field':p.key==='greenhouse'?'Greenhouse':'Garden'}${p.number?` ${p.number}`:''}`;
+  document.getElementById('farm-title').dataset.hint=p.key==='greenhouse'?'greenhouse':'garden';
   if(wholeSite){
    renderCultivationOverview({content,s,p,confirmClear,feedback:bulkFeedback,changed:()=>{lastRender=null;changed();refresh();},message:text=>{bulkFeedback=text;message(text);},inspect:()=>{wholeSite=false;lastRender=null;refresh();content.scrollTop=0;}});
    return;
@@ -86,8 +87,8 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   ${standing?`<div class="farm-growth"><div><span>Growth</span><strong>${Math.round(b.growth*100)}%</strong></div><progress value="${b.growth}" max="1" aria-label="Crop growth"></progress></div>`:''}
   <section class="farm-work">${stage==='growing'?`<p id="farm-harvest-time">${harvestTime(s,p,b)}</p>`:''}
   <p>${workHint(s,p,b,stage,job)}</p><div id="farm-actions"></div><p id="farm-feedback" role="status"></p></section>
-  <section class="farm-soil"><h4>Soil conditions</h4><div class="farm-metrics">${metric('Moisture',b.moisture)}${metric('Fertility',b.fertility)}${metric('Ground cover',b.cover)}<div class="farm-metric"><span>Organic matter</span><strong>${Math.round(b.organic*100)}<small> /100</small></strong><meter min="0" max="1" value="${b.organic}" aria-label="Organic matter index"></meter></div></div>${conditionText.length?`<p class="farm-constraint">${conditionText.join(' ')}</p>`:''}</section>
-  <section class="farm-settings"><h4>Planting & care</h4><div class="farm-control-pair"><label for="farm-crop">Crop<select id="farm-crop" ${locked?'disabled':''}>${Object.keys(CROPS).map(id=>`<option value="${id}">${cropLabel(id)}</option>`).join('')}</select></label><label for="farm-density">Spacing<select id="farm-density" ${locked?'disabled':''}><option value="0.5">Wide</option><option value="1">Standard</option><option value="1.5">Dense</option></select></label></div><p class="farm-crop-facts">${cropFacts(b.crop)}</p>
+  <section class="farm-soil"><h4 data-hint="soil">Soil conditions</h4><div class="farm-metrics">${metric('Moisture',b.moisture)}${metric('Fertility',b.fertility)}${metric('Ground cover',b.cover)}<div class="farm-metric"><span>Organic matter</span><strong>${Math.round(b.organic*100)}<small> /100</small></strong><meter min="0" max="1" value="${b.organic}" aria-label="Organic matter index"></meter></div></div>${conditionText.length?`<p class="farm-constraint">${conditionText.join(' ')}</p>`:''}</section>
+  <section class="farm-settings"><h4 data-hint="crop-care">Planting & care</h4><div class="farm-control-pair"><label for="farm-crop">Crop<select id="farm-crop" ${locked?'disabled':''}>${Object.keys(CROPS).map(id=>`<option value="${id}">${cropLabel(id)}</option>`).join('')}</select></label><label for="farm-density">Spacing<select id="farm-density" ${locked?'disabled':''}><option value="0.5">Wide</option><option value="1">Standard</option><option value="1.5">Dense</option></select></label></div><p class="farm-crop-facts">${cropFacts(b.crop)}</p>
   <div id="farm-plan-slot"></div>
   <label class="farm-check"><input type="checkbox" id="farm-irrigation" ${b.irrigation?'checked':''} ${job?'disabled':''}><span>Irrigate from village supplies</span></label>
   <label class="farm-residues-label" for="farm-residues">Crop residues<select id="farm-residues" ${job?'disabled':''}><option value="leave">Leave residues as cover</option><option value="collect">Collect for compost</option></select></label><div id="farm-auto-buy-slot"></div></section>

@@ -1,0 +1,19 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #3b2f22; background: #f4ead2; }
+body { margin: 0; }
+header { display: flex; justify-content: space-between; padding: 12px 24px; background: #2f5d50; color: #fdf6e3; }
+header a { color: inherit; text-decoration: none; font-weight: 600; }
+main { max-width: 1080px; margin: 0 auto; padding: 24px; line-height: 1.45; }
+h1 { margin: 0 0 8px; }
+h2 { margin: 28px 0 8px; font-size: 18px; }
+p { max-width: 70ch; margin: 0 0 12px; }
+.volumes { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 16px 0; }
+.volumes label { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.volumes output { min-width: 3ch; font-variant-numeric: tabular-nums; font-weight: 400; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.cards button { display: block; text-align: left; font: inherit; color: inherit; background: #fffaf0; border: 1px solid #cbb98a; border-radius: 8px; padding: 10px 14px; cursor: pointer; }
+.cards button:hover { background: #fff; border-color: #2f5d50; }
+.cards button:focus-visible { outline: 3px solid #2f5d50; outline-offset: 2px; }
+.cards button[aria-pressed=true] { background: #2f5d50; color: #fdf6e3; border-color: #2f5d50; }
+.cards b { display: block; }
+.cards small { display: block; font-size: 13px; }
+#status { min-height: 1.5em; }

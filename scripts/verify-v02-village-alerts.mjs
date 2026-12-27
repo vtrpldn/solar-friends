@@ -68,9 +68,23 @@ const wait = watchAlerts();
 assert.equal(wait(villageAlerts(s),0).active.length, 0, 'allow routine service to finish');
 assert.equal(wait(villageAlerts(s),45).active.length,0, 'allow the collection trip and service time');
 assert.equal(wait(villageAlerts(s),200).active.length,0, 'a collector may be finishing something else first');
-assert.equal(wait(villageAlerts(s),241).active[0].severity, 'urgent', 'stalled collection still needs attention');
+assert.equal(wait(villageAlerts(s),3*HOUR).active.length,0, 'a tank that fills overnight waits for morning');
+assert.equal(wait(villageAlerts(s),4*HOUR).active[0].severity, 'urgent', 'stalled collection still needs attention');
 camp.water[3] = 0;
-assert.equal(wait(villageAlerts(s),242).active.length,0);
+assert.equal(wait(villageAlerts(s),4*HOUR+1).active.length,0);
+// Five people queueing for a moment each is not one long wait.
+const queue = watchAlerts(), [first, second] = s.people;
+const waitsFor = r => { for (const p of s.people) { p.needBlocked = p === r ? 'Waiting for a toilet or camp latrine service' : null; p.needs.bladder = 12; } };
+for (let i = 0; i < 6; i++) {
+  waitsFor(i % 2 ? first : second);
+  assert.equal(queue(villageAlerts(s), i*HOUR).active.length, 0, 'short turns');
+}
+assert.equal(queue(villageAlerts(s), 5*HOUR + 1.4*HOUR).active.length, 0);
+const reloaded = watchAlerts(queue.snapshot(), 6.4*HOUR);
+const long = reloaded(villageAlerts(s), 6.5*HOUR).active[0];
+assert.equal(long.title, 'Waiting for a toilet', 'one person kept waiting is news, reload or not');
+assert.match(long.detail, new RegExp(first.name + '.*toilet'));
+waitsFor(null);
 s.operations = [];
 Object.assign(sys.nodes[kitchen.id],{demand:1,power:.5});
 Object.assign(sys.nodes[home.id],{demand:1,power:0});

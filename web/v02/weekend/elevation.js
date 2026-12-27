@@ -2,6 +2,7 @@ import {isCoastal,shoreZ,BEACH} from './coast-layout.js';
 import {reliefAt} from './landforms.js';
 import { MAP_CELLS, MAP_HALF } from "./map-size.js";
 import { landParameters } from "./land-layout.js";
+import { settingsFor } from "./world-settings.js";
 import { riverCenter, riverWidth, riverBankAt } from "./river-layout.js";
 import { accessRoadAt } from "./road-layout.js";
 const smooth = (n) => {
@@ -21,7 +22,7 @@ function naturalVertex(x, z, seed = 0) {
 }
 // Pads cover whole mesh triangles beneath the foundation. Blended shoulders
 // never override another pad's level interior.
-const layers = new WeakMap();
+const layers = new WeakMap(), NO_PADS = [];
 function terrainLayers(pads) {
   let layer = layers.get(pads);
   if (!layer || layer.length !== pads.length) {
@@ -30,10 +31,21 @@ function terrainLayers(pads) {
   }
   return layer;
 }
-// Terrain tools also need the underlying editable height and its share
-// of the visible surface. Normal mesh and navigation samples allocate nothing.
-export function elevationVertex(x, z, seed = 0, pads = [], edit = null) {
+// Every roof, wheel and foot asks for its height many times a second, and working one out means
+// weighing hills, river, coast and foundations. Remember each corner of the terrain grid until
+// the pads or the world's settings change. Terrain tools also need the underlying editable height
+// and its share of the visible surface, so a call with `edit` always works the corner out.
+export function elevationVertex(x, z, seed = 0, pads = NO_PADS, edit = null) {
   const layer = terrainLayers(pads);
+  if (edit || !Number.isInteger(x) || !Number.isInteger(z)) return cornerHeight(x, z, seed, layer, edit);
+  const settings = settingsFor(seed);
+  if (layer.seed !== seed || layer.settings !== settings) Object.assign(layer, {seed, settings, heights:new Map()});
+  const corner = x * 65536 + z;
+  let height = layer.heights.get(corner);
+  if (height === undefined) layer.heights.set(corner, height = cornerHeight(x, z, seed, layer));
+  return height;
+}
+function cornerHeight(x, z, seed, layer, edit = null) {
   const natural = layer.vertices[`${x},${z}`] ?? naturalVertex(x, z, seed);
   if (edit) {
     edit.base = natural;
@@ -67,7 +79,7 @@ export function elevationVertex(x, z, seed = 0, pads = [], edit = null) {
   if (edit) edit.share = 1 - strongest;
   return natural * (1 - strongest) + (height / total) * strongest;
 }
-export function foundationPad(x, z, w, d, seed = 0, pads = []) {
+export function foundationPad(x, z, w, d, seed = 0, pads = NO_PADS) {
   const pad = {
     left: Math.floor(((x - 32) * 2 - 1) / 2) * 2,
     right: Math.ceil(((x + w - 32) * 2 - 1) / 2) * 2,
@@ -94,7 +106,7 @@ export function foundationPad(x, z, w, d, seed = 0, pads = []) {
   return pad;
 }
 // Sample the same two triangles as the terrain mesh, avoiding floating feet.
-export function elevationAt(x, z, seed = 0, pads = []) {
+export function elevationAt(x, z, seed = 0, pads = NO_PADS) {
   const ix = Math.max(
       0,
       Math.min(MAP_CELLS - 1, Math.floor((x + MAP_HALF) / 2)),
@@ -111,7 +123,7 @@ export function elevationAt(x, z, seed = 0, pads = []) {
   const c = elevationVertex(left + 2, top + 2, seed, pads);
   return c + (b - c) * (1 - u) + (d - c) * (1 - v);
 }
-export function footprintRelief(x, z, w, d, seed = 0, pads = []) {
+export function footprintRelief(x, z, w, d, seed = 0, pads = NO_PADS) {
   let low = Infinity,
     high = -Infinity;
   for (let i = 0; i <= w; i++)

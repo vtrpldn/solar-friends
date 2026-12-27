@@ -85,7 +85,7 @@ try {
         ...['food','power','water','sanitation'].map(id=>document.querySelector('#supplies [data-need='+id+'] .resource-trend')),
         document.querySelector('#clock')];
       const previous=nodes.map(el=>el.textContent);
-      const worst=['+R$ 10.000,00/h','✓ ~124.6 d left','! Grid backup','! No drinking water','! Residents waiting','Day 312 · 12:45'];
+      const worst=['−R$ 1.785,70 in 24 h','✓ ~124.6 d left','! Grid backup','! No drinking water','! Residents waiting','Day 312 · 12:45'];
       nodes.forEach((el,i)=>el.textContent=worst[i]);
       const fits=document.querySelector('.time').getBoundingClientRect().right<=innerWidth &&
         nodes.slice(0,-1).every(node=>{

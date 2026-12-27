@@ -102,7 +102,7 @@ try {
   assert.equal(await reserve.inputValue(),'150');
   assert.equal(await allowance.inputValue(),'215');
   await loc('[data-page-section=cash]').click();
-  assert.match(await loc('#finance-screen-cash').innerText(),/Seven days of groceries.*9 separate orders/);
+  assert.match(await loc('#finance-screen-cash').innerText(),/Seven-day outlook[\s\S]*Groceries · \d+ portions\s+−R\$\s[\d.]+,\d\d/);
   await page.getByRole('button',{name:'Food budget',exact:true}).click();
   await selected('food');
   const budget=page.getByLabel('Daily food purchase budget including transport (R$)');

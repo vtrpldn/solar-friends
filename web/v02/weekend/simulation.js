@@ -32,7 +32,7 @@ import {fieldPlanting,validFieldPlan} from './field-plan.js';
 import {restingBed,sandboxPickAt,harvestWindowStart,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
-import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
+import {startAutonomousWork,autonomousWorkPlan,MAX_WALK} from './autonomous-work.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
 import {homeMeals,stockFuel} from './home-cooking.js';
 import {chapterFinished,look,noteGoals,validGoals} from './village-goals.js';
@@ -44,17 +44,22 @@ import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGon
 import {validSeedLoans} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
 import {foodPortions,countPortions,shelfMeal,FOOD_SERVINGS} from './food-storage.js';
-import {quantityText} from './material-measures.js';
+import {physicalUnit,quantityText} from './material-measures.js';
 import {supplierAvailable,supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
 import {roomFor,storeDestinations,receivingStock,stockJob,transferable,carriedStock,validStores} from './stores.js';
+import {sitesWhere,anyUnfinished} from './wild-land.js';
+import {keepsAnimals} from './asset-upkeep.js';
+import {hasBeds} from './cultivation.js';
+import {hasRoom} from './stores.js';
+import {hasSoil} from './biological-production.js';
 import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from './car-unloading.js';
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
 import {dispatchReady,validLogisticsPolicy} from './logistics-policy.js';
 import {removalLabor,removalYield,removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
 import {orderDelivery,deliveryStep,validDelivery} from "./deliveries.js";
-import {activeTrips,uncollectedProjects,purchaseQuantity,returnedFoodQuantity} from "./trip-state.js";
+import {activeTrips,uncollectedProjects,purchaseQuantity,boughtItems,nextItem,validAlso,returnedFoodQuantity} from "./trip-state.js";
 import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceFactor,serviceCost,serviceParts,careSupplies,ANIMAL_CARE} from "./asset-upkeep.js";
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
@@ -70,10 +75,11 @@ import {recordProduction,validProductionAccounting} from './production-accountin
 import {applyConstructionTimes} from '../library/construction-times.js';
 import {holdsSite,validStacks} from './curing-stacks.js';
 import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSION} from './construction-specs.js';
+import {emptyTanks,emptyingWork,needsEmptying,toiletOpen,toiletSpace,toiletWaste} from './sanitation.js';
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
-import {returnPickup,pickupFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
+import {returnPickup,openTrip,pickupFare,errandFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
 import {recordEvent} from './event-history.js';
-import {footfallBefore,recordFootfall,recordStride,repairFootfall,trodden} from './footfall.js';
+import {footfallBefore,recordFootfall,recordStride,repairFootfall,tracksNow,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
 import { standsOnRoad, accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
 import {shopForCrafts,validCraftBudget} from './craft-shopping.js';
@@ -96,6 +102,8 @@ import {BUS_STOP as ROAD_EXIT} from './outside-work.js';
 import {workPace,tirePace,waterAhead} from './wellbeing.js';
 import {farewellTurn,awayTooRecently,cameBack} from './departures.js';
 import {visitRefusal} from './newcomer-visit.js';
+import {buildOrder,takeStock,tidyQueue,putFirst,unqueue,shiftQueued,sortByOrder,startable,rankOf,explainOrder,validBuildOrder} from './build-order.js';
+import {needsTimeOff,countWeariness,validTimeOff} from './time-off.js';
 import {assignmentScore,discipline,level,practise,migratePractice,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
 import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation } from "./resident-needs.js";
@@ -103,7 +111,7 @@ import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
 import {batteryReserve} from "./basic-needs.js";
-import {amount} from "./amounts.js";
+import {amount,counted} from "./amounts.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
 import {layLine as layUtilityLine, crewStep, linesToInstall, validLines, LINE_KINDS} from "./utility-lines.js";
 import {outageStep, outageText} from "./grid-outages.js";
@@ -216,7 +224,7 @@ export const PROJECTS = {
     materials: { wood: 16, hardware: 2, roofing: 2, sanitation: 1 },
     work: 534,
     description:
-      "Assemble a temporary screened toilet around a purchased dry-toilet kit. About 4 person-hours, plus carrying; permanent sanitation comes later.",
+      "Assemble a screened dry toilet around a purchased kit. Urine goes to a soakaway, so five people fill its 50 L container in about three weeks. The camp latrine needs emptying every two days. About 4 person-hours, plus carrying.",
   },
 };
 expandMaterials(MATERIALS);
@@ -297,15 +305,28 @@ function surfaceCost(s,x,z,planning=false){
   return (troddenAt(s,x,z) ? .8 : 1)*slopeFactor(s,x,z);
 }
 function roadAtUncached(s, x, z) {
-  return (
-    accessRoadAt(x, z) ||
-    s.projects.some(
-      (p) =>
-        ["road", "bridge"].includes(p.key) &&
-        p.work >= PROJECTS[p.key].work &&
-        covers(p, x, z),
-    )
-  );
+  if (accessRoadAt(x, z)) return true;
+  if (activeNavigation?.state !== s || !wildShortcuts()) return s.projects.some((p) => finishedWay(p) && covers(p, x, z));
+  // A search asks about thousands of points, so look only at what is laid nearby. Finishing,
+  // moving or removing a road starts a new navigation cache, and this index goes with the old one.
+  activeNavigation.ways ??= waysByCell(s);
+  return !!activeNavigation.ways.get(`${Math.floor(x)},${Math.floor(z)}`)?.some((p) => covers(p, x, z));
+}
+const finishedWay = (p) => ["road", "bridge"].includes(p.key) && p.work >= PROJECTS[p.key].work;
+// Finished roads and bridges under every whole cell that a point they cover can round down to.
+function waysByCell(s) {
+  const ways = new Map();
+  for (const p of s.projects) {
+    if (!finishedWay(p)) continue;
+    const [w, d] = footprint(p);
+    for (let x = Math.floor(p.x - 0.5); x <= p.x + w - 0.5; x++)
+      for (let z = Math.floor(p.z - 0.5); z <= p.z + d - 0.5; z++) {
+        const key = `${x},${z}`;
+        if (!ways.has(key)) ways.set(key, []);
+        ways.get(key).push(p);
+      }
+  }
+  return ways;
 }
 export function bridgeDeckHeight(p, x, z) {
   const [w, d] = footprint(p),
@@ -329,7 +350,7 @@ function bridgeEnds(p) {
 const sandboxCapacity = Object.keys(MATERIALS).length * 10000 + 100000;
 export function storageCapacity(s) {
   if (s.mode === "sandbox") return sandboxCapacity;
-  return 600 + tendedProjects(s,PROJECTS).reduce((n,p)=>{
+  return 600 + sitesWhere(s,PROJECTS,hasRoom).reduce((n,p)=>{
     const room=roomFor(p,PROJECTS);
     // A tarp shelters the existing receiving crates.
     return room&&!room.shared?n+room.capacity:n;
@@ -456,8 +477,7 @@ export function configureBed(s,site,id,settings) {
 }
 // Queued planting owns no seed packets until they physically reach storage.
 function incomingSeeds(s,id) {
- return [...activeTrips(s),s.delivery].filter(t=>t&&!t.project&&!t.shipments&&!t.saleOnly&&t.material===id)
-  .reduce((n,t)=>n+purchaseQuantity(t,MATERIALS),0);
+ return [...activeTrips(s),s.delivery].reduce((n,t)=>n+(boughtItems(t,MATERIALS)[id]||0),0);
 }
 const inputText=id=>id==='compost'?'compost':MATERIALS[id].name.toLowerCase();
 // Quote a whole field or a single job against the same available supplies.
@@ -473,7 +493,7 @@ export function plantingPurchase(s,b,p=null,action='plant') {
  if(!batches)return {cost:0,error:''};
  if(!farmAutoBuy(s,p))return {cost,error:`Auto-buy is off. Buy ${inputText(id)} in Resources first.`};
  const error=supplierError(s,{[id]:batches*item.quantity},MATERIALS);
- const total=cost+batches*transportCost(s)+(s.expansionReserve??0);
+ const total=cost+errandFare(s,{[id]:batches},MATERIALS)+(s.expansionReserve??0);
  return {cost,error:error||(!Number.isFinite(s.money)||total>spendableMoney(s)?`Not enough shared savings for ${id==='compost'?'compost':'seeds'} and collection while keeping the essentials reserve.`:'')};
 }
 function arrangePlantingSeeds(s) {
@@ -494,7 +514,7 @@ function arrangePlantingSeeds(s) {
   if(!autoBuy||incomingSeeds(s,id)>0||attempted.has(id))continue;
   attempted.add(id);
   const item=MATERIALS[id];
-  if(spendableMoney(s)<item.price+transportCost(s)+(s.expansionReserve??0)) {op.status=`Waiting for savings to buy ${id==='compost'?'compost':'seeds'} and pay for collection`;continue;}
+  if(spendableMoney(s)<item.price+pickupFare(s,id,MATERIALS)+(s.expansionReserve??0)) {op.status=`Waiting for savings to buy ${id==='compost'?'compost':'seeds'} and pay for collection`;continue;}
   if(supplyRun(s,id))op.status=`${id==='compost'?'Compost':'Seed packets'} purchased; waiting for collection`;
  }
 }
@@ -638,11 +658,25 @@ function walkFromStores(s,p){
   if(cached&&cached.until>s.time&&cached.x===s.stock.x&&cached.z===s.stock.z)return cached.length;
   const resident=s.people.find(r=>r.action!=='town'&&!atTownJob(r))||s.people[0];
   const start=supplySpot(s,resident,0)||s.stock,from={...resident,x:start.x,z:start.z,needTask:null},node=ensureInfrastructure(s).nodes[p.id];
-  const spot=node&&utilitySpot(s,node,from),path=spot&&route(s,from,spot);
-  let length=Infinity;
-  if(path){length=0;let a=from;for(const b of path){length+=Math.hypot(b.x-a.x,b.z-a.z);a=b;}}
+  let length=tooFarInSight(p,from);
+  if(length){if(node)utilitySpot(s,node,from,spot=>routeLater(s,from,spot));}
+  else{
+    const spot=node&&utilitySpot(s,node,from),path=spot&&route(s,from,spot);
+    length=Infinity;
+    if(path){length=0;let a=from;for(const b of path){length+=Math.hypot(b.x-a.x,b.z-a.z);a=b;}}
+  }
   walkCache.set(p,{until:s.time+600,x:s.stock.x,z:s.stock.z,length});
   return length;
+}
+// The straight line to a site when that alone is farther than residents walk to start work, or 0.
+// It spares a search across half the map that could only say "too far" as well. Wild food still
+// needs the search, because maintainFood asks whether anyone can get there at all, and so does a
+// site with several work positions, where it also chooses between them.
+function tooFarInSight(p,from){
+  if(!wildShortcuts()||PROCESSES[foodRecipesByKind.get(PROJECTS[p.key].kind)]?.gathering)return 0;
+  const spots=accessGeometry(p,PROJECTS[p.key],footprint(p)).work;
+  const line=spots.length===1?Math.hypot(spots[0].x-from.x,spots[0].z-from.z):0;
+  return line>MAX_WALK+.01?line:0;
 }
 const autonomyApi={blocker:productionBlocker,queue:(s,site,recipe,why,load=1)=>{
   const error=queueProduction(s,site,recipe,undefined,load);
@@ -861,8 +895,9 @@ export function sanitationBlocker(s,site) {
   if(!n || n.water[2]+n.water[3]<1)return 'No waste to service.';
   // A sealed carrier set down beside a full fresh tank can wait indefinitely.
   // It needs neither the collector nor space in either waste compartment.
+  // Nor does a refill nobody has gone for yet, which may wait out a rainy day.
   if(s.operations?.some(o=>!o.done && o.site===site && o.water &&
-    !(o.water.kind==='fresh' && o.water.stagedAt)))return 'A water or sanitation job is already queued here.';
+    !(o.water.kind==='fresh' && (o.water.stagedAt || o.phase==='pickup' && !s.people.some(r=>r.operation===o.id)))))return 'A water or sanitation job is already queued here.';
   return '';
 }
 export function queueSanitation(s,site) {
@@ -994,6 +1029,23 @@ function scheduleFarmWork(s) {
     }
     if (!queueBedJob(s,site.id,bed.id,action) && --bedSlots <= 0) break;
   }
+  shareSeedTrip(s,sites);
+}
+// Someone is already driving to town: have them bring the seed for the beds still being
+// prepared too, so the next bed does not cost a second drive an hour later.
+function shareSeedTrip(s,sites) {
+  if (s.mode==='sandbox' || s.deliveryOnly || !activeTrips(s).length) return;
+  const wanted={};
+  for (const p of sites) {
+    if (!p.cultivation || p.removal || !farmAutoBuy(s,p) || s.infrastructure?.nodes[p.id]?.enabled===false) continue;
+    const planned=new Set((s.operations||[]).filter(o=>!o.done&&o.site===p.id&&o.farm?.action==='plant').map(o=>o.farm.bed));
+    for (const b of p.cultivation.beds) {
+      if (!['unprepared','prepared'].includes(b.stage) || b.plantingPaused || restingBed(b) || planned.has(b.id)) continue;
+      for (const [id,n] of Object.entries(farmJobSpec(b,'plant').input)) wanted[id]=(wanted[id]||0)+n;
+    }
+  }
+  for (const [id,n] of Object.entries(wanted))
+    if (plantingPacks(s,id,n)>0 && openTrip(s,id,MATERIALS) && spendableMoney(s)>=MATERIALS[id].price+(s.expansionReserve??0)) addToTrip(s,id);
 }
 
 // Workshops make fittings when the village has them. Otherwise they come from
@@ -1002,29 +1054,28 @@ function buyFittings(s,p,sites) {
   if (s.mode==='sandbox' || !farmAutoBuy(s,p)) return;
   for (const [id,n] of Object.entries(fittingsNeeded(p))) {
     if (materialCount(s,id)>=n || madeHere(id,sites,PROJECTS) || incomingSeeds(s,id)>0 || carriedStock(s,id)>0) continue;
-    if (spendableMoney(s) < MATERIALS[id].price+transportCost(s)+(s.expansionReserve??0)) continue;
+    if (spendableMoney(s) < MATERIALS[id].price+pickupFare(s,id,MATERIALS)+(s.expansionReserve??0)) continue;
     if (supplyRun(s,id)) return;
   }
 }
 const craftShoppingApi={
   count:materialCount,walk:walkFromStores,
-  buy:(s,id,ride)=>ride ? addReturnPickup(s,ride,id,MATERIALS[id]) : supplyRun(s,id),
+  buy:(s,id,ride)=>ride ? addReturnPickup(s,ride,id,MATERIALS[id]) || addToTrip(s,id) : supplyRun(s,id),
 };
 function restockUpkeep(s) {
   const u = s.upkeep;
   if (s.stage !== 'playing' || s.mode === 'sandbox' || !u?.restockBudget) return;
   const remaining = u.restockBudget - (u.restockSpent || 0);
-  const incoming = [...activeTrips(s),s.delivery].filter(t => t && !t.project && !t.shipments && !t.saleOnly);
   const jobs = u.jobs.filter(j => !j.done && !j.partsPaid && (j.care || ((u.automatic||j.requested) && !j.soil && serviceCost(serviceParts(j),MATERIALS)<=u.dailyBudget)));
   jobs.sort((a,b) => Number(!!b.care) - Number(!!a.care));
   for (const job of jobs) {
     for (const [id,needed] of Object.entries(serviceParts(job))) {
       const item = MATERIALS[id];
-      if (!item?.quantity || materialCount(s,id) + carriedStock(s,id) >= needed || incoming.some(t=>t.material===id)) continue;
+      if (!item?.quantity || materialCount(s,id) + carriedStock(s,id) >= needed || incomingSeeds(s,id)>0) continue;
       const localBatch = s.operations?.some(op => !op.done && !op.water && !op.waitingSeeds &&
         !op.accessRetryAt && PROCESSES[op.recipe]?.output[id] > 0);
       if (localBatch) continue;
-      const cost = Math.round((item.price + pickupFare(s)) * 100) / 100;
+      const cost = Math.round((item.price + pickupFare(s,id,MATERIALS)) * 100) / 100;
       if (cost > remaining || !supplyRun(s,id)) continue;
       u.restockSpent = Math.round(((u.restockSpent || 0) + cost) * 100) / 100;
       return;
@@ -1073,7 +1124,9 @@ const labouring = r => !r.needTask && !r.tentPhase && !r.sleepUntil && !r.downti
 function countWorkday(s, r, dt) {
   const day = clock(s.time).absoluteDay;
   if (r.workday?.day !== day) r.workday = {day, time: 0};
-  if (labouring(r)) r.workday.time += dt;
+  const working = labouring(r);
+  if (working) r.workday.time += dt;
+  countWeariness(s, r, dt, working, arrivalOver(s));
 }
 const dayDone = (s, r) => r.workday?.day === clock(s.time).absoluteDay && r.workday.time >= (arrivalOver(s) ? WORKDAY_HOURS : ARRIVAL_HOURS) * HOUR;
 // Energy per second. A night's sleep covers a waking day with eight hours of building.
@@ -1114,11 +1167,11 @@ function maintainFood(s) {
 // Firewood for the camp stove counts as a food purchase: same switch, same daily limit.
 const fuelApi={count:materialCount,carried:carriedStock,walk:walkFromStores,blocker:productionBlocker,
   queue:(s,site,recipe,why)=>autonomyApi.queue(s,site,recipe,why),
-  incoming:(s,id)=>[...activeTrips(s),s.delivery].reduce((n,t)=>n+(t?.material===id?purchaseQuantity(t,MATERIALS):0),0),
+  incoming:(s,id)=>incomingSeeds(s,id),
   buy:(s,id)=>{
     if(s.emergencyFood===false)return false;
     const day=Math.floor((540+s.time*.45)/1440),spent=s.foodPurchases?.day===day?s.foodPurchases.spent:0;
-    const cost=MATERIALS[id].price+pickupFare(s);
+    const cost=MATERIALS[id].price+pickupFare(s,id,MATERIALS);
     if(Math.round((spent+cost)*100)>Math.round(foodPurchaseLimit(s,MATERIALS.food)*100)||spendableMoney(s)<cost||!supplyRun(s,id))return false;
     s.foodPurchases={day,spent:Math.round((spent+cost)*100)/100};
     return true;
@@ -1196,7 +1249,7 @@ export function maintainWater(s) {
     if(availableWater(sys,n)>=recipe.water)continue;
     if(n.capacity[0])queueWater(s,waterSource(sys,n),n.id);
   }
-  for(const p of tendedProjects(s,PROJECTS)){
+  for(const p of sitesWhere(s,PROJECTS,hasSoil)){
     const n=sys.nodes[p.id];if(!n||!n.enabled||!n.capacity[0]||availableWater(sys,n)>=Math.min(12,n.capacity[0]*.5)||s.operations?.some(o=>!o.done&&o.water&&o.site===p.id))continue;
     const growing=(s.mode!=='sandbox'&&p.cultivation?.beds.some(b=>b.irrigation&&['growing','harvestable'].includes(b.stage)&&!harvestExpired(b,s.time)))||s.operations?.some(o=>!o.done&&o.site===p.id&&CROP_CARE[o.recipe]&&!(o.droughtDamage>=1)&&['growing','process'].includes(o.phase)&&p.irrigationPolicy!=='rainfed');
     if(growing)queueWater(s,waterSource(sys,n),p.id);
@@ -1214,10 +1267,10 @@ export function maintainWater(s) {
     if(n.maintainFresh && n.capacity[0] && n.water[0]<reserve-Math.min(12,reserve*.25) &&
       !s.operations?.some(o=>!o.done && o.water && o.site===n.id)) queueWater(s,waterSource(sys,n),n.id);
     // Existing saves can still carry the old automatic default on processors.
-    if(n.maintainSanitation && !treatsSewage(n) && [2,3].some(i=>n.capacity[i]>0 && n.water[i]>=n.capacity[i]*.5))queueSanitation(s,n.id);
+    if(n.maintainSanitation && !treatsSewage(n) && needsEmptying(n))queueSanitation(s,n.id);
   }
 }
-export function utilitySpot(s, node, r) {
+export function utilitySpot(s, node, r, reached=spot=>route(s,r,spot)) {
   if(node.id===0&&serviceAt(s,'water'))return serviceAt(s,'water');
   if (node.id === -1) return { x: node.x, z: node.z };
   const p = projectById(s,PROJECTS,node.id);
@@ -1233,7 +1286,7 @@ export function utilitySpot(s, node, r) {
   return spots.find(spot=>!occupied(s,spot.x,spot.z)&&!s.people.some(other=>other!==r&&!atTownJob(other)&&!other.needTask&&!other.tentPhase&&(
     Math.hypot(other.x-spot.x,other.z-spot.z)<.55 ||
     (other.target&&Math.hypot(other.target.x-spot.x,other.target.z-spot.z)<.55)
-  ))&&route(s,r,spot));
+  ))&&reached(spot));
 }
 function nearestOpenGround(s, p, r) {
   const spots=[];
@@ -1623,7 +1676,7 @@ function waterOperation(s, r, dt, op, node, sys) {
       }else dest=utilitySpot(s,node,r);
       if(!dest || !go(s,r,dest))return true;
       op.work+=dt*useEquipment(s,r,'cleaning-kit',`op:${op.id}`,dt);r.energy=Math.max(0,r.energy-dt*TIRING.service);
-      if(op.work>=45){const amount=node.water[2]+node.water[3];node.water[2]=0;node.water[3]=0;sys.account.wasteRemoved=(sys.account.wasteRemoved||0)+amount;op.done=true;r.operation=null;say(s,`${r.name} serviced the sealed waste tanks for off-site treatment.`);}
+      if(op.work>=emptyingWork(node)){const amount=emptyTanks(node);sys.account.wasteRemoved=(sys.account.wasteRemoved||0)+amount;op.done=true;r.operation=null;say(s,`${r.name} serviced the sealed waste tanks and buried the waste in a covered pit away from water.`);}
       return true;
     }
     if (op.phase === "pickup") {
@@ -1768,11 +1821,20 @@ function returnOperation(s, r, i, op, node, p, recipe) {
       return true;
     }
     if(recipe.craft)fieldNote(s,'order',(op.orderRef?'Order '+op.orderRef+' · batch '+op.batch+(op.part?' · component':''):'Workshop job '+op.id)+' · '+recipe.name+' delivered by '+r.name+'.',[r.id]);
-    say(s, op.recipe === "solar_upgrade"  ? `Solar upgrade installed at ${projectLabel(p,PROJECTS)}.` : op.farm ? `${projectLabel(p,PROJECTS)}: ${op.farm.action==='harvest'?'harvest':'residues'} from bed ${op.farm.bed+1} delivered to storage.` : `${recipe.name}: supplies delivered to storage from ${projectLabel(p,PROJECTS)}.`);
+    say(s, op.recipe === "solar_upgrade"  ? `Solar upgrade installed at ${projectLabel(p,PROJECTS)}.` : op.farm ? `${projectLabel(p,PROJECTS)}: ${op.farm.action==='harvest'?'harvest':'residues'} from bed ${op.farm.bed+1} delivered to storage.` : `${recipe.name}: supplies delivered to storage${deliveredText(output)||` from ${projectLabel(p,PROJECTS)}`}.`);
     return true;
 }
+const deliveredText=output=>{
+  const list=Object.entries(output||{}).filter(([,n])=>n>0).map(([id,n])=>materialText(id,n));
+  return list.length?' · '+list.join(', '):'';
+};
+// One of something counted in pieces loses its plural: "1 Egg", but "1 kg Radishes" and "1 Garden tools".
+function materialName(id,n){
+  const name=MATERIALS[id].name.replace(/ pieces| packs| bundles/g, "");
+  return n!==1||physicalUnit(id).unit!=='units'||/(tools|supplies|is)$/i.test(name) ? name : name.replace(/ies$/,'y').replace(/s$/,'');
+}
 export function materialText(id, n) {
-  return `${quantityText(id,n)} ${MATERIALS[id].name.replace(/ pieces| packs| bundles/g, "")}`;
+  return `${quantityText(id,n)} ${materialName(id,n)}`;
 }
 // What a newly planned project will draw from the stores. An orchard is planted
 // with nursery-raised saplings when the village has enough of them.
@@ -1824,20 +1886,21 @@ export function blueprintQuote(s,key,count=1) {
   const freight=purchase.cost && purchase.transport ? Math.round((purchase.transport-prior)*100)/100 : 0;
   const total=Math.round((purchase.cost+freight)*100)/100;
   const method=purchase.truck ? (freight?'Supplier truck':'Shared truck') : (freight?'Resident pickup':'Shared pickup');
-  const remaining=Math.round((s.money-prior-total)*100)/100;
+  // Negative when the plan would eat into the cash reserve.
+  const remaining=Math.round((s.money-prior-total-(s.expansionReserve??0))*100)/100;
   return {...purchase,freight,total,method,remaining};
 }
 export function quoteText(quote) {
   if(quote.error)return quote.error;
   if(Object.keys(quote.make||{}).length)return `${quote.cost?brl(quote.total)+' to buy · ':''}${Object.keys(quote.make).length} ${Object.keys(quote.make).length===1?'material':'materials'} made here first`;
   if(!quote.cost)return 'Materials in stock';
-  return `${brl(quote.total)} total · Materials ${brl(quote.cost)} · ${quote.method} ${brl(quote.freight)} · ${brl(quote.remaining)} available after`;
+  return `${brl(quote.total)} total · Materials ${brl(quote.cost)} · ${quote.method} ${brl(quote.freight)} · ${brl(Math.max(0,quote.remaining))} left for building`;
 }
 function dispatchBlueprintPickup(s,sites) {
   let pending=uncollectedProjects(s,null,sites);
   if(!dispatchReady(s,false,pending))return;
   if(!s.deliveryOnly)for(const trip of activeTrips(s))if(trip.phase==='boarding'&&trip.shipments){
-    trip.shipments=blueprintManifest(uncollectedProjects(s,trip,sites));trip.projects=trip.shipments.map(p=>p.project);
+    trip.shipments=blueprintManifest(sortByOrder(s,PROJECTS,uncollectedProjects(s,trip,sites)));trip.projects=trip.shipments.map(p=>p.project);
     trip.project=trip.projects[0];
     pending=uncollectedProjects(s,null,sites);
   }
@@ -1848,7 +1911,7 @@ function dispatchBlueprintPickup(s,sites) {
     return;
   }
   if(activeTrips(s).length>=2)return;
-  const shipments=blueprintManifest(pending);if(!shipments.length)return;
+  const shipments=blueprintManifest(sortByOrder(s,PROJECTS,pending));if(!shipments.length)return;
   const first=projectById(s,PROJECTS,shipments[0].project);
   if(supplyRun(s,Object.keys(shipments[0].items)[0],first)){
     const trip=s.secondTrip||s.trip;trip.shipments=shipments;trip.projects=shipments.map(p=>p.project);
@@ -2792,7 +2855,7 @@ export function cancelProject(s, id, silent=false) {
       trip.saleOnly = true;
     } else {
       const driver = s.people.find(r => r.id === trip.person);
-      if(trip.boardingFare>0)transact(s,trip.boardingFare,'transport','Unused pickup fuel refunded');
+      if(trip.boardingFare>0)transact(s,trip.boardingFare,'freight','Unused pickup fuel refunded');
       if (driver) { driver.action = 'idle'; driver.target = null; driver.walk = []; }
       s[key] = null;
     }
@@ -2852,23 +2915,64 @@ export function buyLocalRemainder(s,id) {
   return '';
 }
 export const localProgressText=p=>localProgress(p,materialText);
-export function prioritize(s, id) {
-  const tile = s.projects.find(p=>p.id===id);
-  if(tile?.key==='road'){
-    id = pathRoutes(s.projects,PROJECTS.road.work).get(pathId(tile))?.head?.id;
-    if(id==null)return;
-  }
-  const i = s.projects.findIndex((p) => p.id === id);
-  if (i < 0) return;
-  for(const project of s.projects)project.prioritized=project.id===id;
-  s.projects.unshift(...s.projects.splice(i, 1));
+// A painted path is one job: its place in the queue belongs to the section being laid now.
+function queueTarget(s, id) {
+  const p = s.projects.find(p=>p.id===id);
+  if(p?.key!=='road')return p;
+  return pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p))?.head;
+}
+const storesNow=s=>({free:storageCapacity(s)-storedMaterials(s),capacity:storageCapacity(s),waiting:activeTrips(s).some(t=>t.spaceNeeded>0)});
+export const buildQueue=s=>explainOrder(s,PROJECTS,storesNow(s),p=>projectLabel(p,PROJECTS,s));
+// Let builders choose again. Anyone carrying a load delivers it first.
+function reassignBuilders(s) {
   for (const r of s.people) if (r.job && !r.cargo && !r.needTask) {
     r.job = null; r.workSpot = null; r.supplyGoal = null; r.walk = []; r.target = null;
   }
-  say(
-    s,
-    "The group will pick up this project next. Current carrying trips finish first.",
-  );
+}
+export function prioritize(s, id) {
+  const p = queueTarget(s, id);
+  if (!p) return;
+  const was = buildOrder(s,PROJECTS)[0]?.p;
+  putFirst(s, p.id);
+  reassignBuilders(s);
+  const name = p.key==='road' ? 'Village path' : projectLabel(p,PROJECTS,s);
+  say(s, name + ' is now first in the build queue.' +
+    (was && was!==p ? ' ' + (was.key==='road' ? 'Village path' : projectLabel(was,PROJECTS,s)) + ' comes after it.' : '') +
+    (startable(p) ? ' Current carrying trips finish first.' : ' Its materials are not here yet, so builders carry on with the next job until they are.'));
+}
+// Move a building up (-1) or down (1) the list the player sees.
+export function moveInQueue(s, id, by) {
+  if (!shiftQueued(s,PROJECTS,id,by)) return false;
+  shiftBuilders(s);
+  say(s, 'Build queue updated. Residents follow your order.');
+  return true;
+}
+// Hand one building, or the whole queue, back to the residents.
+export function releaseFromQueue(s, id) {
+  unqueue(s, id);
+  shiftBuilders(s);
+  say(s, 'Residents decide ' + (id===undefined ? 'the build order' : 'where this building comes') + ' again.');
+}
+// When something urgent or placed by the player can start, builders on lesser jobs go over to it.
+function shiftBuilders(s) {
+  const order=buildOrder(s,PROJECTS);
+  if(order.length<2)return;
+  const at=new Map(order.map((row,i)=>[row.p.id,i]));
+  for(const [i,row] of order.entries()){
+    if(!startable(row.p) || !(row.place>=0 || row.band>=2))continue;
+    const free=s.people.filter(r=>r.job!=null && !r.cargo && !r.needTask && !r.tentPhase && r.energy>=25 && at.get(r.job)>i)
+      .filter(r=>{const own=order[at.get(r.job)];return row.place>=0 ? true : own.place<0 && rankOf(row)-(rankOf(own)??9)>=1;})
+      .sort((a,b)=>at.get(b.job)-at.get(a.job));
+    const moved=[];
+    for(const r of free){
+      if(!roomOnCrew(s,r,row.p))break;
+      const spot=workSpot(s,r,row.p);
+      if(!spot)continue;
+      r.job=row.p.id;r.workSpot=spot;r.supplyGoal=null;r.walk=[];r.target=null;
+      moved.push(r.name);
+    }
+    if(moved.length)say(s,moved.join(' and ')+(moved.length>1?' move':' moves')+' to '+projectLabel(row.p,PROJECTS,s)+'. '+buildQueue(s).find(q=>q.p===row.p).reason);
+  }
 }
 export function inboundStock(s){
   const baskets=s.people.reduce((n,r)=>n+(r.outsideWork?.exports?returnedFoodQuantity(s,r.outsideWork):0),0);
@@ -2893,11 +2997,22 @@ function addReturnPickup(s,trip,material,item){
    : `Added ${item.name} to the existing town trip. No extra fuel charge.`);
  return true;
 }
+// One drive, several errands: whoever is already on the way brings this back too.
+function addToTrip(s,material){
+ const item=MATERIALS[material],trip=openTrip(s,material,MATERIALS);
+ if(!trip||storedMaterials(s)+inboundStock(s)+item.quantity>storageCapacity(s)||
+    spendableMoney(s)<item.price||!reserveSupplier(s,{[material]:item.quantity},MATERIALS))return false;
+ transact(s,-item.price,purchaseCategory(material),`Bought ${item.quantity} ${item.name} on the existing town trip`);
+ (trip.also??=[]).push({id:material,n:item.quantity});
+ const driver=s.people.find(r=>r.id===trip.person);
+ say(s,`${driver?.name||'The driver'} will also bring back ${materialText(material,item.quantity)} for ${brl(item.price)}. No second trip needed.`);
+ return true;
+}
 function orderSupplies(s,material,project,saleOnly,item){
  if(!marketOpen(s))return false;
  if(s.deliveryOnly&&!saleOnly)return orderDelivery(s,material,project,MATERIALS,storedMaterials(s)+inboundStock(s),storageCapacity(s),item);
  // A car already taking sales to town can bring supplies home for the same fare.
- if(!project&&!saleOnly&&addReturnPickup(s,returnPickup(s),material,item))return true;
+ if(!project&&!saleOnly&&(addReturnPickup(s,returnPickup(s),material,item)||item===MATERIALS[material]&&addToTrip(s,material)))return true;
  if(s.trip&&s.secondTrip)return false;
  if(!s.trip)return startSupplyRun(s,material,project,saleOnly,item);
  const first=s.trip;s.trip=null;s.secondTrip=first;let second=null,result=false;
@@ -2931,7 +3046,7 @@ export function groceryBlocker(s,pack,material='food'){
   const missing=supplierError(s,{[material]:pack.quantity},MATERIALS);
   if(missing)return missing;
   if(s.deliveryOnly)return s.delivery?'A supplier truck is already on its way.':'';
-  if(returnPickup(s))return '';
+  if(returnPickup(s)||pack===MATERIALS[material]&&openTrip(s,material,MATERIALS))return '';
   if(s.trip&&s.secondTrip)return 'Both vehicles are in use.';
   const copy={...s,people:structuredClone(s.people.filter(r=>!onFoot(r))),infrastructure:structuredClone(s.infrastructure)};
   return pickupCrew(copy,material,copy.trip||copy.secondTrip).reason||'';
@@ -2952,7 +3067,7 @@ function startSupplyRun(s,material,project,saleOnly,item) {
   if(!r)return false;
   if(!project&&!saleOnly&&!reserveSupplier(s,{[material]:item.quantity},MATERIALS))return false;
   if (!project && !saleOnly) transact(s,-item.price,purchaseCategory(material),`Bought ${item.quantity} ${item.name}`);
-  transact(s,-fare,"transport","Town trip fuel");
+  transact(s,-fare,project?"freight":"transport","Town trip fuel");
 
   packDrinkingWater(s,r,drinkingAllowance,source);
   s.nextTripVehicle = 1 - vehicle;
@@ -3036,7 +3151,7 @@ function prepareNavigation(s){
     let same=true;
     for(let i=0;i<land.tended.length;i++){
       const p=land.tended[i],old=cache.projects[i];
-      if(old.cultivated!==!!p.cultivation||old.complete!==(p.work>=PROJECTS[p.key].work)){same=false;break;}
+      if(old.cultivated!==!!p.cultivation||old.complete!==(p.work>=old.needed)){same=false;break;}
     }
     if(same){cache.tick=tick;return cache;}
   }
@@ -3065,7 +3180,7 @@ function prepareNavigation(s){
     }
     const tended=new Set(land.tended);
     const trees=s.projects.filter(p=>!tended.has(p));
-    cache={campSignature,pads:s.terrainPads,padCount:s.terrainPads?.length,land,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:cellAnswers(),terrain:cellAnswers(),routes:new Map(),roads:cellAnswers(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
+    cache={campSignature,pads:s.terrainPads,padCount:s.terrainPads?.length,land,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,needed:PROJECTS[p.key].work,w,d};}),state:s,cells:cellAnswers(),terrain:cellAnswers(),routes:new Map(),roads:cellAnswers(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
   }
   cache.tick=tick;
   return cache;
@@ -3073,9 +3188,12 @@ function prepareNavigation(s){
 function invalidateNavigation(s){navigationCaches.delete(s);if(activeNavigation?.state===s)activeNavigation=null;}
 // The navigation cache remembers a yes or no per half-cell point of the map in a flat array
 // (0 not asked yet, 1 no, 2 yes); any other point falls back to a map keyed by its coordinates.
+// Only the exact points share an entry. The sums below round, so a walker who stopped at
+// -0.49999999999999994 would otherwise pass for the point at -0.5, and where the two differ (one
+// is on the edge of a road, the other a hair off it) both would get whichever was asked first.
 function halfCell(x,z){
   const gx=(x-CELL_MIN)*2,gz=(z-CELL_MIN)*2;
-  return gx>=0&&gz>=0&&gx<HALF_CELLS&&gz<HALF_CELLS&&Number.isInteger(gx)&&Number.isInteger(gz)?gx+gz*HALF_CELLS:-1;
+  return gx>=0&&gz>=0&&gx<HALF_CELLS&&gz<HALF_CELLS&&Number.isInteger(gx)&&Number.isInteger(gz)&&CELL_MIN+gx/2===x&&CELL_MIN+gz/2===z?gx+gz*HALF_CELLS:-1;
 }
 const cellAnswers=()=>({flat:new Int8Array(HALF_CELLS*HALF_CELLS),other:new Map()});
 function occupied(s,x,z){
@@ -3446,24 +3564,56 @@ function greenhouseExit(s,from,to,reachOnly){
 }
 // The grid finds a safe corridor; residents follow continuous shortcuts and bends.
 export function route(s,from,to,reachOnly=false){
-  const find=()=>routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly)||greenhouseExit(s,from,to,reachOnly);
-  if(!fastNavigationStates.has(s))return find();
+  const find=s=>routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly)||greenhouseExit(s,from,to,reachOnly);
+  if(!fastNavigationStates.has(s))return find(s);
   const previous=activeNavigation;
   // Legacy fields can acquire physical beds after a tick begins. Verify
   // the geometry again before routing, even if the site count is unchanged.
   activeNavigation=prepareNavigation(s);
   try{
-    const cache=activeNavigation.routes,key=`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
-    if(cache.has(key)){const result=cache.get(key);return result?.map(p=>({...p}))??null;}
-    const result=find();
+    const cache=activeNavigation.routes,key=routeKey(from,to,reachOnly),known=cache.get(key),putOff=known?.tracks;
+    if(known!==undefined&&!putOff)return known?.map(p=>({...p}))??null;
+    // A search put off by routeLater() goes by the tracks there were at the time.
+    const then=putOff?{...s,footfall:putOff}:s;
+    if(putOff)activeNavigation={...activeNavigation,state:then};
+    const result=find(then);
     // Walk queues consume their arrays, so cached paths must never be shared.
     cache.set(key,result?.map(p=>({...p}))??null);
     if(cache.size>512)cache.delete(cache.keys().next().value);
     return result;
   }finally{activeNavigation=previous;}
 }
+const routeKey=(from,to,reachOnly)=>`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
+// Stands in for a route() whose answer nobody needs yet. Whoever makes the same walk later gets
+// the path from this cache as it was when first asked for, even if residents have worn new tracks
+// since. So a search put off keeps its place among the cached paths, and the tracks of today.
+function routeLater(s,from,to){
+  if(!fastNavigationStates.has(s))return true;
+  const cache=prepareNavigation(s).routes,key=routeKey(from,to,false);
+  if(!cache.has(key)){
+    cache.set(key,{tracks:tracksThisTick(s)});
+    if(cache.size>512)cache.delete(cache.keys().next().value);
+  }
+  return true;
+}
+// Feet only wear the ground at the end of a tick, so the searches put off during one share a
+// single copy of the tracks: making it means reading every square anyone has ever stepped on.
+let tracksState=null,tracksTick=0,tracksCopy=null;
+function tracksThisTick(s){
+  const tick=tickSerial();
+  if(!tick)return tracksNow(s);
+  if(tracksState!==s||tracksTick!==tick){tracksState=s;tracksTick=tick;tracksCopy=tracksNow(s);}
+  return tracksCopy;
+}
+// Half steps can land between two blocked squares of ground, as they do inside the camp. Shoulders
+// do not fit there, and a walker who starts clear of those squares never gets in.
+function wedged(s, x, z) {
+  const cache = activeNavigation?.state === s ? activeNavigation : undefined;
+  return [Math.floor(x), Math.ceil(x)].some((cx) =>
+    [Math.floor(z), Math.ceil(z)].some((cz) => terrainBlocked(s, cx, cz, cache)));
+}
 // Search from the destination only after a long forward search. This check
-// ignores swept-body collisions, so exhausting its open cells proves that
+// ignores most swept-body collisions, so exhausting its open cells proves that
 // even a point-sized walker cannot reach the start from this pocket.
 function isolatedDestination(s, start, end, step) {
   const queue = [end];
@@ -3477,6 +3627,7 @@ function isolatedDestination(s, start, end, step) {
       if (nx < CELL_MIN + 1 || nx > CELL_MAX - 2 || nz < CELL_MIN + 1 || nz > CELL_MAX - 2) continue;
       const key = `${nx},${nz}`;
       if (seen.has(key) || occupied(s, nx, nz)) continue;
+      if (step < 1 && wildShortcuts() && wedged(s, nx, nz)) continue;
       seen.add(key);
       queue.push([nx, nz]);
       if (queue.length >= 64) return false;
@@ -3533,8 +3684,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   // A* cannot enter a blocked destination cell. Reject it before searching
   // the entire connected bank, especially for repeatedly checked work/need spots.
   if(occupied(s,end[0],end[1])||end[0]<CELL_MIN+1||end[0]>CELL_MAX-2||end[1]<CELL_MIN+1||end[1]>CELL_MAX-2)return null;
-  if(reachOnly&&step===1&&activeNavigation?.state===s){
+  if(reachOnly&&step===1&&(from===s.stock||!wildShortcuts())&&activeNavigation?.state===s){
     // All placement targets share one flood from stores; stop as soon as this target is found.
+    // A resident asks about one or two places: heading for them below looks at far fewer cells.
     const origin=`${from.x},${from.z}`;
     activeNavigation.reach ??= new Map();
     let flood=activeNavigation.reach.get(origin);
@@ -3554,6 +3706,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   if (activeNavigation?.state === s && activeNavigation.pockets) {
     const possibleStarts = activeNavigation.pockets.get(`${step}:${key(...end)}`);
     if (possibleStarts && !possibleStarts.has(key(...start))) return null;
+    // A way out of a pocket would also be a way in.
+    const around = wildShortcuts() && activeNavigation.pockets.get(`${step}:${key(...start)}`);
+    if (around && !around.has(key(...end))) return null;
   }
   // Costs and the way back are kept per half-cell in arrays reused by every search; a cell's
   // entries count only while its stamp is this search's. A walker standing off the map starts
@@ -3579,7 +3734,7 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   const roads=activeNavigation?.state===s?activeNavigation.roads:null;
   const hasPaving=roads?.hasPaving??s.projects.some(p=>p.key==='road'&&p.work>=PROJECTS.road.work);
   if(roads)roads.hasPaving=hasPaving;
-  const pavingCost=hasPaving?PAVING_COST:ROAD_SPEED_COST;
+  const pavingCost=hasPaving?PAVING_COST:ROAD_SPEED_COST,skipReached=wildShortcuts();
   enqueue(origin,0,0);
   let checkedDestination = false;
   while (waiting) {
@@ -3634,6 +3789,10 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
     for (let side = 0; side < 4; side++) {
       const nx = x + STEP_X[side]*step,
         nz = z + STEP_Z[side]*step;
+      const known = (nx-CELL_MIN)*2 + (nz-CELL_MIN)*2*HALF_CELLS;
+      // No step costs less than one along the best surface. Half the neighbours are already reached
+      // for no more than that, and need neither the collision checks nor the state of their ground.
+      if (skipReached && searchSeen[known] === search && searchCost[known] <= cost + step*pavingCost) continue;
       if (
         nx < CELL_MIN + 1 ||
         nx > CELL_MAX - 2 ||
@@ -3653,6 +3812,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       enqueue(k,nextCost,nextCost + pavingCost * (Math.abs(nx - end[0]) + Math.abs(nz - end[1])));
     }
   }
+  // If the way is shut right round the start, remember that pocket too: someone shut in asks for
+  // hundreds of places in one tick, and the rest of them need no search.
+  if (activeNavigation?.state === s && wildShortcuts()) isolatedDestination(s, end, start, step);
   return null;
 }
 const entryAt=[],entryCost=[],entryPriority=[],heap=[];
@@ -4214,16 +4376,16 @@ function roomOnCrew(s, r, p) {
   const missing=requiredLoads(p)-p.delivered;
   return missing<=0 || claimed<missing;
 }
+// The first building in the village's order this resident can help with. Taste, skill,
+// company and distance decide only between buildings of the same importance.
+const FIT_WEIGHT=4;
 function availableProject(s, r) {
   let forecast;
-  const score=p=>assignmentScore(s,r,p,null,null,forecast??=shiftForecast(s));
-  const sites = tendedProjects(s,PROJECTS);
-  let paths;
-  return sites.filter(p=>!p.removal && !p.pendingMaterials && !p.localSupply && p.work<PROJECTS[p.key].work &&
-    (p.key!=='road' || (paths??=pathRoutes(sites,PROJECTS.road.work)).get(pathId(p)).head===p))
-    .sort((a,b)=>Number(!!b.prioritized)-Number(!!a.prioritized) ||
-      score(b)-score(a))
-    .find(p=>roomOnCrew(s,r,p) && workSpot(s,r,p));
+  const rows=buildOrder(s,PROJECTS).filter(row=>startable(row.p));
+  for(const [i,row] of rows.entries()){row.at=i;row.rank=rankOf(row);}
+  const score=row=>row.score??=assignmentScore(s,r,row.p,null,null,forecast??=shiftForecast(s))+row.fit*FIT_WEIGHT;
+  return rows.sort((a,b)=>a.rank===null||b.rank===null ? a.at-b.at : b.rank-a.rank || score(b)-score(a))
+    .find(({p})=>roomOnCrew(s,r,p) && workSpot(s,r,p))?.p;
 }
 export function canFinish(s) {
   if (s.mode === "sandbox") return false;
@@ -4365,11 +4527,11 @@ const herdApi={
   count:materialCount,
   change:(s,id,n)=>changeMaterial(s,id,n,undefined,n<0?'animals housed':'animals moved out'),
   room:s=>storageCapacity(s)-committedStorage(s),
-  incoming:(s,id)=>[...activeTrips(s),s.delivery].some(t=>t&&t.material===id&&purchaseQuantity(t,MATERIALS)>0),
+  incoming:(s,id)=>incomingSeeds(s,id)>0,
   buy:(s,id)=>{
     const item=MATERIALS[id],blocked=groceryBlocker(s,item,id);
     if(blocked)return blocked;
-    if(spendableMoney(s)<item.price+pickupFare(s))return `Needs ${brl(item.price+pickupFare(s))} including transport.`;
+    if(spendableMoney(s)<item.price+pickupFare(s,id,MATERIALS))return `Needs ${brl(item.price+pickupFare(s,id,MATERIALS))} including transport.`;
     return supplyRun(s,id)?'':'The order could not be placed. Check Resources for vehicles and storage.';
   },
   say:(s,p,text)=>say(s,`${projectLabel(p,PROJECTS)}: ${text}`),
@@ -4384,7 +4546,7 @@ function upkeepTickStep(s, ctx) {
   const {dt} = ctx;
   const sys = ctx.sys = autoConnectUtilities(s, PROJECTS);
   const herds=[];
-  for(const p of tendedProjects(s,PROJECTS))if(p.animalCare)herds.push([p,p.animalHealth??100]);
+  for(const p of sitesWhere(s,PROJECTS,keepsAnimals))if(p.animalCare)herds.push([p,p.animalHealth??100]);
   upkeepStep(s, PROJECTS, dt, project => syncProjectNode(sys, project, PROJECTS));
   herdStep(s, PROJECTS, dt, herds.map(([p])=>p).concat(rangeSites(s, herds)), herdApi);
   arrivalsStep(s);
@@ -4419,12 +4581,23 @@ function infrastructureTickStep(s, ctx) {
 // Biological cycles and fields, with a message when a field's condition changes.
 function cropStep(s, ctx) {
   const {dt} = ctx;
-  biologicalStep(s,dt,useWater,tendedProjects(s,PROJECTS));
-  cultivationStep(s,dt,useWater,PROJECTS);
-  for(const p of tendedProjects(s,PROJECTS)){
+  biologicalStep(s,dt,useWater,sitesWhere(s,PROJECTS,hasSoil));
+  const fields=sitesWhere(s,PROJECTS,hasBeds);
+  cultivationStep(s,dt,useWater,PROJECTS,fields);
+  for(const p of fields){
     const beds=p.cultivation?.beds;
     if(!beds)continue;
-    const warning=beds.some(b=>b.stage==='failed')?'failed':beds.some(b=>harvestExpired(b,s.time))?'expired':beds.some(b=>['growing','harvestable'].includes(b.stage)&&(b.droughtDamage||0)>0)?'damaged':beds.some(b=>['growing','harvestable'].includes(b.stage)&&b.moisture<.2)?'wilting':'healthy';
+    // The worst bed names the warning for the whole site.
+    let failed=false,expired=false,damaged=false,wilting=false;
+    for(const b of beds){
+      if(b.stage==='failed'){failed=true;break;}
+      const ripe=b.stage==='harvestable';
+      if(!ripe&&b.stage!=='growing')continue;
+      if(ripe&&harvestExpired(b,s.time))expired=true;
+      if(b.droughtDamage>0)damaged=true;
+      else if(b.moisture<.2)wilting=true;
+    }
+    const warning=failed?'failed':expired?'expired':damaged?'damaged':wilting?'wilting':'healthy';
     if(warning!==p.cropWarning){
       if(warning!=='healthy')say(s,`${projectLabel(p,PROJECTS)}: crops ${warning}. ${warning==='failed'||warning==='expired'?'Residents will clear these beds and follow the planting plan.':'Check the irrigation supply.'}`,`crop-condition-${p.id}-${warning}`);
       p.cropWarning=warning;
@@ -4485,6 +4658,8 @@ function planWorkshops(s) {
 
 // Village planners. checkSupplies is read once, before maintainFood moves nextFoodCheck.
 function planningStep(s, ctx) {
+  tidyQueue(s,PROJECTS);
+  if (takeStock(s,PROJECTS,storesNow(s))) shiftBuilders(s);
   arrangePlantingSeeds(s);
   const checkSupplies = s.time >= (s.nextFoodCheck || 0);
   if (checkSupplies) scheduleFarmWork(s);
@@ -4621,6 +4796,13 @@ function finishUnload(s,trip,r,store) {
     for(const p of s.projects)if((trip.projects||[trip.project]).includes(p.id))delete p.pendingMaterials;
   }
   returnUnsoldFood(s,trip);
+  if(trip.also){
+    say(s,`${r.name} has more to carry in: ${trip.also.map(({id,n})=>materialText(id,n)).join(', ')}.`);
+    nextItem(trip);
+    trip.toCar=true;
+    if(!readyForUnload(r))releaseCarrier(s,trip,r);
+    return;
+  }
   practise(s,r,'trading',trip.duration||0);
   releaseBarrow(trip);
   r.action='idle';
@@ -4744,6 +4926,12 @@ const groundSpotFor=s=>(r,center,index,privateBreak=false,reserveBreaks=false)=>
 function residentsStep(s, ctx) {
   const {dt} = ctx;
   const needApi = {
+    firstMeal:r=>{
+      if(s.mode==='sandbox')return;
+      const text=`${r.name} is the first to eat a meal on our own land.`;
+      fieldNote(s,'arrival',text,[r.id]);
+      say(s,`${text} ${counted(foodPortions(s),'portion')} left in the stores.`);
+    },
     sites: ctx.sites,
     route: (r,point)=>route(s,r,point),
     go: (r,point)=>go(s,r,point),
@@ -4764,7 +4952,7 @@ function residentsStep(s, ctx) {
   };
   // Residents can finish orders during this pass. Skip absent categories and recheck live orders before assigning them.
   const removalsPending = ctx.sites.some(p => p.removal);
-  const constructionPending = removalsPending || ctx.sites.some(p => p.work < PROJECTS[p.key].work);
+  const constructionPending = removalsPending || anyUnfinished(ctx.sites, PROJECTS);
   const operationsPending = s.operations?.some(o => !o.done);
   const animalCarePending = s.upkeep?.jobs.some(job => job.care && !job.done);
   const farmJobsPending = operationsPending && s.operations.some(op => !op.done && !op.waitingSeeds && op.phase !== 'growing' && isFarmWork(s,op));
@@ -4814,8 +5002,9 @@ function carryToolBonus(s,r,dt) {
 }
 function residentTurn(s, r, i, dt, needApi, village) {
   if(onFoot(r))return playedTurn(s,r,i,dt,needApi,village);
-  // Someone who has put in a full day stops.
-  const pending = !village.offDuty && dayDone(s, r) ? {...village, offDuty: 'done'} : village;
+  // Someone who has put in a full day stops, and so does someone who needs time to themselves.
+  const stop = village.offDuty ? null : dayDone(s, r) ? 'done' : needsTimeOff(s, r) && !r.dayShiftBooked && !r.favourBooked ? 'rest' : null;
+  const pending = stop ? {...village, offDuty: stop} : village;
   const {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending} = pending;
   do {
       // Stay with the boat until moored. Ordinary walking and personal
@@ -4834,7 +5023,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       // to service it instead of waking them on every tick.
       const toiletUrgent=Math.min(r.needs.bladder,r.needs.bowels)<10 &&
         nodeIndex(s.infrastructure).live.some(n=>n.enabled&&['camp','home','eco_toilet'].includes(n.kind)&&
-          n.capacity[3]-n.water[3]>=(r.needs.bladder<10?.5:1.5)&&
+          toiletSpace(n)>=toiletWaste(s.infrastructure,n,r.needs.bladder<10?'bladder':'bowels')&&
           (n.kind!=='camp'||!s.gear||!(r.sleepUntil||r.tentPhase==='inside')||freeLatrine(s,r)));
       const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && foodPortions(s)>=1);
       if((r.sleepUntil || r.tentPhase==='inside') && urgent) {
@@ -4872,8 +5061,9 @@ function residentTurn(s, r, i, dt, needApi, village) {
       }
       // Going off duty turns an empty-handed resident back from the job they were walking to.
       if (!pending.offDuty) delete r.offDuty;
-      else if (!r.offDuty) {
-        r.offDuty = true;
+      else if (r.offDuty) r.offDuty = pending.offDuty;
+      else {
+        r.offDuty = pending.offDuty;
         delete r.removalJob;
         if (!r.cargo && !r.needTask && !r.outsideWork && !r.downtime && r.action !== 'service' && !r.dayShiftBooked && !r.favourBooked) { r.walk = []; r.target = null; }
       }
@@ -5003,7 +5193,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         continue;
       }
       if(operationsPending&&!r.cargo&&!r.job&&!r.outsideWork&&
-        s.infrastructure.nodes[0].capacity[3]-s.infrastructure.nodes[0].water[3]<1.5&&
+        !toiletOpen(s.infrastructure.nodes[0])&&
         operationalWork(s,r,i,dt,false,'sanitation'))continue;
       if (s.unpack && unpackStep(s, r, dt)) continue;
       if (
@@ -5026,7 +5216,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
         const camp = s.infrastructure.nodes[0];
-        if (operationsPending && camp.capacity[3] - camp.water[3] < 1.5 && operationalWork(s,r,i,dt,false,'sanitation')) continue;
+        if (operationsPending && !toiletOpen(camp) && operationalWork(s,r,i,dt,false,'sanitation')) continue;
         if (operationsPending && pending.offDuty === 'rain' && operationalWork(s,r,i,dt,false,'indoor')) continue;
         r.job = null; r.workSpot = null; r.supplyGoal = null; r.operation = null; r.linkJob = null;
         relax(s, r, i, dt, needApi);
@@ -5218,8 +5408,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         invalidateNavigation(s);
         if(p.key==='road'){
           const path = pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p));
-          if(path.head && p.prioritized) path.head.prioritized=true;
-          delete p.prioritized;
+          tidyQueue(s,PROJECTS);
           r.job=path.head && !path.head.pendingMaterials ? path.head.id : null;
           r.workSpot=null;
           r.supplyGoal=null;
@@ -5288,6 +5477,7 @@ function restoreState(text, fail) {
         return false;
       });
     }
+    if(activeTrips(s).some(t=>!validAlso(t,MATERIALS)))return fail('trip shopping list');
     if(activeTrips(s).some(t=>t.quantity!==undefined && (t.material!=='food'||t.quantity!==MATERIALS.food.quantity/2||t.saleOnly||t.project||!t.foodLots)))return fail('split food order');
     if(activeTrips(s).some(t=>t.boardingFare!==undefined && (t.phase!=='boarding'||t.boardingFare!==transportCost({...s,deliveryOnly:false}))))return fail('trip boarding fare');
     if(!validWeather(s))return fail('weather');if(!validHydrology(s))return fail('hydrology');if(!validAnimalCare(s,PROJECTS))return fail('animal care');
@@ -5678,6 +5868,8 @@ function restoreState(text, fail) {
     for (const [name, valid] of [
       ['Local stores', () => validStores(s,PROJECTS,MATERIALS)],
       ['Craft shopping',()=>validCraftBudget(s)],
+      ['Build queue',()=>validBuildOrder(s)],
+      ['Time off',()=>validTimeOff(s)],
       ['Village observations',()=>validJournal(s)],
       ['Goals',()=>validGoals(s)],
       ['Craft references',()=>validOrderRefs(s)],

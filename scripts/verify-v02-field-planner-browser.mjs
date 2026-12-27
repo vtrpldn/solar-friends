@@ -69,7 +69,7 @@ try {
   await loc('field-purchases').selectOption('never');
   assert.match(await loc('field-cost').innerText(),/Auto-buy is off/);
   await loc('field-purchases').selectOption('inherit');
-  assert.match(await loc('field-cost').innerText(),/53,10/);
+  assert.match(await loc('field-cost').innerText(),/37,70/);
   assert(await loc('confirm-field').evaluate(btn=>{
     const p=btn.getBoundingClientRect(),panel=btn.closest('aside').getBoundingClientRect();
     return p.left>=panel.left && p.right<=panel.right && p.bottom<=panel.bottom && p.bottom<=innerHeight;

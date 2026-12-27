@@ -1,3 +1,4 @@
+import {counted} from './amounts.js';
 import {newcomers} from '../residents/newcomers.js';
 import {calendar, DAY, HOUR} from './weather.js';
 import {transact} from './finances.js';
@@ -270,7 +271,7 @@ function start(s, e, defs, say) {
     c.lastCourseDay = e.day;
     const teacher = s.people.find(r => r.id === e.teacher);
     e.here = clamp(Math.round(2 + c.goodwill / 100 * 7 + random(s.landSeed, e.day, 0x2f1) * 3), 2, COURSE_SEATS);
-    say(s, `${e.here} people have arrived for ${teacher.name}’s course, ${COURSES[e.teacher].toLowerCase()}.`);
+    say(s, `${counted(e.here,'person has','people have')} arrived for ${teacher.name}’s course, ${COURSES[e.teacher].toLowerCase()}.`);
   }
   if (e.kind === 'festa') {
     const june = clock(s.time).month === 5;
@@ -294,7 +295,7 @@ function finish(s, e, defs, say) {
     }
     c.owed += 1;
     const hours = e.worked / HOUR, share = place && defs[place.key] ? e.worked / defs[place.key].work : 0;
-    text = `Mutirão over: ${e.guests} neighbours gave ${hours.toFixed(1)} hours of work${share >= .01 ? `, ${Math.round(share * 100)}% of the building` : ''}${e.wet > HOUR ? ', slowed by rain' : ''}${e.unfed ? `; ${e.unfed} went home hungry` : ''}. The village owes a day of work in return.`;
+    text = `Mutirão over: ${counted(e.guests,'neighbour')} gave ${counted(hours,'hour')} of work${share >= .01 ? `, ${Math.round(share * 100)}% of the building` : ''}${e.wet > HOUR ? ', slowed by rain' : ''}${e.unfed ? `; ${e.unfed} went home hungry` : ''}. The village owes a day of work in return.`;
     if (e.unfed) c.goodwill = clamp(c.goodwill - 2 * e.unfed, 0, 100);
     for (const r of s.people) rememberShared(s, r, `Neighbours came for a mutirão. ${profileFor(r).traits.includes('Reserved') ? 'So many hands; it was good, and a lot.' : 'Many hands made the day feel light.'}`);
   }
@@ -310,7 +311,7 @@ function finish(s, e, defs, say) {
       c.goodwill = clamp(c.goodwill + 1, 0, 100);
       text = 'Course finished. '+e.here+' participants, '+lunches+' lunches. Village income was '+brl(paid||total)+'.';
       if (teacher) countMoment(teacher, 'taught');
-      if (teacher) rememberShared(s, teacher, `Taught ${COURSES[e.teacher].toLowerCase()} to ${e.here} people. They asked good questions.`);
+      if (teacher) rememberShared(s, teacher, `Taught ${COURSES[e.teacher].toLowerCase()} to ${counted(e.here,'person','people')}. They asked good questions.`);
     }
   }
   if (e.kind === 'festa') {

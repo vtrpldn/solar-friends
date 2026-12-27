@@ -6,6 +6,7 @@ import {protectedStock} from './economy-policies.js';
 import {carriedStock} from './stores.js';
 import {tendedProjects} from './wild-land.js';
 import {fittingDemand} from './field-fittings.js';
+import {sortByOrder} from './build-order.js';
 
 // Works backwards from what the village asked for to the next batch each
 // workshop can start. Four things ask: standing orders, stock targets, homes
@@ -20,14 +21,14 @@ export const awaitingParts=(s,defs)=>tendedProjects(s,defs).filter(p=>p.localSup
 // What homes under preparation still need, most urgent first.
 export function localDemand(s,defs){
   const bill={};
-  const sites=awaitingParts(s,defs).sort((a,b)=>Number(!!b.prioritized)-Number(!!a.prioritized));
+  const sites=sortByOrder(s,defs,awaitingParts(s,defs));
   for(const p of sites)for(const [id,n] of Object.entries(p.localSupply))bill[id]=(bill[id]||0)+n;
   return bill;
 }
 // Move finished parts from the shelves to the homes waiting for them. The
 // stores never have to hold a whole house at once.
 export function reserveLocalParts(s,defs,count,take,say){
-  const sites=awaitingParts(s,defs).sort((a,b)=>Number(!!b.prioritized)-Number(!!a.prioritized));
+  const sites=sortByOrder(s,defs,awaitingParts(s,defs));
   for(const p of sites){
     for(const [id,n] of Object.entries(p.localSupply)){
       const got=Math.min(n,Math.floor(count(s,id)||0));

@@ -20,7 +20,7 @@ export function economyControls(root,s,materials,recipes,count,refresh){
  const policies=economyPolicies(s),panel=document.createElement('section');panel.className='economy-controls';
  const drawer=document.createElement('details');drawer.className='economy-drawer';drawer.open=expanded;drawer.ontoggle=()=>{expanded=drawer.open;};const title=document.createElement('summary');title.textContent='Village work & trade';drawer.append(title,panel);
  const make=(parent,tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
- const work=make(panel,'fieldset');make(work,'legend','Work priorities');
+ const work=make(panel,'fieldset');make(work,'legend','Work priorities').dataset.hint='work-priorities';
  make(work,'p','Residents meet their own needs first. Higher priorities are chosen before construction; reserved workers keep essential services and production going. Unused workers help elsewhere.');
  for(const [key,name]of Object.entries(WORK_GROUPS)){
    const label=make(work,'label',name),input=make(label,'select');for(const [i,text]of ['Low','Normal','High','Highest'].entries())input.add(new Option(text,i));input.value=policies.work[key]??2;
@@ -30,7 +30,7 @@ export function economyControls(root,s,materials,recipes,count,refresh){
    const label=make(work,'label',name),input=make(label,'select');for(let i=0;i<=s.people.length;i++)input.add(new Option(String(i),i));input.value=policies.work[key]??1;
    input.onchange=()=>{policies.work[key]=Number(input.value);const other=key==='essentialWorkers'?'productionWorkers':'essentialWorkers';policies.work[other]=Math.min(policies.work[other]??1,s.people.length-policies.work[key]);refresh();};
  }
- const trade=make(panel,'fieldset');make(trade,'legend','Sell surplus');
+ const trade=make(panel,'fieldset');make(trade,'legend','Sell surplus').dataset.hint='selling';
  const resourceLabel=make(trade,'label','Resource'),resource=make(resourceLabel,'select');for(const [id,item]of Object.entries(materials))if(item.quantity&&item.price)resource.add(new Option(item.name,id));resource.value=selected;
  resource.onchange=()=>{selected=resource.value;refresh();};
  const unit=physicalUnit(selected);

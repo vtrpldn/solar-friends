@@ -5,8 +5,10 @@ import {canSwitchBuilding} from './infrastructure.js';
 import {setSearchHint} from './keyboard-shortcuts.js';
 import {buildingRows,normalizeSearch,villageReport} from './village-report.js';
 import {formatTrend} from './resource-trends.js';
+import {brl} from './money.js';
+import {lastDay} from './finances.js';
 import {campLoads} from './portable-camp.js';
-import {PROJECTS,requiredLoads} from './simulation.js';
+import {PROJECTS,requiredLoads,buildQueue} from './simulation.js';
 import {constructionProgress} from './construction-logistics.js';
 import {projectLabel} from './project-names.js';
 
@@ -41,13 +43,12 @@ function renderVillageUpdate(panel,s,report,open,artwork) {
     const heading=el('h3','Under construction');
     if(report.building>3)heading.append(button('See all '+report.building,()=>open('directory',{filter:'building'})));
     update.append(heading);
-    const projects=s.projects.filter(p=>!p.natural && !PROJECTS[p.key].natural && !p.felled && p.work<PROJECTS[p.key].work);
-    for(const site of projects.slice(0,3)) {
+    for(const {p:site,reason} of buildQueue(s).slice(0,3)) {
       const def=PROJECTS[site.key], name=projectLabel(site,PROJECTS,s);
       const progress=constructionProgress(s,site,def,requiredLoads(site));
       const link=button('',()=>open('directory',{query:name}),'report-line');
       const text=el('span');
-      text.append(el('strong',name),progress.detail);
+      text.append(el('strong',name),reason+' '+progress.detail);
       link.append(artwork(def.asset),text);
       update.append(link);
     }
@@ -90,8 +91,12 @@ function renderOverview(panel,s,trends,open,illustrate,act) {
     card.append(heading,el('strong',row.value),el('span',row.text));
     const free=sandbox && ['money','meals'].includes(row.key);
     const rate=trends?.[row.key];
-    if(!free && rate!=null) {
-      const trend=formatTrend(rate,row.key==='money',row.unit?' '+row.unit:'');
+    if(!free && row.key==='money') {
+      // Wages and groceries come in lumps, so money is a daily total rather than an hourly rate.
+      const {everyday}=lastDay(s);
+      if(everyday)card.append(el('b',(everyday<0?'−':'+')+brl(Math.abs(everyday))+' in 24 h, without building',everyday<0?'falling':''));
+    } else if(!free && rate!=null) {
+      const trend=formatTrend(rate,row.unit?' '+row.unit:'');
       card.append(el('b',trend,rate<-.05?'falling':''));
     }
     reserve.append(card);
