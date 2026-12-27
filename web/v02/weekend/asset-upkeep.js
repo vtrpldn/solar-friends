@@ -5,7 +5,7 @@ import {STARTING_BUDGETS} from './starting-budgets.js';
 import { brl } from "./money.js";
 import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze,rationFor,herdOf,daysOfCare} from './animal-care.js';
 import {projectMaterials} from './project-materials.js';
-import {tendedProjects,projectExists} from './wild-land.js';
+import {projectExists,sitesWhere} from './wild-land.js';
 import {activeTrips} from "./trip-state.js";
 import {CROP_CARE,GAME_DAY} from './biological-production.js';
 // Days between services. Roofs follow the yearly check in Brazilian home maintenance plans and panels
@@ -51,6 +51,11 @@ const upkeepKind=kind=>{
  if(known===undefined)upkeepKinds.set(kind,known=!!(INTERVALS[kind]||REPLACEMENT_YEARS[kind]||cropByKind.has(kind)||ANIMAL_RATIONS[kind]));
  return known;
 };
+// Loose natural resources and plain structures need no upkeep at all. Only a home can gain solar
+// panels later, and homes are always on the list.
+const needsUpkeep=(d,p)=>upkeepKind(d?.kind)||p.solarUpgrade||(p.billOfMaterials||d?.materials)?.batteries>0;
+const isCarport=d=>d?.kind==='carport';
+export const keepsAnimals=d=>!!ANIMAL_RATIONS[d?.kind];
 export const ANIMAL_CARE=ANIMAL_RATIONS;
 export function upkeep(s){return s.upkeep??={version:1,automatic:true,dailyBudget:100,restockBudget:STARTING_BUDGETS.restock,day:-1,used:0,vehicles:[{condition:100,km:0},{condition:100,km:0}],jobs:[]};}
 export function animalCareError(s,p,kind){
@@ -117,14 +122,12 @@ export function serviceFactor(p,kind){
 export const VEHICLE_WEATHER_DAYS={open:270,sheltered:365};
 // Half the usual 10,000 km: dirt roads and short trips count as severe use.
 const VEHICLE_SERVICE_KM=5000;
-export function carsSheltered(s,defs){return s.projects.some(p=>defs[p.key]?.kind==='carport'&&!p.removal&&p.work>=defs[p.key].work);}
+export function carsSheltered(s,defs){return sitesWhere(s,defs,isCarport).some(p=>isCarport(defs[p.key])&&!p.removal&&p.work>=defs[p.key].work);}
 export function recordVehicleDistance(s,index,km){const v=upkeep(s).vehicles[index];v.km+=km;v.condition=Math.max(0,v.condition-km*30/VEHICLE_SERVICE_KM);}
 export function upkeepStep(s, defs, dt, refreshAsset) {
  if(s.mode==='sandbox')return;const u=upkeep(s),day=Math.floor((540+s.time*.45)/1440);
  if(u.day!==day){u.day=day;u.used=0;u.restockSpent=0;}
- for(const p of tendedProjects(s,defs)){const d=defs[p.key];if(p.removal||p.work<d.work)continue;
-  // Loose natural resources and plain structures need no upkeep at all.
-  if(!upkeepKind(d.kind)&&!p.solarUpgrade&&!(projectMaterials(p,defs)?.batteries>0))continue;
+ for(const p of sitesWhere(s,defs,needsUpkeep)){const d=defs[p.key];if(p.removal||p.work<d.work)continue;
   const shell=p.localDesign&&d.kind==='home'?p.billOfMaterials:null;
   const interval=INTERVALS[d.kind]/weathering(shell,s.rain);
   if(REPLACEMENT_YEARS[d.kind]){

@@ -1,4 +1,4 @@
-import {tendedProjects} from './wild-land.js';
+import {sitesWhere} from './wild-land.js';
 import {poweredCooler} from './food-preservation.js';
 import {ensureFoodStorage,FOOD_SERVINGS} from './food-storage.js';
 import {productionStock} from './food-planning.js';
@@ -88,10 +88,11 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  }
  return {reason};
 }
+const isKitchen=def=>KITCHEN_KINDS.includes(def?.kind);
 export function manageKitchens(s,defs,recipes,api){
  if(s.mode==='sandbox'||!foodPolicy(s).automatic)return;
- for(const p of tendedProjects(s,defs)){
-  if(!KITCHEN_KINDS.includes(defs[p.key]?.kind)||p.work<defs[p.key].work||p.removal)continue;
+ for(const p of sitesWhere(s,defs,isKitchen)){
+  if(!isKitchen(defs[p.key])||p.work<defs[p.key].work||p.removal)continue;
   const plan=kitchenPlan(s,p,recipes,api,defs[p.key].kind);
   if(plan.recipe)p.productionStatus=api.queue(s,p.id,plan.recipe);
  }

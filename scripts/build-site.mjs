@@ -31,9 +31,34 @@ async function rewrite(dir) {
   }
 }
 await rewrite(out);
+// The game is some 250 modules that import each other a dozen deep. Left to itself the browser asks
+// for each layer only after reading the one above it, a round trip every time. Listing them all in
+// the page has them fetched together.
+const importsOf = (text) => [...text.matchAll(/^\s*(?:import|export)\b[^'"`;]*?(?:\bfrom\s*)?(['"])([^'"\n]+)\1/gm), ...text.matchAll(/;\s*import\s*(?:[^'"`;()]*?\bfrom\s*)?(['"])([^'"\n]+)\1/g)].map((m) => m[2]);
+async function listModules(page) {
+  const file = path.join(out, "v2", page);
+  const html = await readFile(file, "utf8");
+  const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+  const entries = [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => m[1]);
+  const found = new Set();
+  async function visit(module) {
+    if (found.has(module)) return;
+    found.add(module);
+    const text = await readFile(module, "utf8");
+    for (const name of importsOf(text)) {
+      const url = map[name] ? path.resolve(path.dirname(file), map[name]) : /^\.\.?\//.test(name) ? path.resolve(path.dirname(module), name) : null;
+      if (url) await visit(url);
+    }
+  }
+  for (const entry of entries) await visit(path.resolve(path.dirname(file), entry));
+  const links = [...found].map((module) => `<link rel="modulepreload" href="${path.relative(path.dirname(file), module)}" />`);
+  await writeFile(file, html.replace(/(<script type="importmap">[\s\S]*?<\/script>)/, (whole) => `${whole}\n${links.join("\n")}`));
+  return found.size;
+}
 let revision=process.env.COMMIT_REF || process.env.GITHUB_SHA;
 if(!revision){try{revision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();}catch{revision='unknown';}}
 await writeFile(path.join(out,'v2/build-info.js'),`export const BUILD_INFO = ${JSON.stringify({revision,builtAt:new Date().toISOString()})};\n`);
+const listed = [await listModules("index.html"), await listModules("menu.html")];
 
 // The first version of the game was retired; old links land on the current one.
 await writeFile(
@@ -44,4 +69,4 @@ await writeFile(
   path.join(out, "index.html"),
   '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/v2/menu.html"><title>Solar Friends</title><a href="/v2/">Play Solar Friends</a>',
 );
-console.log("Built dist/v2 (game at /v2/, no weekend prefix).");
+console.log("Built dist/v2 (game at /v2/, no weekend prefix).", `Modules listed ahead: ${listed[0]} for the game, ${listed[1]} for the menu.`);

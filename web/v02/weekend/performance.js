@@ -8,13 +8,20 @@ export function performanceReadout(renderer) {
   output.id = "performance";
   output.setAttribute("aria-label", "Rendering performance");
   document.body.append(output);
+  // A frame is several renders (shadows, the village, the painted finish), so count them together
+  // rather than let each render start the count again.
+  renderer.info.autoReset = false;
   let previous = performance.now(),
-    last = previous;
+    last = previous,
+    calls = 0,
+    triangles = 0;
   const frames = [];
   const motionFrames = [];
   const renderedFrames = [];
   let previousMotionTime;
   return (now, motionTime, rendered = true) => {
+    if (rendered) ({ calls, triangles } = renderer.info.render);
+    renderer.info.reset();
     const elapsed = now - previous;
     previous = now;
     if (elapsed > 0 && !document.hidden) {
@@ -38,6 +45,6 @@ export function performanceReadout(renderer) {
     if (!frames.length) return;
     const sorted = [...frames].sort((a, b) => a - b);
     const mean = frames.reduce((a, b) => a + b, 0) / frames.length;
-    output.textContent = `${Math.round(1000 / mean)} callbacks/s · ${Math.round(renderedFrames.reduce((a,b)=>a+b,0)*1000/frames.reduce((a,b)=>a+b,0))} renders/s · ${Math.round((motionFrames.reduce((a, b) => a + b, 0) * 1000) / frames.reduce((a, b) => a + b, 0))} motion updates/s · p95 ${Math.round(sorted[Math.floor(sorted.length * 0.95)] || 0)} ms · ${renderer.info.render.calls} draw calls in last render · ${renderer.info.render.triangles.toLocaleString()} triangles`;
+    output.textContent = `${Math.round(1000 / mean)} callbacks/s · ${Math.round(renderedFrames.reduce((a,b)=>a+b,0)*1000/frames.reduce((a,b)=>a+b,0))} renders/s · ${Math.round((motionFrames.reduce((a, b) => a + b, 0) * 1000) / frames.reduce((a, b) => a + b, 0))} motion updates/s · p95 ${Math.round(sorted[Math.floor(sorted.length * 0.95)] || 0)} ms · ${calls} draw calls in the last frame drawn · ${triangles.toLocaleString()} triangles`;
   };
 }

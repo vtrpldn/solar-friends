@@ -16,6 +16,7 @@ export const CLOUD_GLSL = `
                mix(cloudHash(i + vec2(0, 1)), cloudHash(i + vec2(1)), f.x), f.y);
   }
   float cloudLight(vec2 p) {
+    if (cloudStrength == 0.0) return 1.0;
     p += cloudOffset;
     float cover = cloudNoise(p * .011) * .72 + cloudNoise(p * .029 + 11.0) * .28;
     return 1.0 - cloudStrength * smoothstep(.44, .70, cover);
@@ -95,7 +96,7 @@ export const ART_STYLES = {
 const firstSheet = ['cordel', 'miniature', 'gouache'];
 const secondSheet = ['azulejo', 'paper', 'postcard'];
 
-export function createPaintedView(renderer) {
+export function createPaintedView(renderer, soonSeen) {
   const size = new THREE.Vector2();
   const target = new THREE.WebGLRenderTarget(1, 1, {
     samples: 4,
@@ -342,6 +343,7 @@ export function createPaintedView(renderer) {
   quad.frustumCulled = false;
   scene.add(quad);
 
+  let started = false;
   return (village, view, treatment) => {
     const second = secondSheet.includes(treatment.artStyle);
     material.uniforms.studies.value = second;
@@ -363,6 +365,13 @@ export function createPaintedView(renderer) {
     const pixelsPerMetre = size.y / height;
     material.uniforms.contactRadius.value = THREE.MathUtils.clamp(pixelsPerMetre * .45, 1.5, 8);
     renderer.setRenderTarget(target);
+    // Hand the graphics driver every shader at once, so it can compile them side by side
+    // instead of one after another as the first picture is drawn.
+    if (!started) {
+      started = true;
+      renderer.compile(village, view);
+      if (soonSeen) renderer.compile(soonSeen(), view, village);
+    }
     renderer.render(village, view);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);

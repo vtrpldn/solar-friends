@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {village, DAY, HOUR} from './fixtures.mjs';
-import {PROJECTS} from '../web/v02/weekend/simulation.js';
+import {PROJECTS, tick} from '../web/v02/weekend/simulation.js';
 import {ensureCultivation} from '../web/v02/weekend/cultivation.js';
 import {upkeepStep} from '../web/v02/weekend/asset-upkeep.js';
 import {farmAlerts} from '../web/v02/weekend/farm-alerts.js';
@@ -94,4 +94,30 @@ s.projects.pop();
 coop.work = 0;
 garden.removal = {};
 assert.deepEqual(farmAlerts(s), [], 'unfinished and dismantled sites are excluded');
-console.log('PASS grouped farm alerts, actionable shortages and recoveries');
+
+// The worst bed names a site's crop warning: failed, then past its harvest, then drought-damaged,
+// then merely dry. Each bed below has one trouble, and they are taken away worst first.
+{
+  const {s, sites: [plot]} = village({buildings: ['garden'], time: 30 * DAY});
+  const [lost, late, hurt, thirsty] = ensureCultivation(s, plot).beds;
+  const said = () => s.messages.at(-1)?.text ?? s.messages.at(-1);
+  const warning = () => { tick(s, .1); return plot.cropWarning; };
+  Object.assign(lost, {stage: 'failed', moisture: .6, droughtDamage: 1});
+  Object.assign(late, {stage: 'harvestable', moisture: .6, droughtDamage: 0, ripeAt: s.time - 9 * DAY});
+  Object.assign(hurt, {stage: 'growing', moisture: .6, droughtDamage: .3});
+  Object.assign(thirsty, {stage: 'growing', moisture: .1, droughtDamage: 0});
+  assert.equal(warning(), 'failed');
+  Object.assign(lost, {stage: 'empty', droughtDamage: 0});
+  assert.equal(warning(), 'expired', 'a harvest left too long outranks drought damage in another bed');
+  late.ripeAt = s.time;
+  assert.equal(warning(), 'damaged', 'damage outranks a bed that is only dry');
+  hurt.droughtDamage = 0;
+  assert.equal(warning(), 'wilting');
+  // One bed can be damaged and past its harvest at once.
+  Object.assign(late, {ripeAt: s.time - 9 * DAY, droughtDamage: .3});
+  assert.equal(warning(), 'expired', 'a damaged crop left too long is reported as past its harvest');
+  Object.assign(late, {ripeAt: s.time, droughtDamage: 0});
+  thirsty.moisture = .6;
+  assert.equal(warning(), 'healthy');
+}
+console.log('PASS grouped farm alerts, actionable shortages and recoveries, and the worst bed naming a site\'s crop warning');

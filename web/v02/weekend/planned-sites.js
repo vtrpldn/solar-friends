@@ -110,6 +110,8 @@ export function createPlannedSites({ world, footprint, definitions, loads, hasSt
     for (const p of s.projects) {
       if (p.key === "road") roads++;
       const def = definitions[p.key];
+      // Most of a village is finished and staying where it is.
+      if (!p.removal && (p.felled || p.work >= def?.work)) continue;
       const site = plannedSiteState(p, def, def && !def.natural ? loads(p) : 0);
       const move = p.removal?.mode === "move" ? p.removal.target : null;
       const lifting = p.key==="road" && !!p.removal;

@@ -49,6 +49,7 @@ function roadMaterial(id){
   }
   return materials.get(id);
 }
+export const isRoadSurface=material=>[...materials.values()].includes(material);
 const noise=(x,z)=>{
   const n=Math.sin(x*73.17+z*117.91)*43758.5453;
   return n-Math.floor(n);

@@ -130,53 +130,66 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    lived=mix(lived,lived*vec3(1.55,1.21,.85),straw*openGrass*.75);
    lived=mix(lived,lived*vec3(.54,.84,1.09),clover*openGrass*.86);
 
+   // Half a pixel in metres, for the edges of leaves, petals and gravel.
+   float aa=clamp(length(fwidth(p))*.42,.008,.085);
    // A pair of tapered leaves and a spray of little flowers share one cell.
    // Offset the rows and jitter the roots, keeping every tip inside its cell.
-   vec2 bed=vec2(p.x+.38*p.y,p.y)*.78;
-   vec2 cell=floor(bed);
-   float pick=landHash(cell);
-   vec2 root=vec2(landHash(cell+3.1),landHash(cell+5.7));
-   vec2 sprig=fract(bed)-vec2(.5,.59)-(root-.5)*vec2(.42,.44);
-   sprig.x*=pick<.5?-1.0:1.0;
-   sprig*=.92+root.y*.65;
-   float aa=clamp(length(fwidth(p))*.42,.008,.085);
-   float h=-sprig.y;
-   float leaf=min(abs(sprig.x-.68*h)-.059+.26*h,
-                  abs(sprig.x+.46*h)-.046+.19*h);
-   float blades=1.0-smoothstep(-aa,aa,max(leaf,max(-h,h-.22)));
-   float drift=smoothstep(.54,.81,landNoise(p*.067+7.3));
-   float growth=openGrass*grain*step(.86-.46*drift-.25*clover,pick);
-   lived=mix(lived,lived*vec3(.38,.57,.52),blades*growth);
-   float heads=min(length(sprig-vec2(.12,-.18))-.072,
-                min(length(sprig-vec2(-.09,-.13))-.055,length(sprig-vec2(.0,-.25))-.04));
-   float flower=(1.0-smoothstep(-aa,aa,heads))*step(1.0-drift*.20,pick);
-   vec3 petals=mix(vec3(.94,.39,.045),vec3(.98,.88,.59),smoothstep(.4,.55,field));
-   lived=mix(lived,petals*1.15,flower*growth);
+   // Every noise sample costs time on every pixel of land, so each detail below
+   // is worked out only where it can show.
+   if(openGrass*grain>0.0){
+    vec2 bed=vec2(p.x+.38*p.y,p.y)*.78;
+    vec2 cell=floor(bed);
+    float pick=landHash(cell);
+    vec2 root=vec2(landHash(cell+3.1),landHash(cell+5.7));
+    vec2 sprig=fract(bed)-vec2(.5,.59)-(root-.5)*vec2(.42,.44);
+    sprig.x*=pick<.5?-1.0:1.0;
+    sprig*=.92+root.y*.65;
+    float h=-sprig.y;
+    float leaf=min(abs(sprig.x-.68*h)-.059+.26*h,
+                   abs(sprig.x+.46*h)-.046+.19*h);
+    float blades=1.0-smoothstep(-aa,aa,max(leaf,max(-h,h-.22)));
+    float heads=min(length(sprig-vec2(.12,-.18))-.072,
+                 min(length(sprig-vec2(-.09,-.13))-.055,length(sprig-vec2(.0,-.25))-.04));
+    float petal=1.0-smoothstep(-aa,aa,heads);
+    if(max(blades,petal)>0.0){
+     float drift=smoothstep(.54,.81,landNoise(p*.067+7.3));
+     float growth=openGrass*grain*step(.86-.46*drift-.25*clover,pick);
+     lived=mix(lived,lived*vec3(.38,.57,.52),blades*growth);
+     float flower=petal*step(1.0-drift*.20,pick);
+     vec3 petals=mix(vec3(.94,.39,.045),vec3(.98,.88,.59),smoothstep(.4,.55,field));
+     lived=mix(lived,petals*1.15,flower*growth);
+    }
+   }
    // Grass yellows beside a path before it gives way to packed earth.
    lived=mix(lived,landDry*.97,smoothstep(.05,.26,tread)*.55*(1.0-yard));
-   // Linear-light values: red earth underfoot, paler where yards are swept daily.
-   vec3 trodden=mix(vec3(.40,.13,.06),vec3(.50,.19,.09),mottle);
-   vec3 swept=mix(vec3(.62,.37,.2),vec3(.72,.47,.27),mottle);
-   // Rain turns bare earth to dark mud and stands in the hollows of a path.
-   trodden=mix(trodden,vec3(.2,.085,.05)*(.85+mottle*.3),landWet*.8);
-   swept=mix(swept,swept*.6,landWet*.75);
-   float puddle=smoothstep(.6,.72,landNoise(p*.85+11.3))*smoothstep(.45,.9,landWet)*path*(1.0-yard);
    // A compacted, pale tread inside a darker lip of loosened soil.
    float packedSoil=smoothstep(.38,.76,tread);
    float lip=smoothstep(.12,.30,tread)*(1.0-smoothstep(.30,.49,tread));
    lived*=1.0-.27*lip*(1.0-yard);
-   // Broken gravel in world coordinates, fading to earth at distant zoom.
-   vec2 gravelGrid=p*3.1;
-   vec2 chip=fract(gravelGrid)-.5;
-   float rockPick=landHash(floor(gravelGrid));
-   chip+=vec2(rockPick-.5,landHash(floor(gravelGrid)+4.7)-.5)*.49;
-   float gravel=1.0-smoothstep(.12,.17+aa*3.0,length(chip*vec2(.85,1.25)));
-   float grit=landNoise(p*5.8);
-   trodden*=.70+packedSoil*.5+fine*.19+(grit-.5)*.42*grain;
-   trodden=mix(trodden,vec3(.58,.35,.17)*(1.0-landWet*.55),
-               gravel*step(.71,rockPick)*grain);
-   lived=mix(lived,trodden,path*.95*(1.0-yard));
-   lived=mix(lived,swept*(.95+fine*.1),yard);
+   // Linear-light values: red earth underfoot, paler where yards are swept daily.
+   // Rain turns bare earth to dark mud and stands in the hollows of a path.
+   float puddle=0.0;
+   if(path>0.0){
+    vec3 trodden=mix(vec3(.40,.13,.06),vec3(.50,.19,.09),mottle);
+    trodden=mix(trodden,vec3(.2,.085,.05)*(.85+mottle*.3),landWet*.8);
+    if(landWet>.45)puddle=smoothstep(.6,.72,landNoise(p*.85+11.3))*smoothstep(.45,.9,landWet)*path*(1.0-yard);
+    // Broken gravel in world coordinates, fading to earth at distant zoom.
+    vec2 gravelGrid=p*3.1;
+    vec2 chip=fract(gravelGrid)-.5;
+    float rockPick=landHash(floor(gravelGrid));
+    chip+=vec2(rockPick-.5,landHash(floor(gravelGrid)+4.7)-.5)*.49;
+    float gravel=1.0-smoothstep(.12,.17+aa*3.0,length(chip*vec2(.85,1.25)));
+    float grit=landNoise(p*5.8);
+    trodden*=.70+packedSoil*.5+fine*.19+(grit-.5)*.42*grain;
+    trodden=mix(trodden,vec3(.58,.35,.17)*(1.0-landWet*.55),
+                gravel*step(.71,rockPick)*grain);
+    lived=mix(lived,trodden,path*.95*(1.0-yard));
+   }
+   if(yard>0.0){
+    vec3 swept=mix(vec3(.62,.37,.2),vec3(.72,.47,.27),mottle);
+    swept=mix(swept,swept*.6,landWet*.75);
+    lived=mix(lived,swept*(.95+fine*.1),yard);
+   }
    lived=mix(lived,vec3(.2,.25,.28),puddle*.85);
    lived*=mix(.9,1.1,crest);
    diffuseColor.rgb*=lived*(1.0-habitat.r*vec3(.31,.26,.20)-damp*.06);

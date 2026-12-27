@@ -104,6 +104,9 @@ export const CROP_CARE={quintal_harvest:{kind:'quintal',area:100,liters:80},wood
 // Resting land rebuilds its fertility through litter and roots: fallows in Brazil run five to fifteen
 // years. Compost does the same work in weeks (asset-upkeep.js).
 export const FALLOW_DAYS=7*365;
+const cropKinds=new Set(Object.values(CROP_CARE).map(c=>c.kind));
+// For sitesWhere: the only sites a crop or a compost job ever gives a soil fertility.
+export const hasSoil=def=>cropKinds.has(def?.kind);
 // `projects` lets the caller leave out sites that never hold soil (see wild-land.js).
 export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
  const active=new Set((s.operations||[]).filter(o=>!o.done&&o.phase==='growing'&&CROP_CARE[o.recipe]).map(o=>o.site));
