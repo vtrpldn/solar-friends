@@ -11,11 +11,16 @@ import {
   materialCount,
   materialText,
   productionBlocker,
-  storageCapacity,
   blueprintQuote,
   quoteText,
 } from './simulation.js';
 import { BIOLOGY, biologyText, seasonAt } from './biological-production.js';
+import { projectLabel } from './project-names.js';
+import { loadSize } from './batch-loads.js';
+import { renderLocalParts } from './local-parts-ui.js';
+import { designEffects } from './house-comfort.js';
+import { CLIMATE_PROFILES } from './climate-profiles.js';
+import { awaitingParts, splitSupply, waitingDays } from './workshop-planner.js';
 
 const titles = {
   foundation: 'Foundation',
@@ -64,6 +69,7 @@ export function industryPanel() {
     season = 'Summer',
     route = 'hybrid',
     mutirao = false,
+    parts = true,
     owner;
   return function render(s, root, refresh) {
     const plan = s.industry,
@@ -140,6 +146,12 @@ export function industryPanel() {
           (r.gasYield ? ' + ' + r.gasYield + ' biogas' : '') +
           biologyText(recipe, s),
       );
+      if (loadSize(recipe) > 1)
+        el(
+          wrap,
+          'p',
+          'Holds up to ' + loadSize(recipe) + ' batches at once. A larger load takes the same wait and more hauling.',
+        );
       const balance = recipeBalance(recipe, r);
       const audit = el(wrap, 'details');
       el(
@@ -191,12 +203,20 @@ export function industryPanel() {
         'industry-note',
       );
       if (mode === 'surplus') el(wrap, 'p', 'Leaves at least one input batch and respects trade reserves.');
+      else if (Object.keys(r.input).some((id) => Object.values(localProcesses).some((job) => job.output[id]))) {
+        const chain = el(wrap, 'label'),
+          box = el(chain, 'input');
+        box.type = 'checkbox';
+        box.checked = parts;
+        box.onchange = () => (parts = box.checked);
+        chain.append(' Make missing parts here first');
+      }
       const queue = actions(wrap);
       button(
         queue,
         plan?.orders[recipe] ? 'Replace order' : 'Add order',
         () => {
-          settings().orders[recipe] = { mode, target, season };
+          settings().orders[recipe] = { mode, target, season, ...(parts ? {} : { parts: false }) };
           refresh();
         },
         true,
@@ -216,6 +236,15 @@ export function industryPanel() {
           },
         ).title = 'Stop future batches';
       el(wrap, 'hr');
+      const waiting = awaitingParts(s, PROJECTS);
+      if (waiting.length) {
+        el(wrap, 'h3', 'Homes waiting for parts');
+        for (const p of waiting) {
+          el(wrap, 'strong', projectLabel(p, PROJECTS));
+          renderLocalParts(el(wrap, 'div'), s, p, refresh);
+        }
+        el(wrap, 'hr');
+      }
     }
     el(wrap, 'h3', 'Prepare a building');
     const build = row(wrap);
@@ -244,21 +273,15 @@ export function industryPanel() {
         design = {};
         update();
       });
-      el(
-        wrap,
-        'p',
-        'Plaster slows rain damage. Pressed blocks speed assembly. Furniture and passive cooling help residents rest.',
-      );
-    } else
-      el(
-        wrap,
-        'p',
-        key === 'warehouse'
-          ? 'Eight storage jars add 64 spaces.'
-          : 'Porous irrigation pots reduce bed water demand by 20%.',
-      );
-    const bill = designBill(PROJECTS[key], design),
-      forecast = forecastBill(s, bill, PROJECTS, PROCESSES);
+    } else el(wrap, 'p', 'Eight storage jars add 64 spaces.');
+    const bill = designBill(PROJECTS[key], design);
+    if (PROJECTS[key].kind === 'home') {
+      const climate = CLIMATE_PROFILES[s.worldSettings?.biome] || CLIMATE_PROFILES['mata-atlantica'];
+      const effects = el(wrap, 'ul', '', 'design-effects');
+      effects.setAttribute('aria-label', 'What this design changes in ' + climate.name);
+      for (const line of designEffects(bill, PROJECTS[key].beds, climate.temperatureC)) el(effects, 'li', line);
+    }
+    const forecast = forecastBill(s, bill, PROJECTS, PROCESSES);
     el(
       wrap,
       'p',
@@ -291,17 +314,16 @@ export function industryPanel() {
           Math.ceil((forecast.work * 0.45) / 60) +
           ' hours of work',
       );
-      if (steps.some(([id]) => BIOLOGY[id]?.days))
+      const waits = waitingDays(forecast.steps, s, PROJECTS, PROCESSES, BIOLOGY);
+      if (waits.longest)
         el(
           more,
           'p',
-          'Waits assume one site per process at reference conditions. More sites can work in parallel. Weather and growing conditions change the dates.',
+          'Longest single wait · about ' +
+            amount(waits.longest) +
+            ' days with the sites standing now. Steps that depend on each other add up. More sites shorten the wait. Weather changes the dates.',
         );
-      for (const [id, n] of steps) {
-        const days = BIOLOGY[id]?.days;
-        const wait = days
-          ? ' · ' + Number((n * days).toFixed(2)) + ' days waiting across ' + n + (n === 1 ? ' batch' : ' batches')
-          : '';
+      for (const { key: id, n, loads, sites, days } of waits.rows) {
         const job = PROCESSES[id];
         el(
           more,
@@ -310,9 +332,11 @@ export function industryPanel() {
             ' × ' +
             job.name +
             ' · ' +
-            (forecast.sites.has(job.kind) ? '' : 'Need ') +
+            (sites ? '' : 'Need ') +
             PROJECTS[job.kind].name +
-            wait,
+            (sites > 1 ? ' × ' + sites : '') +
+            (loads < n ? ' · ' + loads + (loads === 1 ? ' load' : ' loads') : '') +
+            (days ? ' · ' + amount(days) + ' days waiting' : ''),
         );
       }
       el(
@@ -323,8 +347,11 @@ export function industryPanel() {
           : 'All inputs accounted for.',
       );
     }
-    if (units > storageCapacity(s) && route === 'local')
-      el(wrap, 'p', 'Expand storage before reserving this entire bill.', 'industry-note');
+    if (!sandbox && route === 'hybrid') {
+      const { make, buy } = splitSupply(s, { route }, bill, PROJECTS, PROCESSES, materialCount, BIOLOGY);
+      el(wrap, 'p', 'Made here · ' + (describe(make) || 'nothing yet. Build the workshops above first.'));
+      el(wrap, 'p', 'Bought when placed · ' + (describe(buy) || 'nothing'));
+    }
     if (!sandbox) {
       const event = el(wrap, 'label'),
         box = el(event, 'input');
@@ -335,7 +362,7 @@ export function industryPanel() {
       el(
         wrap,
         'p',
-        'Apply, then place this building from Build. Materials are reserved when each batch starts and when you place the blueprint. Town purchases follow Auto-buy.',
+        'Apply, then place this building from Build. Workshops set finished parts aside for it as they come off the bench, so you can place several homes at once. Town purchases follow Auto-buy.',
       );
     } else
       el(

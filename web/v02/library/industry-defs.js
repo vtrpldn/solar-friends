@@ -12,7 +12,7 @@ site(
   'adobe-yard',
   'Adobe drying yard',
   { earth: 4, wood: 2 },
-  'Six adobe packs per load. Rain pauses open-air drying.',
+  'Dries up to 120 adobe packs at a time. Rain pauses open-air drying.',
   [3, 2],
 );
 site(
@@ -31,7 +31,7 @@ site(
   'bamboo-tank',
   'Bamboo treatment tank',
   { tank: 1, plumbing: 2, wood: 4 },
-  'Soak six poles with preservative and water before seasoning under cover.',
+  'Soak up to 24 poles with preservative and water before seasoning under cover.',
   [3, 2],
 );
 site(

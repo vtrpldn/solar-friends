@@ -57,6 +57,8 @@ import {marketJourney} from './market-activity.js';
 import {riverPowerPreview} from './river-power.js';
 import {OUTSIDE_JOBS, setOutsideWork} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
+import {comfortText} from './house-comfort.js';
+import {renderLocalParts} from './local-parts-ui.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {constructionSpecText} from './construction-specs.js';
 import {spendableMoney} from './procurement-budget.js';
@@ -3380,6 +3382,7 @@ function renderBuildCatalog() {
     b.querySelector(".build-cost").textContent = s.mode === "sandbox" ? `Free · ${footprint}`
       : !missing.length ? `Materials in stock · ${footprint}`
       : s.autoBuy === false ? `Missing materials · auto-buy off · ${footprint}`
+      : !purchase.cost && Object.keys(purchase.make||{}).length ? `Materials made here · ${footprint}`
       : !purchase.cost ? `Needs local materials · ${footprint}`
       : blocked && shortfall > 0 ? `${brl(total)} · ${brl(shortfall)} short · ${footprint}`
       : blocked ? `${brl(total)} · supplies unavailable · ${footprint}`
@@ -3471,10 +3474,12 @@ function renderSelection() {
     if(p.key==='water-pump')$('selected-benefit').textContent=seaIntake(p.x,p.z,s.landSeed)
       ? p.desalination?'Sea intake · Up to 24 L/h of fresh water at 0.18 kW.':'Sea intake · Needs a filter before use. Supply 1 pump, 2 plumbing packs and 1 electrical pack.'
       : 'Freshwater intake · Up to 600 L/h from the river or a nearby well.';
+    if(PROJECTS[p.key].kind==='home'&&!p.removal)$('selected-benefit').textContent=[$('selected-benefit').textContent,comfortText(s,p,PROJECTS[p.key])].filter(Boolean).join(' ');
     $("selected-benefit").hidden = !$("selected-benefit").textContent;
     $("construction-summary").hidden = p.work >= PROJECTS[p.key].work;
     $("construction-detail").textContent = construction.detail;
     $("construction-workers").textContent = construction.workers;
+    renderLocalParts($("local-parts"),s,p,changed);
     if (p.work < PROJECTS[p.key].work)
       constructionMeters(p, PROJECTS[p.key], requiredLoads(p), $("construction-summary").querySelector(".construction-meters"));
     const livestock =
@@ -3488,7 +3493,7 @@ function renderSelection() {
             : "";
     const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
-      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : "Materials reserved."} Reserved bill: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
+      `${projectDescription(PROJECTS[p.key], p)} ${constructionSpecText(PROJECTS[p.key],p.localDesign?p.billOfMaterials:null)}${p.work >= PROJECTS[p.key].work ? livestock : ""} ${p.pendingMaterials ? (s.delivery?.shipments?.some(part => part.project === p.id) ? "Purchased materials arriving by supplier truck." : "Purchased materials awaiting pickup.") : p.localSupply ? "Residents are making the rest of the materials." : "Materials reserved."} ${p.localSupply ? "Full bill" : "Reserved bill"}: ${Object.entries(p.billOfMaterials||PROJECTS[p.key].materials).map(([id,n])=>materialText(id,n)).join(" · ")}. Delivered ${p.delivered}/${requiredLoads(p)} loads. Labor ${Math.round(p.work/(PROJECTS[p.key].work||1)*plannedMinutes)}/${Math.round(plannedMinutes)} person-minutes.`;
     disabledReason($("priority"), "Construction is complete; this building no longer needs construction priority.");
     $("priority").disabled = p.work >= PROJECTS[p.key].work;
     $("cancel-project").hidden = !!PROJECTS[p.key].natural || p.work > 0;

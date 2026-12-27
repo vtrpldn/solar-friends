@@ -134,6 +134,7 @@ footer:has(:is(#almanac-menu,#systems-menu)[open]) { z-index:6; }
 #management .industry-body h3 { display:flex; justify-content:space-between; margin:0 0 8px }
 .industry-body small { color:#795436; font-size:12px }
 .industry-body p { margin:5px 0; font-size:13px }
+.industry-body .design-effects { margin:6px 0; padding-left:18px; font-size:13px }
 .industry-body hr { margin:16px 0; border:0; border-top:1px solid #c7bb91 }
 .industry-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr)); gap:8px }
 .industry-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0 }

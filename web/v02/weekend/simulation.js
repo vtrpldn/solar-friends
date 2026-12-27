@@ -31,7 +31,7 @@ import {validSeedLoans} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
 import {foodPortions,countPortions,shelfMeal,FOOD_SERVINGS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
-import {supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
+import {supplierAvailable,supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
 import {roomFor,storeDestinations,receivingStock,stockJob,transferable,carriedStock,validStores} from './stores.js';
 import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from './car-unloading.js';
@@ -2690,20 +2690,26 @@ export function cancelProject(s, id, silent=false) {
 }
 
 // Stop waiting for the workshops and send for whatever is still missing.
+// What the town could supply today towards parts still being made here.
 export function localRemainderQuote(s,p) {
-  const items={...(p?.localSupply||{})};
-  if(!Object.keys(items).length)return {error:'Nothing left to buy.'};
-  let cost=0;
-  for(const [id,n] of Object.entries(items)){
+  const wanted=Object.entries(p?.localSupply||{}),items={};
+  if(!wanted.length)return {error:'Nothing left to buy.'};
+  let cost=0,sold=false;
+  for(const [id,n] of wanted){
     const item=MATERIALS[id];
-    if(!item.quantity||!Number.isFinite(item.price))return {error:`${item.name} cannot be bought. Residents have to make it here.`};
-    cost+=n*item.price/item.quantity;
+    if(!item.quantity||!Number.isFinite(item.price))continue;
+    sold=true;
+    const take=Math.min(n,supplierAvailable(s,id,MATERIALS));
+    if(!take)continue;
+    items[id]=take;
+    cost+=take*item.price/item.quantity;
   }
+  if(!sold)return {error:'The town does not sell these. Residents have to make them here.'};
+  if(!Object.keys(items).length)return {error:'The town is sold out for today. Stock renews tomorrow.'};
   cost=Math.ceil(cost*100)/100;
-  const issue=supplierError(s,items,MATERIALS);
-  if(issue)return {items,cost,error:issue};
+  const complete=wanted.every(([id,n])=>items[id]===n);
   const total=Math.round((cost+collectionBudget(s,items).cost+(s.expansionReserve??0))*100)/100;
-  return {items,cost,error:total>s.money?`Buying the rest needs ${brl(total)} including transport and the reserve.`:''};
+  return {items,cost,complete,error:total>s.money?`This needs ${brl(total)} including transport and the reserve.`:''};
 }
 export function buyLocalRemainder(s,id) {
   const p=projectById(s,PROJECTS,id),quote=localRemainderQuote(s,p);
@@ -2711,9 +2717,13 @@ export function buyLocalRemainder(s,id) {
   if(!reserveSupplier(s,quote.items,MATERIALS))return supplierError(s,quote.items,MATERIALS);
   transact(s,-quote.cost,'construction','Remaining materials for '+projectLabel(p,PROJECTS));
   p.pendingMaterials??={};
-  for(const [item,n] of Object.entries(quote.items))p.pendingMaterials[item]=(p.pendingMaterials[item]||0)+n;
+  for(const [item,n] of Object.entries(quote.items)){
+    p.pendingMaterials[item]=(p.pendingMaterials[item]||0)+n;
+    p.localSupply[item]-=n;
+    if(!p.localSupply[item])delete p.localSupply[item];
+  }
+  if(!Object.keys(p.localSupply).length)delete p.localSupply;
   p.supplierDay=Math.floor((540+s.time*.45)/1440);
-  delete p.localSupply;
   dispatchPlannedMaterials(s);
   return '';
 }
