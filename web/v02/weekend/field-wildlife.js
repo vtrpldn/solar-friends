@@ -94,8 +94,9 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
       if(perch)a.top=new THREE.Box3().setFromObject(perch).max.y;
     }
     const sloth=id==='sloth',sway=Math.sin(t*(sloth?.18:.52));
-    x+=.83+sway*.24;z+=.67;
-    y=perch?a.top-(h==='nest'?.46:sloth?1.88:.61)+sway*.08:ground(x,z);
+    // The sloth hangs further out, clear of the leaves.
+    x+=(sloth?1.2:.83)+sway*.24;z+=sloth?.97:.67;
+    y=perch?a.top-(h==='nest'?.46:sloth?.8:.61)+sway*.08:ground(x,z);
     // The sloth hangs from a branch of its own. On the ground it stands on the same claws.
     if(sloth){
      rig.branch.visible=!!perch;
