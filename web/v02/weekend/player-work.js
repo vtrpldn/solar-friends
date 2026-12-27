@@ -89,7 +89,7 @@ export function workNearby(s, r, rules) {
   for (const p of rules.tended()) {
     if (p.removal) {
       if (!others.some(o => o.removalJob === p.id && !o.needTask && !o.tentPhase && o.energy >= 25)) offer('removal', p, [p]);
-    } else if (p.work < defs[p.key].work && !p.pendingMaterials && (p.key !== 'road' || paths.has(p)) && gap(p) < NEARBY && rules.room(p))
+    } else if (p.work < defs[p.key].work && !p.pendingMaterials && !p.localSupply && (p.key !== 'road' || paths.has(p)) && gap(p) < NEARBY && rules.room(p))
       offer('project', p, [p]);
   }
   for (const op of s.operations || []) {

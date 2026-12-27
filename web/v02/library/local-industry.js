@@ -183,6 +183,9 @@ job('camp-kitchen', 'fuel_meals', 'Cook with dry fuel', { food: 4, fuel: 1 }, { 
 job('carpentry', 'bamboo_bed', 'Build bamboo furniture', { seasoned: 4, rope: 1 }, { furniture: 1 }, 8);
 job('weaving', 'screen', 'Weave a bamboo fence section', { strips: 6, rope: 1 }, { lattice: 2 }, 1.25);
 
+// Residents clear these leftovers themselves once two batches pile up.
+for (const id of ['reclaim', 'crush', 'carbon', 'mature']) localProcesses[id].tidy = true;
+
 // The small workshop combines pre-drying and firing in a single order.
 export const workshopHeat = firing(2 * goods.blanks[1], 4);
 cycles.tiles = {

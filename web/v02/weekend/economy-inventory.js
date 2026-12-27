@@ -1,3 +1,4 @@
+import {fittedItems} from './field-fittings.js';
 import {purchaseQuantity} from './trip-state.js';
 import {physicalUnit} from './material-measures.js';
 import {installedProjectMaterials} from './project-materials.js';
@@ -11,6 +12,7 @@ export function inventoryOwnership(s,projects,recipes,materials){
  for(const p of s.projects||[]){const d=projects[p.key];if(!d||p.natural||p.felled)continue;
   const bill=installedProjectMaterials(p,projects);
   add(bill,p.work>=d.work?'installed':'reserved');
+  if(p.cultivation)add(fittedItems(p.cultivation.beds),'installed');
   if(p.solarUpgrade)add(recipes.solar_upgrade.input,'installed');
   if(p.coldStorage)add(recipes.cold_storage.input,'installed');
   if(p.desalination)add(recipes.desalination.input,'installed');

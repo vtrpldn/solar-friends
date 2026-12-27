@@ -1,8 +1,5 @@
 import { shell, wallArea } from '../library/physical-calibration.js';
 import { industryUnits, localProcesses } from '../library/local-industry.js';
-import { seasonAt } from './biological-production.js';
-import { protectedStock } from './economy-policies.js';
-import { carriedStock } from './stores.js';
 import { tendedProjects } from './wild-land.js';
 
 export const choices = {
@@ -95,25 +92,15 @@ export function designBill(def, design) {
   if (design.fittings === 'furniture') bill.furniture = def.beds || 1;
   return bill;
 }
-// Materials gathered for the active local building, until every piece is in store.
+// Materials gathered for local buildings, until every piece is in store.
 export function plannedBill(s, defs) {
   const plan = s.industry;
-  return plan?.active && plan.key && plan.route !== 'buy' ? designBill(defs[plan.key], plan.design) : {};
+  const bill = plan?.active && plan.key && plan.route !== 'buy' ? designBill(defs[plan.key], plan.design) : {};
+  // Homes already placed keep a claim on the parts they are waiting for.
+  for (const p of tendedProjects(s, defs))
+    for (const [id, n] of Object.entries(p.localSupply || {})) bill[id] = (bill[id] || 0) + n;
+  return bill;
 }
-export function restFactor(s, r) {
-  const house = r.restSite && s.projects.find((p) => p.id === r.restSite);
-  if (!house?.localDesign) return 1;
-  const b = house.billOfMaterials;
-  const heat = (s.weather?.temperatureC ?? 20) > 26;
-  const comfort = b.furniture ? 0.12 : 0;
-  const cooling =
-    b.joinery ||
-    b.mats ||
-    b.thatch ||
-    (s.worldSettings?.biome === 'mata-atlantica' ? b.lattice : b.rammed || b.adobe_bricks);
-  return 1 + ((comfort + (heat && cooling ? 0.15 : 0)) * (house.condition ?? 100)) / 100;
-}
-
 const sources = {};
 for (const [id, r] of Object.entries(localProcesses)) {
   if (id === 'recover') continue; // Reclaiming adobe must not feed an adobe order.
@@ -186,60 +173,6 @@ export function forecastBill(s, bill, defs, recipes) {
   for (const [id, n] of Object.entries(bill)) need(id, n);
   return { steps, missing, water, work, sites };
 }
-export function runOrders(s, defs, recipes, count, queue, room) {
-  const plan = s.industry;
-  if (!plan || s.mode === 'sandbox' || (!plan.active && !Object.keys(plan.orders).length)) return;
-  for (const op of s.operations || []) {
-    if (op.done || op.water || op.farm) continue;
-    const output = op.haulRemaining || op.returnItems || op.harvestOutput || recipes[op.recipe].output;
-    for (const [id, n] of Object.entries(output)) if (id !== 'scraps') room -= n;
-  }
-  const sites = tendedProjects(s, defs).filter(
-    (p) => !p.removal && !p.replenish && p.work >= defs[p.key].work && s.infrastructure.nodes[p.id]?.enabled !== false,
-  );
-  function start(key) {
-    const r = recipes[key];
-    const volume = (items) => Object.entries(items).reduce((sum, [id, n]) => sum + (id === 'scraps' ? 0 : n), 0);
-    const growth = volume(r.output) - volume(r.input);
-    if (growth > room) return false;
-    for (const p of sites) {
-      if (defs[p.key].kind !== r.kind || queue(s, p.id, key)) continue;
-      room -= growth;
-      return true;
-    }
-    return false;
-  }
-  for (const [key, order] of Object.entries(plan.orders)) {
-    const r = recipes[key],
-      id = Object.keys(r.output)[0];
-    if (order.mode === 'season' && order.season !== seasonAt(s.time)) continue;
-    const pending = (s.operations || []).reduce(
-      (n, o) =>
-        n +
-        (o.done || o.water
-          ? 0
-          : (o.haulRemaining || o.returnItems || o.harvestOutput || recipes[o.recipe]?.output)?.[id] || 0),
-      0,
-    );
-    if (order.mode !== 'once' && count(s, id) + carriedStock(s, id) + pending >= order.target) continue;
-    if (
-      order.mode === 'surplus' &&
-      Object.entries(r.input).some(([k, n]) => count(s, k) - n < Math.max(n, protectedStock(s, k, recipes)))
-    )
-      continue;
-    if (start(key) && order.mode === 'once') delete plan.orders[key];
-  }
-  if (plan.key && plan.route !== 'buy' && plan.active) {
-    const bill = designBill(defs[plan.key], plan.design);
-    if (Object.entries(bill).every(([id, q]) => count(s, id) >= q)) {
-      plan.active = false;
-      return;
-    }
-    const { steps } = forecastBill(s, bill, defs, recipes);
-    // Free up intermediates before starting another upstream batch.
-    for (const key of Object.keys(steps).reverse()) start(key);
-  }
-}
 export function validIndustry(s, defs) {
   const p = s.industry;
   if (p === undefined) return true;
@@ -267,6 +200,7 @@ export function validIndustry(s, defs) {
         Number.isInteger(v.target) &&
         v.target > 0 &&
         v.target <= 10000 &&
+        (v.parts === undefined || typeof v.parts === 'boolean') &&
         seasons.includes(v.season),
     )
   );

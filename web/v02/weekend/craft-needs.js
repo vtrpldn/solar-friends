@@ -93,6 +93,6 @@ export function villageCraftNeeds(s,recipes,defs,count){
   if(kinds.workshop && (s.trip||s.secondTrip||sites.some(p=>p.pendingMaterials)||s.opening?.townTrips))
     request('wheelbarrow',s.secondTrip?2:1,'Unloading town supplies');
   for(const id of ['trellis','lattice','mats','rope','planks','handles','strips'])
-    if(bill[id])request(id,bill[id],'Materials for '+defs[plan.key].name,-4,plan.route==='local');
+    if(bill[id])request(id,bill[id],'Materials for '+(plan?.key?defs[plan.key].name:'a local building'),-4,plan?.route==='local');
   return {needs,spare};
 }

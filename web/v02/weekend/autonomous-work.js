@@ -61,6 +61,9 @@ export function workNeed(s,recipe,recipes,defs,count,batches=WORKING_BATCHES) {
     const key=Object.keys(recipes).find(k=>recipes[k]===recipe);
     return villageCraftNeeds(s,recipes,defs,count).needs.get(key)?.priority ?? null;
   }
+  // Turning leftovers into something useful needs no order, once enough pile up.
+  if (recipe.tidy)
+    return Object.entries(recipe.input).every(([id,n])=>(count(s,id)||0)-2*n >= protectedStock(s,id,recipes)) ? 1 : null;
   if (recipe.requested || recipe.local || recipe.installation || recipe.bedAction) return null;
   const outputs = Object.keys(recipe.output);
   // Perishable food is harvested, cooked and bought against the food reserve instead.

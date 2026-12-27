@@ -33,7 +33,7 @@ export function productionActivity(state, project, processes) {
   if (!operation) return null;
   const recipe = processes[operation.recipe];
   const workers = state.people.filter(r => r.operation === operation.id && !r.needTask && !r.tentPhase);
-  const progress = Math.min(1, operation.work / (operation.farm?.work ?? recipe.work));
+  const progress = Math.min(1, operation.work / (operation.farm?.work ?? recipe.work*(operation.load||1)));
   if(recipe.muck){
     const carrying=operation.phase==='return';
     const label=carrying?'Taking manure to the heap':workers.length?'Cleaning pen':'Cleaning queued';

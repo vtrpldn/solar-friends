@@ -78,7 +78,7 @@ Growth uses moisture, fertility and competition. Accumulated stress permanently 
 
 ## Soil and resource accounting
 
-Each bed tracks moisture, fertility, organic matter, cover, cumulative irrigation/rain, evapotranspiration and drainage. Water capacity is 16 L/m². Rain supplies a modeled 6 L/m²/day outdoors. Existing utility supplies provide irrigation; failed withdrawals do not moisten the soil. Cover reduces demand by up to 40%. The model combines evaporation and plant transpiration in its outgoing water total.
+Each bed tracks moisture, fertility, organic matter, cover, cumulative irrigation/rain, evapotranspiration and drainage. Water capacity is 16 L/m². Rain supplies a modeled 6 L/m²/day outdoors. Irrigation pots and drainpipes lower the demand of the beds they are fitted to, and trellises raise climbing crops (see [local production](local-production.md)). Existing utility supplies provide irrigation; failed withdrawals do not moisten the soil. Cover reduces demand by up to 40%. The model combines evaporation and plant transpiration in its outgoing water total.
 
 Residues decompose exponentially with a 60-day time constant; applied compost uses 30 days. The modeled split retains 20% as soil organic material and records 80% as gas/moisture losses. Those fractions are illustrative model assumptions, not measured compost chemistry. Fertility and organic matter are normalized indices; this is not an elemental nitrogen or carbon model. Cropped beds recover fertility through amendments, residue decomposition and the one-planting legume credit.
 

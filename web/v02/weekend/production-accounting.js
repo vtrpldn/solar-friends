@@ -11,11 +11,11 @@ export function recipeBalance(id,recipe){
  const inputKg=materialMass(recipe.input)+(recipe.water||0),outputKg=materialMass(recipe.output);
  return {inputKg,outputKg,lossKg:inputKg-outputKg,sink};
 }
-export function recordProduction(s,id,recipe){
+export function recordProduction(s,id,recipe,batches=1){
  const b=recipeBalance(id,recipe);if(!b||s.mode==='sandbox')return;
  if(b.lossKg< -1e-8)throw new Error(`Recipe ${id} creates material mass`);
  const ledger=s.productionAccounting??={version:1,since:s.time,batches:{}};
- ledger.batches[id]=(ledger.batches[id]||0)+1;
+ ledger.batches[id]=(ledger.batches[id]||0)+batches;
 }
 export function productionSummary(s,recipes){
  const totals={inputKg:0,outputKg:0,lossKg:0,batches:0};

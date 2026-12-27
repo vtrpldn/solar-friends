@@ -38,7 +38,7 @@ export function haulingHours(s,project,loads=requiredLoads(project)){
 export function constructionReason(s,project){
   const def=PROJECTS[project.key], loads=requiredLoads(project);
   if(project.work>=def.work)return 'Finished';
-  if(project.pendingMaterials)return constructionProgress(s,project,def,loads).detail;
+  if(project.pendingMaterials||project.localSupply)return constructionProgress(s,project,def,loads).detail;
   if(s.unpack&&campLoads(s).length>s.unpack.delivered.length)return 'Waiting for the camp to be unpacked.';
   const crew=s.people.filter(r=>r.job===project.id), moving=crew.reduce((n,r)=>n+carriedLoads(r),0);
   const off=offDuty(s);

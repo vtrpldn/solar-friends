@@ -185,7 +185,9 @@
     "electricity": {
       "baseReaisPerKwh": 0.739,
       "taxAllowance": 0.22,
-      "capacityKw": 4
+      "capacityKw": 4,
+      "uncompensatedReaisPerKwh": 0.1239,
+      "sharedDiscount": 0.2
     },
     "transport": {
       "gasolineReaisPerLiter": 6.42,
@@ -2557,6 +2559,34 @@
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
+    "refit_openings": {
+      "name": "Fit doors and windows",
+      "kind": "home",
+      "input": {
+        "joinery": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 4.000000000000001,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "refit_furniture": {
+      "name": "Add a bed and table set",
+      "kind": "home",
+      "input": {
+        "furniture": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
     "solar_upgrade": {
       "name": "Install rooftop solar and battery",
       "kind": "home",
@@ -2582,6 +2612,20 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.675,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "replant_tree": {
+      "name": "Replant with a native seedling",
+      "kind": "wild-tree",
+      "input": {
+        "tree_starts": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.3375,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -3309,6 +3353,24 @@
       "name": "Collecting crop residues",
       "kind": "cultivation",
       "action": "collect",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
+    },
+    "farm_fit_ollas": {
+      "name": "Burying irrigation pots",
+      "kind": "cultivation",
+      "action": "fit_ollas",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
+    },
+    "farm_fit_pipes": {
+      "name": "Laying drainpipes",
+      "kind": "cultivation",
+      "action": "fit_pipes",
+      "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
+    },
+    "farm_fit_trellis": {
+      "name": "Raising a trellis",
+      "kind": "cultivation",
+      "action": "fit_trellis",
       "basis": "Dynamic quantities from the selected bed, crop and soil state. See cultivation.js."
     },
     "cook_radish": {
