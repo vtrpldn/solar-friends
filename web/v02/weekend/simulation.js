@@ -4,7 +4,7 @@ import {pathRoutes, pathId, coveredRoadCells} from './path-work.js';
 import {onFoot,setOnFoot} from './resident-control.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {designBill,plannedBill,runOrders,validIndustry,restFactor} from './production-plan.js';
-import {clock,planEvent,eventDays} from './village-life.js';
+import {clock,planEvent,eventDays,ensureCommunity} from './village-life.js';
 import {canoeTurn,netTripPossible,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
 import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
 import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
@@ -73,7 +73,7 @@ import {BUS_STOP as ROAD_EXIT} from './outside-work.js';
 import {workPace,tirePace,waterAhead} from './wellbeing.js';
 import {farewellTurn,awayTooRecently,cameBack} from './departures.js';
 import {visitRefusal,settleIn} from './newcomer-visit.js';
-import {assignmentScore,discipline,level,practise,shiftForecast,validDecisions} from './resident-decisions.js';
+import {assignmentScore,discipline,level,practise,migratePractice,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
 import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed } from "./resident-needs.js";
 import { validTerrainVertices } from "./terraform.js";
@@ -999,9 +999,24 @@ function isIndoorWork(s, op) {
 // Residents stop taking new work after dusk and while it rains. Arrival is the
 // exception: until the camp has somewhere to sit, a roof and covered stores they keep going.
 export const WORKDAY_START = 6, WORKDAY_END = 19;
+// Eight hours of labour is a full day, wherever it was done. The camp's first
+// days stretch to ten. docs/people-times.md
+export const WORKDAY_HOURS = 8, ARRIVAL_HOURS = 10;
+const LABOUR = ['build', 'produce', 'install', 'carry', 'collect', 'service'];
+const labouring = r => !r.needTask && !r.tentPhase && !r.sleepUntil && !r.downtime && (r.outsideWork || r.action === 'town' ||
+  r.job != null || r.operation != null || r.linkJob != null || r.removalJob != null || r.stockRun || LABOUR.includes(r.action));
+function countWorkday(s, r, dt) {
+  const day = clock(s.time).absoluteDay;
+  if (r.workday?.day !== day) r.workday = {day, time: 0};
+  if (labouring(r)) r.workday.time += dt;
+}
+const dayDone = (s, r) => r.workday?.day === clock(s.time).absoluteDay && r.workday.time >= (arrivalOver(s) ? WORKDAY_HOURS : ARRIVAL_HOURS) * HOUR;
+// Energy per second. A night's sleep covers a waking day with eight hours of building.
+const TIRING = {awake: .02, build: .03, produce: .022, haul: .02, service: .012, walk: .008};
+const RESTING = {sleep: .062, nap: .25, outdoors: .045};
+const arrivalOver = ({opening: o}) => !o || o.complete || o.gathering && o.shelter && o.supplies;
 export function offDuty(s) {
-  const o = s.opening;
-  if (s.stage !== 'playing' || (o && !o.complete && !(o.gathering && o.shelter && o.supplies))) return null;
+  if (s.stage !== 'playing' || !arrivalOver(s)) return null;
   const hour = (9 + s.time * .45 / 60) % 24;
   return hour >= WORKDAY_END || hour < WORKDAY_START ? 'evening' : s.rain ? 'rain' : null;
 }
@@ -1288,7 +1303,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
     if (go(s, r, dest)) {
       link.work = Math.min(link.required, link.work + dt*practise(s,r,'utilities',dt));
       r.work += dt;
-      r.energy = Math.max(0, r.energy - dt * 0.1);
+      r.energy = Math.max(0, r.energy - dt * TIRING.haul);
     }
     return true;
   }
@@ -1421,7 +1436,7 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
     op.work+=dt*practiceCraft(r,recipe,dt)*hydrationWorkFactor(r);
   } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (recipe.kind==='kitchen'?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * workPace(s,r) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
   r.work += dt;
-  r.energy = Math.max(0, r.energy - dt * 0.12);
+  r.energy = Math.max(0, r.energy - dt * TIRING.produce);
   if(op.work>=recipe.work*(BIOLOGY[op.recipe]?.plantingFraction??.5) && beginBiology(s,op,r))return true;
   if(op.farm?.action==='plant'&&op.work<recipe.work)p.cultivation.beds[op.farm.bed].stage='planted';
   if (op.work >= recipe.work) {
@@ -1487,7 +1502,7 @@ function waterOperation(s, r, dt, op, node, sys) {
         dest=stall.site;
       }else dest=utilitySpot(s,node,r);
       if(!dest || !go(s,r,dest))return true;
-      op.work+=dt*useEquipment(s,r,'cleaning-kit',`op:${op.id}`,dt);r.energy=Math.max(0,r.energy-dt*.06);
+      op.work+=dt*useEquipment(s,r,'cleaning-kit',`op:${op.id}`,dt);r.energy=Math.max(0,r.energy-dt*TIRING.service);
       if(op.work>=45){const amount=node.water[2]+node.water[3];node.water[2]=0;node.water[3]=0;sys.account.wasteRemoved=(sys.account.wasteRemoved||0)+amount;op.done=true;r.operation=null;say(s,`${r.name} serviced the sealed waste tanks for off-site treatment.`);}
       return true;
     }
@@ -1753,6 +1768,7 @@ export function createWeekend(landSeed = 0, ids=FOUNDERS) {
     expansionReserve:400,
     materialBillVersion:2,
     constructionLaborVersion: CONSTRUCTION_LABOR_VERSION,
+    practiceVersion: 2,
     biologyVersion:2,
     homeEnergyVersion: 1,
     landSeed,
@@ -3034,7 +3050,7 @@ export function walkBy(s,r,dx,dz,running=true,jog=false) {
         s.footfall??={day:Math.floor(s.time/GAME_DAY),squares:{}};
         recordStride(s.footfall,r,from,length);
         const effort=length*(jog&&!carryingLoad(r)?2:1);
-        r.energy=Math.max(0,r.energy-effort*.025);
+        r.energy=Math.max(0,r.energy-effort*TIRING.walk);
         r.needs.hydration=Math.max(0,(r.needs.hydration??100)-effort*.012);
       }
       return true;
@@ -3457,6 +3473,7 @@ export function homeResidents(s, id) {
 export function applicants(s){
   const week=Math.floor(clock(s.time).absoluteDay/7);
   const members=new Map(s.people.map(r=>[r.id,r]));
+  for(const a of s.community?.arrivals||[])members.set(a.id,{joinedWeek:a.week});
   const pool=CAST.filter(id=>members.has(id)?members.get(id).joinedWeek===week:!awayTooRecently(s,id));
   if(s.mode==='sandbox')return pool.filter(id=>!members.has(id));
   if(!pool.length)return [];
@@ -3467,11 +3484,12 @@ export function homeReachable(s,home,r){
   const door=buildingFront(home);
   return !!(door&&route(s,s.stock,door,true)&&(!r||route(s,r,door,true)));
 }
+const bedsPromised=(s,homeId)=>(s.community?.arrivals||[]).filter(a=>a.home===homeId).length;
 export function welcomeHomes(s,id){
   const bedtime=profileFor({id}).temperament.bedtime;
   return availableHomes(s).flatMap(home=>{
     const mates=homeResidents(s,home.id);
-    const free=(PROJECTS[home.key].beds||2)-mates.length;
+    const free=(PROJECTS[home.key].beds||2)-mates.length-bedsPromised(s,home.id);
     if(free<=0)return [];
     if(!homeReachable(s,home))return [];
     const score=mates.reduce((sum,m)=>{
@@ -3482,22 +3500,48 @@ export function welcomeHomes(s,id){
   }).sort((a,b)=>b.score-a.score||a.home.id-b.home.id);
 }
 export function welcomeResident(s,id,homeId){
-  if(s.stage!=='playing'||s.people.length>=CAST.length||!applicants(s).includes(id))
+  if(s.stage!=='playing'||!applicants(s).includes(id))
     return 'This invitation is no longer available.';
   const place=welcomeHomes(s,id).find(p=>p.home.id===homeId);
   if(!place)return 'Choose a reachable, open home with a free bed.';
   const refusal=visitRefusal(s,id,names[id],PROJECTS);
   if(refusal)return refusal;
-  const r=createResidentState(id,s.stock.x,s.stock.z);
+  const today=clock(s.time).absoluteDay,week=Math.floor(today/7);
+  if(s.mode==='sandbox'){moveIn(s,id,place.home,week);return '';}
+  // They have a lease to end and a home to pack up first.
+  const booking={id,home:homeId,day:today+MOVING_DAYS,week};
+  (ensureCommunity(s).arrivals??=[]).push(booking);
+  say(s,`${names[id]} said yes. They will give notice where they live and move in on Day ${booking.day+1}.`);
+  return '';
+}
+// Once a day: whoever was due today turns up. If their bed has gone they take
+// another, and with none free they ask again in a week.
+export const MOVING_DAYS=30;
+function arrivalsStep(s){
+  const list=s.community?.arrivals;
+  if(!list?.length)return;
+  const {absoluteDay:today,hour}=clock(s.time);
+  if(hour<9||hour>=17)return;
+  for(const a of list.filter(a=>a.day<=today)){
+    list.splice(list.indexOf(a),1);
+    const homes=welcomeHomes(s,a.id),home=(homes.find(h=>h.home.id===a.home)||homes[0])?.home;
+    if(home)moveIn(s,a.id,home,a.week);
+    else if((a.waits||0)<4){
+      list.push({...a,day:today+7,waits:(a.waits||0)+1});
+      say(s,`${names[a.id]} is ready to move in, but no bed is free. They will ask again in a week.`);
+    }else say(s,`${names[a.id]} found somewhere else to live.`);
+  }
+}
+function moveIn(s,id,home,week){
+  const r=createResidentState(id,s.stock.x,s.stock.z),homeId=home.id;
   cameBack(s,id);
-  r.joinedWeek=Math.floor(clock(s.time).absoluteDay/7);
+  r.joinedWeek=week;
   r.home=homeId;
   s.people.push(r);
   fieldNote(s,'arrival',r.name+' moved in. The household now needs about '+s.people.length*3+' portions a day.',[id]);
   settleIn(s,r,PROJECTS);
   recognize(s.people);
-  beginWelcome(s,r,place.home);
-  return '';
+  beginWelcome(s,r,home);
 }
 function freeToGreet(r){
   return !onFoot(r)&&!r.welcome&&!r.needTask&&!r.job&&!r.operation&&!r.linkJob&&!r.handling&&
@@ -3571,7 +3615,9 @@ export function assignHome(s, residentId, homeId) {
     const home = availableHomes(s).find(p => p.id === homeId);
     if (!home) return 'Choose a completed home.';
     if(!homeReachable(s,home,r))return 'Choose a reachable home.';
-    if (homeResidents(s, homeId).filter(other => other !== r).length >= (PROJECTS[home.key].beds || 2)) return 'This home has no free beds.';
+    const taken = homeResidents(s, homeId).filter(other => other !== r).length, beds = PROJECTS[home.key].beds || 2;
+    if (taken >= beds) return 'This home has no free beds.';
+    if (taken + bedsPromised(s, homeId) >= beds) return 'The free bed here is promised to someone moving in.';
   }
   r.home = homeId ?? null;
   return '';
@@ -4000,6 +4046,7 @@ function upkeepTickStep(s, ctx) {
   const herds=[];
   for(const p of tendedProjects(s,PROJECTS))if(p.animalCare)herds.push([p,p.animalHealth??100]);
   upkeepStep(s, PROJECTS, dt, project => syncProjectNode(sys, project, PROJECTS));
+  arrivalsStep(s);
   communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p)});
   // Animals going without feed or water are easy to miss; say so as it happens.
   for(const [p,before] of herds){
@@ -4089,11 +4136,12 @@ function residentNeedsStep(s, ctx) {
   const {dt} = ctx;
   ctx.sites=tendedProjects(s,PROJECTS);
   for (const [i,r] of s.people.entries()) {
+    countWorkday(s,r,dt);
     if(atTownJob(r))continue;
     decayNeeds(s,r,i,dt);
     noticeAspiration(s,r,PROJECTS,ctx.sites);
     // Being awake is tiring even when no construction is underway.
-    if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*.035*tirePace(s));
+    if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*TIRING.awake*tirePace(s));
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;
     const sleepNight=Math.floor((hours-5)/24);
     if(!r.canoe && !r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !(foodPortions(s))) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
@@ -4190,7 +4238,7 @@ function finishUnload(s,trip,r,store) {
     for(const p of s.projects)if((trip.projects||[trip.project]).includes(p.id))delete p.pendingMaterials;
   }
   returnUnsoldFood(s,trip);
-  practise(s,r,'trading',60);
+  practise(s,r,'trading',trip.duration||0);
   releaseBarrow(trip);
   r.action='idle';
   if(s.trip===trip)s.trip=null;else s.secondTrip=null;
@@ -4378,7 +4426,9 @@ function carryToolBonus(s,r,dt) {
   const loan=s.equipment?.loans[r.id];
   return loan && ['bucket','watering-can','produce-crates'].includes(loan.item) ? useEquipment(s,r,loan.item,loan.task,dt) : 1;
 }
-function residentTurn(s, r, i, dt, needApi, pending) {
+function residentTurn(s, r, i, dt, needApi, village) {
+  // Someone who has put in a full day stops.
+  const pending = !village.offDuty && dayDone(s, r) ? {...village, offDuty: 'done'} : village;
   const {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending} = pending;
   do {
       // Stay with the boat until moored. Ordinary walking and personal
@@ -4416,7 +4466,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         if (r.tentPhase === "enter" && s.time - r.tentAt >= 1.5)
           r.tentPhase = "inside";
         if (r.tentPhase === "inside") {
-          r.energy = Math.min(100, r.energy + dt * (r.sleepUntil ? .13 : .45) * restFactor(s,r));
+          r.energy = Math.min(100, r.energy + dt * (r.sleepUntil ? RESTING.sleep : RESTING.nap) * restFactor(s,r));
           const recovered = recoveryEnergy(s, r, constructionPending);
           if ((r.sleepUntil ? s.time >= r.sleepUntil : r.energy >= recovered) || s.stage === "evening") {
             r.sleepUntil=null;
@@ -4518,7 +4568,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         } else {
           r.walk = route(s, r, r.target || next) || [];
         }
-        r.energy = Math.max(0, r.energy - dt * 0.025);
+        r.energy = Math.max(0, r.energy - dt * TIRING.walk);
         continue;
       }
       r.moveSpeed = 0;
@@ -4550,7 +4600,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         if(!door){
           // An incomplete camp has no invisible extra beds. Rest in place.
           r.walk=[];r.target=null;
-          r.energy=Math.min(100,r.energy+dt*.1);
+          r.energy=Math.min(100,r.energy+dt*RESTING.outdoors);
           if(s.time>=r.sleepUntil)r.sleepUntil=null;
           continue;
         }
@@ -4760,7 +4810,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
             (r.needs.hunger<15 ? 0.65 : 1),
       );
       r.work += dt;
-      r.energy = Math.max(0, r.energy - dt * 0.16);
+      r.energy = Math.max(0, r.energy - dt * TIRING.build);
       if (before < PROJECTS[p.key].work && p.work >= PROJECTS[p.key].work) {
         invalidateNavigation(s);
         if(p.key==='road'){
@@ -4987,6 +5037,8 @@ function restoreState(text, fail) {
     migrateItemProjects(s);
     if(s.biologyVersion===undefined){for(const p of s.projects)if(PROJECTS[p.key]?.kind==='orchard')p.orchardEstablished=true;s.biologyVersion=2;}
     if(s.biologyVersion!==2)return fail('biologyVersion');
+    if(s.practiceVersion===undefined){if(s.people.every(r=>Object.values(r.practice||{}).every(n=>n>=0&&n<=1500)&&Number.isFinite(r.work)))s.people.forEach(migratePractice);s.practiceVersion=2;}
+    if(s.practiceVersion!==2)return fail('practiceVersion');
     if(!captureProjectMaterials(s,PROJECTS,MATERIALS))return fail('project materials');
     // Older saves counted a pair/trio as one item; preserve the actual animals.
     if (s.livestockUnits === undefined) {
@@ -5076,6 +5128,7 @@ function restoreState(text, fail) {
       ensureAnimalCare(s,p,PROJECTS[p.key].kind);
     }
     for (const [i,r] of s.people.entries()) {
+      if(r.workday!==undefined&&!(r.workday&&Number.isInteger(r.workday.day)&&r.workday.day>=0&&Number.isFinite(r.workday.time)&&r.workday.time>=0))return fail('resident workday');
       if(r.joinedWeek!==undefined&&(!Number.isInteger(r.joinedWeek)||r.joinedWeek<0||
         r.joinedWeek>Math.floor(clock(s.time).absoluteDay/7)))return fail('joining week');
       if(r.welcome){

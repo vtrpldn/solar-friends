@@ -115,7 +115,7 @@ export function removalStep(s,r,dt,api){
  r.removalJob=p.id;r.job=null;r.action='build';
  if(!api.go(s,r,spot))return true;
  job.status=job.mode==='move'?'Preparing and relocating the structure':job.mode==='salvage'?'Carefully recovering materials':'Dismantling';
- const labor=Math.min(dt,job.required-job.work);job.work+=labor;r.work+=labor;r.energy=Math.max(0,r.energy-labor*.12);
+ const labor=Math.min(dt,job.required-job.work);job.work+=labor;r.work+=labor;r.energy=Math.max(0,r.energy-labor*.025);
  if(job.work<job.required)return true;
  if(settlementBlocked(s,p,api))return true;
  if(job.mode==='move'){

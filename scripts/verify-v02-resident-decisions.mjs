@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {village,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {save,restore,PROJECTS,PROCESSES} from '../web/v02/weekend/simulation.js';
-import {assignmentScore,discipline,level,practise,rememberAssignment,residentPlan,routine,routineBonus,shiftForecast} from '../web/v02/weekend/resident-decisions.js';
+import {assignmentScore,discipline,level,practise,migratePractice,SKILL_HOURS,rememberAssignment,residentPlan,routine,routineBonus,shiftForecast} from '../web/v02/weekend/resident-decisions.js';
 import {finishConversation,conversationPartners} from '../web/v02/weekend/resident-mind.js';
 import {foodPolicy} from '../web/v02/weekend/food-policy.js';
 import {stockJob,putAway} from '../web/v02/weekend/stores.js';
@@ -27,29 +27,34 @@ import {stockJob,putAway} from '../web/v02/weekend/stores.js';
   assert(routineBonus('Lunch with friends','table',false)>0);
   assert(routineBonus('Weekend hobby','reading',true)>0);
   r.job=peer.job=42;r.action=peer.action='build';
-  peer.x=r.x+1;peer.z=r.z;peer.practice={building:900};
-  practise(s,r,'building',100);
-  assert.equal(r.practice.building,150,'an experienced crewmate teaches while working');
+  peer.x=r.x+1;peer.z=r.z;peer.practice={building:200*HOUR};
+  practise(s,r,'building',10*HOUR);
+  assert.equal(r.practice.building,15*HOUR,'an experienced crewmate teaches while working');
   peer.job=43;
-  practise(s,r,'building',150);
+  practise(s,r,'building',4*HOUR);assert.equal(level(r,'building'),0);
+  practise(s,r,'building',HOUR);
   assert.equal(level(r,'building'),1,'only practice counts away from a teacher');
-  assert.equal(practise(s,r,'building',2000),1.02);
-  assert.equal(r.practice.building,1500);
+  assert.equal(practise(s,r,'building',9000*HOUR),1.02);
+  assert.equal(r.practice.building,SKILL_HOURS[5]*HOUR);assert.equal(level(r,'building'),5);
 }
 {
   const {s}=village();
   const [farmer,helper]=s.people;
-  practise(s,farmer,'farming',4500);
-  assert.equal(level(farmer,'farming'),4);
-  practise(s,farmer,'farming',4799);
-  assert.equal(level(farmer,'farming'),4);
-  const loadedFarmer=restore(save(s)).people[0];
-  practise(s,loadedFarmer,'farming',1);
-  assert.equal(level(loadedFarmer,'farming'),5);
-  for(let i=0;i<9299;i++)practise(s,helper,'farming',1);
-  assert.equal(helper.practice.farming,farmer.practice.farming);
-  practise(s,helper,'farming',100);
-  assert.equal(helper.practice.farming,1500);
+  // Small and large steps teach the same, and each level needs its hours.
+  for(let i=1;i<=5;i++){
+    practise(s,farmer,'farming',(SKILL_HOURS[i]-SKILL_HOURS[i-1])*HOUR-1);assert.equal(level(farmer,'farming'),i-1);
+    practise(s,farmer,'farming',1);assert.equal(level(farmer,'farming'),i);
+  }
+  for(let i=0;i<20*HOUR;i++)practise(s,helper,'farming',1);
+  assert.equal(level(helper,'farming'),1);
+  // Practice from before skills took real hours keeps the level it had earned.
+  const old=JSON.parse(save(s)),veteran=old.people[2];
+  delete old.practiceVersion;for(const r of old.people)delete r.practice;
+  veteran.practice={farming:1500,cooking:750};veteran.work=1500;
+  const migrated=restore(JSON.stringify(old)),m=migrated.people[2];
+  assert.equal(level(m,'farming'),5);assert.equal(level(m,'cooking'),2);assert(Math.abs(m.practice.cooking-580*HOUR)<1e-6);
+  const again=restore(save(migrated)).people[2];
+  assert.deepEqual(again.practice,m.practice,'converted once');assert.equal(again.work,m.work);
 }
 {
   const {s}=village();

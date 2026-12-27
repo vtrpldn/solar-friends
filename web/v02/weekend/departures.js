@@ -66,7 +66,7 @@ export function removeResident(s, c, r, {say, note}) {
   say(s, text); note(s, 'meeting', text);
 }
 
-// Letters: someone who left does not write again for a few weeks.
+// Letters: someone who left does not write again for about three months.
 export const awayTooRecently = (s, id) => !!s.community?.departed?.some(d => d.id === id && Math.floor(day(s) / 7) < Math.floor(d.day / 7) + RETURN_WEEKS);
 export const cameBack = (s, id) => { if (s.community?.departed) s.community.departed = s.community.departed.filter(d => d.id !== id); };
 export const leftBefore = (s, id) => s.community?.departed?.find(d => d.id === id);

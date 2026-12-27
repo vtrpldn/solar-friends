@@ -99,12 +99,12 @@ import {installAudio} from './audio.js';
 import {settingsFor,BIOMES,richnessFactor,applySettings,DEFAULT_SETTINGS,OCEAN_REACH} from './world-settings.js';
 import {beginArrival} from './simulation.js';
 import {depositCapacity} from './land-layout.js';
-import {profileFor,friendshipLabel} from './resident-personality.js';
+import {profileFor,friendshipLabel,experienceBonus} from './resident-personality.js';
 import {siteMotion} from './site-actions.js';
 import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
-import {residentPlan,disciplines,level} from './resident-decisions.js';
+import {residentPlan,disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
 import {currentThought,aspirationStatus} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import {wellbeingLines} from './wellbeing.js';
@@ -3257,19 +3257,19 @@ function renderResidents() {
         const list=document.createElement('div');list.className='resident-specialties';
         for(const key of profile.strengths){if(!PROJECTS[key])continue;const chip=document.createElement('span');chip.textContent=PROJECTS[key].name;list.append(chip);}
         detail.append(list);
-        const bonus=Math.min(15,Math.max(0,r.work)/100);
+        const bonus=experienceBonus(r)*100;
         paragraph('Learning by doing','h3');paragraph(`+${Math.floor(bonus)}% speed on all work`);
         const progress=document.createElement('progress');progress.max=15;progress.value=bonus;progress.setAttribute('aria-label','Experience bonus');detail.append(progress);
-        paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus.');
+        paragraph('Hands-on work gradually improves efficiency, up to a 15% bonus after a year of full-time work.');
         paragraph('Practical skills','h3');
+        paragraph(`The basics of a skill take ${SKILL_HOURS[1]} hours of practice, a trade course ${SKILL_HOURS[2]} and mastery ${SKILL_HOURS[5].toLocaleString('en')}.`);
         paragraph('Trading helps decide who drives to town. Each level in other skills adds 2% work speed. Building alongside a more experienced friend speeds up learning.');
         const skills=document.createElement('div');
         skills.className='resident-practice';
         for(const [field,title] of Object.entries(disciplines)){
           const row=document.createElement('label'),meter=document.createElement('progress');
-          const value=r.practice?.[field]||0;
-          row.textContent=title+' · '+level(r,field)+'/5';
-          meter.max=1500;meter.value=value;meter.setAttribute('aria-label',title+' practice');
+          row.textContent=`${title} · ${level(r,field)}/5 · ${Math.floor((r.practice?.[field]||0)/HOUR)} h`;
+          meter.max=1;meter.value=levelProgress(r,field);meter.setAttribute('aria-label',title+' practice');
           row.append(meter);skills.append(row);
         }
         detail.append(skills);

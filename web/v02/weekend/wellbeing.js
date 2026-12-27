@@ -2,7 +2,7 @@
 // resident-needs.js; this module remembers the ones that keep going unmet.
 //
 // Once a game hour every resident at home gains an hour of strain for each
-// problem they are living with, and loses half an hour for each that is fine.
+// problem they are living with, and loses one for each that is fine.
 // The roda (roda.js) turns lasting strain into a choice for the player. Strain
 // can also make someone ill, and people who are ignored week after week may go
 // (departures.js). Nothing here applies in Sandbox.
@@ -18,13 +18,15 @@ export const TOPICS = ['food', 'water', 'wash', 'rest', 'social', 'fun', 'home',
 // A tent or a quiet evening is tolerable for a long time. These sour the mood
 // and come up at the roda, but nobody leaves over them alone.
 export const COMFORTS = ['home', 'place'];
-export const STRAIN_LIMIT = 72, SPEAK_UP = 6;
+export const STRAIN_LIMIT = 96, SPEAK_UP = 6;
 const WEIGHT = {food: 30, water: 30, wash: 20, rest: 20, social: 15, fun: 15, home: 12, place: 8};
-export const TENT_DAYS = 21, QUIET_DAYS = 14;
+export const TENT_DAYS = 60, QUIET_DAYS = 30;
 export const ILL_PACE = .6, EASY_PACE = .85, LOW_PACE = .9;
-// Hours of proper food, water and rest that clear an illness.
-const RECOVERY = 30, ILLNESS_GAP = 14 * DAY;
-const ILL_AFTER = {food: 24, water: 14, wash: 24, rest: 20};
+// Hours of proper food, water and rest that clear an illness: a day or two for
+// thirst, two for hunger, two or three for a stomach bug and about a week for a cold.
+// Resting counts half as much again. Sources: docs/people-times.md.
+const RECOVERY = {food: 56, water: 36, wash: 64, rest: 200}, ILLNESS_GAP = 45 * DAY;
+const ILL_AFTER = {food: 24, water: 14, wash: 72, rest: 48};
 const ILL_REASON = {food: 'too many missed meals', water: 'not drinking enough', wash: 'going too long without a wash', rest: 'working without enough rest'};
 
 export const inStory = s => s.mode !== 'sandbox' && s.stage === 'playing';
@@ -69,14 +71,14 @@ function sample(s, defs, say, note) {
       // Comforts wear on people slowly: about a week to be worth raising.
       // Some mind more than others.
       const gain = COMFORTS.includes(topic) ? minds(r, topic) ? .06 : .045 : 1, value = strainOf(r, topic);
-      const next = now[topic] ? Math.min(STRAIN_LIMIT, value + gain) : Math.max(0, value - (COMFORTS.includes(topic) ? 2 : .5));
+      const next = now[topic] ? Math.min(STRAIN_LIMIT, value + gain) : Math.max(0, value - (COMFORTS.includes(topic) ? 2 : 1));
       if (next) w.strain[topic] = Math.round(next * 1000) / 1000; else delete w.strain[topic];
     }
     if (w.ill) {
       const cared = r.needs.hunger >= 30 && r.needs.hydration >= 35 && r.energy >= 30;
       const resting = !!(r.sleepUntil || r.tentPhase === 'inside' || agreed(s, 'easy'));
       w.ill.care = Math.max(0, w.ill.care + (cared ? resting ? 1.5 : 1 : -.5));
-      if (w.ill.care >= RECOVERY) {
+      if (w.ill.care >= RECOVERY[w.ill.cause]) {
         delete w.ill; w.wellSince = s.time;
         say(s, `${r.name} is feeling better.`);
       }
@@ -147,7 +149,7 @@ export function wellbeingLines(s, r) {
   if (s.mode === 'sandbox') return [];
   const w = r.wellbeing, lines = [moodLabel(s, r)], worries = troublesOf(r);
   if (worries.length) lines[0] += ' · ' + worries.slice(0, 3).map(topic => FEELS[topic]).join(', ');
-  if (w?.ill) lines.push(`Ill after ${ILL_REASON[w.ill.cause]}. Works at ${ILL_PACE * 100}% pace. ${Math.round(Math.min(1, w.ill.care / RECOVERY) * 100)}% recovered.`);
+  if (w?.ill) lines.push(`Ill after ${ILL_REASON[w.ill.cause]}. Works at ${ILL_PACE * 100}% pace. ${Math.round(Math.min(1, w.ill.care / RECOVERY[w.ill.cause]) * 100)}% recovered.`);
   if (w?.leaving) lines.push(`Will decide on Day ${w.leaving.decide + 1}. They want to see something done about feeling ${FEELS[w.leaving.topic]}.`);
   else if (w?.ignored) lines.push('Has raised a problem at the roda without an answer.');
   if (w?.heardUntil > s.time) lines.push('Feels listened to.');

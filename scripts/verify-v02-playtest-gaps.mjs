@@ -35,5 +35,5 @@ const {chooseNeed,advanceNeed}=await import('../web/v02/weekend/resident-needs.j
 const eater=fresh();syncInfrastructure(eater,PROJECTS);foodChange(eater,'food',-eater.materials.food);foodChange(eater,'meals',-eater.materials.meals);foodChange(eater,'eggs',4);
 const resident=eater.people[0];resident.energy=80;resident.needs={hunger:5,bladder:100,bowels:100,hygiene:100,social:100,fun:100};
 chooseNeed(eater,resident,0,{groundSpot:()=>({x:resident.x,z:resident.z})});assert.equal(resident.needTask.kind,'hunger');
-advanceNeed(eater,resident,30,{go:()=>true});assert.equal(resident.needs.hunger,90);assert.equal(eater.materials.eggs,0);
+advanceNeed(eater,resident,resident.needTask.duration,{go:()=>true});assert.equal(resident.needs.hunger,90);assert.equal(eater.materials.eggs,0);
 console.log('PASS physical shared-trip unload and resident egg-meal autonomy');

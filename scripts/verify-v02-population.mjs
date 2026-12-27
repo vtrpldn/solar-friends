@@ -37,16 +37,27 @@ for(const create of [createWeekend,createSandbox])for(let n=5;n<=20;n++){
 }
 console.log('PASS all roster sizes in both modes, full village ticks, 380 speaker orders and save validation');
 import {village,advance,advanceUntil,DAY} from './fixtures.mjs';
-import {welcomeHomes,welcomeResident,applicants,assignHome} from '../web/v02/weekend/simulation.js';
+import {welcomeHomes,welcomeResident,applicants,assignHome,MOVING_DAYS} from '../web/v02/weekend/simulation.js';
+// Bring a booked move forward to this morning.
+const arrive=s=>{for(const a of s.community.arrivals)a.day=0;tick(s,.1);};
 {
   const {s,sites:[home]}=village({buildings:['home-shared']});
   assert.deepEqual(applicants(s),['joana','davi','marina']);
   assert(welcomeResident(s,'mateus',home.id));
   assert(welcomeResident(s,'joana',-1));
   assert.equal(welcomeResident(s,'joana',home.id),'');
+  assert.equal(s.people.length,5,'they give notice and pack before they come');
+  assert.deepEqual(s.community.arrivals,[{id:'joana',home:home.id,day:MOVING_DAYS,week:0}]);
   assert.deepEqual(applicants(s),['davi','marina']);
   assert(welcomeResident(s,'joana',home.id));
+  // The bed is kept for them, also across a reload.
+  assert.equal(welcomeHomes(s,'davi').length?welcomeHomes(s,'davi')[0].free:0,(PROJECTS[home.key].beds||2)-1);
+  const waiting=restoreWithReason(save(s));assert(waiting.state,waiting.reason);
+  assert.equal(waiting.state.community.arrivals.length,1);
+  arrive(s);
   const guest=s.people.at(-1);
+  assert.equal(guest.id,'joana');assert.equal(guest.home,home.id);assert.equal(s.community.arrivals.length,0);
+  assert.deepEqual(applicants(s),['davi','marina']);
   assert.equal(guest.welcome.guide,'iara');
   advance(s,{seconds:10});
   const loaded=restoreWithReason(save(s));
@@ -61,7 +72,7 @@ import {welcomeHomes,welcomeResident,applicants,assignHome} from '../web/v02/wee
 // or approached by a third resident before the walk starts.
 for(const id of ['iara','joana','bento']){
   const {s,sites:[home]}=village({buildings:['home-shared']});
-  assert.equal(welcomeResident(s,'joana',home.id),'');
+  assert.equal(welcomeResident(s,'joana',home.id),'');arrive(s);
   const guide=s.people[0],guest=s.people.at(-1);
   s.people.find(r=>r.id===id).needs.social=5;
   tick(s,.1);
@@ -71,6 +82,17 @@ for(const id of ['iara','joana','bento']){
   assert(!guide.welcome);
   assert.equal(guide.friendships.joana,37);
   assert.equal(guest.friendships.iara,37);
+}
+// The bed is gone on the day: they ask again each week, then look elsewhere.
+{
+  const {s,sites:[home]}=village({buildings:['home-shared']});
+  assert.equal(welcomeResident(s,'joana',home.id),'');
+  home.removal={status:'planned',work:0,required:1};
+  for(let i=0;i<5;i++){
+    assert.equal(s.community.arrivals.length,1);assert.equal(s.people.length,5);
+    s.community.arrivals[0].day=0;tick(s,.1);
+  }
+  assert.equal(s.community.arrivals.length,0);assert.equal(s.people.length,5);
 }
 {
   const {s,sites:[home]}=village({buildings:['home-studio']});
@@ -119,7 +141,8 @@ for(const mode of ['story','sandbox']){
   const moved=Array.from({length:15},(_,k)=>({...site,x:site.x+1+k,z:site.z+6})).find(c=>!gearError(s,i,c));
   assert(pitchGear(s,i,moved));
   assert(restoreWithReason(save(s)).state);
-  advance(s,{seconds:120});
+  // Whoever carries it may stop for a proper meal first.
+  advanceUntil(s,()=>!s.unpack,{seconds:400,message:'the chairs reach their new place'});
   assert(!s.unpack&&pitched(s,item));
   assert.deepEqual(item.site,moved);
   assert.equal(s.terrainPads.length,before);

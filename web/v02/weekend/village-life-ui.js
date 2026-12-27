@@ -228,7 +228,8 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const pool=applicants(s);
   const full=s.people.length===CAST.length;
   el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':
-    unlimited?'Invite anyone with a free bed.':'Up to three letters arrive each Monday. They look around before accepting. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
+    unlimited?'Invite anyone with a free bed.':'Up to three letters arrive each Monday. They look around before accepting and move in 30 days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
+  for(const a of c.arrivals||[])el('p',names[a.id]+' is moving in on Day '+(a.day+1)+'. A bed is kept for them.',invite);
   if(!pool.length&&!full)el('p','You’ve welcomed everyone who wrote this week.',invite);
   if(pool.length){
     const id=picker(invite,'Letters','candidate',pool.map(id=>[id,names[id]+' · '+(newcomers[id]??PROFILES[id]).role])).value;
@@ -260,7 +261,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       accept.type='button';accept.dataset.neighbour='welcome';accept.disabled=visit.blockers.length>0;
       accept.onclick=()=>{
         const error=welcomeResident(s,id,Number(bed.value));
-        notify(error||names[id]+' has joined the village.');
+        notify(error||(unlimited?names[id]+' has joined the village.':names[id]+' accepted and will move in about a month from now.'));
         again();
       };
     }

@@ -33,7 +33,8 @@ export function needMeters(r) {
  const n=ensureNeeds(r);
  return [['Energy',r.energy],['Hydration',n.hydration],['Fullness',n.hunger],['Toilet comfort',Math.min(n.bladder,n.bowels)],['Hygiene',n.hygiene],['Social',n.social],['Fun',n.fun]];
 }
-const REST_RATES={hunger:.055,bladder:.12,bowels:.047,hygiene:.018,social:.035,fun:.025};
+// Sources for these rates and the task lengths below: docs/people-times.md.
+const REST_RATES={hunger:.055,bladder:.15,bowels:.022,hygiene:.018,social:.035,fun:.025};
 const WORK_RATES={...REST_RATES,hygiene:.075,fun:.055};
 const DECAYING_NEEDS=Object.keys(REST_RATES);
 export function decayNeeds(s,r,i,dt) {
@@ -46,7 +47,8 @@ export function decayNeeds(s,r,i,dt) {
 }
 const ACTION={hydration:'drink',hunger:'eat',bladder:'toilet',bowels:'toilet',hygiene:'wash',social:'chat',fun:'play',gather:'chat'};
 // A stay at a gathering is renewed while the event lasts, so friends still break for needs.
-const DURATIONS={hydration:2,hunger:12,bladder:6,bowels:10,hygiene:14,social:18,fun:22,gather:160};
+// Seconds; one is 27 game seconds. Breakfast and supper take 20 minutes, a wash 6.
+const DURATIONS={hydration:2,hunger:45,bladder:6,bowels:10,hygiene:14,social:18,fun:44,gather:160};
 function release(r) {
  r.needTask=null;r.walk=[];r.target=null;r.lookAt=null;
  r.toiletSite=null;r.washSite=null;r.toiletTime=0;r.washTime=0;r.action='idle';
@@ -155,7 +157,7 @@ export function chooseNeed(s,r,i,api) {
    if(lunch){
      const pickup=pantry?.spot||api.groundSpot(r,s.stock,i);
      if(pickup){
-       assign(s,r,kind,pickup,{lunch,shelf:pantry?.site.id,label:'Getting lunch',animation:'eat',duration:15+lunch.comfort*3});
+       assign(s,r,kind,pickup,{lunch,shelf:pantry?.site.id,label:'Getting lunch',animation:'eat',duration:60+lunch.comfort*10});
        return;
      }
    }

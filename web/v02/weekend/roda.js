@@ -3,16 +3,21 @@
 // Anyone can raise anything they have been living with (wellbeing.js). One
 // person speaks for each problem and the others who share it stand behind them.
 // The player answers in Neighbours; roda-choices.js holds the answers and what
-// they do. Silence is an answer too: after two ignored rodas someone whose
-// problem is still there gives a week's notice, and then may leave.
+// they do. Silence is an answer too: after enough ignored rodas someone whose
+// problem is still there gives notice, and then may leave. Nobody stays a month
+// where there is no food or water. Anything else gets a month of rodas and a month's notice.
 // This module never imports village-life.js, which calls it.
 import {inStory, wellbeing, strainOf, agreement, TOPICS, COMFORTS, SPEAK_UP} from './wellbeing.js';
 import {meetingConcern, concernText} from './resident-mind.js';
 import {keeperOf} from './resident-personality.js';
 import {calendar, DAY} from './weather.js';
+import {CAST} from '../residents/roster.js';
 
-export const QUESTIONS = 3, PATIENCE = 2, NOTICE_DAYS = 7, LEAVE_STRAIN = 20, STAY_STRAIN = 10;
-export const DEPARTURE_GAP_DAYS = 14, SMALLEST_VILLAGE = 3, RETURN_WEEKS = 4;
+export const QUESTIONS = 3, LEAVE_STRAIN = 20, STAY_STRAIN = 10;
+export const DEPARTURE_GAP_DAYS = 30, SMALLEST_VILLAGE = 3, RETURN_WEEKS = 12;
+const pressing = topic => topic === 'food' || topic === 'water';
+export const patience = topic => pressing(topic) ? 2 : 4;
+export const noticeDays = topic => pressing(topic) ? 7 : 30;
 // Worries a whole village shares are said once, however many people have them.
 const SHARED = ['food', 'water', ...COMFORTS];
 const day = s => calendar(s.time).absoluteDay;
@@ -76,15 +81,15 @@ function giveNotice(s, c, today, say, note) {
   if (c.departed?.some(d => today - d.day < DEPARTURE_GAP_DAYS)) return;
   let going;
   for (const r of s.people) {
-    if ((r.wellbeing?.ignored || 0) < PATIENCE) continue;
-    const topic = TOPICS.filter(t => !COMFORTS.includes(t) && !agreement(s, t)).sort((a, b) => strainOf(r, b) - strainOf(r, a))[0];
+    const ignored = r.wellbeing?.ignored || 0;
+    const topic = TOPICS.filter(t => ignored >= patience(t) && !COMFORTS.includes(t) && !agreement(s, t)).sort((a, b) => strainOf(r, b) - strainOf(r, a))[0];
     const strain = topic ? strainOf(r, topic) : 0;
     if (strain >= LEAVE_STRAIN && (!going || strain > going.strain)) going = {r, topic, strain};
   }
   if (!going) return;
   const {r, topic} = going;
-  r.wellbeing.leaving = {topic, since: today, decide: today + NOTICE_DAYS};
-  const text = `${r.name} is thinking about leaving. “${concernText(topic, r)}” They will decide on Day ${today + NOTICE_DAYS + 1}.`;
+  r.wellbeing.leaving = {topic, since: today, decide: today + noticeDays(topic)};
+  const text = `${r.name} is thinking about leaving. “${concernText(topic, r)}” They will decide on Day ${r.wellbeing.leaving.decide + 1}.`;
   say(s, text); note(s, 'meeting', text, [r.id]);
 }
 
@@ -125,8 +130,8 @@ export function rodaStep(s, c, {say, note}) {
     if (today < leaving.decide || hour < 8 || hour >= 16) continue;
     if (strainOf(r, leaving.topic) < STAY_STRAIN) stay(s, r, say, note);
     else if (!leaving.extended && leaving.answered) {
-      leaving.extended = true; leaving.decide = today + NOTICE_DAYS;
-      say(s, `${r.name} will give it another week.`);
+      leaving.extended = true; leaving.decide = today + (pressing(leaving.topic) ? 7 : 14);
+      say(s, `${r.name} will give it until Day ${leaving.decide + 1}.`);
     } else {
       r.farewell = {since: s.time, topic: leaving.topic};
       r.outsideJobEnabled = false;
@@ -143,6 +148,9 @@ export function validRoda(s) {
   const known = id => s.people.some(r => r.id === id), list = v => v === undefined || Array.isArray(v) && v.length <= 24;
   if (![c.agenda, c.agreements, c.departed].every(list) || c.lastAskedDay !== undefined && !integer(c.lastAskedDay)) return false;
   const text = v => typeof v === 'string' && v.length <= 300;
+  const {arrivals} = c;
+  if (arrivals !== undefined && !(Array.isArray(arrivals) && new Set(arrivals.map(a => a?.id)).size === arrivals.length &&
+    arrivals.every(a => a && CAST.includes(a.id) && !known(a.id) && [a.home, a.day, a.week, a.waits ?? 0].every(integer)))) return false;
   return (c.agenda || []).every(i => i && TOPICS.includes(i.topic) && known(i.speaker) && Array.isArray(i.backers) && i.backers.every(known) && text(i.text) && integer(i.day) && (i.choice === undefined || text(i.choice))) &&
     (c.agreements || []).every(a => a && TOPICS.includes(a.topic) && text(a.choice) && Array.isArray(a.askers) && a.askers.every(known) && integer(a.day) && Number.isFinite(a.until) && (a.promise === undefined || typeof a.promise === 'boolean')) &&
     (c.departed || []).every(d => d && text(d.id) && integer(d.day) && !known(d.id) && TOPICS.includes(d.topic)) &&

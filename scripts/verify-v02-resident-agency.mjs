@@ -65,7 +65,7 @@ for(const profile of Object.values(PROFILES)){
  bento.needs.fun=44;luz.needs.fun=44;
  chooseNeed(s,bento,1,api);assert(!bento.needTask,'Bento is comfortable working longer');
  chooseNeed(s,luz,2,api);assert.equal(luz.needTask.kind,'fun','Luz wants a break sooner');
- advanceNeed(s,luz,22,api);assert.equal(luz.mind.memories[0].kind,'personal');
+ advanceNeed(s,luz,luz.needTask.duration,api);assert.equal(luz.mind.memories[0].kind,'personal');
  const p={id:s.nextId++,key:'orchard',x:40,z:40,work:0,delivered:0};s.projects.push(p);
  noticeAspiration(s,iara,PROJECTS);assert(!iara.mind,'blueprint is not a fulfilled hope');
  p.work=PROJECTS.orchard.work;p.delivered=requiredLoads('orchard');noticeAspiration(s,iara,PROJECTS);

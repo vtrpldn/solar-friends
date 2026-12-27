@@ -2,7 +2,7 @@ import {applicants,welcomeHomes,PROJECTS} from './simulation.js';
 import {needMeters} from './resident-needs.js';
 import {profileFor} from './resident-personality.js';
 import {clock} from './village-life.js';
-import {MAX_RESIDENTS} from '../residents/roster.js';
+import {MAX_RESIDENTS,names} from '../residents/roster.js';
 
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const atWork=r=>r.job!=null||r.operation!=null||r.linkJob!=null||r.removalJob!=null||r.stockRun||r.unpack||r.action==='service';
@@ -51,6 +51,7 @@ export function renderCommunity(s,view){
     s.people.filter(needsHelp).length+' need help',beds+' free beds',
     s.people.filter(filters.work).length+' on village tasks',s.people.filter(filters.town).length+' on town trips',
     welcome.length?'Settling in · '+welcome.join(', '):intake,
+    ...(s.community?.arrivals||[]).map(a=>names[a.id]+' moves in on Day '+(a.day+1)),
   ].join('   /   ');
   update();
 }
