@@ -62,7 +62,7 @@ try {
       assert(await start.isDisabled());
     }else{
       assert(await card.getByText(automatic,{exact:true}).isVisible());
-      assert.equal(await manual.innerText(),'Manual batch · Missing 4 kg leafy greens.');
+      assert.equal(await manual.innerText(),'Manual batch · Missing 4 kg radishes.');
     }
     assert.deepEqual(errors,[]);
     await page.close();

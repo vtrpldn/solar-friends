@@ -1212,7 +1212,7 @@ function outputAmount(s,op,recipe,site){
 // One resident at a time digs in a cable or pipe, starting from the building that asked for it.
 function installLine(s, r, dt) {
   if (r.cargo || r.energy < 25) return false;
-  const line = linesToInstall(s).find(l => !s.people.some(other => other !== r && other.linkJob === l.id && other.action === 'install'));
+  const line = linesToInstall(s).find(l => !passesOver(r, l) && !s.people.some(other => other !== r && other.linkJob === l.id && other.action === 'install'));
   if (!line) return false;
   const spot = utilitySpot(s, s.infrastructure.nodes[line.from], r);
   if (!spot) return false;
@@ -3079,7 +3079,7 @@ function playedTurn(s,r,i,dt,needApi,pending){
       kind==='removal' ? !s.projects.includes(thing)||!thing.removal :
       kind==='operation' ? thing.done||!s.operations.includes(thing) :
       kind==='care' ? thing.done||!s.upkeep.jobs.includes(thing) :
-      kind==='link' ? thing.work>=thing.required||!s.infrastructure.links.includes(thing) :
+      kind==='link' ? thing.work>=thing.required||!s.infrastructure.links.includes(thing)&&!s.infrastructure.lines?.includes(thing) :
       kind==='unpack' ? !s.unpack : kind==='stock' ? !r.stockRun : !r.needTask,
     blocked:w=>workBlocked(r,w,pending,(op,group)=>matchesWorkGroup(s,op,group)),
     project:w=>{
@@ -3095,7 +3095,7 @@ function playedTurn(s,r,i,dt,needApi,pending){
     },
     removal:()=>removalStep(s,r,dt,lifecycle),
     operation:({thing})=>operationalWork(s,r,i,dt,false,workGroup(thing,PROCESSES)),
-    link:()=>operationalWork(s,r,i,dt),
+    link:({thing})=>s.infrastructure.lines?.includes(thing)?installLine(s,r,dt):operationalWork(s,r,i,dt),
     care:()=>performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf),
     unpack:()=>unpackStep(s,r,dt),
     stock:()=>{
@@ -3111,7 +3111,7 @@ function workLabel(s,{kind,thing}){
   if(kind==='project')return thing.key==='road' ? 'Lay the village path' : (thing.delivered<requiredLoads(thing)?'Carry materials to ':'Build ')+at(thing.id);
   if(kind==='removal')return (thing.removal.mode==='move'?'Move ':'Take down ')+at(thing.id);
   if(kind==='care')return thing.care ? 'Feed the animals at '+at(thing.target) : thing.vehicle!==undefined ? 'Service the car' : (thing.soil?'Spread compost at ':'Service ')+at(thing.target);
-  if(kind==='link')return 'Connect '+at(thing.from);
+  if(kind==='link')return s.infrastructure.lines?.includes(thing) ? 'Lay the '+LINE_KINDS[thing.kind].name+' from '+at(thing.from) : 'Connect '+at(thing.from);
   if(kind==='unpack')return 'Carry the camp gear';
   if(kind==='stock')return 'Restock '+at(thing.to);
   if(thing.water)return (thing.water.service?'Empty the waste tanks at ':'Carry water to ')+at(thing.site);
@@ -3121,7 +3121,7 @@ function workLabel(s,{kind,thing}){
 export function jobsInReach(s,r){
   const pending=workday.get(s)||{offDuty:offDuty(s)};
   return workNearby(s,r,{
-    defs:PROJECTS,footprint,carDoor,
+    defs:PROJECTS,footprint,carDoor,lines:linesToInstall(s),
     tended:()=>tendedProjects(s,PROJECTS),project:id=>projectById(s,PROJECTS,id),
     paths:()=>new Set([...pathRoutes(tendedProjects(s,PROJECTS),PROJECTS.road.work).values()].map(path=>path.head)),
     room:p=>roomOnCrew(s,r,p),

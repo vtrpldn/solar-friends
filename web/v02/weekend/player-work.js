@@ -67,7 +67,7 @@ export function workInHand(s, r) {
   if (project) return {kind: 'project', thing: project};
   const care = ['service', 'collect'].includes(r.action) && s.upkeep?.jobs.find(j => !j.done && j.person === r.id);
   if (care) return {kind: 'care', thing: care};
-  const link = r.linkJob != null && s.infrastructure?.links.find(l => l.id === r.linkJob && l.work < l.required);
+  const link = r.linkJob != null && [...s.infrastructure?.links || [], ...s.infrastructure?.lines || []].find(l => l.id === r.linkJob && l.work < l.required);
   return link ? {kind: 'link', thing: link} : null;
 }
 
@@ -102,7 +102,7 @@ export function workNearby(s, r, rules) {
         others.some(o => o.id === j.person && ['service', 'collect'].includes(o.action))) continue;
     offer('care', j, [j.vehicle === undefined ? place(j.target) : rules.carDoor(j.vehicle)]);
   }
-  for (const l of s.infrastructure?.links || [])
+  for (const l of [...s.infrastructure?.links || [], ...rules.lines])
     if (l.work < l.required && !others.some(o => o.linkJob === l.id && !['rest', 'town'].includes(o.action))) offer('link', l, [place(l.from)]);
   if (s.unpack && rules.gearLeft()) offer('unpack', s.unpack, [s.stock, rules.carDoor(0), rules.carDoor(1)]);
   return found.sort((a, b) => a.near - b.near);

@@ -49,7 +49,7 @@ export const CHAPTERS=[
       progress:v=>v.homeCost>0?steps(v.money,v.homeCost+v.groceries,brl(v.money)+' of '+brl(v.homeCost+v.groceries)+paceText(v)):null,act:{screen:'finances',label:'See finances'}},
     {id:'home',title:'Raise the first home',why:'Real walls, a real bed. The cheapest plan sleeps one; making materials here lowers the bill.',done:v=>v.homes>0,act:{category:'Homes & shelter',label:'Compare homes'}},
     {id:'neighbours',title:'Bring the neighbours over',why:'A mutirão, a course or a festa. Goodwill brings hands for heavy work.',done:v=>v.met,act:{screen:'neighbours',label:'Open Neighbours'}},
-    {id:'newcomer',title:'Welcome someone new',why:'A spare bed in a home lets you answer a letter.',done:v=>v.people>v.founders,act:{screen:'neighbours',label:'Read the letters'}},
+    {id:'newcomer',title:'Welcome someone new',why:'A spare bed in a home lets you answer a letter.',done:v=>v.joined||v.people>v.founders,act:{screen:'neighbours',label:'Read the letters'}},
   ]},
   {id:'stand',title:'Stand on our own feet',goals:[
     {id:'local',title:'Grow half of what we eat',why:'Over seven days, buy less than half of the portions the village needs.',done:v=>v.localShare>=.5,
@@ -91,7 +91,8 @@ export function look(s,defs,prices){
   return {
     opening:openingProgress(s,defs),
     has:list=>list.some(k=>kinds.has(k)),
-    people:s.people.length,founders:s.foundingCount??5,
+    // Someone may have left, so a head count alone would miss a newcomer.
+    people:s.people.length,founders:s.foundingCount??5,joined:s.people.some(r=>r.joinedWeek!==undefined),
     homes:sites.filter(p=>defs[p.key].kind==='home').length,
     housed:s.people.filter(r=>r.home!=null).length,
     wages:weeklyWages(s),sales:cash(today(s)-WEEK,k=>k==='sales'),
