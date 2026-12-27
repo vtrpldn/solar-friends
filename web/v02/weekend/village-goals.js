@@ -75,7 +75,7 @@ function paceText(v){
 
 // Everything the goals ask about, read once. `prices` = {homeCost, dailyGroceries, money}.
 export function look(s,defs,prices){
-  const sites=tendedProjects(s,defs).filter(p=>!p.removal&&p.work>=defs[p.key].work);
+  const tended=tendedProjects(s,defs), sites=tended.filter(p=>!p.removal&&p.work>=defs[p.key].work);
   const kinds=new Set(sites.map(p=>defs[p.key].kind));
   const beds=sites.flatMap(p=>p.cultivation?.beds||[]);
   const j=s.fieldNotes, week=recentDays(s,WEEK), full=week.length===WEEK;
@@ -89,7 +89,7 @@ export function look(s,defs,prices){
     .reduce((n,d)=>n+Object.entries(d.categories).reduce((m,[k,c])=>keep(k)?m+c:m,0),0)/100;
   const growing=beds.filter(b=>['growing','harvestable'].includes(b.stage));
   return {
-    opening:openingProgress(s,defs),
+    opening:openingProgress(s,defs,tended),
     has:list=>list.some(k=>kinds.has(k)),
     // Someone may have left, so a head count alone would miss a newcomer.
     people:s.people.length,founders:s.foundingCount??5,joined:s.people.some(r=>r.joinedWeek!==undefined),
