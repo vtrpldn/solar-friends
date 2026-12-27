@@ -1,5 +1,6 @@
 import {CROPS,LEGUME_CREDIT,cropPlan,setCropPlan,restingBed,farmAutoBuy,farmJobError,seedUnits,harvestExpired,daysToHarvest} from './cultivation.js';
 import {amount} from './amounts.js';
+import {fittingsControl} from './field-fittings-ui.js';
 import {cropFacts} from './crops.js';
 import {configureBed,queueBedJob,plantingPurchase,holdInGround} from './simulation.js';
 
@@ -136,7 +137,7 @@ function residentCare(s,p,jobs,planting){
   const workers=new Map(s.people.filter(r=>r.operation&&!['rest','town'].includes(r.action)).map(r=>[r.operation,r]));
   const active=jobs.find(o=>workers.has(o.id));
   const o=active||jobs[0],bed=beds[o.farm.bed];
-  const action={prepare:'Preparing soil',plant:'Planting',amend:'Adding compost',clear:'Clearing crops',collect:'Collecting residues',harvest:'Harvesting'};
+  const action={prepare:'Preparing soil',plant:'Planting',amend:'Adding compost',clear:'Clearing crops',collect:'Collecting residues',harvest:'Harvesting',fit_ollas:'Burying irrigation pots',fit_pipes:'Laying drainpipes',fit_trellis:'Raising a trellis'};
   const title=o.phase==='return'?'Bringing the load to stores':action[o.farm.action];
   const worker=workers.get(o.id);
   return [title+' · bed '+(bed.id+1),worker
@@ -215,7 +216,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
  }
  content.querySelector('#farm-feedback').textContent=feedback||'';
  content.querySelector('#farm-plan-slot').replaceWith(cropPlanControl(beds,changed));
- content.querySelector('#farm-auto-buy-slot').replaceWith(...autoBuyToggle(s,p,changed));
+ content.querySelector('#farm-auto-buy-slot').replaceWith(...autoBuyToggle(s,p,changed),fittingsControl(s,p,changed));
  for(const id of ['farm-crop','farm-density'])content.querySelector('#'+id).dataset.disabledReason='No empty, available beds. Finish queued work or clear existing crops before changing planting settings.';
  for(const id of ['farm-irrigation','farm-residues'])content.querySelector('#'+id).dataset.disabledReason='All beds have queued work. Wait for that work to finish before changing care settings.';
  const irrigation=content.querySelector('#farm-irrigation');irrigation.checked=common(care,'irrigation')==='true';irrigation.indeterminate=care.length>0&&common(care,'irrigation')==='';

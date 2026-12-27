@@ -5,6 +5,7 @@ import {profileFor} from './resident-personality.js';
 import {workPreference,aspirationStatus} from './resident-mind.js';
 import {nodeIndex,tendedProjects} from './wild-land.js';
 import {daysToHarvest} from './cultivation.js';
+import {restedPace} from './house-comfort.js';
 
 export const disciplines={
   farming:'Farming', cooking:'Cooking', preservation:'Food preservation', building:'Construction',
@@ -42,7 +43,7 @@ export function practise(s,r,field,dt){
       r.practice[field]=practice;
     }else r.practice[field]=Math.min(1500,practice+time);
   }
-  return 1+rank*.02;
+  return (1+rank*.02)*restedPace(s,r);
 }
 export function rememberAssignment(s,r){
   if(r.operation!=null || r.job!=null)

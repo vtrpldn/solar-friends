@@ -2,11 +2,13 @@ import {shelterGoats} from './animal-care.js';
 import {recoveryRate} from '../library/physical-calibration.js';
 import {eventSiteError} from './village-life.js';
 import {installedProjectMaterials} from './project-materials.js';
+import {fittedItems} from './field-fittings.js';
 import {nodesChanged} from './wild-land.js';
 // Dismantling conserves ownership: one project becomes recovered stock plus waste.
 export function removalYield(p,defs,recipes,mode){
  const items=installedProjectMaterials(p,defs);
  for(const recipe of [p.solarUpgrade&&'solar_upgrade',p.coldStorage&&'cold_storage',p.desalination&&'desalination'])if(recipe)for(const [id,n]of Object.entries(recipes[recipe].input))items[id]=(items[id]||0)+n;
+ for(const [id,n]of Object.entries(fittedItems(p.cultivation?.beds)))items[id]=(items[id]||0)+n;
  if(p.key==='goat-pasture-empty'&&p.stocked)items.goats=(items.goats||0)+2;
  const recovered={},lost={};
  for(const [id,n]of Object.entries(items)){

@@ -670,7 +670,7 @@ function waitingLoads() {
   let count = 0;
   for (const p of s.projects) {
     const def = PROJECTS[p.key];
-    if (!def || def.natural || p.natural || p.pendingMaterials || p.removal || !(def.work > 0) || p.work >= def.work) continue;
+    if (!def || def.natural || p.natural || p.pendingMaterials || p.localSupply || p.removal || !(def.work > 0) || p.work >= def.work) continue;
     const carried = s.people.reduce((n, r) => n + (r.job === p.id && r.cargo ? r.haulLoads || 1 : 0), 0);
     count += Math.max(0, requiredLoads(p) - p.delivered - (p.staged || 0) - carried);
   }
@@ -2809,7 +2809,7 @@ function renderUI() {
     s.events,
     s.people.map((r) => [r.home, r.action, r.unpack?.load, r.unpack?.phase, r.canoe?.stage, r.job, r.cargo, r.stockRun, r.haulLoads, r.tentPhase, r.needTask?.label, r.needBlocked, Math.floor(r.work/10), JSON.stringify(r.friendships), JSON.stringify(r.mind), downtimeLabel(r), r.needTask?.elapsed>0, ...needMeters(r).map(([,value])=>Math.round(value))]),
     s.projects.map((p) => [
-      p.id, p.delivered, p.staged, p.pendingMaterials, p.stores, p.storagePaused,
+      p.id, p.delivered, p.staged, p.pendingMaterials, p.localSupply, p.stores, p.storagePaused,
       p.removal && [p.removal.status,!!p.removal.work,Math.floor(100*p.removal.work/p.removal.required)],
       Math.floor((p.work / PROJECTS[p.key].work) * 100),
     ]),

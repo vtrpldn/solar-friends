@@ -4,6 +4,8 @@ import {cropStress,validCropStress} from './crop-stress.js';
 import {materialMass} from './material-measures.js';
 import {GAME_DAY,growthRate} from './biological-production.js';
 import {CROPS,SEED_IDS} from './crops.js';
+import {loadedRecipe} from './batch-loads.js';
+import {FITTINGS,FIT_ACTIONS,fitError,fitSpec,finishFitting,waterFactor,supportFactor,MAX_SUPPORT,plantOnTrellis,validFittings} from './field-fittings.js';
 export {CROPS};
 const MAX_POLLINATION=.12;
 const bedCondition=b=>Math.min(1,b.moisture/.4)*(.3+.7*b.fertility)*(1/(1+Math.max(0,b.density-1)));
@@ -26,7 +28,7 @@ export const harvestExpired=(b,time)=>b.stage==='harvestable'&&harvestFactor(b,t
 export const harvestYield=(b,time)=>Math.floor(edibleYield(b,time));
 function edibleYield(b,time){
  const health=b.stage==='failed'?0:Math.min(b.elapsed?Math.max(0,1-b.stress/b.elapsed):1,1-(b.droughtDamage||0));
- return b.w*b.d*CROPS[b.crop].yieldKg*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)*health*harvestFactor(b,time)*(1+(b.pollination||0))*(b.browsed?.92:1);
+ return b.w*b.d*CROPS[b.crop].yieldKg*supportFactor(b)*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)*health*harvestFactor(b,time)*(1+(b.pollination||0))*(b.browsed?.92:1);
 }
 // Per-site switch for seed and compost orders. Unset follows the village Auto-buy setting.
 export const farmAutoBuy=(s,p)=>p?.autoBuyInputs??s.autoBuy!==false;
@@ -48,7 +50,7 @@ function nextPlanting(b,edibleKg){
  if(crop.legume)b.legumeCredit=LEGUME_CREDIT*Math.min(1,edibleKg/(b.w*b.d*crop.yieldKg));
  if(cropId(b.rotation))[b.crop,b.rotation]=[b.rotation,b.crop];
 }
-export const FARM_ACTIONS=['prepare','plant','harvest','clear','amend','collect'];
+export const FARM_ACTIONS=['prepare','plant','harvest','clear','amend','collect',...Object.keys(FIT_ACTIONS)];
 export const CULTIVATION_KEYS=['field','garden','greenhouse'];
 export const fieldSizeValid=size=>Array.isArray(size)&&size.length===2&&size.every(n=>Number.isInteger(n)&&n>=2&&n<=32);
 export function bedLayout(p){
@@ -75,7 +77,7 @@ export function bedWorld(p,b,size){
  const a=(p.rotation||0)*Math.PI/2;
  return {x:p.x+(size[0]-1)/2+(Math.cos(a)*b.x+Math.sin(a)*b.z)/2,z:p.z+(size[1]-1)/2+(-Math.sin(a)*b.x+Math.cos(a)*b.z)/2};
 }
-export function farmRecipe(op,recipes){return op?.farm?{...recipes[op.recipe],input:op.input,output:op.harvestOutput||{},work:op.farm.work}:recipes[op?.recipe];}
+export function farmRecipe(op,recipes){return op?.farm?{...recipes[op.recipe],input:op.input,output:op.harvestOutput||{},work:op.farm.work}:loadedRecipe(op?.recipe,recipes[op?.recipe],op?.load);}
 export function farmJobError(s,p,b,action){
  if(!b||!FARM_ACTIONS.includes(action))return 'Choose a bed and an action.';
  if((s.operations||[]).some(o=>o.site===p.id&&!o.done&&(o.farm?.bed===b.id||(!o.farm&&!o.water))))return 'This bed already has work pending.';
@@ -85,24 +87,28 @@ export function farmJobError(s,p,b,action){
  if(action==='harvest'&&harvestExpired(b,s.time))return 'The harvest has expired. Clear this bed before replanting.';
  if(action==='harvest'&&b.stage!=='harvestable')return 'This crop is not ready for harvest.';
  if(action==='clear'&&!['growing','harvestable','failed'].includes(b.stage))return 'There is no standing crop to clear.';
+ if(FIT_ACTIONS[action])return fitError(b,action);
  if(action==='collect'&&b.residueKg<1)return 'At least 1 kg of residues is needed for collection.';
  return '';
 }
 export const seedUnits=b=>Math.max(1,Math.ceil(b.w*b.d*b.density/4));
 export function farmJobSpec(b,action){
+ if(FIT_ACTIONS[action])return fitSpec(b,action);
  const area=b.w*b.d;
  return {input:action==='plant'?{[`${b.crop}_seed`]:seedUnits(b)}:action==='amend'?{compost:Math.ceil(area*.5)}:{},work:Math.ceil(area*(['plant','harvest'].includes(action)?b.density:1)*({prepare:18,plant:12,harvest:15,clear:8,amend:5,collect:5}[action]))};
 }
-const potentialBiomass=b=>b.w*b.d*(CROPS[b.crop].yieldKg*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)+CROPS[b.crop].residue);
+const potentialBiomass=b=>b.w*b.d*(CROPS[b.crop].yieldKg*supportFactor(b)*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)+CROPS[b.crop].residue);
 export function finishFarmJob(s,p,op){
  const b=p.cultivation.beds[op.farm.bed],crop=CROPS[b.crop],area=b.w*b.d;
  let output={};
- switch(op.farm.action){
+ if(FIT_ACTIONS[op.farm.action])finishFitting(b,op.farm.action);
+ else switch(op.farm.action){
  case 'prepare':b.stage='prepared';break;
  case 'plant':
   if(b.legumeCredit&&!crop.legume)b.fertility=Math.min(1,b.fertility+b.legumeCredit);
   delete b.legumeCredit;
   delete b.browsed;delete b.pollination;
+  plantOnTrellis(b);
   if(s.mode==='sandbox'&&b.plantedAt!=null)b.sandboxHarvestAt=s.time+crop.days*GAME_DAY;
   Object.assign(b,{stage:s.mode==='sandbox'?'harvestable':'growing',growth:s.mode==='sandbox'?1:0,stress:0,elapsed:0,drySeconds:0,droughtDamage:0,plantedAt:s.time});
   {const seeds=materialMass(op.input),grown=s.mode==='sandbox'?potentialBiomass(b):0;b.sownSeedKg+=seeds;b.grownBiomassKg+=grown;b.standingBiomassKg=seeds+grown;}
@@ -155,7 +161,7 @@ export function cultivationStep(s,dt,useWater,defs){
     if(s.mode==='sandbox')continue;
     const growing=b.stage==='growing',standing=growing||b.stage==='harvestable',crop=CROPS[b.crop],capacity=area*16;
     // Hot air dries soil faster: about 5% more water per degree above 22 °C.
-    const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days*(p.billOfMaterials?.ollas ? .8 : 1);
+    const demand=area*(standing?crop.water*b.density:1)*(1-.4*b.cover)*heat*days*waterFactor(p,b);
     const rain=p.key!=='greenhouse'?area*rainRate*24*days:0;
     const refill=Math.max(0,demand-rain)+area*2*days;
     const irrigate=standing&&!harvestExpired(b,s.time)&&b.irrigation&&s.infrastructure?.nodes[p.id]?.enabled!==false&&b.moisture<.75&&rain<demand&&useWater(s,p.id,refill,true)?refill:0;
@@ -184,6 +190,7 @@ export function validCultivation(s){
   if(p.key==='field'&&!fieldSizeValid(p.fieldSize))return false;
   if(p.autoBuyInputs!==undefined&&(typeof p.autoBuyInputs!=='boolean'||!CULTIVATION_KEYS.includes(p.key)))return false;
   if(p.harvestRemainder && Object.entries(p.harvestRemainder).some(([crop,n])=>!Object.hasOwn(CROPS,crop)||!Number.isFinite(n)||n<0||n>=1))return false;
+  if(!validFittings(p))return false;
   if(!p.cultivation)continue;
   const layout=bedLayout(p),f=p.cultivation;
   if(!CULTIVATION_KEYS.includes(p.key)||f.version!==1||!Array.isArray(f.beds)||f.beds.length!==layout.length)return false;
@@ -209,11 +216,11 @@ export function validCultivation(s){
   const spec=farmJobSpec({...b,crop:o.farm.crop,density:o.farm.density},o.farm.action);
   if(spec.work!==o.farm.work||JSON.stringify(spec.input)!==JSON.stringify(o.input))return false;
   if(o.waitingSeeds!==undefined&&(o.waitingSeeds!==true||o.done||!['plant','amend'].includes(o.farm.action)||o.phase!=='pickup'||o.work!==0))return false;
-  if(!o.input||Object.entries(o.input).some(([id,n])=>!['compost',...SEED_IDS].includes(id)||!Number.isInteger(n)||n<0||n>100))return false;
+  if(!o.input||Object.entries(o.input).some(([id,n])=>!['compost',...Object.keys(FITTINGS),...SEED_IDS].includes(id)||!Number.isInteger(n)||n<0||n>100))return false;
   // A returning load can include pollination and a fractional kilo from other beds.
   // The bed may already have rotated, so use the harvested crop recorded on the job.
   const bonus=o.farm.crop==='pumpkin'&&p.key!=='greenhouse'?MAX_POLLINATION:0;
-  const maxKg=Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg*(1+bonus));
+  const maxKg=Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg*(1+bonus)*MAX_SUPPORT);
   if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps','stalks'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'||id==='stalks'?1000000:maxKg)))return false;
  }
  return true;

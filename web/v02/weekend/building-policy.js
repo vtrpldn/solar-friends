@@ -69,13 +69,13 @@ export function targetPlan(s,site,recipes,api){
   }
   const growth=shelfUnits(batch.output)-shelfUnits(batch.input);
   if(growth>api.capacity(s)-api.stored(s)-pendingUnits(s,recipes))return wait('Waiting for storage space.');
-  return {stock,recipe,reason:'Next batch requested.'};
+  return {stock,recipe,load:Math.ceil((target-stock)/batch.output[mainProduct(batch)]),reason:'Next batch requested.'};
 }
 export function runTargets(s,defs,recipes,api){
   if(s.stage!=='playing'||s.mode==='sandbox')return;
   for(const site of tendedProjects(s,defs)){
     if(!site.replenish)continue;
     const plan=targetPlan(s,site,recipes,api);
-    if(plan.recipe)api.queue(s,site.id,plan.recipe);
+    if(plan.recipe)api.queue(s,site.id,plan.recipe,undefined,plan.load);
   }
 }

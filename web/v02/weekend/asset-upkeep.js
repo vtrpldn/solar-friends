@@ -1,3 +1,4 @@
+import {weathering} from './house-comfort.js';
 import {practise} from './resident-decisions.js';
 import { brl } from "./money.js";
 import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze} from './animal-care.js';
@@ -86,9 +87,7 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
   // Loose natural resources and plain structures need no upkeep at all.
   if(!upkeepKind(d.kind)&&!p.solarUpgrade&&!(projectMaterials(p,defs)?.batteries>0))continue;
   const shell=p.localDesign&&d.kind==='home'?p.billOfMaterials:null;
-  const exposure=shell&&(shell.thatch||shell.adobe_bricks||shell.lattice||shell.rammed);
-  const weathering=exposure&&s.rain?(shell.plaster?1.15:2):1;
-  const interval=INTERVALS[d.kind]/weathering;
+  const interval=INTERVALS[d.kind]/weathering(shell,s.rain);
   if(REPLACEMENT_YEARS[d.kind]){
    p.assetAgeDays=(p.assetAgeDays||0)+dt/GAME_DAY;
    if(u.automatic&&p.assetAgeDays>=REPLACEMENT_YEARS[d.kind]*365&&!u.jobs.some(j=>j.target===p.id&&!j.done)){
