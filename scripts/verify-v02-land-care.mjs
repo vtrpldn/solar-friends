@@ -57,6 +57,15 @@ import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
   let q;for(let x=-60;x<60&&!q;x+=8)q=strokeQuote(s,x,-40,'raise',8);
   assert.equal(q.cost,0);
 }
+{ // Tables, tarps and garden beds go up on the slope as it is.
+  const {s}=village({seed:42});
+  s.elevationSeed=7;
+  for(const key of ['gathering','tarp-stores','garden','shed']){
+    let most=0;
+    for(let x=6;x<58;x+=2)for(let z=6;z<58;z+=2)if(!placementError(s,key,x,z)){const q=siteGrading(s,key,x,z);most=Math.max(most,q.hours+q.cost);}
+    assert.equal(most>0,key==='shed',key);
+  }
+}
 { // Small sites are dug level by hand before building starts; big ones hire the machine if it can be paid.
   const {s}=village({seed:42,money:50000,materials:{food:300},wood:0});
   tick(s,.1);

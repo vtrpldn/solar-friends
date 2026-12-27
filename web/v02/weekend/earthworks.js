@@ -68,6 +68,13 @@ export function undoShaping(s,history){
   return {result,refund};
 }
 
+// Camp gear and garden furniture stand on legs and posts cut to the ground, and beds are dug along
+// the slope. Nobody levels a site for them.
+const ON_LEGS=new Set(['gathering','table-canopy','rain-tent','tarp-stores','covered-stores','camp-kitchen','food-safe','rain-barrel',
+  'canvas-tent-teal','canvas-tent-ochre','fire-circle','tool-rack','woodpile','supply-5','picnic-table','garden-bench','clothesline',
+  'hammock','wayfinding-sign','wash-station','farm-gate','seedling-bench','streetlight','drying-rack','solar-dryer','apiary']);
+export const needsLevelling=(key,def)=>!ON_LEGS.has(key)&&def.kind!=='garden';
+
 // Levelling a building site. `pad` comes from foundationPad and has not been added yet.
 export function gradingQuote(s,pad){
   if(!pad||s.mode==='sandbox')return {volume:0,cost:0,hours:0};

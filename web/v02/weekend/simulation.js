@@ -25,7 +25,7 @@ import {prepareForStorm,prepareForDrySpell,stormStep,validStorms} from './storms
 import {fishRecovery} from './nature-benefits.js';
 import {validStudy} from './field-study.js';
 import {slopeFactor,roadSlopeFactor,STEEPEST} from './slope.js';
-import {byHand,digLabour,gradingQuote,payGrading,refundGrading,validGrading} from './earthworks.js';
+import {byHand,digLabour,gradingQuote,needsLevelling,payGrading,refundGrading,validGrading} from './earthworks.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
@@ -2448,7 +2448,7 @@ function gradeFoundation(s, key, x, z, rotation = 0) {
 // What levelling this site would move and cost; nothing for sites that need no foundation.
 export function siteGrading(s, key, x, z, rotation = 0) {
   const [w, d] = footprint({ key, rotation });
-  return gradingQuote(s, needsFoundation(s,key,x,z,[w,d]) ? foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads) : null);
+  return gradingQuote(s, needsLevelling(key,PROJECTS[key]) && needsFoundation(s,key,x,z,[w,d]) ? foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads) : null);
 }
 export function plan(s, key, x, z, rotation = 0) {
   return planSite(s,key,x,z,rotation,false);

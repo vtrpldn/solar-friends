@@ -29,7 +29,7 @@ The wind comes with about a tenth of days that are wet enough, which gives five 
 
 ### Slopes and earthworks
 
-Hillsides of 25% or more take 1.6 times as long to walk, so residents go around them where they can. A made path halves the penalty, and shaping the land removes it. Shaping land costs R$6 per cubic metre for a hired backhoe. A building site must be level before work starts. Residents dig up to 20 m³ by hand, at 3.96 person-hours per cubic metre ([SINAPI 93358](https://orcamentor.com/composicao/93358/)). For more, the village hires the backhoe, or digs it all by hand if it can't pay. The hire comes back if the plan is cancelled before building starts. The machine's own few hours on site are not simulated. Undoing a stroke before time passes returns the money. Sandbox land is free to shape.
+Hillsides of 25% or more take 1.6 times as long to walk, so residents go around them where they can. A made path halves the penalty, and shaping the land removes it. Shaping land costs R$6 per cubic metre for a hired backhoe. A building site must be level before work starts. Camp gear, garden furniture, lamps and drying racks stand on legs or posts cut to the ground, and garden beds follow the slope, so those need no levelling. Residents dig up to 20 m³ by hand, at 3.96 person-hours per cubic metre ([SINAPI 93358](https://orcamentor.com/composicao/93358/)). For more, the village hires the backhoe, or digs it all by hand if it can't pay. The hire comes back if the plan is cancelled before building starts. The machine's own few hours on site are not simulated. Undoing a stroke before time passes returns the money. Sandbox land is free to shape.
 
 ## Authored watershed behavior
 
