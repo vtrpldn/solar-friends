@@ -68,7 +68,11 @@ import { STORAGE_KINDS, crewLimit, carriedLoads, crewEfficiency, depotLoadCount 
 import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} from './world-settings.js';
 import {depositCapacity} from './land-layout.js';
 import {idleActivity,clearDowntime,downtimeInvalid} from './resident-downtime.js';
-import {workMultiplier,profileFor} from './resident-personality.js';
+import {workMultiplier,profileFor,keeperOf} from './resident-personality.js';
+import {BUS_STOP as ROAD_EXIT} from './outside-work.js';
+import {workPace,tirePace,waterAhead} from './wellbeing.js';
+import {farewellTurn,awayTooRecently,cameBack} from './departures.js';
+import {visitRefusal,settleIn} from './newcomer-visit.js';
 import {assignmentScore,discipline,level,practise,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
 import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed } from "./resident-needs.js";
@@ -1109,7 +1113,8 @@ export function maintainWater(s) {
     queueWater(s,source?.id??-1,n.id,'fresh');
   }
   for(const n of nodeIndex(sys).live) {
-    if(n.maintainFresh && n.capacity[0] && n.water[0]<drinkingReserve(s,n)-Math.min(12,drinkingReserve(s,n)*.25) &&
+    const reserve=Math.min(n.capacity[0],drinkingReserve(s,n)*(waterAhead(s)?1.5:1));
+    if(n.maintainFresh && n.capacity[0] && n.water[0]<reserve-Math.min(12,reserve*.25) &&
       !s.operations?.some(o=>!o.done && o.water && o.site===n.id)) queueWater(s,waterSource(sys,n),n.id);
     // Existing saves can still carry the old automatic default on processors.
     if(n.maintainSanitation && !treatsSewage(n) && [2,3].some(i=>n.capacity[i]>0 && n.water[i]>=n.capacity[i]*.5))queueSanitation(s,n.id);
@@ -1414,7 +1419,7 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
   if(recipe.craft) {
     op.crafter=r.id;
     op.work+=dt*practiceCraft(r,recipe,dt)*hydrationWorkFactor(r);
-  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (recipe.kind==='kitchen'?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
+  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (recipe.kind==='kitchen'?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * workPace(s,r) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
   r.work += dt;
   r.energy = Math.max(0, r.energy - dt * 0.12);
   if(op.work>=recipe.work*(BIOLOGY[op.recipe]?.plantingFraction??.5) && beginBiology(s,op,r))return true;
@@ -1716,7 +1721,7 @@ export function requiredLoads(key) {
     0,
   );
 }
-import {CAST,connections,FOUNDERS,names,validRoster,rhythm,recognize} from '../residents/roster.js';
+import {CAST,connections,FOUNDERS,names,validRoster,validResidents,rhythm,recognize} from '../residents/roster.js';
 export const NAMES = FOUNDERS.map(id=>names[id]);
 
 export function createResidentState(id,x,z){
@@ -1818,6 +1823,8 @@ function sandboxSupplies(s) {
     if (id !== "wood") s.materials[id] = 9999;
   refreshSandboxFood(s);
 }
+// The line belongs to whoever here cares most about the subject.
+const speaker=(s,subject)=>keeperOf(s.people,subject).name;
 export function say(s, text, key = null) {
   recordEvent(s, text, key);
   if (key === "water-purified") return;
@@ -2097,7 +2104,7 @@ export function chooseCamp(s, id, { unpack = false, moved = false } = {}) {
   if (s.opening)
     say(
       s,
-      "Iara: We have tents, meals and drinking water. There’s a spare tarp in the supplies if the weather turns.",
+      "We have tents, meals and drinking water. There’s a spare tarp in the supplies if the weather turns.",
     );
   say(s, unpack ? "The site is marked. The tents and camping gear are still in the cars; everyone starts carrying them over." : `${c.name}: unpack first, then choose what matters most.`);
   return true;
@@ -3450,7 +3457,7 @@ export function homeResidents(s, id) {
 export function applicants(s){
   const week=Math.floor(clock(s.time).absoluteDay/7);
   const members=new Map(s.people.map(r=>[r.id,r]));
-  const pool=CAST.filter(id=>!members.has(id)||members.get(id).joinedWeek===week);
+  const pool=CAST.filter(id=>members.has(id)?members.get(id).joinedWeek===week:!awayTooRecently(s,id));
   if(s.mode==='sandbox')return pool.filter(id=>!members.has(id));
   if(!pool.length)return [];
   return Array.from({length:Math.min(3,pool.length)},(_,i)=>pool[(week*3+i)%pool.length])
@@ -3479,11 +3486,15 @@ export function welcomeResident(s,id,homeId){
     return 'This invitation is no longer available.';
   const place=welcomeHomes(s,id).find(p=>p.home.id===homeId);
   if(!place)return 'Choose a reachable, open home with a free bed.';
+  const refusal=visitRefusal(s,id,names[id],PROJECTS);
+  if(refusal)return refusal;
   const r=createResidentState(id,s.stock.x,s.stock.z);
+  cameBack(s,id);
   r.joinedWeek=Math.floor(clock(s.time).absoluteDay/7);
   r.home=homeId;
   s.people.push(r);
   fieldNote(s,'arrival',r.name+' moved in. The household now needs about '+s.people.length*3+' portions a day.',[id]);
+  settleIn(s,r,PROJECTS);
   recognize(s.people);
   beginWelcome(s,r,place.home);
   return '';
@@ -4082,7 +4093,7 @@ function residentNeedsStep(s, ctx) {
     decayNeeds(s,r,i,dt);
     noticeAspiration(s,r,PROJECTS,ctx.sites);
     // Being awake is tiring even when no construction is underway.
-    if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*.035);
+    if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*.035*tirePace(s));
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;
     const sleepNight=Math.floor((hours-5)/24);
     if(!r.canoe && !r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !(foodPortions(s))) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
@@ -4515,6 +4526,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         if (!advanceNeed(s,r,dt,needApi)) outsideWorkStep(s,r,dt,go,say,materialText);
         continue;
       }
+      if (r.farewell && farewellTurn(s, r, ROAD_EXIT, go)) continue;
       if (s.stage === "evening") {
         r.action = "meal";
         go(s, r, restSpot(s, i));
@@ -4736,7 +4748,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         PROJECTS[p.key].work,
         p.work +
           dt *
-            practise(s,r,'building',dt) * workMultiplier(r,p.key) * (p.localDesign&&PROJECTS[p.key].kind==='home'?PROJECTS[p.key].construction.hours/assemblyHours(PROJECTS[p.key],p.billOfMaterials):1) *
+            practise(s,r,'building',dt) * workMultiplier(r,p.key) * workPace(s,r) * (p.localDesign&&PROJECTS[p.key].kind==='home'?PROJECTS[p.key].construction.hours/assemblyHours(PROJECTS[p.key],p.billOfMaterials):1) *
             crewEfficiency(s.people.filter(other=>other.job===p.id&&other.action==='build').length) *
             useEquipment(s,r,"carpentry-tools",`job:${p.id}`,dt,PROJECTS[p.key].work) *
             (s.opening &&
@@ -4766,11 +4778,11 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
           const progress = openingProgress(s, PROJECTS);
           for (const [key, line] of Object.entries({
             gathering:
-              "Luz: Somewhere to sit together. This is starting to feel like our place.",
+              speaker(s,'company')+": Somewhere to sit together. This is starting to feel like our place.",
             shelter:
-              "Nina: A dry place to take a break. We can stop rushing when the rain comes.",
+              speaker(s,'wash')+": A dry place to take a break. We can stop rushing when the rain comes.",
             supplies:
-              "Bento: Tools and supplies are protected. We can save the rest of our money for tomorrow.",
+              speaker(s,'shelter')+": Tools and supplies are protected. We can save the rest of our money for tomorrow.",
           })) {
             if (progress[key] && !s.opening[key]) {
               s.opening[key] = true;
@@ -4806,8 +4818,8 @@ function restoreState(text, fail) {
       s.version !== 2 ||
       !["arrival", "playing", "evening"].includes(s.stage) ||
       !Array.isArray(s.people) ||
-      !validRoster(s.people.map(r=>r?.id)) ||
-      (s.foundingCount!==undefined && (!Number.isInteger(s.foundingCount) || s.foundingCount<5 || s.foundingCount>s.people.length)) ||
+      !validResidents(s.people.map(r=>r?.id)) ||
+      (s.foundingCount!==undefined && (!Number.isInteger(s.foundingCount) || s.foundingCount<5 || s.foundingCount>CAST.length)) ||
       !Array.isArray(s.projects) ||
       s.projects.length > 128 * 128
     )

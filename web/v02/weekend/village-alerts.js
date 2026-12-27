@@ -12,6 +12,7 @@ import {equipmentSummary} from './equipment.js';
 import {projectLabel} from './project-names.js';
 import {clock} from './village-life.js';
 import {HOUR} from './weather.js';
+import {undecided} from './roda-choices.js';
 
 const names = residents => residents.map(r => r.name).join(', ');
 
@@ -112,6 +113,16 @@ export function villageAlerts(s, needs) {
     if (broken.length) add('equipment', false, 'Equipment needs repair',
       broken.map(id => MATERIALS[id].name).join(', ') + ' · No working spares left. Queue a repair at a workshop.',
       'Review repairs', 'crafting', {section: 'repair'});
+  }
+  if (story) {
+    const leaving = s.people.find(r => r.wellbeing?.leaving && !r.farewell), waiting = undecided(s);
+    if (leaving) add('leaving', true, leaving.name + ' is thinking about leaving',
+      'They will decide on Day ' + (leaving.wellbeing.leaving.decide + 1) + ' unless things get better.', 'See what they need', 'neighbours', {section: 'roda'});
+    else if (waiting.length) add('roda', false, waiting.length === 1 ? 'The roda has a question for you' : 'The roda has ' + waiting.length + ' questions for you',
+      names(waiting.map(item => s.people.find(r => r.id === item.speaker))) + ' asked for a decision before next Sunday.', 'Answer', 'neighbours', {section: 'roda'});
+    const ill = s.people.filter(r => r.wellbeing?.ill);
+    if (ill.length) add('illness', false, ill.length === 1 ? ill[0].name + ' is ill' : ill.length + ' residents are ill',
+      names(ill) + (ill.length === 1 ? ' works' : ' work') + ' slowly until rested, fed and watered.', 'Check needs', ill.some(r => ['food', 'rest'].includes(r.wellbeing.ill.cause)) ? 'food' : 'water');
   }
   const stranded = sites.filter(p => p.noAccessUntil > s.time && !p.removal && !p.natural && !PROJECTS[p.key].natural);
   if (stranded.length) {

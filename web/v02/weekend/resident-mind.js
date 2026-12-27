@@ -3,7 +3,8 @@ import {calendar} from './weather.js';
 import {hobbyFor} from './personal-hobbies.js';
 import {scriptFor} from './resident-dialogue.js';
 import {foodPortions} from './food-storage.js';
-import {profileFor,leisureRank} from './resident-personality.js';
+import {profileFor,leisureRank,keeperOf} from './resident-personality.js';
+import {COMFORTS,SPEAK_UP,strainOf} from './wellbeing.js';
 
 const PHYSICAL = ['hunger', 'hydration', 'bladder', 'bowels', 'hygiene'];
 const TOPICS = {
@@ -58,17 +59,39 @@ export function concern(s, r) {
 }
 // What a friend would say to the others: about the village and how they are, not a passing bodily need.
 export function sharedConcern(s,r){
-  return meetingConcern(s,r)?.text??null;
+  return passingConcern(s,r)?.text??null;
 }
+// Wishing for a house or a hammock is for the roda, not for every conversation.
+const passingConcern=(s,r)=>CONCERNS.filter(topic=>!COMFORTS.includes(topic))
+  .map(topic=>meetingConcern(s,r,topic)).find(Boolean)??null;
+const CONCERNS=['rest','food','water','wash','social','fun','home','place'];
+const SAYS={
+  rest:'I am worn out. I need the pace to ease for a while.',
+  food:'The pantry is getting low. I want us to have enough to share.',
+  water:'We need reliable drinking water. I want to help sort it out.',
+  wash:'I would feel better if there were always time and water to wash up.',
+  social:'I would like a little company.',
+  fun:'I need a little time for something I enjoy.',
+  home:'I have been in a tent for weeks. I would like a door of my own.',
+  place:'There is nowhere here to just unwind at the end of a day.',
+};
+export function concernText(topic,r){
+  if(topic==='social' && profileFor(r).interests.includes('community'))return 'I miss sitting down with someone without rushing.';
+  return SAYS[topic];
+}
+// Anyone can raise anything that has been going on for them. Someone has to
+// notice a low pantry before it hurts, and that is whoever knows food best.
 export function meetingConcern(s,r,topic){
-  const wants=key=>!topic||key===topic;
-
-  if(wants('rest')&&(r.energy < 35))return {topic:'rest',text:'I am worn out. I need the pace to ease for a while.'};
-  if(wants('food')&&(r.id === 'iara' && foodPortions(s) < s.people.length))return {topic:'food',text:'The pantry is getting low. I want us to have enough to share.'};
-  if(wants('water')&&(r.id === 'caua' && s.infrastructure?.thirst))return {topic:'water',text:'We need reliable drinking water. I want to help sort it out.'};
-  if(wants('wash')&&(r.id === 'nina' && r.needs?.hygiene < 40))return {topic:'wash',text:'I would feel better after washing up.'};
-  if(wants('social')&&(r.needs?.social < 35))return {topic:'social',text:r.id === 'luz' ? 'I miss sitting down with someone without rushing.' : 'I would like a little company.'};
-  if(wants('fun')&&(r.needs?.fun < profileFor(r).temperament.breakAt))return {topic:'fun',text:'I need a little time for something I enjoy.'};
+  const now={
+    rest:()=>r.energy < 35,
+    food:()=>foodPortions(s) < s.people.length && keeperOf(s.people,'food')===r,
+    water:()=>s.infrastructure?.thirst && keeperOf(s.people,'water')===r,
+    wash:()=>r.needs?.hygiene < 30,
+    social:()=>r.needs?.social < 35,
+    fun:()=>r.needs?.fun < profileFor(r).temperament.breakAt,
+  };
+  for(const key of topic?[topic]:CONCERNS)
+    if(strainOf(r,key)>=SPEAK_UP || now[key]?.())return {topic:key,text:concernText(key,r)};
   return null;
 }
 
@@ -86,7 +109,7 @@ export function conversationFor(s, a, b) {
 
 function conversationTopic(s, a, b) {
   const worried = [a, b].find(r => concern(s, r));
-  if (worried) return {kind: 'support', topic: 'how things are going', worried: worried.id, reason: concern(s, worried)};
+  if (worried) return {kind: 'support', topic: 'how things are going', worried: worried.id, reason: concern(s, worried), about: passingConcern(s, worried)?.topic};
   const shared = profileFor(a).interests.filter(topic => profileFor(b).interests.includes(topic));
   if (shared.length) {
     const count = (a.mind?.memories || []).filter(m => m.kind === 'conversation').length;

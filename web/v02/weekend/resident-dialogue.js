@@ -1,7 +1,6 @@
 import {newcomers} from '../residents/newcomers.js';
 import {connections,rhythm} from '../residents/roster.js';
 import {profileFor} from './resident-personality.js';
-import {foodPortions} from './food-storage.js';
 
 // The first person in each key opens the scene. Four beats fit the existing
 // greeting, alternating gestures and short goodbye of an 18-second visit.
@@ -102,9 +101,9 @@ export function needVoice(r){
   return ['hydration','hunger','hygiene','social','fun'].find(k=>needs[k]<35)?.replace('social','company');
 }
 
-function support(s,r,other){
-  const issue=needVoice(r) || (r.id==='iara' && foodPortions(s)<s.people.length?'pantry':
-    r.id==='caua' && s.infrastructure?.thirst?'hydration':r.id==='nina' && r.needs.hygiene<40?'hygiene':'fun');
+const issues={food:'pantry',water:'hydration',wash:'hygiene',rest:'tired',social:'company'};
+function support(s,r,other,about){
+  const issue=needVoice(r) || issues[about] || 'fun';
   if(issue==='company')return [voice(r,issue),voice(other,'answer'),voice(r,'relief'),
     other.friendships?.[r.id]>=64?voice(other,'close'):'Stay a little longer, '+r.name+'.'];
   const reply={
@@ -160,7 +159,7 @@ export function scriptFor(s,a,b,exchange){
   // Sometimes company itself is the remedy. Even a lonely friend gets to
   // talk about something they love instead of always asking for reassurance.
   if(exchange.worried && (needVoice(worried)!=='company' || count%3===0)){
-    const lines=support(s,worried,other);
+    const lines=support(s,worried,other,exchange.about);
     return {...exchange,lead:worried.id,lines,reason:lines[0]};
   }
   const local=localScene(s,a,b,count);

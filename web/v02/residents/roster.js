@@ -9,6 +9,12 @@ export const names = {
 export const CAST=Object.keys(names);
 export const MAX_RESIDENTS=20;
 
+// A saved village: friends may have left since it was founded, but nobody appears twice.
+export function validResidents(ids){
+  return Array.isArray(ids) && ids.length>0 && ids.length<=MAX_RESIDENTS && new Set(ids).size===ids.length &&
+    ids.every(id=>typeof id==='string' && Object.hasOwn(names,id));
+}
+// The group a new village starts with.
 export function validRoster(ids){
   return Array.isArray(ids) && ids.length<=MAX_RESIDENTS &&
     FOUNDERS.every((id,i)=>ids[i]===id) && new Set(ids).size===ids.length &&
