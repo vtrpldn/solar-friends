@@ -4,6 +4,7 @@
 import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
 import {ensureFoodStorage,foodReserve,FOOD_DAYS} from './food-storage.js';
 import {CROPS} from './crops.js';
+import {daysToHarvest,harvestYield} from './cultivation.js';
 import {tendedProjects} from './wild-land.js';
 import {DAY} from './weather.js';
 
@@ -93,4 +94,19 @@ export function stockFuel(s,projects,recipes,api){
  // Branches on their way come free. Pay only when no patch is left, or the stove is already cold.
  if(have<target&&(have<=api.count(s,FUEL)||api.count(s,FUEL)<1)&&api.buy(s,FUEL))return 'buy';
  return result;
+}
+
+// Meals the kitchens could make from beds that ripen within `days`, soonest first: [{day, meals}].
+export function harvestMeals(s,projects,recipes,days){
+ const sites=kitchens(s,projects);
+ if(!sites.length)return [];
+ const known=cropRecipes(recipes,!sites.some(p=>projects[p.key].kind==='kitchen')),coming=[];
+ for(const p of tendedProjects(s,projects))for(const b of p.cultivation?.beds||[]){
+  const recipe=known[b.crop],growing=b.stage==='growing';
+  if(!recipe||!growing&&b.stage!=='harvestable')continue;
+  const ripe=growing?daysToHarvest(s,p,b):0;
+  // Picking and cooking take about a day.
+  if(ripe+1<days)coming.push({day:ripe+1,meals:Math.floor(harvestYield(b,s.time)/recipe.input[b.crop])*recipe.output.meals});
+ }
+ return coming.filter(c=>c.meals>0).sort((a,b)=>a.day-b.day);
 }

@@ -43,3 +43,5 @@ function freightBudget(s,projects,extra){
  const value={trips,cost:Math.round(cost*100)/100,...(truck?{truck}:{})};cache.set(s,{key,value});return value;
 }
 export function spendableMoney(s){return Math.max(0,Math.round((s.money-collectionBudget(s).cost)*100)/100);}
+// The cash reserve is for food and bills. Building may only use what is above it.
+export function buildingMoney(s){return Math.max(0,Math.round((spendableMoney(s)-(s.expansionReserve??0))*100)/100);}

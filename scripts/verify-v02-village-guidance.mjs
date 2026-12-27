@@ -13,7 +13,7 @@ const before=save(s), pantry=provisions(s);
 assert.equal(pantry.ready,0);
 assert(pantry.q.split&&pantry.q.cost>pantry.q.cash);
 assert.match(pantry.lines.join(' '),/Short R/);
-assert.match(outlook(s).join(' '),/conditional/);
+assert.match(outlook(s).join(' '),/Next seven days/);
 assert.equal(save(s),before);
 assert.deepEqual(defaults({mode:'sandbox'}),{});
 assert(!validStops({food:true,cash:-1}));

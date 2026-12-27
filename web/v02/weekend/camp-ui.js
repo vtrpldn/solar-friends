@@ -1,4 +1,5 @@
 // Arrival skip, camp-site preview and the camp as it is carried over and set up.
+import {URINE_L} from './sanitation.js';
 import * as THREE from "three";
 import {
   campLocation,
@@ -299,7 +300,7 @@ export function installCampUI({
       const tank=s.infrastructure.nodes[0];
       if(!tank?.enabled)return 'tank offline';
       const space=tank.capacity[3]-tank.water[3];
-      return space<.5?'tank full':space<1.5?'pee only · service tank':'available';
+      return space<URINE_L?'tank full':'available';
     }
     const labels=s.gear.map((g,i)=>g.name+(g.beds&&!pitched(s,g)?' · '+g.beds+' beds':'')+' · '+(g.packed?'stored':g.destination?'moving':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?readyLabel(g,i):'marked'));
     const signature=labels.join('|');

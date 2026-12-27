@@ -4,7 +4,7 @@ import {fieldPlanting} from './field-plan.js';
 import {createFieldPreview, FIELD_TINTS} from './field-preview.js';
 import {fieldPlacementError, planField, MATERIALS, plantingPacks} from './simulation.js';
 import {transportCost} from './physical-trade.js';
-import {spendableMoney} from './procurement-budget.js';
+import {buildingMoney} from './procurement-budget.js';
 import {brl} from './money.js';
 
 const presets = [
@@ -68,7 +68,7 @@ function seedEstimate(s,beds,ids,plan) {
   if (!trips) return 'First planting covered by stores and deliveries.';
   if (!(plan.autoBuy??farmAutoBuy(s))) return 'Planting will wait for supplies. Auto-buy is off.';
   const total=cost+trips*transportCost(s);
-  const waiting=total+(s.expansionReserve??0)>spendableMoney(s);
+  const waiting=total>buildingMoney(s);
   return `First planting ≈ ${brl(total)} incl. transport${waiting?' · May wait for funds':''}`;
 }
 
