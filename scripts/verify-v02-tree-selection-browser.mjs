@@ -32,7 +32,7 @@ try{
   assert(!await page.locator('#selection').isVisible(),'the panel closes when a selected tree is felled');
   await page.mouse.click(720,450);
   // The stump opens again since cleared ground can be replanted, but never to fell it twice.
-  assert.deepEqual(await page.locator('#production option').evaluateAll(all=>all.map(o=>o.value)),['replant_tree']);
+  assert.deepEqual(await page.locator('#production option').evaluateAll(all=>all.map(o=>o.value)),['replant_tree','replant_sapling']);
   assert.deepEqual(errors,[]);
   console.log('PASS: a felled tree clears its selection after advancing one day.');
 }finally{

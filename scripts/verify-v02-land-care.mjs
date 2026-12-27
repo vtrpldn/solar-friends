@@ -1,7 +1,7 @@
 // Slopes, paid earthworks, replanting and the field study: the parts of the land the player works on.
 import assert from 'node:assert/strict';
 import {village,addSite,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
-import {PROJECTS,save,restore,restoreWithReason,route,footprint,plan,placementError,cancelProject,siteGrading,queueProduction,tick} from '../web/v02/weekend/simulation.js';
+import {PROJECTS,save,restore,restoreWithReason,route,footprint,plan,placementError,cancelProject,moveProject,siteGrading,queueProduction,tick} from '../web/v02/weekend/simulation.js';
 import {gradeAt,slopeFactor,slopeBand,STEEPEST} from '../web/v02/weekend/slope.js';
 import {shapeLand,undoShaping,strokeQuote,validGrading,DIG_HOURS,HAND_LIMIT,EARTH_RATE} from '../web/v02/weekend/earthworks.js';
 import {calendar} from '../web/v02/weekend/weather.js';
@@ -106,6 +106,14 @@ import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
   advanceUntil(s,()=>{assert(!shed.digging||!shed.work);return !shed.digging;},{seconds:6*DAY,message:'residents level the ground'});
   assert(s.time-start>again.hours*HOUR/s.people.length/1.5,'digging takes real time');
   advanceUntil(s,()=>shed.work>0,{seconds:4*DAY,message:'then they build'});
+}
+{ // Moving a building levels the new ground too.
+  const {s}=village({seed:42,buildings:['shed']}),shed=s.projects.at(-1);
+  tick(s,.1);
+  let to;
+  for(let x=6;x<58&&!to;x++)for(let z=6;z<58&&!to;z++)if(!placementError(s,'shed',x,z,shed.id)&&siteGrading(s,'shed',x,z).hours>4)to={x,z};
+  assert(to);assert.equal(moveProject(s,shed.id,to.x,to.z,0),'');
+  assert(shed.removal.digging>0,'the new ground needs levelling too');
 }
 { // A resident replants a stump; the young tree gives cover, then stands and can be felled again.
   const {s}=village({seed:42,materials:{food:300,tree_starts:3},wood:20});

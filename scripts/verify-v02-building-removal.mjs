@@ -44,7 +44,7 @@ let destination;for(let z=moved.stock.z;z<moved.stock.z+15&&!destination;z++)for
 assert(destination);const old={x:building.x,z:building.z},stock=moved.wood;
 assert.equal(moveProject(moved,building.id,destination.x,destination.z,1),'');assert.deepEqual({x:building.x,z:building.z},old,'queueing does not teleport building');
 assert.match(placementError(moved,'road',destination.x,destination.z),/reserved/);
-assert(building.removal.digging>0,'the new ground needs levelling too');assert(restore(save(moved)),'relocation saves');
+assert.equal(building.removal.digging,undefined,'a table needs no levelled ground');assert(restore(save(moved)),'relocation saves');
 advance(moved,{seconds:6*DAY,until:()=>!building.removal});
 assert(!building.removal);assert.equal(building.x,destination.x);assert.equal(building.rotation,1);assert.equal(moved.wood,stock);assert(restore(save(moved)));
 console.log('PASS physical resident relocation, reserved destination, preserved materials and reload');
