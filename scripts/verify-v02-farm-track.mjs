@@ -7,6 +7,7 @@ import { layFarmTrack, recordPass, softness, trackStep } from '../web/v02/weeken
 import { carDelay, orderWork, quoteWork, cancelWork, trackWorks, truckRefuses } from '../web/v02/weekend/track-works.js';
 import { roadOf, trackAt, parkingSite } from '../web/v02/weekend/road-layout.js';
 import { orderDelivery } from '../web/v02/weekend/deliveries.js';
+import { found } from '../web/v02/weekend/commons.js';
 import { ensureNaturalLand } from '../web/v02/weekend/natural-resources.js';
 import { riverBankAt } from '../web/v02/weekend/river-layout.js';
 import { DAY } from '../web/v02/weekend/weather.js';
@@ -103,12 +104,22 @@ for (const j of [...trackWorks(s)]) cancelWork(s, j.id);
 const from = s.mainRoad.park, stock = { ...s.stock };
 let pick = null;
 for (let a = -20; a <= 30; a += 5) for (let b = 0; b <= 40; b += 4) {
-  const found = planNewTrack(s, [a, b]);
-  if (!found.error && (!pick || found.hours < pick.hours)) pick = found;
+  const quote = planNewTrack(s, [a, b]);
+  if (!quote.error && (!pick || quote.hours < pick.hours)) pick = quote;
 }
 assert(pick, 'there is somewhere else to park');
 assert(planNewTrack(s, from).error, 'not where the cars already are');
 assert(planNewTrack(s, [-60, 0]).error, 'not off the plot');
+// Where village agreements are in force, the roda decides this as it does any other move.
+{
+  const together = saved(s, 'before the proposal');
+  assert(found(together));
+  assert.match(buildNewTrack(together, pick.plan.park), /^Roda #1/);
+  assert(!together.mainRoad.plan, 'nothing is cut before they agree');
+  saved(together, 'a track on the agenda');
+  enableFastNavigation(together);
+  until(together, () => { if (together.commons.queue[0]?.status.startsWith('Agreed')) together.commons.queue[0].delegate = true; return together.mainRoad.plan; }, 2, 'residents agree and, once authorized, start');
+}
 assert.equal(buildNewTrack(s, pick.plan.park), '');
 assert(orderWork(s, 'widen', 'all'), 'the old line is left alone meanwhile');
 saved(s, 'a line being cut');

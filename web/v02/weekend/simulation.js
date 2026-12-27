@@ -4767,6 +4767,8 @@ export function planNewTrack(s, park) {
 export function buildNewTrack(s, park) {
   const found = planNewTrack(s, park);
   if (found.error) return found.error;
+  const pending = gate(s, 'track', [park], ['land', 'work'], `Cut a new farm track · ${Math.round(found.length)} m · ${Math.round(found.hours)} hours of work`);
+  if (pending) return pending;
   const error = startTrack(s, found);
   if (!error) { say(s, 'A new farm track is marked out. Residents will cut it from the gate and move the parking when it is ready.'); }
   return error;
@@ -6253,6 +6255,7 @@ function applyDecision(s,p){
  case 'bed':return configureBed(s,...a);
  case 'remove':return removeProject(s,...a);
  case 'move':return moveProject(s,...a);
+ case 'track':return buildNewTrack(s,...a);
  case 'rotation':
  case 'buy':{
   const site=s.projects.find(b=>b.id===a[0]);

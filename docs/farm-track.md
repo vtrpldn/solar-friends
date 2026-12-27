@@ -54,6 +54,8 @@ Earth and gravel are only packed when the ground is dry enough. Ditches can be d
 
 Choose where the cars should park. The gate stays. The planner follows the present track where it can and goes round trees unless felling one saves a longer detour. The panel shows the length, hours and trees before you decide. The old track stays in use until the new one is cut, the clearing is level and the supplies at the receiving pile have been wheeled over. Then grass takes back what was left behind.
 
+In a village with a founding agreement, a new track is a land and work decision for the roda. Upkeep of the present track is not.
+
 The parking cannot move while a car shelter stands over it.
 
 ## Simplifications

@@ -118,7 +118,8 @@ export function installTrackUI({ state, scene, hit, message, persist, elevationA
     button('Start cutting it', () => {
       const error = buildNewTrack(s, draft.plan.park);
       message(error || s.log[0]);
-      if (!error) { stopChoosing(); persist(); }
+      persist();
+      if (!error) stopChoosing();
       refresh();
     }));
     box.append(button('Keep the present track', () => { stopChoosing(); render(); }));
