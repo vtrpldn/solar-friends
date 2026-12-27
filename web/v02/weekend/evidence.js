@@ -54,6 +54,48 @@ export const references = {
     note: 'Context for hen care and egg production. The village uses simplified rations and flock output.',
     kind: 'Background',
   },
+  pullets: {
+    name: 'Oregon State University · Why did my chickens stop laying?',
+    url: 'https://extension.oregonstate.edu/catalog/pnw-565-why-did-my-chickens-stop-laying',
+    note: 'Pullets begin to lay at 18 to 20 weeks, and a broody hen stops. A chick hatched in the village lays 154 days after its egg was set: 21 under the hen and 19 weeks of growth.',
+    kind: 'Recorded source',
+  },
+  kidding: {
+    name: 'Embrapa · Goat and sheep reproduction',
+    url: 'https://www.alice.cnptia.embrapa.br/bitstream/doc/917146/1/16Manejoreprodutivo.pdf18122011.pdf',
+    note: 'Gestation is about 150 days. A 12-month interval between births gives ten months of milk and two dry months. Mating young goats at eight months is an assumption within the seven to ten months Penn State Extension advises.',
+    kind: 'Recorded source',
+  },
+  stingless: {
+    name: 'Embrapa · Stingless beekeeping',
+    url: 'https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1079116/1/CriacaoAbelhaSemFerrao.pdf',
+    note: 'Colonies make 1 to 10 kg of honey a year, depending on species and region. The village apiary gives 3 kg once a year.',
+    kind: 'Recorded source',
+  },
+  reefs: {
+    name: 'Nature Communications · Sustainable reef fish yields, 2023',
+    url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10477311',
+    note: 'A median sustainable yield of 5.8 t per km² a year. Applied to an assumed 250 m half circle around a pier, that is about 1.5 kg a day.',
+    kind: 'Proxy',
+  },
+  canoes: {
+    name: 'ICMBio CEPENE · Small canoe fishery',
+    url: 'https://www.icmbio.gov.br/cepene/images/stories/publicacoes/btc/vol19/art06-v19.pdf',
+    note: 'Small-mesh nets stay down for under two hours. Line and gillnet trips of 7 to 10 hours rarely land more than 20 kg. The village lands 2 kg by line or 5 kg by net on much shorter trips.',
+    kind: 'Recorded source',
+  },
+  keeping: {
+    name: 'Clemson Extension · Drying vegetables',
+    url: 'https://hgic.clemson.edu/factsheet/drying-vegetables/',
+    note: 'Dried vegetables keep about three months at 27 °C. The village uses 90 days for all dry provisions, farinha included.',
+    kind: 'Recorded source',
+  },
+  cooked: {
+    name: 'ANVISA · RDC 216/2004',
+    url: 'https://www.legisweb.com.br/legislacao/?id=100899',
+    note: 'Cooked food keeps at most five days at 4 °C. The village allows one day on the shelf and four in a powered fridge. This is a game rule, not food-safety advice.',
+    kind: 'Recorded source',
+  },
   goats: {
     name: 'Embrapa · Goat husbandry',
     url: 'https://www.infoteca.cnptia.embrapa.br/bitstream/doc/54342/1/Doc85.pdf',
@@ -102,7 +144,7 @@ export const topics = {
   kiln: { name: 'Kilns & energy', links: ['ipcc'] },
   earth: { name: 'Construction & recovery', links: ['sinapi', 'caixa'] },
   air: { name: 'Climate & drying', links: ['inmet', 'fao'] },
-  land: { name: 'Food & forestry', links: ['lettuce', 'cycle', 'trees', 'hens', 'goats'] },
+  land: { name: 'Food & forestry', links: ['lettuce', 'cycle', 'trees', 'hens', 'pullets', 'goats', 'kidding', 'stingless', 'reefs', 'canoes', 'keeping', 'cooked'] },
   village: { name: 'Community & water', links: ['water', 'seeds', 'forest', 'dryer'] },
   trade: { name: 'Energy bills & travel', links: ['power', 'petrol'] },
 };

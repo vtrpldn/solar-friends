@@ -8,7 +8,7 @@ import {foodPolicy} from '../web/v02/weekend/food-policy.js';
 import {putAway,receivingStock} from '../web/v02/weekend/stores.js';
 import {animateResident,createResident} from '../web/v02/residents/rig.js';
 
-const {s,sites:[home,shop,warehouse]}=village({seed:0,emergencyFood:false,zero:true,food:{meals:20},wood:0,
+const {s,sites:[home,shop,warehouse]}=village({seed:0,emergencyFood:false,zero:true,food:{meals:[20,[{n:20,expires:9600}]]},wood:0,
   materials:{hardware:6,stone:2},buildings:['home-veranda','workshop','warehouse']});
 foodPolicy(s).automatic=false;
 assert.equal(assignHome(s,s.people[0].id,home.id),'');

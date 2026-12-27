@@ -34,9 +34,11 @@ export function onPier(s,x,z,defs,sites=s.projects) {
     Math.abs(x-p.x-1)<.5 && z>=p.z && z<=p.z+4);
 }
 
+// Catches and hours follow small canoes on Brazil's northeast coast: a few kilos an
+// hour, nets down for up to two hours. Whole fish keep a day without ice.
 export const FISHING={
-  line_fish:{name:'Line fishing',kind:'fishing-pier',input:{},output:{food:2},work:100},
-  tide_net:{name:'High-tide net',kind:'fishing-pier',input:{},output:{food:5},work:145},
+  line_fish:{name:'Line fishing',kind:'fishing-pier',input:{},output:{food:2},keepDays:{food:1},work:220},
+  tide_net:{name:'High-tide net',kind:'fishing-pier',input:{},output:{food:5},keepDays:{food:1},work:240},
 };
 // The opening and closing times are the crossings of the same sinusoidal
 // water level used for the beach, including partial windows after a reload.
@@ -67,9 +69,12 @@ export function netWindow(time){
 export const fishingAction=(id,time)=>id==='tide_net'
   ? netOpen(time)?'Haul net · 5 kg':'Queue for high tide' : 'Line fish · 2 kg';
 export const isFishing=id=>Object.hasOwn(FISHING,id);
+// Coastal fisheries sustain about 5.8 t per km² a year: some 1.5 kg a day from the
+// 250 m of sea around a pier. A fished-out inlet takes over three weeks to refill.
+const STOCK_DAYS=24;
 export function fishStock(s){
   const reach=settingsFor(s.landSeed).oceanReach;
-  const capacity=10+Math.floor(reach*.8), daily=capacity/8;
+  const capacity=10+Math.floor(reach*.8), daily=capacity/STOCK_DAYS;
   const stock=s.fishery ? Math.min(capacity,s.fishery.kg+daily*(s.time-s.fishery.at)/DAY) : capacity;
   let reserved=0;
   for(const op of s.operations||[])if(!op.done && op.phase!=='return' && isFishing(op.recipe))

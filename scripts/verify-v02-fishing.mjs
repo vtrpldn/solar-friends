@@ -187,7 +187,7 @@ for(const [site,amount] of [[first,2],[second,5]]){
 }
 
 s.time=s.fishery.at+DAY;
-assert.equal(fishStock(s).stock,s.fishery.kg+capacity/8);
-s.time+=8*DAY;
+assert.equal(fishStock(s).stock,s.fishery.kg+capacity/24);
+s.time+=24*DAY;
 assert.equal(fishStock(s).available,capacity);
 console.log('PASS pier construction, canoe trips, fishing reservations, tides, physical delivery, reload and recovery');

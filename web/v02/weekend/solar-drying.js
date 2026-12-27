@@ -3,11 +3,11 @@ import {DAY,HOUR,rainfallRate,solarFactor,weatherAt} from './weather.js';
 // A covered passive dryer. Recipe sizes and equivalent full-sun hours are
 // gameplay estimates. The village measures dried food in provision portions.
 export const DRYING = {
-  dry_produce: {name:'Dry ingredients', input:{food:6}, sunHours:5},
-  dry_corn: {name:'Dry sweet corn', input:{corn:6}, sunHours:6},
+  dry_produce: {name:'Dry ingredients', input:{food:6}, sunHours:12},
+  dry_corn: {name:'Dry sweet corn', input:{corn:6}, sunHours:14},
 };
 export const DRYER_RECIPES = Object.fromEntries(Object.entries(DRYING).map(([id,{name,input}])=>
-  [id,{kind:'solar-dryer',name,input,output:{meals:4,scraps:1},work:45,preservedDays:{meals:10}}]));
+  [id,{kind:'solar-dryer',name,input,output:{meals:4,scraps:1},work:45,preservedDays:{meals:90}}]));
 export const DRYER_CYCLES = Object.fromEntries(Object.entries(DRYING).map(([id,{sunHours}])=>
   [id,{days:sunHours/24,window:Infinity,seasonal:false}]));
 

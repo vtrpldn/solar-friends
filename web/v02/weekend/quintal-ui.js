@@ -82,5 +82,5 @@ export function renderQuintal(panel,s,p,def,recipe,changed){
   else if(op?.ripeAt!==undefined)label='Trays dry';
   else if(op?.phase==='growing')label='On the trays';
   panel.querySelector('strong').textContent=label;
-  panel.querySelector('p').textContent=`6 kg → 4 portions · keeps 10 days${s.mode==='sandbox'?'':` · ${batch.sunHours} full-sun hours`}. No electricity needed.`;
+  panel.querySelector('p').textContent=`6 kg → 4 portions · keeps 90 days${s.mode==='sandbox'?'':` · ${batch.sunHours} full-sun hours`}. No electricity needed.`;
 }

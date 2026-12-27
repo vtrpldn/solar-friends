@@ -87,7 +87,7 @@ import {stockJob,putAway} from '../web/v02/weekend/stores.js';
 for(const [portions,automatic,hunger,eats] of [
   [20,true,65,true],[19,true,65,false],[15,true,65,false],[14,true,25,true],[14,false,65,true]
 ]){
-  const {s}=village({time:3*HOUR,zero:true,food:{meals:portions},emergencyFood:false});
+  const {s}=village({time:3*HOUR,zero:true,food:{meals:[portions,[{n:portions,expires:9600}]]},emergencyFood:false});
   foodPolicy(s).automatic=automatic;
   const r=s.people[0];
   r.needs.hunger=hunger;

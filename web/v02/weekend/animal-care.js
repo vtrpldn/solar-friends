@@ -1,13 +1,36 @@
 import {DAY,rainfallRate} from './weather.js';
 import {growthRate} from './biological-production.js';
-export const ANIMAL_RATIONS={coop:{days:3,fodder:1,water:2,work:25,product:'eggs',dailyOutput:2,batch:6,shelfDays:7},goat_pasture:{days:1,fodder:3,water:16,work:35,product:'milk',dailyOutput:4,batch:4,shelfDays:1}};
+export const ANIMAL_RATIONS={coop:{days:3,fodder:1,water:2,work:25,product:'eggs',dailyOutput:2,batch:6,shelfDays:15},goat_pasture:{days:1,fodder:3,water:16,work:35,product:'milk',dailyOutput:4,batch:4,shelfDays:1}};
 // Game estimates per occupied pen. Grass is measured in kg of dry feed
 // equivalent, manure in kg recoverable for compost after ordinary losses.
 export const PASTURE_CAPACITY=4, MANURE_CAPACITY=12;
 export const MANURE_PER_DAY={goat_pasture:1,coop:.2};
-// Three weeks under the hen, then growing on. Shortened for play: real pullets
-// start laying at about five months.
-export const BROOD_DAYS=60;
+// Sources for the times below: docs/economy-biology.md#animals-fish-and-food.
+// Three weeks under the hen, then 19 weeks of growing before a pullet lays. The
+// mother goes back to laying five weeks after the chicks hatch.
+// A goat kid is mated at eight months and has her own kids five months later.
+export const RAISING={
+ coop:{unborn:21,growing:133,nursing:35},
+ goat_pasture:{unborn:0,growing:395,nursing:60},
+};
+export const raisingDays=kind=>RAISING[kind].unborn+RAISING[kind].growing;
+// Young animals eat about half an adult ration, averaged over their growth.
+const YOUNG_FEED=.5;
+// Each goat has kids once a year, gives milk for ten months and rests for two.
+// The pair kids half a year apart, so a pen is never completely dry.
+export const MILK_YEAR=365, IN_MILK=305;
+const doeDays=a=>[a?.milkDay||0,((a?.milkDay||0)+MILK_YEAR/2)%MILK_YEAR];
+export const goatsInMilk=a=>doeDays(a).filter(day=>day<IN_MILK).length;
+export const daysToKids=a=>Math.min(...doeDays(a).map(day=>MILK_YEAR-day));
+export const daysToMilkChange=a=>Math.min(...doeDays(a).map(day=>(day<IN_MILK?IN_MILK:MILK_YEAR)-day));
+// Longest a pen can wait for its next birth and then raise the young.
+const raisingLimit=kind=>raisingDays(kind)+(kind==='goat_pasture'?MILK_YEAR/2:0);
+export function raisingStage(p,kind){
+ const left=p.animalCare?.brood?.left;
+ if(left===undefined)return '';
+ const {growing,nursing}=RAISING[kind];
+ return left>growing?'unborn':left>growing-nursing?'nursing':'growing';
+}
 // A whole kilogram should become available on the same day at both tick rates.
 const stableKg=kg=>Math.abs(kg-Math.round(kg))<1e-9?Math.round(kg):kg;
 
@@ -18,15 +41,19 @@ export const herdOf=p=>p.animalCare?.herd??1;
 export const headCount=(p,kind)=>HERD_SIZE[kind]*herdOf(p);
 // Ranging hens find part of their feed among the trees, but lay some eggs in
 // the grass and leave their manure there. A broody hen stops laying.
-export const RANGING={feed:.7,eggs:.9,manure:.5}, BROODING_EGGS=2/3;
+export const RANGING={feed:.7,eggs:.9,manure:.5}, BROODING_EGGS=2/3, NURSING_MILK=.5;
 // The current daily needs and yield of one pen. Everything that compares a
 // trough with a ration reads this instead of the base table.
 export function rationFor(p,kind){
  const r=ANIMAL_RATIONS[kind],a=p.animalCare,n=herdOf(p);
  const ranging=!!a?.ranging,fodder=r.fodder*n,water=r.water*n;
+ const stage=raisingStage(p,kind),eaters=stage&&stage!=='unborn'?1+YOUNG_FEED:1;
+ // A sitting hen, or one leading chicks, lays nothing. Kids drink from one doe.
+ const rearing=!stage||stage==='growing'?1:kind==='coop'?BROODING_EGGS:stage==='nursing'?NURSING_MILK:1;
+ const milking=kind==='goat_pasture'?goatsInMilk(a)/2:1;
  return {...r,fodder,water,batch:r.batch*n,
-  feedPerDay:fodder/r.days*(ranging?RANGING.feed:1),waterPerDay:water/r.days,
-  dailyOutput:r.dailyOutput*n*(ranging?RANGING.eggs:1)*(a?.brood?BROODING_EGGS:1),
+  feedPerDay:fodder/r.days*eaters*(ranging?RANGING.feed:1),waterPerDay:water/r.days*eaters,
+  dailyOutput:r.dailyOutput*n*(ranging?RANGING.eggs:1)*rearing*milking,
   manurePerDay:MANURE_PER_DAY[kind]*n*(ranging?RANGING.manure:1)};
 }
 // Days until the first of feed or water runs out.
@@ -40,10 +67,11 @@ export function canGraze(p){
  return !!a?.grazing && a.grassKg>=1;
 }
 
-// The small paddock is rain-fed. Excluding the goats lets the grass
-// recover twice as fast. Both modes slow down in dry soil and dry seasons.
+// Rain-fed tropical grass makes about 20 t of dry matter per hectare a year:
+// 130 g a day on the pen's 24 m². A bare paddock needs about a month to recover.
+// Excluding the goats lets it grow twice as fast. Both modes slow down in dry soil and dry seasons.
 function grassRate(s,grazing,moisture){
- return (grazing ? .2 : .4)*growthRate(s,'vegetables')*Math.max(0,Math.min(1,moisture/.4));
+ return (grazing ? .065 : .13)*growthRate(s,'vegetables')*Math.max(0,Math.min(1,moisture/.4));
 }
 function growPasture(s,p,days){
  const a=p.animalCare;
@@ -110,7 +138,8 @@ export function animalStep(s,p,kind,dt){
  a.feed=Math.max(0,a.feed-days*feedRate);a.water=Math.max(0,a.water-days*waterRate);
  const healthy=Math.min(100,oldHealth+5*fedDays);
  p.animalHealth=Math.max(0,healthy-15*(days-fedDays));
- // Eggs under a hen and chicks alike need the same daily care as the flock.
+ if(kind==='goat_pasture')a.milkDay=((a.milkDay||0)+days)%MILK_YEAR;
+ // Eggs under a hen and young animals alike need the same daily care as the herd.
  if(a.brood)a.brood.left=Math.max(0,a.brood.left-fedDays*(oldHealth+healthy)/200);
  const generated=r.dailyOutput*fedDays*(oldHealth+healthy)/200;
  a.pending+=generated;a.produced+=generated;
@@ -148,10 +177,11 @@ export function validAnimalCare(s,defs){
   const most=2;
   if(a.herd!==undefined&&a.herd!==most)return false;
   if(a.joining!==undefined&&(a.joining!==true||a.herd))return false;
-  if(kind!=='coop'&&(a.ranging!==undefined||a.brood!==undefined||a.clutch!==undefined))return false;
+  if(kind!=='coop'&&(a.ranging!==undefined||a.clutch!==undefined))return false;
+  if(a.milkDay!==undefined&&(kind!=='goat_pasture'||!(a.milkDay>=0&&a.milkDay<MILK_YEAR)))return false;
   if(a.ranging!==undefined&&a.ranging!==true)return false;
   if(a.clutch!==undefined&&(a.clutch!==true||a.herd||a.brood))return false;
-  if(a.brood!==undefined&&(a.herd||a.joining||!(a.brood?.left>=0&&a.brood.left<=BROOD_DAYS)))return false;
+  if(a.brood!==undefined&&(a.herd||a.joining||!(a.brood?.left>=0&&a.brood.left<=raisingLimit(kind))))return false;
   return ['feed','water','pending','produced','spoiled','collected','manureKg'].every(k=>Number.isFinite(a[k])&&a[k]>=0)&&
    a.manureKg<=MANURE_CAPACITY&&a.feed<=r.fodder*2*most&&a.water<=r.water*2*most&&a.pending<=r.batch*most&&
    Array.isArray(a.lots)&&a.lots.length<=400&&a.lots.every(l=>Number.isInteger(l.n)&&l.n>0&&l.n<=r.batch*2*most&&

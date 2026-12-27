@@ -9,12 +9,12 @@ function fresh(){const {s}=village({seed:0,camp:'clearing',fast:false});s.people
 function built(s,key,x=40,z=39){const p=addSite(s,key,{x,z});syncInfrastructure(s,PROJECTS);return p;}
 {
  const s=fresh(),r=s.people[0];r.needs.hunger=10;
- const meals=s.materials.meals;
+ const food=()=>s.materials.meals+s.materials.food,meals=food();
  assert(run(s,200,()=>r.needTask?.elapsed>2),'resident reaches food');
- assert.equal(s.materials.meals,meals,'walking and beginning a meal do not consume it twice');
+ assert.equal(food(),meals,'walking and beginning a meal do not consume it twice');
  const loaded=restore(save(s));assert(loaded);assert.deepEqual(loaded.people[0].needs,r.needs);
  assert(run(loaded,200,()=>loaded.people[0].needHistory?.hunger),'saved meal resumes safely');
- assert.equal(loaded.materials.meals,meals-1);assert(loaded.people[0].needs.hunger>80);
+ assert.equal(loaded.materials.meals+loaded.materials.food,meals-1);assert(loaded.people[0].needs.hunger>80);
  console.log('PASS: physical eating, individual food consumption and interruption-safe saves');
 }
 for(const kind of ['bladder','bowels']) {

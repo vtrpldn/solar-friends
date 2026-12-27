@@ -56,6 +56,48 @@
       "note": "Context for hen care and egg production. The village uses simplified rations and flock output.",
       "kind": "Background"
     },
+    "pullets": {
+      "name": "Oregon State University · Why did my chickens stop laying?",
+      "url": "https://extension.oregonstate.edu/catalog/pnw-565-why-did-my-chickens-stop-laying",
+      "note": "Pullets begin to lay at 18 to 20 weeks, and a broody hen stops. A chick hatched in the village lays 154 days after its egg was set: 21 under the hen and 19 weeks of growth.",
+      "kind": "Recorded source"
+    },
+    "kidding": {
+      "name": "Embrapa · Goat and sheep reproduction",
+      "url": "https://www.alice.cnptia.embrapa.br/bitstream/doc/917146/1/16Manejoreprodutivo.pdf18122011.pdf",
+      "note": "Gestation is about 150 days. A 12-month interval between births gives ten months of milk and two dry months. Mating young goats at eight months is an assumption within the seven to ten months Penn State Extension advises.",
+      "kind": "Recorded source"
+    },
+    "stingless": {
+      "name": "Embrapa · Stingless beekeeping",
+      "url": "https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1079116/1/CriacaoAbelhaSemFerrao.pdf",
+      "note": "Colonies make 1 to 10 kg of honey a year, depending on species and region. The village apiary gives 3 kg once a year.",
+      "kind": "Recorded source"
+    },
+    "reefs": {
+      "name": "Nature Communications · Sustainable reef fish yields, 2023",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10477311",
+      "note": "A median sustainable yield of 5.8 t per km² a year. Applied to an assumed 250 m half circle around a pier, that is about 1.5 kg a day.",
+      "kind": "Proxy"
+    },
+    "canoes": {
+      "name": "ICMBio CEPENE · Small canoe fishery",
+      "url": "https://www.icmbio.gov.br/cepene/images/stories/publicacoes/btc/vol19/art06-v19.pdf",
+      "note": "Small-mesh nets stay down for under two hours. Line and gillnet trips of 7 to 10 hours rarely land more than 20 kg. The village lands 2 kg by line or 5 kg by net on much shorter trips.",
+      "kind": "Recorded source"
+    },
+    "keeping": {
+      "name": "Clemson Extension · Drying vegetables",
+      "url": "https://hgic.clemson.edu/factsheet/drying-vegetables/",
+      "note": "Dried vegetables keep about three months at 27 °C. The village uses 90 days for all dry provisions, farinha included.",
+      "kind": "Recorded source"
+    },
+    "cooked": {
+      "name": "ANVISA · RDC 216/2004",
+      "url": "https://www.legisweb.com.br/legislacao/?id=100899",
+      "note": "Cooked food keeps at most five days at 4 °C. The village allows one day on the shelf and four in a powered fridge. This is a game rule, not food-safety advice.",
+      "kind": "Recorded source"
+    },
     "goats": {
       "name": "Embrapa · Goat husbandry",
       "url": "https://www.infoteca.cnptia.embrapa.br/bitstream/doc/54342/1/Doc85.pdf",
@@ -200,6 +242,81 @@
   },
   "shifts": {
     "fourHours": {
+      "joana": {
+        "name": "Plant nursery worker",
+        "hours": 4,
+        "pay": 58
+      },
+      "davi": {
+        "name": "Animal care assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "marina": {
+        "name": "Pump technician",
+        "hours": 4,
+        "pay": 58
+      },
+      "rafael": {
+        "name": "Masonry assistant",
+        "hours": 4,
+        "pay": 64
+      },
+      "teresa": {
+        "name": "Food processing assistant",
+        "hours": 4,
+        "pay": 52
+      },
+      "miguel": {
+        "name": "Marine repair assistant",
+        "hours": 4,
+        "pay": 64
+      },
+      "camila": {
+        "name": "Nature tutor",
+        "hours": 4,
+        "pay": 65
+      },
+      "antonio": {
+        "name": "Furniture restorer",
+        "hours": 4,
+        "pay": 64
+      },
+      "yara": {
+        "name": "Nursery assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "gabriel": {
+        "name": "Solar installer",
+        "hours": 4,
+        "pay": 58
+      },
+      "helena": {
+        "name": "Community centre tutor",
+        "hours": 4,
+        "pay": 65
+      },
+      "pedro": {
+        "name": "Equipment mechanic",
+        "hours": 4,
+        "pay": 64
+      },
+      "rosa": {
+        "name": "Kitchen assistant",
+        "hours": 4,
+        "pay": 52
+      },
+      "mateus": {
+        "name": "Tree nursery assistant",
+        "hours": 4,
+        "pay": 58
+      },
+      "beatriz": {
+        "name": "Music tutor",
+        "hours": 4,
+        "pay": 65
+      },
       "iara": {
         "name": "Plant nursery assistant",
         "hours": 4,
@@ -1964,12 +2081,12 @@
   "biology": {
     "parameters": {
       "dry_produce": {
-        "days": 0.20833333333333334,
+        "days": 0.5,
         "window": null,
         "seasonal": false
       },
       "dry_corn": {
-        "days": 0.25,
+        "days": 0.5833333333333334,
         "window": null,
         "seasonal": false
       },
@@ -2147,7 +2264,7 @@
       },
       "eggs": {
         "days": 3,
-        "window": 3,
+        "window": 15,
         "seasonal": false
       },
       "milk": {
@@ -2156,7 +2273,7 @@
         "seasonal": false
       },
       "honey": {
-        "days": 90,
+        "days": 330,
         "window": 30,
         "seasonal": true
       },
@@ -2223,7 +2340,7 @@
         "product": "eggs",
         "dailyOutput": 2,
         "batch": 6,
-        "shelfDays": 7
+        "shelfDays": 15
       },
       "goat_pasture": {
         "days": 1,
@@ -2348,7 +2465,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3375,
-      "referenceDays": 0.20833333333333334,
+      "referenceDays": 0.5,
       "massBalance": {
         "inputKg": 6,
         "outputKg": 5,
@@ -2372,7 +2489,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3375,
-      "referenceDays": 0.25,
+      "referenceDays": 0.5833333333333334,
       "massBalance": {
         "inputKg": 6,
         "outputKg": 5,
@@ -2412,7 +2529,7 @@
         "food": 2
       },
       "waterL": 0,
-      "nominalResidentHours": 0.75,
+      "nominalResidentHours": 1.65,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2426,7 +2543,7 @@
         "food": 5
       },
       "waterL": 0,
-      "nominalResidentHours": 1.0875,
+      "nominalResidentHours": 1.8,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2608,7 +2725,7 @@
         "scraps": 1
       },
       "waterL": 2,
-      "nominalResidentHours": 0.1875,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -2630,7 +2747,7 @@
         "scraps": 2
       },
       "waterL": 2,
-      "nominalResidentHours": 0.5625,
+      "nominalResidentHours": 1.125,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 8,
@@ -2652,7 +2769,7 @@
         "scraps": 2
       },
       "waterL": 2,
-      "nominalResidentHours": 0.5625,
+      "nominalResidentHours": 1.125,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 8,
@@ -2660,6 +2777,40 @@
         "lossKg": 2,
         "sink": "Drying moisture losses"
       },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "egg_meals": {
+      "name": "Cook eggs with vegetables",
+      "kind": "kitchen",
+      "input": {
+        "eggs": 4,
+        "food": 2
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 1
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.45,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "queijo": {
+      "name": "Make queijo fresco",
+      "kind": "kitchen",
+      "input": {
+        "milk": 4
+      },
+      "output": {
+        "meals": 2
+      },
+      "waterL": 2,
+      "nominalResidentHours": 1.5,
+      "referenceDays": 0,
+      "massBalance": null,
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -2674,7 +2825,7 @@
         "scraps": 2
       },
       "waterL": 0,
-      "nominalResidentHours": 0.675,
+      "nominalResidentHours": 1.5,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 8,
@@ -2967,7 +3118,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.2625,
-      "referenceDays": 90,
+      "referenceDays": 330,
       "massBalance": null,
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
@@ -3212,7 +3363,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3233,7 +3384,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3254,7 +3405,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3275,7 +3426,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3296,7 +3447,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3317,7 +3468,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3338,7 +3489,7 @@
         "meals": 4
       },
       "waterL": 2,
-      "nominalResidentHours": 0.3,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": {
         "inputKg": 6,
@@ -3362,7 +3513,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3379,7 +3535,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3396,7 +3557,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3413,7 +3579,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3430,7 +3601,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3447,7 +3623,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -3464,7 +3645,12 @@
       "waterL": 0,
       "nominalResidentHours": 0.525,
       "referenceDays": 0,
-      "massBalance": null,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
@@ -4600,6 +4786,425 @@
         "outputKg": 4,
         "lossKg": 1.8000000000000007,
         "sink": "Moisture, trimmings and process losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "porch_cord": {
+      "name": "Braid fibre cord",
+      "kind": "home",
+      "input": {
+        "fibre": 2
+      },
+      "output": {
+        "rope": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.6375,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2,
+        "outputKg": 1,
+        "lossKg": 1,
+        "sink": "Short fibres and frayed ends"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "split_logs": {
+      "name": "Split logs for fuel",
+      "kind": "woodpile",
+      "input": {
+        "logs": 1
+      },
+      "output": {
+        "fuel": 2,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5,
+        "lossKg": 1,
+        "sink": "Bark and loose chips"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "trim_boards": {
+      "name": "Saw usable planks from salvaged wood",
+      "kind": "shed",
+      "input": {
+        "reclaimed": 3
+      },
+      "output": {
+        "planks": 2,
+        "offcuts": 1,
+        "dust": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.8625,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4.5,
+        "outputKg": 4.5,
+        "lossKg": 0,
+        "sink": "Trimmings"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "crate_slats": {
+      "name": "Build a slatted produce crate",
+      "kind": "warehouse",
+      "input": {
+        "offcuts": 2,
+        "hardware": 1
+      },
+      "output": {
+        "produce-crates": 1,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.975,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4,
+        "outputKg": 3,
+        "lossKg": 1,
+        "sink": "Fastener waste and splinters"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "bind_basket": {
+      "name": "Weave a harvest basket",
+      "kind": "covered-storage",
+      "input": {
+        "strips": 2
+      },
+      "output": {
+        "harvest-basket": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 1.6,
+        "outputKg": 1,
+        "lossKg": 0.6000000000000001,
+        "sink": "Trimmed bamboo strips"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "fit_hoes": {
+      "name": "Fit handles to garden tools",
+      "kind": "tool-rack",
+      "input": {
+        "handles": 2,
+        "tool_heads": 1
+      },
+      "output": {
+        "garden-tools": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.675,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 3,
+        "lossKg": 0,
+        "sink": "Fitting waste"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "pumpkin_pot": {
+      "name": "Cook pumpkin and bean stew",
+      "kind": "kitchen",
+      "input": {
+        "pumpkin": 2,
+        "beans": 2
+      },
+      "output": {
+        "meals": 4,
+        "scraps": 1
+      },
+      "waterL": 2,
+      "nominalResidentHours": 0.4125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 6,
+        "outputKg": 5,
+        "lossKg": 1,
+        "sink": "Cooking evaporation"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "camp_pot": {
+      "name": "Cook corn and cowpeas over firewood",
+      "kind": "camp-kitchen",
+      "input": {
+        "corn": 2,
+        "cowpea": 2,
+        "logs": 1
+      },
+      "output": {
+        "meals": 4
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.6,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 10,
+        "outputKg": 4,
+        "lossKg": 6,
+        "sink": "Burnt firewood"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_planks": {
+      "name": "Dress salvaged boards",
+      "kind": "supply-5",
+      "input": {
+        "reclaimed": 3
+      },
+      "output": {
+        "planks": 2,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.2375,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4.5,
+        "outputKg": 4,
+        "lossKg": 0.5,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_handles": {
+      "name": "Carve tool handles",
+      "kind": "supply-5",
+      "input": {
+        "offcuts": 2
+      },
+      "output": {
+        "handles": 3,
+        "dust": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.7125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 2,
+        "outputKg": 2,
+        "lossKg": 0,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_strips": {
+      "name": "Split bamboo",
+      "kind": "supply-5",
+      "input": {
+        "bamboo": 1
+      },
+      "output": {
+        "strips": 3,
+        "dust": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.525,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2.9000000000000004,
+        "lossKg": 0.09999999999999964,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_rope": {
+      "name": "Twist fibre rope",
+      "kind": "supply-5",
+      "input": {
+        "fibre": 3
+      },
+      "output": {
+        "rope": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.825,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2,
+        "lossKg": 1,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_bucket": {
+      "name": "Cooper a bucket",
+      "kind": "supply-5",
+      "input": {
+        "planks": 1,
+        "hardware": 1
+      },
+      "output": {
+        "bucket": 1,
+        "offcuts": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.3125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3.5,
+        "outputKg": 2,
+        "lossKg": 1.5,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_watering-can": {
+      "name": "Assemble a watering can",
+      "kind": "supply-5",
+      "input": {
+        "plumbing": 1,
+        "hardware": 1
+      },
+      "output": {
+        "watering-can": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.05,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4,
+        "outputKg": 1,
+        "lossKg": 3,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_cleaning-kit": {
+      "name": "Bind a brush set",
+      "kind": "supply-5",
+      "input": {
+        "handles": 2,
+        "fibre": 1,
+        "rope": 1
+      },
+      "output": {
+        "cleaning-kit": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.0125,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2,
+        "lossKg": 1,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_repair_supplies": {
+      "name": "Pack repair supplies",
+      "kind": "supply-5",
+      "input": {
+        "hardware": 1,
+        "offcuts": 1
+      },
+      "output": {
+        "repair_supplies": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.5625,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3,
+        "outputKg": 2,
+        "lossKg": 1,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_trellis": {
+      "name": "Lash a garden trellis",
+      "kind": "supply-5",
+      "input": {
+        "strips": 3,
+        "rope": 1
+      },
+      "output": {
+        "trellis": 1
+      },
+      "waterL": 0,
+      "nominalResidentHours": 0.9,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 3.4000000000000004,
+        "outputKg": 3,
+        "lossKg": 0.40000000000000036,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_mats": {
+      "name": "Weave lining mats",
+      "kind": "supply-5",
+      "input": {
+        "fibre": 5
+      },
+      "output": {
+        "mats": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 1.95,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 5,
+        "outputKg": 4,
+        "lossKg": 1,
+        "sink": "Trimming and fitting losses"
+      },
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "craft_lattice": {
+      "name": "Weave wall panels",
+      "kind": "supply-5",
+      "input": {
+        "strips": 6
+      },
+      "output": {
+        "lattice": 2
+      },
+      "waterL": 0,
+      "nominalResidentHours": 2.25,
+      "referenceDays": 0,
+      "massBalance": {
+        "inputKg": 4.800000000000001,
+        "outputKg": 4,
+        "lossKg": 0.8000000000000007,
+        "sink": "Trimming and fitting losses"
       },
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
@@ -6789,6 +7394,111 @@
         "hardware": 1
       },
       "residentHours": 1.155,
+      "economicSpec": null
+    },
+    "redario": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 10,
+        "bamboo": 6,
+        "tarp": 4
+      },
+      "residentHours": 3.3,
+      "economicSpec": null
+    },
+    "casa-jogos": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 16,
+        "tiles": 15,
+        "hardware": 4
+      },
+      "residentHours": 5.775,
+      "economicSpec": null
+    },
+    "cineclube": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 9,
+        "tarp": 3,
+        "hardware": 5,
+        "tools": 1
+      },
+      "residentHours": 2.97,
+      "economicSpec": null
+    },
+    "mirante": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 15,
+        "stone": 8,
+        "hardware": 3
+      },
+      "residentHours": 4.290000000000001,
+      "economicSpec": null
+    },
+    "coreto": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 20,
+        "tiles": 22,
+        "hardware": 6
+      },
+      "residentHours": 7.92,
+      "economicSpec": null
+    },
+    "campo-varzea": {
+      "footprint": [
+        7,
+        5
+      ],
+      "materials": {
+        "earth": 24,
+        "wood": 8,
+        "hardware": 2
+      },
+      "residentHours": 5.61,
+      "economicSpec": null
+    },
+    "deck-banho": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 16,
+        "bamboo": 5,
+        "hardware": 5
+      },
+      "residentHours": 4.290000000000001,
+      "economicSpec": null
+    },
+    "atelie": {
+      "footprint": [
+        3,
+        3
+      ],
+      "materials": {
+        "wood": 12,
+        "tiles": 16,
+        "tools": 3
+      },
+      "residentHours": 5.115,
       "economicSpec": null
     },
     "reading-room": {
