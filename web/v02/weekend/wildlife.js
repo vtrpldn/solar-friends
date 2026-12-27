@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {ball,eyes,finish,joint,rod,sheet,sides,skin,tube} from '../library/animal-builder.js';
 import {calendar} from './weather.js';
 import {elevationAt} from './elevation.js';
 import {campLocation} from './simulation.js';
@@ -16,24 +17,45 @@ export const WILDLIFE_PALETTES={
 export function createWildlife(scene,state,{random=Math.random,nearbyFlower}={}){
  const root=new THREE.Group();root.name='Occasional wildlife';scene.add(root);
  const palette=WILDLIFE_PALETTES[settingsFor(state.landSeed).biome];
- const materials=new Map(),geometry=new THREE.IcosahedronGeometry(1,0);
- const material=color=>{if(!materials.has(color))materials.set(color,new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true}));return materials.get(color);};
- function shape(parent,color,x,y,z,sx,sy,sz){const mesh=new THREE.Mesh(geometry,material(color));mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);parent.add(mesh);return mesh;}
- function model(butterfly){
-  const group=new THREE.Group(),wings=[];
-  shape(group,butterfly?0x534b38:palette.bird,0,0,0,butterfly?.035:.14,butterfly?.035:.13,butterfly?.12:.32);
-  if(!butterfly){shape(group,palette.bird,0,.08,.28,.12,.12,.13);shape(group,0xb9a36d,0,.06,.41,.045,.04,.09);shape(group,palette.wing,0,0,-.32,.11,.035,.18);}
-  for(const side of [-1,1]){
-   const pivot=new THREE.Group();pivot.position.x=side*(butterfly?.02:.09);group.add(pivot);
-   shape(pivot,butterfly?palette.butterfly:palette.wing,side*(butterfly?.13:.3),0,0,butterfly?.16:.38,.025,butterfly?.14:.15);
-   if(butterfly){
-    shape(pivot,0x392e27,side*.195,.014,-.043,.052,.016,.065);
-    shape(pivot,0xffe6a7,side*.198,.023,-.043,.022,.011,.031);
-    shape(pivot,palette.butterfly,side*.085,0,-.126,.091,.02,.093);
-   }
-   wings.push({pivot,side});
+ // One model of each kind is built when first needed. Visitors are copies that share it.
+ const templates=new Map();
+ function build(butterfly){
+  const group=new THREE.Group(),body=joint(group),pivots=[];
+  if(butterfly){
+   tube(body,[[-.004,-.12,.006,.006],[0,-.04,.016,.017],[.004,.03,.02,.022],[.002,.065,.012,.012]],0x534b38,6);
+   ball(body,0x534b38,[0,.004,.078],[.016]);
+  }else{
+   tube(body,[[0,-.3,.02,.02],[0,-.18,.075,.07],[0,0,.125,.12],[.02,.15,.1,.1],[.05,.23,.07,.075]],({up})=>up<-.5?0xe6dcc2:palette.bird);
+   tube(body,[[.05,.2,.07,.075],[.085,.29,.08,.075],[.075,.37,.045,.042]],palette.bird);
+   rod(body,0xb9a36d,[0,.07,.36],[0,.055,.46],.026,.004);
+   eyes(body,.068,.1,.32,.014);
+   sheet(body,palette.wing,[[-.03,0,-.22],[.03,0,-.22],[.1,-.005,-.5],[0,-.005,-.46],[-.1,-.005,-.5]]);
   }
-  return {group,wings};
+  for(const s of sides){
+   const pivot=joint(group,s*(butterfly?.02:.09),0,0);
+   if(butterfly){
+    rod(body,0x534b38,[s*.008,.012,.085],[s*.045,.05,.15],.003,.002,3);
+    skin(pivot,s,palette.butterfly,[[s*.02,0,.015],[s*.05,.004,.08],[s*.2,.012,.15],[s*.27,.014,.12],[s*.22,.01,.01],[s*.03,0,-.01]]);
+    skin(pivot,s,palette.butterfly,[[s*.02,0,-.005],[s*.2,.008,-.005],[s*.2,.008,-.1],[s*.13,.004,-.17],[s*.05,.002,-.12]]);
+    // A dark tip and an eyespot sit just above and below the wing.
+    for(const y of [.018,.005]){
+     sheet(pivot,0x392e27,[[s*.19,y,.145],[s*.27,y+.002,.12],[s*.245,y,.065]]);
+     sheet(pivot,0x392e27,[[s*.12,y-.004,-.06],[s*.15,y-.004,-.03],[s*.18,y-.004,-.06],[s*.15,y-.004,-.09]]);
+    }
+   }else{
+    const at=(x,z)=>[s*(.07+x),.03+.05*Math.sin(x*4),z];
+    skin(pivot,s,palette.bird,[at(0,.09),at(.24,.12),at(.24,.03),at(0,.01)]);
+    skin(pivot,s,palette.wing,[at(0,.01),at(.24,.03),at(.24,-.12),at(0,-.13)]);
+    skin(pivot,s,palette.wing,[at(.24,.12),at(.46,.07),at(.66,-.06),at(.5,-.13),at(.24,-.12)]);
+   }
+   pivots.push(group.children.indexOf(pivot));
+  }
+  return {group:finish(group),pivots};
+ }
+ function model(butterfly){
+  if(!templates.has(butterfly))templates.set(butterfly,build(butterfly));
+  const {group:source,pivots}=templates.get(butterfly),group=source.clone(true);
+  return {group,wings:pivots.map((at,i)=>({pivot:group.children[at],side:sides[i]}))};
  }
  let time=0,cooldown=8+random()*15,visitors=[];
  function spawn(){
@@ -76,5 +98,5 @@ export function createWildlife(scene,state,{random=Math.random,nearbyFlower}={})
   }
   visitors=visitors.filter(v=>{if(v.age<v.duration)return true;root.remove(v.group);return false;});
  }
- return {update,get count(){return visitors.length;},dispose(){scene.remove(root);geometry.dispose();for(const m of materials.values())m.dispose();visitors=[];}};
+ return {update,get count(){return visitors.length;},dispose(){scene.remove(root);for(const {group} of templates.values())group.traverse(m=>m.geometry?.dispose());visitors=[];}};
 }

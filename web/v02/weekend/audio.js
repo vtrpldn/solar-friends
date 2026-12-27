@@ -1,33 +1,42 @@
 // Original, synthesized instrumental: "Sunday in the village" (92 BPM).
 // A 16-bar samba arrangement, kept separate from simulation time and speed.
 import {ambientBus,soundLevels} from './soundscape.js';
+import {createVillageEar} from './village-sounds.js';
 const KEY='solar-friends-audio';
 export const CHORDS=[ [48,55,59,62,64], [48,55,59,62,64], [45,52,55,59,60], [45,52,55,59,60], [50,57,60,64,65], [43,53,57,59,62], [48,55,59,62,64], [48,55,59,62,64], [53,57,60,64,67], [53,57,60,64,67], [52,55,59,62,66], [45,55,59,61,64], [50,57,60,64,65], [43,53,57,59,62], [48,55,59,62,64], [43,53,57,59,62] ];
+// Village sounds start at this volume until the player moves their slider. A saved 0 stays silent.
+export const VILLAGE_VOLUME=.4;
 const hz=n=>440*2**((n-69)/12);
+function tone(ctx,bus,n,t,length,gain,type='sine'){
+ const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=hz(n);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+length);
+ o.connect(g);g.connect(bus);o.start(t);o.stop(t+length+.03);o.onended=()=>{o.disconnect();g.disconnect();};
+}
+export const clickTone=(ctx,bus,note=81)=>tone(ctx,bus,note,ctx.currentTime,.085,.065,'sine');
+export function whistleTones(ctx,bus,index){
+ const notes=index%2?[76,79,81,79]:[81,79,76,74];
+ notes.forEach((n,i)=>tone(ctx,bus,n,ctx.currentTime+i*.18,i===3?.32:.15,.033));
+}
 export function installAudio(){
  let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{};}catch{}
  const volume=(v,f)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):f;
  // The soundtrack is opt-in each launch, including for returning players.
- const settings={music:0,ambience:volume(saved.ambience,0),effects:volume(saved.effects,.45)};
+ const settings={music:0,ambience:volume(saved.ambience,VILLAGE_VOLUME),effects:volume(saved.effects,.45)};
  let master,bus,last=-Infinity,scene=[],sample;
+ const listen=createVillageEar();
  function mix(){
   if(!settings.ambience||!ctx||ctx.state!=='running'||document.hidden)return;
   try{
-    bus??=ambientBus(ctx,master);
-    bus.set(scene,settings.ambience);
+    bus??=ambientBus(ctx,master,settings.ambience);
+    bus.set(scene);
   }catch{
-    // Audio output is optional. A device failure must never interrupt a frame.
-    settings.ambience=0;
-    dispose();
+    fail();
   }
  }
+ // Audio output is optional. A device failure must never interrupt a frame.
+ function fail(){settings.ambience=0;dispose();}
  function dispose(){try{bus?.close();}catch{}bus=null;}
  let ctx,music,effects,timer,next=0,step=0,noise,bandUntil=0;
- function tone(bus,n,t,length,gain,type='sine'){
-  const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=hz(n);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+length);
-  o.connect(g);g.connect(bus);o.start(t);o.stop(t+length+.03);o.onended=()=>{o.disconnect();g.disconnect();};
- }
  function brush(t,gain,length,frequency){
   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();source.buffer=noise;
   filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.6;
@@ -41,11 +50,11 @@ export function installAudio(){
   while(next<ctx.currentTime+.12){
    const bar=Math.floor(step/16)%CHORDS.length,s=step%16,c=CHORDS[bar],t=next;
    // Surdo on the second beat; alternating bass and offbeat nylon-like chords.
-   if(s===0||s===8){tone(music,c[0]-12,t,.32,.11);tone(music,31,t,.13,s===8?.055:.035);}
-   if([0,3,6,10,13].includes(s))c.slice(1).forEach((n,i)=>tone(music,n,t+i*.009,.32,.021,'triangle'));
+   if(s===0||s===8){tone(ctx,music,c[0]-12,t,.32,.11);tone(ctx,music,31,t,.13,s===8?.055:.035);}
+   if([0,3,6,10,13].includes(s))c.slice(1).forEach((n,i)=>tone(ctx,music,n,t+i*.009,.32,.021,'triangle'));
    if(s%2===0)brush(t,s%4===0?.021:.013,.045,5200);
    if(s===4||s===12)brush(t,.028,.07,1200);
-   if(bar%4>=2&&[2,7,14].includes(s))tone(music,c[2+(s%3)]+12,t,.5,.019);
+   if(bar%4>=2&&[2,7,14].includes(s))tone(ctx,music,c[2+(s%3)]+12,t,.5,.019);
    next+=60/92/4;step++;
   }
  }
@@ -75,9 +84,11 @@ export function installAudio(){
   if(settings.ambience&&!bus)void unlock().catch(()=>{});
   if(!settings.effects)return;
   const target=event.target.closest('button,summary,select');if(!target||target.disabled)return;
-  void unlock().then(()=>{if(ctx?.state==='running')tone(effects,target.matches('summary')?76:81,ctx.currentTime,.085,.065,'sine');}).catch(()=>{});
+  void unlock().then(()=>{if(ctx?.state==='running')clickTone(ctx,effects,target.matches('summary')?76:81);}).catch(()=>{});
  }
  document.addEventListener('click',click);
+ // Browsers allow sound only after the player acts. Someone who plays from the keyboard acts too.
+ document.addEventListener('keydown',()=>{if(settings.ambience&&!bus)void unlock().catch(()=>{});});
  document.addEventListener('visibilitychange',()=>{
   if(!ctx)return;
   if(document.hidden){stopMusic();void ctx.suspend();}
@@ -92,6 +103,7 @@ export function installAudio(){
     if(!settings.ambience)dispose();
     else {
       if(sample)scene=soundLevels(...sample);
+      bus?.volume(settings.ambience);
       void unlock().then(mix).catch(()=>{});
     }
    }else if(ctx)(name==='music'?music:effects).gain.setTargetAtTime(settings[name],ctx.currentTime,.04);
@@ -106,8 +118,8 @@ export function installAudio(){
  // Brief nearby work whistles use the effects level and never start music.
  const whistle=index=>{
   if(!settings.effects || !ctx || ctx.state!=='running' || document.hidden)return;
-  const notes=index%2?[76,79,81,79]:[81,79,76,74];
-  notes.forEach((n,i)=>tone(effects,n,ctx.currentTime+i*.18,i===3?.32:.15,.033));
+  bus?.yield(.9);
+  whistleTones(ctx,effects,index);
  };
  // A short, original accordion phrase at the dancers’ 100 bpm. Use the
  // music bus, and never start audio or replay missed beats on a camera cut.
@@ -120,16 +132,23 @@ export function installAudio(){
   band=id;previousBeat=beat;
   if(level<.16)return;
   bandUntil=ctx.currentTime+.42;
+  bus?.yield(.4);
   const t=ctx.currentTime,n=phrase[beat%phrase.length];
-  tone(music,n,t,.26,.045*level,'triangle');
-  tone(music,n+.09,t,.235,.024*level,'triangle');
-  if(beat%2===0)tone(music,beat%4?38:33,t,.17,.12*level);
-  if(count>=3)tone(music,98,t,.09,.012*level);
+  tone(ctx,music,n,t,.26,.045*level,'triangle');
+  tone(ctx,music,n+.09,t,.235,.024*level,'triangle');
+  if(beat%2===0)tone(ctx,music,beat%4?38:33,t,.17,.12*level);
+  if(count>=3)tone(ctx,music,98,t,.09,.012*level);
  };
- whistle.environment=(now,s,point,zoom,paused,defs,metres)=>{
+ // Single sounds, every drawn frame. See createVillageEar for the scene.
+ whistle.village=(village,seconds)=>{
+  if(!settings.ambience||!bus||ctx.state!=='running'||document.hidden)return;
+  const heard=listen(village,seconds);
+  try{for(const sound of heard)bus.play(sound);}catch{fail();}
+ };
+ whistle.environment=(now,s,point,zoom,paused,defs,metres,projects)=>{
   if(now-last<250&&sample?.[3]===paused)return;
   last=s?now:-Infinity;
-  sample=s?[s,point,zoom,paused,defs,metres]:null;
+  sample=s?[s,point,zoom,paused,defs,metres,projects]:null;
   if(!settings.ambience)return;
   scene=sample?soundLevels(...sample):[];
   mix();

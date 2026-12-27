@@ -1,4 +1,4 @@
-import {PROJECTS,PROCESSES,MATERIALS,materialText,prioritize,setBuildingTarget,residentWorkPlan} from './simulation.js';
+import {PROJECTS,PROCESSES,MATERIALS,materialText,prioritize,releaseFromQueue,setBuildingTarget,residentWorkPlan} from './simulation.js';
 import {facts} from './amounts.js';
 import {acceptsTarget,mainProduct} from './building-policy.js';
 import {productionStock} from './food-planning.js';
@@ -114,10 +114,11 @@ export function directoryActions(host,s,p,recipes,changed){
   const node=s.infrastructure?.nodes[p.id];
   if(p.removal)return;
   if(p.work<PROJECTS[p.key].work){
-    const priority=button(p.prioritized?'✓ Next in line':'Do this next',()=>{
-      prioritize(s,p.id);changed('Construction prioritized.');
+    const priority=button(p.prioritized?'✓ Doing this next · Undo':'Do this next',()=>{
+      if(p.prioritized)releaseFromQueue(s,p.id);else prioritize(s,p.id);
+      changed(s.log[0]);
     });
-    priority.disabled=!!p.prioritized;
+    priority.setAttribute('aria-pressed',String(!!p.prioritized));
     host.append(priority);
     return;
   }

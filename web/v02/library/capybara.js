@@ -1,33 +1,32 @@
 import * as THREE from 'three';
-import {ball,box} from '../workshop/models.js';
-// Lean, high-rumped rodent silhouette with a long blunt face and narrow muzzle.
+import {ball,eyes,finish,foot,ink,joint,sides,tube} from './animal-builder.js';
+// A barrel body, highest at the rump, with a deep blunt muzzle. Eyes, ears and nostrils
+// all sit along the top of the head.
 export function createCapybara(){
- const root=new THREE.Group(),body=new THREE.Group();root.add(body);
- const coat=new THREE.MeshStandardMaterial({color:'#a38653',roughness:1,flatShading:true});
- const dark=new THREE.MeshStandardMaterial({color:'#342e25',roughness:1});
- const shape=(x,y,z,sx,sy,sz)=>{const m=ball(body,1,'earth',x,y,z,[sx,sy,sz],1);m.material=coat;return m;};
- shape(0,.61,-.06,.30,.36,.66);
- shape(0,.72,-.34,.30,.30,.34);
- const head=new THREE.Group();head.position.set(0,.79,.43);body.add(head);
- const skull=ball(head,1,'earth',0,0,.16,[.19,.18,.36],1);skull.material=coat;
- const snout=ball(head,1,'earth',0,-.035,.45,[.17,.13,.19],1);snout.material=coat;
- for(const side of [-1,1]){
-  const ear=ball(head,.07,'earth',side*.14,.14,0,[.65,1,.5],0);ear.material=coat;
-  const eye=ball(head,.025,'earth',side*.16,.06,.19,[.5,1,1],1);eye.material=dark;
-  const nostril=ball(head,.018,'earth',side*.09,.065,.61,[1,.7,.4],0);nostril.material=dark;
+ const root=new THREE.Group(),body=joint(root),coat=0x86694e,belly=0xa08362,dark=0x4a352a;
+ tube(body,[[.4,-.62,.07,.1],[.45,-.53,.19,.21],[.475,-.24,.235,.235],[.455,.12,.22,.225],[.48,.33,.17,.19],[.53,.43,.12,.145]],
+  ({up})=>up<-.55?belly:coat);
+ const head=joint(body,0,.52,.36);
+ tube(head,[[.53,.34,.125,.155],[.61,.47,.108,.13]],coat);
+ tube(head,[[.615,.4,.09,.095],[.64,.5,.11,.12],[.63,.62,.1,.112],[.605,.74,.09,.1],[.6,.79,.066,.074]],({ring,up})=>ring>2?dark:up<-.5?belly:coat);
+ eyes(head,.1,.705,.585,.02);
+ for(const s of sides){
+  ball(head,dark,[s*.085,.765,.475],[.03,.032,.018]);
+  ball(head,ink,[s*.034,.672,.782],[.013,.01,.012]);
  }
  const legs=[];
- for(const x of [-.21,.21])for(const z of [-.4,.4]){
-  const pivot=new THREE.Group();pivot.position.set(x,.43,z);root.add(pivot);
-  const leg=box(pivot,.11,.36,.13,'earth',0,-.18,0);leg.material=coat;
-  const foot=box(pivot,.13,.08,.20,'earth',0,-.39,.025);foot.material=coat;legs.push(pivot);
+ for(const s of sides)for(const z of [-.42,.28]){
+  const x=s*.125,hind=z<0,pivot=joint(body,x,.36,z);
+  tube(pivot,[[.36,z,.075,hind?.14:.105,x],[.2,z+(hind?.02:-.01),.052,.062,x],[.03,z,.04,.045,x]],({ring})=>ring?dark:coat,6);
+  foot(pivot,dark,x,z,.05,.045,.045,.1);
+  legs.push(pivot);
  }
- root.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true;});
+ finish(root);
  root.userData.capybara={body,head,legs};return root;
 }
-export function poseCapybara(root,time,walking){
- const {body,head,legs}=root.userData.capybara;
- body.position.y=walking?Math.abs(Math.sin(time*5))*.025:Math.sin(time*1.5)*.008;
- head.rotation.x=walking?0:.18+Math.sin(time*.7)*.12;
- legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(time*5+(i===0||i===3?0:Math.PI))*.28:0);
+export function poseCapybara(root,time,pace){
+ const {body,head,legs}=root.userData.capybara,walk=+pace;
+ body.position.y=.008*Math.sin(time*1.5)*(1-walk)-.012*walk*(1+Math.cos(time*10));
+ head.rotation.x=(.55+.3*Math.sin(time*.7))*(1-walk)+.03*Math.sin(time*10)*walk;
+ legs.forEach((leg,i)=>leg.rotation.x=.34*Math.sin(time*5-[0,Math.PI/2,Math.PI,Math.PI*1.5][i])*walk);
 }

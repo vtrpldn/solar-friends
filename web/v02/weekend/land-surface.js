@@ -12,8 +12,8 @@ export function createLandSurface(){
  texture.minFilter=texture.magFilter=THREE.LinearFilter;
  texture.needsUpdate=true;
  let previous='';
- return {texture,update(projects,defs,footprint,stumps=false,treeOffset=null){
-  const signature=projects.map(p=>`${p.id}:${p.key}:${p.x}:${p.z}:${p.rotation||0}:${!!p.felled}`).join('|');
+ return {texture,update(projects,defs,footprint,stumps=false,treeOffset=null,treeSize=null){
+  const signature=projects.map(p=>`${p.id}:${p.key}:${p.x}:${p.z}:${p.rotation||0}:${!!p.felled}:${p.young&&treeSize?Math.round(treeSize(p)*8):''}`).join('|');
   if(signature===previous)return false;
   previous=signature;data.fill(0);
   for(const p of projects){
@@ -23,7 +23,9 @@ export function createLandSurface(){
    // can be almost a metre off the cell centre. Only sample on rebuild.
    const [w,d]=footprint(p),offset=tree&&stumps?treeOffset?.(p):null;
    const cx=(p.x+(w-1)/2-32)*2+(offset?.dx??0),cz=(p.z+(d-1)/2-32)*2+(offset?.dz??0);
-   const radius=stump?2:3.2;
+   // A young tree shades only the ground its small crown covers.
+   const size=p.young&&!stump&&treeSize?Math.max(.125,Math.round(treeSize(p)*8)/8):1;
+   const radius=stump?2:3.2*Math.max(.4,size);
    const rx=tree?radius:w+1.4,rz=tree?radius:d+1.4;
    for(let z=Math.max(0,Math.floor(cz-rz+MAP_HALF));z<Math.min(SIZE,cz+rz+MAP_HALF);z++)
     for(let x=Math.max(0,Math.floor(cx-rx+MAP_HALF));x<Math.min(SIZE,cx+rx+MAP_HALF);x++){
@@ -36,10 +38,10 @@ export function createLandSurface(){
      }
      // Concentrate tree shade at the roots. Let a wider, softer footprint
      // show under eaves and around the base of rocks.
-     const contact=tree?falloff**4*255:falloff*155;
+     const contact=tree?falloff**4*255*size:falloff*155;
      data[i]=Math.max(data[i],Math.round(contact));
      const channel=tree?1:p.natural&&p.key==='supply-2'?2:p.natural&&p.key==='supply-3'?3:0;
-     if(channel)data[i+channel]=Math.max(data[i+channel],Math.round(falloff*255));
+     if(channel)data[i+channel]=Math.max(data[i+channel],Math.round(falloff*(tree?falloff*(3-2*falloff)*size:1)*255));
     }
   }
   texture.needsUpdate=true;return true;
@@ -121,7 +123,7 @@ export function terrainMaterial(seed,palette,surface,wear=null){
    float yard=smoothstep(.31,.59,worn.g+(mottle-.5)*.45+(fine-.5)*.28*grain);
    float path=smoothstep(.26,.43,tread);
    // Cut-paper patches of new growth and straw, broken up at the edges.
-   float openGrass=(1.0-smoothstep(.02,.32,worn.r+worn.g+habitat.g+shore))*(1.0-rock);
+   float openGrass=(1.0-smoothstep(.02,.32,worn.r+worn.g+habitat.g*.55+shore))*(1.0-rock);
    float field=mottle+.32*(fine-.5)*grain+.22*(broad-.5);
    float straw=smoothstep(.61,.66,field)*(1.0-damp);
    float clover=1.0-smoothstep(.34,.39,field);

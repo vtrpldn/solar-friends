@@ -20,6 +20,7 @@ Separate current gameplay and operational guidance from historical plans and dat
 - [Neighbours, mutirões, courses and festas](village-life.md)
 - [How long things take people](people-times.md)
 - [Toilets, tanks and emptying](sanitation.md)
+- [Building order and shared errands](building-order.md)
 - [Deferred gameplay ideas](gameplay-ideas.md): proposals, not promises or implemented mechanics.
 
 ## Active plans

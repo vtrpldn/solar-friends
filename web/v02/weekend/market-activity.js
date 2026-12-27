@@ -1,7 +1,7 @@
 import {brl} from './money.js';
 import {quantityText} from './material-measures.js';
 import {tradeDay} from './physical-trade.js';
-import {purchaseQuantity} from './trip-state.js';
+import {boughtItems} from './trip-state.js';
 import {FOOD_DAYS} from './food-storage.js';
 
 function cargoText(orders, materials, limit=Infinity) {
@@ -25,9 +25,8 @@ export function marketJourney(s,trip,materials,commuting=false) {
     if(sold.length)return 'Sold '+cargoText(sold,materials,1)+' for '+gross(sold);
     return loaded.length?'Taking '+cargoText(loaded,materials,1)+' to market on the way to work':'';
   }
-  const count=purchaseQuantity(trip,materials);
   const pickup=trip.shipments||trip.project?'building supplies':
-    count?quantityText(trip.material,count)+' '+materials[trip.material].name.toLowerCase():'';
+    Object.entries(boughtItems(trip,materials)).map(([id,n])=>quantityText(id,n)+' '+materials[id].name.toLowerCase()).join(' and ');
   if(sold.length){
     const returning=trip.phase==='unloading'
       ? trip.toCar?'Collecting the next load':pickup?'Unloading '+pickup:'Back from market'

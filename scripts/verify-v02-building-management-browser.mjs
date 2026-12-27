@@ -35,7 +35,9 @@ try{
   await open();
   await edit(plan);
   await click(editor,'Do this next');
-  assert(await at(editor+' button').first().isDisabled());
+  const next=at(editor+' button').first();
+  assert.match(await next.innerText(),/Doing this next/);
+  assert.equal(await next.getAttribute('aria-pressed'),'true');
   await edit(kitchen);
   await click(editor,'Switch power off');
   await click(editor,'Switch power on');

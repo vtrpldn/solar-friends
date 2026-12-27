@@ -1,7 +1,7 @@
 // Why a building is not moving faster, in one sentence. Everything here is read from what
 // residents are doing right now; nothing is stored.
 import {HOUR} from './weather.js';
-import {constructionProgress,carriedLoads,crewLimit} from './construction-logistics.js';
+import {constructionProgress,carriedLoads,crewLimit,crewEfficiency} from './construction-logistics.js';
 import {PROJECTS,PROCESSES,offDuty,requiredLoads} from './simulation.js';
 import {campLoads} from './portable-camp.js';
 import {outOf} from './amounts.js';
@@ -35,6 +35,13 @@ export function haulingHours(s,project,loads=requiredLoads(project)){
   const left=Math.max(0,loads-project.delivered), crew=Math.max(1,Math.min(crewLimit(PROJECTS[project.key]),s.people.length));
   const trip=2*Math.max(3,Math.hypot(project.x-s.stock.x,project.z-s.stock.z))/.7;
   return left*trip/crew*.45/60;
+}
+// Working hours to the end with the people on it now; 0 while nobody is, or while it waits for materials.
+export function hoursLeft(s,project){
+  const def=PROJECTS[project.key],crew=s.people.filter(r=>r.job===project.id).length;
+  if(!crew||project.pendingMaterials||project.localSupply||project.key==='road')return 0;
+  const pace=crew*crewEfficiency(crew);
+  return (project.digging||0)/HOUR/crew+haulingHours(s,project)+Math.max(0,def.work-project.work)*.45/60/pace;
 }
 export function constructionReason(s,project){
   const def=PROJECTS[project.key], loads=requiredLoads(project);

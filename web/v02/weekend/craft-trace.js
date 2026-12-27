@@ -1,17 +1,17 @@
 // Follow supply evidence without attributing a fungible stock unit to an order.
 // A dispatch reserves materials. Only the final handoff counts as delivery.
-import {activeTrips,purchaseQuantity} from './trip-state.js';
+import {activeTrips,boughtItems} from './trip-state.js';
 import {equipmentSummary} from './equipment.js';
 import {quantityText} from './material-measures.js';
 
 export function supplyTrail(s,id,materials){
   const evidence=[];
   for(const t of [...activeTrips(s),s.delivery]){
-    if(t?.material!==id||t.project||t.shipments||t.saleOnly)continue;
-    const n=purchaseQuantity(t,materials);
+    if(!t||(t.material!==id||t.project||t.shipments||t.saleOnly)&&!t.also?.some(item=>item.id===id))continue;
+    const n=boughtItems(t,materials)[id]||0;
     const carrier=s.people.find(r=>r.id===t.person);
     if(n>0)evidence.push('Paid · '+quantityText(id,n)+' outstanding · '+(t===s.delivery?'supplier truck':carrier?.name||'car awaiting unloading')+' · '+(t.status||t.phase||'delivery'));
-    else if(t.foodSpoiled)evidence.push('Cargo spoiled before handoff.');
+    else if(t.foodSpoiled&&t.material===id)evidence.push('Cargo spoiled before handoff.');
   }
   for(const r of s.people)if(r.stockRun?.picked&&r.stockRun.id===id)
     evidence.push(r.name+' is carrying '+quantityText(id,r.stockRun.n)+' between stores.');

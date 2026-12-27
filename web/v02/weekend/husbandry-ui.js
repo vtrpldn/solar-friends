@@ -101,7 +101,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
         ? 'Or keep the kids due in '+Math.ceil(daysToKids(a))+' days: grown and in milk '+raisingDays(kind)+' days later. They eat half a ration as they grow.'
         : 'Chicks from '+CLUTCH+' eggs lay after '+raisingDays(kind)+' days and eat half a ration as they grow.');
     $('more').hidden=full||!!pending||!!a?.brood;
-    action('more',stocked?'Move in '+n+' from stores':'Buy '+n+' · '+brl(item.price+pickupFare(s)),growError(s,p,kind),
+    action('more',stocked?'Move in '+n+' from stores':'Buy '+n+' · '+brl(item.price+pickupFare(s,animals,MATERIALS)),growError(s,p,kind),
       ()=>addAnimals(s,p)||(p.animalCare.joining?n+' '+animals+' ordered.':n+' '+animals+' moved in.'));
     $('hatch').hidden=full||!!a?.brood||!!a?.joining;
     if(pending){

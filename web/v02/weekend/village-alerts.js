@@ -113,7 +113,7 @@ export function villageAlerts(s, needs) {
     if (cars && !s.deliveryOnly)
       add('cars', cars === 2, cars === 2 ? 'Both cars are out of service' : 'A car is out of service',
         'Check the maintenance budget and spare parts to restore town pickups.', 'Review upkeep', 'finances', {section: 'budgets'});
-    const repairs = stalledRepairs(s, MATERIALS, {fare: pickupFare(s)});
+    const repairs = stalledRepairs(s, MATERIALS, {fare: id => pickupFare(s, id, MATERIALS)});
     if (repairs) {
       const {job, count, hint} = repairs;
       add('repairs', false, count === 1 ? 'A repair is waiting for parts' : count + ' repairs are waiting for parts',

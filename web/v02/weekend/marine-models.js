@@ -1,3 +1,4 @@
+import {eyes,finish,joint,sheet,sides,tube} from '../library/animal-builder.js';
 import {canoePose} from './canoe.js';
 import {poseCanoeResident} from './canoe-rig.js';
 import {createCanoeWater} from './canoe-water.js';
@@ -101,6 +102,15 @@ function strands(group,count,color){
   };
 }
 
+// A silvery sea fish on its line, seen for a moment before it goes into the boat.
+function caughtFish(back){
+  const g=joint(new THREE.Group());
+  tube(g,[[0,-.2,.012,.022],[0,-.1,.045,.06],[0,.05,.062,.085],[0,.16,.045,.06],[0,.225,.012,.016]],({up})=>up>.3?back:0xdbe3dc,7);
+  eyes(g,.05,.012,.165,.012);
+  for(const s of sides)sheet(g,0xd9ab52,[[0,0,-.19],[0,s*.022,-.19],[0,s*.1,-.31],[0,0,-.245]]);
+  sheet(g,back,[[0,.075,.06],[0,.13,-.02],[0,.05,-.1]]);
+  return finish(g);
+}
 function createTackle(boat){
   const rod=new THREE.Group(),net=new THREE.Group(),catchBox=new THREE.Group();
   boat.add(rod,net,catchBox);
@@ -118,11 +128,7 @@ function createTackle(boat){
   const knots=floats.map(()=>new THREE.Vector3());
   const rings=strands(net,count,'#8cada4');
   const fish=Array.from({length:3},(_,i)=>{
-    const body=float(i===0?'#48938c':'#94c7c1',.135);
-    body.scale.set(.72,.62,1.68);
-    const tail=float('#e3ad44',.096);
-    tail.scale.set(1.05,.29,.72);tail.position.z=-.226;
-    body.add(tail);
+    const body=caughtFish(i===0?0x5d8f8c:0x8aa8a6);
     catchBox.add(body);
     return body;
   });
@@ -148,7 +154,7 @@ function createTackle(boat){
         b.position.lerp(mid,unload);
         b.position.x-=.46*Math.sin(pi*unload);
         b.rotation.set(lift*(.38*Math.cos(time*10)+.74),i*.35-.4,.06*Math.sin(time*8+i));
-        b.scale.set(.72,.62,1.68).multiplyScalar((1-unload)*smooth(pull,0,.1));
+        b.scale.setScalar((1-unload)*smooth(pull,0,.1));
       }
     }
     if(fishing<.002)return;

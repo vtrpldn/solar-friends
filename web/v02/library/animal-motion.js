@@ -1,53 +1,5 @@
 import * as THREE from "three";
-// Rigs keep the approved model geometry; only articulated groups move.
-function pivot(root, parts, x, y, z) {
-  const p = new THREE.Group();
-  p.position.set(x, y, z);
-  root.add(p);
-  root.updateMatrixWorld(true);
-  for (const part of parts) p.attach(part);
-  return p;
-}
-export function rigAnimal(root, kind) {
-  const parts = [...root.children];
-  const head = parts.filter((p) =>
-    kind === "goat" ? p.position.y > 0.78 : p.position.y > 0.45,
-  );
-  const legs = parts.filter((p) =>
-    kind === "goat"
-      ? p.position.y < 0.66 && Math.abs(p.position.x) > 0.2
-      : p.position.y < 0.2,
-  );
-  const tail = parts.filter((p) =>
-    kind === "goat" ? p.position.x < -0.5 : p.position.z < -0.15,
-  );
-  const headJoint = pivot(
-    root,
-    head,
-    kind === "goat" ? 0.28 : 0,
-    kind === "goat" ? 0.52 : 0.36,
-    kind === "goat" ? 0 : 0.12,
-  );
-  const joints = [];
-  for (const x of kind === "goat" ? [-0.33, 0.31] : [-0.09, 0.09])
-    for (const z of kind === "goat" ? [-0.18, 0.18] : [0]) {
-      const selected = legs.filter(
-        (p) =>
-          Math.abs(p.position.x - x) < 0.08 &&
-          Math.abs(p.position.z - z) < 0.08,
-      );
-      joints.push(pivot(root, selected, x, kind === "goat" ? 0.6 : 0.19, z));
-    }
-  const tailJoint = pivot(
-    root,
-    tail,
-    kind === "goat" ? -0.5 : 0,
-    kind === "goat" ? 0.76 : 0.39,
-    kind === "goat" ? 0 : -0.15,
-  );
-  root.animalRig = { kind, head: headJoint, legs: joints, tail: tailJoint };
-  return root;
-}
+// The jointed models come from livestock.js, which describes their legs in `animalRig`.
 export function collectAnimals(root) {
   const actors = [];
   root.traverse((o) => {
@@ -99,7 +51,8 @@ const ease = t => .5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,t)));
 
 // A little bend between stops keeps the group from marching in lockstep.
 // The derivative gives the heading; it is zero at the trough and the turn.
-function visit(a, pen, t, i) {
+// Young animals trail one adult along the same walk, a moment later and to one side.
+function visit(a, pen, t, i, lane = a.rig.lane) {
   const goat = a.rig.kind === 'goat';
   const {distance, yaw} = pen.run;
   const cycle = t / ((goat ? 19 : 13) + i*1.19);
@@ -108,10 +61,10 @@ function visit(a, pen, t, i) {
   const middle = Math.sin(pass*1.71 + i*4)*distance*.31;
   const along = direction * (-distance + (distance+middle)*first + (distance-middle)*second);
   const bend = (goat ? .21 : .05)*Math.sin(pass*2.3 + i + 1);
-  const offset = a.rig.lane + bend*(1+Math.cos(Math.PI*along/distance));
+  const offset = lane + bend*(1+Math.cos(Math.PI*along/distance));
   const slope = -bend*Math.PI/distance*Math.sin(Math.PI*along/distance);
   const x = goat ? along : offset, z = goat ? offset : along;
-  a.root.position.set(x*Math.cos(yaw)+z*Math.sin(yaw), a.y-(goat ? 0 : .02),
+  a.root.position.set(x*Math.cos(yaw)+z*Math.sin(yaw), a.y,
     z*Math.cos(yaw)-x*Math.sin(yaw));
   a.root.rotation.y = yaw + (goat ? -1 : 1)*Math.atan(slope) +
     (i%2 ? -1 : 1)*Math.PI*(pass+turn);
@@ -121,11 +74,24 @@ function visit(a, pen, t, i) {
   const browse = ease((phase-.21)/.04) - ease((phase-.36)/.04);
   const atTray = ease((phase-.61)/.04) - ease((phase-.85)/.04);
   const tray = direction>0 ? pen.feed : pen.drink;
-  const dip = goat ? .91 - tray.scale.y*.21 : .89 - tray.scale.y*.17;
+  const dip = goat ? .91 - tray.scale.y*.21 : .93 - tray.scale.y*.15;
   const nibble = (1+Math.sin(t*(goat ? 3.2 : 6.3)))/2;
   const reach = goat ? pen.reach : 1;
   const look = browse*reach + atTray*dip*tray.reach;
   a.peck = look*(.58+.42*nibble);
+  return moving;
+}
+function trail(a, actors, time) {
+  const {lead, delay, angle, distance} = a.follow, goat = a.rig.kind === 'goat';
+  const t = time + lead*5.37 - delay, mother = actors[lead], {root} = a;
+  const moving = visit(a, actors.pen, t, lead, mother.rig.lane);
+  const heading = root.rotation.y + angle + (goat ? Math.PI/2 : 0);
+  root.position.x += Math.sin(heading)*distance;
+  root.position.z += Math.cos(heading)*distance;
+  const own = t + a.follow.delay*7;
+  a.peck = (1-moving)*Math.max(0, Math.sin(own*(goat ? .9 : 1.7)))**2*(goat ? .55 : .6+.4*Math.sin(own*7));
+  // Kids break into little jumps between ordinary steps.
+  if (goat) root.position.y += .13*moving*THREE.MathUtils.smoothstep(Math.sin(own*.8), .1, .5)*Math.max(0, Math.sin(own*8.5));
   return moving;
 }
 
@@ -139,7 +105,7 @@ export function animateAnimals(actors, time, care, ration, capacity) {
       goat = r.kind === "goat";
     let moving, peck;
     if (pen) {
-      moving = visit(a, pen, t, i);
+      moving = a.follow ? trail(a, actors, time) : visit(a, pen, t, i);
       peck = a.peck;
     } else {
       // Standalone animals and catalog thumbnails stay near their anchors.
@@ -152,7 +118,7 @@ export function animateAnimals(actors, time, care, ration, capacity) {
       moving = Math.sin(Math.PI * (walk + turn)) ** 2;
       a.root.position.set(
         a.x + (goat ? Math.cos(heading) : Math.sin(heading)) * travel,
-        a.y - (goat ? 0 : 0.02),
+        a.y,
         a.z + (goat ? -Math.sin(heading) : Math.cos(heading)) * travel,
       );
       a.root.rotation.y = heading + (i % 2 ? -1 : 1) * Math.PI * (pass + ease(turn));
@@ -160,24 +126,30 @@ export function animateAnimals(actors, time, care, ration, capacity) {
     }
     // The goat pivots from the base of its neck. A hen tucks its neck
     // as it pecks so the beak can reach the soil without losing the body.
-    if (!goat) r.head.position.y = 0.36 - peck * 0.11;
+    const step = t * (goat ? 7 : 16) * (a.follow ? 1.7 : 1);
+    if (!goat) {
+      r.head.position.y = r.neck * (1 - peck * .45);
+      // Walking birds hold the head still, then thrust it forward to catch up.
+      a.thrust ??= r.head.position.z;
+      r.head.position.z = a.thrust + .06 * r.neck * Math.sin(step * 2) * moving;
+    }
     r.head.rotation.set(
       goat ? 0 : peck * 1.36,
       Math.sin(t * 0.6) * 0.12,
-      goat ? -peck * 1.45 : 0,
+      goat ? -peck * 1.53 : 0,
     );
     r.tail.rotation.x = Math.sin(t * 3.3) * 0.12;
-    const step = t * (goat ? 7 : 16);
-    const swing = Math.sin(step) * moving * (goat ? .26 : -.43);
-    const lift = Math.cos(step) * moving * (goat ? 0.05 : 0.025);
-    // Pivoting a flat hoof changes its reach. Keep the supporting foot
-    // planted at the lowest corner while its opposite foot swings forward.
-    const support = (goat ? 0 : 0.02) + (goat ? 0.6 : 0.17) * Math.cos(swing)
-      + (goat ? 0.05 : 0.0125) * Math.abs(Math.sin(swing));
     for (let j = 0; j < r.legs.length; j++) {
-      const leg = r.legs[j], side = j === 1 || j === 2 ? -1 : 1;
-      leg.rotation[goat ? "z" : "x"] = swing * side;
-      leg.position.y = support + Math.max(0, lift * side);
+      // A goat sets its feet down one at a time: hind, then front, on each side.
+      const phase = step - (goat ? [0, Math.PI, Math.PI/2, Math.PI*1.5][j] : j*Math.PI);
+      const swing = Math.sin(phase) * moving * (goat ? .3 : -.43);
+      // Tilting a flat sole changes its reach. Keep the supporting foot
+      // planted at its lowest edge while the lifted one swings forward.
+      const lean = Math.sin(swing) * (goat ? -1 : 1);
+      const support = r.reach * Math.cos(swing) + Math.max(lean * r.front, -lean * r.back);
+      const leg = r.legs[j];
+      leg.rotation[goat ? "z" : "x"] = swing;
+      leg.position.y = support + Math.max(0, Math.cos(phase) * moving * r.reach * (goat ? .1 : .15));
     }
   }
 }

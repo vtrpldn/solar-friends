@@ -7,7 +7,6 @@ import {HOME_DESIGNS} from './home-designs.js';
 import { createEntrancePortal, createUtilityPole } from "./entrance.js";
 import { RESOURCE_IDS, resourceModel } from "./resource-models.js";
 import { openingStorage, openingAssembly } from "./opening-props.js";
-import { rigAnimal } from "./animal-motion.js";
 import { COMMUNITY } from "./community-defs.js";
 import { BRAZILIAN_FACILITIES } from "./brazilian-defs.js";
 import { createBrazilianFacility } from "./brazilian-models.js";
@@ -16,7 +15,7 @@ import { createPickup, createJimny } from "./vehicles.js";
 import { createTent } from "./camping.js";
 import { tableCanopy, campKitchen, foodSafe, campAssembly } from "./camp-buildings.js";
 import { createCarport } from "./carport.js";
-import { LIVESTOCK } from "./livestock.js";
+import { goat, hen as chicken, LIVESTOCK } from "./livestock.js";
 import { construction, riverGeneratorBase } from "./construction.js";
 import {FUNCTIONAL_LAYOUTS} from './functional-layouts.js';
 import {FUNCTIONAL_PROGRAM,FUNCTIONAL_DESCRIPTIONS} from './functional-program.js';
@@ -517,74 +516,6 @@ function waterSource(pump=false){
   clayRoof(g,{half:1.5,depth:2.4,eave:2.35,rise:.75,ridgeHeight:3.36});
  }
  return g;
-}
-function goat() {
-  const g = group();
-  const coat = "#d8c6a3",
-    dark = "#695744";
-  color(ball(g, 0.48, "plaster", 0, 0.67, 0, [1.25, 0.65, 0.5], 1), coat);
-  color(ball(g, 0.25, "plaster", 0.35, 0.8, 0, [0.65, 1.25, 0.78], 1), coat);
-  color(ball(g, 0.21, "plaster", 0.52, 1.04, 0, [1, 0.95, 0.68], 1), coat);
-  color(
-    ball(g, 0.13, "plaster", 0.7, 0.97, 0, [1.05, 0.62, 0.8], 1),
-    "#bea984",
-  );
-  for (const x of [-0.33, 0.31])
-    for (const z of [-0.18, 0.18]) {
-      beam(
-        g,
-        [x, 0.65, z],
-        [x + (x < 0 ? -0.025 : 0.03), 0.32, z],
-        0.075,
-        "plaster",
-      );
-      beam(
-        g,
-        [x + (x < 0 ? -0.025 : 0.03), 0.32, z],
-        [x, 0.08, z],
-        0.055,
-        "plaster",
-      );
-      block(g, 0.1, 0.09, 0.085, dark, x, 0.045, z);
-    }
-  for (const sign of [-1, 1]) {
-    const ear = color(
-      ball(g, 0.12, "plaster", 0.44, 1.06, sign * 0.22, [1.05, 0.32, 1.5], 0),
-      coat,
-    );
-    ear.rotation.x = sign * 0.2;
-    foliage(g, 0.63, 1.08, sign * 0.12, 0.021, "#302b26");
-    beam(
-      g,
-      [0.45, 1.17, sign * 0.09],
-      [0.39, 1.32, sign * 0.1],
-      0.045,
-      "stone",
-    );
-    beam(
-      g,
-      [0.39, 1.32, sign * 0.1],
-      [0.27, 1.37, sign * 0.11],
-      0.025,
-      "stone",
-    );
-  }
-  color(ball(g, 0.07, "plaster", 0.62, 0.84, 0, [0.6, 1.5, 0.5], 0), dark);
-  beam(g, [-0.52, 0.76, 0], [-0.64, 0.91, 0], 0.07, "plaster");
-  return rigAnimal(g,"goat");
-}
-function chicken(variant = 0) {
-  const g = group(),
-    c = ["#eadfc1", "#c89a49", "#946143"][variant];
-  foliage(g, 0, 0.29, 0, 0.25, c, [0.8, 1, 1.15]);
-  foliage(g, 0, 0.52, 0.18, 0.12, c);
-  foliage(g, 0, 0.65, 0.18, 0.06, "#bb4f38", [0.7, 1, 1]);
-  for (const x of [-0.09, 0.09]) foliage(g, x, 0.55, 0.23, 0.018, "#3a2a23");
-  foliage(g, 0, 0.39, -0.23, 0.16, c, [0.6, 1.2, 0.65]);
-  block(g, 0.08, 0.06, 0.14, "#d6a34b", 0, 0.5, 0.3);
-  for (const x of [-0.09, 0.09])
-    beam(g, [x, 0.02, 0], [x, 0.19, 0], 0.025, "earth");
-  return rigAnimal(g,"chicken");
 }
 function building(id) {
   const g = group();
@@ -1142,7 +1073,7 @@ for (let i = 0; i < 3; i++)
     () => chicken(i),
     [`hen-${i}`],
   );
-add("goat", "Goat", "Animals", [1, 1], goat);
+add("goat", "Goat", "Animals", [1, 1], () => goat());
 ASSETS.push(...PROPS,...FORAGING_ASSETS);
 add('forage-shellfish','Shellfish bed','Gathering',[2,1],()=>shellfishBed());
 add('forage-shellfish-gathered','Shellfish bed · gathered','Gathering',[2,1],()=>shellfishBed(true));
@@ -1281,7 +1212,7 @@ for (const id of nativeTrees) {
       if(stage) {beam(g,[0,.65,0],[.35,.8,0],.1,'leaf');cylinder(g,.07,.09,.65,'leaf',.35,1.1,0,8);}
     }else{
       const stem = id==='jucara' ? h : h*.8;
-      cylinder(g,stage?.06:.025,stage?.11:.04,stem,'timber',0,stem/2,0,6);
+      cylinder(g,stage?.06:.025,stage?.11:.04,stem,id==='embauba'?'stone':'timber',0,stem/2,0,6);
       for(let n=0;n<(stage?5:3);n++){
         const a=n*2.4,y=h*(.65+(n%2)*.13),r=stage?.55:.22;
         if(['jucara','acai','caranda','butia','licuri','buriti','acuri'].includes(id)) {

@@ -5,14 +5,14 @@ import {brl} from './money.js';
 
 const missingParts=(s,parts)=>Object.entries(parts).filter(([id,n])=>(id==='wood'?s.wood:s.materials[id]||0)<n).map(([id])=>id);
 
-export function stalledRepairs(s,materials,{fare=0}={}){
+export function stalledRepairs(s,materials,{fare=()=>0}={}){
   const u=s.upkeep;
   if(!u||s.mode==='sandbox')return null;
   const stalled=[];
   for(const job of u.jobs){
     if(job.done||job.care||job.soil||job.partsPaid||!(u.automatic||job.requested))continue;
     const parts=serviceParts(job),missing=missingParts(s,parts);
-    const packs=missing.map(id=>(materials[id].price||0)+fare);
+    const packs=missing.map(id=>(materials[id].price||0)+fare(id));
     if(serviceCost(parts,materials)>u.dailyBudget)
       stalled.push({job,hint:'Raise the daily materials allowance to '+brl(Math.ceil(serviceCost(parts,materials)))+'.'});
     // One pack is bought at a time, so only the dearest has to fit the limit.

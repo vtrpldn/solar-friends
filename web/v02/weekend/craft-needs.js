@@ -24,6 +24,7 @@ export function villageCraftNeeds(s,recipes,defs,count){
   for(const t of [s.trip,s.secondTrip,s.delivery]){
     if(t?.material&&!t.saleOnly&&!t.project&&!t.shipments&&!t.foodSpoiled)
       pending[t.material]=(pending[t.material]||0)+(t.remaining??t.quantity??1);
+    for(const {id,n} of t?.also||[])pending[id]=(pending[id]||0)+n;
   }
   for(const order of s.craftOrders||[]){
     const r=recipes[order.recipe];
