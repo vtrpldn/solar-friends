@@ -80,7 +80,7 @@ export function kid(variant=0){
   return rigged(root,'goat',{body,head,tail,legs,reach:.34,front:.026,back:.026});
 }
 
-const HENS=[{coat:0xeadfc4,wing:0xd9caa8,tail:0xb7a27c},{coat:0xc58f48,wing:0xa87236,tail:0x5a4030},{coat:0x8e5a3a,wing:0x74462d,tail:0x2f2a26}];
+const HENS=[{coat:0xeadfc4,wing:0xd9caa8,tail:0x4a443c},{coat:0xc58f48,wing:0xa87236,tail:0x5a4030},{coat:0x8e5a3a,wing:0x74462d,tail:0x2f2a26}];
 export function hen(variant=0){
   const root=new THREE.Group(),body=joint(root),{coat,wing,tail:dark}=HENS[variant%3],red=0xbb4633,leg0=0xcf9a45;
   tube(body,[[.36,-.215,.045,.055],[.315,-.15,.105,.105],[.275,-.02,.135,.13],[.29,.085,.11,.12],[.35,.145,.07,.085]],
