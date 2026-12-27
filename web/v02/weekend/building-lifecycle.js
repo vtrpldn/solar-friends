@@ -89,7 +89,7 @@ function settlementBlocked(s,p,api){
  if(job.blocked&&s.time<job.recheckAt)return true;
  const error=settlementError(s,p,api);
  if(error){
-  job.blocked=true;job.status=error;job.recheckAt=s.time+RECHECK_SECONDS;
+  job.blocked=true;job.status=job.mode==='move'?'Move blocked. '+error:error;job.recheckAt=s.time+RECHECK_SECONDS;
   releaseWorkers(s,p);
   return true;
  }
