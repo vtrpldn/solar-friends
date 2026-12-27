@@ -30,7 +30,7 @@ try {
   await card.screenshot({path:dir+'/active.png'});
   assert.equal(await choice.inputValue(),'dry_corn');
   assert(await choice.isDisabled());
-  assert.match(await card.innerText(),/6 full-sun hours/);
+  assert.match(await card.innerText(),/10 full-sun hours/);
   assert(await card.locator('[data-action="production"]').isDisabled());
   await card.getByRole('button',{name:/Find on map/}).click();
   await page.locator('#production').waitFor();
@@ -41,7 +41,7 @@ try {
   await choice.waitFor();
   assert.equal(await choice.inputValue(),'dry_corn');
   assert(await choice.isDisabled());
-  assert.match(await card.innerText(),/6 full-sun hours/);
+  assert.match(await card.innerText(),/10 full-sun hours/);
   assert.deepEqual(errors,[]);
 } finally {
   await browser?.close();

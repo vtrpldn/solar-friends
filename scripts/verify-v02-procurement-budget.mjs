@@ -94,6 +94,7 @@ function placeQuoted(state,key,count,materials,additionalFare,place) {
 for(const town of ['nearby','remote']){
  for(const deliveryOnly of [false,true]){
   const {s:state}=fixtures.village();
+  state.elevationSeed=0; // level land, so no site costs a backhoe on top of its quote
   state.worldSettings={...DEFAULT_SETTINGS,town};
   state.deliveryOnly=deliveryOnly;
   const fare=transportCost(state);
@@ -121,6 +122,7 @@ for(const tiles of [8,9]){
 }
 {
  const {s:state}=fixtures.village();
+ state.elevationSeed=0;
  state.logisticsPolicy={minimumLoad:1,maxWaitHours:2,urgent:false};
  const car=transportCost(state),truck=49.86; // the combined load exceeds the small-drop minimum
  placeQuoted(state,'camp-kitchen',1,13,car,()=>plan(state,'camp-kitchen',50,50));

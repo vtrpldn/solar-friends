@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {village,addSite,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {PROJECTS,save,restore,restoreWithReason,route,footprint,plan,placementError,cancelProject,siteGrading,queueProduction,tick} from '../web/v02/weekend/simulation.js';
 import {gradeAt,slopeFactor,slopeBand,STEEPEST} from '../web/v02/weekend/slope.js';
-import {shapeLand,undoShaping,strokeQuote,validGrading,EARTH_RATE} from '../web/v02/weekend/earthworks.js';
+import {shapeLand,undoShaping,strokeQuote,validGrading,DIG_HOURS,HAND_LIMIT,EARTH_RATE} from '../web/v02/weekend/earthworks.js';
+import {calendar} from '../web/v02/weekend/weather.js';
+import {exposure} from '../web/v02/weekend/storms.js';
 import {elevationAt} from '../web/v02/weekend/elevation.js';
-import {REGROWTH,REPLANT,replantSites,replantError,seedlingAt} from '../web/v02/weekend/replanting.js';
+import {YOUNG,REPLANT,REPLANT_SAPLING,SAPLING_DAYS,daysToFull,heightShare,paceOf,replantSites,replantError,seedlingAt,timberFrom,treeGrowth} from '../web/v02/weekend/replanting.js';
 import {survey} from '../web/v02/weekend/ecology.js';
 import {confirmSighting,recordAnswer,pageDone,pagesDone} from '../web/v02/weekend/field-study.js';
 import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
@@ -55,31 +57,46 @@ import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
   let q;for(let x=-60;x<60&&!q;x+=8)q=strokeQuote(s,x,-40,'raise',8);
   assert.equal(q.cost,0);
 }
-{ // Level sites stay free; steep ones are charged once and quoted beforehand.
-  const {s}=village({seed:42,money:50000,materials:{earth:500,stone:500,tiles:500,hardware:500,plumbing:100,electrical:100,panels:20,batteries:20,sand:200,lime:200,tools:50},wood:500});
+{ // Small sites are dug level by hand before building starts; big ones hire the machine if it can be paid.
+  const {s}=village({seed:42,money:50000,materials:{food:300},wood:0});
   tick(s,.1);
   for(const id in s.materials)s.materials[id]=2000;
   s.elevationSeed=7;
-  let steep,level;
-  for(let x=6;x<58;x++)for(let z=6;z<58;z++){
-    if(steep&&level||placementError(s,'kitchen',x,z))continue;
-    const cost=siteGrading(s,'kitchen',x,z).cost;
-    if(cost)steep??={x,z,cost};else level??={x,z};
+  const sites=[];
+  for(let x=6;x<58;x++)for(let z=6;z<58;z++)if(!placementError(s,'shed',x,z))sites.push({x,z,...siteGrading(s,'shed',x,z)});
+  const small=sites.find(q=>q.hours>4&&q.hours<20&&route(s,s.stock,{x:q.x-1,z:q.z},true)),big=sites.find(q=>q.cost);
+  assert(small&&big);
+  assert.equal(small.cost,0);assert(Math.abs(small.hours-small.dug*DIG_HOURS)<1e-9);assert.equal(big.hours,0);
+  const poor=siteGrading({...s,money:0},'shed',big.x,big.z);
+  assert.equal(poor.cost,0);assert(poor.hours>HAND_LIMIT*DIG_HOURS,'without money the village digs it all');
+  const charged=()=>(s.finances?.entries||[]).filter(e=>/^Levelling/.test(e.description)).reduce((n,e)=>n-e.amount,0);
+  assert.equal(plan(s,'shed',big.x,big.z),'');
+  assert.equal(charged(),big.cost);assert(validGrading(s));
+  const hired=s.projects.at(-1);assert.equal(hired.digging,undefined);
+  for(const id in s.materials)s.materials[id]=0; // room for what a cancelled plan returns
+  const money=s.money;hired.billOfMaterials={wood:1};
+  assert.equal(cancelProject(s,hired.id),'');
+  assert(s.money>=money+big.cost,'a cancelled plan returns the levelling');
+  assert.equal(siteGrading(s,'shed',big.x,big.z).cost,big.cost,'and the ground');
+}
+{
+  const {s}=village({seed:42,materials:{food:300,hardware:4,tiles:20},wood:20});
+  tick(s,.1);
+  let small,again;
+  for(let x=s.stock.x-14;x<s.stock.x+14&&!small;x++)for(let z=s.stock.z-14;z<s.stock.z+14&&!small;z++){
+    if(placementError(s,'shed',x,z)||!route(s,s.stock,{x:x-1,z},true))continue;
+    again=siteGrading(s,'shed',x,z);if(again.hours>4&&again.hours<20)small={x,z};
   }
-  assert(level,'some ground is level enough to build on for free');
-  if(steep){
-    const count=s.finances?.entries.length||0;
-    assert.equal(plan(s,'kitchen',steep.x,steep.z),'');
-    assert.equal(s.finances.entries.filter(e=>/^Levelling/.test(e.description)).reduce((n,e)=>n-e.amount,0),steep.cost);
-    assert.equal(siteGrading(s,'kitchen',steep.x,steep.z).cost,0);
-    assert(validGrading(s));
-    for(const id in s.materials)s.materials[id]=0; // room for what a cancelled plan returns
-    const money=s.money;
-    s.wood=0;s.projects.at(-1).billOfMaterials={wood:1};
-    assert.equal(cancelProject(s,s.projects.at(-1).id),'');
-    assert(s.money>=money+steep.cost,'a cancelled plan returns the levelling');
-    assert.equal(siteGrading(s,'kitchen',steep.x,steep.z).cost,steep.cost,'and the ground');
-  }else assert.fail('no steep site in reach');
+  assert(small);
+  assert.equal(plan(s,'shed',small.x,small.z),'');
+  const shed=s.projects.at(-1);
+  assert(Math.abs(shed.digging-again.hours*HOUR)<1e-6);assert(validGrading(s));
+  {const r=restoreWithReason(save(s));assert(r.state,r.reason);}
+  shed.prioritized=true;
+  const start=s.time;
+  advanceUntil(s,()=>{assert(!shed.digging||!shed.work);return !shed.digging;},{seconds:6*DAY,message:'residents level the ground'});
+  assert(s.time-start>again.hours*HOUR/s.people.length/1.5,'digging takes real time');
+  advanceUntil(s,()=>shed.work>0,{seconds:4*DAY,message:'then they build'});
 }
 { // A resident replants a stump; the young tree gives cover, then stands and can be felled again.
   const {s}=village({seed:42,materials:{food:300,tree_starts:3},wood:20});
@@ -97,15 +114,40 @@ import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
   advanceUntil(s,()=>seedlingAt(s,site.id),{seconds:DAY,message:'a resident plants the seedling'});
   assert.notEqual(queueProduction(s,site.id,REPLANT),'');
   const loaded=restore(save(s));assert(loaded&&seedlingAt(loaded,site.id).planted);
-  const cover=s.nature.cover,look=()=>{s.time+=HOUR;advance(s,{seconds:.2});};
+  const look=()=>{s.time+=HOUR;advance(s,{seconds:.2});};
   for(const r of s.people){r.x=s.stock.x;r.z=s.stock.z;}
-  seedlingAt(s,site.id).day-=0;
-  s.time+=REGROWTH.planted.cover*DAY;look();
-  assert.equal(s.nature.cover>=cover,true);assert(site.felled);
-  s.time+=(REGROWTH.planted.tree-REGROWTH.planted.cover)*DAY;look();
-  assert(!site.felled&&site.felledAt===undefined&&!seedlingAt(s,site.id),'the tree stands again');
-  {const r=restoreWithReason(save(s));assert(r.state||r.s,JSON.stringify(r).slice(0,200));}
+  const k=seedlingAt(s,site.id),full=daysToFull(k,site),planted=s.time;
+  assert(full>=6*365,'a tree takes years');
+  s.time=planted+365*DAY;look();
+  assert(site.felled,'a year on it is still a sapling');
+  s.time=planted+(full*YOUNG+1)*DAY;look();
+  assert(!site.felled&&site.felledAt===undefined&&!seedlingAt(s,site.id)&&site.young,'a young tree stands');
+  const day=()=>calendar(s.time).absoluteDay,small=heightShare(treeGrowth(site,day()));
+  assert(small>.38&&small<.45,'about 5 of 12 metres');
+  assert.equal(timberFrom(s,site,12),1);
+  {const r=restoreWithReason(save(s));assert(r.state,r.reason);assert.deepEqual(r.state.projects.find(p=>p.id===site.id).young,site.young);}
+  const shelter=exposure(s,{x:site.x+1,z:site.z},PROJECTS,1),young=site.young;
+  delete site.young;assert(exposure(s,{x:site.x+1,z:site.z},PROJECTS,1)<=shelter,'a grown tree shelters at least as well');site.young=young;
+  s.time=planted+full*.7*DAY;look();
+  const wood=timberFrom(s,site,12);assert(wood>1&&wood<12);
   assert.equal(queueProduction(s,site.id,'fell_tree'),'');
+  const op=s.operations.at(-1);
+  advanceUntil(s,()=>site.felled,{seconds:3*DAY,message:'a resident fells the young tree'});
+  assert.deepEqual(op.harvestOutput,{logs:wood});assert.equal(site.young,undefined);
+  {const r=restoreWithReason(save(s));assert(r.state,r.reason);}
+}
+{ // A nursery sapling is six months ahead, and full growth ends the tracking.
+  const {s}=village({seed:42,materials:{food:300,saplings:1}});advance(s,{seconds:.2});
+  const site=s.projects.find(p=>PROJECTS[p.key].kind==='wild-tree'&&Math.hypot(p.x-s.stock.x,p.z-s.stock.z)>12);
+  site.felled=true;site.felledAt=0;
+  assert.equal(queueProduction(s,site.id,REPLANT_SAPLING),'');s.operations.length=0;
+  s.nature.seeds=[{site:site.id,day:0,planted:true,start:SAPLING_DAYS}];
+  const full=paceOf(site).years*365;
+  s.time=(full*YOUNG-SAPLING_DAYS+2)*DAY;advance(s,{seconds:.2});assert(!site.felled);
+  s.time=(full-SAPLING_DAYS+2)*DAY;advance(s,{seconds:.2});assert.equal(site.young,undefined);
+  assert.equal(timberFrom(s,site,12),12);
+  const forged=JSON.parse(save(s));forged.projects.find(p=>p.id===site.id).young={day:0,planted:true,start:999};
+  assert.equal(restore(JSON.stringify(forged)),null);
 }
 { // Building beside a young tree keeps it from growing into the wall.
   const {s}=village({seed:42});advance(s,{seconds:.2});
@@ -113,7 +155,7 @@ import {bedBonus,fishRecovery} from '../web/v02/weekend/nature-benefits.js';
   site.felled=true;site.felledAt=0;
   s.nature.seeds=[{site:site.id,day:0,planted:true}];
   addSite(s,'shed',{x:site.x+2,z:site.z});
-  s.time=400*DAY;advance(s,{seconds:.2});
+  s.time=9*365*DAY;advance(s,{seconds:.2});
   assert(site.felled);
 }
 { // Pages need both a watched animal and a right answer.

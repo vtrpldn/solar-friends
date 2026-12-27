@@ -128,6 +128,8 @@ export function foodStorageStep(s,recipes,materials={}){
  }
  for(const op of s.operations||[]){
   if(op.done||op.water)continue;const recipe=recipes[op.recipe];if(!recipe)continue;
+  // Seed set out to dry has left the larder: it is not fresh food any more.
+  if(recipe.kind==='seed-house'&&op.planted&&op.phase!=='return')continue;
   const output=op.phase==='return',items=output?(op.haulRemaining||op.returnItems||op.harvestOutput||recipe.output):(op.input||recipe.input);
   const field=output?'foodOutput':'foodInput';op[field]??=Object.fromEntries(Object.entries(items).filter(([id])=>FOOD_DAYS[id]).map(([id,n])=>[id,freshLots(s,id,n,output?recipe:null)]));
   let spoiled=false;const survivors={};

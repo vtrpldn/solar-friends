@@ -7,7 +7,7 @@ import {fieldQuestion} from './field-question.js';
 import {activePeriod} from './ecology.js';
 import {benefitText} from './nature-benefits.js';
 import {answer,pageDone,studyText,watched} from './field-study.js';
-import {REGROWTH} from './replanting.js';
+import {PACE} from './replanting.js';
 
 let viewer;
 function specimen(canvas,id){
@@ -75,7 +75,7 @@ export function showJournal(host,s,{locate,answered,replant}){
  <div class="journal-leaf"><p class="journal-study"></p><article></article><details class="journal-quiz"></details>
  <details><summary>How the village changes habitat</summary>
  <p><b>Wildlife corridors</b> · ${n?.corridor||0} of ${n?.cover||0} trees in the largest connected patch. Keep a continuous belt of cover between groves. An orchard can bridge a gap. Leave native grasslands open for ground birds.</p>
- <p><b>Seed dispersal</b> · ${n?.seeds.length||0} young trees. Fruit eaters can bring seeds to clear ground near a stump. They take ${REGROWTH.natural.tree} days to stand as full trees. A seedling the village plants takes ${REGROWTH.planted.tree}, and gives cover after ${REGROWTH.planted.cover}.</p>
+ <p><b>Seed dispersal</b> · ${n?.seeds.length||0} young trees. Fruit eaters can bring seeds to clear ground near a stump. A planted pioneer such as embaúba stands tall enough to give cover after about two years and is full-sized in ${PACE.fast.years}; a canopy tree takes ${PACE.medium.years}, and the slowest hardwoods ${PACE.slow.years}. Seeds dropped by animals take half as long again. Shelter, nests, blossom and wood come as the tree grows.</p>
  <p class="journal-replant"><button></button><span role="status"></span></p>
  ${benefitText(s).map(([title,text])=>'<p><b>'+title+'</b> · '+text+'</p>').join('')}
  <p><b>Water</b> · Rain can wash accumulated manure from pens towards the stream. Clean pens and retain riverbank trees to buffer runoff. Poor water reduces aquatic visits and slows the recovery of fish off the coast. A wooded bank speeds it up and softens storm floods.</p>

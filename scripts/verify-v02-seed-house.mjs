@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {village,advanceUntil} from './fixtures.mjs';
+import {BIOLOGY} from '../web/v02/weekend/biological-production.js';
+import {village,advanceUntil,DAY} from './fixtures.mjs';
 import {PROJECTS,PROCESSES,storageCapacity,storedMaterials,inboundStock,configureBed,queueBedJob,
   queueProduction,residentWorkPlan,save,restoreWithReason} from '../web/v02/weekend/simulation.js';
 import {SEED_CROPS,exchangeSeeds} from '../web/v02/weekend/seed-house.js';
@@ -28,14 +29,15 @@ for(const crop of SEED_CROPS){
   const op=s.operations.at(-1);
   assert.equal(s.materials[crop],0);
   assert.equal(op.foodInput[crop][0].n,recipe.input[crop]);
-  for(const phase of ['process','return']){
-    advanceUntil(s,()=>op.phase===phase,{seconds:300,message:id+' '+phase});
+  for(const phase of ['process','growing','return']){
+    advanceUntil(s,()=>op.phase===phase,{seconds:BIOLOGY[id].days*DAY+300,dt:phase==='return'?.5:.1,message:id+' '+phase});
+    if(phase==='growing')assert(op.growthRemaining>(BIOLOGY[id].days-.1)*DAY,'the seed still has to dry');
     assert.equal(s.materials[packets],0,'packets are unavailable until delivered');
     reload(s);
   }
   advanceUntil(s,()=>op.done,{seconds:300,message:id+' delivery'});
   assert.equal(s.materials[packets],4);
-  assert.equal(s.materials.scraps,1);
+  assert(s.materials.scraps>=1); // meals eaten while the seed dries leave some too
   assert.equal(s.productionAccounting.batches[id],1);
   if(crop==='pumpkin')assert(s.materialLedger.entries.some(e=>e.id==='food'&&e.quantity===3));
   else assert.equal(house.stores[packets],4);
@@ -65,7 +67,7 @@ for(const crop of SEED_CROPS){
   foodChange(s,'beans',2);
   assert.equal(queueProduction(s,other.id,'save_beans'),'');
   const op=s.operations.at(-1);
-  advanceUntil(s,()=>op.done,{seconds:600,message:'save seeds from beans'});
+  advanceUntil(s,()=>op.done,{seconds:6*DAY,dt:.5,message:'save seeds from beans'});
   assert.equal(exchange(house,'return'),'');
   assert.equal(s.materials.beans_seed,1);
   assert.deepEqual(reload(s).seedLoans,{corn:3});

@@ -40,7 +40,7 @@ import {basicNeeds,renderBasicNeeds} from './basic-needs.js';
 import {installAlerts} from './alert-center.js';
 import {installAccessibility,reducedMotion} from './accessibility.js';
 import {createVillageScreens} from './village-screen.js';
-import {weatherText,HOUR} from './weather.js';
+import {calendar,weatherText,HOUR} from './weather.js';
 import {environmentInfo} from './environment-info.js';
 import {createDiagnostics,copyDiagnostics} from './diagnostics.js';
 import {bedWorld,ensureCultivation} from './cultivation.js';
@@ -111,10 +111,10 @@ import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
 import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
-import { gradingText, shapeLand, strokeQuote, undoShaping } from "./earthworks.js";
+import { byHand, gradingText, shapeLand, strokeQuote, undoShaping } from "./earthworks.js";
 import { createStormUI, outlookText } from "./storm-ui.js";
 import { setStandingOrder } from "./storms.js";
-import { REPLANT, replantSites, seedlingAt, stumpText } from "./replanting.js";
+import { REPLANT, heightShare, isReplant, replantSites, seedlingAt, stumpText, treeAgeText, treeGrowth } from "./replanting.js";
 import { confirmSighting, recordAnswer } from "./field-study.js";
 import { roadLine } from "./placement-helpers.js";
 import { prepareHouseLighting, updateHouseLighting, selectBuildingLights } from "./house-lighting.js";
@@ -896,7 +896,7 @@ function syncBuildings() {
     let entry = buildings.get(p.id);
     // A standing wild tree never moves. Re-seat it when terrain changes,
     // and use the normal replacement path as soon as it becomes a stump.
-    if(def.kind==='wild-tree' && !p.felled && entry?.standingTree===p &&
+    if(def.kind==='wild-tree' && !p.felled && !p.young && entry?.standingTree===p && !entry.growing &&
        entry.terrainRevision===terrainRevision)continue;
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
@@ -988,6 +988,8 @@ function syncBuildings() {
     if (natureLook && def.kind === 'wild-tree') {
       const look = treeLook(s, PROJECTS, p);
       applyTreeLook(entry.root, look, (x, z) => elevationAt(x, z, s.elevationSeed, s.terrainPads));
+      entry.growing = !!p.young;
+      if (p.young) entry.root.scale.multiplyScalar(heightShare(treeGrowth(p, calendar(s.time).absoluteDay)));
       if (menuPreview && !p.felled) entry.root.scale.multiplyScalar(1.7);
       if (!p.felled && !entry.shaped) { shapeTree(entry.root, look); entry.shaped = true; }
       if (p.felled) {
@@ -1643,6 +1645,13 @@ function refreshQuote() {
   if (!placementInfo || placementInfo.key !== placing) return;
   const {name,issue,count} = placementInfo;
   const quote = blueprintQuote(s,placing,count);
+  let levelling = placementInfo.grading;
+  if (levelling?.cost > Math.max(0,quote.remaining)) levelling = byHand(levelling);
+  if (levelling?.cost) {
+    quote.total = Math.round((quote.total + levelling.cost)*100)/100;
+    quote.remaining = Math.round((quote.remaining - levelling.cost)*100)/100;
+  }
+  quote.levelling = levelling ? gradingText(levelling) : '';
   const signature=JSON.stringify([name,issue,quote]);
   if (placementInfo.signature!==signature) {
     placementInfo.signature=signature;
@@ -1733,10 +1742,11 @@ function updatePlacementPreview() {
     }
     if (placing==="road" && erasingPath) $("placement-quote").hidden=true;
     else if (!moving && !PROJECTS[placing].fixedSite) {
-      placementInfo={name:quoteName,key:placing,issue:siteIssue,count:quoteCount};
+      placementInfo={name:quoteName,key:placing,issue:siteIssue,count:quoteCount,
+        grading:!error && placing!=="road" ? siteGrading(s,placing,cell.x,cell.z,placementRotation) : null};
       refreshQuote();
     }
-    if (!error && placing!=="road") {
+    if (!error && moving) {
       const grading=gradingText(siteGrading(s,placing,cell.x,cell.z,placementRotation));
       if (grading) hint = hint ? `${grading}. ${hint}` : grading;
     }
@@ -2567,7 +2577,7 @@ function renderUtilityNetwork(sys) {
 function batchOptions(state,p){
   return Object.entries(PROCESSES)
     .filter(([id,d])=>d.kind===PROJECTS[p.key].kind && !d.muck && !d.bedAction &&
-      (d.kind!=='wild-tree' || (id===REPLANT)===!!p.felled) &&
+      (d.kind!=='wild-tree' || isReplant(id)===!!p.felled) &&
       (id!=='desalination'||seaIntake(p.x,p.z,state.landSeed)) &&
       !(p.cultivation&&['baby_greens','vegetables','greenhouse'].includes(id)))
     .map(([id,d])=>[id,d.name]);
@@ -2598,7 +2608,7 @@ function renderUtilityUI() {
   $("production-activity").hidden = !activity;
   $("production-controls").hidden = !$("production").value;
   const upgrade = p && $("production").value === "solar_upgrade" ? upgradeAction(p, s.operations || []) : null;
-  $("queue-production").textContent = p?.felled ? 'Plant a seedling' : p && PROJECTS[p.key].kind==='wild-tree' ? 'Cut this tree' : p && PROJECTS[p.key].natural ? 'Gather resources' : 'Start batch';
+  $("queue-production").textContent = p?.felled ? 'Plant a tree' : p && PROJECTS[p.key].kind==='wild-tree' ? 'Cut this tree' : p && PROJECTS[p.key].natural ? 'Gather resources' : 'Start batch';
   if(p?.key==='fishing-pier')$('queue-production').textContent=fishingAction($('production').value,s.time);
   if(p?.key==='wild-shellfish')$('queue-production').textContent=tideAt(s.time).low?'Gather shellfish':'Queue for low tide';
   if($('production').value==='desalination')$('queue-production').textContent=p.desalination?'Filter installed':'Fit seawater filter';
@@ -3505,8 +3515,8 @@ function renderSelection() {
       $('selected-state').textContent=seedlingAt(s,p.id)?'Young tree':'Cleared tree';
     }
     if(PROJECTS[p.key].kind==='wild-tree'&&!p.felled){
-      $('selected-benefit').textContent=fieldNote(s,p,PROJECTS);
-      if(!productionActivity(s,p,PROCESSES))$('selected-state').textContent='Wild tree';
+      $('selected-benefit').textContent=[treeAgeText(s,p),fieldNote(s,p,PROJECTS)].filter(Boolean).join(' ');
+      if(!productionActivity(s,p,PROCESSES))$('selected-state').textContent=p.young?'Young tree':'Wild tree';
     }
     if(p.key==='wild-shellfish')$('selected-benefit').textContent=PROJECTS[p.key].description;
     if(p.key==='water-pump')$('selected-benefit').textContent=seaIntake(p.x,p.z,s.landSeed)

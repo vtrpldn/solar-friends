@@ -14,12 +14,12 @@ import {shelterGoats,rehouseGoats,ensureAnimalCare,animalAvailable,collectAnimal
 import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {riverPowerPreview} from './river-power.js';
 import {survey,validNature} from './ecology.js';
-import {REPLANT,plantSeedling,regrowTrees,replantError} from './replanting.js';
+import {isReplant,plantSeedling,regrowTrees,replantError,timberFrom} from './replanting.js';
 import {prepareForStorm,prepareForDrySpell,stormStep,validStorms} from './storms.js';
 import {fishRecovery} from './nature-benefits.js';
 import {validStudy} from './field-study.js';
 import {slopeFactor,roadSlopeFactor,STEEPEST} from './slope.js';
-import {gradingQuote,gradingText,payGrading,refundGrading,validGrading} from './earthworks.js';
+import {byHand,digLabour,gradingQuote,payGrading,refundGrading,validGrading} from './earthworks.js';
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
@@ -534,7 +534,7 @@ export function resizeField(s,id,size){
   invalidateNavigation(s);return '';
 }
 export function productionBlocker(s, site, recipe) {
-  const p = s.projects.find((p) => p.id === Number(site) && (!p.felled || recipe === REPLANT)),
+  const p = s.projects.find((p) => p.id === Number(site) && (!p.felled || isReplant(recipe))),
     def = PROCESSES[recipe];
   if(def?.bedAction)return 'Choose a cultivation bed for this job.';
   if (
@@ -550,7 +550,7 @@ export function productionBlocker(s, site, recipe) {
     if(!(p.animalCare?.manureKg>=1))return 'Wait for at least 1 kg of manure.';
   }
   if(def.craft && s.infrastructure.nodes[p.id]?.enabled === false)return 'Workspace is switched off. Switch it on to start work.';
-  if(recipe===REPLANT){
+  if(isReplant(recipe)){
     const reason=replantError(s,p,PROJECTS,footprint);
     if(reason)return reason;
   }
@@ -1448,9 +1448,10 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
     recordProduction(s,op.recipe,recipe);
     op.foodOutput=Object.fromEntries(Object.entries(op.harvestOutput||recipe.output).filter(([id,n])=>FOOD_DAYS[id]&&n>0).map(([id,n])=>[id,freshLots(s,id,n,recipe)]));
     if(animalCollection)op.foodOutput[op.recipe]=animalCollection.lots;
-    if(recipe.kind==='wild-tree'){p.felled=true;p.felledAt=s.time;invalidateNavigation(s);}
-    if(op.recipe===REPLANT){
-      plantSeedling(s,p);
+    if(op.recipe==='fell_tree'&&p.young)op.harvestOutput={logs:timberFrom(s,p,recipe.output.logs)};
+    if(recipe.kind==='wild-tree'){p.felled=true;delete p.young;p.felledAt=s.time;invalidateNavigation(s);}
+    if(isReplant(op.recipe)){
+      plantSeedling(s,p,op.recipe);
       op.work=recipe.work;op.done=true;r.operation=null;r.target=null;r.cargo=false;
       say(s,`${r.name} planted a native seedling where a tree was cleared.`,'replanted');
       return true;
@@ -2360,8 +2361,8 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
   const bill = planMaterials(s, key);
   const purchase = blueprintQuote(s, key);
   if (purchase.error) return purchase.error;
-  const grading=siteGrading(s,key,x,z,rotation);
-  if(grading.cost&&grading.cost>Math.max(0,purchase.remaining))return `${gradingText(grading)}. Free up savings or choose flatter ground.`;
+  let grading=siteGrading(s,key,x,z,rotation);
+  if(grading.cost>Math.max(0,purchase.remaining))grading=byHand(grading);
   if(!reserveSupplier(s,purchase.items,MATERIALS))return supplierError(s,purchase.items,MATERIALS);
   for (const r of s.people)
     if (
@@ -2398,7 +2399,8 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
   gradeFoundation(s, key, x, z, rotation);
   const instant = key !== "road" && s.mode === "sandbox" && s.instantBuild !== false;
   s.projects.push({
-    ...(grading.cost && {grading:{cost:grading.cost,pad:grading.pad}}),
+    ...((grading.cost || grading.hours) && {grading:{cost:grading.cost,pad:grading.pad}}),
+    ...(grading.hours && {digging:digLabour(grading)}),
     id: s.nextId++,
     number: numberProject(s, {key}, PROJECTS).number,
     key,
@@ -2544,9 +2546,8 @@ export function moveProject(s, id, x, z, rotation = undefined) {
   if(s.operations?.some(o=>!o.done&&o.site===id))return "Finish the active batch or water job before moving.";
   if(s.people.some(r=>r.job===id&&r.cargo))return "Wait for the current material delivery to finish.";
   const grading=siteGrading(s,p.key,x,z,rotation);
-  if(grading.cost>spendableMoney(s))return `${gradingText(grading)}. Free up savings or choose flatter ground.`;
   payGrading(s,grading,PROJECTS[p.key].name);
-  p.removal={mode:'move',target:{x,z,rotation},work:0,required:removalLabor(PROJECTS[p.key],'move',p),status:'Waiting for residents to relocate the structure'};
+  p.removal={mode:'move',target:{x,z,rotation},work:0,required:removalLabor(PROJECTS[p.key],'move',p)+digLabour(grading),...(grading.hours&&{digging:digLabour(grading)}),status:'Waiting for residents to relocate the structure'};
   for(const r of s.people)if(r.job===id){r.job=null;r.workSpot=null;r.target=null;r.walk=[];}
   say(s,`${PROJECTS[p.key].name} relocation queued. Residents will do the work; the destination is reserved.`);
   return "";
@@ -3994,7 +3995,7 @@ function natureStep(s) {
   settleFishery(s,recovery);
   const grown=regrowTrees(s,PROJECTS,footprint);
   if(grown.length)invalidateNavigation(s);
-  if(grown.length)say(s,`${grown.length===1?`A ${PROJECTS[grown[0].key].name.toLowerCase()} has`:`${grown.length} trees have`} grown back on cleared ground.`);
+  if(grown.length)say(s,`${grown.length===1?`A ${PROJECTS[grown[0].key].name.toLowerCase()} has`:`${grown.length} trees have`} grown tall enough to stand on cleared ground.`);
 }
 const weatherApi=s=>({
   count:id=>materialCount(s,id),
@@ -4732,6 +4733,18 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
       }
       const dest = r.workSpot;
       const loads = requiredLoads(p);
+      // The ground is levelled before anything is stacked or built on it.
+      if (p.digging > 0 && !r.cargo) {
+        r.action = 'walk';
+        if (r.energy < 25 || pending.offDuty) { r.action = 'idle'; continue; }
+        if (!go(s,r,dest)) continue;
+        r.action = 'build';
+        r.work += dt;
+        r.energy = Math.max(0, r.energy - dt * 0.16);
+        p.digging -= dt * workMultiplier(r,p.key) * (r.needs.hunger<15 ? 0.65 : 1);
+        if (!(p.digging > 0)) { delete p.digging; r.target = null; }
+        continue;
+      }
       // Collect reserved batches at their original shelf. Loads entirely
       // from receiving can still be staged at a nearby depot.
       const transit = s.people.filter(other => other.job === p.id && other.cargo);

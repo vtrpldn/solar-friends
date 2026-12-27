@@ -8,7 +8,7 @@ import {eatMeal,foodChange} from '../web/v02/weekend/food-storage.js';
 import {productionStock} from '../web/v02/weekend/food-planning.js';
 
 const dry='dry_corn',cook='camp_cook_corn';
-function setup(expires=2*DAY){
+function setup(expires=8*DAY){
   const fixture=village({seed:2,zero:true,emergencyFood:false,food:{corn:[6,[{n:6,expires}]],food:25},
     buildings:['solar-dryer','camp-kitchen'],materials:{logs:1}});
   foodPolicy(fixture.s).automatic=false;
@@ -22,7 +22,7 @@ const reload=s=>{
   return state;
 };
 const stock=(s,id)=>productionStock(s,PROCESSES[id],PROCESSES);
-const wait=(s,test,message)=>advanceUntil(s,test,{dt:.5,seconds:2*DAY,message});
+const wait=(s,test,message)=>advanceUntil(s,test,{dt:.5,seconds:10*DAY,message});
 
 {
   const {s,sites:[dryer,k],sys}=setup();

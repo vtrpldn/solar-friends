@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {village, advanceUntil, DAY} from './fixtures.mjs';
 import {enableFastNavigation, PROJECTS, queueProduction, tick, save, restore, restoreWithReason, maintainWater} from '../web/v02/weekend/simulation.js';
-import {biologicalStep} from '../web/v02/weekend/biological-production.js';
+import {BIOLOGY,biologicalStep} from '../web/v02/weekend/biological-production.js';
 import {ensureAnimalCare} from '../web/v02/weekend/animal-care.js';
 import {ensureCultivation, daysToHarvest} from '../web/v02/weekend/cultivation.js';
 import {residentCareJob,residentProject,productionActivity} from '../web/v02/weekend/project-ui.js';
@@ -126,7 +126,7 @@ for (const [kind,recipe] of [['goat_pasture','clean_pasture'],['coop','clean_coo
     advanceUntil(s,curing,{seconds:1200,message:'start compost batch '+(i+1)});
     const batch=curing();
     assert.equal(s.materials.compost,2*i);
-    assert.equal(batch.growthRemaining,60*DAY);
+    assert.equal(batch.growthRemaining,BIOLOGY.compost.days*DAY);
     // Accelerate just the curing clock. Residents still do all the work.
     const clock={...s,operations:[batch]};
     biologicalStep(clock,batch.growthRemaining-1);

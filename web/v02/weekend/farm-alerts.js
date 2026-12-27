@@ -3,7 +3,7 @@ import {PROJECTS} from './simulation.js';
 import {tendedProjects} from './wild-land.js';
 import {projectLabel} from './project-names.js';
 import {CROPS, harvestExpired} from './cultivation.js';
-import {BIOLOGY, CROP_CARE, GAME_DAY} from './biological-production.js';
+import {cropCycle, CROP_CARE, GAME_DAY} from './biological-production.js';
 import {ANIMAL_RATIONS, canGraze} from './animal-care.js';
 
 // Beds and whole-site crops both wilt below 20% moisture. Only dry soil below
@@ -64,7 +64,7 @@ export function farmAlerts(s) {
     if (!CROP_CARE[op.recipe]) continue;
     // The whole-site harvest loses its last recoverable yield after two windows.
     if (op.phase === 'growing' || op.phase === 'process' && op.ripeAt != null &&
-        s.time - op.ripeAt < 2 * BIOLOGY[op.recipe].window * GAME_DAY) crops.set(op.site, op);
+        s.time - op.ripeAt < 2 * cropCycle(s,op.recipe).window * GAME_DAY) crops.set(op.site, op);
   }
   for (const job of s.upkeep?.jobs || []) if (job.care && !job.done) jobs.set(job.target, job);
   const dry = [], hungry = [];

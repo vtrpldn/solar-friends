@@ -45,6 +45,7 @@ add('crab','Ghost crab','Maria-farinha',all,'sea','twilight','Shore scavenger','
 add('gull','Gull','Gaivota',all,'sea','day','Coastal forager','Long wings catch rising air along the shore. Natural wrack shelters small animals that provide food.');
 add('sandpiper','Sanderling','Maçarico-branco',all,'sea','day','Seasonal migrant','These small Arctic breeders follow retreating waves for invertebrates. Many travel thousands of kilometres to South America.');
 export const speciesFor=(biome,coast)=>Object.values(fauna).filter(f=>f.range.includes(ranges[biome])&&(f.habitat!=='sea'||coast==='ocean'));
+export const MIGRANTS=['sandpiper','nestbird'];
 export function inSeason(id,month){
  if(id==='sandpiper')return month>=8||month<=3;
  if(id==='nestbird')return month>=7||month<=1;
