@@ -193,7 +193,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   }
   for (const a of c.agreements || []) {
     const left = Math.max(1, Math.ceil((a.until - s.time) / DAY));
-    el('p', `${a.promise ? 'Promise' : 'In force'} · ${choiceLabel(a.choice)} · ${left} day${left === 1 ? '' : 's'} left`, roda);
+    el('p', `${a.promise ? '' : 'In force · '}${choiceLabel(a.choice)} · ${left} day${left === 1 ? '' : 's'} left`, roda);
   }
   if (c.minutes) {
     el('strong', `Last roda · ${c.minutes.present.length} present`, roda);

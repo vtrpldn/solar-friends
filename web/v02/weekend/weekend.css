@@ -1535,7 +1535,7 @@ header > .time { grid-column: 3; justify-self: end; }
 
 #people[open] { display: flex; flex-direction: column; overflow: hidden; }
 #people .residents-layout { display: grid; grid-template-columns: 340px minmax(0,1fr); gap: 20px; min-height: 0; flex: 1; margin-top: 12px; }
-#people #roster { display: flex; flex-direction: column; overflow-y: auto; margin: 0; padding-right: 8px; }
+#people #roster { display: flex; flex-direction: column; overflow-y: auto; margin: -5px 0 0 -5px; padding: 5px 8px 5px 5px; }
 #people .person { flex: none; }
 #resident-detail { overflow-y: auto; min-height: 0; }
 #resident-detail .resident-profile { margin: 0; padding: 20px; }

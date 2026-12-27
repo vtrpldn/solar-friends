@@ -6,7 +6,8 @@ import {keyLabel} from './keyboard-shortcuts.js';
 
 const $ = id => document.getElementById(id);
 const preferenceKey = 'solar-friends.alert-banners';
-const severityText = level => level === 'urgent' ? 'Urgent' : 'Warning';
+// The roda asks for a decision; nothing is wrong yet.
+const severityText = a => a.severity === 'urgent' ? 'Urgent' : a.id === 'roda' ? 'Question' : 'Warning';
 function element(tag, text) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -76,12 +77,12 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     banner.dataset.severity = next.severity;
     banner.hidden = false;
     renderBanner(next);
-    $('alert-announcement').textContent = severityText(next.severity) + '. ' + next.title + '. ' + next.detail;
+    $('alert-announcement').textContent = severityText(next) + '. ' + next.title + '. ' + next.detail;
     expire();
   }
   function renderBanner(row) {
     const others = active.filter(allowed).length - 1;
-    read.firstElementChild.textContent = severityText(row.severity) + (others ? ' · ' + others + ' more ' + (others === 1 ? 'alert' : 'alerts') : '');
+    read.firstElementChild.textContent = severityText(row) + (others ? ' · ' + others + ' more ' + (others === 1 ? 'alert' : 'alerts') : '');
     read.lastElementChild.textContent = row.title;
     read.title = row.detail + ' Open village alerts.';
   }
@@ -141,7 +142,7 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
         card.dataset.alert = a.id;
         card.dataset.severity = a.severity;
         const heading = element('div', '');
-        heading.append(element('strong',severityText(a.severity)),element('time',eventTime(a.since)));
+        heading.append(element('strong',severityText(a)),element('time',eventTime(a.since)));
         const action = element('button',a.action + ' →');
         action.onclick = () => {
           dialog.addEventListener('close', () => visit(a), {once:true});

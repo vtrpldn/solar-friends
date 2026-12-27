@@ -147,5 +147,6 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
   if(lonely)return suggestion(lonely.name+' could use company. Let’s invite friends for a break.','directory');
   if(forecast.rain)return suggestion('Rain is forecast. Let’s plan some indoor work.','directory');
   const wish=aspirationStatus(s,r,defs);
-  return suggestion(wish.complete?'Let’s make time for '+profileFor(r).hobby.toLowerCase()+'.':wish.reason,'directory');
+  const hobby=profileFor(r).hobby.toLowerCase();
+  return suggestion(wish.complete?(hobby.startsWith('time ')?'Let’s spend ':'Let’s make time for ')+hobby+'.':wish.reason,'directory');
 }
