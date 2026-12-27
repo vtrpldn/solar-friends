@@ -30,8 +30,8 @@ export function lookAround(s, id, defs) {
   const sanitation = basicNeeds(s).find(item => item.id === 'sanitation');
   const feeling = villageMood(s), going = s.people.find(r => r.wellbeing?.leaving || r.farewell);
   const checks = [
-    {id: 'food', ok: food >= next * 3, text: `A day of food for ${next}: ${food} of ${next * 3} portions`},
-    {id: 'water', ok: water >= next * 3, text: `Drinking water for ${next}: ${amount(water)} of ${next * 3} L`},
+    {id: 'food', ok: food >= next * 3, text: `A day of food for ${next}: needs ${next * 3} portions, you have ${food}`},
+    {id: 'water', ok: water >= next * 3, text: `Drinking water for ${next}: needs ${next * 3} L, you have ${amount(water)} L`},
     {id: 'toilet', ok: sanitation.status !== 'alert', text: 'A toilet they can use' + (sanitation.status === 'alert' ? ': ' + sanitation.summary.toLowerCase() : '')},
     {id: 'mood', ok: feeling >= 50 && !going, text: going ? `Contented residents: ${going.name} is thinking about leaving` : `Contented residents: mood is ${Math.round(feeling)} of 100`},
   ];

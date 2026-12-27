@@ -3908,6 +3908,7 @@ function frame(now) {
   if(followingCanoe!==null && !paused)trackCanoe(visual,dt);
   if(followingFauna)trackAnimal();
   const arrivalTime=visual.arrivalElapsed;
+  syncActors();
   drawCamp(Math.max(0,s.time-visual.time));
   if (!placing) entranceMarker.visible = false;
   const selectedModel = buildings.get(selected)?.root;
@@ -4023,11 +4024,14 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
   animateResident(g.rig,action,time,initial ? 1 : seconds,look,clock);
 }
 
-// Residents: position, pose, carried items and labels, from the interpolated state.
-function animateResidents(seconds, visual, arrivalTime) {
-  // Figures stay in the residents' order, so one who leaves is taken out in place.
+// Figures stay in the residents' order, so one who leaves is taken out in place.
+function syncActors() {
   for(let i=actors.length-1;i>=0;i--)if(!s.people.some(r=>r.id===actors[i].userData.residentId))scene.remove(actors.splice(i,1)[0]);
   while(actors.length<s.people.length)actors.push(makeActor(s.people[actors.length],actors.length));
+}
+
+// Residents: position, pose, carried items and labels, from the interpolated state.
+function animateResidents(seconds, visual, arrivalTime) {
   const lag=Math.max(0,s.time-visual.time);
   for (const [i, r] of s.people.entries()) {
     const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
