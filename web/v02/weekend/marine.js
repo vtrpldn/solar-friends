@@ -94,7 +94,7 @@ export function fishBlocker(s,id){
   return missing>0 ? 'Let the fish recover for '+Math.ceil(missing/daily*24)+' game hours before this catch.' : '';
 }
 export function fishSummary(s,{stock,capacity,daily,reserved}=fishStock(s)){
-  return `${outOf(stock,capacity,'kg')}${reserved?' · '+reserved+' kg reserved':''} · +${daily.toFixed(1)} kg/day`;
+  return `${outOf(stock,capacity,'kg')}${reserved?' · '+reserved+' kg reserved':''} · ${stock<capacity?`+${daily.toFixed(1)} kg/day`:'fully recovered'}`;
 }
 export function landCatch(s,id){
   const {stock}=fishStock(s);

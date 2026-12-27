@@ -1758,6 +1758,12 @@ function waterOperation(s, r, dt, op, node, sys) {
     const n = Math.min(w.amount, node.capacity[index] - node.water[index]);
     node.water[index] += n;
     w.amount -= n;
+    // The last cupful goes on the soil. Waiting to pour it would leave the bed's job open,
+    // and the building impossible to move, until the crop next drank.
+    if (irrigation && w.amount <= 1) {
+      s.infrastructure.account.waterUsed += w.amount;
+      w.amount = 0;
+    }
     if (w.amount > 0.00001) {
       // Keep the undelivered water physically at the destination without
       // forcing its carrier to wait through meals, sleep and bathroom breaks.
@@ -2423,8 +2429,7 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
     z + d > s.stock.z
   )
     return "Leave the supplies accessible.";
-  if (
-    s.projects.some(
+  const inTheWay = s.projects.find(
       (p) =>
         !p.felled && p.id !== ignore &&
         // Finished paths are ground. Keep active worksites and duplicate
@@ -2434,9 +2439,13 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
         x + w > p.x &&
         z < p.z + footprint(p)[1] &&
         z + d > p.z,
-    )
-  )
-    return "Another project occupies that space.";
+    );
+  if (inTheWay)
+    return PROJECTS[inTheWay.key].kind === "wild-tree"
+      ? "A tree occupies that space. Cut it first or choose clear ground."
+      : PROJECTS[inTheWay.key].natural
+        ? `A natural feature occupies that space: ${PROJECTS[inTheWay.key].name.toLowerCase()}.`
+        : "Another project occupies that space.";
   for (const p of s.projects) {
     const t = p.removal?.target;
     if (!t || p.id === ignore) continue;

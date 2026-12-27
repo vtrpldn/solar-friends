@@ -108,7 +108,7 @@ export function buildingBenefit(def, processes, community) {
   if (def.kind === 'solar-dryer') return 'Secador solar · Residents load the trays and return when the batch is dry.';
   if (def.kind === 'seed-house') return 'Casa de sementes · Save part of the harvest for the next planting.';
   if (def.kind === 'carport') return 'Vehicle care: the cars parked beneath weather three times more slowly.';
-  if (def.kind === 'home') return `Housing: ${def.beds || 2} resting places for residents.`;
+  if (def.kind === 'home') return `Housing: ${def.beds || 2} resting ${def.beds === 1 ? 'place' : 'places'} for residents.`;
   if (['warehouse','covered-storage'].includes(def.kind)) return 'Storage: adds 600 supply spaces in story mode. Sandbox storage stays unlimited.';
   if (community[def.kind]?.benefit) return community[def.kind].benefit;
   if (community[def.kind]) return `Recreation: ${community[def.kind].activity.toLowerCase()}. Helps residents recover fun during breaks.`;

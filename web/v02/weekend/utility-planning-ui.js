@@ -32,6 +32,9 @@ const advice = {
   power: 'Too far for a free cable. Run one, build generation nearby, or switch this building off.',
   pipe: 'Too far for a free pipe. Lay one, build a tank or well nearby, or let residents carry water.',
 };
+const GENERATORS = ['solar_farm', 'hydro', 'supply-6'];
+const adviceFor = (s, id, kind) => kind === 'power' && GENERATORS.includes(s.infrastructure.nodes[id].kind)
+  ? 'Not joined to the village network. Run a cable to share its power.' : advice[kind];
 function lineRow(s, id, kind, changed) {
   const offer = lineOffer(s, id, kind);
   if (!offer) return [];
@@ -48,7 +51,7 @@ function lineRow(s, id, kind, changed) {
   button.dataset.action = 'line-' + kind;
   button.disabled = !!quote.error;
   button.onclick = () => changed(layLine(s, id, kind) || 'Line planned. ' + (quote.buy ? 'Work starts when the supplies arrive.' : 'A resident will install it.'));
-  row.append(element('p', advice[kind]), button, element('small', quote.error || 'Uses ' + lineBill(quote) + '.'));
+  row.append(element('p', adviceFor(s, id, kind)), button, element('small', quote.error || 'Uses ' + lineBill(quote) + '.'));
   if (s.mode !== 'sandbox') {
     const hired = lineQuote(s, kind, offer.cells, MATERIALS, true), hire = element('button', 'Hire a crew · ' + brl(hired.cost));
     hire.type = 'button';
@@ -76,7 +79,7 @@ export function renderUtilityPlanning(host, s, id, changed, kinds = Object.keys(
   host.dataset.key = key;
   host.replaceChildren(...parts);
 }
-const consumes = (s, node) => !['solar_farm', 'hydro', 'supply-6'].includes(node.kind) && s.infrastructure.lines &&
+const consumes = (s, node) => !GENERATORS.includes(node.kind) && s.infrastructure.lines &&
   (node.lightKW !== undefined || node.kind === 'water-pump' || !!node.coldStorage);
 
 export function renderServiceRule(host, s, p, changed) {
