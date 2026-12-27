@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {village,advance,advanceUntil,DAY} from './fixtures.mjs';
 import {PROJECTS,PROCESSES,MATERIALS,save,restoreWithReason,enableFastNavigation,addAnimals,removeAnimals} from '../web/v02/weekend/simulation.js';
-import {animalStep,animalAvailable,collectable,ensureAnimalCare,headCount,rationFor,BROOD_DAYS} from '../web/v02/weekend/animal-care.js';
-import {hatchChicks,hatchError,herdStep,setRanging,cancelGrowth,fruitInRange,CLUTCH} from '../web/v02/weekend/herds.js';
+import {animalStep,animalAvailable,collectable,ensureAnimalCare,headCount,rationFor,raisingDays,raisingStage,goatsInMilk,daysToKids,MILK_YEAR} from '../web/v02/weekend/animal-care.js';
+import {hatchChicks,hatchError,herdStep,setRanging,cancelGrowth,fruitInRange,CLUTCH,raiseKids} from '../web/v02/weekend/herds.js';
 import {queueAnimalCare,serviceParts} from '../web/v02/weekend/asset-upkeep.js';
 import {removalYield} from '../web/v02/weekend/building-lifecycle.js';
 import {inventoryOwnership} from '../web/v02/weekend/economy-inventory.js';
@@ -100,23 +100,58 @@ for(const [kind,id,n,product] of [['coop','hens',3,'eggs'],['goat_pasture','goat
   day();
   assert.equal(animalAvailable(p),2);
   assert.equal(collectable(p),0,'residents leave the clutch alone');
-  day();day();
+  for(let i=0;i<3;i++)day();
   assert.equal(animalAvailable(p),0);
-  assert.equal(a.brood.left,BROOD_DAYS);
+  const whole=raisingDays('coop');
+  assert.equal(a.brood.left,whole);
+  assert.equal(raisingStage(p,'coop'),'unborn');
   assert.equal(a.collected,0,'the clutch never reached the stores');
   close(rationFor(p,'coop').dailyOutput,4/3,'one hen in three is sitting');
   day(false);
-  assert(a.brood.left>BROOD_DAYS-1);
+  assert(a.brood.left>whole-1);
   reload(s);
-  for(let i=0;i<BROOD_DAYS+5&&a.brood;i++)day();
+  for(let i=0;i<30;i++)day();
+  assert.equal(raisingStage(p,'coop'),'nursing');
+  close(rationFor(p,'coop').feedPerDay,.5,'chicks eat too');
+  for(let i=0;i<60;i++)day();
+  assert.equal(raisingStage(p,'coop'),'growing');
+  close(rationFor(p,'coop').dailyOutput,2,'their mother lays again');
+  assert(a.brood.left>50,'pullets take five months to lay');
+  for(let i=0;i<whole&&a.brood;i++)day();
   assert.equal(headCount(p,'coop'),6);
+  reload(s);
+}
+// Each goat gives milk for ten months a year. Kids grow for over a year.
+{
+  const {s,p,a}=pen('goat_pasture');
+  const api={count:()=>0,change:()=>{},say:()=>{}};
+  const low=rationFor(p,'goat_pasture').dailyOutput;
+  let dry=0,milk=0;
+  const day=()=>{a.feed=6;a.water=32;s.time+=DAY;animalStep(s,p,'goat_pasture',DAY);herdStep(s,PROJECTS,DAY,[p],api);};
+  for(let i=0;i<MILK_YEAR;i++){
+    if(goatsInMilk(a)<2)dry++;
+    milk+=rationFor(p,'goat_pasture').dailyOutput;
+    day();
+  }
+  assert(Math.abs(dry-120)<=2,'two rests of two months, got '+dry);
+  assert(Math.abs(milk-2*2*305)<=6);
+  assert.equal(low,4);
+  assert.equal(raiseKids(s,p),'');
+  const wait=daysToKids(a);
+  close(a.brood.left,wait+raisingDays('goat_pasture'),'wait for the birth, then raise them');
+  assert(raiseKids(s,p));
+  reload(s);
+  let days=0;
+  while(a.brood&&days<800){day();days++;}
+  assert(days>=395&&days<=395+184,'kids took '+days);
+  assert.equal(headCount(p,'goat_pasture'),4);
   reload(s);
 }
 // The real village saves the clutch without outside help.
 {
   const {s,p}=pen('coop',{fodder:12});
   hatchChicks(s,p);
-  advanceUntil(s,()=>p.animalCare.brood,{seconds:6*DAY,message:'residents leave six eggs for the hen'});
+  advanceUntil(s,()=>p.animalCare.brood,{seconds:6*DAY,message:'residents leave eight eggs for the hen'});
   assert.equal(s.materials.eggs||0,0);
 }
 

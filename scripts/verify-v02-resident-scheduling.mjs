@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {village,addSite,advance,advanceUntil,HOUR} from './fixtures.mjs';
 import {DEFAULT_SETTINGS,applySettings} from '../web/v02/weekend/world-settings.js';
+import {ensureFoodStorage} from '../web/v02/weekend/food-storage.js';
 import {foodPolicy} from '../web/v02/weekend/food-policy.js';
 import {pierRow} from '../web/v02/weekend/marine.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
@@ -13,6 +14,7 @@ import {
 function setup(options) {
   const f=village({seed:2,emergencyFood:false,...options});
   const {s}=f;
+  ensureFoodStorage(s);
   delete s.opening;
   // Isolate the orders under test from unrelated wild resource gathering.
   s.naturalLandVersion=s.gatheringLandVersion=s.seedlingLandVersion=1;

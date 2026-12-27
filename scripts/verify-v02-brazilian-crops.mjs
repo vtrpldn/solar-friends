@@ -57,11 +57,11 @@ for(const id of ['cassava','sweet_potato','pumpkin','cowpea']){delete legacy.mat
 legacy.mode='story';
 const loaded=restore(JSON.stringify(legacy));assert(loaded,'older village loads');
 
-// Farinha turns a cassava harvest into provisions that keep a month, losing only moisture.
+// Farinha turns a cassava harvest into provisions that keep three months, losing only moisture.
 {const r=PROCESSES.farinha,balance=recipeBalance('farinha',r);
  assert.deepEqual(r.input,{cassava:8});assert.equal(balance.lossKg,2);
- const [lot]=freshLots({time:0},'meals',4,r);assert(lot.preserved);assert.equal(lot.expires,30*GAME_DAY);
- assert.equal(freshLots({time:0},'meals',4,PROCESSES.preserve_meals)[0].expires,10*GAME_DAY);}
+ const [lot]=freshLots({time:0},'meals',4,r);assert(lot.preserved);assert.equal(lot.expires,90*GAME_DAY);
+ assert.equal(freshLots({time:0},'meals',4,PROCESSES.preserve_meals)[0].expires,90*GAME_DAY);}
 
 // An orchard is planted with the native fruit tree of a dry biome: pequi in the
 // Cerrado, umbu in the Caatinga. Natives drink less, outlast dry soil and keep

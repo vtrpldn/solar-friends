@@ -45,7 +45,7 @@ export function upcomingMilestones(s, days, {projects = {}} = {}) {
       const kind = projects[p.key]?.kind || p.key;
       const ration = ANIMAL_RATIONS[kind] && rationFor(p, kind), care = p.animalCare;
       if (!ration || !care || (projects[p.key] && p.work < projects[p.key].work)) continue;
-      if (care.brood) add(s.time + care.brood.left * DAY, `${siteName(p)}: ${HERD_SIZE.coop} young hens join the flock`, 'With daily feed and water at full health.', true);
+      if (care.brood) add(s.time + care.brood.left * DAY, `${siteName(p)}: ${HERD_SIZE[kind]} young ${kind === 'coop' ? 'hens' : 'goats'} join the herd`, 'With daily feed and water at full health.', true);
       const available = animalAvailable(p);
       const product = ration.product === 'eggs' ? 'eggs' : 'L of milk';
       if (available > 0) add(s.time, `${siteName(p)}: ${available} ${product} ready to collect`, 'Ready now; residents still need to collect the produce.');

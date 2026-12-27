@@ -24,7 +24,7 @@ The calendar is shared with needs, billing and travel: 3,200 simulation seconds 
 | Seed drying | 4 or 7 | Beans, cowpeas and corn four days, wet pumpkin seed seven; Embrapa gives two days of sun as the minimum, the rest is an allowance for shade drying |
 | Hen care/collection | 3 | Six eggs from three hens per cycle, not eight eggs every few hours |
 | Goat care/milking | 1 | Up to four liters from two dairy goats per day. Each visit uses sixteen liters of water and three kg of feed. With grazing enabled, one kg can come from the pasture. See [animal care](farming.md#animal-care-and-compost). |
-| Honey | 90 | Seasonal managed-hive assumption |
+| Honey | 330 | One 3 kg harvest a year from a stingless colony; see below |
 
 [Embrapa lettuce guide](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1009227/1/DOC142.pdf) supplies the vegetable-cycle reference. [SENAR laying-hen guide](https://ead.senar.org.br/storage/senar-play/temp_zzpgvweijbxllsyjskspgunrvgglwrztcdgm/Cartilha-Completa-147.pdf) gives 115 g feed/bird/day in its example; the game's one kg for three hens over three days approximates that consumption. [Embrapa goat guidance](https://www.infoteca.cnptia.embrapa.br/bitstream/doc/54342/1/Doc85.pdf) notes dry-feed conditions can require eight liters/day. These references do not establish the remaining species yields or seasonal coefficients.
 
@@ -48,7 +48,46 @@ Checked on 27 December 2026. Times are favourable days: outdoor plants take long
 | Sliced fruit dries in 8 to 11 hours of sun | [Solar dryer trials for banana and mango](https://pmc.ncbi.nlm.nih.gov/articles/PMC9635968/); the dryer uses 10 equivalent full-sun hours, about two bright days |
 | Seed dried at least two days in the sun | [Embrapa on vegetable seed](https://www.infoteca.cnptia.embrapa.br/bitstream/doc/780879/1/cot54.pdf) |
 
-These were read through search extracts, not in full. Still authored: coffee's three years, honey, the quintal's 70 days and all yields. Compost nutrients still reach a bed within about a month, which is quick for the slow part of its nitrogen. Bamboo stands and banana plots planted before these times keep their earlier schedule.
+These were read through search extracts, not in full. Still authored: coffee's three years, the quintal's 70 days and all yields. Compost nutrients still reach a bed within about a month, which is quick for the slow part of its nitrogen. Bamboo stands and banana plots planted before these times keep their earlier schedule.
+
+## Animals, fish and food
+
+Reviewed on 27 December 2026. One game day is one real day here too.
+
+| Time or rate | Was | Now | Basis |
+| --- | --- | --- | --- |
+| Egg set to first egg laid | 60 days (unreleased) | 154 days: 21 in the nest, 133 growing | Laying starts at [18 to 20 weeks](https://extension.oregonstate.edu/catalog/pnw-565-why-did-my-chickens-stop-laying); [21 days' incubation](https://www.merckvetmanual.com/exotic-and-laboratory-animals/backyard-poultry/laying-and-reproduction-in-backyard-poultry) |
+| Goat's milk | Every day of the year | Ten months a year for each goat, two months dry | [Embrapa](https://www.alice.cnptia.embrapa.br/bitstream/doc/917146/1/16Manejoreprodutivo.pdf18122011.pdf), 12-month kidding interval |
+| Goat kid to first milk | Not possible | 395 days after birth | Mated at eight months ([7 to 10](https://extension.psu.edu/dairy-goat-production)), 150 days' gestation |
+| Bare goat paddock to full | 10 days | About 31 days at rest | [27 days' rest, 18–22 t of dry matter per hectare a year](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/913926/1/FolderPastejorotacionado.pdf) for Tanzânia grass, on 24 m² |
+| Honey, 3 kg | 90 days | 330 favourable days | [1 to 10 kg per colony a year](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1079116/1/CriacaoAbelhaSemFerrao.pdf) |
+| Empty fishing ground to full | 8 days | 24 days, 1.5 kg a day on a 32-cell ocean | [5.8 t/km² a year](https://pmc.ncbi.nlm.nih.gov/articles/PMC10477311) over an assumed 0.1 km² |
+| Line fishing, 2 kg | 45 min | 99 min plus rowing | [Small canoes](https://www.icmbio.gov.br/cepene/images/stories/publicacoes/btc/vol19/art06-v19.pdf) rarely land over 20 kg in 7 to 10 hours |
+| Net fishing, 5 kg | 65 min | 108 min plus rowing | Same source: small-mesh nets stay down for under two hours |
+| Picked mussel bed | 14 days | 180 days | *Perna perna* reaches 5 cm in [5.7 to 7 months](https://institutodepesca.org/index.php/bip/article/download/885/866) |
+| Eggs on the shelf | 7 days | 15 days | [Quality falls after 15 days](https://www.scielo.br/j/cab/a/4LB9h9dCHnWSjytTPx3yMmB/?lang=en) at room temperature |
+| Fish and shellfish on the shelf | 3 days | 1 day | Tropical fish spoil [about 25 times faster at 20–30 °C than on ice](https://www.fao.org/3/v7180e/V7180E07.HTM), where they keep 6 to 35 days |
+| Cooked meals on the shelf | 2 days | 1 day, or 4 in a powered fridge | [Five days at most at 4 °C](https://www.legisweb.com.br/legislacao/?id=100899) |
+| Dried food | 10 days | 90 days | [About three months at 27 °C](https://hgic.clemson.edu/factsheet/drying-vegetables/) |
+| Farinha | 30 days | 90 days | Assumed to keep like other dry food; no source found for a farinha-specific figure |
+| Cooking four portions | 11 to 18 min | 27 min | Estimate |
+| Fresh cheese from 4 L | 27 min, keeps 10 days (unreleased) | 90 min, keeps 3 days or 12 in a fridge | [40 min to set](https://ainfo.cnptia.embrapa.br/digital/bitstream/doc/1148965/1/CNPC-2023-Fabricacao-de-queijos.pdf), then draining and salting; ["a few days"](https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/696798/1/TecnologiaFrescal.pdf) |
+| Farinha from 8 kg | 41 min | 90 min | [31 kg peeled an hour, 30 min to toast](https://www.rj.gov.br/pesagro/sites/default/files/arquivos_paginas/13.%20Produ%C3%A7%C3%A3o%20de%20farinha%20de%20mandioca%20na%20agricultura%20familiar.pdf), plus grating and pressing |
+
+Unchanged after review: two eggs a day from three hens, two litres a day from a goat in milk, hand milking and care visits, manure, and a day's shelf life for raw milk.
+
+Still simplified:
+
+- Kitchen-dried provisions count 68 minutes of hands-on work. The 4 to 18 hours in a dryer or oven are not shown, because a kitchen holds one job at a time.
+- Cheese skips the overnight press.
+- A neighbour's buck is assumed for goats and the hen needs a cockerel. Neither is shown or charged.
+- Cockerels, and kids the village doesn't keep, leave without payment.
+- Health recovers by five points a day and falls by fifteen without feed or water. These are estimates.
+- Fish recovery stands for fish moving in from nearby water as well as growth.
+
+Where the real time is long, grown hens and goats can be bought at any time.
+
+The five friends arrive with their 20 portions as packed dry food instead of cooked meals. Without a powered fridge, kitchens cook for the next sittings only, so meals are eaten in time.
 
 ## Optional outside contracts
 

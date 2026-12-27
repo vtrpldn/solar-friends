@@ -13,7 +13,7 @@ assert.equal(s.foodStorage.lots.food.filter(l=>!l.chilled)[0].expires,9600,'exce
 s.infrastructure.nodes[1].power=0;const before=s.foodStorage.lots.food.map(l=>l.expires);s.time+=100;coolStoredFood(s,100);assert.deepEqual(s.foodStorage.lots.food.map(l=>l.expires),before,'outage does not add life');
 s.infrastructure.nodes[1].power=1;s.infrastructure.nodes[1].coolingEnabled=false;assert.equal(coolingStatus(s).capacity,0);
 const expired=state();ensureFoodStorage(expired);expired.time=9700;coolStoredFood(expired,10);foodStorageStep(expired,PROCESSES);assert.equal(expired.materials.food,0,'cooling cannot revive expired food');
-const dry=state();dry.materials.food=0;dry.projects[0].stores={meals:12};foodChange(dry,'meals',12,freshLots(dry,'meals',12,PROCESSES.preserve_meals).map(l=>({...l,site:1})));dry.time=10;coolStoredFood(dry,10);assert.equal(dry.foodStorage.lots.meals[0].expires,32000,'provisions do not consume cooling capacity');
+const dry=state();dry.materials.food=0;dry.projects[0].stores={meals:12};foodChange(dry,'meals',12,freshLots(dry,'meals',12,PROCESSES.preserve_meals).map(l=>({...l,site:1})));dry.time=10;coolStoredFood(dry,10);assert.equal(dry.foodStorage.lots.meals[0].expires,90*3200,'provisions do not consume cooling capacity');
 let village=fixtureVillage().s;village.rainSeen=village.rainResolved=true;
 const site={id:village.nextId++,key:'kitchen',x:village.stock.x+3,z:village.stock.z+3,rotation:0,work:PROJECTS.kitchen.work,delivered:0};village.projects.push(site);
 // Diagnostic fixture supplies, followed by normal resident installation work.

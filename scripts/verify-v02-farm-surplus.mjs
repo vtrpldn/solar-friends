@@ -25,9 +25,9 @@ const batch=(n,days)=>[n,[{n,expires:days*DAY}]];
 
 {
   const {s}=village({buildings:['kitchen'],food:{beans:batch(36,.5)}});
-  // The opening pantry holds 20 meals. A target of 15 cannot fit another
-  // four-portion batch before the 36 kg expire, even with steady eating.
-  assert.deepEqual(forecast(s),{beans:36});
+  // The packed dry food keeps. Half a day leaves room to cook and eat four
+  // fresh batches; the other 20 kg would spoil.
+  assert.deepEqual(forecast(s),{beans:20});
   assert.equal(s.materials.meals,20);
   assert.equal(s.materials.food,12);
   const stocked=village({zero:true,food:{food:105}}).s;
@@ -71,10 +71,9 @@ const batch=(n,days)=>[n,[{n,expires:days*DAY}]];
   assert.deepEqual(forecast(lean),{},'keep livestock output when food is short');
 }
 
-// Eating the oldest servings first frees kitchen capacity for all three
-// batches over two days. With only one day to expiry, the smaller fresh
-// target keeps one batch and leaves the rest for market.
-for(const [shelfDays,freshDays,batches] of [[1,1,1],[1,2,3],[2,1,3],[2,2,3]]){
+// Cooking for the next sittings and eating the oldest servings first makes
+// room for all three batches, whether the beans keep one day or two.
+for(const [shelfDays,freshDays,batches] of [[1,1,3],[1,2,3],[2,1,3],[2,2,3]]){
   const {s}=village({seed:0,camp:'clearing',buildings:['kitchen'],emergencyFood:false,food:{beans:batch(15,shelfDays)}});
   foodPolicy(s).freshDays=freshDays;
   advance(s,{seconds:2*DAY+200,dt:1});

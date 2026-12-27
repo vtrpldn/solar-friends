@@ -28,8 +28,9 @@ export const BIOLOGY={
  save_corn:{days:4,window:Infinity,seasonal:false},save_pumpkin:{days:7,window:Infinity,seasonal:false},
  // Tree seedlings grown on at the seedling bench; see NURSERY_HEAD_START.
  saplings:{days:180,window:Infinity,seasonal:false},
- eggs:{days:3,window:3,seasonal:false},milk:{days:1,window:1,seasonal:false},
- honey:{days:90,window:30,seasonal:true},
+ eggs:{days:3,window:15,seasonal:false},milk:{days:1,window:1,seasonal:false},
+ // A stingless colony stores 1 to 10 kg of honey a year. This is one yearly harvest.
+ honey:{days:330,window:30,seasonal:true},
   // About one crop a year; the first after three favourable growing years, which a long dry season stretches towards four.
  coffee:{days:330,window:21,seasonal:true,establish:730},
 };

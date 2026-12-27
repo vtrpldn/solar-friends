@@ -1,10 +1,11 @@
 // Growing and shrinking a pen, hatching chicks and letting hens range.
 // animal-care.js owns the daily needs; this module owns the player's choices.
-import {animalAvailable,collectAnimal,ensureAnimalCare,herdOf,shelterGoats,HERD_SIZE,BROOD_DAYS} from './animal-care.js';
+import {animalAvailable,collectAnimal,ensureAnimalCare,herdOf,shelterGoats,raisingDays,daysToKids,HERD_SIZE} from './animal-care.js';
 import {DAY} from './weather.js';
 
 export const ANIMAL_STOCK={coop:'hens',goat_pasture:'goats'};
-export const CLUTCH=6;
+// About one egg in five fails to hatch, and half the chicks are cockerels.
+export const CLUTCH=8;
 // Hens fertilise fruit plantings whose centre is within 16 m of the coop.
 export const RANGE_CELLS=8;
 const FRUIT_KINDS=new Set(['quintal','orchard','grove','coffee']);
@@ -25,7 +26,7 @@ export function growError(s,p,kind){
   if(error)return error;
   const a=p.animalCare;
   if(herdOf(p)>1)return `The pen is full at ${HERD_SIZE[kind]*2} ${animals(kind)}.`;
-  if(a?.brood)return 'Chicks are already on the way.';
+  if(a?.brood)return 'Young '+animals(kind)+' are already on the way.';
   if(a?.joining)return `${HERD_SIZE[kind]} more ${animals(kind)} are on order.`;
   return '';
 }
@@ -87,6 +88,20 @@ export function hatchChicks(s,p){
   ensureAnimalCare(s,p,'coop').clutch=true;
   return '';
 }
+// Kids stay with the herd instead of leaving for a neighbour's when weaned.
+export function kidsError(s,p){
+  const error=penError(s,p,'goat_pasture')||growError(s,p,'goat_pasture');
+  if(error)return error;
+  if((p.animalHealth??100)<70)return 'The goats need at least 70% health to raise kids.';
+  return '';
+}
+export function raiseKids(s,p){
+  const error=kidsError(s,p);
+  if(error)return error;
+  const a=ensureAnimalCare(s,p,'goat_pasture');
+  a.brood={left:daysToKids(a)+raisingDays('goat_pasture')};
+  return '';
+}
 export function cancelGrowth(p){
   const a=p.animalCare;
   if(!a?.joining&&!a?.clutch)return 'Nothing to cancel.';
@@ -100,7 +115,7 @@ function startBrooding(s,p){
   collectAnimal(s,p,'eggs',CLUTCH);
   a.collected-=CLUTCH; // Kept under the hen, never carried to the stores.
   delete a.clutch;
-  a.brood={left:BROOD_DAYS};
+  a.brood={left:raisingDays('coop')};
 }
 export function setRanging(s,p,enabled){
   const error=penError(s,p,'coop');
@@ -128,7 +143,7 @@ export function herdStep(s,defs,dt,sites,api){
     if(a.brood?.left===0){
       delete a.brood;
       a.herd=2;
-      api.say(s,p,`${HERD_SIZE.coop} young hens have joined the flock. It now needs twice the feed and water.`);
+      api.say(s,p,`${HERD_SIZE[kind]} young ${animals(kind)} are grown and have joined the herd. It now needs twice the feed and water.`);
     }
     if(a.ranging&&a.feed>0&&a.water>0)for(const q of fruitInRange(s,p,defs,sites))
       if(q.soilFertility<1)q.soilFertility=Math.min(1,q.soilFertility+SOIL_PER_HEN*HERD_SIZE.coop*herdOf(p)*dt/DAY);

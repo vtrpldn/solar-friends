@@ -18,9 +18,9 @@ Open the Food Almanac, find a completed community kitchen, and select **Prepare 
 | Water | 2 | 2 |
 | Usable meals | 4 | 4 |
 | Organic residues | 1 | 2 |
-| Base resident work | 25 simulation seconds | 75 simulation seconds |
-| Equivalent game work time | 11.25 minutes | 33.75 minutes |
-| Shelf life from processing completion | 2 game days | 10 game days |
+| Base resident work | 60 simulation seconds | 150 simulation seconds |
+| Equivalent game work time | 27 minutes | 67.5 minutes |
+| Shelf life from processing completion | 1 game day | 90 game days |
 | Biogas alternative when unpowered | 0.2 | 0.6 |
 
 Electric cooking uses the existing kitchen demand for the longer processing duration. Time and energy depend on actual work conditions; this is not a fixed cash construction fee. The shelf life and coefficients are authored game assumptions, not real-world food-preservation instructions or measured regional yields.
@@ -43,7 +43,7 @@ Kitchen [refrigeration](cold-storage.md) is now available. Temperature effects, 
 
 ## Automatic kitchen policy
 
-The Food Almanac offers opt-in automatic cooking, initially off for new and existing saves. Defaults are one day of fresh meals and two days of provisions, with two portions per resident per day and targets from zero to seven days. Whole batches must fit the selected target. Kitchens with explicit repeating recipes remain under manual control.
+The Food Almanac offers opt-in automatic cooking, initially off for new and existing saves. Without a powered fridge, a kitchen cooks at most 0.6 days ahead, because meals keep for one day. Defaults are one day of fresh meals and two days of provisions, with two portions per resident per day and targets from zero to seven days. Whole batches must fit the selected target. Kitchens with explicit repeating recipes remain under manual control.
 
 Idle kitchens choose feasible fresh-meal recipes before provisions, using the earliest-expiring ingredients first. The planner protects one day of edible stock after reserving inputs, skips ingredients that expire before base processing completes, and checks storage space including unfinished output. Real delays can still spoil reserved ingredients; normal food storage rules handle that loss. Kitchens that are switched off do not receive automatic work.
 

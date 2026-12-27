@@ -191,7 +191,7 @@ for(const [site,amount] of [[first,2],[second,5]]){
 
 s.time=s.fishery.at+DAY;
 // How fast the stock returns follows river health and bank cover (nature-benefits.js).
-assert.equal(fishStock(s).stock,Math.min(capacity,s.fishery.kg+capacity/8*fishRecovery(s)));
-s.time+=8*DAY;
+assert.equal(fishStock(s).stock,Math.min(capacity,s.fishery.kg+capacity/24*fishRecovery(s)));
+s.time+=60*DAY;
 assert.equal(fishStock(s).available,capacity);
 console.log('PASS pier construction, canoe trips, fishing reservations, tides, physical delivery, reload and recovery');

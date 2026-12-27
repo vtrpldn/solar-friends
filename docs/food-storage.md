@@ -6,7 +6,7 @@ Food previously lasted indefinitely. Hoarding had no cost, and reserving ingredi
 
 ## Implemented rules
 
-The authored shelf lives are ingredients 3 game days, fresh prepared meals 2, eggs 7 and milk 1. Kitchen-made dried provisions keep for 10 game days. These are gameplay parameters, not real-world food-safety guidance. A game day is 3200 simulation seconds; speed changes observation time, not expiration.
+The authored shelf lives are ingredients 3 game days, fish, shellfish, fresh prepared meals and milk 1, eggs 15 and fresh cheese 3. Dried provisions and farinha keep for 90. [Sources and simplifications](economy-biology.md#animals-fish-and-food). These are gameplay parameters, not real-world food-safety guidance. A game day is 3200 simulation seconds; speed changes observation time, not expiration.
 
 Residents and production jobs take the oldest stock first. Nearby expiration times are coalesced into hour-sized buckets using the earliest time, so bookkeeping stays bounded without refreshing older food. New output receives a shelf life when processing finishes, not when delivered. Purchased food starts aging at departure. Queued exports keep their original ages; cancelling an order does not reset them.
 

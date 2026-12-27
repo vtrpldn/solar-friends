@@ -37,15 +37,17 @@ In Story, select a goat pen or chicken coop on the map, or choose **Manage anima
 | Animals | Stored feed per visit | Water per visit | Ration lasts | Daily production at full health |
 | --- | ---: | ---: | ---: | --- |
 | 3 hens | 1 kg | 2 L | 3 days | 2 eggs |
-| 2 goats | 3 kg, or 2 kg with grass | 16 L | 1 day | 4 L milk |
+| 2 goats | 3 kg, or 2 kg with grass | 16 L | 1 day | 4 L milk with both in milk |
 
-Each pen has room for as many animals again. **Buy more** moves in three hens or two goats from the stores, or orders them from town. The herd then needs twice the feed and water, and gives twice the produce. **Move out** returns them to the stores. A coop at 70% health or better can also **Hatch chicks**: residents leave six eggs in the nest, one hen sits and lays nothing meanwhile, and three young hens join after 60 days.
+Each pen has room for as many animals again. **Buy more** moves in three hens or two goats from the stores, or orders them from town. The herd then needs twice the feed and water, and gives twice the produce. **Move out** returns them to the stores. A coop at 70% health or better can also **Hatch chicks**: residents leave eight eggs in the nest and one hen sits for 21 days. She lays again five weeks after they hatch. Three young hens start laying 154 days after the eggs were set. Growing birds add half to the feed and water.
 
 Hens stay in the run unless you choose **Range under trees**. Ranging hens find 30% of their feed and slowly restore soil under fruit plantings within 16 m of the coop. They lay 10% fewer eggs you can collect and leave half as much manure in the pen.
 
-A kitchen can cook 4 eggs with 2 kg of food into 4 meals. It can also turn 4 L of milk into cheese worth 2 meals that keeps for 10 days.
+A kitchen can cook 4 eggs with 2 kg of food into 4 meals. It can also turn 4 L of milk into fresh cheese worth 2 meals that keeps for 3 days, or 12 in a powered fridge.
 
-Goat pens start with **Rest pasture** selected. With **Allow grazing**, a resident uses 1 kg of pasture grass in place of 1 kg of fodder when enough grass has grown. Each pen holds up to 4 kg of grass in feed equivalents. It grows by up to 0.4 kg per day while resting or 0.2 kg while grazed. Rain, dry soil and season affect regrowth. Changing the policy after a resident has collected fodder affects the following visit.
+Each goat gives milk for ten months a year and rests for two before kidding. The pair kids half a year apart, so milk halves twice a year. **Raise kids** keeps the next kids with the herd. They take half the milk for two months and are in milk themselves 395 days after birth.
+
+Goat pens start with **Rest pasture** selected. With **Allow grazing**, a resident uses 1 kg of pasture grass in place of 1 kg of fodder when enough grass has grown. Each pen holds up to 4 kg of grass in feed equivalents. It grows by up to 0.13 kg per day while resting or 0.065 kg while grazed, so a bare paddock needs about a month. Rain, dry soil and season affect regrowth. Changing the policy after a resident has collected fodder affects the following visit.
 
 Fed and watered animals leave recoverable manure at the pen, up to 12 kg. The goat pair adds 1 kg per day and the hens add 0.2 kg. With a working compost station, residents automatically clean the pen at 4 kg, after collecting any ready milk or eggs. Manual cleaning is available from 1 kg. Residents haul up to 4 whole kilograms to the nearest accessible compost station or the outdoor heap. Fractions stay in the pen. Each batch of 4 kg of organic residues produces 2 kg of mature compost after 60 days plus resident work.
 
@@ -76,7 +78,7 @@ Cassava, sweet potato, pumpkin and cowpeas are staples of Brazilian smallholding
 - **Dry-season growth.** `season` is the lowest seasonal growth factor the crop accepts. Cassava keeps at least 70% of its rate and sweet potato and cowpeas 60% through the Caatinga and Cerrado dry season, which slows the other crops to as little as 30%.
 - **Planting stock.** Cassava is planted from cutting bundles and sweet potato from slip bundles, bought from the agricultural supplier like seed packets.
 
-Cassava also waits in the ground: its harvest window is 60 days. Residents leave ripe cassava beds alone while the stores hold 8 kg, a kitchen batch, and lift them when the stores run low or a bed is within a week of its window closing; a manual harvest order still works at any time. Fresh roots still spoil in three days once lifted, so it is harvested as it is cooked or toasted. A kitchen turns 8 kg of roots into 4 portions of farinha provisions and 2 kg of peelings, recording the other 2 kg as moisture; they keep 30 days against 10 for other dried provisions, and automatic food management makes them towards the provision target. This is a simplified portion model, not a farinha yield figure.
+Cassava also waits in the ground: its harvest window is 60 days. Residents leave ripe cassava beds alone while the stores hold 8 kg, a kitchen batch, and lift them when the stores run low or a bed is within a week of its window closing; a manual harvest order still works at any time. Fresh roots still spoil in three days once lifted, so it is harvested as it is cooked or toasted. A kitchen turns 8 kg of roots into 4 portions of farinha provisions and 2 kg of peelings, recording the other 2 kg as moisture; they keep 90 days, like other dried provisions, and automatic food management makes them towards the provision target. This is a simplified portion model, not a farinha yield figure.
 
 Density, fresh yield, water demand, residue production, labor and seed-packet coverage are explicit simulation estimates. Half, standard and dense planting scale seed use and water demand. Dense planting incurs competition; it cannot multiply output without consequence. Outdoor growth uses the existing biome/season multiplier. Greenhouses exclude rain and that seasonal multiplier, but still need water and fertile soil. Temperature, ventilation and solar transmission are not modeled yet; the enclosure is a simplified environmental treatment, not a universally superior farming tier.
 
