@@ -4,11 +4,12 @@ import {serve} from './serve.mjs';
 const html=`<!doctype html><html><head><link rel="stylesheet" href="/v2/weekend.css"><link rel="stylesheet" href="/v2/cultivation.css"><script type="importmap">{"imports":{"three":"/v2/workshop/vendor/three.module.js"}}</script></head><body><button id="build-field">Field</button><div id="selection"></div><canvas id="world"></canvas><script type="module">
 import * as THREE from 'three';
 import {installFarmingUI} from '/v2/cultivation-ui.js';
+import {reviewClearing} from '/v2/building-decisions.js';
 import {ensureCultivation,finishFarmJob} from '/v2/cultivation.js';
 const p={id:1,key:'field',fieldSize:[9,9],work:1};
 const s={time:0,autoBuy:false,mode:'story',projects:[p],people:[],operations:[],materials:{beans_seed:3,greens_seed:0,compost:0}};
 ensureCultivation(s,p);
-const ui=installFarmingUI({state:()=>s,selected:()=>p.id,scene:new THREE.Scene(),hit:()=>null,controls:{},select:()=>{},changed:()=>{},message:()=>{},begin:()=>{},placementGrid:()=>{}});
+const ui=installFarmingUI({state:()=>s,selected:()=>p.id,scene:new THREE.Scene(),hit:()=>null,controls:{},select:()=>{},changed:()=>{},message:()=>{},begin:()=>{},confirmClear:(beds,clear)=>reviewClearing(beds,clear,()=>{}),placementGrid:()=>{}});
 window.fixture={s,p,ui,finish:()=>{for(const o of s.operations.filter(o=>!o.done)){finishFarmJob(s,p,o);o.done=true;}ui.refresh();}};ui.refresh();
 </script></body></html>`;
 const server=await serve(0,{handle(req,res,path){if(path!=='/bulk-test')return false;res.writeHead(200,{'Content-Type':'text/html'}).end(html);return true;}});
@@ -72,8 +73,15 @@ try{
  if(process.env.FARM_AUTOBUY_SCREENSHOT)await page.screenshot({path:process.env.FARM_AUTOBUY_SCREENSHOT.replace('.png','-bed.png')});
  await page.locator('#farm-whole-site').click();assert.equal(await page.locator('#farm-bed').count(),0);
  await manual.locator('summary').click();
- page.once('dialog',dialog=>dialog.dismiss());await page.locator('[data-farm-action="clear"]').click();
+ await page.locator('[data-farm-action="clear"]').click();
+ const decision=page.locator('.building-decision');
+ assert.match(await decision.innerText(),/Clear 72 beds\?.*Only recoverable residues will remain/s);
+ await decision.getByRole('button',{name:'Keep crops'}).click();
  assert.equal(await page.evaluate(()=>fixture.s.operations.filter(o=>!o.done).length),0,'cancelled clearing changes nothing');
+ await page.locator('[data-farm-action="clear"]').click();
+ await decision.getByRole('button',{name:'Clear crops'}).click();
+ assert.equal(await page.evaluate(()=>fixture.s.operations.filter(o=>!o.done).length),72,'confirmed clearing queues every bed');
+ await page.evaluate(()=>{fixture.s.operations.length=0;});
  await page.evaluate(()=>{
   fixture.s.mode='sandbox';
   for(const b of fixture.p.cultivation.beds)Object.assign(b,{stage:'harvestable',ripeAt:0,growth:1,moisture:.75});
@@ -81,5 +89,5 @@ try{
  });
  assert.match(await care.innerText(),/first harvest is after six hours.*Later harvests follow each crop/);
  assert.deepEqual(errors,[]);
- console.log('PASS desktop 72-bed overview, bulk settings, farm auto-buy switch, prepare, partial planting, retry, individual inspection and cancelled clearing');
+ console.log('PASS desktop 72-bed overview, bulk settings, farm auto-buy switch, prepare, partial planting, retry, individual inspection, cancelled and confirmed clearing');
 }finally{await browser.close();server.close();}

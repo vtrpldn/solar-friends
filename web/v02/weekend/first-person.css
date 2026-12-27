@@ -1,30 +1,31 @@
 body[data-walking] > :not(#world, #walk-hud, #resident-bubbles) {display:none !important}
+#walk-hud {--shade:#213e33eb; --glow:#ffdf97}
 body[data-walking] #world {cursor:grab}
 body[data-walking] #world:active {cursor:grabbing}
 #walk-hud {position:fixed; inset:0; z-index:10; pointer-events:none; color:var(--paper); font-size:15px}
 .walk-top,.walk-help,.walk-top>div {display:flex; align-items:center; gap:14px}
 .walk-top {justify-content:space-between; margin:20px}
 .walk-top>div,.walk-help,#walk-hud button {
-  border-radius:24px; padding:10px 17px; background:#213e33eb;
+  border-radius:24px; padding:9px 16px; background:var(--shade);
   border:1px solid #ffefbd66; box-shadow:0 3px 8px #10281d33;
 }
-.walk-heading {font-variant-numeric:tabular-nums; color:#ffdb84; min-width:68px}
+.walk-heading {font-variant-numeric:tabular-nums; color:var(--glow); min-width:68px}
 .walk-home,.walk-bottom {position:absolute; left:50%; transform:translateX(-50%)}
 .walk-bottom {bottom:18px; display:grid; gap:8px; justify-items:center; white-space:nowrap}
 .walk-help {gap:22px; font-size:14px}
 .walk-actions,.walk-status,.walk-needs {display:flex; align-items:center; gap:9px}
 .walk-status {margin:0 20px}
-.walk-needs {background:#19392eee; padding:7px 16px; border-radius:22px; font-size:14px; gap:16px}
+.walk-needs {background:var(--shade); border:1px solid #ffefbd66; padding:7px 16px; border-radius:24px; font-size:14px; gap:16px}
 .walk-needs .low {color:#ffbc8c; font-weight:bold}
-#walk-hud .walk-alert,#walk-hud .walk-care {background:#903820; color:white}
-#walk-hud .walk-clock {padding:7px 13px}
+#walk-hud .walk-alert,#walk-hud .walk-care {background:var(--danger-fill); color:var(--on-primary)}
 #walk-hud .walk-home {padding:5px 16px;gap:8px}
-#walk-hud select {pointer-events:auto; max-width:220px; cursor:pointer; color:#ffdf97; background:#213e33; border:1px solid #ffdf9755; font:inherit; padding:4px 8px; border-radius:16px}
-#walk-hud button:focus-visible,#walk-hud select:focus-visible {outline:3px solid #ffc953}
-#walk-hud [data-walk-key] {background:var(--paper); color:#213e33; border:1px solid currentColor; border-radius:6px; font:600 13px Outfit,system-ui; padding:2px 6px; margin:0 3px}
+#walk-hud select {pointer-events:auto; max-width:220px; cursor:pointer; color:var(--glow); background:#213e33; border:1px solid #ffdf9755; font:inherit; padding:4px 8px; border-radius:16px}
+#walk-hud button:focus-visible,#walk-hud select:focus-visible {outline:3px solid #ffc953; outline-offset:2px}
+#walk-hud [data-walk-key] {background:var(--paper); color:#213e33; border:1px solid #84795766; border-radius:5px; font:600 12px/1.3 Outfit,system-ui; padding:1px 5px; margin:0 3px}
 #walk-hud button {pointer-events:auto; background:var(--paper); font-weight:600; color:var(--ink)}
-#walk-hud button:hover {background:#ffdf97}
+#walk-hud button:hover {background:var(--glow)}
+#walk-hud :is(.walk-alert,.walk-care):hover {background:#772f1f}
 #people .resident-actions {margin-left:auto; display:grid; gap:6px}
 #people .resident-actions button {margin:0; padding:6px 14px; white-space:nowrap}
-#people .resident-actions button:first-child:enabled {background:var(--panel-green); color:var(--panel-on-green)}
-#people .resident-actions button:first-child:hover:enabled {background:var(--panel-green-hover)}
+#people .resident-actions button:first-child:enabled {background:var(--primary); color:var(--on-primary)}
+#people .resident-actions button:first-child:hover:enabled {background:var(--primary-hover)}

@@ -84,6 +84,11 @@ export function installDock({viewMenu, lenses, open}) {
       if (current.open && !current.contains(e.target)) current.open = false;
     });
   }
+  // The forecast closes like the dock menus.
+  const forecast = document.querySelector('.weather-forecast');
+  document.addEventListener('pointerdown', e => {
+    if (forecast.open && !forecast.contains(e.target)) forecast.open = false;
+  });
   // Return focus to a visible control when the modal closes.
   $('village-actions').addEventListener('click', e => {
     if (e.target.closest('[data-manage], #tank-attention'))

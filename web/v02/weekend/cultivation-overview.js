@@ -161,7 +161,7 @@ function residentCare(s,p,jobs,planting){
   : 'Residents continue to look after these beds.'];
 }
 
-export function renderCultivationOverview({content,s,p,changed,message,inspect,feedback}){
+export function renderCultivationOverview({content,s,p,changed,message,inspect,feedback,confirmClear}){
  const ordersOpen=content.querySelector('.farm-manual[open]')?.dataset.site===String(p.id);
  const beds=p.cultivation.beds;
  const counts={},crops={};
@@ -233,11 +233,11 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
    const available=beds.filter(b=>!farmJobError(s,p,b,action)).length;
    if(!available)continue;
    const button=document.createElement('button');button.dataset.farmAction=action;button.textContent=`${label} · ${available} bed${available===1?'':'s'}`;if(action==='clear')button.className='farm-danger';
-   button.onclick=()=>{
-    if(action==='clear'&&!confirm(`Clear standing crops in ${available} beds? Only recoverable residues will remain.`))return;
+   const order=()=>{
     const result=queueCultivation(s,p,action);
     message(`${label} · ${result.queued} beds queued.${result.skipped?` ${result.skipped} beds skipped.`:''}${result.errors.size?` ${[...result.errors].join(' ')}`:''}`);changed();
    };
+   button.onclick=action==='clear'?()=>confirmClear(available,order):order;
    content.querySelector(secondary?'#farm-secondary-actions':'#farm-bulk-actions').append(button);
   }
   if(!content.querySelector('#farm-bulk-actions').children.length)content.querySelector('#farm-bulk-actions').textContent=beds.some(busy)?'Residents are handling queued work.':'No planting or harvest work needed right now.';

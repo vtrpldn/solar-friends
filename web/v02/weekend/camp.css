@@ -5,26 +5,21 @@
   top: 0;
   z-index: 6;
   width: 236px;
-  padding: 10px 13px 9px;
-  background: #fff7dff2;
+  padding: 12px 14px;
+  background: var(--paper);
   border: 2px solid var(--edge);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   box-shadow: 0 4px 0 #58482d33;
   pointer-events: none;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.35;
-}
-#camp-site.blocked {
-  border-color: #b9825d;
-  background: #fbe9d9f2;
 }
 #camp-site strong {
   display: block;
-  font-size: 13px;
-  letter-spacing: 0.01em;
+  font-size: 16px;
 }
 #camp-site.blocked strong {
-  color: #9c4a2b;
+  color: var(--danger);
 }
 #camp-site p {
   margin: 2px 0 0;
@@ -49,22 +44,25 @@
   text-align: right;
 }
 #camp-site small {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
   color: #6c7560;
 }
 #skip-arrival-button,
 #move-camp {
   display: block;
   margin: 0 auto 8px;
-  font-size: 12px;
-  padding: 7px 14px;
+  font-size: 14px;
+  padding: 8px 14px;
 }
 #skip-arrival-button[hidden],
 #move-camp[hidden] {
   display: none;
 }
 
-#gear-tray { position:fixed; left:24px; top:24%; z-index:6; padding:10px 14px; color:#294638; background:#fff7df; border:2px solid var(--edge); border-radius:14px; box-shadow:0 4px 0 #58482d33; }
-#gear-tray summary { cursor:pointer; font-weight:700; font-size:14px; }
-#gear-tray select { display:block; width:100%; margin:10px 0; padding:7px; font:inherit; font-size:13px; }
-#gear-tray button { font-size:12px; padding:6px; }
-#gear-tray small { display:block; font-size:12px; margin-top:8px; }
+#gear-tray { position:fixed; left:var(--ui-gap); top:24%; z-index:6; margin:0; padding:12px 14px; font-size:14px; background:var(--paper); border:2px solid var(--edge); border-radius:var(--radius-card); box-shadow:0 4px 0 #58482d33; }
+#gear-tray summary { cursor:pointer; color:var(--ink); font-weight:700; font-size:16px; }
+#gear-tray select { display:block; width:100%; margin:10px 0; }
+#gear-tray button { font-size:14px; padding:6px 10px; margin-right:6px; }
+#gear-tray small { display:block; font-size:13px; font-weight:500; letter-spacing:normal; margin-top:10px; }

@@ -32,7 +32,7 @@ function workHint(s,p,b,stage,job){
  default:return 'A resident will loosen the soil before planting.';
  }
 }
-export function installFarmingUI({state,selected,scene,hit,select,changed,message,begin,placementGrid}){
+export function installFarmingUI({state,selected,scene,hit,select,changed,message,begin,placementGrid,confirmClear}){
  const button=document.getElementById('build-field');
  const reopen=document.createElement('button');reopen.textContent='Manage cultivation beds';reopen.hidden=true;document.getElementById('selection').append(reopen);
  const panel=document.createElement('aside');panel.id='cultivation-panel';panel.hidden=true;
@@ -73,7 +73,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   const condition=Math.min(b.elapsed?1-b.stress/b.elapsed:1,1-(b.droughtDamage||0)),max=harvestYield(b,s.time);
   document.getElementById('farm-title').textContent=`${p.key==='field'?'Field':p.key==='greenhouse'?'Greenhouse':'Garden'}${p.number?` ${p.number}`:''}`;
   if(wholeSite){
-   renderCultivationOverview({content,s,p,feedback:bulkFeedback,changed:()=>{lastRender=null;changed();refresh();},message:text=>{bulkFeedback=text;message(text);},inspect:()=>{wholeSite=false;lastRender=null;refresh();content.scrollTop=0;}});
+   renderCultivationOverview({content,s,p,confirmClear,feedback:bulkFeedback,changed:()=>{lastRender=null;changed();refresh();},message:text=>{bulkFeedback=text;message(text);},inspect:()=>{wholeSite=false;lastRender=null;refresh();content.scrollTop=0;}});
    return;
   }
   const primary={expired:['clear','Clear expired crop'],failed:['clear','Clear failed crop'],unprepared:['prepare','Prepare soil'],prepared:['plant','Plant bed'],harvestable:['harvest','Harvest crop'],harvested:['prepare','Prepare next planting']}[stage];
@@ -118,7 +118,8 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
    const error=farmJobError(s,p,b,action)||purchase?.error||(!purchase&&missing?`Needs ${missing[1]} ${missing[0]==='compost'?'kg of compost':CROPS[b.crop].start[0].replace(/s$/,missing[1]===1?'':'s')+' from Resources'}.`:'');button.disabled=!!error;button.title=error||(purchase?.cost?(action==='amend'?`Auto-buy compost: ${brl(purchase.cost)} plus collection. Work starts when it arrives.`:`Auto-buy ${CROPS[b.crop].start[0]}: ${brl(purchase.cost)} plus collection. Planting starts when they arrive.`):'');
    if(primary?.[0]===action){button.className='farm-primary';if(error&&!job)content.querySelector('#farm-feedback').textContent=error;}
    if(action==='clear')button.className='farm-danger';
-   button.onclick=()=>{if(action==='clear'&&!confirm('Clear this standing crop? Only recoverable residues will remain.'))return;const result=queueBedJob(s,p.id,bedId,action);message(result||`${label} queued for a resident.`);changed();};
+   const order=()=>{const result=queueBedJob(s,p.id,bedId,action);message(result||`${label} queued for a resident.`);changed();};
+   button.onclick=action==='clear'?()=>confirmClear(1,order):order;
    content.querySelector(primary?.[0]===action?'#farm-actions':'#farm-secondary-actions').append(button);
   }
   if(p.key==='field'){

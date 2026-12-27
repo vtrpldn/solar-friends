@@ -2,16 +2,16 @@
    and the inspectors beside the map. Loaded after the panel stylesheets, which hold layout;
    colours, controls, cards and list rows that several panels share belong here. */
 :root {
-  --panel-green:#36583f; --panel-green-hover:#4c6a50; --panel-on-green:#fff8df;
-  --panel-picked:#e5ebd8; --panel-picked-edge:#94a579;
+  --panel-green:var(--primary); --panel-green-hover:var(--primary-hover); --panel-on-green:var(--on-primary);
+  --panel-picked:var(--selected); --panel-picked-edge:var(--selected-edge);
   --panel-button:#fff8e5; --panel-button-edge:#ac986d; --panel-hover:#eee7cd;
-  --panel-field:#fffdf4; --panel-field-edge:#b6a378;
-  --panel-card:#fbf3de; --panel-rule:#d8ccaa; --panel-alert:#913e24;
+  --panel-field:var(--field); --panel-field-edge:var(--field-edge);
+  --panel-card:#fbf3de; --panel-rule:var(--rule); --panel-alert:var(--danger);
 }
 
 /* The two full-screen books share flat, thin-edged controls. */
 :is(#management,#people) button:where(:not(.panel-close,#close-management)) {
-  font-size:14px; border-width:1px; border-radius:8px; box-shadow:none; transform:none;
+  font-size:14px; border-width:1px; border-radius:var(--radius-field); box-shadow:none; transform:none;
 }
 :is(#management,#people) :where(.management-main,.resident-profile) button { border-color:var(--panel-button-edge); }
 :is(#management,#people) button:hover:where(:not(:disabled,.panel-close,#close-management)) { transform:none; box-shadow:none; }
@@ -21,7 +21,7 @@
 #people .resident-actions button:nth-child(2):enabled { color:var(--panel-green); background:var(--panel-button); border-color:var(--panel-button-edge); }
 #people .paused-note { margin:-4px 0 10px; }
 :is(#management,#people) :is(select,input):where(:not([type=checkbox],[type=radio],#almanac-search)) {
-  min-height:38px; padding:8px 10px; border:1px solid var(--panel-field-edge); border-radius:8px;
+  min-height:38px; padding:8px 10px; border:1px solid var(--panel-field-edge); border-radius:var(--radius-field);
   background-color:var(--panel-field); font-size:14px;
 }
 #management select { font-weight:500; }
@@ -58,16 +58,16 @@
 #selection button:where(:not(#close-selection)) { font-size:13px; }
 #selection button:hover:where(:not(#close-selection,:disabled)) { transform:none; }
 #selection :is(select,input) { font-size:14px; }
-#selection select { min-height:38px; padding:8px 10px; border:1px solid var(--panel-field-edge); border-radius:8px; background-color:var(--panel-field); }
+#selection select { min-height:38px; padding:8px 10px; border:1px solid var(--panel-field-edge); border-radius:var(--radius-field); background-color:var(--panel-field); }
 #selection :is(#building-tabs,#husbandry,#quintal-controls,#seed-house,#leisure,#intake-control) button { border-width:1px; }
 #selection .selection-art { height:64px; }
 #local-shelves meter { height:10px; }
 
 /* A field or greenhouse opens in the same place as a building, so it has the same frame and text sizes. */
-#cultivation-panel { right:22px; width:392px; border:2px solid var(--edge); border-radius:20px; }
+#cultivation-panel { right:22px; width:392px; border:2px solid var(--edge); border-radius:var(--radius-panel); }
 #cultivation-panel.farm-placement { width:392px; }
 #cultivation-panel:not(.farm-placement) :is(p,label,button,select,.farm-ledger,.farm-stage-list > div) { font-size:13px; }
 #cultivation-panel:not(.farm-placement) :is(.farm-area,.farm-metric > span,.farm-estimate span,.farm-stage,h4) { font-size:12px; }
-#cultivation-panel :is(select,input[type=number]) { border-color:var(--panel-field-edge); border-radius:8px; background-color:var(--panel-field); }
-#cultivation-panel button:where(:not(#close-farm)) { border-radius:8px; }
-#terrain-panel select { border-width:1px; border-radius:8px; }
+#cultivation-panel :is(select,input[type=number]) { border-color:var(--panel-field-edge); border-radius:var(--radius-field); background-color:var(--panel-field); }
+#cultivation-panel button:where(:not(#close-farm)) { border-radius:var(--radius-field); }
+#terrain-panel select { border-width:1px; border-radius:var(--radius-field); }

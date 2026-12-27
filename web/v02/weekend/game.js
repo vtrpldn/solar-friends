@@ -47,7 +47,7 @@ import {bedWorld,ensureCultivation} from './cultivation.js';
 import {cultivationSignature,harvestSignature,createCultivationModel} from './cultivation-models.js';
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
-import {reviewParking, reviewRemoval, showPlacementQuote} from './building-decisions.js';
+import {reviewClearing, reviewParking, reviewRemoval, showPlacementQuote} from './building-decisions.js';
 import {undoRemoval} from './building-lifecycle.js';
 import {returnPickup,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
@@ -85,7 +85,7 @@ import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,mergeTreeColours,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
 import {saveSlots} from "./save-slots.js";
-import {installSaveDialog} from "./save-dialog.js";
+import {installSaveDialog, savedAt} from "./save-dialog.js";
 import {fauna} from './fauna.js';
 import {fieldWildlife} from "./field-wildlife.js";
 import { constructionProgress } from "./construction-logistics.js";
@@ -1509,6 +1509,7 @@ let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,
   placementGrid:active=>{if(active){fieldGridPrevious??={visible:grid.visible,opacity:grid.material.opacity,transparent:grid.material.transparent};grid.visible=true;grid.material.transparent=true;grid.material.opacity=.35;}else if(fieldGridPrevious!==null){grid.visible=fieldGridPrevious.visible;grid.material.opacity=fieldGridPrevious.opacity;grid.material.transparent=fieldGridPrevious.transparent;fieldGridPrevious=null;}},
   select:id=>{selected=id;syncBuildings();persist();renderUI();},
   changed:()=>{syncBuildings();persist();renderUI();},message,
+  confirmClear:(beds,clear)=>{const resume=holdPause();reviewClearing(beds,clear,()=>releasePause(resume));},
   begin:()=>{
     setPanel(null);
     selected=null;
@@ -1996,7 +1997,7 @@ function describeSave(){
       return;
     }
     status.textContent=label+' · '+(stored?.name||'Unnamed autosave')+
-      (stored?.updated?' · Last stored '+new Date(stored.updated).toLocaleString():' · No confirmed write time');
+      (stored?.updated?' · Last saved '+savedAt(stored.updated):' · Not saved yet');
   }catch{status.textContent=label+' · Storage unavailable. Export in Save & load before leaving.';}
 }
 viewMenu.addEventListener('toggle',describeSave);
@@ -2009,7 +2010,7 @@ function stepBack(e) {
     field.dispatchEvent(new Event('input', {bubbles: true}));
     return;
   }
-  const popup = document.querySelector('#systems-menu[open], #almanac-menu[open]');
+  const popup = document.querySelector('#systems-menu[open], #almanac-menu[open], .weather-forecast[open]');
   if (popup) {
     popup.open = false;
     popup.querySelector("summary").focus();
@@ -2875,7 +2876,7 @@ function renderVillageControls() {
   $("auto-buy").textContent=`Village auto-buy: ${s.autoBuy===false?'off':'on'} ↗`;
   $("sandbox-instant").hidden = s.mode !== "sandbox";
   $("sandbox-instant").textContent =
-    `Instant buildings: ${s.instantBuild === false ? "off" : "on"}`;
+    `Instant build: ${s.instantBuild === false ? "off" : "on"}`;
   $("sandbox-instant").title = "Roads always require resident construction.";
   $("sandbox-instant").setAttribute(
     "aria-pressed",

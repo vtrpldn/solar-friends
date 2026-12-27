@@ -70,7 +70,7 @@
 #management .crafting-crew, #management .crafting-recipes { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 #management .crafting-crew { margin-bottom: 20px; }
 #management .finance-ledger th, #management .finance-ledger td { padding: 10px 12px; font-size: 13px; }
-#management button:focus-visible { outline: 3px solid #537d78; outline-offset: 3px; }
+#management button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 
 #management[data-screen] .management-stats > div { background: transparent; }
 #management .network-node button.has-disabled-info { padding-right: 32px !important; }
@@ -139,7 +139,7 @@
 .craft-detail progress { width: 100%; accent-color: var(--panel-green); }
 .craft-message { font-size: 12px; margin: 0; line-height: 1.5; }
 .craft-message:empty { display: none; }
-#management .craft-detail :is(select, summary):focus-visible { outline: 3px solid #537d78; outline-offset: 3px; }
+#management .craft-detail :is(select, summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 #management[data-screen="crafting"] .management-stats { display: none; }
 #management[data-screen="crafting"] .management-layout { grid-row: 3 / 5; }
 #management .craft-entry small, #management .craft-action small { letter-spacing: 0; font-weight: normal; }
@@ -149,7 +149,7 @@
 
 /* A fixed index keeps the active location in view while its tools change. */
 #management .management-tabs button.active::after { color: inherit; opacity: 1; border-color: #fff7df99; }
-#management :is(input, select, summary):focus-visible { outline: 3px solid #537d78; outline-offset: 2px; }
+#management :is(input, select, summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 #management .management-stats small { font-size: 11px; }
 #management #management-message { font-size: 13px; line-height: 1.35; }
 #management:is([data-screen="water"], [data-screen="power"]) .management-main {

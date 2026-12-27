@@ -24,7 +24,7 @@ function decision(title,keep,afterClose) {
   cancel.autofocus=true;
   cancel.onclick=()=>dialog.close();
   footer.append(cancel);
-  dialog.append(element('small','VILLAGE PAUSED'),heading,content,footer);
+  dialog.append(heading,element('small','Ⅱ Village paused','paused-note'),content,footer);
   dialog.onclose=()=>{dialog.remove();afterClose();};
   document.body.append(dialog);
   return {dialog,content,footer,cancel,show:()=>{dialog.showModal();cancel.focus();}};
@@ -72,6 +72,15 @@ export function reviewRemoval(s, p, changed, afterClose) {
   choose('salvage');
   content.append(element('p',error||'You can undo this order until a resident starts work.',error?'decision-warning':''));
   if(!error)footer.append(confirm);
+  show();
+}
+
+export function reviewClearing(beds, clear, afterClose) {
+  const {dialog,content,footer,show}=decision(beds===1?'Clear this crop?':`Clear ${beds} beds?`,beds===1?'Keep crop':'Keep crops',afterClose);
+  content.append(element('p',`A resident removes the standing ${beds===1?'crop':'crops'}. Only recoverable residues will remain.`));
+  const confirm=element('button',beds===1?'Clear crop':'Clear crops','destructive');
+  confirm.onclick=()=>{clear();dialog.close();};
+  footer.append(confirm);
   show();
 }
 

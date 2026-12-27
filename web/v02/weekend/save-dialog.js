@@ -5,10 +5,11 @@ import {calendar} from './weather.js';
 import {registerWorld, settingsFor} from './world-settings.js';
 
 const modeName = mode => mode === 'sandbox' ? 'Sandbox' : 'Story';
+export const savedAt = time => new Date(time).toLocaleString(undefined, {dateStyle:'medium',timeStyle:'short'});
 function details(save) {
   let day;
   try { day = calendar(JSON.parse(save.data).time).absoluteDay + 1; } catch {}
-  const played = save.updated && new Date(save.updated).toLocaleString(undefined, {dateStyle:'medium',timeStyle:'short'});
+  const played = save.updated && savedAt(save.updated);
   return [Number.isFinite(day) && 'Day ' + day, played && 'Last played ' + played].filter(Boolean).join(' · ');
 }
 
@@ -37,7 +38,7 @@ export function installSaveDialog(button, {
     <p role="status"></p>
     <div class="save-list"></div>
     <div class="save-foot">
-      <button type="button" class="save-close">Back</button>
+      <button type="button" class="save-close">Close</button>
       <button type="button" class="save-import">Import village…</button>
       <input type="file" accept=".json,application/json" aria-label="Choose a village file" hidden>
     </div>`;
@@ -64,42 +65,50 @@ export function installSaveDialog(button, {
     <p></p>
     <div class="dialog-actions">
       <button autofocus data-decision="cancel">Cancel</button>
-      <button data-decision="replace">Replace</button>
+      <button data-decision="replace" class="destructive">Replace and load</button>
       <button data-decision="copy" class="primary-action">Save a copy and load</button>
+    </div>`;
+  const removal = document.createElement('dialog');
+  removal.className = 'save-replace';
+  removal.setAttribute('aria-labelledby', 'save-delete-title');
+  removal.innerHTML = `
+    <h2 id="save-delete-title">Delete this village?</h2>
+    <p></p>
+    <div class="dialog-actions">
+      <button autofocus>Keep village</button>
+      <button class="destructive">Delete village</button>
     </div>`;
   const style = document.createElement('style');
   style.textContent = `
-    .village-saves { width: min(740px, 90vw); max-width: none; max-height: 90vh; padding: 24px; }
+    .village-saves { width: min(740px, 90vw); max-width: none; max-height: 90vh; }
     .village-saves[open] { display: flex; flex-direction: column; }
     .village-saves > p { margin: 0 0 12px; }
     .village-saves [role=status]:empty { display: none; }
-    .village-saves [role=status] { font-weight: 600; color: #75411d; }
+    .village-saves [role=status] { font-weight: 600; color: var(--danger); }
     .village-saves button, .save-replace button { margin: 0; font-size: 14px; flex: none; }
     .village-saves .save-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
-    .save-preview { width: min(460px, 90vw); padding: 24px; }
+    .save-preview { width: min(460px, 90vw); }
     .save-preview label { display: grid; gap: 5px; font-weight: 600; }
-    .save-preview input { padding: 8px; border: 1px solid #aa986d; border-radius: 8px; background: #fffdf0; }
-    .save-preview [role=status] { color: #75411d; }
-    .save-preview .dialog-actions { display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
-    .village-saves .save-list { overflow: auto; padding: 6px; }
+    .save-preview [role=status] { color: var(--danger); }
+    .village-saves .save-list { overflow: auto; }
     .village-saves h3 { font-size: 17px; margin: 0 0 6px; }
     .village-saves article + h3 { margin-top: 20px; }
     .village-saves article, .save-current { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .village-saves article { border-top: 1px solid #cbb88b; padding: 12px 0; }
-    .village-saves article[data-autosave] { background: #eaf0d5; border-radius: 12px; padding: 14px; border: 0; margin-top: 7px; }
+    .village-saves article { border-top: 1px solid var(--rule); padding: 12px 0; }
+    .village-saves article[data-autosave] { background: #e8edcf; border-radius: var(--radius-control); padding: 14px; border: 0; margin-top: 7px; }
     .village-saves article[data-damaged] { background: #f5e2c4; }
     .village-saves article > div { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
     .village-saves article small { display: block; margin-top: 3px; font: inherit; font-size: 13px; letter-spacing: normal; color: #536041; }
     .village-saves article .save-tools { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 8px; }
-    .village-saves input { min-width: 0; background: #fffdf0; border: 1px solid #aa986d; border-radius: 8px; padding: 8px 10px; }
+    .village-saves input { min-width: 0; padding: 8px 10px; }
     .village-saves article input { width: 100%; }
     .village-saves .save-current { margin-bottom: 14px; align-items: end; }
     .village-saves .save-current label { display: grid; flex: 1; gap: 5px; }
-    .save-replace { max-width: 500px; }
+    .save-replace { max-width: 560px; }
     .save-replace p { overflow-wrap: anywhere; }
   `;
   document.head.append(style);
-  document.body.append(dialog, prompt, preview);
+  document.body.append(dialog, prompt, preview, removal);
   const form = dialog.querySelector('form'), status = dialog.querySelector('[role=status]');
   const list = dialog.querySelector('.save-list');
   const chooseFile = dialog.querySelector('[type=file]'), importButton = dialog.querySelector('.save-import');
@@ -266,10 +275,19 @@ export function installSaveDialog(button, {
     tools.append(control('Export save', () => download(slot)), control('Delete', () => {
       const active = slots.active(slot.mode) === slot.id;
       const note = active ? ' The current autosave will stay unnamed.' : '';
-      if (!confirm('Delete “' + slot.name + '” and its recovery copy?' + note + ' This cannot be undone.')) return;
-      slots.remove(slot.id, slot);
-      if (active && current?.().mode === slot.mode) onSaved({id:null});
-      render();
+      removal.querySelector('p').textContent =
+        '“' + slot.name + '” and its recovery copy will be deleted.' + note + ' This cannot be undone.';
+      const [keep, remove] = removal.querySelectorAll('button');
+      keep.onclick = () => removal.close();
+      remove.onclick = () => {
+        removal.close();
+        attempt(() => {
+          slots.remove(slot.id, slot);
+          if (active && current?.().mode === slot.mode) onSaved({id:null});
+          render();
+        });
+      };
+      removal.showModal();
     }));
     article.append(tools);
   }
