@@ -7,7 +7,7 @@
 // The browser runs without vsync, so a frame's length is what it costs and not the display's rate.
 // Compare two runs taken close together, with nothing else busy on the machine.
 import {chromium} from 'playwright';
-import {mkdirSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {serve} from './serve.mjs';
 import {browserArgs} from './browser.mjs';
@@ -28,6 +28,10 @@ const VILLAGES = {
 };
 const CASES = {'1x-dry': [1, false], '16x-dry': [16, false], '1x-rain': [1, true], '16x-rain': [16, true]};
 
+// Weather follows the calendar, so a village asked to be wet would dry within a tick. The page is
+// served a sky that stays as the case wants it.
+const SKY = /const rainMmPerHour=[^\n]*?;/, weatherSource = readFileSync(new URL('../web/v02/weekend/weather.js', import.meta.url), 'utf8');
+if (!SKY.test(weatherSource)) throw new Error('weather.js no longer sets rainMmPerHour where this script forces it');
 function prepare(s, speed, rain) {
   const copy = JSON.parse(save(s));
   Object.assign(copy.weather ||= {version: 1}, {hour: 11, rainMmPerHour: rain ? 6 : 0, cloudCover: rain ? .9 : .2, temperatureC: 22});
@@ -35,7 +39,7 @@ function prepare(s, speed, rain) {
   // The first camp opens as the game frames it; Paraty brings its own wide view.
   const x = (copy.stock.x - 32) * METRES_PER_CELL, z = (copy.stock.z - 32) * METRES_PER_CELL;
   copy.view = {position: [x + 32, 35, z + 32], target: [x, 0, z], zoom: 1, ...copy.view, speed, paused: false};
-  return JSON.stringify(copy);
+  return {rain, data: JSON.stringify(copy)};
 }
 const at = (sorted, share) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
 const round = n => +n.toFixed(2);
@@ -45,7 +49,7 @@ const browser = await chromium.launch({headless: true, args: [...browserArgs, '-
 const report = {viewport: '1512x860 at 2x', load: {}, play: {}};
 if (profile) mkdirSync(profile, {recursive: true});
 try {
-  async function open(data) {
+  async function open({rain, data}) {
     const context = await browser.newContext({viewport: {width: 1512, height: 860}, deviceScaleFactor: 2});
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -58,6 +62,7 @@ try {
         if (callback.name === 'frame') log.push([from, performance.now() - from]);
       });
     }, {key: STORY_SAVE, data});
+    await page.route('**/weather.js*', route => route.fulfill({contentType: 'text/javascript', body: weatherSource.replace(SKY, `const rainMmPerHour=${rain ? 6 : 0};`)}));
     const cdp = await context.newCDPSession(page);
     if (latency) {await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', {offline: false, latency, downloadThroughput: 6e6, uploadThroughput: 2e6});}
     await page.goto(url, {waitUntil: 'commit'});
@@ -93,12 +98,12 @@ try {
       if (profile) {const {profile: data} = await cdp.send('Profiler.stop'); writeFileSync(path.join(profile, `${name}-${id}.cpuprofile`), JSON.stringify(data));}
       const scene = await page.evaluate(async () => {
         // What one frame submits, counted after the timing so the counter costs nothing.
-        const gl = WebGL2RenderingContext.prototype, n = {draws: 0, triangles: 0};
-        const count = (name, vertices) => {const draw = gl[name]; gl[name] = function (...a) {if (this.canvas.id === 'world') {n.draws++; if (a[0] === 4) n.triangles += vertices(a) / 3;} return draw.apply(this, a);};};
+        const gl = WebGL2RenderingContext.prototype, n = {draws: 0, triangles: 0, lines: 0};
+        const count = (name, vertices) => {const draw = gl[name]; gl[name] = function (...a) {if (this.canvas.id === 'world') {n.draws++; if (a[0] === 4) n.triangles += vertices(a) / 3; if (a[0] === 1) n.lines += vertices(a) / 2;} return draw.apply(this, a);};};
         count('drawArrays', a => a[2]); count('drawElements', a => a[1]); count('drawArraysInstanced', a => a[2] * a[3]); count('drawElementsInstanced', a => a[1] * a[4]);
         const start = window.frameLog.length; while (window.frameLog.length < start + 10) await new Promise(r => setTimeout(r, 5));
         const frames = window.frameLog.length - start;
-        return {draws: Math.round(n.draws / frames), triangles: Math.round(n.triangles / frames)};
+        return {draws: Math.round(n.draws / frames), triangles: Math.round(n.triangles / frames), lines: Math.round(n.lines / frames)};
       });
       const gaps = result.gaps.sort((a, b) => a - b), work = result.work.sort((a, b) => a - b), over = ms => gaps.filter(g => g > ms).length;
       const r = report.play[`${name} ${id}`] = {fps: round(gaps.length / result.wall * 1000), medianMs: round(at(gaps, .5)), p95Ms: round(at(gaps, .95)), p99Ms: round(at(gaps, .99)), worstMs: round(gaps.at(-1)),
