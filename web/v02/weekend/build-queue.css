@@ -10,3 +10,4 @@
 #tasks .queue-reset {justify-self:start; width:auto; font-size:12px; padding:5px 10px;}
 #queue-place {margin:0 0 6px; font-size:13px; line-height:1.45; font-weight:600;}
 #people .resident-picker .resident-why {grid-column:1/-1; font-size:12px; line-height:1.4; color:var(--muted);}
+#tasks .queued:focus {outline:none;}

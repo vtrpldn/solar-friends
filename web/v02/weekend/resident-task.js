@@ -8,11 +8,12 @@ import {aspirationStatus,workPreference} from './resident-mind.js';
 import {nodeIndex,tendedProjects} from './wild-land.js';
 import {daysToHarvest} from './cultivation.js';
 import {explainOrder,rankOf,startable} from './build-order.js';
-import {crewLimit} from './construction-logistics.js';
+import {crewLimit,crewEfficiency} from './construction-logistics.js';
 import {projectLabel,inSentence} from './project-names.js';
 import {activeTrips} from './trip-state.js';
 import {discipline,disciplines,level,routine,shiftForecast} from './resident-decisions.js';
 
+const lower=text=>text[0].toLowerCase()+text.slice(1);
 const hours=n=>n<1?'under an hour':'about '+Math.round(n)+(Math.round(n)===1?' hour':' hours');
 
 // Why they stopped working, when it is the clock, the weather or their own limits that decided.
@@ -59,7 +60,7 @@ function operationReason(s,op,recipe,forecast){
   if(forecast.lowFood&&recipe?.output?.meals)return 'We have less than two meals per person.';
   if(op.farm)return {harvest:'The crop is ripe and won’t wait.',plant:'The bed is ready for planting.',prepare:'The bed has to be ready before we can plant.',clear:'The bed needs clearing for the next crop.',amend:'The soil needs feeding.'}[op.farm.action]||'The field needs it.';
   if(op.craftReason)return op.craftReason+'.';
-  return op.auto?'Our stock of what this makes is running low.':(recipe?.name?'Next on the work list: '+inSentence(recipe.name)+'.':'It was next on the work list.');
+  return op.auto?'Our stock of what this makes is running low.':(recipe?.name?'Next on the work list: '+lower(recipe.name)+'.':'It was next on the work list.');
 }
 // The building this resident would go to if they were free now.
 function nextBuilding(s,r,rows,defs){
@@ -84,7 +85,7 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
   const field=op?discipline(op,recipes[op.recipe]):job?'building':null;
   const unpacking=r.unpack&&(r.action==='unpack'||r.action==='idle')&&!task&&!r.sleepUntil&&!r.tentPhase;
   const upcoming=nextBuilding(s,r,rows,defs);
-  const later=previous?'Go back to '+(hint.kind==='project'?'the '+inSentence(label(previous)):inSentence(recipes[previous.recipe]?.name||'water service'))+'.':
+  const later=previous?'Go back to '+(hint.kind==='project'?'the '+inSentence(label(previous)):lower(recipes[previous.recipe]?.name||'water service'))+'.':
     r.energy<35?'Rest.':forecast.lowFood?'Look for food work.':
     upcoming&&!r.offDuty?'Help build the '+inSentence(label(upcoming.p))+'.':r.offDuty?(calendar(s.time).hour>=16||r.offDuty==='rest'?'Work again tomorrow.':'Work again when it clears up.'):
     'See what else needs doing.';
@@ -116,7 +117,7 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
     if(job.digging>0)next='Finish levelling the ground, then carry the materials over.';
     else if(r.cargo)next=left>1?'Put this down and fetch another. '+left+' loads still to bring.':'Start building.';
     else if(left>0&&r.action==='collect')next='Carry a load over. '+(job.delivered||0)+' of '+loads+' are there.';
-    else next='Keep building: '+hours((def.work-job.work)*.45/60/crew)+' left.'+after;
+    else next='Keep building: '+hours((def.work-job.work)*.45/60/(crew*crewEfficiency(crew)))+' left.'+after;
   }else if(op){
     const recipe=recipes[op.recipe];
     why=operationReason(s,op,recipe,forecast);

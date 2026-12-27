@@ -44,6 +44,7 @@ export function renderBuildQueue(host,s,{illustrate,select,act}){
     }
     const item=el('div',undefined,'task queued');
     item.dataset.queued=p.id;
+    item.tabIndex=-1; // Takes the focus when the button just pressed is no longer needed.
     const path=p.key==='road'&&paths.get(pathId(p));
     const progress=constructionProgress(s,p,def,requiredLoads(p));
     const open=el('button');
@@ -84,6 +85,6 @@ export function renderBuildQueue(host,s,{illustrate,select,act}){
   host.replaceChildren(...holder.childNodes);
   if(focused?.queueAct){
     const again=host.querySelector('[data-queue-act="'+focused.queueAct+'"]');
-    (again||host.querySelector('[data-queued="'+focused.queueAct.replace(/\D/g,'')+'"] button')||host.querySelector('button'))?.focus({preventScroll:true});
+    (again||host.querySelector('[data-queued="'+focused.queueAct.replace(/\D/g,'')+'"]')||host.querySelector('button'))?.focus({preventScroll:true});
   }else if(focused?.project)host.querySelector('[data-project="'+focused.project+'"]')?.focus({preventScroll:true});
 }
