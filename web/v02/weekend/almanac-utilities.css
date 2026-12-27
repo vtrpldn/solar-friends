@@ -192,3 +192,15 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* Cable, pipe, priority and service choices, in the inspector and the network pages. */
+.utility-planning:not([hidden]) { display: grid; gap: 8px; margin: 8px 0; font-size: 13px; line-height: 1.4; }
+.utility-planning label { display: grid; gap: 4px; font-weight: 600; }
+.utility-planning select { width: 100%; font-weight: 450; }
+.utility-planning p { margin: 0; }
+.utility-planning small, #management .utility-planning small { color: #635b41; font-size: 12px; font-weight: 450; }
+.line-offer { display: grid; gap: 6px; justify-items: start; }
+#management #power-plan:not([hidden]) { grid-column: 1 / -1; gap: 6px; margin: 4px 0 0; }
+.plan-row { display: grid; grid-template-columns: minmax(0, 1fr) 210px; align-items: center; gap: 16px; padding-top: 6px; border-top: 1px solid #dfcf9f; }
+.plan-row p { font-weight: 600; }
+#management .plan-row button, #management .plan-row select { width: 100%; margin: 0; }

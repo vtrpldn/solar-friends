@@ -5,7 +5,8 @@ import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {brl} from './money.js';
 import {materialLedger,materialReconciliation} from './material-ledger.js';
 import {inventoryOwnership} from './economy-inventory.js';
-import {upkeep,upkeepText,serviceParts,carsSheltered} from './asset-upkeep.js';
+import {villageServiceRule} from './utility-planning-ui.js';
+import {upkeep,upkeepText,serviceParts,carsSheltered,OVERHAUL_BELOW} from './asset-upkeep.js';
 import {quantityText} from './material-measures.js';
 import {tripEstimateText, STARTING_ENDOWMENT} from './economy-reference.js';
 import {dayShiftControls} from './day-shift-ui.js';
@@ -112,6 +113,11 @@ function budgets(page,s,{open,inspect,persist}) {
     toggle.setAttribute('aria-pressed',String(service.automatic));
   }
   sync();
+  if(s.mode!=='sandbox'){
+    const rule=add(page,'div','','utility-planning');
+    rule.append(villageServiceRule(s,()=>persist()));
+    add(rule,'small','Early service keeps pumps, generators and kitchens near full output. Below '+OVERHAUL_BELOW+'% condition a building needs an overhaul with more parts and twice the work.');
+  }
   amount(page,'Daily materials allowance',`${brl(service.used)} used today. Limits the value of materials used for maintenance and repairs.`,
     'Daily upkeep materials allowance in reais',service,'dailyBudget');
   amount(page,'Daily feed and repair shopping',`${brl(service.restockSpent??0)} spent today. Includes transport. Set above zero to buy supplies for queued jobs after using stores and local fodder.`,
@@ -142,7 +148,7 @@ function budgets(page,s,{open,inspect,persist}) {
 function transactions(page,f) {
   add(page,'h3','Recent transactions');
   add(page,'p',`Savings were ${brl(f.opening)} when records began on ${financeTime(f.since)}.`);
-  const categories={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity'};
+  const categories={outsideWork:'Outside work',courses:'Courses taught',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',construction:'Building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity',energy:'Shared energy credits'};
   const totals=add(page,'details');
   add(totals,'summary','Totals by category');
   for(const [key,label] of Object.entries(categories))reading(totals,label,brl(Math.abs(f.categories[key]||0)));

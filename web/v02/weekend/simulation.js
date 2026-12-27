@@ -84,7 +84,12 @@ import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNee
 import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
+import {batteryReserve} from "./basic-needs.js";
+import {amount} from "./amounts.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
+import {layLine as layUtilityLine, linesToInstall, validLines, LINE_KINDS} from "./utility-lines.js";
+import {outageStep, outageText} from "./grid-outages.js";
+import {leakRest, leakStoredFood} from "./wear-effects.js";
 import { carDoor, TRIP_DURATION, DRIVE_DURATION } from "./town-trip.js";
 import { CELL_MIN, CELL_MAX } from "./map-size.js";
 const HALF_CELLS=(CELL_MAX-CELL_MIN)*2+1;
@@ -393,6 +398,12 @@ function wakeHelpers(s) {
 export function connectUtility(s, kind, from, to) {
   if (s.stage !== "playing") return "Choose a camp first.";
   const error = connect(s, PROJECTS, kind, Number(from), Number(to));
+  if (!error) wakeHelpers(s);
+  return error;
+}
+// Lay the cable or pipe that joins a distant building to the nearest network.
+export function layLine(s, id, kind) {
+  const error = layUtilityLine(s, id, kind, MATERIALS, changeMaterial);
   if (!error) wakeHelpers(s);
   return error;
 }
@@ -1198,6 +1209,28 @@ function outputAmount(s,op,recipe,site){
   return s.mode!=='sandbox' && ['eggs','milk'].includes(op.recipe) ? Math.min(amount,animalAvailable(site)) : amount;
 }
 
+// One resident at a time digs in a cable or pipe, starting from the building that asked for it.
+function installLine(s, r, dt) {
+  if (r.cargo || r.energy < 25) return false;
+  const line = linesToInstall(s).find(l => !s.people.some(other => other !== r && other.linkJob === l.id && other.action === 'install'));
+  if (!line) return false;
+  const spot = utilitySpot(s, s.infrastructure.nodes[line.from], r);
+  if (!spot) return false;
+  r.linkJob = line.id;
+  r.job = null; r.workSpot = null; r.supplyGoal = null; r.operation = null;
+  r.action = 'install';
+  if (go(s, r, spot)) {
+    line.work = Math.min(line.required, line.work + dt * practise(s,r,'utilities',dt));
+    r.work += dt;
+    r.energy = Math.max(0, r.energy - dt * .1);
+    if (line.work >= line.required) {
+      r.linkJob = null;
+      r.action = 'idle';
+      say(s, `${r.name} finished the ${LINE_KINDS[line.kind].name}. The buildings at both ends now share ${line.kind === 'power' ? 'electricity' : 'water and drains'}.`);
+    }
+  }
+  return true;
+}
 function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   const sys = ensureInfrastructure(s);
   const reserved = (op) =>
@@ -1441,8 +1474,8 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
   const toolBonus=useEquipment(s,r,recipe.craft ? recipe.craft.tool : productionEquipment(recipe),`op:${op.id}`,dt);
   if(recipe.craft) {
     op.crafter=r.id;
-    op.work+=dt*practiceCraft(r,recipe,dt)*hydrationWorkFactor(r);
-  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (recipe.kind==='kitchen'?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * workPace(s,r) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
+    op.work+=dt*practiceCraft(r,recipe,dt)*hydrationWorkFactor(r)*workPace(s,r);
+  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (['kitchen','workshop'].includes(recipe.kind)?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * workPace(s,r) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
   r.work += dt;
   r.energy = Math.max(0, r.energy - dt * 0.12);
   if(op.work>=recipe.work*(BIOLOGY[op.recipe]?.plantingFraction??.5) && beginBiology(s,op,r))return true;
@@ -4156,7 +4189,19 @@ function upkeepTickStep(s, ctx) {
 // Water, power and sanitation networks.
 function infrastructureTickStep(s, ctx) {
   const {dt} = ctx;
+  const change = outageStep(s);
+  if (change && ctx.sys.grid.enabled) {
+    if (change === 'restored') say(s, 'Grid power is back.');
+    else {
+      const {available} = batteryReserve(s, nodeIndex(ctx.sys).live);
+      say(s, `${ctx.sys.grid.cut.cause === 'storm' ? 'The storm brought down the power line' : 'Power cut across the district'}: ${outageText(s)}. ${available >= .05 ? `Village batteries hold ${amount(available)} kWh.` : 'The village has no stored power to fall back on.'}`);
+    }
+  }
   infrastructureStep(s, PROJECTS, dt, ctx.sys);
+  if (ctx.sys.grid.exporting > 0 && !ctx.sys.grid.exportNoted) {
+    ctx.sys.grid.exportNoted = true;
+    say(s, 'The village is sending spare electricity to the grid. Choose on the Power page whether to bank the credits or share them with neighbours.');
+  }
 }
 
 // Biological cycles and fields, with a message when a field's condition changes.
@@ -4181,6 +4226,7 @@ function foodStoreStep(s, ctx) {
   const nodes=nodeIndex(ctx.sys).live;
   coolStoredFood(s,dt,nodes);
   shadeStoredFood(s,dt,nodes);
+  leakStoredFood(s,dt,PROJECTS);
   const spoiledBefore={...s.foodStorage?.spoiled};
   foodStorageStep(s,PROCESSES,MATERIALS);
   // Record only after cooling and expiry settle, before new deliveries.
@@ -4575,7 +4621,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         if (r.tentPhase === "enter" && s.time - r.tentAt >= 1.5)
           r.tentPhase = "inside";
         if (r.tentPhase === "inside") {
-          r.energy = Math.min(100, r.energy + dt * (r.sleepUntil ? .13 : .45) * restFactor(s,r));
+          r.energy = Math.min(100, r.energy + dt * (r.sleepUntil ? .13 : .45) * restFactor(s,r) * leakRest(s,r,PROJECTS));
           const recovered = recoveryEnergy(s, r, constructionPending);
           if ((r.sleepUntil ? s.time >= r.sleepUntil : r.energy >= recovered) || s.stage === "evening") {
             r.sleepUntil=null;
@@ -4775,6 +4821,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf))continue;
       const activeOperation = operationsPending && s.operations.find(o => o.id === r.operation && !o.done);
       if(activeOperation && !r.job && operationalWork(s,r,i,dt,false,workGroup(activeOperation,PROCESSES))) continue;
+      if (s.infrastructure.lines?.length && installLine(s, r, dt)) continue;
       // Needs and completed carrying trips always win. Reserve available people,
       // not fixed residents who might be asleep, for essential and income work.
       const priorities = economyPolicies(s).work;
@@ -5409,6 +5456,7 @@ function restoreState(text, fail) {
       ['FoodStorage', () => validFoodStorage(s,PROCESSES,MATERIALS)],
       ['ProductionAccounting', () => validProductionAccounting(s,PROCESSES)],
       ['Infrastructure', () => validInfrastructure(s)],
+      ['Utility lines', () => validLines(s)],
       ['building targets',()=>s.projects.every(p=>p.replenish===undefined||validTarget(p,PROJECTS,PROCESSES))],
       ['policies', () => validatePolicies(s,MATERIALS)],
       ['Trade', () => validTrade(s,MATERIALS)],

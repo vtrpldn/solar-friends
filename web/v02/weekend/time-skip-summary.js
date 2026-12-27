@@ -18,6 +18,7 @@ const MONEY_ROWS = [
   ['transport', 'Trips to town and deliveries'],
   ['commuting', 'Travel to outside work'],
   ['electricity', 'Grid electricity'],
+  ['energy', 'Shared energy credits'],
 ];
 import {drinkingLitres as potableWater} from './basic-needs.js';
 const cents = n => Math.round(n * 100);

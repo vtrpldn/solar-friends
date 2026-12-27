@@ -13,6 +13,8 @@ import {almanacIndex} from './almanac-index.js';
 import {networkBrowser} from './almanac-network.js';
 import {nodeIndex} from './wild-land.js';
 import {inventoryTools, shelfStock, stockIcon, tradePane, purchaseDefaults} from './almanac-trade.js';
+import {renderPowerPlan,renderUtilityPlanning} from './utility-planning-ui.js';
+import {gridDown,outageText} from './grid-outages.js';
 import {basicNeeds,batteryReserve,waterReserve,formatPower} from './basic-needs.js';
 import {animalCareText, ANIMAL_RATIONS, pastureStatus} from './animal-care.js';
 import {activePen} from './husbandry-ui.js';
@@ -337,6 +339,10 @@ export function createManagement({
         el.append(status);
       }
     }
+    const planning = document.createElement('div');
+    planning.className = 'utility-planning';
+    renderUtilityPlanning(planning, state(), n.id, text => { notify(text); refresh(); }, [view === 'power' ? 'power' : 'pipe']);
+    if (!planning.hidden) el.append(planning);
     if (n.kind === 'river') detail.textContent = 'Choose a receiving tank to have a resident carry river water there.';
     return el;
   }
@@ -363,7 +369,7 @@ export function createManagement({
     if (view === "power") {
       const grid = s.infrastructure.grid;
       const free = s.mode === "sandbox";
-      const status = !grid.enabled ? "Off-grid" : !free && spendableMoney(s) <= 0 ? "No funds for grid power" : "Grid backup connected";
+      const status = !grid.enabled ? "Off-grid" : gridDown(s) ? "Power cut, " + outageText(s) : !free && spendableMoney(s) <= 0 ? "No funds for grid power" : "Grid backup connected";
       const paid = grid.spent + (s.finances?.fractions?.electricity || 0) / 100;
       $("grid-power-status").textContent = `${status} · ${formatPower(grid.importing)} imported now · ${amount(grid.imported)} kWh total` +
         (free ? "" : ` · ${brl(Math.max(0, paid))} paid`);
@@ -375,6 +381,7 @@ export function createManagement({
         (bill.unpaid >= .005 ? ` ${brl(bill.unpaid)} overdue. Paid automatically when funds are available.` : "");
       $("toggle-grid-power").textContent = grid.enabled ? "Disconnect grid power" : "Connect grid power";
       $("toggle-grid-power").setAttribute("aria-pressed", String(grid.enabled));
+      renderPowerPlan($("power-plan"), s, batteryReserve(s), text => { notify(text); refresh(); });
     }
     const inventoryView = view === 'resources' || view === 'items' || view === 'food';
     const groups = inventoryView ? matches() : [];
@@ -413,8 +420,8 @@ export function createManagement({
       view === "power" ? "Automatic power network" : "Automatic water network";
     $("connection-hint").textContent =
       view === "power"
-        ? "Completed buildings connect automatically. Generation and battery capacity still determine whether the village has enough power."
-        : "Completed buildings connect to compatible sources and treatment automatically. Place a water pump by a river or well for automatic supply; cisterns store it and collect rain. Greywater and sewage stay separate.";
+        ? "Completed buildings within 30 m of the network connect automatically, and pass power along. Farther ones need a cable or their own generation. Generation and battery capacity still determine whether the village has enough power."
+        : "Completed buildings within 60 m of each other share pipes to compatible sources and treatment. Farther ones need a pipe, their own tank or someone to carry water. Place a water pump by a river or well for automatic supply; cisterns store it and collect rain. Greywater and sewage stay separate.";
     if(view==='water' && s.worldSettings?.coast==='ocean'){
       const liters=amount(s.infrastructure.account.desalinated);
       $('connection-hint').textContent+=` Seawater filters have supplied ${liters} L of fresh water. Select a pump on the coastal strip to fit a filter.`;

@@ -120,6 +120,8 @@ import { terraform, undoTerrainEdit } from "./terraform.js";
 import { roadLine } from "./placement-helpers.js";
 import { prepareHouseLighting, updateHouseLighting, selectBuildingLights } from "./house-lighting.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
+import { findInstallation } from "./utility-lines.js";
+import { placementHint } from "./utility-planning-ui.js";
 import { townCarPose } from "./town-trip.js";
 import { accessRoadAt, PARKING_SITE } from "./road-layout.js";
 import { MAP_CELLS, MAP_HALF, CELL_MIN, CELL_MAX } from "./map-size.js";
@@ -1703,6 +1705,10 @@ function updatePlacementPreview() {
     else if(!error && placing==='hydro')hint=riverPowerPreview(s,cell,moving);
     if(!error && placing==='water-pump' && seaIntake(cell.x,cell.z,s.landSeed))
       hint='Sea intake · Fit the seawater filter after construction. '+hint;
+    if(!error && placing!=='road'){
+      const line=placementHint(s,placing,cell,moving);
+      if(line)hint=facts(hint,PROJECTS[placing].name+' · '+line);
+    }
     if (placing === "road") {
       entranceMarker.visible=false;
       const line = painting ? (painting.tooLong ? null : painting.cells)
@@ -2801,6 +2807,7 @@ function renderUI() {
         Math.round(n.power * 10),
       ]),
       s.infrastructure.links.map((l) => [l.id, Math.floor(l.work), l.enabled]),
+      s.infrastructure.lines?.map((l) => [l.id, Math.floor(l.work)]),
     ],
     s.operations?.map((o) => [o.id, o.done, Math.floor(o.work), o.status]),
     $("purchase").value,
@@ -3502,7 +3509,7 @@ function renderSelection() {
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
     if(p.key==='wetland')$('selected-benefit').textContent='Reed beds reclaim greywater for nearby crops. This water is reserved for irrigation.';
     if(PROJECTS[p.key].kind==='apiary')$('selected-benefit').textContent='Nearby blossoms support honey production. Bees help orchards and pumpkins within 12 cells.'+(p.forage==null?'':' Local forage '+Math.round(100*p.forage)+'%.');
-    if(PROJECTS[p.key].kind==='kitchen'&&p.condition<40)$('selected-benefit').textContent+=' Worn equipment slows cooking. Service restores full speed.';
+    if(PROJECTS[p.key].kind==='kitchen'&&p.condition<70)$('selected-benefit').textContent+=' Worn equipment slows cooking. Service restores full speed.';
     if(isTidalGenerator(s,p))$('selected-benefit').textContent='Tidal current · '+tidalPower(s.time).toFixed(2)+' kW available now. Peaks at 1.2 kW between tides. The built-in battery covers slack water.';
     if(p.key==='fishing-pier')$('selected-benefit').textContent='Residents take this canoe offshore and bring the catch home. Line fishing yields 2 kg anytime. Nets yield 5 kg around high tide.';
     if(PROJECTS[p.key].kind==='wild-tree'&&!p.felled){
@@ -4180,7 +4187,7 @@ function animateResidents(seconds, visual, arrivalTime) {
           : r.action === "wash"
             ? r.washSite
             : r.action === "install"
-              ? s.infrastructure.links.find((l) => l.id === r.linkJob)?.from
+              ? findInstallation(s.infrastructure, r.linkJob)?.from
               : upkeep ? upkeep.target : batch?.site;
       const p = s.projects.find((p) => p.id === site);
       if (p && !r.handling) {

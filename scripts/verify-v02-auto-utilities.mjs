@@ -34,7 +34,7 @@ const solar = add("solar_farm", 40, 50),
   reed = add("wetland", 60, 50),
   toilet = add("eco_toilet", 65, 50),
   treatment = add("banana_treatment", 70, 50),
-  unfinished = add("workshop", 75, 50, false);
+  unfinished = add("workshop", 62, 45, false); // within one cable span of the house
 const materials = JSON.stringify(s.materials);
 const sys = autoConnectUtilities(s, PROJECTS);
 assert.equal(

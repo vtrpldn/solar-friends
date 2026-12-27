@@ -38,12 +38,12 @@ step();
 assert.equal(sys.nodes[lamp.id].power, 1);
 console.log('PASS: changing water suppliers preserves power routes and their switches.');
 
-// A battery between camp and a lamp replaces their direct line. Its two
+// All within one cable span. A battery between camp and a lamp replaces their direct line. Its two
 // new lines have independent switches. Moving it back restores the old pair.
 for (const reload of [false, true]) {
   let {s, sites:[lamp,battery]} = village({
     seed:0, time:13*HOUR, buildings:[
-      {key:'streetlight', x:32, z:38}, {key:'supply-6', x:50, z:40},
+      {key:'streetlight', x:36, z:0}, {key:'supply-6', x:44, z:4},
     ],
   });
   const run = () => {
@@ -61,7 +61,7 @@ for (const reload of [false, true]) {
   autoConnectUtilities(s,PROJECTS);
   line(0,lamp.id).enabled = false;
   assert.equal(run(),0);
-  assert.equal(relocate(32,30),1);
+  assert.equal(relocate(34,-6),1);
   assert(!line(0,lamp.id));
   if (reload) {
     s = restore(save(s));
@@ -69,11 +69,11 @@ for (const reload of [false, true]) {
     assert.equal(run(),1);
   }
   const imported = s.infrastructure.grid.imported;
-  assert.equal(relocate(50,40),0,'the returning camp line must remain switched off');
+  assert.equal(relocate(44,4),0,'the returning camp line must remain switched off');
   assert.equal(s.infrastructure.grid.imported,imported);
   line(0,lamp.id).enabled = true;
   assert.equal(run(),1);
-  assert.equal(relocate(32,30),1);
-  assert.equal(relocate(50,40),1,'reopening the line clears the remembered switch');
+  assert.equal(relocate(34,-6),1);
+  assert.equal(relocate(44,4),1,'reopening the line clears the remembered switch');
 }
 console.log('PASS: returning electrical routes keep their switches across battery relocation and reload.');
