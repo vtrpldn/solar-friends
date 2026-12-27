@@ -42,7 +42,9 @@ for (let i=0;i<60;i++) infrastructureStep(s,PROJECTS,HOUR/60);
 near(sys.account.desalinated,24);
 near(sys.account.waterReceived-before,24);
 near(sys.grid.imported,.18);
-near(sys.nodes[tank.id].water[0]+sys.nodes[0].water[0]+node.water[0],
+// Residents use the toilet while the filter is being fitted; the account counts that too.
+const sewage = Object.values(sys.nodes).reduce((n,node)=>n+node.water[3],0);
+near(sys.nodes[tank.id].water[0]+sys.nodes[0].water[0]+node.water[0]+sewage,
   sys.account.waterReceived-sys.account.waterUsed-sys.account.waterLost);
 assert.equal(s.hydrology.account.riverExtracted+s.hydrology.account.groundwaterExtracted,0);
 const loaded = restore(save(s));

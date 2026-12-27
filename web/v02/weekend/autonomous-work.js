@@ -3,6 +3,7 @@ import {stalledForTools,restoresTools} from './crafting.js';
 import {carriedStock} from './stores.js';
 import {tendedProjects} from './wild-land.js';
 import {FOOD_SERVINGS} from './food-storage.js';
+import {holdsSite} from './curing-stacks.js';
 import {ITEMS} from './items.js';
 import {protectedStock} from './economy-policies.js';
 import {ANIMAL_CARE} from './asset-upkeep.js';
@@ -95,7 +96,7 @@ export function autonomousWorkPlan(s,p,recipes,defs,api,batches=WORKING_BATCHES)
   if (s.infrastructure?.nodes[p.id]?.enabled === false) return {reason:'Switched off.'};
   let paused=false;
   for(const op of s.operations||[]){
-    if(op.done || op.water || op.site!==p.id)continue;
+    if(op.site!==p.id || !holdsSite(op))continue;
     if(!stalledForTools(s,op,recipes))return {reason:'A job is in progress.'};
     paused=true;
   }

@@ -2,6 +2,7 @@ import {productionStock} from './food-planning.js';
 import {FOOD_SERVINGS,FOOD_DAYS,ensureFoodStorage} from './food-storage.js';
 import {pendingUnits,shelfUnits} from './food-policy.js';
 import {DRYING} from './solar-drying.js';
+import {holdsSite} from './curing-stacks.js';
 import {HOUR} from './weather.js';
 import {tendedProjects} from './wild-land.js';
 
@@ -46,7 +47,7 @@ export function targetPlan(s,site,recipes,api){
   const wait=reason=>({stock,reason});
   if(site.removal)return wait('Paused during removal or relocation.');
   if(s.infrastructure?.nodes[site.id]?.enabled===false)return wait('Power switched off.');
-  if(s.operations?.some(o=>o.site===site.id&&!o.done&&!o.water))return wait('Batch in progress.');
+  if(s.operations?.some(o=>o.site===site.id&&holdsSite(o)))return wait('Batch in progress.');
   if(stock>=target)return wait('Target met.');
   const blocked=api.blocker(s,site.id,recipe);
   if(blocked)return wait(blocked);

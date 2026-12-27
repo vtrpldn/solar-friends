@@ -6,7 +6,7 @@ import {resourceSnapshot} from '../web/v02/weekend/resource-trends.js';
 import {village,addSite} from './fixtures.mjs';
 const fresh=()=>{const {s}=village({camp:'shade'});s.rainSeen=true;s.rainResolved=true;return s;};
 const built=(s,key,x,z)=>{const p=addSite(s,key,{x,z});syncInfrastructure(s,PROJECTS);return p;};
-const advance=(s,predicate)=>{for(let i=0;i<30000&&!predicate();i++)tick(s,.1);assert(predicate(),JSON.stringify(s.operations));};
+const advance=(s,predicate)=>{for(let i=0;i<90000&&!predicate();i++)tick(s,.1);assert(predicate(),JSON.stringify(s.operations));};
 const s=fresh(),k=built(s,'kitchen',40,40),g=built(s,'garden',48,40);
 s.materials.food=20;s.materials.seedlings=20;autoConnectUtilities(s,PROJECTS);
 assert.equal(queueProduction(s,k.id,'meals'),'');

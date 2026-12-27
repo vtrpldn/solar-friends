@@ -30,6 +30,42 @@ export const references = {
     note: 'Explains how task quantities and labour coefficients are defined. Other assembly rates and local prices remain estimates.',
     kind: 'Method',
   },
+  adobe: {
+    name: 'NMSU · Adobe bricks, Guide G-521',
+    url: 'https://pubs.nmsu.edu/_g/G521/index.html',
+    note: 'Bricks stay flat for at least three days, then dry on edge in loose, covered stacks for three to four weeks. The village uses four and seventeen dry days.',
+    kind: 'Recorded source',
+  },
+  blocks: {
+    name: 'Auroville Earth Institute · Pressed blocks',
+    url: 'https://earth-auroville.com/compressed_stabilised_earth_block_en.php',
+    note: 'Pressed blocks cure for four weeks in stacks, so the press is free for the next batch. Wall units from the workshop follow the same rule.',
+    kind: 'Recorded source',
+  },
+  bricks: {
+    name: 'FAO · Small-scale brickmaking',
+    url: 'https://www.fao.org/4/s1250e/S1250E07.htm',
+    note: 'Moulded clay dries for about three days where it was made and at least a week in stacks. Large wood-fired kilns burn for days. The small village kiln is an estimate.',
+    kind: 'Recorded source',
+  },
+  digging: {
+    name: 'SINAPI · Manual digging, composition 93358',
+    url: 'https://orcamentor.com/composicao/93358/',
+    note: 'Digging one cubic metre by hand takes 3.96 hours. Earth extraction uses this rate.',
+    kind: 'Recorded source',
+  },
+  roofs: {
+    name: 'SINAPI · Tiled roofs, composition 94201',
+    url: 'https://orcamentor.com/composicao/94201/',
+    note: 'Laying tiles takes 0.70 hours per square metre. Rafters and battens, composition 92541, add 0.80.',
+    kind: 'Recorded source',
+  },
+  wells: {
+    name: 'Peace Corps · Hand-dug wells, manual M0009',
+    url: 'https://files.peacecorps.gov/documents/M0009_Wells-Construction-Hand-Dug-And-Hand-Drilled.pdf',
+    note: 'Five workers dig and line about one metre a day in loose soil. The four-metre depth in the village is an assumption.',
+    kind: 'Recorded source',
+  },
   trees: {
     name: 'Embrapa · Managed forestry',
     url: 'https://www.embrapa.br/en/web/florestas/busca-de-noticias/-/noticia/149106379/expedicao-silvicultura-revela-produtividade-florestal-e-concentracao-da-expansao-em-mato-grosso-do-sul',
@@ -99,9 +135,9 @@ export const references = {
 };
 
 export const topics = {
-  kiln: { name: 'Kilns & energy', links: ['ipcc'] },
-  earth: { name: 'Construction & recovery', links: ['sinapi', 'caixa'] },
-  air: { name: 'Climate & drying', links: ['inmet', 'fao'] },
+  kiln: { name: 'Kilns & energy', links: ['ipcc', 'bricks'] },
+  earth: { name: 'Construction & recovery', links: ['sinapi', 'caixa', 'roofs', 'digging', 'wells'] },
+  air: { name: 'Climate & drying', links: ['inmet', 'fao', 'adobe', 'blocks'] },
   land: { name: 'Food & forestry', links: ['lettuce', 'cycle', 'trees', 'hens', 'goats'] },
   village: { name: 'Community & water', links: ['water', 'seeds', 'forest', 'dryer'] },
   trade: { name: 'Energy bills & travel', links: ['power', 'petrol'] },
@@ -111,6 +147,10 @@ export function recipeEvidence(id, r) {
   if (r.heat) sources.push('ipcc');
   if (['sun_adobe', 'roof_adobe', 'season', 'fibres', 'biomass', 'air_clay', 'briquettes'].includes(id))
     sources.push('inmet', 'fao');
+  if (id === 'sun_adobe' || id === 'roof_adobe') sources.push('adobe');
+  if (id === 'compress' || id === 'walls') sources.push('blocks');
+  if (id === 'air_clay' || id === 'tiles') sources.push('bricks');
+  if (id === 'earth') sources.push('digging');
   if (id === 'wood') sources.push('trees');
   if (['vegetables', 'greenhouse'].includes(id)) sources.push('lettuce', 'cycle');
   if (id === 'quintal_harvest') sources.push('forest');

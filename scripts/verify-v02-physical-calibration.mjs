@@ -43,8 +43,15 @@ for (const def of Object.values(PROJECTS).filter((d) => d.kind === 'home')) {
     assert(mass >= wall * kg - 1e-7 && mass < wall * kg + 20);
     assert(assemblyHours(def, bill) > 0);
   }
-  const custom = designBill(def, { wall: 'rammed', finish: 'plaster' });
+  const custom = designBill(def, { wall: 'adobe_bricks', finish: 'plaster' });
   assert(assemblyHours(def, custom) > def.construction.hours);
+}
+// Manual rammed earth takes 20 to 30 h/m³ including the mix, and the wall is
+// 0.3 m thick. Screening is counted separately at the bench.
+{
+  const sections = 570 / materialMass({ rammed: 1 }) / PROCESSES.ram.output.rammed;
+  const perCubicMetre = (sections * PROCESSES.ram.work * 0.45 / 60 + 1) / 0.3;
+  assert(perCubicMetre > 20 && perCubicMetre < 30, String(perCubicMetre));
 }
 const listed = new Set(Object.values(topics).flatMap((topic) => topic.links));
 assert.deepEqual(listed, new Set(Object.keys(references)));

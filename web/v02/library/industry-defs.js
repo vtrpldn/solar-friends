@@ -12,7 +12,7 @@ site(
   'adobe-yard',
   'Adobe drying yard',
   { earth: 4, wood: 2 },
-  'Dries up to 120 adobe packs at a time. Rain pauses open-air drying.',
+  'Bricks dry flat for four days, 120 packs at a time, then finish on edge in covered stacks of up to 600 packs. Rain pauses the bricks on the ground.',
   [3, 2],
 );
 site(
@@ -25,7 +25,7 @@ site(
   'press',
   'Manual brick press',
   { wood: 4, hardware: 4, tools: 2 },
-  'Mix 5% cement by dry earth mass with prepared earth and water. Blocks cure for 28 days.',
+  'Mix 5% cement by dry earth mass with prepared earth and water. Blocks cure for 28 days in stacks beside the press.',
 );
 site(
   'bamboo-tank',

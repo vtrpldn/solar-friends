@@ -35,9 +35,23 @@ assert(restore(save(loaded)),'converted save round trips');
 // A completed version-two shed from the earlier two-cell catalog keeps its
 // installed status; an unfinished site does not gain construction labor.
 const resized={constructionLaborVersion:2,projects:[{id:1,key:'shed',work:4074.6666666666665,billOfMaterials:{wood:16,hardware:1,tiles:32,stone:48,earth:16}},{id:2,key:'shed',work:100,billOfMaterials:{wood:16}}],infrastructure:{nodes:{1:{id:1,kind:'shed'}}}};
-assert(migrateConstructionLabor(resized,PROJECTS));assert.equal(resized.projects[0].work,PROJECTS.shed.work);assert.equal(resized.projects[1].work,100);
+assert(migrateConstructionLabor(resized,PROJECTS));assert.equal(resized.projects[0].work,PROJECTS.shed.work);// Version-two progress keeps its share of the job under the newer roof labour.
+const shed=PROJECTS.shed,share=100/shed.construction.priorWork;
+assert(Math.abs(resized.projects[1].work/shed.work-share)<1e-9);
 const sameBill={constructionLaborVersion:2,projects:[{id:1,key:'shed',work:100,billOfMaterials:{...PROJECTS.shed.materials}}],infrastructure:{nodes:{1:{id:1,kind:'shed'}}}};
-assert(migrateConstructionLabor(sameBill,PROJECTS));assert.equal(sameBill.projects[0].work,100,'a current-catalog inconsistency is not repaired as a historical resize');
-const fresh=createWeekend(42);assert.equal(fresh.constructionLaborVersion,2);assert(restore(save(fresh)));
+assert(migrateConstructionLabor(sameBill,PROJECTS));assert(Math.abs(sameBill.projects[0].work/shed.work-share)<1e-9,'a current-catalog inconsistency is not repaired as a historical resize');
+const fresh=createWeekend(42);assert.equal(fresh.constructionLaborVersion,3);assert(restore(save(fresh)));
 fresh.constructionLaborVersion=99;assert.equal(restore(save(fresh)),null,'unknown schema rejected');
+// Built, half-built and part-dismantled sites carry over to the new hours.
+const wellWork=PROJECTS['groundwater-well'].labour.priorWork;
+const sites={constructionLaborVersion:2,projects:[
+ {id:1,key:'groundwater-well',work:wellWork},{id:2,key:'groundwater-well',work:wellWork/2},
+ {id:3,key:'workshop',work:PROJECTS.workshop.labour.priorWork,removal:{mode:'salvage',work:50,required:200}},
+]};
+assert(migrateConstructionLabor(sites,PROJECTS));
+assert.equal(sites.projects[0].work,PROJECTS['groundwater-well'].work);
+assert(Math.abs(sites.projects[1].work/PROJECTS['groundwater-well'].work-.5)<1e-9);
+assert.equal(sites.projects[2].removal.work/sites.projects[2].removal.required,.25);
+assert.equal(sites.constructionLaborVersion,3);
+assert(!migrateConstructionLabor({constructionLaborVersion:2,projects:[{id:1,key:'workshop',work:PROJECTS.workshop.work}]},PROJECTS),'progress beyond the old total is corrupt');
 console.log('PASS material breakdowns, labor scaling, new saves, historical migration and idempotent progress preservation');

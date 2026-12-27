@@ -278,9 +278,9 @@ export const PROCESSES = {
     output:{food:8,cowpea:8,scraps:4}, kind:'quintal', work:75,
   },
   ...FISHING,
-  desalination:{name:'Fit a seawater filter',kind:'water-pump',input:{pumps:1,plumbing:2,electrical:1},output:{},work:120,installation:true},
+  desalination:{name:'Fit a seawater filter',kind:'water-pump',input:{pumps:1,plumbing:2,electrical:1},output:{},work:400,installation:true},
   ...HOME_REFITS,
-  solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:90},
+  solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:800},
   fell_tree:{name:'Fell selected tree',input:{},output:{logs:12},kind:'wild-tree',work:90},
   saw_timber:{name:'Saw raw wood into timber',input:{logs:6},output:{wood:4},kind:'supply-5',work:240},
   saw_planks:{name:'Saw timber into planks',input:{wood:3},output:{planks:6},kind:'supply-5',work:160},
@@ -289,14 +289,14 @@ export const PROCESSES = {
     input: { planks: 2, hardware: 1 },
     output: { frames: 1 },
     kind: "workshop",
-    work: 30,
+    work: 60 / .45,
   },
   walls: {
     name: "Make earth walls",
     input: { earth: 2 },
     output: { walls: 2 },
     kind: "workshop",
-    work: 30,
+    work: 48,
   },
   tiles: {
     name: "Fire roof tiles",
@@ -343,7 +343,7 @@ export const PROCESSES = {
     work: 90,
     preservedDays: {meals:30},
   },
-  cold_storage:{name:"Install kitchen cold storage",kind:"kitchen",input:{cooling:1,electrical:1,hardware:1},output:{},work:120,installation:true},
+  cold_storage:{name:"Install kitchen cold storage",kind:"kitchen",input:{cooling:1,electrical:1,hardware:1},output:{},work:400,installation:true},
   compost: {
     name: "Turn compost",
     input: { scraps: 4 },
@@ -380,7 +380,8 @@ export const PROCESSES = {
     input: {},
     output: { earth: 12 },
     kind: "supply-2",
-    work: 40,
+    // 240 kg at 1,500 kg/m³ and 3.96 h/m³ (SINAPI 93358).
+    work: 84,
     deposit: 240,
   },
   stone: {
@@ -388,7 +389,8 @@ export const PROCESSES = {
     input: {},
     output: { stone: 8 },
     kind: "supply-3",
-    work: 50,
+    // 160 kg at 0.8 m³ of rock per worker-day with sledge and chisel.
+    work: 82,
     deposit: 160,
   },
   baby_greens: {name:"Grow baby salad greens",input:{seedlings:1},output:{food:6,scraps:1},kind:"garden",work:35,water:3,renew:180},
