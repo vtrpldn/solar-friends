@@ -35,6 +35,8 @@ export const BINDINGS = [
     held: {zoomIn: ['NumpadAdd'], zoomOut: ['NumpadSubtract']}, heldKey: {zoomIn: ['+', '='], zoomOut: ['-', '_']},
     quiet: {'#zoom-in': '+', '#zoom-out': '−'}},
   {id: 'first-person', group: 'Camera', label: 'First person', text: 'Choose a resident in Residents. Walk with the movement keys, drag or use the arrows to look, and step back to exit.', note: true},
+  // Only the first-person view reads `walk`. The map keeps the same key for turning the camera.
+  {id: 'walk-act', group: 'Camera', label: 'E', text: 'In first person: take up a job, pick up, set down, work or talk', note: true, walk: ['KeyE']},
   {id: 'home', group: 'Camera', label: 'Home', text: 'Center on camp', code: ['Home'], hint: '#home'},
   {id: 'grid', group: 'Camera', label: 'G', text: 'Show or hide the grid', key: ['g'], hint: '#grid'},
   {id: 'lenses', group: 'Camera', label: 'L', text: 'Map lenses', key: ['l'], hint: '#lens-toggle'},

@@ -1,7 +1,8 @@
 import {journal,note as fieldNote,observeDay,validJournal} from './village-progress.js';
 import {validStops} from './advance-watch.js';
 import {pathRoutes, pathId, coveredRoadCells} from './path-work.js';
-import {onFoot,setOnFoot} from './resident-control.js';
+import {onFoot,setOnFoot,chosenWork,setChosenWork,passesOver} from './resident-control.js';
+import {reach,playerTurn,workInHand,workNearby,workBlocked,talkRefusal,nextStep} from './player-work.js';
 import {assemblyHours} from '../library/physical-calibration.js';
 import {designBill,plannedBill,runOrders,validIndustry,restFactor} from './production-plan.js';
 import {clock,planEvent,eventDays} from './village-life.js';
@@ -75,7 +76,7 @@ import {idleActivity,clearDowntime,downtimeInvalid} from './resident-downtime.js
 import {workMultiplier,profileFor} from './resident-personality.js';
 import {assignmentScore,discipline,level,practise,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
-import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed } from "./resident-needs.js";
+import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation } from "./resident-needs.js";
 import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
@@ -1202,7 +1203,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
         !["rest", "town"].includes(other.action),
     );
   const eligible = (op) => {
-    if ((op.accessRetryAt?.[r.id]||0)>s.time) return false;
+    if (passesOver(r,op) || (op.accessRetryAt?.[r.id]||0)>s.time) return false;
     if (penWaterOnly && (op.water?.kind!=='fresh' || !ANIMAL_CARE[sys.nodes[op.site]?.kind])) return false;
     if (op.done || op.waitingSeeds || op.phase==='growing' || reserved(op) || !matchesWorkGroup(s,op,group)) return false;
     if(op.water?.stagedAt){
@@ -1285,7 +1286,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
   if (!op) {
     const link = sys.links.find(
       (l) =>
-        l.work < l.required &&
+        l.work < l.required && !passesOver(r,l) &&
         !s.people.some(
           (other) =>
             other !== r &&
@@ -3004,6 +3005,8 @@ export function walkUnavailable(s,r) {
 export function beginWalk(s,r) {
   if(walkUnavailable(s,r))return false;
   setOnFoot(r,true);
+  const inHand=workInHand(s,r);
+  if(inHand)setChosenWork(r,{...inHand,label:workLabel(s,inHand),acting:false});
   return true;
 }
 
@@ -3023,6 +3026,124 @@ function leaveActivity(s,r){
 export function endWalk(r) {
   walked.delete(r);
   setOnFoot(r,false);
+}
+
+// The shortages and closing time that residentsStep last worked out, for offers made between ticks.
+const workday=new WeakMap();
+const lifecycle={bridgeAccessError,defs:PROJECTS,recipes:PROCESSES,workSpot,go,stored:storedMaterials,capacity:storageCapacity,change:changeMaterial,invalidate:invalidateNavigation,say,placement:placementError,grade:gradeFoundation};
+// The player's turn: the picked job runs through the same steps as the ladder in residentTurn.
+function playedTurn(s,r,i,dt,needApi,pending){
+  playerTurn(r,{
+    finished:({kind,thing})=>
+      kind==='project' ? !s.projects.includes(thing)||thing.work>=PROJECTS[thing.key].work :
+      kind==='removal' ? !s.projects.includes(thing)||!thing.removal :
+      kind==='operation' ? thing.done||!s.operations.includes(thing) :
+      kind==='care' ? thing.done||!s.upkeep.jobs.includes(thing) :
+      kind==='link' ? thing.work>=thing.required||!s.infrastructure.links.includes(thing) :
+      kind==='unpack' ? !s.unpack : kind==='stock' ? !r.stockRun : !r.needTask,
+    blocked:w=>workBlocked(r,w,pending,(op,group)=>matchesWorkGroup(s,op,group)),
+    project:w=>{
+      const p=w.thing;
+      if(p.removal||p.pendingMaterials||!(r.cargo||roomOnCrew(s,r,p)))return false;
+      r.job=p.id;r.operation=null;
+      // Any side of the site will do: ask for the spot nearest to where the player now stands.
+      if(!w.acting)r.workSpot=null;
+      constructionTurn(s,r,i,dt,needApi,pending);
+      // A finished stretch of path hands over the next one.
+      if(p.key==='road'&&r.job!=null&&r.job!==p.id)w.thing=s.projects.find(next=>next.id===r.job)||p;
+      return r.job!=null||w.thing.work>=PROJECTS[p.key].work;
+    },
+    removal:()=>removalStep(s,r,dt,lifecycle),
+    operation:({thing})=>operationalWork(s,r,i,dt,false,workGroup(thing,PROCESSES)),
+    link:()=>operationalWork(s,r,i,dt),
+    care:()=>performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf),
+    unpack:()=>unpackStep(s,r,dt),
+    stock:()=>{
+      if(pending.offDuty&&!r.stockRun.picked){delete r.stockRun;return false;}
+      stockRunStep(s,r,i);
+    },
+    talk:()=>advanceNeed(s,r,dt,needApi),
+    partWays:()=>cancelNeed(s,r),
+  });
+}
+function workLabel(s,{kind,thing}){
+  const at=id=>{const p=projectById(s,PROJECTS,id);return p?projectLabel(p,PROJECTS,s):'the camp';};
+  if(kind==='project')return thing.key==='road' ? 'Lay the village path' : (thing.delivered<requiredLoads(thing)?'Carry materials to ':'Build ')+at(thing.id);
+  if(kind==='removal')return (thing.removal.mode==='move'?'Move ':'Take down ')+at(thing.id);
+  if(kind==='care')return thing.care ? 'Feed the animals at '+at(thing.target) : thing.vehicle!==undefined ? 'Service the car' : (thing.soil?'Spread compost at ':'Service ')+at(thing.target);
+  if(kind==='link')return 'Connect '+at(thing.from);
+  if(kind==='unpack')return 'Carry the camp gear';
+  if(kind==='stock')return 'Restock '+at(thing.to);
+  if(thing.water)return (thing.water.service?'Empty the waste tanks at ':'Carry water to ')+at(thing.site);
+  return farmRecipe(thing,PROCESSES).name+' · '+at(thing.site);
+}
+// Jobs the walking resident could take up here: {kind, thing, label, blocked}.
+export function jobsInReach(s,r){
+  const pending=workday.get(s)||{offDuty:offDuty(s)};
+  return workNearby(s,r,{
+    defs:PROJECTS,footprint,carDoor,
+    tended:()=>tendedProjects(s,PROJECTS),project:id=>projectById(s,PROJECTS,id),
+    paths:()=>new Set([...pathRoutes(tendedProjects(s,PROJECTS),PROJECTS.road.work).values()].map(path=>path.head)),
+    room:p=>roomOnCrew(s,r,p),
+    gearLeft:()=>campLoads(s).some((item,k)=>(!s.gear||item.site)&&!s.unpack.delivered.includes(k)&&!s.people.some(p=>p!==r&&p.unpack?.load===k)),
+  }).map(offer=>({...offer,label:workLabel(s,offer),blocked:workBlocked(r,offer,pending,(op,group)=>matchesWorkGroup(s,op,group))}));
+}
+// Returns why not, or ''.
+export function takeUpWork(s,r,offer){
+  if(!onFoot(r))return 'Walk as a resident first.';
+  if(offer.blocked)return offer.blocked;
+  const refused=leaveWork(s,r);
+  if(refused)return refused;
+  leaveActivity(s,r);
+  if(offer.kind==='project')r.job=offer.thing.id;
+  if(offer.kind==='operation')r.operation=offer.thing.id;
+  setChosenWork(r,{kind:offer.kind,thing:offer.thing,label:offer.label,acting:true});
+  return '';
+}
+// Give the job back for someone else to finish. Goods in hand have to be set down first.
+export function leaveWork(s,r){
+  const w=chosenWork(r);
+  if(carryingLoad(r))return 'Set down what you are carrying first.';
+  if(r.needTask)cancelNeed(s,r);
+  if(w?.kind==='care'&&w.thing.person===r.id)delete w.thing.person;
+  r.job=null;r.workSpot=null;r.supplyGoal=null;r.operation=null;r.linkJob=null;
+  delete r.removalJob;delete r.unpack;delete r.stockRun;
+  r.action='idle';
+  setChosenWork(r,null);
+  return '';
+}
+export const talkBlocker=talkRefusal;
+export function talkTo(s,r,friend){
+  if(!onFoot(r))return 'Walk as a resident first.';
+  const refused=talkRefusal(s,r,friend)||leaveWork(s,r);
+  if(refused)return refused;
+  leaveActivity(s,r);
+  const previous=activeNavigation;
+  activeNavigation=prepareNavigation(s);
+  try{
+    if(!inviteConversation(s,r,s.people.indexOf(r),{groundSpot:groundSpotFor(s)},{friend}))return 'There is no open ground here to stand and talk.';
+  }finally{activeNavigation=previous;}
+  setChosenWork(r,{kind:'talk',thing:friend,label:'Talking with '+friend.name,acting:true,talks:r.needHistory?.social||0});
+  return '';
+}
+// The action key: start, or stop, whatever the picked job wants done here.
+export function act(s,r){
+  const w=chosenWork(r);
+  if(!w)return;
+  if(w.kind==='talk')leaveWork(s,r);
+  else w.acting=!w.acting;
+}
+export function workStep(s,r){
+  const w=chosenWork(r);
+  if(!w)return null;
+  const t=w.thing;
+  const [done,total]=w.kind==='project' ? [t.work,PROJECTS[t.key].work] : w.kind==='removal' ? [t.removal?.work,t.removal?.required] :
+    w.kind==='operation'&&!t.water&&t.phase==='process' ? [t.work,farmRecipe(t,PROCESSES).work] : w.kind==='link' ? [t.work,t.required] : [];
+  // Lifting and lowering take a moment, as they do for everyone (see residentsStep).
+  const settling=!!r.handling&&s.time-r.handling.start<1.15;
+  // Once the last load is in, carrying becomes building.
+  const label=w.kind==='project'?workLabel(s,w):w.label;
+  return {...w,label,settling,step:nextStep(r,w,w.kind==='project'?requiredLoads(t):0),progress:done>0?Math.min(1,done/total):null};
 }
 
 export function carryingLoad(r){
@@ -3362,6 +3483,7 @@ const STEP_X=[1,-1,0,0], STEP_Z=[0,0,1,-1];
 let searchStamp=0;
 const searchSeen=new Uint32Array(HALF_CELLS*HALF_CELLS+1), searchCost=new Float64Array(HALF_CELLS*HALF_CELLS+1), searchParent=new Int32Array(HALF_CELLS*HALF_CELLS+1);
 function go(s, r, target) {
+  if (onFoot(r)) return reach(r, target, () => walkSegmentClear(s, r, target));
   if (Math.hypot(r.x - target.x, r.z - target.z) < 0.01) {
     r.target = null;
     r.walk = [];
@@ -3405,7 +3527,7 @@ function unpackStep(s, r, dt) {
     : item.stored?s.stock:{ x: door.x, z: door.z + ((job.load >> 1) % 3) * 0.6 };
   r.action = "unpack";
   const arrived = go(s, r, target);
-  if (!arrived && r.walk.length) return true;
+  if (!arrived && (r.walk.length || onFoot(r))) return true;
   // A boxed-in spot must not stall the whole camp: hand the load on instead.
   r.action = "unpack";
   job.wait += dt;
@@ -4318,6 +4440,20 @@ function normalizeTrips(s) {
 }
 
 // Each resident's turn: the priority ladder from urgent needs to construction.
+// Open, reachable ground near a point for a break or a conversation.
+const groundSpotFor=s=>(r,center,index,privateBreak=false,reserveBreaks=false)=>{
+  const radius=privateBreak?6:1;
+  for(let ring=radius;ring<=radius+2;ring++)for(let j=0;j<12;j++) {
+    const angle=(j+index)*Math.PI/6;
+    const point={x:Math.round(center.x+Math.cos(angle)*ring),z:Math.round(center.z+Math.sin(angle)*ring)};
+    if(point.x<CELL_MIN+2 || point.x>CELL_MAX-2 || point.z<CELL_MIN+2 || point.z>CELL_MAX-2 || occupied(s,point.x,point.z))continue;
+    if(reserveBreaks && s.people.some(p=>p!==r && p.downtime && Math.hypot(p.downtime.target.x-point.x,p.downtime.target.z-point.z)<.8))continue;
+    if(privateBreak && (riverBankAt(point.x,point.z,5,s.landSeed) || Math.hypot(point.x-s.stock.x,point.z-s.stock.z)<5))continue;
+    if(s.people.some(p=>p!==r && !atTownJob(p) && ((p.needTask && Math.hypot(p.needTask.target.x-point.x,p.needTask.target.z-point.z)<.8) || Math.hypot(p.x-point.x,p.z-point.z)<.7)))continue;
+    if(route(s,r,point))return point;
+  }
+  return null;
+};
 function residentsStep(s, ctx) {
   const {dt} = ctx;
   const needApi = {
@@ -4337,19 +4473,7 @@ function residentsStep(s, ctx) {
     mealPlace: (r)=>tendedProjects(s,PROJECTS).filter(p=>['table-canopy','camp-kitchen'].includes(p.key)&&p.work>=PROJECTS[p.key].work&&!p.removal)
       .sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z)||a.id-b.id)[0]||null,
     river: (r)=>nearestRiverAccess(s,r),
-    groundSpot: (r,center,index,privateBreak=false,reserveBreaks=false)=>{
-      const radius=privateBreak?6:1;
-      for(let ring=radius;ring<=radius+2;ring++)for(let j=0;j<12;j++) {
-        const angle=(j+index)*Math.PI/6;
-        const point={x:Math.round(center.x+Math.cos(angle)*ring),z:Math.round(center.z+Math.sin(angle)*ring)};
-        if(point.x<CELL_MIN+2 || point.x>CELL_MAX-2 || point.z<CELL_MIN+2 || point.z>CELL_MAX-2 || occupied(s,point.x,point.z))continue;
-        if(reserveBreaks && s.people.some(p=>p!==r && p.downtime && Math.hypot(p.downtime.target.x-point.x,p.downtime.target.z-point.z)<.8))continue;
-        if(privateBreak && (riverBankAt(point.x,point.z,5,s.landSeed) || Math.hypot(point.x-s.stock.x,point.z-s.stock.z)<5))continue;
-        if(s.people.some(p=>p!==r && !atTownJob(p) && ((p.needTask && Math.hypot(p.needTask.target.x-point.x,p.needTask.target.z-point.z)<.8) || Math.hypot(p.x-point.x,p.z-point.z)<.7)))continue;
-        if(route(s,r,point))return point;
-      }
-      return null;
-    },
+    groundSpot: groundSpotFor(s),
   };
   // Residents can finish orders during this pass. Skip absent categories and recheck live orders before assigning them.
   const removalsPending = ctx.sites.some(p => p.removal);
@@ -4372,8 +4496,9 @@ function residentsStep(s, ctx) {
   const topUp=!off && operationsPending && s.operations.some(op=>!op.done && matchesWorkGroup(s,op,'drink') &&
     s.infrastructure.nodes[op.site].water[0]<s.people.length*.5);
   const pending = {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending, mealShortage, waterShortage, prepareMeal, topUp, offDuty: off};
+  workday.set(s,pending);
   for (const [i,r] of s.people.entries()){
-    if(onFoot(r))continue;
+    if(onFoot(r)&&!chosenWork(r))continue;
     if(r.handling && s.time-r.handling.start<1.15 && r.action!=='town')continue;
     delete r.handling;
     if(r.resumeWork && (s.time>=r.resumeWork.until ||
@@ -4401,6 +4526,7 @@ function carryToolBonus(s,r,dt) {
   return loan && ['bucket','watering-can','produce-crates'].includes(loan.item) ? useEquipment(s,r,loan.item,loan.task,dt) : 1;
 }
 function residentTurn(s, r, i, dt, needApi, pending) {
+  if(onFoot(r))return playedTurn(s,r,i,dt,needApi,pending);
   const {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending} = pending;
   do {
       // Stay with the boat until moored. Ordinary walking and personal
@@ -4629,7 +4755,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
       }
       // Finish an assigned batch before reconsidering work categories. Otherwise
       // changing availability can shuffle the reserved slots on every tick.
-      if (removalsPending && r.energy >= 25 && removalStep(s,r,dt,{bridgeAccessError,defs:PROJECTS,recipes:PROCESSES,workSpot,go,stored:storedMaterials,capacity:storageCapacity,change:changeMaterial,invalidate:invalidateNavigation,say,placement:placementError,grade:gradeFoundation})) continue;
+      if (removalsPending && r.energy >= 25 && removalStep(s,r,dt,lifecycle)) continue;
       if (r.outsideJobEnabled && !r.dayShiftBooked && startOutsideWork(s,r,route)) {
         outsideWorkStep(s,r,dt,go,say,materialText);
         continue;

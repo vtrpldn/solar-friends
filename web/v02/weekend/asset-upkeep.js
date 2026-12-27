@@ -1,3 +1,4 @@
+import {passesOver} from './resident-control.js';
 import {practise} from './resident-decisions.js';
 import { brl } from "./money.js";
 import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze} from './animal-care.js';
@@ -130,6 +131,7 @@ export const serviceCost=(parts,materials)=>Object.entries(parts).reduce((n,[id,
 export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWater,workSpot,careOnly=false,serviceShelf){
  const u=upkeep(s);if(r.cargo||r.removalJob||r.outsideWork||(r.operation&&r.action!=='service'))return false;
  const ready=j=>{
+  if(passesOver(r,j))return false;
   if(careOnly&&!j.care)return false;
   if(!j.care&&s.people.some(other=>other!==r&&other.action==='service'))return false;
   const node=s.infrastructure?.nodes[j.target];

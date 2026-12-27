@@ -1,33 +1,8 @@
 import * as THREE from 'three';
 import {fauna} from './fauna.js';
 import {calendar} from './weather.js';
+import {photos} from './photo-store.js';
 
-let storage;
-function database(){
-  return storage??=new Promise((resolve,reject)=>{
-    const req=indexedDB.open('solar-friends-photographs',1);
-    req.onupgradeneeded=()=>req.result.createObjectStore('albums');
-    req.onerror=()=>reject(req.error);
-    req.onsuccess=()=>resolve(req.result);
-  });
-}
-async function photos(id,append){
-  const db=await database();
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction('albums',append?'readwrite':'readonly');
-    const store=tx.objectStore('albums'),req=store.get(id);
-    let rows;
-    req.onsuccess=()=>{
-      rows=req.result||[];
-      if(append){
-        rows.unshift(append);
-        store.put(rows=rows.slice(0,48),id);
-      }
-    };
-    tx.oncomplete=()=>resolve(rows);
-    tx.onabort=()=>reject(tx.error);
-  });
-}
 function portrait(renderer,scene,position,scale=1){
   const target=new THREE.WebGLRenderTarget(640,400,{colorSpace:THREE.SRGBColorSpace});
   const camera=new THREE.PerspectiveCamera(37,1.6,.15,120);
@@ -66,7 +41,7 @@ export function installAlbum(state,hold,release){
     try{
       const rows=await photos(state().albumKey||'empty');
       status.textContent=failed?'Photo storage unavailable.':rows.length?
-        'Latest 48 moments · Saved in this browser. Select a photo to download it.':
+        'Latest 48 moments · Saved in this browser and included when you export the village. Select a photo to download it.':
         'Residents photograph outings and celebrations. You can also save the current view.';
       for(const row of rows){
         const card=document.createElement('a'),image=new Image(),caption=document.createElement('span');

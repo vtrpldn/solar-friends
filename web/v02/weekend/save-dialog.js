@@ -1,5 +1,7 @@
 import {saveSlots} from './save-slots.js';
 import {readVillageFile} from './save-import.js';
+import {photos,addAlbum,removeAlbum} from './photo-store.js';
+import {albumKey,packVillage,unpackVillage,withAlbum} from './village-file.js';
 import {restore} from './simulation.js';
 import {calendar} from './weather.js';
 import {registerWorld, settingsFor} from './world-settings.js';
@@ -13,8 +15,16 @@ function details(save) {
   return [Number.isFinite(day) && 'Day ' + day, played && 'Last played ' + played].filter(Boolean).join(' · ');
 }
 
-function download(save) {
-  const url = URL.createObjectURL(new Blob([save.data], {type:'application/json'}));
+// Pictures are a bonus. If they cannot be read, the village still exports.
+async function download(save, status) {
+  let data = save.data, lost = false;
+  const key = albumKey(data);
+  if (key) {
+    try { data = packVillage(data, await photos(key)); }
+    catch { lost = true; }
+  }
+  status.textContent = lost ? 'Village exported without its photo album. This browser could not read the pictures.' : '';
+  const url = URL.createObjectURL(new Blob([data], {type:'application/json'}));
   const link = document.createElement('a');
   link.href = url;
   link.download = (save.name || modeName(save.mode) + ' autosave') + '.json';
@@ -169,23 +179,40 @@ export function installSaveDialog(button, {
     const request = ++reading;
     status.textContent = 'Checking village…';
     try {
-      if (file.size > 10 * 1024 * 1024) throw Error('Choose a village JSON file up to 10 MB.');
-      const raw = await file.text();
+      if (file.size > 110 * 1024 * 1024) throw Error('Choose a village file up to 110 MB.');
+      const {data: raw, photos: pictures} = unpackVillage(await file.text());
+      if (raw.length > 10 * 1024 * 1024) throw Error('This village is over 10 MB without its photos. Choose a smaller one.');
       if (request !== reading || !dialog.open) return;
       const imported = inspect(() => readVillageFile(raw));
       const label = preview.querySelector('input'), error = preview.querySelector('[role=status]');
       label.value = file.name.replace(/\.json$/i, '').trim().slice(0, 60) || 'Imported village';
-      preview.querySelector('strong').textContent = modeName(imported.mode) + ' · ' + details(imported);
+      preview.querySelector('strong').textContent = modeName(imported.mode) + ' · ' + details(imported) +
+        (pictures.length ? ' · ' + pictures.length + (pictures.length === 1 ? ' photo' : ' photos') : '');
       error.textContent = '';
-      preview.querySelector('form').onsubmit = event => {
+      let importing = false;
+      preview.querySelector('form').onsubmit = async event => {
         event.preventDefault();
-        attempt(() => {
-          const slot = slots.copy(label.value, imported.mode, imported.data);
+        if (importing) return;
+        importing = true;
+        // The pictures get an album of their own, so the one in this browser is never touched.
+        let key = null, lost = false;
+        if (pictures.length) {
+          key = crypto.randomUUID();
+          try { await addAlbum(key, pictures); }
+          catch { key = null; lost = true; }
+        }
+        let saved = false;
+        if (request === reading && preview.open) attempt(() => {
+          const slot = slots.copy(label.value, imported.mode, key ? withAlbum(imported.data, key) : imported.data);
+          saved = true;
           preview.close();
           render();
-          status.textContent = 'Imported “' + slot.name + '”. Choose Load to play.';
+          status.textContent = 'Imported “' + slot.name + '”. Choose Load to play.' +
+            (lost ? ' Its photo album could not be stored in this browser.' : '');
           list.querySelector('[data-slot="' + slot.id + '"] .load-village')?.focus();
         }, error);
+        if (key && !saved) removeAlbum(key).catch(() => {});
+        importing = false;
       };
       status.textContent = '';
       preview.showModal();
@@ -253,7 +280,7 @@ export function installSaveDialog(button, {
       article.dataset.damaged = '';
       article.querySelector('small').textContent = 'Cannot load this autosave. Export it to keep a copy.';
     }
-    article.append(control('Export save', () => download(save)));
+    article.append(control('Export save', () => download(save, status)));
   }
   function named(slot) {
     const article = row(slot.name, modeName(slot.mode) + ' · ' + details(slot));
@@ -272,7 +299,7 @@ export function installSaveDialog(button, {
     const tools = document.createElement('div');
     tools.className = 'save-tools';
     if (slot.previous) tools.append(control('Load previous save', () => load(slot, true)));
-    tools.append(control('Export save', () => download(slot)), control('Delete', () => {
+    tools.append(control('Export save', () => download(slot, status)), control('Delete', () => {
       const active = slots.active(slot.mode) === slot.id;
       const note = active ? ' The current autosave will stay unnamed.' : '';
       removal.querySelector('p').textContent =
@@ -300,7 +327,7 @@ export function installSaveDialog(button, {
         ? 'Autosave blocked. The saved village changed or its files do not match. Save a separate copy or export this tab’s progress before leaving.'
         : 'Autosave failed. Keep this tab open until you save a copy or export your progress.');
       rowNow.dataset.damaged = '';
-      rowNow.append(control('Export current progress', () => download(current())));
+      rowNow.append(control('Export current progress', () => download(current(), status)));
     }
     heading('Current autosaves');
     autosave('story');
