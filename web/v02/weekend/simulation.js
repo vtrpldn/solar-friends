@@ -7,7 +7,7 @@ import {designBill,plannedBill,runOrders,validIndustry,restFactor} from './produ
 import {clock,planEvent,eventDays} from './village-life.js';
 import {canoeTurn,netTripPossible,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
 import {STARTING_BUDGETS} from './starting-budgets.js';
-import {pickCatch,fitForTrip} from './fishing-plan.js';
+import {pickCatch,fitForTrip,napForTide} from './fishing-plan.js';
 import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
 import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
 import { projectName, projectLabel, numberProject, numberProjects } from "./project-names.js";
@@ -4620,6 +4620,7 @@ function residentTurn(s, r, i, dt, needApi, pending) {
         // while building or clearing is waiting, only part of the village tends beds.
         if (farmJobsPending && operationalWork(s,r,i,dt,false,bedHandsFull(s,r,pending) ? 'farm-pressing' : 'farm')) continue;
       }
+      if (operationsPending && !r.cargo && !r.operation && !r.job && !r.removalJob && napForTide(s,r)) { r.action = 'rest'; continue; }
       // Finish an assigned batch before reconsidering work categories. Otherwise
       // changing availability can shuffle the reserved slots on every tick.
       if (removalsPending && r.energy >= 25 && removalStep(s,r,dt,{bridgeAccessError,defs:PROJECTS,recipes:PROCESSES,workSpot,go,stored:storedMaterials,capacity:storageCapacity,change:changeMaterial,invalidate:invalidateNavigation,say,placement:placementError,grade:gradeFoundation})) continue;

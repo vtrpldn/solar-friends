@@ -5,7 +5,7 @@ import {PROJECTS,PROCESSES,setBuildingTarget,residentWorkPlan,save,restoreWithRe
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
 import {TIDE_PERIOD} from '../web/v02/weekend/coast-layout.js';
 import {pierRow,netOpen,netOpensIn,fishStock} from '../web/v02/weekend/marine.js';
-import {pickCatch,NET_LEAD} from '../web/v02/weekend/fishing-plan.js';
+import {pickCatch,fitForTrip,napForTide,NET_LEAD} from '../web/v02/weekend/fishing-plan.js';
 
 function shore(food){
   const {s}=village({seed:17,camp:'shade',emergencyFood:false,food:{food}});
@@ -70,5 +70,23 @@ for(let t=0;t<2*TIDE_PERIOD;t+=97){
   s.fishery={kg:0,at:s.time};
   assert.equal(fishStock(s).available,0);
   assert.match(residentWorkPlan(s,p).reason,/recover/);
+}
+// With the tide coming in and everyone worn out, one resident naps to be ready for it.
+{
+  const {s}=shore(0);
+  s.time=Math.ceil(s.time/TIDE_PERIOD)*TIDE_PERIOD;
+  const op={id:9999,recipe:'tide_net',work:0};
+  s.operations=[op];
+  s.people.forEach((r,i)=>{r.energy=36+i;r.action='idle';r.job=r.operation=null;});
+  const nappers=()=>s.people.filter(r=>napForTide(s,r));
+  assert.equal(nappers().length,0,'too early to rest');
+  s.time+=netOpensIn(s.time)-NET_LEAD+1;
+  const freshest=s.people.at(-1);
+  assert.deepEqual(nappers(),[freshest]);
+  freshest.action='rest';
+  assert.equal(nappers().length,0,'one crew is enough');
+  freshest.action='idle';freshest.energy=80;
+  assert(fitForTrip(freshest,op));
+  assert.equal(nappers().length,0);
 }
 console.log('PASS high-tide nets on standing orders and by default, without overfishing or spoilage');

@@ -85,7 +85,9 @@ assert(Math.max(...Object.values(stopped))-Math.min(...Object.values(stopped))<=
   assert.deepEqual(watch.crossing(),[]);
   wait();
   const reasons=[];
-  for(let i=0;i<8;i++){later(s);reasons.push(...watch.crossing());}
+  for(let i=0;i<40;i++){later(s);reasons.push(...watch.crossing());}
+  assert.deepEqual(reasons,[],'emptying a tank can take a few hours');
+  for(let i=0;i<80;i++){later(s);reasons.push(...watch.crossing());}
   assert.equal(reasons.length,1);
   assert.match(reasons[0],/Toilets or waste tanks blocked/);
 }

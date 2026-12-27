@@ -39,6 +39,12 @@ In Story, select a goat pen or chicken coop on the map, or choose **Manage anima
 | 3 hens | 1 kg | 2 L | 3 days | 2 eggs |
 | 2 goats | 3 kg, or 2 kg with grass | 16 L | 1 day | 4 L milk |
 
+Each pen has room for as many animals again. **Buy more** moves in three hens or two goats from the stores, or orders them from town. The herd then needs twice the feed and water, and gives twice the produce. **Move out** returns them to the stores. A coop at 70% health or better can also **Hatch chicks**: residents leave six eggs in the nest, one hen sits and lays nothing meanwhile, and three young hens join after 60 days.
+
+Hens stay in the run unless you choose **Range under trees**. Ranging hens find 30% of their feed and slowly restore soil under fruit plantings within 16 m of the coop. They lay 10% fewer eggs you can collect and leave half as much manure in the pen.
+
+A kitchen can cook 4 eggs with 2 kg of food into 4 meals. It can also turn 4 L of milk into cheese worth 2 meals that keeps for 10 days.
+
 Goat pens start with **Rest pasture** selected. With **Allow grazing**, a resident uses 1 kg of pasture grass in place of 1 kg of fodder when enough grass has grown. Each pen holds up to 4 kg of grass in feed equivalents. It grows by up to 0.4 kg per day while resting or 0.2 kg while grazed. Rain, dry soil and season affect regrowth. Changing the policy after a resident has collected fodder affects the following visit.
 
 Fed and watered animals leave recoverable manure at the pen, up to 12 kg. The goat pair adds 1 kg per day and the hens add 0.2 kg. With a working compost station, residents automatically clean the pen at 4 kg, after collecting any ready milk or eggs. Manual cleaning is available from 1 kg. Residents haul up to 4 whole kilograms to the nearest accessible compost station or the outdoor heap. Fractions stay in the pen. Each batch of 4 kg of organic residues produces 2 kg of mature compost after 60 days plus resident work.
