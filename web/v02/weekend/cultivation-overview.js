@@ -2,6 +2,7 @@ import {CROPS,LEGUME_CREDIT,cropPlan,setCropPlan,restingBed,farmAutoBuy,farmJobE
 import {amount, counted} from './amounts.js';
 import {fittingsControl} from './field-fittings-ui.js';
 import {cropFacts} from './crops.js';
+import {gate} from './commons.js';
 import {configureBed,queueBedJob,plantingPurchase,holdInGround} from './simulation.js';
 
 export const stages={expired:'Harvest expired',failed:'Crop failed',planted:'Planting',unprepared:'Unworked soil',prepared:'Ready to plant',growing:'Growing',harvestable:'Ready to harvest',harvested:'Harvest complete',resting:'Resting soil'};
@@ -27,7 +28,7 @@ export function queueCultivation(s,p,action){
 }
 
 // Future crops can be planned while workers finish the current round.
-export function cropPlanControl(beds,changed){
+export function cropPlanControl(beds,changed,s,p){
  const first=beds[0],all=beds.length>1;
  const sameCrop=beds.every(b=>b.crop===first.crop);
  const plan=beds.every(b=>cropPlan(b)===cropPlan(first))?cropPlan(first):'';
@@ -49,6 +50,7 @@ export function cropPlanControl(beds,changed){
  }
  select.value=plan;
  select.onchange=()=>{
+  if(s?.commons&&select.value!=='rest'&&gate(s,'rotation',[p.id,beds.map(b=>b.id),select.value],['water','land'],'Renew field '+p.id+' · '+select.value)){select.value=plan;changed();return;}
   for(const b of beds)setCropPlan(b,select.value);
   select.blur();
   changed();
@@ -95,6 +97,7 @@ export function autoBuyToggle(s,p,changed,bedView=false){
  select.add(new Option('Never buy','never'));
  select.value=p.autoBuyInputs===undefined?'inherit':on?'always':'never';
  select.onchange=()=>{
+  if(s.commons&&select.value!=='never'&&gate(s,'buy',[p.id,select.value],['spending'],'Allow purchases for field '+p.id)){changed();return;}
   if(select.value==='inherit')delete p.autoBuyInputs;
   else p.autoBuyInputs=select.value==='always';
   changed();
@@ -215,7 +218,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
   }
  }
  content.querySelector('#farm-feedback').textContent=feedback||'';
- content.querySelector('#farm-plan-slot').replaceWith(cropPlanControl(beds,changed));
+ content.querySelector('#farm-plan-slot').replaceWith(cropPlanControl(beds,changed,s,p));
  content.querySelector('#farm-auto-buy-slot').replaceWith(...autoBuyToggle(s,p,changed),fittingsControl(s,p,changed));
  for(const id of ['farm-crop','farm-density'])content.querySelector('#'+id).dataset.disabledReason='No empty, available beds. Finish queued work or clear existing crops before changing planting settings.';
  for(const id of ['farm-irrigation','farm-residues'])content.querySelector('#'+id).dataset.disabledReason='All beds have queued work. Wait for that work to finish before changing care settings.';

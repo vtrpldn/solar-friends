@@ -100,7 +100,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   for(const id of ['farm-crop','farm-density'])content.querySelector('#'+id).dataset.disabledReason=job?'Wait for this bed’s queued work to finish.':'Clear or harvest the current crop before changing planting settings.';
   for(const id of ['farm-irrigation','farm-residues'])content.querySelector('#'+id).dataset.disabledReason='Wait for this bed’s queued work to finish before changing care settings.';
   const redraw=()=>{lastRender=null;changed();refresh();};
-  content.querySelector('#farm-plan-slot').replaceWith(cropPlanControl([b],redraw));
+  content.querySelector('#farm-plan-slot').replaceWith(cropPlanControl([b],redraw,s,p));
   content.querySelector('#farm-auto-buy-slot').replaceWith(...autoBuyToggle(s,p,redraw,true));
   content.querySelector('#farm-whole-site').onclick=()=>{wholeSite=true;lastRender=null;refresh();content.scrollTop=0;};
   content.querySelector('#farm-bed').onchange=e=>{bedId=Number(e.target.value);e.target.blur();refresh();};

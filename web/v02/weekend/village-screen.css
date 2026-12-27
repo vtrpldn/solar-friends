@@ -207,3 +207,17 @@ html body #selection.building-inspector, html body[data-lens] #selection.buildin
 }
 .notebook summary {font-size:18px}
 .notebook summary:focus-visible {outline-offset:2px}
+
+.community-agreement {
+  padding: 14px 16px;
+  margin-block: 12px;
+  border: 1px solid #52745255;
+  background: #94b48215;
+  border-radius: 12px;
+}
+.community-agreement h4 { margin: 0 0 8px; font-size: 1.1em; }
+.community-agreement label { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-block: 7px; }
+.community-agreement select { max-width: 62%; min-width: 0; }
+.community-agreement summary { cursor: pointer; padding: 8px 0; font-weight: 650; }
+.community-agreement button { margin: 5px 6px 4px 0; }
+.community-agreement article { padding: 12px; margin-block: 8px; border-left: 3px solid #789560; }

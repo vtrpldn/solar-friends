@@ -1,3 +1,4 @@
+import {recordDuty} from './commons.js';
 import {counted} from './amounts.js';
 import {newcomers} from '../residents/newcomers.js';
 import {calendar, DAY, HOUR} from './weather.js';
@@ -207,7 +208,7 @@ export function gatheringFor(s, r) {
 export function attend(s, r, id, dt) {
   const e = running(s).find(e => e.id === id);
   if (!e) return false;
-  if (e.kind === 'course') e.taught = (e.taught || 0) + dt;
+  if (e.kind === 'course') {e.taught = (e.taught || 0) + dt; recordDuty(s,r,'teaching',dt);if(r.workday)r.workday.time+=dt;}
   else {
     // A renewed visit or a save during the party must never serve the same friend twice.
     e.present ??= {};

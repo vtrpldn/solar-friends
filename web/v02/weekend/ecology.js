@@ -1,3 +1,4 @@
+import {surveyReaches,reach} from './river-reaches.js';
 import {bedWorld} from './cultivation.js';
 import {MIGRANTS,fauna,speciesFor,inSeason} from './fauna.js';
 import {DAY,HOUR,calendar} from './weather.js';
@@ -84,6 +85,7 @@ export function survey(s,defs,footprint,camp){
  const pick=list=>list[Math.floor(random()*list.length)];
  const beneficiaries=[],hives=[],trees=[],young=[],flowers=[],plots=[],homes=[],fields=[],stumps=[],groves=[];
  let load=0,shoreTrees=0;
+ const loads=[];
  for(const p of s.projects){
   const def=defs[p.key];
   if(def.kind==='wild-tree'){
@@ -122,7 +124,7 @@ export function survey(s,defs,footprint,camp){
   }
   // Runoff risk from accumulated manure, highest on exposed wet banks.
   // Contained sewage in sealed tanks is not a river discharge.
-  if(p.animalCare)load+=p.animalCare.manureKg*Math.exp(-Math.max(0,bankGap(p,seed))/28);
+  if(p.animalCare)loads.push({z:p.z,kg:p.animalCare.manureKg*Math.exp(-Math.max(0,bankGap(p,seed))/28)});
  }
  const clear=(p,r=1)=>!(camp&&near(p,camp,6))&&!near(p,s.stock,4)&&
   !plots.some(b=>p.x>=b.x-r&&p.x<b.x+b.w+r&&p.z>=b.z-r&&p.z<b.z+b.d+r);
@@ -136,11 +138,15 @@ export function survey(s,defs,footprint,camp){
  const canopy=patch.filter(t=>!t.felled&&!young.includes(t));
  n.cover=trees.length+recruits.length;
  n.corridor=patch.length;
- const link=clamp(patch.length/40),waterBuffer=clamp(shoreTrees/36);
+ const bankTrees=trees.concat(recruits).filter(p=>bankGap(p,seed)<20);
+ surveyReaches(s,bankTrees,loads);
+ for(const p of loads)load+=p.kg*(1-.67*(n.reaches[reach(p.z)]?.buffer||0));
+ const occupied=new Set(bankTrees.map(p=>reach(p.z)));
+ const link=clamp(patch.length/40),waterBuffer=clamp(shoreTrees/36)*clamp(occupied.size/8);
  n.bank=waterBuffer;
  // The water itself runs clear again within days of the last manure washing in. What lives in it
  // declines over about a week of foul water and takes months to come back.
- n.clean=clamp((n.clean??n.quality)+(1-(n.clean??n.quality))*.048-load*(s.rain?.004:.00032)*(1-.67*waterBuffer));
+ n.clean=clamp((n.clean??n.quality)+(1-(n.clean??n.quality))*.048-load*(s.rain?.004:.00032));
  n.quality=clamp(n.quality+(n.clean-n.quality)/(24*(n.clean<n.quality?RIVER_DECLINE:RIVER_RECOVERY)));
  const pollinators=Object.keys(n.records).filter(id=>fauna[id].role==='Pollinator'&&slot-n.records[id].last<48).length;
  n.pollen=clamp(flowers.length/12+link*.25+trees.length/1600)*(.4+.2*pollinators);

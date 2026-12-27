@@ -117,7 +117,7 @@ function weighTheWeek(s, today, say) {
   const week = s.ties.week;
   if (week && today - week.day < 7) return;
   if (week) {
-    const done = s.people.filter(r => Object.hasOwn(week.work, r.id) && !week.away.includes(r.id)).map(r => ({r, work: r.work - week.work[r.id]}));
+    const done = s.people.filter(r => Object.hasOwn(week.work, r.id)).map(r => ({r, work: (r.contributed??r.work) - week.work[r.id]}));
     for (const {r, work} of done) {
       const others = done.filter(d => d.r !== r);
       if (others.length < 2) break;
@@ -129,7 +129,7 @@ function weighTheWeek(s, today, say) {
       hurt(s, r, most, given ? 'idle' : 'chores', say);
     }
   }
-  s.ties.week = {day: today, work: Object.fromEntries(s.people.map(r => [r.id, r.work])), away: []};
+  s.ties.week = {day: today, work: Object.fromEntries(s.people.map(r => [r.id, r.contributed??r.work])), away: []};
 }
 // Someone who promised a fairer share takes fewer breaks for the next fortnight.
 export const makingAmends = (s, r) => Object.values(s.ties?.pairs || {}).some(tie => promised(tie, r, 'share') && dayOf(s) - tie.talked < 14);

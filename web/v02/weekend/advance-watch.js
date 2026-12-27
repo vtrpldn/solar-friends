@@ -4,7 +4,7 @@ import {waterReserve,powerShortages} from './basic-needs.js';
 import {spendableMoney} from './procurement-budget.js';
 
 export const stopOptions = {
-  food:'No food reserves', water:'No drinking water', power:'Power shortage at an active site',
+  council:'Community decision waiting', food:'No food reserves', water:'No drinking water', power:'Power shortage at an active site',
   crops:'Crops are dying of thirst', animals:'Animals are short of feed or water',
   sanitation:'Toilets or waste tanks blocked', storage:'Full stores are blocking work', cars:'A car is out of service',
   built:'Construction finished', ripe:'A field is ready to harvest'
@@ -13,7 +13,7 @@ export const stopOptions = {
 // seconds is under five game minutes, and the same at every simulation speed.
 const TROUBLES=['crops','animals','sanitation','storage','cars'],SAMPLE_SECONDS=10;
 const STORY_ONLY=['food','water','crops','animals','storage','cars'];
-export const defaults = s => s.mode==='sandbox' ? {} : {food:true,water:true,crops:true,animals:true,sanitation:true};
+export const defaults = s => s.mode==='sandbox' ? {} : {...(s.commons?{council:true}:{}),food:true,water:true,crops:true,animals:true,sanitation:true};
 // Choices saved before a stop existed keep that stop's default.
 export const chosenStops=s=>({...defaults(s),...s.advanceStops});
 export function validStops(options){
@@ -28,6 +28,7 @@ export function advanceWatch(s,options,defs,readTroubles){
   const troubles=readTroubles&&troubleWatch(s,options,readTroubles);
   const tests=[];
   if(s.mode!=='sandbox'){
+    if(options.council)tests.push(['council',()=>s.commons?.queue.some(p=>!p.delegate)]);
     if(options.food)tests.push(['food',()=>foodReserve(s)===0]);
     if(options.water)tests.push(['water',()=>waterReserve(s).empty]);
     if(options.cash!=null)tests.push(['cash',()=>spendableMoney(s)<=options.cash]);

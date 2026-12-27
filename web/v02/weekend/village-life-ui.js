@@ -1,3 +1,4 @@
+import {renderCommons} from './commons-ui.js';
 import {applicants,welcomeHomes,welcomeResident} from './simulation.js';
 import {CAST,names,connections} from '../residents/roster.js';
 import {newcomers} from '../residents/newcomers.js';
@@ -169,6 +170,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   }
 
   const roda = card('The weekly roda', 'roda');
+  renderCommons(s,roda,again,notify);
   function reply(key,label,action){
     const button=el('button',label,roda);
     button.type='button';

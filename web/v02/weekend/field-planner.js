@@ -159,7 +159,7 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     if (!fixed || byId('confirm-field').disabled) return;
     const r=corners(a,b,rotation);
     const error=planField(state(),r.x,r.z,r.size,rotation,plan);
-    if (error) { draw(); return; }
+    if (error) { draw(); byId('field-cost').textContent=error; return; }
     finish(state().projects.at(-1).id);
   }
   function start() {

@@ -12,6 +12,12 @@ export function register(s,filter=''){
   const j=s.fieldNotes;
   if(!j)return ['Observations will begin when time moves.'];
   const rows=['Observations since Day '+day(j.since)+'. Only complete recorded days are compared.'];
+  if(!filter||filter==='habitat'){
+    for(const [k,r] of Object.entries(s.nature?.reaches||{})){
+      if(r.load||r.clean<.99)rows.push('River rows '+(k*8)+'–'+(k*8+7)+' · bank cover '+Math.round(100*r.buffer)+'% · cleanliness '+Math.round(100*r.clean)+'% · aquatic health '+Math.round(100*r.quality)+'%. Restore banks near manure runoff. Dirty intakes need extra pump power or more trips.');
+    }
+    for(const pit of Object.values(s.disposal||{}))rows.push('Covered pit at '+pit.x+', '+pit.z+' · '+decimal(pit.litres)+' / '+pit.capacity+' L · replacement from Day '+(day(pit.since)+90));
+  }
   if(j.camp!==undefined&&!j.entries.some(e=>e.kind==='arrival'&&!e.people.length))rows.push('Day '+day(j.camp)+' · Camp established.');
   if(j.orchard!==undefined&&!j.entries.some(e=>e.kind==='orchard'))rows.push('Day '+day(j.orchard)+' · First recorded orchard delivery.');
   if(s.mode==='sandbox')rows.push('Sandbox has unlimited supplies. Meal coverage, imports and household costs cannot measure self-sufficiency here.');
