@@ -1,16 +1,12 @@
-import {housingCoverage} from './housing-coverage.js';
-import {provisions,outlook} from './recovery-options.js';
-import {basicNeeds,waterReserve} from './basic-needs.js';
 import {calendar} from './weather.js';
-import {eventSites} from './village-life.js';
 import {brl} from './money.js';
-import {goalChapter,goalList} from './goals-ui.js';
 
 const day=t=>calendar(t).absoluteDay+1;
 const decimal=n=>Number(n.toFixed(2));
-export function register(s,filter=''){
-  const j=s.fieldNotes;
-  if(!j)return ['Observations will begin when time moves.'];
+// What the village has recorded: `figures` sum up complete days, `events` are dated, newest first.
+export function records(s,filter=''){
+  const j=s.fieldNotes, events=[];
+  if(!j)return {figures:['Observations will begin when time moves.'],events};
   const rows=['Observations since Day '+day(j.since)+'. Only complete recorded days are compared.'];
   if(!filter||filter==='habitat'){
     for(const [k,r] of Object.entries(s.nature?.reaches||{})){
@@ -55,89 +51,12 @@ export function register(s,filter=''){
     }
   }
   for(const y of [...j.years].reverse())rows.push('Year '+y.day/365+' · '+y.people+' residents · '+y.food+' portions · '+brl(y.money));
-  for(const e of j.entries)if(!filter||(filter==='orders'&&e.kind==='order')||(filter==='community'&&e.kind!=='order')||(filter==='food'&&['meeting','orchard'].includes(e.kind)))rows.push('Day '+day(e.time)+' · '+e.text+(e.kind==='gathering'&&e.people.length?' · '+e.people.map(id=>s.people.find(r=>r.id===id)?.name).join(', '):''));
-  if(rows.length===1)rows.push('No further observations for this period yet.');
-  return rows;
+  for(const e of j.entries)if(!filter||(filter==='orders'&&e.kind==='order')||(filter==='community'&&e.kind!=='order')||(filter==='food'&&['meeting','orchard'].includes(e.kind)))
+    events.push({day:'Day '+day(e.time),text:e.text+(e.kind==='gathering'&&e.people.length?' · '+e.people.map(id=>s.people.find(r=>r.id===id)?.name).join(', '):'')});
+  if(rows.length===1&&!events.length)rows.push('No further observations for this period yet.');
+  return {figures:rows,events};
 }
-
-export function notebook(s,open,defs,previous,act){
-  const section=document.createElement('section');
-  section.className='notebook';
-  const add=(parent,tag,label)=>{
-    const el=document.createElement(tag);el.textContent=label;parent.append(el);return el;
-  };
-  function page(id,title,expanded=false){
-    const item=add(section,'details','');
-    item.dataset.page=id;
-    item.open=previous?.querySelector('[data-page="'+id+'"]')?.open??expanded;
-    add(item,'summary',title);
-    return item;
-  }
-  function link(parent,label,screen,options){
-    const b=add(parent,'button',label);b.dataset.record=parent.dataset.page+'-'+screen;b.type='button';b.onclick=()=>open(screen,options);
-  }
-  if(!s.unpack&&s.stage==='playing'){
-    const story=s.mode!=='sandbox', supply=story?provisions(s):null, water=waterReserve(s);
-    const first=story&&day(s.time)<=7&&!!s.gear&&!s.hideGuide;
-    const guide=page('guide',first?'Around camp':story?'Camp guidance':'Living arrangements',first);
-    const chapter=act&&goalChapter(s);
-    if(chapter){
-      const goals=page('goals','Goals · '+chapter.title+' · '+(chapter.goals.length-chapter.left)+' of '+chapter.goals.length,!first);
-      if(s.goals?.hidden){
-        const show=add(goals,'button','Show goals beside the village');
-        show.type='button';show.onclick=()=>{act({unhide:true});show.remove();goals.querySelector('summary').focus();};
-      }
-      goals.append(goalList(s,chapter,act,true));
-    }
-    let hide;
-    if(first){
-      hide=add(guide,'button','Hide introductory guidance');
-      hide.onclick=()=>{s.hideGuide=true;guide.open=false;hide.remove();guide.querySelector('summary').textContent='Camp guidance';guide.querySelector('summary').focus();};
-    }
-    if(story){
-      const meals=supply.ready===1?'1 portion is ready.':supply.ready+' portions are ready.';
-      add(guide,'p',water.empty?'No usable drinking water. Check water sources and access.':
-        meals+' Your village usually needs '+s.people.length*3+' portions a day.');
-      link(guide,water.empty?'Check water':'Review meals',water.empty?'water':'food');
-      const more=page('needs','Food, water and work',!first&&(!supply.ready||water.empty));
-      for(const line of supply.lines)add(more,'p',line);
-      link(more,'Food purchases','food',{budget:true});
-      link(more,'Check shifts','finances');
-      add(more,'p',decimal(water.litres)+' L usable'+(water.hours==null?'':' · about '+decimal(water.hours)+' hours at current demand')+'. Drinking needs a clear path and at least half a litre in one enabled drinking tank.');
-      link(more,'Water and sanitation','water');
-    }
-    if(hide)guide.append(hide);
-    const living=story?page('living','Homes and shared life'):guide;
-    const places=housingCoverage(s);
-    const arrival=s.fieldNotes?.entries.find(e=>e.kind==='arrival'&&e.people.length&&day(s.time)-day(e.time)<7);
-    if(arrival)add(living,'p',arrival.text+' Recheck beds and water for the larger household.');
-    const sanitation=basicNeeds(s).find(x=>x.id==='sanitation');
-    add(living,'p',places.covered+' of '+places.total+' residents could rest in a home or tent with current access. Review assignments in Residents → Work & home.');
-    add(living,'p',sanitation.summary+' · '+sanitation.detail);
-    link(living,'Check buildings','directory');
-    add(living,'p',eventSites(s,'roda',defs).length?'There is a gathering place for the Sunday roda.':'A gathering place gives residents somewhere to meet on Sundays.');
-    link(living,'Neighbours','neighbours');
-    const received=s.finances?.categories;
-    if(story)add(living,'p','Recorded wages '+brl(received?.outsideWork||0)+' · sales '+brl(received?.sales||0)+'. Bookings and listings are still conditional.');
-  }
-  const ahead=page('outlook','Seven-day outlook');
-  for(const line of outlook(s))add(ahead,'p',line);
-  link(ahead,'Finances','finances');link(ahead,'Projects','directory');link(ahead,'Crafting','crafting');
-  const history=page('records','Village records',!!s.recordPriority);
-  const label=add(history,'label','Keep in view ');
-  const filter=add(label,'select','');
-  for(const [key,title] of Object.entries({'':'All records',food:'Meals and imports',power:'Energy',habitat:'Habitat and harvests',income:'Operating cash',community:'Community life',orders:'Workshop deliveries'}))
-    filter.add(new Option(title,key));
-  filter.value=s.recordPriority||'';
-  const rows=add(history,'div','');
-  const draw=()=>{
-    rows.replaceChildren();
-    for(const line of register(s,filter.value))add(rows,'p',line);
-  };
-  filter.onchange=()=>{
-    if(filter.value)s.recordPriority=filter.value;else delete s.recordPriority;
-    draw();
-  };
-  draw();
-  return section;
+export function register(s,filter=''){
+  const {figures,events}=records(s,filter);
+  return [...figures,...events.map(e=>e.day+' · '+e.text)];
 }

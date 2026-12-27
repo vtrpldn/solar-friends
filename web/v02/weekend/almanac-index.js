@@ -38,6 +38,9 @@ const topics = [
   ['finances','Transactions','payments ledger history expenses income money','ledger'],
   ['finances','Paid work in town','job bus wages book day shift income','cash'],
   ['finances','Seven-day outlook','forecast savings cash flow','cash'],
+  ['overview','This week','outlook forecast harvest arrivals coming up','week'],
+  ['overview','Village goals','next steps chapter progress','goals'],
+  ['overview','Village records','diary history observations statistics','records'],
   ['finances','Assets & store movements','ledger inventory stock investment costs','assets'],
   ['neighbours','Mutirão','work party help construction volunteer builders','mutirao'],
   ['neighbours','Weekend course','teach lessons income class','course'],
@@ -202,14 +205,13 @@ export function almanacIndex(dialog,screens,state,materials,open,directoryState)
           const value=source?.getAttribute(key);
           return value?'['+key+'="'+CSS.escape(value)+'"]':null;
         }).find(Boolean);
-        const expanded=[...main.querySelectorAll('.notebook details[open]')].map(el=>el.dataset.page);
         const craft=from==='crafting'?{
           section:$('crafting-screen').dataset.section,
           entry:main.querySelector('.craft-entry[aria-pressed=true]')?.dataset.craftFocus,
           list:main.querySelector('.craft-list')?.scrollTop,
           body:main.querySelector('.craft-detail-body')?.scrollTop
         }:null;
-        history.push({screen:from,focus,expanded,craft,directory,scroll:main.scrollTop,stock,stockFilter,ledgerScroll,section,filter,siteId,networkSearch});
+        history.push({screen:from,focus,craft,directory,scroll:main.scrollTop,stock,stockFilter,ledgerScroll,section,filter,siteId,networkSearch});
         if(history.length>32)history.shift();
       }
       current=next;
@@ -223,10 +225,6 @@ export function almanacIndex(dialog,screens,state,materials,open,directoryState)
     land(next,options) {
       const active=dialog.querySelector('.management-tabs .active');
       active?.scrollIntoView({block:'nearest'});
-      if(next==='overview'&&options.record){
-        const page=main.querySelector('.notebook [data-page="'+CSS.escape(options.record)+'"]');
-        if(page){page.open=true;page.querySelector('summary').focus();page.scrollIntoView({block:'start'});}
-      }
       if(options.stock || options.stockFilter) {
         $('stock-filter').value=options.stockFilter||'';
         const input=$('resource-search');
@@ -234,10 +232,10 @@ export function almanacIndex(dialog,screens,state,materials,open,directoryState)
         input.dispatchEvent(new Event('input'));
         if(!options.returning)input.focus();
       }
-      if(options.section && ['crafting','finances','neighbours'].includes(next)) {
+      if(options.section && ['crafting','finances','neighbours','overview'].includes(next)) {
         const section=next==='crafting'
           ? $('crafting-screen').querySelector('[data-craft-focus="section-'+options.section+'"]')
-          : main.querySelector('#'+(next==='finances'?'finance':'neighbours')+'-screen [data-page-section="'+options.section+'"]');
+          : main.querySelector('#'+({finances:'finance',overview:'village'}[next]||next)+'-screen [data-page-section="'+options.section+'"]');
         if(section) {
           section.click();
           if(!options.returning)main.querySelector('[data-page-section="'+options.section+'"],[data-craft-focus="section-'+options.section+'"]')?.focus();
@@ -262,7 +260,6 @@ export function almanacIndex(dialog,screens,state,materials,open,directoryState)
           $('network-search').value=options.networkSearch;
           $('network-search').dispatchEvent(new Event('input'));
         }
-        if(next==='overview')for(const d of main.querySelectorAll('.notebook details'))d.open=options.expanded.includes(d.dataset.page);
         main.scrollTop=options.scroll;
         if(options.focus){
           const target=dialog.querySelector(options.focus);

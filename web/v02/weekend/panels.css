@@ -49,8 +49,6 @@
 :is(#management,#people,#selection,#projects-panel,#cultivation-panel) summary {
   margin:0; color:var(--panel-green); font-size:14px; font-weight:650; line-height:1.45;
 }
-#management .notebook summary { font-size:18px; font-weight:700; }
-#management .notebook details { margin:0; }
 #management .node-actions button { font-size:14px; }
 #management :is(#source-guide,#local-production) { padding:0; margin-top:0; border-top-style:solid; border-radius:10px; background:var(--panel-card); border-color:var(--panel-rule); }
 #management :is(#source-guide,#local-production)[open] > summary { color:var(--panel-on-green); background:var(--panel-green); border-radius:9px 9px 0 0; }

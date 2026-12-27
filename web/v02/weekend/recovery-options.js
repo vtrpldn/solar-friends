@@ -4,12 +4,10 @@ import {foodOrderQuote,usefulFoodOrder,groceryBlocker,PROJECTS,PROCESSES,MATERIA
 import {foodPortions,foodReserve,countPortions} from './food-storage.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
 import {purchaseQuantity} from './trip-state.js';
-import {dayShiftOffer} from './outside-work.js';
 import {brl} from './money.js';
-import {plannedFood,weekAhead,weekAheadText} from './money-ahead.js';
+import {plannedFood,weekAhead} from './money-ahead.js';
 import {upcomingMilestones,milestoneTime} from './time-skip-milestones.js';
-import {recentDays} from './finances.js';
-import {buildingMoney,collectionBudget} from './procurement-budget.js';
+import {names} from '../residents/roster.js';
 
 export function provisions(s){
   const incoming=inboundFood(s);
@@ -49,35 +47,48 @@ export function provisions(s){
   return {lines,plan,q,ready};
 }
 
-export function outlook(s){
-  const result=[];
+// The coming week in a few lines: how money and food end up, and what arrives when.
+export function weekSummary(s){
+  const coming=[], add=(when,title,detail)=>coming.push({when,title,detail});
+  let money=null,food=null;
   if(s.mode!=='sandbox'){
-    const f=recentDays({...s,finances:{...s.finances}});
-    const freight=collectionBudget(s).cost;
-    result.push('Savings '+brl(s.money)+' · protected freight '+(Number.isFinite(freight)?brl(freight):'unresolved')+' · for building '+brl(buildingMoney(s))+'.');
-    result.push(weekAheadText(s,weekAhead(s,PROJECTS,PROCESSES,MATERIALS)));
-    if(f.days)result.push('Last '+f.days+' complete '+(f.days===1?'day':'days')+' · '+brl(Math.abs(f.mean))+(f.mean<0?' spent':' earned')+' a day on average, without building.');
-    result.push(counted(foodPortions(s),'portion')+' in stores · '+counted(inboundFood(s).length,'food order')+' in transit.');
+    const week=weekAhead(s,PROJECTS,PROCESSES,MATERIALS);
+    const flows=[[week.wages,'wages'],[week.sales,'sales'],[-week.groceries,'groceries'],[-week.power,'grid power'],[-week.supplies,'feed, seeds and repairs']]
+      .filter(([n])=>n).map(([n,what])=>(n<0?'−':'+')+brl(Math.abs(n))+' '+what);
+    money={low:week.after<0||!!week.runsOut,
+      value:week.after<0?brl(-week.after)+' short':'About '+brl(week.after)+' left',
+      detail:(week.runsOut?'Money runs out in about '+counted(week.runsOut,'day')+'. ':'')+
+        (flows.length?flows.join(' · ')+'. ':'')+(week.workers?'':'Nobody has town work ahead. ')+'New building is not counted.'};
+    // Forecasting may create missing food lots, so it works on a copy.
     const copy={...s,materials:{...s.materials},foodStorage:structuredClone(s.foodStorage)};
     const supply=pantryForecast(copy,7,plannedFood(copy,PROJECTS,PROCESSES));
-    result.push(supply.served+' of '+supply.target+' portions for seven days are in stores, on their way or can be cooked from stored crops. The estimate buys the rest.');
-    const offers=s.people.map(r=>({...dayShiftOffer(s,r),name:r.name}));
-    const available=offers.filter(o=>o.available).sort((a,b)=>a.day-b.day);
-    const pending=offers.filter(o=>['queued','outbound','away','inbound'].includes(o.status));
-    for(const o of [...pending,...available.slice(0,1)]){
-      result.push(o.name+' · '+o.job+' · Day '+(o.day+1)+' · '+o.hours+' hours · '+brl(o.pay)+' gross less '+brl(o.fare)+' travel, '+brl(o.pay-o.fare)+' net if completed. '+o.reason);
-    }
-    if(!available.length&&!pending.length&&offers.length)result.push('No current shift offer. '+offers[0].name+' · '+offers[0].reason);
-    result.push('The shift offer above is not in the estimate until you book it.');
+    const rest=supply.shortfall>0;
+    food={low:rest&&s.emergencyFood===false,
+      value:supply.served+' of '+supply.target+' portions covered',
+      detail:'By stores, orders and crops waiting to be cooked. '+
+        (rest&&week.harvest?'Ripening crops should add '+week.harvest+'. ':'')+
+        (!rest?'':s.emergencyFood===false?'Automatic food buying is off.':'Groceries cover the rest.')};
   }
   for(const trip of [s.trip,s.secondTrip,s.delivery]){
-    if(trip&&!trip.saleOnly&&!trip.project&&!trip.shipments&&!purchaseQuantity(trip,MATERIALS)){
-      if(trip.foodSpoiled)result.push('Spoiled in transit · no usable food left in this order.');
+    if(!trip||trip.saleOnly)continue;
+    if(!trip.project&&!trip.shipments&&!purchaseQuantity(trip,MATERIALS)){
+      if(trip.foodSpoiled)add('On the way','Spoiled food order','No usable food is left in it.');
       continue;
     }
-    if(trip&&!trip.saleOnly)result.push('Incoming · '+(trip.shipments||trip.project?'building supplies':trip.material?.replaceAll('_',' ')||'supplies')+' · '+(trip.phase||'supplier delivery')+'. Available after unloading.');
+    const cargo=trip.shipments||trip.project?'Building supplies':trip.material?.replaceAll('_',' ')||'Supplies';
+    add('On the way',cargo[0].toUpperCase()+cargo.slice(1),(trip.phase?trip.phase[0].toUpperCase()+trip.phase.slice(1):'Supplier delivery')+'. Available after unloading.');
   }
-  for(const e of upcomingMilestones(s,7,{projects:PROJECTS}).filter(e=>e.withinSkip))
-    result.push(e.title+' · '+milestoneTime(e)+' · '+e.detail);
-  return result;
+  for(const a of s.community?.arrivals||[])add('Day '+(a.day+1),names[a.id]+' moves in','A bed is kept for them.');
+  const groups=new Map();
+  for(const e of upcomingMilestones(s,7,{projects:PROJECTS}).filter(e=>e.withinSkip)){
+    if(!e.group){add(milestoneTime(e),e.title,e.detail);continue;}
+    if(!groups.has(e.group)){
+      groups.set(e.group,{now:0,later:0,row:coming.length});
+      add(milestoneTime(e),e.group+' ready to harvest','');
+    }
+    const g=groups.get(e.group);
+    if(e.remaining)g.later++;else g.now++;
+    coming[g.row].detail=[g.now&&counted(g.now,'bed')+' ready now',g.later&&(g.now?g.later+' more':counted(g.later,'bed'))+' during the week'].filter(Boolean).join(' · ');
+  }
+  return {money,food,coming};
 }

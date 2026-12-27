@@ -1,6 +1,7 @@
 import {reserveDays} from './food-storage.js';
 import {PROJECTS, PROCESSES, MATERIALS, materialText, storageCapacity, storedMaterials} from './simulation.js';
-import {amount, outOf} from './amounts.js';
+import {amount, counted, outOf} from './amounts.js';
+import {housingCoverage} from './housing-coverage.js';
 import {siteJobs} from './lens-data.js';
 import {basicNeeds, batteryReserve, waterReserve, formatPower} from './basic-needs.js';
 import {projectLabel} from './project-names.js';
@@ -82,10 +83,21 @@ export function villageReport(s) {
     add(!forecast.portions,'Food reserve short by '+forecast.shortfall+' portions',
       forecast.served+' of '+forecast.target+' portions covered after spoilage. Check grocery costs, incoming orders and local ingredients.','Open Food','food');
   }
+  // The same line the alerts and Systems draw: under a day in hand, even with more on the way.
+  const foodDays=forecast&&s.people.length?forecast.portions/(s.people.length*3):null;
+  if(foodDays!==null&&foodDays<1&&!forecast.shortfall)
+    add(!forecast.portions,forecast.portions?'Less than a day of food':'No ready food',
+      counted(forecast.portions,'portion')+' ready. Orders and crops waiting to be cooked should cover the reserve.','Open Food','food');
   if(power.status==='alert') add(true,'Power shortage',power.detail+'. Check supply and connections.','Check power','power',{filter:'attention'});
   const tank=Object.values(s.infrastructure.nodes).find(n=>wasteWarnings(n).length);
   if(tank || sanitation.status==='alert') add(true, tank?'Waste tank needs service':'Sanitation blocked',
     tank?wasteWarnings(tank).join(' · '):sanitation.detail,'Review sanitation','water',{siteId:tank?.id,filter:'attention'});
+  const beds=s.unpack?null:housingCoverage(s);
+  if(beds?.uncovered.length) {
+    const without=s.people.filter(r=>beds.uncovered.includes(r.id)).map(r=>r.name);
+    add(false,without.length===1?without[0]+' has no bed':without.length+' residents have no bed',
+      (without.length===1?'':without.join(', ')+'. ')+'No home or tent with space can be reached.','Compare buildings','directory');
+  }
   if(!sandbox && stock>=capacity) add(true,'Stores are full','Free up space for deliveries and harvests.','Review stock','resources');
   const stalled=rows.filter(r=>r.attention);
   if(stalled.length) add(false,stalled.length+' building'+(stalled.length===1?' needs':'s need')+' attention',
@@ -99,18 +111,27 @@ export function villageReport(s) {
         ['Pantry',yesterday.food-prior.food,' portions','food',3*s.people.length],
         ['Savings',yesterday.money-prior.money,' reais','finances',Math.max(1,s.commons.rules.limit)]];
       const [name,delta,unit,screen]=changes.sort((a,b)=>Math.abs(b[1])/b[4]-Math.abs(a[1])/a[4])[0];
-      if(Math.abs(delta)>=.1)add(false,'Yesterday · '+name+' '+(delta>0?'+':'')+delta.toFixed(1)+unit,
+      if(Math.abs(delta)>=.1){
+        add(false,'Yesterday · '+name+' '+(delta>0?'+':'')+delta.toFixed(1)+unit,
         'Largest shift relative to the reserve, one day of food or the investment threshold. '+yesterday.imports+' food units from town, '+yesterday.harvest+' kg harvested.'+(yesterday.hungry?' Someone went hungry.':''),'Check '+name.toLowerCase(),screen);
+        // A change to know about, not a problem to solve.
+        issues.at(-1).note=true;
+      }
     }
     if(s.commons.queue.length)add(false,'Community decisions',s.commons.queue[0].label+' · '+s.commons.queue[0].status,'Review proposals','neighbours',{section:'roda'});
   }
   issues.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
+  // The figure a player decides with comes first: how long it lasts, or whether it is enough.
+  const lasts=days=>days>30?'Over a month':days>=2?amount(days)+' days':amount(days*24)+' h';
   const readings=[
-    {name:'Drinking water',value:amount(water.litres)+' L',text:sandbox?'Hydration maintained':water.hours==null?'No local demand':(water.hours>=48?amount(water.hours/24)+' days':amount(water.hours)+' h')+' at current use',key:'water',unit:'L',screen:'water'},
-    {name:'Ready food',value:sandbox?'Unlimited':amount(forecast.portions)+' portions',text:sandbox?'Sandbox':forecast.served+' / '+forecast.target+' over '+amount(reserveDays(s))+' days',key:'meals',unit:'portions',screen:'food'},
-    {name:'Usable battery',value:amount(battery.available)+' kWh',text:battery.disconnected?amount(battery.disconnected)+' kWh switched off':power.summary,key:'power',unit:'kWh',screen:'power'},
-    {name:'Savings',value:sandbox?'Unlimited':brl(s.money),text:sandbox?'Sandbox':brl(buildingMoney(s))+' for building',key:'money',unit:'',screen:'finances'}
+    {name:'Water',value:sandbox?'Plenty':water.empty?'None':water.hours==null?amount(water.litres)+' L':lasts(water.hours/24),
+      text:amount(water.litres)+' L to drink',low:!sandbox&&(water.low||water.empty),key:'water',screen:'water'},
+    {name:'Food',value:sandbox?'Unlimited':!forecast.portions?'None':foodDays===null?counted(forecast.portions,'portion'):lasts(foodDays),
+      text:sandbox?'Sandbox':counted(forecast.portions,'portion')+' ready',low:!!forecast&&(foodDays!==null&&foodDays<1||!!forecast.shortfall),key:'meals',screen:'food'},
+    {name:'Power',value:power.summary,text:battery.capacity?amount(battery.available)+' kWh in batteries':battery.disconnected?amount(battery.disconnected)+' kWh switched off':'No batteries',
+      low:power.status==='alert',key:'power',screen:'power'},
+    {name:'Savings',value:sandbox?'Unlimited':brl(s.money),text:sandbox?'Sandbox':brl(buildingMoney(s))+' for building',
+      low:!sandbox&&buildingMoney(s)===0,key:'money',screen:'finances'}
   ];
-  return {issues,readings,sandbox,stock,capacity,built:rows.filter(r=>!r.building).length,
-    building:rows.filter(r=>r.building).length,sanitation,stalled:stalled.length};
+  return {issues,readings,sandbox,built:rows.filter(r=>!r.building).length,building:rows.filter(r=>r.building).length};
 }
