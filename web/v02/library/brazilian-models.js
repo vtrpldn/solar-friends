@@ -7,6 +7,8 @@ const sides = [-1, 1];
 const colours = {
   lime: '#f1e8cd', cement: '#c9bfad', pale: '#d3cbb8', cool: '#c2beb0',
   blue: '#337c88', indigo: '#32475a', ochre: '#e7a340', bean: '#8d3840',
+  adobe: '#a87650', adobeDry: '#c39a6b', clay: '#a5694a', clayLight: '#c08a68', block: '#b58a5c', blockLight: '#c7a274',
+  brick: '#a3533a', brickLight: '#bd6a49',
   guava: '#ee6643', straw: '#cfaa6c', moss: '#558342', jungle: '#357050',
 };
 const paints = Object.fromEntries(Object.entries(colours).map(([key, color]) => {
@@ -374,13 +376,16 @@ function quintal(g, stage, growth=4) {
 
 export function createBrazilianFacility(id, stage=2, production) {
   const g = new THREE.Group();
-  if(INDUSTRY[id]){industryModel(g,id,stage);return g;}
+  if(INDUSTRY[id]){industryModel(g,id,stage,production);return g;}
   const draw = {calcadao, 'seed-house': seedHouse, 'solar-dryer': solarDryer, quintal}[id];
   draw(g, stage, production);
   return g;
 }
 
-function industryModel(g,id,stage){
+// `drying` is goods:rows on the floor:courses in the stacks (see growth-look.js). The catalog
+// shows a full floor.
+function industryModel(g,id,stage,drying=''){
+  const [goods='brick',floorRows,courses=0]=drying?drying.split(':'):[];
   const width=INDUSTRY[id].size[0]*2-.6;
   box(g,width,.12,3.4,'earth',0,.06,0);
   for(const z of sides)box(g,width,.12,.13,'stone',0,.15,z*1.62);
@@ -392,12 +397,20 @@ function industryModel(g,id,stage){
     if(stage===2)gableRoof(g,width+.25,3.55,2.35,.65);
   }
   const plank=(x,y,z,w,d)=>box(g,w,.1,d,'timberLight',x,y,z);
-  const blocks=(y,n)=>{for(let i=0;i<n;i++)for(let j=0;j<4;j++)
-    dye(box(g,.52,.16,.28,'earth',(i-(n-1)/2)*.6,y,(j-1.5)*.38),i%2?'ochre':'guava');};
+  // Raw earth dries from a damp brown to a pale buff, a row at a time.
+  const tones=goods==='block'?['block','blockLight']:goods==='clay'?['clay','clayLight']:['adobe','adobeDry'];
+  const blocks=(y,n,filled=n)=>{for(let i=0;i<filled;i++)for(let j=0;j<4;j++)
+    dye(box(g,.52,.16,.28,'earth',(i-(n-1)/2)*.6,y,(j-1.5)*.38),tones[(i+(j>>1))%2]);};
+  // Bricks set on edge in crossed courses, with air between them.
+  const stack=(x,z,levels,length)=>{for(let level=0;level<levels;level++){
+    const along=level%2,n=along?2:Math.max(2,Math.floor(length/.3));
+    for(let i=0;i<n;i++)dye(along?box(g,length,.2,.2,'earth',x,.3+level*.21,z+(i-.5)*.28)
+      :box(g,.17,.2,.5,'earth',x+(i-(n-1)/2)*(length-.17)/(n-1),.3+level*.21,z),tones[along?0:i%2]);
+  }};
   if(id==='kiln'){
     for(let i=0;i<(stage===1?3:9);i++){
       const r=1.33-Math.max(0,i-4)*.16;
-      dye(cylinder(g,r-.04,r,.21,'tile',0,.23+i*.21,0,14),i%2?'bean':'guava');
+      dye(cylinder(g,r-.04,r,.21,'tile',0,.23+i*.21,0,14),i%2?'brick':'brickLight');
     }
     if(stage===2){
       cylinder(g,.32,.5,.9,'tile',0,2.34,0,10);
@@ -406,7 +419,11 @@ function industryModel(g,id,stage){
     }
   }else if(id==='adobe-yard'){
     for(const z of [-1,0,1])plank(0,.19,z,4.9,.68);
-    if(stage===2)blocks(.32,8);
+    if(stage===2){
+      blocks(.32,8,+(floorRows??8));
+      // Cured bricks wait along the back edge, clear of the drying boards.
+      if(+courses)for(const x of [-1.35,1.35])stack(x,-1.27,+courses,2.3);
+    }
   }else if(id==='bamboo-tank'){
     dye(box(g,4.95,.76,1.85,'stone',0,.5,0),'blue');
     if(stage===2){
@@ -419,13 +436,19 @@ function industryModel(g,id,stage){
     if(stage===1)return;
     if(id==='drying-rack'){
       for(const y of [.4,1.58])plank(0,y,0,2.65,1.65);
-      for(const y of [.54,1.14,1.72])blocks(y,4);
+      const rows=+(floorRows??4);
+      if(goods==='poles'||goods==='straw')for(const y of rows>2?[.54,1.14,1.72]:[1.14])for(let i=0;i<6;i++)
+        dye(box(g,2.5,.1,.1,'timberLight',0,y,(i-2.5)*.24),goods==='poles'?i%2?'moss':'straw':'straw');
+      else for(const y of +courses?[1.14,1.72]:[.54,1.14,1.72])blocks(y,4,rows);
+      if(+courses)stack(0,0,Math.min(3,+courses),2.3);
     }else if(id==='press'){
       for(const x of sides)dye(box(g,.16,1.25,.26,'stone',x*.68,1.6,0),'blue');
       dye(box(g,1.52,.18,.55,'stone',0,2.17,0),'blue');
       cylinder(g,.1,.1,.67,'stone',0,1.79,0);
       beam(g,[0,2.23,0],[1.4,2.75,0],.1,'timber');
-      box(g,1.17,.24,.6,'tile',0,1.24,0);
+      dye(box(g,1.17,.24,.6,'earth',0,1.24,0),'block');
+      if(+floorRows)for(let i=0;i<+floorRows*2;i++)dye(box(g,.5,.18,.3,'earth',(i-2.5)*.56,.22,1.2),'block');
+      if(+courses)stack(0,-1.2,+courses,2.3);
     }else if(id==='weaving'){
       for(let i=-8;i<=8;i++)box(g,.09,1.25,.06,'timberLight',i*.12,1.61,0);
       for(let i=0;i<8;i++)dye(box(g,2.22,.1,.06,'earth',0,1.1+i*.14,.06),i%3?'straw':'blue');

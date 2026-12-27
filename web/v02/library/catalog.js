@@ -1281,7 +1281,7 @@ for (const id of nativeTrees) {
       if(stage) {beam(g,[0,.65,0],[.35,.8,0],.1,'leaf');cylinder(g,.07,.09,.65,'leaf',.35,1.1,0,8);}
     }else{
       const stem = id==='jucara' ? h : h*.8;
-      cylinder(g,stage?.06:.025,stage?.11:.04,stem,'timber',0,stem/2,0,6);
+      cylinder(g,stage?.06:.025,stage?.11:.04,stem,id==='embauba'?'stone':'timber',0,stem/2,0,6);
       for(let n=0;n<(stage?5:3);n++){
         const a=n*2.4,y=h*(.65+(n%2)*.13),r=stage?.55:.22;
         if(['jucara','acai','caranda','butia','licuri','buriti','acuri'].includes(id)) {
