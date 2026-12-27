@@ -1,3 +1,4 @@
+import {amount} from '../web/v02/weekend/amounts.js';
 import assert from 'node:assert/strict';
 import {launchBrowser} from './browser.mjs';
 import {serve} from './serve.mjs';
@@ -23,7 +24,7 @@ try {
     const stat = name => page.locator('#management-stats > div').filter({hasText:name}).locator('strong').innerText();
     assert.equal(await stat('Local generation'),'0 W');
     assert.equal(await stat('Demand'),'0 W');
-    assert((await page.innerText('#grid-power-status')).includes(imported.toFixed(1)+' kWh total'));
+    assert((await page.innerText('#grid-power-status')).includes(amount(imported)+' kWh total'));
     assert.equal(await stat('Local share since arrival'),expected);
     await page.close();
   }

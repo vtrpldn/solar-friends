@@ -17,7 +17,7 @@ try{
  await page.locator('#weather-summary').click();assert(await page.locator('#weather-forecast').isVisible());assert.match(await page.locator('#weather-forecast').innerText(),/Day 3/);await page.screenshot({path:`${out}/forecast.png`});await page.locator('#weather-summary').click();
  await page.locator('[data-panel-toggle="projects-panel"]').click();await page.locator('#completed-title').click();
  await page.locator('#completed-tasks button').filter({hasText:'Cultivated field'}).first().click();await page.locator('#farm-inspect-bed').click();await page.waitForSelector('#farm-bed');assert.match(await page.locator('#cultivation-panel').innerText(),/Failed|failed/);
- const clear=page.locator('[data-farm-action="clear"]');assert(await clear.isEnabled());await page.screenshot({path:`${out}/failed-crop.png`});page.once('dialog',dialog=>dialog.accept());await clear.click();assert.match(await page.locator('#cultivation-panel').innerText(),/queued|pending/);await page.locator('#close-farm').click();
+ const clear=page.locator('[data-farm-action="clear"]');assert(await clear.isEnabled());await page.screenshot({path:`${out}/failed-crop.png`});await clear.click();await page.locator('.building-decision').getByRole('button',{name:'Clear crop'}).click();assert.match(await page.locator('#cultivation-panel').innerText(),/queued|pending/);await page.locator('#close-farm').click();
  await page.locator('#systems-menu > summary').click();
  await page.locator('#systems-menu [data-manage="resources"]').click();assert.match(await page.locator('#production-sites').innerText(),/feed 0.00 kg.*drinking water 0.0 L/);await page.screenshot({path:`${out}/animal-care.png`});await page.keyboard.press('Escape');
  await page.locator('#systems-menu > summary').click();
