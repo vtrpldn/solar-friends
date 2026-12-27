@@ -3,13 +3,15 @@ import {FOOD_SERVINGS,FOOD_DAYS,ensureFoodStorage} from './food-storage.js';
 import {pendingUnits,shelfUnits} from './food-policy.js';
 import {DRYING} from './solar-drying.js';
 import {HOUR} from './weather.js';
+import {isFishing} from './marine.js';
+import {catchKeeps} from './fishing-plan.js';
 import {tendedProjects} from './wild-land.js';
 
 // Stock targets apply to repeatable batches, never to land management,
-// livestock, fishing, installations or one-time equipment repairs.
+// livestock, installations or one-time equipment repairs.
 const productionKinds=new Set(['supply-5','workshop','kitchen','camp-kitchen','solar-dryer',
   'compost','seedling-bench','seed-house','earthworks','press','adobe-yard','drying-rack',
-  'bamboo-tank','weaving','carpentry','sorting','kiln','biodigester']);
+  'bamboo-tank','weaving','carpentry','sorting','kiln','biodigester','fishing-pier']);
 export const mainProduct=recipe=>Object.keys(recipe.output)[0];
 export function acceptsTarget(site,defs,recipe){
   const def=defs[site.key];
@@ -50,6 +52,7 @@ export function targetPlan(s,site,recipes,api){
   if(stock>=target)return wait('Target met.');
   const blocked=api.blocker(s,site.id,recipe);
   if(blocked)return wait(blocked);
+  if(isFishing(recipe)&&!catchKeeps(s,recipe))return wait('The stores hold as much fresh food as people can eat before it spoils.');
   if(Object.keys(batch.input).some(id=>FOOD_SERVINGS[id])){
     const left=Object.entries(FOOD_SERVINGS).reduce((n,[id,size])=>
       n+Math.floor(Math.max(0,(s.materials[id]||0)-(batch.input[id]||0))/size),0);

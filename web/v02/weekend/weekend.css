@@ -1809,6 +1809,7 @@ header > .time { display: grid; grid-template-columns: auto auto; gap: 5px 10px;
 .skip-summary-quiet { margin: 28px 0; font-size: 14px; line-height: 1.6; text-align: center; }
 .skip-summary-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; font-size: 14px; color: var(--muted); }
 .skip-summary-foot button { margin: 0; }
+#skip-summary-body dd button { margin: 0 0 0 8px; padding: 3px 9px; font-size: 12px; }
 
 /* Developer tools: one quiet fold in the main menu and View & options. */
 .dev-tools { font-size: 12px; text-align: left; }

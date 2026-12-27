@@ -1,6 +1,7 @@
 import {practise} from './resident-decisions.js';
+import {STARTING_BUDGETS} from './starting-budgets.js';
 import { brl } from "./money.js";
-import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze} from './animal-care.js';
+import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze,rationFor,herdOf,daysOfCare} from './animal-care.js';
 import {projectMaterials} from './project-materials.js';
 import {tendedProjects,projectExists} from './wild-land.js';
 import {activeTrips} from "./trip-state.js";
@@ -22,7 +23,7 @@ const upkeepKind=kind=>{
  return known;
 };
 export const ANIMAL_CARE=ANIMAL_RATIONS;
-export function upkeep(s){return s.upkeep??={version:1,automatic:true,dailyBudget:100,day:-1,used:0,vehicles:[{condition:100,km:0},{condition:100,km:0}],jobs:[]};}
+export function upkeep(s){return s.upkeep??={version:1,automatic:true,dailyBudget:100,restockBudget:STARTING_BUDGETS.restock,day:-1,used:0,vehicles:[{condition:100,km:0},{condition:100,km:0}],jobs:[]};}
 export function animalCareError(s,p,kind){
  if(s.mode==='sandbox')return 'Animal supplies are unlimited in sandbox.';
  const care=ANIMAL_CARE[kind];
@@ -30,8 +31,8 @@ export function animalCareError(s,p,kind){
     (p.key==='goat-pasture-empty'&&!p.stocked))return 'Choose a completed site with animals.';
  if(s.upkeep?.jobs.some(j=>j.target===p.id&&j.care&&!j.done))return 'Care already queued.';
  // At most two whole rations fit. Residents always bring one full ration.
- const a=p.animalCare;
- if(a&&(a.feed>care.fodder||a.water>care.water))return 'No room for another full ration yet.';
+ const a=p.animalCare,ration=rationFor(p,kind);
+ if(a&&(a.feed>ration.fodder||a.water>ration.water))return 'No room for another full ration yet.';
  return '';
 }
 // Care usually starts six hours before the troughs empty. From 17:00,
@@ -47,6 +48,7 @@ export function queueAnimalCare(s,p,kind){
  if(message)return message;
  ensureAnimalCare(s,p,kind);
  const job={target:p.id,care:kind,work:0,partsPaid:false,done:false};
+ if(herdOf(p)>1)job.herd=herdOf(p);
  if(kind==='goat_pasture')job.graze=canGraze(p);
  upkeep(s).jobs.push(job);
  return '';
@@ -108,7 +110,11 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
     animalStep(s,p,d.kind,dt);
     const job=u.jobs.find(j=>j.target===p.id&&j.care&&!j.done);
     // Grass can recover while the resident waits for supplies.
-    if(job&&!job.partsPaid&&d.kind==='goat_pasture')job.graze=canGraze(p);
+    if(job&&!job.partsPaid){
+      if(d.kind==='goat_pasture')job.graze=canGraze(p);
+      if(herdOf(p)>1)job.herd=herdOf(p);
+      else delete job.herd;
+    }
     if(!job&&needsRation(s,p))queueAnimalCare(s,p,d.kind);
   }
   if(interval){
@@ -122,8 +128,13 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
  for(let i=0;i<2;i++)if(u.automatic&&u.vehicles[i].condition<70&&!u.jobs.some(j=>j.vehicle===i&&!j.done))u.jobs.push({vehicle:i,work:0,partsPaid:false,done:false});
  if(u.jobs.length)u.jobs=u.jobs.filter(j=>!j.done&&(j.vehicle!==undefined||projectExists(s,defs,j.target)));
 }
+// The ration a job brings, for the herd it was queued to feed.
+export function careSupplies(job){
+ const care=ANIMAL_CARE[job.care],n=job.herd??1;
+ return {fodder:care.fodder*n,water:care.water*n,work:care.work};
+}
 export function serviceParts(job){
- if(job.care)return {fodder:ANIMAL_CARE[job.care].fodder-(job.graze?1:0)};
+ if(job.care)return {fodder:careSupplies(job).fodder-(job.graze?1:0)};
  return job.replacementParts||(job.soil?{compost:job.compost}:job.battery?{batteries:1,electrical:1}:{tools:1,hardware:1});
 }
 export const serviceCost=(parts,materials)=>Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
@@ -133,7 +144,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
   if(careOnly&&!j.care)return false;
   if(!j.care&&s.people.some(other=>other!==r&&other.action==='service'))return false;
   const node=s.infrastructure?.nodes[j.target];
-  if(j.care&&!j.waterPaid&&node&&node.water[0]+1e-8<ANIMAL_CARE[j.care].water){
+  if(j.care&&!j.waterPaid&&node&&node.water[0]+1e-8<careSupplies(j).water){
    j.status='Waiting for animal drinking water';return false;
   }
   if(j.done||!(u.automatic||j.requested||j.care||j.soil)||(j.person&&j.person!==r.id&&s.people.some(p=>p.id===j.person&&(p.action==='service'||(p.action==='collect'&&!p.operation&&!p.job&&!p.stockRun))))||(j.vehicle!==undefined&&activeTrips(s).some(t=>t.vehicle===j.vehicle)))return false;
@@ -166,7 +177,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
  if(!job)return false;
  const p=job.vehicle===undefined?s.projects.find(p=>p.id===job.target):null;
  if(job.vehicle===undefined&&!p){job.done=true;return false;}
- const care=ANIMAL_CARE[job.care];
+ const care=job.care&&careSupplies(job);
  // Reserve the errand on departure. Only a resident still collecting for
  // upkeep or servicing the site holds the claim through the next turn.
  if(job.person!==r.id){
@@ -200,7 +211,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
    if(job.graze)a.grassKg-=1;
    a.feed+=care.fodder;
    a.water+=care.water;
-   p.careUntil=s.time+Math.min(a.feed/(care.fodder/care.days),a.water/(care.water/care.days))*GAME_DAY;
+   p.careUntil=s.time+daysOfCare(p,job.care)*GAME_DAY;
   }else if(job.soil)p.soilFertility=Math.min(1,(p.soilFertility??1)+.3);
   else if(job.replacementParts){p.assetAgeDays=0;p.condition=100;}
   else if(job.battery)p.batteryAgeDays=0;
@@ -214,9 +225,10 @@ export function upkeepText(s){const u=upkeep(s);return `${u.jobs.length} service
 function validCareJobs(s,jobs){
  const reserved=new Set();
  for(const j of jobs){
-  if(!j.care){if(j.graze!==undefined)return false;continue;}
+  if(!j.care){if(j.graze!==undefined||j.herd!==undefined)return false;continue;}
   if(j.vehicle!==undefined||j.soil||j.battery||j.replacementParts)return false;
   const p=s.projects.find(p=>p.id===j.target);
+  if(j.herd!==undefined&&j.herd!==2)return false;
   if(!p?.animalCare||j.care!==(p.key==='goat-pasture-empty'&&p.stocked?'goat_pasture':p.key))return false;
   if(j.waterPaid!==undefined&&(typeof j.waterPaid!=='boolean'||(j.waterPaid&&!j.partsPaid)))return false;
   if((j.done||j.work>0)&&!j.waterPaid)return false;

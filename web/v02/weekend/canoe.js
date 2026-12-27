@@ -86,11 +86,13 @@ export function canoePose(c,time) {
     fishing,cast,net:c.net,bite:tug*cast,range:c.castRange,caught:!!c.caught,stage,u};
 }
 
-export function netTripPossible(s,p){
+// `work` is what is left of the set, so a crew never rows out for a tide that
+// closes before the net is full.
+export function netTripPossible(s,p,work=1){
   const lane=fishingLane(s,p);
   if(!lane)return false;
   const travel=['board','out','cast'].reduce((t,stage)=>t+duration({...lane,stage}),0);
-  return netOpen(s.time)&&netOpen(s.time+travel+1);
+  return netOpen(s.time)&&netOpen(s.time+travel+Math.max(1,work));
 }
 export function canPaddle(s,r,p){
   return !s.rain && r.energy>=65 && Math.min(r.needs.hunger,r.needs.hydration,r.needs.bladder,r.needs.bowels)>55 &&

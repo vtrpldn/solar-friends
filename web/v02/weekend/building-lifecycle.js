@@ -1,4 +1,4 @@
-import {shelterGoats} from './animal-care.js';
+import {shelterGoats,herdOf,HERD_SIZE} from './animal-care.js';
 import {recoveryRate} from '../library/physical-calibration.js';
 import {eventSiteError} from './village-life.js';
 import {installedProjectMaterials} from './project-materials.js';
@@ -8,6 +8,7 @@ export function removalYield(p,defs,recipes,mode){
  const items=installedProjectMaterials(p,defs);
  for(const recipe of [p.solarUpgrade&&'solar_upgrade',p.coldStorage&&'cold_storage',p.desalination&&'desalination'])if(recipe)for(const [id,n]of Object.entries(recipes[recipe].input))items[id]=(items[id]||0)+n;
  if(p.key==='goat-pasture-empty'&&p.stocked)items.goats=(items.goats||0)+2;
+ if(herdOf(p)>1){const goats=defs[p.key].kind==='goat_pasture';items[goats?'goats':'hens']=(items[goats?'goats':'hens']||0)+HERD_SIZE[goats?'goat_pasture':'coop'];}
  const recovered={},lost={};
  for(const [id,n]of Object.entries(items)){
   const living=['goats','hens','bees'].includes(id);
@@ -126,7 +127,7 @@ export function removalStep(s,r,dt,api){
  }
  const {recovered,lost}=removalYield(p,api.defs,api.recipes,job.mode);
  const remaining={...s,projects:s.projects.filter(a=>a.id!==p.id)};
- if(recovered.goats>=2&&s.mode!=="sandbox")shelterGoats(s,p);
+ if(s.mode!=="sandbox")for(let n=2;n<=(recovered.goats||0);n+=2)shelterGoats(s,p);
  for(const [id,n]of Object.entries(recovered))if(n)api.change(s,id,n);
  const sys=s.infrastructure,node=sys?.nodes[p.id];
  if(node){sys.account.waterLost+=node.water.reduce((a,b)=>a+b,0);sys.account.curtailed+=node.charge;delete sys.nodes[p.id];nodesChanged(sys.nodes);sys.links=sys.links.filter(l=>l.from!==p.id&&l.to!==p.id);}

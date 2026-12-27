@@ -6,11 +6,14 @@ import {assemblyHours} from '../library/physical-calibration.js';
 import {designBill,plannedBill,runOrders,validIndustry,restFactor} from './production-plan.js';
 import {clock,planEvent,eventDays} from './village-life.js';
 import {canoeTurn,netTripPossible,launchCanoe,validCanoes,voyageLabel} from './canoe.js';
+import {STARTING_BUDGETS} from './starting-budgets.js';
+import {pickCatch,fitForTrip} from './fishing-plan.js';
 import {fishBlocker,fishSummary,isFishing,isTidalGenerator,landCatch,netOpen,onPier,pierSiteError,validFishery} from './marine.js';
 import {coastAt,BEACH,seaIntake,tideAt,tideText} from './coast-layout.js';
 import { projectName, projectLabel, numberProject, numberProjects } from "./project-names.js";
 import { brl } from "./money.js";
-import {shelterGoats,rehouseGoats,ensureAnimalCare,animalAvailable,collectAnimal,validAnimalCare,animalWaitText} from './animal-care.js';
+import {herdStep,growHerd,shrinkHerd,ANIMAL_STOCK} from './herds.js';
+import {shelterGoats,rehouseGoats,ensureAnimalCare,animalAvailable,collectable,collectAnimal,validAnimalCare,animalWaitText} from './animal-care.js';
 import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {riverPowerPreview} from './river-power.js';
 import {survey,validNature} from './ecology.js';
@@ -39,7 +42,7 @@ import {dispatchReady,validLogisticsPolicy} from './logistics-policy.js';
 import {removalLabor,removalYield,removalError,requestRemoval,removalStep,validRemovals} from './building-lifecycle.js';
 import {orderDelivery,deliveryStep,validDelivery} from "./deliveries.js";
 import {activeTrips,uncollectedProjects,purchaseQuantity,returnedFoodQuantity} from "./trip-state.js";
-import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceFactor,serviceCost,serviceParts,ANIMAL_CARE} from "./asset-upkeep.js";
+import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceFactor,serviceCost,serviceParts,careSupplies,ANIMAL_CARE} from "./asset-upkeep.js";
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
@@ -883,7 +886,7 @@ function scheduleFarmWork(s) {
       s.time>=p.lastSandboxHarvest+BIOLOGY[product].days*GAME_DAY;
     if (product && due && !pending.some(op => op.site === p.id && !op.water) &&
         (p.key !== 'goat-pasture-empty' || p.stocked) &&
-        (!ANIMAL_CARE[def.kind] || s.mode === 'sandbox' || animalAvailable(p))) {
+        (!ANIMAL_CARE[def.kind] || s.mode === 'sandbox' || collectable(p))) {
       queueProduction(s, p.id, product);
     } else if (composting && p.animalCare?.manureKg >= PROCESSES.compost.input.scraps &&
                !pending.some(op => op.site === p.id && !op.water)) {
@@ -1020,8 +1023,8 @@ function maintainFood(s) {
   if(!shortfall)return;
   // Harvest existing food plots before construction or nonessential production.
   for(const p of s.projects) {
-    const recipe=foodRecipesByKind.get(PROJECTS[p.key].kind);
-    if(ANIMAL_CARE[PROJECTS[p.key].kind] && s.mode!=='sandbox' && !animalAvailable(p))continue;
+    const recipe=p.key==='fishing-pier'?pickCatch(s):foodRecipesByKind.get(PROJECTS[p.key].kind);
+    if(ANIMAL_CARE[PROJECTS[p.key].kind] && s.mode!=='sandbox' && !collectable(p))continue;
     if(recipe&&!p.replenish&&!(KITCHEN_KINDS.includes(PROJECTS[p.key].kind)&&(p.repeat||foodPolicy(s).automatic))&&!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)&&!(PROCESSES[recipe].gathering&&!productionBlocker(s,p.id,recipe)&&walkFromStores(s,p)===Infinity))queueProduction(s,p.id,recipe);
   }
   buyNeededFood(s,incoming,served,shortfall);
@@ -1100,7 +1103,7 @@ export function maintainWater(s) {
     const growing=(s.mode!=='sandbox'&&p.cultivation?.beds.some(b=>b.irrigation&&['growing','harvestable'].includes(b.stage)&&!harvestExpired(b,s.time)))||s.operations?.some(o=>!o.done&&o.site===p.id&&CROP_CARE[o.recipe]&&!(o.droughtDamage>=1)&&['growing','process'].includes(o.phase)&&p.irrigationPolicy!=='rainfed');
     if(growing)queueWater(s,waterSource(sys,n),p.id);
   }
-  for(const job of s.upkeep?.jobs||[]){const care=ANIMAL_CARE[job.care],n=sys.nodes[job.target];if(!care||job.done||!n||n.water[0]>=care.water||s.operations?.some(o=>!o.done&&o.water&&o.site===n.id))continue;
+  for(const job of s.upkeep?.jobs||[]){const care=job.care&&careSupplies(job),n=sys.nodes[job.target];if(!care||job.done||!n||n.water[0]>=care.water||s.operations?.some(o=>!o.done&&o.water&&o.site===n.id))continue;
     // Never drain a neighbouring pen or a resident's reserve to fill a trough.
     const source=nodeIndex(sys).live.filter(a=>a.enabled && a.water[0]>=1 &&
       (['water-pump','rain-barrel','groundwater-well'].includes(a.kind) ||
@@ -1189,8 +1192,10 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
       if(!destination||destination.capacity[index]-destination.water[index]<=.00001)return false;
     }
     if (op.water || op.phase === "return") return true;
+    // Leave the canoe to someone with the energy to finish the catch.
+    if(isFishing(op.recipe) && r.operation!==op.id && !fitForTrip(r,op)){op.status='Waiting for a rested crew';return false;}
     if((op.recipe==='gather-wild-shellfish' && !tideAt(s.time).low) ||
-       (op.recipe==='tide_net' && !netTripPossible(s,s.projects.find(p=>p.id===op.site)))){
+       (op.recipe==='tide_net' && !netTripPossible(s,s.projects.find(p=>p.id===op.site),PROCESSES.tide_net.work-op.work))){
       if(op.recipe==='tide_net')op.status='Waiting for enough time to cast at high tide';
       // Keep partial work for the next tidal window and release the worker.
       if(r.operation===op.id){
@@ -1746,6 +1751,7 @@ export function createWeekend(landSeed = 0, ids=FOUNDERS) {
     version: 2,
     autonomy: 1,
     expansionReserve:400,
+    craftBudget:STARTING_BUDGETS.craft,
     materialBillVersion:2,
     constructionLaborVersion: CONSTRUCTION_LABOR_VERSION,
     biologyVersion:2,
@@ -2722,16 +2728,16 @@ function pickupCrew(s,material,busy){
 
 // The shopping panel can be opened on a legacy village before its first tick.
 // Probe a copy so initializing needs and route data cannot change the save.
-export function groceryBlocker(s,pack){
+export function groceryBlocker(s,pack,material='food'){
   if(!marketOpen(s))return 'Market closed. Open 07:00–18:00.';
   if(storedMaterials(s)+inboundStock(s)+pack.quantity>storageCapacity(s))return 'Make room in stores before ordering.';
-  const missing=supplierError(s,{food:pack.quantity},MATERIALS);
+  const missing=supplierError(s,{[material]:pack.quantity},MATERIALS);
   if(missing)return missing;
   if(s.deliveryOnly)return s.delivery?'A supplier truck is already on its way.':'';
   if(returnPickup(s))return '';
   if(s.trip&&s.secondTrip)return 'Both vehicles are in use.';
   const copy={...s,people:structuredClone(s.people.filter(r=>!onFoot(r))),infrastructure:structuredClone(s.infrastructure)};
-  return pickupCrew(copy,'food',copy.trip||copy.secondTrip).reason||'';
+  return pickupCrew(copy,material,copy.trip||copy.secondTrip).reason||'';
 }
 function startSupplyRun(s,material,project,saleOnly,item) {
   const fare=transportCost({...s,deliveryOnly:false});
@@ -3981,6 +3987,25 @@ function clockStep(s, ctx) {
   weatherStep(s,dt);
 }
 
+// Fruit plantings only matter to a flock that ranges.
+const rangeSites=(s,herds)=>herds.some(([p])=>p.animalCare.ranging)?tendedProjects(s,PROJECTS).filter(p=>!p.animalCare):[];
+const herdApi={
+  count:materialCount,
+  change:(s,id,n)=>changeMaterial(s,id,n,undefined,n<0?'animals housed':'animals moved out'),
+  room:s=>storageCapacity(s)-committedStorage(s),
+  incoming:(s,id)=>[...activeTrips(s),s.delivery].some(t=>t&&t.material===id&&purchaseQuantity(t,MATERIALS)>0),
+  buy:(s,id)=>{
+    const item=MATERIALS[id],blocked=groceryBlocker(s,item,id);
+    if(blocked)return blocked;
+    if(spendableMoney(s)<item.price+pickupFare(s))return `Needs ${brl(item.price+pickupFare(s))} including transport.`;
+    return supplyRun(s,id)?'':'The order could not be placed. Check Resources for vehicles and storage.';
+  },
+  say:(s,p,text)=>say(s,`${projectLabel(p,PROJECTS)}: ${text}`),
+};
+export const addAnimals=(s,p)=>growHerd(s,p,PROJECTS[p.key].kind,herdApi);
+export const removeAnimals=(s,p)=>shrinkHerd(s,p,PROJECTS[p.key].kind,herdApi);
+export const animalsInStock=(s,kind)=>materialCount(s,ANIMAL_STOCK[kind]);
+
 // Asset upkeep and the community; sys (the utility network) is shared with later steps.
 // Upkeep can reduce battery capacity and service quality before power is allocated.
 function upkeepTickStep(s, ctx) {
@@ -3989,6 +4014,7 @@ function upkeepTickStep(s, ctx) {
   const herds=[];
   for(const p of tendedProjects(s,PROJECTS))if(p.animalCare)herds.push([p,p.animalHealth??100]);
   upkeepStep(s, PROJECTS, dt, project => syncProjectNode(sys, project, PROJECTS));
+  herdStep(s, PROJECTS, dt, herds.map(([p])=>p).concat(rangeSites(s, herds)), herdApi);
   communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p)});
   // Animals going without feed or water are easy to miss; say so as it happens.
   for(const [p,before] of herds){

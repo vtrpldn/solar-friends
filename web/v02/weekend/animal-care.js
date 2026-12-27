@@ -5,8 +5,35 @@ export const ANIMAL_RATIONS={coop:{days:3,fodder:1,water:2,work:25,product:'eggs
 // equivalent, manure in kg recoverable for compost after ordinary losses.
 export const PASTURE_CAPACITY=4, MANURE_CAPACITY=12;
 export const MANURE_PER_DAY={goat_pasture:1,coop:.2};
+// Three weeks under the hen, then growing on. Shortened for play: real pullets
+// start laying at about five months.
+export const BROOD_DAYS=60;
 // A whole kilogram should become available on the same day at both tick rates.
 const stableKg=kg=>Math.abs(kg-Math.round(kg))<1e-9?Math.round(kg):kg;
+
+// A pen starts with three hens or two goats and has room for as many again.
+// `herd` is stored only for the larger group, so older pens need no migration.
+export const HERD_SIZE={coop:3,goat_pasture:2};
+export const herdOf=p=>p.animalCare?.herd??1;
+export const headCount=(p,kind)=>HERD_SIZE[kind]*herdOf(p);
+// Ranging hens find part of their feed among the trees, but lay some eggs in
+// the grass and leave their manure there. A broody hen stops laying.
+export const RANGING={feed:.7,eggs:.9,manure:.5}, BROODING_EGGS=2/3;
+// The current daily needs and yield of one pen. Everything that compares a
+// trough with a ration reads this instead of the base table.
+export function rationFor(p,kind){
+ const r=ANIMAL_RATIONS[kind],a=p.animalCare,n=herdOf(p);
+ const ranging=!!a?.ranging,fodder=r.fodder*n,water=r.water*n;
+ return {...r,fodder,water,batch:r.batch*n,
+  feedPerDay:fodder/r.days*(ranging?RANGING.feed:1),waterPerDay:water/r.days,
+  dailyOutput:r.dailyOutput*n*(ranging?RANGING.eggs:1)*(a?.brood?BROODING_EGGS:1),
+  manurePerDay:MANURE_PER_DAY[kind]*n*(ranging?RANGING.manure:1)};
+}
+// Days until the first of feed or water runs out.
+export function daysOfCare(p,kind,r=rationFor(p,kind)){
+ const a=p.animalCare;
+ return a?Math.min(a.feed/r.feedPerDay,a.water/r.waterPerDay):0;
+}
 
 export function canGraze(p){
  const a=p.animalCare;
@@ -34,7 +61,7 @@ export function pastureStatus(s,p){
  const supplement=reserved?reserved.graze:canGraze(p);
  return {grazing,grassKg,capacityKg:PASTURE_CAPACITY,
   growthKgPerDay:grassKg>=PASTURE_CAPACITY?0:grassRate(s,grazing,p.soilMoisture??.75),
-  fodderKg:ANIMAL_RATIONS.goat_pasture.fodder-(supplement?1:0)};
+  fodderKg:ANIMAL_RATIONS.goat_pasture.fodder*((reserved?reserved.herd:herdOf(p))??1)-(supplement?1:0)};
 }
 export function setGrazing(s,p,enabled){
  if(s.mode==='sandbox')return 'Animal supplies are unlimited in sandbox.';
@@ -74,23 +101,28 @@ export function ensureAnimalCare(s,p,kind){
  return a;
 }
 export function animalStep(s,p,kind,dt){
- const r=ANIMAL_RATIONS[kind],a=ensureAnimalCare(s,p,kind);if(!a)return;
- const days=dt/DAY,feedRate=r.fodder/r.days,waterRate=r.water/r.days;
+ const a=ensureAnimalCare(s,p,kind);if(!a)return;
+ const r=rationFor(p,kind);
+ const days=dt/DAY,feedRate=r.feedPerDay,waterRate=r.waterPerDay;
  const fedDays=Math.min(days,a.feed/feedRate,a.water/waterRate),oldHealth=p.animalHealth??100;
  if(kind==='goat_pasture')growPasture(s,p,days);
- a.manureKg=Math.min(MANURE_CAPACITY,stableKg((a.manureKg??0)+fedDays*MANURE_PER_DAY[kind]));
+ a.manureKg=Math.min(MANURE_CAPACITY,stableKg((a.manureKg??0)+fedDays*r.manurePerDay));
  a.feed=Math.max(0,a.feed-days*feedRate);a.water=Math.max(0,a.water-days*waterRate);
  const healthy=Math.min(100,oldHealth+5*fedDays);
  p.animalHealth=Math.max(0,healthy-15*(days-fedDays));
+ // Eggs under a hen and chicks alike need the same daily care as the flock.
+ if(a.brood)a.brood.left=Math.max(0,a.brood.left-fedDays*(oldHealth+healthy)/200);
  const generated=r.dailyOutput*fedDays*(oldHealth+healthy)/200;
  a.pending+=generated;a.produced+=generated;
  const good=a.lots.filter(l=>l.expires>s.time);a.spoiled+=a.lots.filter(l=>l.expires<=s.time).reduce((n,l)=>n+l.n,0);a.lots=good;
  const whole=Math.floor(a.pending+1e-9),room=Math.max(0,r.batch*2-a.lots.reduce((n,l)=>n+l.n,0));
  const stored=Math.min(whole,room);a.pending=Math.max(0,a.pending-whole);a.spoiled+=whole-stored;
  if(stored){const expires=s.time+r.shelfDays*DAY,last=a.lots.at(-1);if(last&&expires-last.expires<DAY/24)last.n+=stored;else a.lots.push({n:stored,expires});}
- p.careUntil=s.time+Math.min(a.feed/feedRate,a.water/waterRate)*DAY;
+ p.careUntil=s.time+daysOfCare(p,kind,r)*DAY;
 }
 export function animalAvailable(p){return p.animalCare?.lots.reduce((n,l)=>n+l.n,0)||0;}
+// Residents leave eggs in the nest while a clutch is being saved.
+export const collectable=p=>p.animalCare?.clutch?0:animalAvailable(p);
 // Says whether an empty nest or udder is ordinary waiting or a missed ration.
 export function animalWaitText(p,product){
  const a=p.animalCare,short=[a&&a.feed<=0&&'feed',a&&a.water<=0&&'drinking water'].filter(Boolean);
@@ -112,9 +144,17 @@ export function validAnimalCare(s,defs){
   if(kind==='goat_pasture'){
    if(typeof a.grazing!=='boolean'||!Number.isFinite(a.grassKg)||a.grassKg<0||a.grassKg>PASTURE_CAPACITY)return false;
   }else if(a.grazing!==undefined||a.grassKg!==undefined)return false;
+  // Limits allow for the largest herd: a smaller one may still be using up its supplies.
+  const most=2;
+  if(a.herd!==undefined&&a.herd!==most)return false;
+  if(a.joining!==undefined&&(a.joining!==true||a.herd))return false;
+  if(kind!=='coop'&&(a.ranging!==undefined||a.brood!==undefined||a.clutch!==undefined))return false;
+  if(a.ranging!==undefined&&a.ranging!==true)return false;
+  if(a.clutch!==undefined&&(a.clutch!==true||a.herd||a.brood))return false;
+  if(a.brood!==undefined&&(a.herd||a.joining||!(a.brood?.left>=0&&a.brood.left<=BROOD_DAYS)))return false;
   return ['feed','water','pending','produced','spoiled','collected','manureKg'].every(k=>Number.isFinite(a[k])&&a[k]>=0)&&
-   a.manureKg<=MANURE_CAPACITY&&a.feed<=r.fodder*2&&a.water<=r.water*2&&a.pending<=r.batch&&
-   Array.isArray(a.lots)&&a.lots.length<=400&&a.lots.every(l=>Number.isInteger(l.n)&&l.n>0&&l.n<=r.batch*2&&
-    Number.isFinite(l.expires)&&l.expires>=0&&l.expires<=s.time+r.shelfDays*DAY+1)&&animalAvailable(p)<=r.batch*2;
+   a.manureKg<=MANURE_CAPACITY&&a.feed<=r.fodder*2*most&&a.water<=r.water*2*most&&a.pending<=r.batch*most&&
+   Array.isArray(a.lots)&&a.lots.length<=400&&a.lots.every(l=>Number.isInteger(l.n)&&l.n>0&&l.n<=r.batch*2*most&&
+    Number.isFinite(l.expires)&&l.expires>=0&&l.expires<=s.time+r.shelfDays*DAY+1)&&animalAvailable(p)<=r.batch*2*most;
  });
 }

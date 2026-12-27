@@ -53,6 +53,11 @@ function netPhase(time){
 }
 const insideNetWindow=t=>t>=netStart && t<=netEnd;
 export const netOpen=time=>insideNetWindow(netPhase(time));
+// Seconds until the next high tide a net can work, or 0 during one.
+export function netOpensIn(time){
+  const t=netPhase(time);
+  return insideNetWindow(t)?0:t<netStart?netStart-t:netStart+TIDE_PERIOD-t;
+}
 export function netWindow(time){
   const t=netPhase(time), open=insideNetWindow(t);
   const end=open?netEnd:t<netStart?netStart:netStart+TIDE_PERIOD;

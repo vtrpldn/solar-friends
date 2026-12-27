@@ -1,0 +1,23 @@
+// Reads the village's own alerts for Advance days, so a skip stops for the
+// same problems the bell reports. Presentation only: it never changes the save.
+import {farmIssues} from './farm-alerts.js';
+import {villageAlerts} from './village-alerts.js';
+
+const VILLAGE={sanitation:a=>a.severity==='urgent',storage:a=>a.severity==='urgent',cars:()=>true};
+// One entry per affected site for the farm, so a second field drying out
+// still stops an advance that began with the first one already dry.
+export function readTroubles(s,wanted){
+  const found={};
+  if(wanted.has('crops')||wanted.has('animals')){
+    const {dry,hungry}=farmIssues(s);
+    found.crops=dry.filter(i=>i.urgent).map(i=>({id:i.p.id,detail:i.detail}));
+    found.animals=hungry.map(i=>({id:i.p.id,detail:i.detail}));
+  }
+  if(Object.keys(VILLAGE).some(key=>wanted.has(key)))for(const a of villageAlerts(s))
+    if(VILLAGE[a.id]?.(a))(found[a.id]??=[]).push({id:a.id,detail:a.detail,delay:a.delay});
+  return found;
+}
+// What the recap lists as unfinished business. Someone waiting a moment for a
+// free latrine is not worth a line; a full tank is.
+export const recapAlerts=s=>villageAlerts(s).filter(a=>!a.delay||a.id==='sanitation'&&a.options?.siteId!=null)
+  .sort((a,b)=>Number(b.severity==='urgent')-Number(a.severity==='urgent'));

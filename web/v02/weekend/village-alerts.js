@@ -10,6 +10,8 @@ import {spendableMoney} from './procurement-budget.js';
 import {activeTrips, purchaseQuantity} from './trip-state.js';
 import {equipmentSummary} from './equipment.js';
 import {projectLabel} from './project-names.js';
+import {stalledRepairs} from './service-alerts.js';
+import {pickupFare} from './physical-trade.js';
 import {clock} from './village-life.js';
 import {HOUR} from './weather.js';
 
@@ -105,6 +107,12 @@ export function villageAlerts(s, needs) {
     if (cars && !s.deliveryOnly)
       add('cars', cars === 2, cars === 2 ? 'Both cars are out of service' : 'A car is out of service',
         'Check the maintenance budget and spare parts to restore town pickups.', 'Review upkeep', 'finances', {section: 'budgets'});
+    const repairs = stalledRepairs(s, MATERIALS, {fare: pickupFare(s)});
+    if (repairs) {
+      const {job, count, hint} = repairs;
+      add('repairs', false, count === 1 ? 'A repair is waiting for parts' : count + ' repairs are waiting for parts',
+        (job.vehicle === undefined ? label(job.target) : 'Car ' + (job.vehicle + 1)) + ' · ' + hint, 'Review budgets', 'finances', {section: 'budgets'});
+    }
     const broken = Object.keys(s.equipment?.wear || {}).filter(id => {
       const {owned, broken, repairing} = equipmentSummary(s, id);
       return owned && owned === broken && !repairing;

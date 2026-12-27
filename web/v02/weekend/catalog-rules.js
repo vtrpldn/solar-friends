@@ -332,6 +332,25 @@ export const PROCESSES = {
     preservedDays: {meals:10},
     biogas: .6,
   },
+  // Four eggs alone make one portion; cooked with other ingredients they go further.
+  egg_meals: {
+    name: "Cook eggs with vegetables",
+    input: {eggs:4,food:2},
+    output: {meals:4,scraps:1},
+    kind: "kitchen",
+    work: 35,
+    water: 2,
+  },
+  // Fresh milk lasts a day. Pressed and salted it keeps as provisions.
+  queijo: {
+    name: "Make queijo fresco provisions",
+    input: {milk:4},
+    output: {meals:2},
+    kind: "kitchen",
+    work: 60,
+    water: 2,
+    preservedDays: {meals:10},
+  },
   // Peeled, grated, pressed and toasted: the one way to keep a cassava harvest.
   farinha: {
     name: "Toast cassava into farinha provisions",

@@ -3,7 +3,7 @@ import {DRYING,dryingEta} from './solar-drying.js';
 import {DAY} from './weather.js';
 import {BIOLOGY, CROP_CARE, growthRate, honeyRate} from './biological-production.js';
 import {CROPS, harvestExpired, daysToHarvest} from './cultivation.js';
-import {ANIMAL_RATIONS, animalAvailable} from './animal-care.js';
+import {ANIMAL_RATIONS, HERD_SIZE, animalAvailable, daysOfCare, rationFor} from './animal-care.js';
 
 // Read-only projections: never advance the village or initialize missing state.
 export function upcomingMilestones(s, days, {projects = {}} = {}) {
@@ -43,14 +43,15 @@ export function upcomingMilestones(s, days, {projects = {}} = {}) {
     }
     for (const p of s.projects || []) {
       const kind = projects[p.key]?.kind || p.key;
-      const ration = ANIMAL_RATIONS[kind], care = p.animalCare;
+      const ration = ANIMAL_RATIONS[kind] && rationFor(p, kind), care = p.animalCare;
       if (!ration || !care || (projects[p.key] && p.work < projects[p.key].work)) continue;
+      if (care.brood) add(s.time + care.brood.left * DAY, `${siteName(p)}: ${HERD_SIZE.coop} young hens join the flock`, 'With daily feed and water at full health.', true);
       const available = animalAvailable(p);
       const product = ration.product === 'eggs' ? 'eggs' : 'L of milk';
       if (available > 0) add(s.time, `${siteName(p)}: ${available} ${product} ready to collect`, 'Ready now; residents still need to collect the produce.');
       if (available >= ration.batch * 2) continue;
       const daysToNext = animalProductionDays(p, ration);
-      const suppliedDays = Math.min(care.feed / (ration.fodder / ration.days), care.water / (ration.water / ration.days));
+      const suppliedDays = daysOfCare(p, kind, ration);
       const title = `${siteName(p)}: ${ration.product === 'eggs' ? 'next egg laid' : 'next litre of milk ready'}`;
       if (daysToNext <= suppliedDays) add(s.time + daysToNext * DAY, title, 'Based on current health, feed, and drinking water; collection is separate.', true);
       else events.push({remaining: Infinity, title, detail: 'Waiting for animal care: replenish feed and drinking water before production can reach the next unit.', estimated: true, withinSkip: false, blocked: true});

@@ -1,4 +1,5 @@
 import {installStops,advanceWatch} from './advance-watch.js';
+import {readTroubles,recapAlerts} from './advance-stops.js';
 import {installAlbum} from './photo-album.js';
 import {projectShort} from './screenings.js';
 import {hobbyFor} from './personal-hobbies.js';
@@ -12,7 +13,8 @@ import {createOcean,createIntakeGuide} from './ocean.js';
 import {createDesalinationKit,createTidalStation} from '../library/seashore.js';
 import {reachMetres,coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} from './coast-layout.js';
 import {renderShelves} from './storage-ui.js';
-import {ANIMAL_RATIONS,PASTURE_CAPACITY} from './animal-care.js';
+import {ANIMAL_RATIONS,PASTURE_CAPACITY,HERD_SIZE,headCount,rationFor} from './animal-care.js';
+import {showHerd} from './herd-look.js';
 import {renderQuintal} from './quintal-ui.js';
 import {renderSeedHouse} from './seed-house-ui.js';
 import {renderLeisure} from './leisure-ui.js';
@@ -962,7 +964,7 @@ function syncBuildings() {
       buildings.set(p.id, entry);
     }
     if(entry.houseLighting?.panes.length)emitters.set(p.id,entry);
-    if(entry.animals.length)entry.pen=p;
+    if(entry.animals.length){entry.pen=p;if(HERD_SIZE[entry.asset])showHerd(entry,p,entry.asset);}
     entry.root.position.copy(
       world(p.x + (footprint(p)[0] - 1) / 2, p.z + (footprint(p)[1] - 1) / 2),
     );
@@ -2215,7 +2217,7 @@ setSpeed(speed);
 $("speed").onclick = () => setSpeed([1,4,8,16][([1,4,8,16].indexOf(speed)+1)%4]);
 let skippingTime = false, skipWasPaused = false;
 const skipDialog = $("time-skip-dialog");
-const stops=installStops(s,PROJECTS,$('advance-watch'),$('skip-start'));
+const stops=installStops(s,PROJECTS,$('advance-watch'),$('skip-start'),readTroubles);
 function renderSkipMilestones() {
   const days = Number($("skip-days").value) * (skippingTime ? 1 - $("skip-progress").value : 1);
   const events = upcomingMilestones(s, Number.isFinite(days) && days > 0 ? days : 0, {projects: PROJECTS, materials: MATERIALS});
@@ -2281,7 +2283,7 @@ $("skip-form").onsubmit = async event => {
   let skipCompleted = false, reasons;
   try {
     ({completed: skipCompleted,reasons} = await skipDays(s, skipRequested, {
-      watch:advanceWatch(s,s.advanceStops,PROJECTS),
+      watch:advanceWatch(s,s.advanceStops,PROJECTS,readTroubles),
       fast: $("skip-fast").checked,
       cancelled: () => stopped,
       progress: fraction => {
@@ -2317,8 +2319,8 @@ $("skip-form").onsubmit = async event => {
     skipDialog.close();
     renderSkipSummary(skipSummaryDialog, summarizeSkip(skipBefore, s, {
       projects: PROJECTS, materials: MATERIALS, recipes: PROCESSES,
-      requestedDays: skipRequested, completed: skipCompleted,
-    }), {openScreen: screen => management.open(screen)});
+      requestedDays: skipRequested, completed: skipCompleted, alerts: recapAlerts(s),
+    }), {openScreen: screen => management.open(screen), visit: visitAlert});
     if(reasons){
       const line=$('skip-summary-stopped');
       line.hidden=false;
@@ -3479,12 +3481,12 @@ function renderSelection() {
       constructionMeters(p, PROJECTS[p.key], requiredLoads(p), $("construction-summary").querySelector(".construction-meters"));
     const livestock =
       p.key === "coop"
-        ? " Housing: 3 hens / 3 places."
+        ? ` Housing: ${headCount(p,"coop")} hens / ${HERD_SIZE.coop*2} places.`
         : p.key === "goat_pasture" ||
             (p.key === "goat-pasture-empty" && p.stocked)
-          ? " Housing: 2 goats / 2 places."
+          ? ` Housing: ${headCount(p,"goat_pasture")} goats / ${HERD_SIZE.goat_pasture*2} places.`
           : p.key === "goat-pasture-empty"
-            ? " Housing: 0 goats / 2 places."
+            ? " Housing: 0 goats / 4 places."
             : "";
     const plannedMinutes=p.localDesign?assemblyHours(PROJECTS[p.key],p.billOfMaterials)*60:PROJECTS[p.key].work*.45;
     $("selected-desc").textContent =
@@ -3605,6 +3607,20 @@ const lenses = installLenses({
     if(opener)$("selection").focus({preventScroll:true});
   }
 });
+function visitAlert({screen,options}) {
+  if (screen !== 'inspect') return management.open(screen,options);
+  const site = s.projects.find(p => p.id === options.siteId);
+  if (!site) return;
+  if (farmingUI.placingField()) $("close-farm").click();
+  setPanel(null);
+  inspectionOrigin = null;
+  selected = site.id;
+  $("focus-selection").click();
+  if (site.cultivation) farmingUI.open(options.bedId);
+  refreshUI();
+  $("selection").scrollTop = 0;
+  ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
+}
 const alerts = installAlerts({
   state: () => s, holdPause, releasePause,
   beforeOpen: () => {
@@ -3612,20 +3628,7 @@ const alerts = installAlerts({
     if (lenses.menuOpen) lenses.closeMenu();
     refreshUI();
   },
-  visit: ({screen,options}) => {
-    if (screen !== 'inspect') return management.open(screen,options);
-    const site = s.projects.find(p => p.id === options.siteId);
-    if (!site) return;
-    if (farmingUI.placingField()) $("close-farm").click();
-    setPanel(null);
-    inspectionOrigin = null;
-    selected = site.id;
-    $("focus-selection").click();
-    if (site.cultivation) farmingUI.open(options.bedId);
-    refreshUI();
-    $("selection").scrollTop = 0;
-    ($("cultivation-panel").hidden ? $("selection") : $("close-farm")).focus({preventScroll:true});
-  },
+  visit: visitAlert,
 });
 const drawBubbles=installBubbles(actors,PROJECTS,()=>requestSceneRender());
 const updateWalkingSky=walkingSky(scene);
@@ -3969,7 +3972,7 @@ function animateBuildings(dt,visual) {
   for (const [id, entry] of buildings){
     if(entry.asset==='cineclube')projectShort(entry,id,s,visual.time);
     if (entry.animals.length)
-      animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, ANIMAL_RATIONS[entry.asset], PASTURE_CAPACITY);
+      animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, rationFor(entry.pen,entry.asset), PASTURE_CAPACITY);
     if(entry.asset==='hammock'){
       const fabric=entry.root.getObjectByName('rede');
       if(fabric){fabric.rotation.x=0;fabric.position.set(0,0,0);}

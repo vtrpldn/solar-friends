@@ -6,6 +6,7 @@ import {FOOD_SERVINGS} from './food-storage.js';
 import {ITEMS} from './items.js';
 import {protectedStock} from './economy-policies.js';
 import {ANIMAL_CARE} from './asset-upkeep.js';
+import {herdOf} from './animal-care.js';
 
 // Residents start building work themselves. They keep a working stock of what
 // each completed building can make, and stop before shared storage fills.
@@ -27,7 +28,7 @@ function fodderDemand(s,defs,batches) {
     if (!care || p.work < defs[p.key].work || (p.key === 'goat-pasture-empty' && !p.stocked)) return n;
     // Count only grass already growing, one kg per ration at most. A load
     // on its way from the stores has already claimed its share.
-    let stored = care.fodder * batches;
+    let stored = care.fodder * herdOf(p) * batches;
     if (p.animalCare?.grazing) {
       const reserved = s.upkeep?.jobs.some(j=>j.target===p.id&&j.graze&&j.partsPaid&&!j.done) ? 1 : 0;
       stored -= Math.min(batches, Math.floor(p.animalCare.grassKg) - reserved);
