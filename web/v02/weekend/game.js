@@ -55,7 +55,7 @@ import {setShift} from './shift-roster.js';
 import {constructionReason} from './build-wait.js';
 import {purchaseWarning} from './money-ahead.js';
 import {undoRemoval,canUndoRemoval} from './building-lifecycle.js';
-import {returnPickup,pickupFare} from './physical-trade.js';
+import {returnPickup,openTrip,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
 import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
@@ -3382,15 +3382,16 @@ function renderResidents() {
 // Town trips, purchases, sales and journeys under way.
 function renderTownAndTrade() {
   const purchase = MATERIALS[$("purchase").value];
+  const riding = returnPickup(s) || openTrip(s,$("purchase").value,MATERIALS), fare = riding ? 0 : pickupFare(s);
   $("town").textContent =
-    `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl((purchase.price + pickupFare(s)))} ${returnPickup(s)?"· existing trip, no extra fuel":"incl. transport"}`;
+    `${s.deliveryOnly?"Order delivery:":"Fetch"} ${materialText($("purchase").value, purchase.quantity)} · ${brl(purchase.price + fare)} ${riding?"· existing trip, no extra fuel":"incl. transport"}`;
   const townHour=((540+s.time*.45)/60)%24;
   const supplierIssue=(townHour<7||townHour>=18) ? "Town opens at 07:00; pickups stop departing at 18:00. Planned construction and food pickups retry automatically." : supplierError(s,{[$("purchase").value]:purchase.quantity},MATERIALS);
   const missingSpace = Math.ceil(storedMaterials(s) + inboundStock(s) + purchase.quantity - storageCapacity(s));
   const storageIssue = missingSpace > 0 ? `Free ${missingSpace} storage ${missingSpace===1?'space':'spaces'} for this order. Incoming supplies already have space reserved.` : '';
   disabledReason($("town"), supplierIssue || storageIssue || (s.stage !== "playing" ? "Choose a campsite first." : "Wait for an available vehicle or delivery and enough uncommitted savings for supplies and transport."));
   $("town").disabled =
-    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!returnPickup(s))) || spendableMoney(s) < purchase.price + pickupFare(s) || s.stage !== "playing";
+    !!supplierIssue || !!storageIssue || (s.deliveryOnly?!!s.delivery:(!!s.trip&&!!s.secondTrip&&!riding)) || spendableMoney(s) < purchase.price + fare || s.stage !== "playing";
   $("inventory").textContent = Object.keys(MATERIALS)
     .map((id) => materialText(id, materialCount(s, id)))
     .join(" · ");
