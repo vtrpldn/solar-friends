@@ -6,6 +6,7 @@ import {onFoot} from './resident-control.js';
 import {rememberShared} from './resident-mind.js';
 import {strainOf, feeling} from './wellbeing.js';
 import {RETURN_WEEKS} from './roda.js';
+import {removeTies} from './friction.js';
 
 const day = s => calendar(s.time).absoluteDay;
 
@@ -44,6 +45,8 @@ export function removeResident(s, c, r, {say, note}) {
     if (p.downtime?.companion === id) p.downtime = null;
     rememberShared(s, p, `${r.name} left the village. I keep looking for them at supper.`);
   }
+  removeTies(s, id);
+  for (const p of s.projects) if (p.guests) p.guests = p.guests.filter(v => v !== id);
   for (const e of s.fieldNotes?.entries || []) e.people = e.people.filter(v => v !== id);
   if (s.fieldNotes?.concern?.speaker === id) delete s.fieldNotes.concern;
   for (const op of s.operations || []) if (op.accessRetryAt) delete op.accessRetryAt[id];

@@ -27,6 +27,7 @@ import {plannedFood} from './money-ahead.js';
 import {gatheringStatus} from './gathering.js';
 import {supplierAvailable} from './supplier-stock.js';
 import {marketTerms} from './local-market.js';
+import {priceFactor} from './goodwill.js';
 import {foodPurchaseLimit,transportCost} from './physical-trade.js';
 import {biologyText,CROP_CARE,IRRIGATION_POLICIES} from "./biological-production.js";
 import {materialUnitText,quantityText,physicalUnit} from "./material-measures.js";
@@ -562,7 +563,7 @@ export function createManagement({
           b.className = "stock-card";
           b.dataset.action = 'stock-' + id;
           if (item.quantity) b.setAttribute('aria-pressed',String($('purchase').value === id));
-          b.title=(item.description ? item.description+' ' : '')+materialUnitText(id)+" "+marketTerms(id,item)+(item.quantity?` Available from the supplier today: ${quantityText(id,supplierAvailable(s,id,MATERIALS))}.`:"");
+          b.title=(item.description ? item.description+' ' : '')+materialUnitText(id)+" "+marketTerms(id,item,priceFactor(s))+(item.quantity?` Available from the supplier today: ${quantityText(id,supplierAvailable(s,id,MATERIALS))}.`:"");
           const status = shelfStock(s, id, materialCount);
           const price = !item.quantity ? 'Find local producers →' : item.quantity === 1
             ? brl(item.price) + ' each' : `${brl(item.price)} for ${quantityText(id,item.quantity)}`;

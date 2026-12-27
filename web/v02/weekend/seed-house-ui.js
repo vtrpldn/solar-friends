@@ -1,5 +1,6 @@
 import {CROPS,seedId} from './crops.js';
-import {SEED_CROPS,BORROW,RETURN,seedExchangeBlocker,exchangeSeeds} from './seed-house.js';
+import {SEED_CROPS,BORROW,seedExchangeBlocker,exchangeSeeds} from './seed-house.js';
+import {seedReturn} from './goodwill.js';
 import {disabledReason} from './disabled-info.js';
 import {PROJECTS,storageCapacity,storedMaterials,inboundStock} from './simulation.js';
 
@@ -13,13 +14,15 @@ function mountExchange(panel){
       <td></td><td></td><td><button type="button"></button></td>
     </tr>`).join('')}</tbody>
   </table>
-  <p>Borrow ${BORROW} packets per crop. Save seeds after harvest and give ${RETURN} back to borrow again.</p>`;
+  <p></p>`;
 }
 
 export function renderSeedHouse(panel,s,p,def,changed){
   panel.hidden=def.kind!=='seed-house' || p.work<def.work || !!p.removal || s.mode==='sandbox';
   if(panel.hidden)return;
   if(!panel.firstElementChild)mountExchange(panel);
+  const back=seedReturn(s);
+  panel.querySelector('p').textContent=back?`Borrow ${BORROW} packets per crop. Save seeds after harvest and give ${back} back to borrow again. Better goodwill means better terms.`:'The neighbours will not lend seeds until goodwill reaches 15.';
   for(const row of panel.querySelectorAll('tbody tr')){
     const crop=row.dataset.crop, name=CROPS[crop].name;
     const due=s.seedLoans?.[crop];
@@ -34,6 +37,6 @@ export function renderSeedHouse(panel,s,p,def,changed){
     button.disabled=!!blocked;
     disabledReason(button,blocked);
     button.onclick=()=>changed(exchangeSeeds(s,p,crop,action,api) ||
-      (due?`${name} · Gave ${due} packets back to the neighbours.`:`${name} · Borrowed ${BORROW} packets. Return ${RETURN} after harvest.`));
+      (due?`${name} · Gave ${due} packets back to the neighbours.`:`${name} · Borrowed ${BORROW} packets. Return ${s.seedLoans[crop]} after harvest.`));
   }
 }

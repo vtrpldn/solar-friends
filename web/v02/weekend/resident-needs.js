@@ -3,7 +3,10 @@ import {lunchPlace,shareLunch} from './shared-lunch.js';
 import {onFoot} from './resident-control.js';
 import {rememberAssignment} from './resident-decisions.js';
 import {COMMUNITY,LEISURE_KINDS} from '../library/community-defs.js';
-import {reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
+import {atOdds,talkDue} from './friction.js';
+import {contentment} from './dreams.js';
+import {feelOf,moodFit,VENUE_FEEL,enjoyVenue} from './venue-feel.js';
+import {acceptInvitation,visitorsAt,reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
@@ -39,9 +42,9 @@ const DECAYING_NEEDS=Object.keys(REST_RATES);
 export function decayNeeds(s,r,i,dt) {
  const n=ensureNeeds(r,i), working=['build','produce','install','carry','collect'].includes(r.action);
  const rates=working?WORK_RATES:REST_RATES, personal=profileFor(r).rates;
- const factor=r.tentPhase==='inside'?.35:1;
+ const factor=r.tentPhase==='inside'?.35:1, content=contentment(r);
  hydrationStep(s,r,dt);
- for(const key of DECAYING_NEEDS)n[key]=clamp(n[key]-rates[key]*dt*factor*(personal[key]||1));
+ for(const key of DECAYING_NEEDS)n[key]=clamp(n[key]-rates[key]*dt*factor*(personal[key]||1)*(key==='social'||key==='fun'?content:1));
  if(r.tentPhase==='inside') {n.fun=clamp(n.fun+dt*.04);return;}
 }
 const ACTION={hydration:'drink',hunger:'eat',bladder:'toilet',bowels:'toilet',hygiene:'wash',social:'chat',fun:'play',gather:'chat'};
@@ -116,6 +119,13 @@ export function chooseNeed(s,r,i,api) {
   const spot=api.groundSpot(r,gathering.centre,i+2);
   if(spot){assign(s,r,'gather',spot,{gathering:gathering.id,label:gathering.label,animation:gathering.animation,facing:{x:gathering.centre.x,z:gathering.centre.z}});return;}
  }
+ if(!physicalOnly && !pending.some(k=>physical.includes(k))){
+  // Two people asked to settle something talk as soon as both can stop.
+  const other=talkDue(s,r);
+  if(other && inviteConversation(s,r,i,api,{only:other}))return;
+  const visit=acceptInvitation(s,r,api.sites||s.projects,api.route);
+  if(visit){assign(s,r,'fun',visit.target,visit);return;}
+ }
  if(!pending.length){r.needBlocked=null;return;}
  const nodes=nodeIndex(s.infrastructure).live;
  const free=node=>!s.people.some(p=>p!==r && (p.needTask?.site===node.id || node.kind==='hammock' && p.downtime?.site===node.id));
@@ -124,6 +134,7 @@ export function chooseNeed(s,r,i,api) {
    const site=node=>(api.sites||s.projects).find(p=>p.id===node.id);
    const favorites=profileFor(r).favorites;
    const rank=node=>{
+     if(venue(node)&&visitorsAt(s,site(node)).some(p=>p!==r&&atOdds(s,r,p)))return favorites.length+1;
      if(venue(node)&&invited(s,site(node)))return -2;
      if(venue(node)&&s.people.some(p=>(r.friendships?.[p.id]||0)>=24&&
          (p.needTask?.site===node.id||p.downtime?.site===node.id)))return -1;
@@ -192,6 +203,9 @@ export function chooseNeed(s,r,i,api) {
   }
   if(kind==='social') {
    if(inviteConversation(s,r,i,api))return;
+   // Nobody is free to talk, but there may be company to join at a table or a stage.
+   const table=choose(node=>COMMUNITY[node.kind]?.leisure && visitorsAt(s,(api.sites||s.projects).find(p=>p.id===node.id)).some(p=>p!==r&&!atOdds(s,r,p)),true);
+   if(table?.visit){assign(s,r,'fun',table.spot,table.visit);return;}
   }
   if(kind==='fun') {
    const facility=choose(node=>LEISURE_KINDS.includes(node.kind)&&!(s.rain&&node.kind==='hammock'),true);
@@ -214,12 +228,18 @@ export function chooseNeed(s,r,i,api) {
  r.needBlocked=['bladder','bowels'].includes(pending[0]) ? 'Waiting for a toilet or camp latrine service' : pending.includes("hydration") ? "Needs reachable clean water; carry some to a tank" : pending.includes("hunger") && !(foodPortions(s)>0) ? "Hungry: no food in stores" : pending[0]==="social" ? "Waiting for a friend to have a break" : "Looking for somewhere to meet this need";
  r.needRetryAt=s.time+12;
 }
+// Someone asked to a talk comes unless they are away, asleep, carrying something or in need.
+function canStop(r){
+ return !r.canoe && !r.needTask && !r.cargo && !r.tentPhase && !r.sleepUntil && !r.outsideWork && !r.welcome && !r.stockRun && !r.unpack &&
+   !['town','rest'].includes(r.action) && r.energy>=35 && ['hunger','hydration','bladder','bowels'].every(k=>r.needs[k]>=30);
+}
 // Both needed and spontaneous conversations share the same consent, travel,
 // completion, and cancellation rules. Fireside invitations stay local.
-export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=false,friend=null}={}) {
- if(r.canoe || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.action==='town' || r.outsideWork || r.energy<35 || (r.mind?.quietUntil||0)>s.time)return false;
- // The player asks one friend, and is already standing where they will talk.
- for(const partner of friend?[friend]:conversationPartners(s,r)) {
+export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=false,only=null,friend=null}={}) {
+ if(r.canoe || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.action==='town' || r.outsideWork || r.energy<35 || (!only && (r.mind?.quietUntil||0)>s.time))return false;
+ // `friend` is the one the walking player speaks to, already standing where they will talk.
+ // `only` is a friend this resident was asked to settle something with.
+ for(const partner of friend?[friend]:only?[only].filter(p=>canStop(p)):conversationPartners(s,r)) {
   if(onFoot(partner))continue;
   if(idleOnly && (committed(partner) || (partner.walk.length && !partner.downtime)))continue;
   if(near && Math.hypot(partner.x-near.x,partner.z-near.z)>4)continue;
@@ -276,6 +296,7 @@ export function advanceNeed(s,r,dt,api) {
  task.elapsed+=dt;
  if(task.hobby)enjoyHobby(s,r,task);
  if(task.slot!=null)shareLeisure(s,r,task,dt);
+ else if(task.kind==='fun' && VENUE_FEEL[node?.kind])enjoyVenue(r,node.kind,dt,s.people.some(p=>p!==r&&(p.needTask||p.downtime)?.site===task.site&&!p.walk.length));
  if(r.action==='toilet')r.toiletTime=task.elapsed;
  if(r.action==='wash')r.washTime=task.elapsed;
  if(task.elapsed<task.duration)return true;
@@ -315,7 +336,11 @@ export function advanceNeed(s,r,dt,api) {
   const partner=s.people.find(p=>p.id===task.partner);
   if(partner?.needTask?.partner===r.id){finishConversation(s,r,partner,task.conversation);partner.needs.social=95;partner.needs.fun=clamp(partner.needs.fun+15);release(partner);partner.needRetryAt=s.time+3;}
  } else if(task.kind==='gather') {n.social=Math.max(n.social,90);n.fun=Math.max(n.fun,85);
- } else {n.fun=95;finishPersonalTime(s,r,task.label || 'Taking a break');}
+ } else {
+  // A place's character decides how complete a break is.
+  const place=node&&VENUE_FEEL[node.kind]?node.kind:null;
+  n.fun=Math.max(n.fun,place?Math.min(95,78+60*feelOf(place).fun*moodFit(r,place)):95);
+  finishPersonalTime(s,r,task.label || 'Taking a break');}
  if(task.kind!=='social'){r.needHistory??={};r.needHistory[task.kind]=(r.needHistory[task.kind]||0)+1;}
  release(r);r.needRetryAt=s.time+3;
  return true;

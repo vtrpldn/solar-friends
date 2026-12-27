@@ -1570,6 +1570,7 @@ header > .time { grid-column: 3; justify-self: end; }
 .relationship-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #dfd5b9; }
 .relationship-row img { width: 44px; height: 52px; object-fit: contain; }
 .relationship-row > div { flex: 1; }
+.relationship-row .relationship-strain { color: #8b391e; }
 
 /* Options belong to the dock, not the width of whichever tray is open. */
 #village-actions .view-menu { position: relative; right: auto; bottom: auto; transform: none; margin: 0; flex: none; }
@@ -1744,7 +1745,7 @@ header > .time { grid-column: 3; justify-self: end; }
 #leisure .venue-heading {border-top:1px solid #d9ccaa;padding-top:9px;font-size:13px}
 #venue-cover {font-size:11px;font-weight:bold;border-radius:10px;background:#e7edca;padding:3px 8px;color:#48633e}
 #venue-visitors {background:#eee7c9;border-radius:8px;white-space:pre-line;padding:7px 9px}
-#venue-invitation {color:#655e43;font-variant-numeric:tabular-nums}
+#venue-invitation {white-space:pre-line;color:#655e43;font-variant-numeric:tabular-nums}
 #selection #leisure button {flex:1;margin:4px 0;padding:7px 4px;min-height:32px;border-radius:8px}
 #selection #leisure button:disabled {padding-right:20px}
 #selection #leisure #venue-invite:not(:disabled) {background:var(--panel-green);border-color:var(--panel-green);color:var(--panel-on-green)}

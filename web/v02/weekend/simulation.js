@@ -49,6 +49,9 @@ import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
 import {communityStep, validCommunity, eventSiteError} from "./village-life.js";
+import {companyPace,frictionStep,validTies} from './friction.js';
+import {leisureHour,validInvitation} from './leisure.js';
+import {weeklyLetters} from './goodwill.js';
 import {coolStoredFood} from './cold-storage.js';
 import {shadeStoredFood} from './camp-buildings.js';
 import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,foodStorageStep,mealAllowance,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
@@ -1475,7 +1478,7 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
   if(recipe.craft) {
     op.crafter=r.id;
     op.work+=dt*practiceCraft(r,recipe,dt)*hydrationWorkFactor(r)*workPace(s,r);
-  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (['kitchen','workshop'].includes(recipe.kind)?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * workPace(s,r) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
+  } else op.work += dt * practise(s,r,discipline(op,recipe),dt) * toolBonus * (['kitchen','workshop'].includes(recipe.kind)?.5+.5*serviceFactor(p):1) * workMultiplier(r,p.key) * workPace(s,r) * companyPace(s,r) * (node.power > 0.99 && recipe.kind === "workshop" ? 2 : 1);
   r.work += dt;
   r.energy = Math.max(0, r.energy - dt * 0.12);
   if(op.work>=recipe.work*(BIOLOGY[op.recipe]?.plantingFraction??.5) && beginBiology(s,op,r))return true;
@@ -3637,7 +3640,7 @@ export function applicants(s){
   const pool=CAST.filter(id=>members.has(id)?members.get(id).joinedWeek===week:!awayTooRecently(s,id));
   if(s.mode==='sandbox')return pool.filter(id=>!members.has(id));
   if(!pool.length)return [];
-  return Array.from({length:Math.min(3,pool.length)},(_,i)=>pool[(week*3+i)%pool.length])
+  return Array.from({length:Math.min(weeklyLetters(s),pool.length)},(_,i)=>pool[(week*3+i)%pool.length])
     .filter(id=>!members.has(id));
 }
 export function homeReachable(s,home,r){
@@ -4138,6 +4141,7 @@ const TICK_STEPS = [
   ['food storage', foodStoreStep, SLOW],
   ['delivery', deliveryTickStep],
   ['sales', salesStep],
+  ['friendships', friendshipStep, SLOW],
   ['planning', planningStep, SLOW],
   ['resident needs', residentNeedsStep],
   ['trips', tripStep],
@@ -4255,6 +4259,13 @@ function salesStep(s, ctx) {
   if(s.time>=(s.nextAutomaticSale||0)){automaticSales(s);sellFoodSurplus(s);s.nextAutomaticSale=s.time+1;}
 }
 
+// Strain between residents, lapsed invitations and card results, once a game hour.
+function friendshipStep(s, ctx) {
+  const before=s.ties?.hour;
+  frictionStep(s,say);
+  if(s.ties&&s.ties.hour!==before)leisureHour(s,tendedProjects(s,PROJECTS),say);
+}
+
 // Village planners. checkSupplies is read once, before maintainFood moves nextFoodCheck.
 function planningStep(s, ctx) {
   arrangePlantingSeeds(s);
@@ -4292,7 +4303,8 @@ function residentNeedsStep(s, ctx) {
   for (const [i,r] of s.people.entries()) {
     if(atTownJob(r))continue;
     decayNeeds(s,r,i,dt);
-    noticeAspiration(s,r,PROJECTS,ctx.sites);
+    const dream=noticeAspiration(s,r,PROJECTS,ctx.sites);
+    if(dream)say(s,dream);
     // Being awake is tiring even when no construction is underway.
     if(r.tentPhase !== 'inside') r.energy=Math.max(0,r.energy-dt*.035*tirePace(s));
     const hours=9+s.time*.45/60, hour=hours%24, bedtime=profileFor(r).temperament.bedtime;
@@ -4954,7 +4966,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         PROJECTS[p.key].work,
         p.work +
           dt *
-            practise(s,r,'building',dt) * workMultiplier(r,p.key) * workPace(s,r) * (p.localDesign&&PROJECTS[p.key].kind==='home'?PROJECTS[p.key].construction.hours/assemblyHours(PROJECTS[p.key],p.billOfMaterials):1) *
+            practise(s,r,'building',dt) * workMultiplier(r,p.key) * workPace(s,r) * companyPace(s,r) * (p.localDesign&&PROJECTS[p.key].kind==='home'?PROJECTS[p.key].construction.hours/assemblyHours(PROJECTS[p.key],p.billOfMaterials):1) *
             crewEfficiency(s.people.filter(other=>other.job===p.id&&other.action==='build').length) *
             useEquipment(s,r,"carpentry-tools",`job:${p.id}`,dt,PROJECTS[p.key].work) *
             (s.opening &&
@@ -5277,8 +5289,7 @@ function restoreState(text, fail) {
           p.x+footprint(p)[0]>CELL_MAX+1 || p.z+footprint(p)[1]>CELL_MAX+1) return fail('project position');
     }
     for(const p of s.projects){
-      if(p.inviteUntil!==undefined && (!COMMUNITY[p.key]?.leisure || !Number.isFinite(p.inviteUntil) ||
-         p.inviteUntil<0 || p.inviteUntil>s.time+HOUR))return fail('leisure invitation');
+      if(!validInvitation(s,p))return fail('leisure invitation');
       ensureAnimalCare(s,p,PROJECTS[p.key].kind);
     }
     for (const [i,r] of s.people.entries()) {
@@ -5453,6 +5464,7 @@ function restoreState(text, fail) {
       ['Biology', () => validBiology(s,PROCESSES)],
       ['OutsideWork', () => validOutsideWork(s)],
       ['Community', () => validCommunity(s,PROJECTS)],
+      ['Ties', () => validTies(s)],
       ['FoodStorage', () => validFoodStorage(s,PROCESSES,MATERIALS)],
       ['ProductionAccounting', () => validProductionAccounting(s,PROCESSES)],
       ['Infrastructure', () => validInfrastructure(s)],
