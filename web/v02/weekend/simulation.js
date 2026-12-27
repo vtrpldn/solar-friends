@@ -2550,7 +2550,7 @@ function cancellationError(s,projects) {
   for(const p of projects)for(const [key,n] of Object.entries(projectMaterials(p,PROJECTS)))
     returned+=n-(p.pendingMaterials?.[key]||0);
   const short=storedMaterials(s)+returned-storageCapacity(s);
-  return short>0?'Free '+Math.ceil(short)+' storage spaces for returned materials or finish construction.':'';
+  return short>0?'Free '+Math.ceil(short).toLocaleString('en-US')+' storage spaces for returned materials or finish construction.':'';
 }
 
 // Preview and commit share the same targets. Open ground between paths
