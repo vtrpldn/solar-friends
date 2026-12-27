@@ -479,8 +479,8 @@ export function createManagement({
       const battery = batteryReserve(s, nodes);
       const sum = key => nodes.reduce((v, n) => v + (n.enabled ? n[key] || 0 : 0), 0);
       stats = [
-        ['Local generation', formatPower(sum('generation'))],
-        ['Demand', formatPower(sum('demand'))],
+        ['Local generation', formatPower(sum('generation')),amount(account.generated)+' kWh generated · '+amount(account.curtailed)+' kWh curtailed since arrival'],
+        ['Demand', formatPower(sum('demand')),amount(Math.max(0,account.consumed-grid.imported))+' of '+amount(account.consumed)+' kWh served locally since arrival'],
         ['Usable battery', outOf(battery.available, battery.capacity, 'kWh'),
           battery.disconnected ? `${amount(battery.disconnected)} kWh switched off` : ''],
         ['Local share since arrival', account.consumed > 0

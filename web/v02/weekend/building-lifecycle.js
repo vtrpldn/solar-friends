@@ -129,6 +129,8 @@ export function removalStep(s,r,dt,api){
   api.invalidate(s);api.say(s,`${api.defs[p.key].name} relocated by residents.`);return true;
  }
  const {recovered,lost}=removalYield(p,api.defs,api.recipes,job.mode);
+ if(p.cultivation)api.leaveSoil?.(s,p,p.cultivation.beds);
+ if(s.commons)s.commons.trials=s.commons.trials.filter(t=>t.site!==p.id);
  const remaining={...s,projects:s.projects.filter(a=>a.id!==p.id)};
  if(s.mode!=="sandbox")for(let n=2;n<=(recovered.goats||0);n+=2)shelterGoats(s,p);
  for(const [id,n]of Object.entries(recovered))if(n)api.change(s,id,n);

@@ -1,5 +1,6 @@
 // The answers a player can give at the roda, and what each one does.
 // Most run for a week. A promise is only kept when the thing asked for is there.
+import {gate} from './commons.js';
 import {wellbeing} from './wellbeing.js';
 import {eventSites, eventDays, planEvent, planError, clock} from './village-life.js';
 import {requestDayShift, dayShiftOffer, setOutsideWork} from './outside-work.js';
@@ -79,6 +80,10 @@ export function choose(s, item, id, defs) {
   const c = s.community, offered = c?.agenda?.includes(item) && !item.choice && choicesFor(s, item, defs).find(v => v.id === id);
   if (!offered) return 'This has already been settled.';
   if (offered.error) return offered.error;
+  if(s.commons&&['home_shifts','shift','easy'].includes(id)){
+    const pending=gate(s,'remedy',[item.topic,id],id==='haul'?['water','work']:id==='stock'?['spending']:['work'],CHOICES[id].label);
+    if(pending)return pending;
+  }
   const choice = CHOICES[id], failed = choice.apply?.(s, defs);
   if (typeof failed === 'string' && failed) return failed;
   item.choice = id;

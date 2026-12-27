@@ -59,7 +59,7 @@ export function answerRequest(s) {
   if (error) return error;
   const c = s.community, r = c.request;
   if (s.mode !== 'sandbox') {
-    if (r.kind === 'meals') for (let i = 0; i < r.amount; i++) eatMeal(s);
+    if (r.kind === 'meals') for (let i = 0; i < r.amount; i++) eatMeal(s,undefined,false,false);
     if (r.kind === 'timber') foodChange(s, 'wood', -r.amount, undefined, 'help for a neighbour');
   }
   if (r.kind === 'hands') c.owed++;

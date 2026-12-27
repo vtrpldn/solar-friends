@@ -101,6 +101,16 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
      for(const line of provisions(s).lines)make(more,'p',line);
    }
   } else status.textContent='No food reserve planned. Open Reserves to set a target.';
+  const week=(s.fieldNotes?.days||[]).slice(-7);
+  const meals={};
+  for(const day of week)for(const [origin,n] of Object.entries(day.diet||{}))meals[origin]=(meals[origin]||0)+n;
+  const total=Object.values(meals).reduce((a,b)=>a+b,0);
+  const verified=week.length===7&&week.every((d,i)=>d.complete&&d.diet&&d.day===week[0].day+i)&&!meals.unknown&&total>0;
+  const origins=make(panel,'details');
+  make(origins,'summary',verified?Math.round((meals.grown||0)*100/total)+'% of resident servings from village crops · 7 days':'Meal origins unavailable');
+  make(origins,'p',Object.entries(meals).map(([key,n])=>n.toFixed(1)+' '+key).join(' · ')||'No recorded meals yet.');
+  const sick=[...new Set(week.flatMap(d=>Array.isArray(d.illness)?d.illness:[]))];
+  make(origins,'p','Includes shared meals. Mixed dishes count by ingredient mass. Guests and meals away are excluded. '+week.filter(d=>d.hungry).length+' recorded days with acute hunger.'+(sick.length?' Ill at day end · '+sick.join(', '):''));
   const {rows,sales}=foodMarket(s,materials,ownership);
   if(rows.length){
    const market=make(panel,'section');

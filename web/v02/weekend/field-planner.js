@@ -2,6 +2,7 @@ import {CROPS, cropFacts, seedId} from './crops.js';
 import {bedLayout, fieldSizeValid, seedUnits, farmAutoBuy} from './cultivation.js';
 import {fieldPlanting} from './field-plan.js';
 import {createFieldPreview, FIELD_TINTS} from './field-preview.js';
+import {householdWater} from './reserve.js';
 import {fieldPlacementError, planField, MATERIALS, plantingPacks} from './simulation.js';
 import {errandFare} from './physical-trade.js';
 import {buildingMoney} from './procurement-budget.js';
@@ -107,6 +108,7 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
       'Drag a corner to resize or the middle to move.');
     help.classList.toggle('field-error',!!error);
     const confirm=byId('confirm-field');
+    if(s.commons)confirm.textContent='Propose field';
     confirm.disabled=!fixed||!!error||!valid;
     confirm.dataset.disabledReason=error||'Finish the outline on the map first.';
     const crops=plan.crops.map(id=>CROPS[id]);
@@ -116,6 +118,12 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     byId('field-yield').textContent=valid?plan.crops.reduce((n,id)=>n+potential(id),0)+' kg':'—';
     byId('field-water').textContent=s.mode==='sandbox'?'Free':valid?Math.ceil(water)+' L':'—';
     byId('field-cost').textContent=valid?seedEstimate(s,beds,ids,plan):'Each grid cell is 2 × 2 m. Choose 2–32 per side.';
+    if(valid&&s.commons){
+      const trialSize=[Math.max(2,Math.floor(rect.size[0]/2)),rect.size[1]];
+      const trial=bedLayout({key:'field',fieldSize:trialSize}).reduce((litres,bed,i)=>litres+bed.w*bed.d*CROPS[fieldPlanting(i,plan,trialSize).crop].water,0);
+      const stock=householdWater(s),reserve=s.commons.rules.reserve;
+      byId('field-cost').textContent+=' · Dry day estimate from crop area · '+Math.ceil(water/12)+' loads at 12 L without pipes · trial '+Math.ceil(trial)+' L · rain only 0 L hauled. Drinking stock '+stock.toFixed(1)+' L, reserve '+reserve+' L. Extra water for a dry day '+Math.ceil(Math.max(0,water+reserve-stock))+' L.';
+    }
   }
 
   function updatePlan() {
@@ -159,7 +167,7 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     if (!fixed || byId('confirm-field').disabled) return;
     const r=corners(a,b,rotation);
     const error=planField(state(),r.x,r.z,r.size,rotation,plan);
-    if (error) { draw(); return; }
+    if (error) { draw(); byId('field-cost').textContent=error; return; }
     finish(state().projects.at(-1).id);
   }
   function start() {

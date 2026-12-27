@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {serve} from './serve.mjs';
+import {launchBrowser} from './browser.mjs';
+import {village,seedSave} from './fixtures.mjs';
+const server=await serve(), browser=await launchBrowser();
+try{
+ await mkdir('artifacts/ecovila',{recursive:true});
+ const {s}=village({story:true,buildings:['gathering']});
+ s.view={speed:1,paused:true,position:[64,35,64],target:[0,0,0],zoom:1};
+ const page=await browser.newPage({viewport:{width:1500,height:940}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await seedSave(page,s);
+ await page.goto('http://127.0.0.1:'+server.address().port+'/v2/?mode=story');
+ await page.locator('.time [data-panel=finances] b').waitFor();
+ await page.keyboard.press('o');await page.locator('[data-page-section=roda]').click();
+ const root=page.locator('.community-agreement');
+ await root.getByLabel('Default decision method').selectOption('majority');
+ await root.getByText('Adopt founding agreement').click();
+ assert.match(await root.innerText(),/majority/);
+ await page.screenshot({path:'artifacts/ecovila/roda.png'});
+ await root.getByText('Propose changes to our agreement').click();
+ await root.getByText('Commitments and decision rules').click();
+ await root.getByLabel('membership').selectOption('consensus');
+ await root.getByText('Bring changes to the roda').click();
+ await root.getByText('Authorize if agreed').click();
+ assert.match(await root.innerText(),/Delegated/);
+ await page.screenshot({path:'artifacts/ecovila/proposal.png'});
+ assert.deepEqual(errors,[]);
+}finally{await browser.close();server.close();}

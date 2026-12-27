@@ -300,7 +300,7 @@ export function advanceNeed(s,r,dt,api) {
  }
  if(task.kind==='gather' && !attend(s,r,task.gathering,dt)){release(r);r.needRetryAt=s.time+3;return false;}
  // Company and enjoyment build while they are there, not only when they leave.
- if(task.kind==='gather'){r.needs.social=clamp(r.needs.social+dt*.5);r.needs.fun=clamp(r.needs.fun+dt*.4);}
+ if(task.kind==='gather'&&!task.duty){r.needs.social=clamp(r.needs.social+dt*.5);r.needs.fun=clamp(r.needs.fun+dt*.4);}
  task.elapsed+=dt;
  if(task.hobby)enjoyHobby(s,r,task);
  if(task.slot!=null)shareLeisure(s,r,task,dt);
@@ -343,7 +343,7 @@ export function advanceNeed(s,r,dt,api) {
   n.social=95;n.fun=clamp(n.fun+15);
   const partner=s.people.find(p=>p.id===task.partner);
   if(partner?.needTask?.partner===r.id){finishConversation(s,r,partner,task.conversation);partner.needs.social=95;partner.needs.fun=clamp(partner.needs.fun+15);release(partner);partner.needRetryAt=s.time+3;}
- } else if(task.kind==='gather') {n.social=Math.max(n.social,90);n.fun=Math.max(n.fun,85);
+ } else if(task.kind==='gather'&&!task.duty) {n.social=Math.max(n.social,90);n.fun=Math.max(n.fun,85);
  } else {
   // A place's character decides how complete a break is.
   const place=node&&VENUE_FEEL[node.kind]?node.kind:null;

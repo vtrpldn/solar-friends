@@ -31,6 +31,8 @@ function goalRow(s,goal,act,open){
     return row;
   }
   row.append(el('p',goal.why));
+  if(s.goals?.archived?.[goal.id]!=null)row.append(el('small','Historical award · unverified under the current rules'));
+  if(goal.id==='local'&&!goal.at)row.append(el('small','Waiting for seven full days of recorded meal origins.'));
   if(goal.at){
     const bar=el('progress');
     bar.max=goal.at.of||1;bar.value=goal.at.have;bar.setAttribute('aria-label',goal.title);

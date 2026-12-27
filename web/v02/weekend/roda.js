@@ -40,7 +40,7 @@ function settle(s, c) {
     for (const r of askers) {
       const w = wellbeing(r);
       if (strainOf(r, item.topic) < SPEAK_UP) w.ignored = 0;
-      else if (!item.choice || item.choice === 'leave') w.ignored++;
+      else if ((!item.choice || item.choice === 'leave')&&!s.commons?.queue.some(p=>p.type==='remedy'&&p.args[0]===item.topic)) w.ignored++;
     }
   }
 }
