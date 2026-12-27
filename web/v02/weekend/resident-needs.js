@@ -41,7 +41,7 @@ const REST_RATES={hunger:.055,bladder:.15,bowels:.022,hygiene:.018,social:.035,f
 const WORK_RATES={...REST_RATES,hygiene:.075,fun:.055};
 const DECAYING_NEEDS=Object.keys(REST_RATES);
 export function decayNeeds(s,r,i,dt) {
- const n=ensureNeeds(r,i), working=['build','produce','install','carry','collect'].includes(r.action);
+ const n=ensureNeeds(r,i), working=['build','produce','install','carry','collect','roadwork'].includes(r.action);
  const rates=working?WORK_RATES:REST_RATES, personal=profileFor(r).rates;
  const factor=r.tentPhase==='inside'?.35:1;
  hydrationStep(s,r,dt);

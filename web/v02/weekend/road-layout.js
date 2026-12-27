@@ -118,6 +118,9 @@ export function layoutOf(route, park = LEGACY_PARK) {
 }
 export const roadOf = (s) => layoutOf(s?.mainRoad?.route, s?.mainRoad?.park);
 export const trackAt = (s, column, row, margin = 0) => roadOf(s).reserved(column, row, margin);
+// The ground a line still being cut will need as well.
+export const trackOrPlanAt = (s, column, row, margin = 0) => trackAt(s, column, row, margin) ||
+  !!s?.mainRoad?.plan && layoutOf(s.mainRoad.plan.route, s.mainRoad.plan.park).reserved(column, row, margin);
 export const parkingSite = (s) => roadOf(s).parking;
 // Where people step off the land to catch the bus, cycle or leave.
 export const roadExit = (s) => roadOf(s).exit;

@@ -106,7 +106,7 @@ export function residentAction(r,upkeep,batch,recipe,downtime,seated) {
   if(recipe?.kind==='wild-tree')return 'chop';
   if(crops.has(recipe?.kind))return batch.waterPaid && batch.work<5.9 ? 'water' : 'tend';
   if(recipe?.gathering || fieldwork.has(recipe?.kind))return 'tend';
-  if(['build','produce','install','service'].includes(r.action))return 'work';
+  if(['build','produce','install','service','roadwork'].includes(r.action))return 'work';
   if(['look','stretch','chat','breathe'].includes(r.action))return r.action;
   return 'idle';
 }

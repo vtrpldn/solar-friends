@@ -37,7 +37,9 @@ export function clearingError(land, park, blocked = () => false) {
 
 const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [1, 2], [-1, 2], [1, -2], [-1, -2], [2, 1], [-2, 1], [2, -1], [-2, -1]];
 // Points from the gate to the clearing about three metres apart, or null when no line exists.
-export function findRoute(land, gateX, park, blocked = () => false) {
+// `made(x,z)` says where a track already runs: following it saves work. `trees(column,row)` counts
+// those to fell on the way; going round one is worth a detour of about ten metres.
+export function findRoute(land, gateX, park, blocked = () => false, { made, trees } = {}) {
   const height = terrain(land), centre = parkCentre(park), SIDE = MAP_CELLS + 1;
   const cell = (x, z) => [Math.round(32 + x / 2), Math.round(32 + z / 2)];
   const index = (c, r) => (c - CELL_MIN) + (r - CELL_MIN) * SIDE;
@@ -74,8 +76,8 @@ export function findRoute(land, gateX, park, blocked = () => false) {
     }
     return top;
   };
-  const start = index(...from), goal = index(...to), left = (c, r) => Math.hypot(c - to[0], r - to[1]) * 2;
-  cost[start] = 0; push([left(...from), start]);
+  const start = index(...from), goal = index(...to), left = (c, r) => Math.hypot(c - to[0], r - to[1]) * 2, ease = made ? .3 : 1;
+  cost[start] = 0; push([left(...from) * ease, start]);
   while (heap.length) {
     const [, k] = pop();
     if (k === goal) break;
@@ -89,9 +91,9 @@ export function findRoute(land, gateX, park, blocked = () => false) {
       // Cross slope tips a vehicle, so a track prefers to climb straight or follow the contour.
       const ux = dc * 2 / metres, uz = dr * 2 / metres;
       const lean = Math.abs(height(nx + uz * 2, nz - ux * 2) - height(nx - uz * 2, nz + ux * 2)) / 4;
-      const total = cost[k] + metres * (1 + 70 * climb * climb + 40 * lean * lean + 1.4 * terrainNoise(nx / 15, nz / 15, land.landSeed ^ 0x7a2c));
+      const total = cost[k] + metres * (made?.(nx, nz) ? .3 : 1) * (1 + 70 * climb * climb + 40 * lean * lean + 1.4 * terrainNoise(nx / 15, nz / 15, land.landSeed ^ 0x7a2c)) + (trees ? 5 * trees(nc, nr) : 0);
       const n = index(nc, nr);
-      if (total < cost[n] - 1e-9) { cost[n] = total; last[n] = k; push([total + left(nc, nr), n]); }
+      if (total < cost[n] - 1e-9) { cost[n] = total; last[n] = k; push([total + left(nc, nr) * ease, n]); }
     }
   }
   if (cost[goal] === Infinity) return null;

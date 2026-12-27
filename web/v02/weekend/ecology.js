@@ -5,7 +5,7 @@ import {riverCenter,riverWidth} from './river-layout.js';
 import {isCoastal,shoreZ} from './coast-layout.js';
 import {landRandom} from './land-layout.js';
 import {settingsFor} from './world-settings.js';
-import {trackAt} from './road-layout.js';
+import {trackOrPlanAt} from './road-layout.js';
 import {FLOWERING_TREES} from '../library/tree-species.js';
 import {MAX_NATURAL,givesCover,isBearing,validSeeds,validYoungTrees} from './replanting.js';
 import {hunterSupport} from './nature-benefits.js';
@@ -199,7 +199,7 @@ export function survey(s,defs,footprint,camp){
    if(Math.max(Math.abs(x),Math.abs(wz))>122||!clear(p,h==='plain'?3:.5))continue;
    if(coast&&h!=='sea'&&wz>shoreZ(x,seed)-8)continue;
    if(h!=='river'&&bankGap(p,seed)<(h==='plain'?5:2))continue;
-   if(h==='plain'&&(trackAt(s,p.x,p.z,3)||trees.some(t=>near(p,t,2.6))))continue;
+   if(h==='plain'&&(trackOrPlanAt(s,p.x,p.z,3)||trees.some(t=>near(p,t,2.6))))continue;
    return p;
   }
  }

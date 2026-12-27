@@ -42,7 +42,7 @@ export function playerTurn(r, steps) {
   }
   if (w.kind === 'talk' && r.needTask && !w.inReach) { steps.partWays(); finish(r, w); return; }
   // Steps name the work before setting off. Someone still on the way is not yet a pair of hands.
-  if (!w.acting && ['build', 'produce', 'install'].includes(r.action)) r.action = carrying(r) ? 'carry' : 'idle';
+  if (!w.acting && ['build', 'produce', 'install', 'roadwork'].includes(r.action)) r.action = carrying(r) ? 'carry' : 'idle';
 }
 function hold(r, w, note) {
   w.note = note; w.acting = false; w.inReach = false; w.goal = null;
@@ -67,6 +67,8 @@ export function workInHand(s, r) {
   if (project) return {kind: 'project', thing: project};
   const care = ['service', 'collect'].includes(r.action) && s.upkeep?.jobs.find(j => !j.done && j.person === r.id);
   if (care) return {kind: 'care', thing: care};
+  const road = r.trackJob && s.mainRoad?.works?.find(j => j.id === r.trackJob);
+  if (road) return {kind: 'road', thing: road};
   const link = r.linkJob != null && [...s.infrastructure?.links || [], ...s.infrastructure?.lines || []].find(l => l.id === r.linkJob && l.work < l.required);
   return link ? {kind: 'link', thing: link} : null;
 }
@@ -104,6 +106,7 @@ export function workNearby(s, r, rules) {
   }
   for (const l of [...s.infrastructure?.links || [], ...rules.lines])
     if (l.work < l.required && !others.some(o => o.linkJob === l.id && !['rest', 'town'].includes(o.action))) offer('link', l, [place(l.from)]);
+  for (const {job, at} of rules.road) if (!others.some(o => o.trackJob === job.id && o.action === 'roadwork')) offer('road', job, [at]);
   if (s.unpack && rules.gearLeft()) offer('unpack', s.unpack, [s.stock, rules.carDoor(0), rules.carDoor(1)]);
   return found.sort((a, b) => a.near - b.near);
 }

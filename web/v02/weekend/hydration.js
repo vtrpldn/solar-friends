@@ -1,6 +1,6 @@
 import {DAY} from './weather.js';
 export function hydrationDemand(s,r){
- const working=['build','produce','install','carry','collect','service'].includes(r.action);
+ const working=['build','produce','install','carry','collect','service','roadwork'].includes(r.action);
  const heat=Math.max(0,Math.min(.5,((s.weather?.temperatureC??25)-25)/20));
  return 2.5*Math.min(2,1+(working?.5:0)+heat);
 }

@@ -6,7 +6,7 @@ import {settingsFor,richnessFactor,BIOMES} from './world-settings.js';
 import {riverBankAt,riverCenter,riverWidth} from './river-layout.js';
 import {terrainNoise} from './terrain-noise.js';
 import {elevationAt} from './elevation.js';
-import {trackAt} from './road-layout.js';
+import {trackOrPlanAt} from './road-layout.js';
 import {CELL_MIN,CELL_MAX} from './map-size.js';
 import {TREE_SPECIES,FLOWERING_TREES} from '../library/tree-species.js';
 export {TREE_SPECIES};
@@ -50,7 +50,7 @@ export function ensureNaturalLand(s,defs){
    const [w,d]=defs[key].size;
    if(x<CELL_MIN+3||z<CELL_MIN+3||x+w>CELL_MAX-3||z+d>CELL_MAX-3)return false;
    if(Math.hypot(x-s.stock.x,z-s.stock.z)<9 || (s.campSite&&Math.hypot(x-s.campSite.x,z-s.campSite.z)<7))return false;
-   for(let dx=-1;dx<=w;dx++)for(let dz=-1;dz<=d;dz++)if(riverBankAt(x+dx,z+dz,1,s.landSeed)||trackAt(s,x+dx,z+dz,2))return false;
+   for(let dx=-1;dx<=w;dx++)for(let dz=-1;dz<=d;dz++)if(riverBankAt(x+dx,z+dz,1,s.landSeed)||trackOrPlanAt(s,x+dx,z+dz,2))return false;
    if(key!=='wild-shellfish')for(let dx=0;dx<w;dx++)
      if(coastAt(x+dx,z+d-1,BEACH,s.landSeed))return false;
    if(s.projects.some(p=>{

@@ -12,6 +12,7 @@ import { elevationAt } from './elevation.js';
 //   wet     mm    water held in the top of the soil
 //   gravel  mm    stone pressed into the wheel lines
 //   drained, wide 0 or 1, made by residents
+// track-works.js adds: works, plan (a line being cut), former (one growing over), tend.
 // Rates and their sources are in docs/farm-track.md.
 export const SECTION = 4;
 export const GRAVEL_DEPTH = 120;
@@ -24,7 +25,7 @@ export const PASS = {
 const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));
 const ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 
-const freshSection = (bare, spread) => ({ bare, spread, rut: 0, wet: 6, gravel: 0, drained: 0, wide: 0 });
+export const freshSection = (bare, spread) => ({ bare, spread, rut: 0, wet: 6, gravel: 0, drained: 0, wide: 0 });
 export function newTrack(route = null, park = [0, 0], bare = .72, spread = 0) {
   const { length } = layoutOf(route, park);
   // Tyres never wear a line evenly: soft and stony stretches differ from the first day.
@@ -73,6 +74,18 @@ export function trackStep(s, dt) {
     q.spread *= 1 - .02 * days;
     q.rut *= 1 - .002 * days;
   });
+  const old = track.former?.sections;
+  if (!old) return;
+  for (const q of old) { q.bare *= 1 - .015 * days; q.spread *= 1 - .02 * days; q.rut *= 1 - .004 * days; }
+  if (old.every(q => q.bare < .08 && q.spread < .08)) delete track.former;
+}
+// Walkers lose the easy going of the track while it is mud. True when that has just changed.
+export function footingChanged(s) {
+  const track = s.mainRoad, soft = track.sections.reduce((n, q) => n + softness(q), 0) / track.sections.length;
+  const muddy = soft > (track.muddy ? .35 : .5);
+  if (muddy === !!track.muddy) return false;
+  if (muddy) track.muddy = true; else delete track.muddy;
+  return true;
 }
 // One vehicle driving the whole length once.
 export function recordPass(s, kind) {
@@ -91,8 +104,11 @@ export function validTrack(s) {
   const t = s.mainRoad, point = (p) => Array.isArray(p) && p.length === 2 && p.every(n => Number.isFinite(n) && Math.abs(n) <= 128);
   if (!t || t.version !== 1 || !point(t.park) || !t.park.every(Number.isInteger) || !Number.isInteger(t.revision) || t.revision < 0) return false;
   if (t.route !== null && !(Array.isArray(t.route) && t.route.length > 3 && t.route.length <= 400 && t.route.every(point))) return false;
-  if (!Array.isArray(t.sections) || t.sections.length !== Math.ceil(layoutOf(t.route, t.park).length / SECTION)) return false;
+  return [undefined, true].includes(t.muddy) && validSections(t.sections, Math.ceil(layoutOf(t.route, t.park).length / SECTION));
+}
+export function validSections(sections, count) {
+  if (!Array.isArray(sections) || sections.length !== count) return false;
   const within = (n, high) => Number.isFinite(n) && n >= 0 && n <= high;
-  return t.sections.every(q => q && within(q.bare, 1) && within(q.spread, 1) && within(q.rut, DEEPEST_RUT) && within(q.wet, HOLDS) &&
+  return sections.every(q => q && within(q.bare, 1) && within(q.spread, 1) && within(q.rut, DEEPEST_RUT) && within(q.wet, HOLDS) &&
     within(q.gravel, 400) && [0, 1].includes(q.drained) && [0, 1].includes(q.wide));
 }

@@ -6,6 +6,7 @@ export const TRUCK_PARK = { x: -4.25, z: PARK_Z + 0.3 };
 const TRUCK_SIDE = TRUCK_PARK.x - 1.1;
 export const PILE = { x: -2.05, z: PARK_Z + 3.15 };
 export function truckPhase(delivery, leaving) {
+  if (delivery?.gate) return "away";
   if (delivery && delivery.left <= 0) return "unloading";
   if (delivery && delivery.left <= TRUCK_DRIVE) return "inbound";
   if (leaving) return "leaving";
