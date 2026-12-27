@@ -7,5 +7,5 @@ assert.equal(amount(3.9999828767123287), '4');
 assert.equal(amount(1234.56), '1,234.6');
 assert.equal(outOf(4, 3.9999828767123287, 'kWh'), '4 / 4 kWh');
 assert.equal(outOf(0, 600, 'spaces'), '0 / 600 spaces');
-assert.equal(facts('Powered', '', null, 'Clean water 6 / 6 L'), 'Powered · Clean water 6 / 6 L');
+assert.equal(facts('Powered', '', null, 'Clean water 6 / 6 L'), 'Powered\u00a0· Clean water 6 / 6 L');
 assert.equal(facts('No batch in progress.', 'Powered'), 'No batch in progress. Powered');

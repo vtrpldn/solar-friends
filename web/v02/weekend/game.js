@@ -132,7 +132,7 @@ import { COMMUNITY } from "../library/community-defs.js";
 import { createManagement } from "./management.js";
 import { illustrate } from "./ui-art.js";
 import { createUtilitiesPreview } from "./utilities-preview.js";
-import { facts, outOf } from "./amounts.js";
+import { amount, facts, outOf } from "./amounts.js";
 import { infrastructureStep, exteriorOnly, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
 import { createAccessRoad } from "./access-road.js";
 import { captureMotion, interpolateMotion } from "./presentation.js";
@@ -2907,8 +2907,8 @@ function renderSupplyCounters(needs) {
   const counters=[
     [savings, sandbox?'∞':brl(s.money)],
     [supplies.querySelector('[data-panel="food"]'), sandbox?'∞':foodReserve(s)],
-    [supplies.querySelector('[data-panel="power"]'), snapshot.power.toFixed(1)],
-    [supplies.querySelector('[data-panel="water"]'), Number(snapshot.water.toFixed(1))+' L'],
+    [supplies.querySelector('[data-panel="power"]'), amount(snapshot.power)],
+    [supplies.querySelector('[data-panel="water"]'), amount(snapshot.water)+' L'],
   ];
   for (const [button,value] of counters) {
     button.querySelector("b").textContent=value;

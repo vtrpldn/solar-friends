@@ -5,5 +5,6 @@ export const amount = (n, digits = 1) =>
 // A level against its limit reads the same everywhere: "54.5 / 100 L".
 export const outOf = (n, max, unit = '') => `${amount(n)} / ${amount(max)}${unit && ' ' + unit}`;
 // Joins facts with a middle dot, without leaving one after a full sentence.
+// The space before the dot does not break, so a wrapped line never starts with one.
 export const facts = (...parts) => parts.map(p => String(p || '').trim()).filter(Boolean)
-  .reduce((text, part) => text ? text + (/[.!?…]$/.test(text) ? ' ' : ' · ') + part : part, '');
+  .reduce((text, part) => text ? text + (/[.!?…]$/.test(text) ? ' ' : '\u00a0· ') + part : part, '');

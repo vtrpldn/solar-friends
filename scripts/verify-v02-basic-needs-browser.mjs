@@ -92,7 +92,7 @@ try{
  await urgent.locator('#close-management').click();
  await systems(urgent);
  const battery=urgent.locator('#supplies [data-need="power"]');
- assert.equal(await battery.locator('b').innerText(),'0.0');
+ assert.equal(await battery.locator('b').innerText(),'0');
  await battery.click();
  assert(!(await urgent.locator('#watershed-summary').isVisible()));
  assert.match(await urgent.locator('#management-stats').innerText(),/4 kWh switched off/i);
@@ -101,6 +101,6 @@ try{
  await urgent.locator('#network-detail [data-action="power"]').click();
  await urgent.locator('#close-management').click();
  await systems(urgent);
- assert.equal(await battery.locator('b').innerText(),'4.0');
+ assert.equal(await battery.locator('b').innerText(),'4');
  assert.deepEqual(errors,[]);console.log('PASS desktop needs summary fit and independent links, concurrent warnings and food duration');
 }finally{await browser.close();server.close();}
