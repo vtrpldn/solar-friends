@@ -358,7 +358,7 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
     if(stage<2)return g;
     box(home,3,1.6,.12,'timberLight',0,.8,-1.5);
     box(home,.12,1.6,3,'timberLight',-1.5,.8,0);
-    stockPen(g,id==='goat_pasture'?[goat(),goat()]:[],true);
+    stockPen(g,id==='goat_pasture'?[goat(0),goat(1)]:[],true);
     g.userData.shelterArea=9;
     g.userData.outdoorPenArea=w*d-9;
   }else if(id==='apiary'){
