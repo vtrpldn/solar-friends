@@ -8,7 +8,7 @@ import {createAsset,compactModel,disposeModel} from '../web/v02/library/catalog.
 import * as THREE from 'three';
 import {MAP_HALF} from '../web/v02/weekend/map-size.js';
 import {lampGlints,updateGroundLights,useGroundLights} from '../web/v02/weekend/ground-lights.js';
-import {prepareHouseLighting,updateHouseLighting,selectBuildingLights} from '../web/v02/weekend/house-lighting.js';
+import {prepareHouseLighting,updateHouseLighting,selectBuildingLights,skipDarkLamps} from '../web/v02/weekend/house-lighting.js';
 
 const kinds=new Set();
 for(const [key,def] of Object.entries(PROJECTS)){
@@ -26,6 +26,13 @@ for(const [key,def] of Object.entries(PROJECTS)){
 for(const kind of ['reading-room','community-hall','dance-courtyard','domino-pavilion','music-gazebo','painting-garden']){
   assert(kinds.has(kind),kind+' is connected to the power network');
 }
+
+// Eight lamps hang over every pixel of the village, and by day none is lit. Each one must be
+// skipped when it is off or out of reach, or the whole scene pays for all eight at noon.
+const lampLoop=THREE.ShaderChunk.lights_fragment_begin.match(/PointLight pointLight;[\s\S]*?#pragma unroll_loop_end/)[0];
+assert.match(lampLoop,/pointLights\[ i \];\s*if \( pointLight\.color != vec3\( 0\.0 \) \) \{\s*getPointLightInfo\(/,'an unlit lamp is skipped');
+assert.match(lampLoop,/if \( directLight\.visible \) RE_Direct\(/,'a lamp out of reach is skipped');
+assert.throws(()=>skipDarkLamps('void main() {}'),/point light shading has changed/,'a Three.js update cannot silently undo this');
 
 const {s,sites:[home,streetSite,hall,library,kitchen,shop]}=village({buildings:['house','streetlight','community-hall','reading-room','kitchen','workshop']});
 const sys=autoConnectUtilities(s,PROJECTS);

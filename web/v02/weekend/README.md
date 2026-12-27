@@ -193,6 +193,7 @@ Sandbox replenishes supplies and offers optional instant buildings while residen
 - `simulation.js`: state, commands, construction, production and scheduling. One tick runs `TICK_STEPS` in order; each resident's turn is `residentTurn`, ending in `constructionTurn`. `restoreWithReason()` names the check that rejected a save.
 - `catalog-rules.js`: material and recipe definitions; `economy-policies.js`: reserves, sales and work settings.
 - `game.js`: scene and game interaction. `renderUI` calls one render function per HUD area; `frame` calls one function per kind of animation. `url-flags.js` lists every URL flag and preview scene. `management.js` (screens declared in `SCREENS`) and `economy-controls.js`: planning screens.
+- `static-batches.js`: draws everything that stands still from a few shared meshes; `layout-watch.js`: says when the village layout changed, so that roads, yards and ground cover are worked out only then; `ui-art.js`: the interface's small pictures. Add `?performance` to the address for frame rate and draw calls.
 - `resident-needs.js`: needs; `resident-personality.js`: authored identities; `resident-mind.js`: invitations, preferences, thoughts and saved memories; shared `../residents/` code: rigs/animation.
 - `lab.js`, `lab-debug.js`, `lab-worker.js` / `lab-runner.js`: the isolated accelerated lab with fixed simulation steps.
 

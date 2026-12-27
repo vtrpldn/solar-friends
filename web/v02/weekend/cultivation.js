@@ -54,6 +54,8 @@ function nextPlanting(b,edibleKg){
 }
 export const FARM_ACTIONS=['prepare','plant','harvest','clear','amend','collect',...Object.keys(FIT_ACTIONS)];
 export const CULTIVATION_KEYS=['field','garden','greenhouse'];
+// For sitesWhere: the only sites that ever have beds.
+export const hasBeds=(def,p)=>CULTIVATION_KEYS.includes(p.key);
 export const fieldSizeValid=size=>Array.isArray(size)&&size.length===2&&size.every(n=>Number.isInteger(n)&&n>=2&&n<=32);
 export function bedLayout(p){
  if(p.key==='garden')return [-1.5,1.5].flatMap(x=>[-2.6,2.6].map(z=>({x,z,w:1.2,d:4})));
@@ -145,8 +147,9 @@ export function finishFarmJob(s,p,op){
  }
  op.harvestOutput=output;
 }
-export function cultivationStep(s,dt,useWater,defs){
- for(const p of tendedProjects(s,defs)){
+// `sites` lets the caller leave out the sites that never have beds (see wild-land.js).
+export function cultivationStep(s,dt,useWater,defs,sites=tendedProjects(s,defs)){
+ for(const p of sites){
   if(p.work<(defs[p.key]?.work||0))continue;
   const farm=ensureCultivation(s,p);if(!farm)continue;
   // Bounded steps make evaporation and decomposition stable across fast-forward.
@@ -157,9 +160,13 @@ export function cultivationStep(s,dt,useWater,defs){
    const rainRate=rainfallRate(s),season=growthRate(s,'vegetables');
    for(const b of farm.beds){
     const area=b.w*b.d;
-    const decay=b.residueKg*decayRate,amend=b.amendmentKg*amendRate;
-    b.residueKg-=decay;b.amendmentKg-=amend;b.decomposed+=decay+amend;
-    b.soilOrganicKg+=(decay+amend)*.2;b.decomposedGasKg+=(decay+amend)*.8;b.organic=Math.min(1,b.soilOrganicKg/(area*2));b.fertility=Math.min(1,b.fertility+(decay+amend)/(area*8));b.cover=Math.min(1,b.residueKg/(area*.5));
+    // Most beds have nothing left to rot down.
+    if(b.residueKg||b.amendmentKg){
+     const decay=b.residueKg*decayRate,amend=b.amendmentKg*amendRate;
+     b.residueKg-=decay;b.amendmentKg-=amend;b.decomposed+=decay+amend;
+     b.soilOrganicKg+=(decay+amend)*.2;b.decomposedGasKg+=(decay+amend)*.8;b.fertility=Math.min(1,b.fertility+(decay+amend)/(area*8));
+    }
+    b.organic=Math.min(1,b.soilOrganicKg/(area*2));b.cover=Math.min(1,b.residueKg/(area*.5));
     if(s.mode==='sandbox')continue;
     const growing=b.stage==='growing',standing=growing||b.stage==='harvestable',crop=CROPS[b.crop],capacity=area*16;
     // Hot air dries soil faster: about 5% more water per degree above 22 °C.

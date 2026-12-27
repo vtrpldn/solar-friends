@@ -32,7 +32,7 @@ import {fieldPlanting,validFieldPlan} from './field-plan.js';
 import {restingBed,sandboxPickAt,harvestWindowStart,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
-import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
+import {startAutonomousWork,autonomousWorkPlan,MAX_WALK} from './autonomous-work.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
 import {homeMeals,stockFuel} from './home-cooking.js';
 import {chapterFinished,look,noteGoals,validGoals} from './village-goals.js';
@@ -48,6 +48,11 @@ import {quantityText} from './material-measures.js';
 import {supplierAvailable,supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
 import {roomFor,storeDestinations,receivingStock,stockJob,transferable,carriedStock,validStores} from './stores.js';
+import {sitesWhere,anyUnfinished} from './wild-land.js';
+import {keepsAnimals} from './asset-upkeep.js';
+import {hasBeds} from './cultivation.js';
+import {hasRoom} from './stores.js';
+import {hasSoil} from './biological-production.js';
 import {pickUpLoad, unloadSpace, putDownLoad, validUnload, releaseBarrow} from './car-unloading.js';
 import {productionLoad,validProductionHauling} from './production-hauling.js';
 import {projectMaterials,captureProjectMaterials} from './project-materials.js';
@@ -73,7 +78,7 @@ import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSI
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
 import {returnPickup,pickupFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
 import {recordEvent} from './event-history.js';
-import {footfallBefore,recordFootfall,recordStride,repairFootfall,trodden} from './footfall.js';
+import {footfallBefore,recordFootfall,recordStride,repairFootfall,tracksNow,trodden} from './footfall.js';
 import { unrotatedSiteSize, validSiteVersion } from './site-space.js';
 import { standsOnRoad, accessGeometry, insideSolid, segmentHitsSolid, BODY_RADIUS } from './building-access.js';
 import {shopForCrafts,validCraftBudget} from './craft-shopping.js';
@@ -297,15 +302,28 @@ function surfaceCost(s,x,z,planning=false){
   return (troddenAt(s,x,z) ? .8 : 1)*slopeFactor(s,x,z);
 }
 function roadAtUncached(s, x, z) {
-  return (
-    accessRoadAt(x, z) ||
-    s.projects.some(
-      (p) =>
-        ["road", "bridge"].includes(p.key) &&
-        p.work >= PROJECTS[p.key].work &&
-        covers(p, x, z),
-    )
-  );
+  if (accessRoadAt(x, z)) return true;
+  if (activeNavigation?.state !== s || !wildShortcuts()) return s.projects.some((p) => finishedWay(p) && covers(p, x, z));
+  // A search asks about thousands of points, so look only at what is laid nearby. Finishing,
+  // moving or removing a road starts a new navigation cache, and this index goes with the old one.
+  activeNavigation.ways ??= waysByCell(s);
+  return !!activeNavigation.ways.get(`${Math.floor(x)},${Math.floor(z)}`)?.some((p) => covers(p, x, z));
+}
+const finishedWay = (p) => ["road", "bridge"].includes(p.key) && p.work >= PROJECTS[p.key].work;
+// Finished roads and bridges under every whole cell that a point they cover can round down to.
+function waysByCell(s) {
+  const ways = new Map();
+  for (const p of s.projects) {
+    if (!finishedWay(p)) continue;
+    const [w, d] = footprint(p);
+    for (let x = Math.floor(p.x - 0.5); x <= p.x + w - 0.5; x++)
+      for (let z = Math.floor(p.z - 0.5); z <= p.z + d - 0.5; z++) {
+        const key = `${x},${z}`;
+        if (!ways.has(key)) ways.set(key, []);
+        ways.get(key).push(p);
+      }
+  }
+  return ways;
 }
 export function bridgeDeckHeight(p, x, z) {
   const [w, d] = footprint(p),
@@ -329,7 +347,7 @@ function bridgeEnds(p) {
 const sandboxCapacity = Object.keys(MATERIALS).length * 10000 + 100000;
 export function storageCapacity(s) {
   if (s.mode === "sandbox") return sandboxCapacity;
-  return 600 + tendedProjects(s,PROJECTS).reduce((n,p)=>{
+  return 600 + sitesWhere(s,PROJECTS,hasRoom).reduce((n,p)=>{
     const room=roomFor(p,PROJECTS);
     // A tarp shelters the existing receiving crates.
     return room&&!room.shared?n+room.capacity:n;
@@ -638,11 +656,25 @@ function walkFromStores(s,p){
   if(cached&&cached.until>s.time&&cached.x===s.stock.x&&cached.z===s.stock.z)return cached.length;
   const resident=s.people.find(r=>r.action!=='town'&&!atTownJob(r))||s.people[0];
   const start=supplySpot(s,resident,0)||s.stock,from={...resident,x:start.x,z:start.z,needTask:null},node=ensureInfrastructure(s).nodes[p.id];
-  const spot=node&&utilitySpot(s,node,from),path=spot&&route(s,from,spot);
-  let length=Infinity;
-  if(path){length=0;let a=from;for(const b of path){length+=Math.hypot(b.x-a.x,b.z-a.z);a=b;}}
+  let length=tooFarInSight(p,from);
+  if(length){if(node)utilitySpot(s,node,from,spot=>routeLater(s,from,spot));}
+  else{
+    const spot=node&&utilitySpot(s,node,from),path=spot&&route(s,from,spot);
+    length=Infinity;
+    if(path){length=0;let a=from;for(const b of path){length+=Math.hypot(b.x-a.x,b.z-a.z);a=b;}}
+  }
   walkCache.set(p,{until:s.time+600,x:s.stock.x,z:s.stock.z,length});
   return length;
+}
+// The straight line to a site when that alone is farther than residents walk to start work, or 0.
+// It spares a search across half the map that could only say "too far" as well. Wild food still
+// needs the search, because maintainFood asks whether anyone can get there at all, and so does a
+// site with several work positions, where it also chooses between them.
+function tooFarInSight(p,from){
+  if(!wildShortcuts()||PROCESSES[foodRecipesByKind.get(PROJECTS[p.key].kind)]?.gathering)return 0;
+  const spots=accessGeometry(p,PROJECTS[p.key],footprint(p)).work;
+  const line=spots.length===1?Math.hypot(spots[0].x-from.x,spots[0].z-from.z):0;
+  return line>MAX_WALK+.01?line:0;
 }
 const autonomyApi={blocker:productionBlocker,queue:(s,site,recipe,why,load=1)=>{
   const error=queueProduction(s,site,recipe,undefined,load);
@@ -1196,7 +1228,7 @@ export function maintainWater(s) {
     if(availableWater(sys,n)>=recipe.water)continue;
     if(n.capacity[0])queueWater(s,waterSource(sys,n),n.id);
   }
-  for(const p of tendedProjects(s,PROJECTS)){
+  for(const p of sitesWhere(s,PROJECTS,hasSoil)){
     const n=sys.nodes[p.id];if(!n||!n.enabled||!n.capacity[0]||availableWater(sys,n)>=Math.min(12,n.capacity[0]*.5)||s.operations?.some(o=>!o.done&&o.water&&o.site===p.id))continue;
     const growing=(s.mode!=='sandbox'&&p.cultivation?.beds.some(b=>b.irrigation&&['growing','harvestable'].includes(b.stage)&&!harvestExpired(b,s.time)))||s.operations?.some(o=>!o.done&&o.site===p.id&&CROP_CARE[o.recipe]&&!(o.droughtDamage>=1)&&['growing','process'].includes(o.phase)&&p.irrigationPolicy!=='rainfed');
     if(growing)queueWater(s,waterSource(sys,n),p.id);
@@ -1217,7 +1249,7 @@ export function maintainWater(s) {
     if(n.maintainSanitation && !treatsSewage(n) && [2,3].some(i=>n.capacity[i]>0 && n.water[i]>=n.capacity[i]*.5))queueSanitation(s,n.id);
   }
 }
-export function utilitySpot(s, node, r) {
+export function utilitySpot(s, node, r, reached=spot=>route(s,r,spot)) {
   if(node.id===0&&serviceAt(s,'water'))return serviceAt(s,'water');
   if (node.id === -1) return { x: node.x, z: node.z };
   const p = projectById(s,PROJECTS,node.id);
@@ -1233,7 +1265,7 @@ export function utilitySpot(s, node, r) {
   return spots.find(spot=>!occupied(s,spot.x,spot.z)&&!s.people.some(other=>other!==r&&!atTownJob(other)&&!other.needTask&&!other.tentPhase&&(
     Math.hypot(other.x-spot.x,other.z-spot.z)<.55 ||
     (other.target&&Math.hypot(other.target.x-spot.x,other.target.z-spot.z)<.55)
-  ))&&route(s,r,spot));
+  ))&&reached(spot));
 }
 function nearestOpenGround(s, p, r) {
   const spots=[];
@@ -3036,7 +3068,7 @@ function prepareNavigation(s){
     let same=true;
     for(let i=0;i<land.tended.length;i++){
       const p=land.tended[i],old=cache.projects[i];
-      if(old.cultivated!==!!p.cultivation||old.complete!==(p.work>=PROJECTS[p.key].work)){same=false;break;}
+      if(old.cultivated!==!!p.cultivation||old.complete!==(p.work>=old.needed)){same=false;break;}
     }
     if(same){cache.tick=tick;return cache;}
   }
@@ -3065,7 +3097,7 @@ function prepareNavigation(s){
     }
     const tended=new Set(land.tended);
     const trees=s.projects.filter(p=>!tended.has(p));
-    cache={campSignature,pads:s.terrainPads,padCount:s.terrainPads?.length,land,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,w,d};}),state:s,cells:cellAnswers(),terrain:cellAnswers(),routes:new Map(),roads:cellAnswers(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
+    cache={campSignature,pads:s.terrainPads,padCount:s.terrainPads?.length,land,trees,felled:trees.map(p=>p.felled),piers:s.projects.filter(p=>p.key==='fishing-pier'),projects:land.tended.map(p=>{const [w,d]=projectSiteSize(p);return {id:p.id,key:p.key,x:p.x,z:p.z,rotation:p.rotation,felled:p.felled,cultivated:!!p.cultivation,complete:p.work>=PROJECTS[p.key].work,needed:PROJECTS[p.key].work,w,d};}),state:s,cells:cellAnswers(),terrain:cellAnswers(),routes:new Map(),roads:cellAnswers(),obstacles,camp:blockedCamp(s)};navigationCaches.set(s,cache);
   }
   cache.tick=tick;
   return cache;
@@ -3073,9 +3105,12 @@ function prepareNavigation(s){
 function invalidateNavigation(s){navigationCaches.delete(s);if(activeNavigation?.state===s)activeNavigation=null;}
 // The navigation cache remembers a yes or no per half-cell point of the map in a flat array
 // (0 not asked yet, 1 no, 2 yes); any other point falls back to a map keyed by its coordinates.
+// Only the exact points share an entry. The sums below round, so a walker who stopped at
+// -0.49999999999999994 would otherwise pass for the point at -0.5, and where the two differ (one
+// is on the edge of a road, the other a hair off it) both would get whichever was asked first.
 function halfCell(x,z){
   const gx=(x-CELL_MIN)*2,gz=(z-CELL_MIN)*2;
-  return gx>=0&&gz>=0&&gx<HALF_CELLS&&gz<HALF_CELLS&&Number.isInteger(gx)&&Number.isInteger(gz)?gx+gz*HALF_CELLS:-1;
+  return gx>=0&&gz>=0&&gx<HALF_CELLS&&gz<HALF_CELLS&&Number.isInteger(gx)&&Number.isInteger(gz)&&CELL_MIN+gx/2===x&&CELL_MIN+gz/2===z?gx+gz*HALF_CELLS:-1;
 }
 const cellAnswers=()=>({flat:new Int8Array(HALF_CELLS*HALF_CELLS),other:new Map()});
 function occupied(s,x,z){
@@ -3446,24 +3481,56 @@ function greenhouseExit(s,from,to,reachOnly){
 }
 // The grid finds a safe corridor; residents follow continuous shortcuts and bends.
 export function route(s,from,to,reachOnly=false){
-  const find=()=>routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly)||greenhouseExit(s,from,to,reachOnly);
-  if(!fastNavigationStates.has(s))return find();
+  const find=s=>routeUncached(s,from,to,1,reachOnly)||routeUncached(s,from,to,.5,reachOnly)||greenhouseExit(s,from,to,reachOnly);
+  if(!fastNavigationStates.has(s))return find(s);
   const previous=activeNavigation;
   // Legacy fields can acquire physical beds after a tick begins. Verify
   // the geometry again before routing, even if the site count is unchanged.
   activeNavigation=prepareNavigation(s);
   try{
-    const cache=activeNavigation.routes,key=`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
-    if(cache.has(key)){const result=cache.get(key);return result?.map(p=>({...p}))??null;}
-    const result=find();
+    const cache=activeNavigation.routes,key=routeKey(from,to,reachOnly),known=cache.get(key),putOff=known?.tracks;
+    if(known!==undefined&&!putOff)return known?.map(p=>({...p}))??null;
+    // A search put off by routeLater() goes by the tracks there were at the time.
+    const then=putOff?{...s,footfall:putOff}:s;
+    if(putOff)activeNavigation={...activeNavigation,state:then};
+    const result=find(then);
     // Walk queues consume their arrays, so cached paths must never be shared.
     cache.set(key,result?.map(p=>({...p}))??null);
     if(cache.size>512)cache.delete(cache.keys().next().value);
     return result;
   }finally{activeNavigation=previous;}
 }
+const routeKey=(from,to,reachOnly)=>`${from.x},${from.z}:${to.x},${to.z}:${reachOnly}`;
+// Stands in for a route() whose answer nobody needs yet. Whoever makes the same walk later gets
+// the path from this cache as it was when first asked for, even if residents have worn new tracks
+// since. So a search put off keeps its place among the cached paths, and the tracks of today.
+function routeLater(s,from,to){
+  if(!fastNavigationStates.has(s))return true;
+  const cache=prepareNavigation(s).routes,key=routeKey(from,to,false);
+  if(!cache.has(key)){
+    cache.set(key,{tracks:tracksThisTick(s)});
+    if(cache.size>512)cache.delete(cache.keys().next().value);
+  }
+  return true;
+}
+// Feet only wear the ground at the end of a tick, so the searches put off during one share a
+// single copy of the tracks: making it means reading every square anyone has ever stepped on.
+let tracksState=null,tracksTick=0,tracksCopy=null;
+function tracksThisTick(s){
+  const tick=tickSerial();
+  if(!tick)return tracksNow(s);
+  if(tracksState!==s||tracksTick!==tick){tracksState=s;tracksTick=tick;tracksCopy=tracksNow(s);}
+  return tracksCopy;
+}
+// Half steps can land between two blocked squares of ground, as they do inside the camp. Shoulders
+// do not fit there, and a walker who starts clear of those squares never gets in.
+function wedged(s, x, z) {
+  const cache = activeNavigation?.state === s ? activeNavigation : undefined;
+  return [Math.floor(x), Math.ceil(x)].some((cx) =>
+    [Math.floor(z), Math.ceil(z)].some((cz) => terrainBlocked(s, cx, cz, cache)));
+}
 // Search from the destination only after a long forward search. This check
-// ignores swept-body collisions, so exhausting its open cells proves that
+// ignores most swept-body collisions, so exhausting its open cells proves that
 // even a point-sized walker cannot reach the start from this pocket.
 function isolatedDestination(s, start, end, step) {
   const queue = [end];
@@ -3477,6 +3544,7 @@ function isolatedDestination(s, start, end, step) {
       if (nx < CELL_MIN + 1 || nx > CELL_MAX - 2 || nz < CELL_MIN + 1 || nz > CELL_MAX - 2) continue;
       const key = `${nx},${nz}`;
       if (seen.has(key) || occupied(s, nx, nz)) continue;
+      if (step < 1 && wildShortcuts() && wedged(s, nx, nz)) continue;
       seen.add(key);
       queue.push([nx, nz]);
       if (queue.length >= 64) return false;
@@ -3533,8 +3601,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   // A* cannot enter a blocked destination cell. Reject it before searching
   // the entire connected bank, especially for repeatedly checked work/need spots.
   if(occupied(s,end[0],end[1])||end[0]<CELL_MIN+1||end[0]>CELL_MAX-2||end[1]<CELL_MIN+1||end[1]>CELL_MAX-2)return null;
-  if(reachOnly&&step===1&&activeNavigation?.state===s){
+  if(reachOnly&&step===1&&(from===s.stock||!wildShortcuts())&&activeNavigation?.state===s){
     // All placement targets share one flood from stores; stop as soon as this target is found.
+    // A resident asks about one or two places: heading for them below looks at far fewer cells.
     const origin=`${from.x},${from.z}`;
     activeNavigation.reach ??= new Map();
     let flood=activeNavigation.reach.get(origin);
@@ -3554,6 +3623,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   if (activeNavigation?.state === s && activeNavigation.pockets) {
     const possibleStarts = activeNavigation.pockets.get(`${step}:${key(...end)}`);
     if (possibleStarts && !possibleStarts.has(key(...start))) return null;
+    // A way out of a pocket would also be a way in.
+    const around = wildShortcuts() && activeNavigation.pockets.get(`${step}:${key(...start)}`);
+    if (around && !around.has(key(...end))) return null;
   }
   // Costs and the way back are kept per half-cell in arrays reused by every search; a cell's
   // entries count only while its stamp is this search's. A walker standing off the map starts
@@ -3579,7 +3651,7 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
   const roads=activeNavigation?.state===s?activeNavigation.roads:null;
   const hasPaving=roads?.hasPaving??s.projects.some(p=>p.key==='road'&&p.work>=PROJECTS.road.work);
   if(roads)roads.hasPaving=hasPaving;
-  const pavingCost=hasPaving?PAVING_COST:ROAD_SPEED_COST;
+  const pavingCost=hasPaving?PAVING_COST:ROAD_SPEED_COST,skipReached=wildShortcuts();
   enqueue(origin,0,0);
   let checkedDestination = false;
   while (waiting) {
@@ -3634,6 +3706,10 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
     for (let side = 0; side < 4; side++) {
       const nx = x + STEP_X[side]*step,
         nz = z + STEP_Z[side]*step;
+      const known = (nx-CELL_MIN)*2 + (nz-CELL_MIN)*2*HALF_CELLS;
+      // No step costs less than one along the best surface. Half the neighbours are already reached
+      // for no more than that, and need neither the collision checks nor the state of their ground.
+      if (skipReached && searchSeen[known] === search && searchCost[known] <= cost + step*pavingCost) continue;
       if (
         nx < CELL_MIN + 1 ||
         nx > CELL_MAX - 2 ||
@@ -3653,6 +3729,9 @@ function routeUncached(s, from, to, step=1,reachOnly=false) {
       enqueue(k,nextCost,nextCost + pavingCost * (Math.abs(nx - end[0]) + Math.abs(nz - end[1])));
     }
   }
+  // If the way is shut right round the start, remember that pocket too: someone shut in asks for
+  // hundreds of places in one tick, and the rest of them need no search.
+  if (activeNavigation?.state === s && wildShortcuts()) isolatedDestination(s, end, start, step);
   return null;
 }
 const entryAt=[],entryCost=[],entryPriority=[],heap=[];
@@ -4384,7 +4463,7 @@ function upkeepTickStep(s, ctx) {
   const {dt} = ctx;
   const sys = ctx.sys = autoConnectUtilities(s, PROJECTS);
   const herds=[];
-  for(const p of tendedProjects(s,PROJECTS))if(p.animalCare)herds.push([p,p.animalHealth??100]);
+  for(const p of sitesWhere(s,PROJECTS,keepsAnimals))if(p.animalCare)herds.push([p,p.animalHealth??100]);
   upkeepStep(s, PROJECTS, dt, project => syncProjectNode(sys, project, PROJECTS));
   herdStep(s, PROJECTS, dt, herds.map(([p])=>p).concat(rangeSites(s, herds)), herdApi);
   arrivalsStep(s);
@@ -4419,12 +4498,23 @@ function infrastructureTickStep(s, ctx) {
 // Biological cycles and fields, with a message when a field's condition changes.
 function cropStep(s, ctx) {
   const {dt} = ctx;
-  biologicalStep(s,dt,useWater,tendedProjects(s,PROJECTS));
-  cultivationStep(s,dt,useWater,PROJECTS);
-  for(const p of tendedProjects(s,PROJECTS)){
+  biologicalStep(s,dt,useWater,sitesWhere(s,PROJECTS,hasSoil));
+  const fields=sitesWhere(s,PROJECTS,hasBeds);
+  cultivationStep(s,dt,useWater,PROJECTS,fields);
+  for(const p of fields){
     const beds=p.cultivation?.beds;
     if(!beds)continue;
-    const warning=beds.some(b=>b.stage==='failed')?'failed':beds.some(b=>harvestExpired(b,s.time))?'expired':beds.some(b=>['growing','harvestable'].includes(b.stage)&&(b.droughtDamage||0)>0)?'damaged':beds.some(b=>['growing','harvestable'].includes(b.stage)&&b.moisture<.2)?'wilting':'healthy';
+    // The worst bed names the warning for the whole site.
+    let failed=false,expired=false,damaged=false,wilting=false;
+    for(const b of beds){
+      if(b.stage==='failed'){failed=true;break;}
+      const ripe=b.stage==='harvestable';
+      if(!ripe&&b.stage!=='growing')continue;
+      if(ripe&&harvestExpired(b,s.time))expired=true;
+      if(b.droughtDamage>0)damaged=true;
+      else if(b.moisture<.2)wilting=true;
+    }
+    const warning=failed?'failed':expired?'expired':damaged?'damaged':wilting?'wilting':'healthy';
     if(warning!==p.cropWarning){
       if(warning!=='healthy')say(s,`${projectLabel(p,PROJECTS)}: crops ${warning}. ${warning==='failed'||warning==='expired'?'Residents will clear these beds and follow the planting plan.':'Check the irrigation supply.'}`,`crop-condition-${p.id}-${warning}`);
       p.cropWarning=warning;
@@ -4764,7 +4854,7 @@ function residentsStep(s, ctx) {
   };
   // Residents can finish orders during this pass. Skip absent categories and recheck live orders before assigning them.
   const removalsPending = ctx.sites.some(p => p.removal);
-  const constructionPending = removalsPending || ctx.sites.some(p => p.work < PROJECTS[p.key].work);
+  const constructionPending = removalsPending || anyUnfinished(ctx.sites, PROJECTS);
   const operationsPending = s.operations?.some(o => !o.done);
   const animalCarePending = s.upkeep?.jobs.some(job => job.care && !job.done);
   const farmJobsPending = operationsPending && s.operations.some(op => !op.done && !op.waitingSeeds && op.phase !== 'growing' && isFarmWork(s,op));

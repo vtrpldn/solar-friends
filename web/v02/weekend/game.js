@@ -92,6 +92,8 @@ import {ensureNaturalLand,TREE_SPECIES} from './natural-resources.js';
 import {plantColonies,plantingSpace,createPlantLayer} from './plant-layer.js';
 import {natureLook,naturePreview,naturePreviewFocus,prepareNaturePreview,natureScatter,treeLook,applyTreeLook,shapeTree,mergeTreeColours,depositStep,depositModel,stumpModel,stumpIsFresh} from './natural-look.js';
 import {createFoliageWind} from './foliage-wind.js';
+import {createStaticBatches,isShown} from './static-batches.js';
+import {watchLayout} from './layout-watch.js';
 import {saveSlots} from "./save-slots.js";
 import {installSaveDialog, savedAt} from "./save-dialog.js";
 import {fauna} from './fauna.js';
@@ -356,9 +358,12 @@ const scene = new THREE.Scene();
 const foliageWind=createFoliageWind();
 scene.background = new THREE.Color("#98c9dd");
 scene.fog = new THREE.Fog("#98c9dd", 90, 200);
+// The village is smoothed and depth-tested in the painted view's own target, and
+// the canvas only receives the finished picture. The menu draws straight to it.
 const renderer = new THREE.WebGLRenderer({
   canvas: $("world"),
-  antialias: true,
+  antialias: menuPreview,
+  depth: menuPreview,
 });
 if (!menuPreview) renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -452,8 +457,11 @@ scene.add(horizon.mesh);
 const rain = createRain(ground);
 scene.add(rain.mesh);
 const finishStatic = model => compactModel(paintVillageModel(model));
+// What stands still is drawn from shared meshes; each model stays for clicks and measuring.
+const staticBatches = createStaticBatches(scene, foliageWind);
 let accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
 scene.add(accessRoad);
+staticBatches.place(accessRoad);
 const river = createRiver(s.landSeed);
 let riverTime=0;
 scene.add(finishStatic(river.root), paintVillageModel(river.current));
@@ -568,14 +576,15 @@ if (menuPreview) {
   scene.add(menuHills(world(s.stock.x, s.stock.z + 1), new THREE.Color("#9daea1")));
 }
 const entrance = prop("produce-crates", s.stock.x, s.stock.z);
+staticBatches.place(entrance);
 scenery.add(prop("garden-bench", s.stock.x - 2, s.stock.z + 1));
 let sceneryMesh = compactModel(scenery);
 scene.add(sceneryMesh);
 scene.remove(scenery);
-// Organic look: growth and loose stone gathered around groves and outcrops.
-// Pieces a building or road now covers are left out when the batch is rebuilt.
+// Organic look: growth and loose stone gathered around groves and outcrops,
+// drawn from the shared meshes. A piece a building or road now covers is hidden.
 const natureItems = [];
-let natureMesh = null, natureSignature = null, plants, pathCheckAt = 0;
+let natureSignature = null, plants, pathCheckAt = 0;
 if (natureLook) {
   plants=createPlantLayer(plantColonies(s,PROJECTS,settingsFor(s.landSeed).biome),foliageWind);
   scene.add(plants.root);
@@ -589,16 +598,18 @@ if (natureLook) {
       model.rotation.y = item.rotation;
     }
     model.scale.multiplyScalar(item.scale);
-    scene.remove(model);
+    // The scene can do without a model that the shared meshes draw whole.
+    if (staticBatches.takesAll(model)) scene.remove(model);
+    else scene.add(model);
     natureItems.push({...item, model});
   }
 }
-function syncNatureScatter() {
+function syncNatureScatter(moved) {
   if (!natureLook) return;
-  const built = s.projects.filter(p => !p.natural && !PROJECTS[p.key].natural && !p.felled);
-  const camp=campLocation(s);
-  const signature = built.map(p => `${p.id}:${p.x}:${p.z}:${p.rotation || 0}:${p.fieldSize || ''}`).join('|') +
-    `|${s.terrainPads?.length || 0}|${camp?.x}:${camp?.z}:${camp?.rotation}`;
+  const camp=campLocation(s), ground=`|${s.terrainPads?.length || 0}|${camp?.x}:${camp?.z}:${camp?.rotation}`;
+  const signature = !moved && natureSignature?.endsWith(ground) ? natureSignature :
+    s.projects.filter(p => !p.natural && !PROJECTS[p.key].natural && !p.felled)
+      .map(p => `${p.id}:${p.x}:${p.z}:${p.rotation || 0}:${p.fieldSize || ''}`).join('|') + ground;
   if (signature === natureSignature) {
     if(s.time>=pathCheckAt){plants.update(s,world);pathCheckAt=s.time+120;}
     return;
@@ -607,15 +618,11 @@ function syncNatureScatter() {
   const clear=plantingSpace(s,PROJECTS,footprint,camp);
   plants.update(s,world,clear);
   pathCheckAt=s.time+120;
-  if (natureMesh) { scene.remove(natureMesh); natureMesh.traverse(o => o.geometry?.dispose()); }
-  const staging = new THREE.Group();
-  for (const item of natureItems) {
-    if (!clear(item.x,item.z)) continue;
-    item.model.position.copy(world(item.x, item.z));
-    staging.add(item.model);
+  for (const {model, x, z} of natureItems) {
+    model.visible = clear(x, z);
+    model.position.copy(world(x, z));
+    staticBatches.place(model);
   }
-  natureMesh = compactModel(staging);
-  scene.add(natureMesh);
 }
 // A simple arrival car and camping tents use the same flat materials and metre scale.
 function box(g, w, h, d, color, x, y, z) {
@@ -784,8 +791,8 @@ function updateUtilityLighting() {
   for (const [id, {houseLighting,root}] of emitters) {
     const node=sys.nodes[id];
     const powered=root.visible && (dreamPreview || (node?.enabled && node.power && node.lightKW>0));
-    updateHouseLighting(houseLighting,powered ? night : 0,
-      !dreamPreview && !!node && exteriorOnly(node));
+    if(updateHouseLighting(houseLighting,powered ? night : 0,
+      !dreamPreview && !!node && exteriorOnly(node)))staticBatches.relight(root);
   }
   updateGroundLights(emitters,night);
   // Fade the point contribution near the ninth emitter so crossing the
@@ -811,6 +818,12 @@ function updateUtilityLighting() {
   }
 }
 const buildings = new Map();
+function discardBuilding(id, {root}) {
+  staticBatches.discard(root);
+  root.removeFromParent();
+  disposeModel(root);
+  buildings.delete(id);
+}
 const selectionOutline = new THREE.BoxHelper(new THREE.Object3D(), '#3b6545');
 selectionOutline.material.depthTest = false;
 selectionOutline.renderOrder = 20;
@@ -827,17 +840,15 @@ function syncTerrain() {
   terrainLayer = s.terrainPads;
   terrainPadCount = s.terrainPads.length;
   updateTerrain(ground, s.elevationSeed, s.terrainPads);
+  staticBatches.discard(accessRoad);
   scene.remove(accessRoad);
   disposeModel(accessRoad);
   accessRoad = finishStatic(createAccessRoad(s.elevationSeed, s.terrainPads));
   scene.add(accessRoad);
+  staticBatches.place(accessRoad);
   for (const p of s.projects.filter((p) => p.key === "road")) {
     const entry = buildings.get(p.id);
-    if (entry) {
-      scene.remove(entry.root);
-      disposeModel(entry.root);
-      buildings.delete(p.id);
-    }
+    if (entry) discardBuilding(p.id, entry);
   }
   const points = grid.geometry.attributes.position;
   for (let i = 0; i < points.count; i++)
@@ -882,25 +893,29 @@ function natureModel(p, def, depositKind) {
 function firstMealTable(){
   return s.projects.find(p => p.key==="gathering" && p.work>=PROJECTS.gathering.work);
 }
-let lastBuildingTime, lastBuildingState;
+let lastBuildingTime, lastBuildingState, connections, coveredRoads, standing = 0;
+const layoutMoved = watchLayout(PROJECTS);
 function syncBuildings() {
   lastBuildingTime=s.time;
   emitters.clear();
   lastBuildingState=s;
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
-  const connections = roadConnections(s.projects, PROJECTS.road.work);
-  const coveredRoads = coveredRoadCells(s.projects, footprint);
-  const ids = new Set(s.projects.map(p => p.id));
-  for (const [id, entry] of buildings) if (!ids.has(id)) {
-    scene.remove(entry.root);
-    disposeModel(entry.root);
-    buildings.delete(id);
+  const moved = layoutMoved(s), terrain = terrainRevision;
+  if (moved) {
+    connections = roadConnections(s.projects, PROJECTS.road.work);
+    coveredRoads = coveredRoadCells(s.projects, footprint);
+    const ids = new Set(s.projects.map(p => p.id));
+    for (const [id, entry] of buildings) if (!ids.has(id)) discardBuilding(id, entry);
   }
   syncTerrain();
-  ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
-    p => treeLook(s, PROJECTS, p));
-  syncNatureScatter();
-  groundWear?.settle(s.projects,PROJECTS,footprint);
+  // Finished roads and stumps stay as they are until the layout or the land under them changes.
+  if (moved || terrain !== terrainRevision) standing++;
+  if (moved) {
+    ground.userData.surface.update(s.projects, PROJECTS, footprint, natureLook,
+      p => treeLook(s, PROJECTS, p));
+    groundWear?.settle(s.projects,PROJECTS,footprint);
+  }
+  syncNatureScatter(moved);
   autoConnectUtilities(s, PROJECTS);
   const mealTable = s.meal && firstMealTable();
   for (const p of s.projects) {
@@ -910,6 +925,7 @@ function syncBuildings() {
     // and use the normal replacement path as soon as it becomes a stump.
     if(def.kind==='wild-tree' && !p.felled && !p.young && entry?.standingTree===p && !entry.growing &&
        entry.terrainRevision===terrainRevision)continue;
+    if(entry?.standing===standing && (!p.felled || entry.fresh===stumpIsFresh(s,p)))continue;
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
     const harvest=fraction>=1&&(p.key==='quintal'||p.key==='solar-dryer');
@@ -943,10 +959,7 @@ function syncBuildings() {
       entry.farmSignature !== farmSignature ||
       entry.groundKey !== groundKey
     ) {
-      if (entry) {
-        scene.remove(entry.root);
-        disposeModel(entry.root);
-      }
+      if (entry) discardBuilding(p.id, entry);
       const root = finishedRoad ? villageRoad(world(p.x,p.z),mask,s.elevationSeed,s.terrainPads,finish)
         : cultivation ? createCultivationModel(p,s) : depositKind || stump ? natureModel(p, def, depositKind) : prop(
         id,
@@ -964,7 +977,11 @@ function syncBuildings() {
           previous.dispose();
         });
       }
-      if(cultivation || finishedRoad)scene.add(cultivation ? paintVillageModel(root) : root);
+      if(cultivation)scene.add(paintVillageModel(root));
+      // Nothing ever joins a standing tree or a finished road, so the scene can do without those
+      // the shared meshes draw whole.
+      if(def.kind==='wild-tree' && !p.felled && staticBatches.takesAll(root))root.removeFromParent();
+      if(finishedRoad && !staticBatches.takesAll(root))scene.add(root);
       root.userData.projectId = p.id;
       entry = {
         root,
@@ -1045,6 +1062,9 @@ function syncBuildings() {
     }
     if(fraction>=1 && p.key==='hydro' && isTidalGenerator(s,p) && !entry.marine)
       entry.marine=equipGenerator(entry.root,p,s.landSeed);
+    staticBatches.place(entry.root,entry.deck);
+    if(stump)entry.fresh=stumpIsFresh(s,p);
+    if(finishedRoad||stump)entry.standing=standing;
   }
   plannedSites.sync(s, atmosphere.lamps);
 }
@@ -1866,11 +1886,7 @@ function activateMap(e) {
     // inside homes must not intercept clicks on the village behind them.
     const roots=[...actors,...[...buildings.values()].map(b=>b.root)];
     if(s.gear)roots.push(campGroup);
-    const modelHit=ray.intersectObjects(roots,true).find(hit=>{
-      if(!hit.object.isMesh)return false;
-      for(let object=hit.object;object;object=object.parent)if(!object.visible)return false;
-      return true;
-    });
+    const modelHit=ray.intersectObjects(roots,true).find(hit=>hit.object.isMesh&&isShown(hit.object));
     let picked=modelHit?.object;
     while(picked && picked.parent!==campGroup && picked.userData.residentId===undefined && !picked.userData.projectId)picked=picked.parent;
     if(picked?.parent===campGroup&&Number.isInteger(picked.userData.load)){
@@ -4071,6 +4087,7 @@ function frame(now) {
     updateUtilityLighting();
     const view=walk.resident ? walk.camera : camera;
     plants?.frame(view);
+    staticBatches.sync();
     if (menuPreview) renderer.render(scene, camera);
     else {
       const flatLens=atmosphere.artStyle==="kaleidoscope" && !mirroredView();
@@ -4106,6 +4123,7 @@ function animateBuildings(dt,visual) {
     if (entry.marine) entry.marine(s,riverTime,elapsed,visual);
   }
   entrance.position.copy(world(s.stock.x, s.stock.z));
+  staticBatches.place(entrance);
 }
 
 // Cars at the camp or on the road, and the supplier truck.

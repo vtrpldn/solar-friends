@@ -88,7 +88,17 @@ const lateJob={farm:{bed:0,action:'harvest'},input:{}};finishFarmJob(late,late.p
 const clear=make(),cb=clear.projects[0].cultivation.beds[0];Object.assign(cb,{growth:.5,standingBiomassKg:4});
 const clearJob={farm:{bed:0,action:'clear'},input:{}};finishFarmJob(clear,clear.projects[0],clearJob);assert.deepEqual(clearJob.harvestOutput,{});assert(cb.residueKg>0);assert.equal(cb.stage,'harvested');
 const amendJob={farm:{bed:0,action:'amend'},input:{compost:2}};finishFarmJob(clear,clear.projects[0],amendJob);const fertility=cb.fertility;cultivationStep(clear,GAME_DAY,()=>false,PROJECTS);assert(cb.amendmentKg<2);assert(cb.soilOrganicKg>0);assert(cb.decomposedGasKg>0);
-console.log('PASS density-dependent seeds/labor, late harvest loss, explicit clearing and amendment decomposition');
+// Compost and crop residue each rot down without the other, and a bed with neither stays as it is.
+{
+ const rot=make(),still=make(),[fed,strewn]=rot.projects[0].cultivation.beds,[bare]=still.projects[0].cultivation.beds;
+ for(const b of [fed,strewn,bare])Object.assign(b,{stage:'unprepared',residueKg:0,amendmentKg:0,decomposed:0,soilOrganicKg:0,decomposedGasKg:0,fertility:.5});
+ fed.amendmentKg=2;strewn.residueKg=3;
+ for(const state of [rot,still])cultivationStep(state,GAME_DAY,()=>false,PROJECTS);
+ assert(fed.amendmentKg<2&&fed.decomposed>0&&fed.fertility>.5,'compost rots into a bed that holds no residue');
+ assert(strewn.residueKg<3&&strewn.decomposed>0&&strewn.fertility>.5,'residue rots into a bed that was given no compost');
+ assert.deepEqual([bare.residueKg,bare.amendmentKg,bare.decomposed,bare.soilOrganicKg,bare.decomposedGasKg,bare.fertility],[0,0,0,0,0,.5],'nothing rots in a bare bed');
+}
+console.log('PASS density-dependent seeds/labor, late harvest loss, explicit clearing, amendment decomposition and each kind of litter rotting alone');
 
 // An existing farm supplies its own work even with no reserved production workers.
 const {s:autonomous}=village({sandbox:true});

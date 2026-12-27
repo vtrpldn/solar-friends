@@ -3,8 +3,11 @@ import {FOOD_DAYS,FOOD_SERVINGS,foodPortions} from './food-storage.js';
 import {foodPolicy,freshTarget as freshDaysAt,KITCHEN_KINDS} from './food-policy.js';
 import {WORKING_BATCHES} from './autonomous-work.js';
 import {seedId} from './crops.js';
-import {tendedProjects} from './wild-land.js';
+import {sitesWhere} from './wild-land.js';
 import {DAY} from './weather.js';
+
+// The kinds of working site farmSurplus asks about below.
+const usesCrops=def=>KITCHEN_KINDS.includes(def?.kind)||def?.kind==='seed-house';
 
 // Seed saving starts only with a cooking batch still on the shelf after
 // taking the seed crop. Queued work already owns its ingredients.
@@ -49,7 +52,7 @@ export function farmSurplus(s,projects,recipes) {
 
   const sites=new Set();
   let freshDays=0;
-  for(const p of tendedProjects(s,projects)){
+  for(const p of sitesWhere(s,projects,usesCrops)){
     const def=projects[p.key];
     if(p.work>=def.work&&!p.removal&&!p.repeat&&s.infrastructure?.nodes[p.id]?.enabled!==false)
     {
