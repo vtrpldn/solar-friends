@@ -837,6 +837,12 @@
       "regularPackReais": 20,
       "bulkPackReais": 16
     },
+    "saplings": {
+      "buyer": "Smallholders’ cooperative",
+      "dailyUnits": 8,
+      "regularPackReais": 60,
+      "bulkPackReais": 48
+    },
     "bamboo_starts": {
       "buyer": "Smallholders’ cooperative",
       "dailyUnits": 8,
@@ -1965,8 +1971,8 @@
       "name": "Nursery saplings",
       "canonicalUnit": "units",
       "canonicalPerSavedUnit": 1,
-      "retailPackSavedUnits": null,
-      "retailPackPriceReais": 0,
+      "retailPackSavedUnits": 4,
+      "retailPackPriceReais": 120,
       "kg": 4,
       "m3": 0.02,
       "priceBasis": "Authored engineering/scenario estimate; no matching local quote verified",
@@ -2075,12 +2081,12 @@
   "biology": {
     "parameters": {
       "dry_produce": {
-        "days": 0.20833333333333334,
+        "days": 0.4166666666666667,
         "window": null,
         "seasonal": false
       },
       "dry_corn": {
-        "days": 0.25,
+        "days": 0.4166666666666667,
         "window": null,
         "seasonal": false
       },
@@ -2228,12 +2234,13 @@
         "days": 120,
         "window": 14,
         "seasonal": true,
-        "establish": 610
+        "establish": 975
       },
       "bananas": {
-        "days": 270,
+        "days": 210,
         "window": 14,
-        "seasonal": true
+        "seasonal": true,
+        "establish": 155
       },
       "wood": {
         "days": 2190,
@@ -2244,10 +2251,31 @@
       "bamboo": {
         "days": 365,
         "window": null,
-        "seasonal": true
+        "seasonal": true,
+        "establish": 1460
       },
       "compost": {
-        "days": 60,
+        "days": 90,
+        "window": null,
+        "seasonal": false
+      },
+      "save_beans": {
+        "days": 4,
+        "window": null,
+        "seasonal": false
+      },
+      "save_cowpea": {
+        "days": 4,
+        "window": null,
+        "seasonal": false
+      },
+      "save_corn": {
+        "days": 4,
+        "window": null,
+        "seasonal": false
+      },
+      "save_pumpkin": {
+        "days": 7,
         "window": null,
         "seasonal": false
       },
@@ -2362,7 +2390,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3,
-      "referenceDays": 0,
+      "referenceDays": 4,
       "massBalance": {
         "inputKg": 2,
         "outputKg": 1.4,
@@ -2386,7 +2414,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3,
-      "referenceDays": 0,
+      "referenceDays": 4,
       "massBalance": {
         "inputKg": 2,
         "outputKg": 1.4,
@@ -2410,7 +2438,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3,
-      "referenceDays": 0,
+      "referenceDays": 4,
       "massBalance": {
         "inputKg": 2,
         "outputKg": 1.4,
@@ -2435,7 +2463,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.4125,
-      "referenceDays": 0,
+      "referenceDays": 7,
       "massBalance": {
         "inputKg": 5,
         "outputKg": 4.2,
@@ -2459,7 +2487,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3375,
-      "referenceDays": 0.20833333333333334,
+      "referenceDays": 0.4166666666666667,
       "massBalance": {
         "inputKg": 6,
         "outputKg": 5,
@@ -2483,7 +2511,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3375,
-      "referenceDays": 0.25,
+      "referenceDays": 0.4166666666666667,
       "massBalance": {
         "inputKg": 6,
         "outputKg": 5,
@@ -2626,6 +2654,20 @@
       "output": {},
       "waterL": 0,
       "nominalResidentHours": 0.3375,
+      "referenceDays": 0,
+      "massBalance": null,
+      "sources": [],
+      "basis": "Scenario estimate. No measured production rate for this recipe."
+    },
+    "replant_sapling": {
+      "name": "Replant with a nursery sapling",
+      "kind": "wild-tree",
+      "input": {
+        "saplings": 1
+      },
+      "output": {},
+      "waterL": 0,
+      "nominalResidentHours": 0.45,
       "referenceDays": 0,
       "massBalance": null,
       "sources": [],
@@ -2899,7 +2941,7 @@
       },
       "waterL": 0,
       "nominalResidentHours": 0.3,
-      "referenceDays": 60,
+      "referenceDays": 90,
       "massBalance": {
         "inputKg": 4,
         "outputKg": 2,
@@ -3065,7 +3107,7 @@
       },
       "waterL": 4,
       "nominalResidentHours": 0.2625,
-      "referenceDays": 270,
+      "referenceDays": 210,
       "massBalance": null,
       "sources": [],
       "basis": "Scenario estimate. No measured production rate for this recipe."
