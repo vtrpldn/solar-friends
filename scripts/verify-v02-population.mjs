@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {CAST,FOUNDERS,validRoster} from '../web/v02/residents/roster.js';
+import {grow} from '../web/v02/weekend/friction.js';
 import {PROJECTS,createWeekend,createSandbox,chooseCamp,tick,enableFastNavigation,save,restoreWithReason} from '../web/v02/weekend/simulation.js';
 import {conversationFor,finishConversation} from '../web/v02/weekend/resident-mind.js';
 import {PROFILES} from '../web/v02/weekend/resident-personality.js';
@@ -53,7 +54,7 @@ import {welcomeHomes,welcomeResident,applicants,assignHome} from '../web/v02/wee
   assert(loaded.state,loaded.reason);
   advance(loaded.state,{seconds:45});
   assert(!loaded.state.people.at(-1).welcome);
-  assert.equal(loaded.state.people.at(-1).friendships.iara,37);
+  assert.equal(loaded.state.people.at(-1).friendships.iara,grow(32,1));
   s.time=DAY*7;
   assert.deepEqual(applicants(s),['teresa','miguel','camila']);
 }
@@ -69,8 +70,8 @@ for(const id of ['iara','joana','bento']){
   assert.equal(guest.welcome?.guide,guide.id,id);
   advanceUntil(s,()=>!guest.welcome,{seconds:55,message:'Joana finishes the welcome walk'});
   assert(!guide.welcome);
-  assert.equal(guide.friendships.joana,37);
-  assert.equal(guest.friendships.iara,37);
+  assert.equal(guide.friendships.joana,grow(32,1));
+  assert.equal(guest.friendships.iara,grow(32,1));
 }
 {
   const {s,sites:[home]}=village({buildings:['home-studio']});

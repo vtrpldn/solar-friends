@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {grow} from '../web/v02/weekend/friction.js';
 import {tick,save,restore,PROJECTS,requiredLoads,enableFastNavigation,prioritize} from '../web/v02/weekend/simulation.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {chooseNeed,advanceNeed,cancelNeed,inviteConversation} from '../web/v02/weekend/resident-needs.js';
@@ -41,7 +42,7 @@ for(const profile of Object.values(PROFILES)){
  assert(!iara.friendships && !bento.mind);
  bento.x=60;advanceNeed(s,iara,30,api);assert.equal(iara.needTask.elapsed,0);assert(!iara.friendships);
  bento.x=31;advanceNeed(s,iara,18,api);
- assert.equal(iara.friendships.bento,8);assert.equal(bento.friendships.iara,4,'listening and being heard have different effects');
+ assert.equal(iara.friendships.bento,grow(0,1.5));assert.equal(bento.friendships.iara,grow(0,1),'listening and being heard have different effects');
  assert.equal(iara.needHistory.social,1);assert.equal(bento.needHistory.social,1);
  assert(!iara.needTask && !bento.needTask);assert(iara.mind.memories[0].text.includes('listen'));
  assert(!wantsConversation(s,bento,iara),'quiet interval after company');

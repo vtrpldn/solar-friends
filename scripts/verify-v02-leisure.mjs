@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {village,advance,advanceUntil,HOUR} from './fixtures.mjs';
+import {grow} from '../web/v02/weekend/friction.js';
 import {PROJECTS,route,tick,save,restore,removeProject,moveProject,walkSegmentClear} from '../web/v02/weekend/simulation.js';
 import {COMMUNITY} from '../web/v02/library/community-defs.js';
 import {capacity,inviteFriends,invited,leisurePlaces,leisureVisit,reserveLeisure,visitorsAt} from '../web/v02/weekend/leisure.js';
@@ -64,8 +65,8 @@ for(const key of venues){
  const r=s.people[0],peer=here().find(a=>leisureVisit(a).slot===(leisureVisit(r).slot^1));
  const before=r.friendships?.[peer.id]||0;
  advance(s,{seconds:11});
- assert.equal(r.friendships[peer.id],before+feelOf(key).bond);
- assert.equal(peer.friendships[r.id],before+feelOf(key).bond);
+ assert(Math.abs(r.friendships[peer.id]-grow(before,feelOf(key).bond))<1e-9);
+ assert(Math.abs(peer.friendships[r.id]-grow(before,feelOf(key).bond))<1e-9);
  assert(r.mind.memories.some(m=>m.other===peer.id));
  assert(r.needs.social>91);
  assert(restore(save(s)));

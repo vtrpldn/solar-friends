@@ -28,21 +28,21 @@ From nine days after the last request, a neighbour asks for food, timber or a da
 
 ## Friendships and strain
 
-`friction.js` keeps one record per pair in `s.ties`: the last day they spent time together, and any strain (0–100). It runs once a game hour.
+Friendship never changes how fast anyone works. It is time spent together, and it shows in what people choose. `friction.js` keeps one record per pair in `s.ties` and reads the clock once a game hour.
 
-- **What adds strain:** housemates whose bedtimes are 1.25 hours or more apart (9 a day), working side by side below 35 energy (6 an hour), and a particular person sharing a job with a loose one (5 an hour). Close friends take half.
-- **What eases it:** 4 on a day that adds none, 5 to 8 for pleasant company once a day, and 30 for a talk about it. A talk the player asked for in **Residents → Relationships** settles it.
-- **At odds, from 40:** they work 10% slower together, choose other company and venues, decline an invitation where the other is sitting, and lose 2 friendship a day.
-- **Close friends, from 64:** they work 8% faster side by side. Friendship grows at half speed from there, and a pair's fourth talk in a day counts a quarter.
-- **Distance:** after ten days without spending time together, friendship falls by 1 a day, down to 20.
+- **Growing:** 24 (friends) takes about 50 hours of company and 64 (close friends) about 200, after [Hall's 2018 study](https://news.ku.edu/news/article/2018/03/06/study-reveals-number-hours-it-takes-make-friend). In a played village the closest pairs were friends within one to two months, and two months in none were close friends yet. Visits are drawn shorter than they would last, so each stands for a set time: a talk 1 hour, or 1.5 about a shared interest; lunch 0.75; a venue 0.5 to 1.25; an hour side by side on a job 0.25; an hour at a festa or roda 1; a day under one roof 0.5. Someone who was listened to gains half as much again. A pair can take in 4 hours a day. Friendship does not fade.
+- **What friends do:** sit, eat and spend evenings together, join each other's jobs, take their worries to each other, and look in on a friend who is lonely or low. Each resident says who they would like to live with, or apart from.
+- **What causes strain:** only things that happened. A housemate who comes to bed after others are asleep wakes them; the fourth night in a fortnight starts to count (6 a night). Someone who did under a third of the usual work in a week, with no trip to town, upsets whoever did the most (30). Breaking a promise about either adds 12 or 30. Close friends take half.
+- **What settles it:** 3 a day once nothing new has happened. The one at fault apologises after four days, or nine if they find it hard. An apology takes off 25 and brings a promise: to come in quietly, which holds unless they are below 25 energy, or to do a fairer share, which means fewer breaks for a fortnight. Suggesting a talk in **Residents → Relationships** only brings it forward.
+- **At odds, from 40:** they choose other company, venues and jobs where they can, and decline an invitation where the other is sitting. Their friendship stops growing until it passes.
 
 ## Dreams
 
-Each resident has three, one after the other: the building in their profile, then the two in `dreams.js`. The later ones ask for a building, friends, courses taught, festas, a tradition, a skill or pages of a collection. At most one comes true per day. Each one makes company and fun needs fall 8% more slowly for good.
+Each resident has three, one after the other: the building in their profile, then the two in `dreams.js`. The later ones ask for a building, friends, courses taught, festas, a tradition, a skill or pages of a collection. At least 30 days pass between one and the next. They bring a memory and nothing else.
 
 ## Venues
 
-`venue-feel.js` gives each venue its own rates for company, fun and rest, and what a shared visit adds to a friendship (1 to 4). Reserved residents get more from quiet places, sociable ones from lively ones. Card hands favour practice and a clear head, and the evening's winner is announced at 21:00.
+`venue-feel.js` gives each venue its own rates for company, fun and rest, and how much company a shared visit is worth to a friendship. Reserved residents get more from quiet places, sociable ones from lively ones. Card hands favour practice and a clear head, and the evening's winner is announced at 21:00.
 
 ## Events
 
@@ -71,7 +71,7 @@ A teacher cannot book a paid shift or a day of help with neighbours on the same 
 
 ## Checks
 
-`node scripts/verify-v02-friendships-goodwill.mjs` covers strain, making up, goodwill terms, requests, dreams, venue rates, cards and invitations.
+`node scripts/verify-v02-friendships-goodwill.mjs` covers friendship, strain, making up, goodwill terms, requests, dreams, venue rates, cards and invitations.
 
 A story playthrough on 2026-11-25 (Cerrado, with savings raised to R$250,000 so every building could be tried) ran these events weekly for over 180 days without an error. It led to the goodwill fade, guests eating from any food in stores, the longer roda, and course participants standing under the classroom roof.
 

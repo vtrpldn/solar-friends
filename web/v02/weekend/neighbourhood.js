@@ -8,6 +8,7 @@ import {tradition} from './traditions.js';
 import {calendar,HOUR,weatherAt} from './weather.js';
 import {rememberLeisure} from './resident-mind.js';
 import {profileFor} from './resident-personality.js';
+import {atOdds} from './friction.js';
 import {eatMeal,foodPortions} from './food-storage.js';
 import {harvestOutput} from './biological-production.js';
 import {riverCenter,riverWidth} from './river-layout.js';
@@ -106,7 +107,7 @@ export function socialChoices(s,r,i,api,cycle,penalty){
     const members=active(s,a.circle);
     const place=Array.from({length:circles[a.kind][4]},(_,j)=>j).find(j=>!members.some(p=>p.downtime.place===j));
     if(place==null)continue;
-    const affinity=Math.min(4,(r.friendships?.[friend.id]||0)/14);
+    const affinity=members.some(p=>atOdds(s,r,p))?-9:Math.min(4,(r.friendships?.[friend.id]||0)/14);
     const preference=fav.includes(interest[a.kind]);
     const score=(tradition(s,r,a.kind,friend.id)?5:0)+(a.kind==='fireSong'?15:6)+affinity+Number(preference)*2+(100-r.needs.social)/26-distance(r,a.target)/10;
     add(session(a.kind,'Joining '+friend.name+' · '+circles[a.kind][0],'wave',60,score),
