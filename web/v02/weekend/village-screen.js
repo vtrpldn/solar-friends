@@ -1,4 +1,5 @@
 import {directoryActions,targetSummary,canRequestService} from './building-controls.js';
+import {outOf} from './amounts.js';
 import {roomFor} from './stores.js';
 import {canSwitchBuilding} from './infrastructure.js';
 import {setSearchHint} from './keyboard-shortcuts.js';
@@ -119,7 +120,7 @@ function renderOverview(panel,s,trends,open,illustrate) {
   around.append(el('h3','Around the village'));
   for(const [label,value,destination,asset] of [
     ['Buildings',report.built+' built · '+report.building+' underway','directory','house'],
-    ['Storage',sandbox?'Unlimited':Math.round(report.stock)+' / '+report.capacity+' spaces','resources','warehouse'],
+    ['Storage',sandbox?'Unlimited':outOf(Math.round(report.stock),report.capacity,'spaces'),'resources','warehouse'],
     ['Sanitation',report.sanitation.summary,'water','wash-station']
   ]) {
     const link=button('',()=>open(destination));

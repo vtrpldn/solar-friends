@@ -58,7 +58,7 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
   const needs=automatic ? villageCraftNeeds(s,PROCESSES,PROJECTS,materialCount).needs : new Map();
   root.classList.toggle('craft-budgeted',s.mode!=='sandbox');
   if(s.mode!=='sandbox'){
-    const toggle=button(nav,'Auto craft & repair · '+(automatic?'On':'Off'),'automatic',()=>{
+    const toggle=button(nav,'Auto craft & repair: '+(automatic?'on':'off'),'automatic',()=>{
       s.autoCraft=!automatic;
       persist();
       announce(s.autoCraft?'Residents will make needed tools and parts, and service equipment at '+(100*REPAIR_AT)+'% wear.':

@@ -57,7 +57,7 @@
 }
 #village-screen .report-work article button {
   flex:none; display:flex; align-items:center; gap:10px;
-  color:var(--forest); background:#fff8e5; border:1px solid #ac986d; padding:9px 12px;
+  color:var(--forest); background:var(--panel-button); border:1px solid var(--panel-button-edge); padding:9px 12px;
 }
 #village-screen .report-work article.urgent button {
   color:#fffaf0; background:var(--forest); border-color:var(--forest);
@@ -98,8 +98,8 @@
   padding:3px;
 }
 #village-screen .directory-tools :is(input,select) {
-  width:100%; padding:10px; margin:0; min-height:42px; border-radius:8px;
-  border:1px solid #af9e72; background:#fffaf0; color:var(--ink); font-size:14px; min-width:0;
+  width:100%; margin:0;
+  color:var(--ink); min-width:0;
 }
 .directory-controls { display:flex; align-items:center; gap:9px; padding:10px 3px; }
 .directory-controls > span { font-weight:650; }
@@ -141,7 +141,7 @@
 .directory-row > div, .directory-name > span { min-width:0; overflow-wrap:anywhere; }
 .directory-distance strong { font-weight:550; font-size:1em; color:var(--ink); }
 .directory-distance span { font-size:.9em; }
-#village-screen .visit-site { background:#fff8e5; padding:8px 10px; border:1px solid #ac986d; color:var(--forest); }
+#village-screen .visit-site { background:var(--panel-button); padding:8px 10px; border:1px solid var(--panel-button-edge); color:var(--forest); }
 #village-screen .visit-site:hover { background:#e1edc9; }
 .directory-empty { text-align:center; margin:32px 0; }
 .directory-empty strong { font-size:18px; }
@@ -173,7 +173,7 @@
 
 /* Keep the controls next to their building, including in a filtered list. */
 .directory-buttons { display:grid; gap:5px; }
-#village-screen .manage-site { padding:6px 10px; color:#fdf9e8; background:#365940; border-color:#35523e; }
+#village-screen .manage-site { padding:6px 10px; color:#fdf9e8; background:var(--panel-green); border-color:var(--panel-green); }
 .directory-row:has(.directory-editor) { background:#f7f2dd; box-shadow:inset 3px 0 #557749; }
 .directory-editor { grid-column:2/-1; display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 0; }
 .directory-editor > small { flex-basis:100%; font-size:13px; letter-spacing:normal; }
@@ -183,16 +183,16 @@ html body #selection.building-inspector, html body[data-lens] #selection.buildin
 #selection.building-inspector .selection-art { height:64px; margin:0 10px 4px 0; }
 #selection .outside-page { display:none!important; }
 #building-tabs { clear:both; display:flex; flex-wrap:wrap; gap:4px; margin:12px 0; padding-bottom:9px; border-bottom:1px solid #cfbf95; }
-#selection #building-tabs button { flex:auto; margin:0; padding:7px 4px; font-size:12px; border-radius:8px; box-shadow:none; transition:none; }
+#selection #building-tabs button { flex:auto; margin:0; padding:7px 4px; border-radius:8px; box-shadow:none; transition:none; }
 #selection #building-tabs [aria-pressed=true], #selection #intake-control [aria-pressed=true],
-#village-screen .directory-editor [aria-pressed=true] { color:#fff9df; background:#365940; border-color:#35523e; }
+#village-screen .directory-editor [aria-pressed=true] { color:var(--panel-on-green); background:var(--panel-green); border-color:var(--panel-green); }
 #selection #site-action { background:#dce8b8; border-color:#8da465; }
 #selection #site-action-detail { line-height:1.5; padding:7px 0; color:#635b41; }
-.stock-target, #maintenance-info { border:1px solid #ccc197; border-radius:12px; background:#f1ecd3; padding:12px; font-size:13px; line-height:1.4; margin:10px 0; }
+.stock-target, #maintenance-info { border:1px solid #ccc197; border-radius:10px; background:#f1ecd3; padding:12px; font-size:13px; line-height:1.4; margin:10px 0; }
 .directory-editor .stock-target { flex-basis:100%; margin:0; }
 .stock-target .target-entry, .stock-target .target-entry label { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 #selection .target-entry label, #village-screen .target-entry label { font-size:12px; color:var(--forest); margin:0; }
-#selection .target-entry input, #village-screen .target-entry input { width:76px; padding:7px; border-radius:7px; border:1px solid #ae9b6b; color:var(--forest); background:#fffaf0; font:inherit; }
+#selection .target-entry input, #village-screen .target-entry input { width:76px; padding:7px; border-radius:8px; border:1px solid var(--panel-field-edge); color:var(--forest); background:var(--panel-field); font:inherit; }
 #selection .stock-target p, #village-screen .stock-target p { font-size:12px; margin:6px 0; line-height:1.4; }
 #selection .stock-target .target-help, #village-screen .stock-target .target-help { color:#635b41; }
 

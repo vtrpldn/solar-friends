@@ -54,7 +54,7 @@ try{
  await expired.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=sandbox`);await expired.waitForSelector('#build-field',{state:'attached'});
  await expired.locator('#completed-tasks button').filter({hasText:'Cultivated field'}).first().evaluate(e=>e.click());await expired.locator('#farm-inspect-bed').click();await expired.waitForSelector('#farm-bed');
  assert.equal(await expired.locator('.farm-stage').innerText(),'Harvest expired');
- assert.match(await expired.locator('.farm-estimate').innerText(),/Recoverable harvest now.*0.0 kg/s);
+ assert.match(await expired.locator('.farm-estimate').innerText(),/Recoverable harvest now.*0 kg/s);
  assert.equal(await expired.locator('[data-farm-action="harvest"]').count(),0);
  assert.equal(await expired.locator('[data-farm-action="clear"]').count(),1);
  assert(await expired.getByRole('button',{name:'Clear expired crop',exact:true}).isVisible());

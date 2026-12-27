@@ -1,5 +1,4 @@
 /* The stock, troughs and jobs are all part of the existing building inspector. */
-html body #selection:has(#husbandry:not([hidden])) {width:342px}
 #selection:has(#husbandry:not([hidden])) :is(#selected-benefit,#building-service,#production-controls,#priority) {display:none}
 #husbandry {clear:both;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums}
 #husbandry .pen-row {display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -18,7 +17,7 @@ html body #selection:has(#husbandry:not([hidden])) {width:342px}
 #pen-water-level {--fill:#468796}
 #selection #husbandry button {margin:5px 0;padding:7px 6px;box-shadow:none;border-radius:8px;min-height:32px}
 #selection #husbandry .pen-buttons {gap:6px}
-#selection #husbandry button[aria-pressed=true] {background:#516e45;color:#fffbe6;border-color:#516e45}
+#selection #husbandry button[aria-pressed=true] {background:var(--panel-green);color:var(--panel-on-green);border-color:var(--panel-green)}
 #selection #husbandry button[aria-pressed=false] {background:transparent;border:1px solid #cab990}
 #selection #husbandry button:disabled {padding-right:24px}
 #selection #pen-refill {flex-shrink:0;min-width:102px}

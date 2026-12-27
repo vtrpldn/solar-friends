@@ -29,7 +29,7 @@
 #management .management-tabs button {
   display:flex; align-items:center; gap:9px; padding:10px 8px;
   font-size:14px; line-height:1.25; border-radius:7px; min-height:41px;
-  color:inherit; font-weight:520; transition:background-color .12s;
+  color:inherit; font-weight:570; transition:background-color .12s;
 }
 #management .management-tabs button .almanac-mark { color:#d2dcac; }
 #management .management-tabs button::after {
@@ -38,7 +38,7 @@
 }
 #management .management-tabs button:hover:not(:disabled) { background:#ffffff14; transform:none; box-shadow:none; }
 #management .management-tabs button.active, #management .management-tabs button.active:hover {
-  background:#f9dfa0; color:#263f32; font-weight:700; border-color:#f9dfa0;
+  background:#f9dfa0; color:#263f32; border-color:#f9dfa0;
 }
 #management .management-tabs button.active::after { border-color:#93723569; }
 #management .management-tabs .active .almanac-mark { color:#674528; }
@@ -152,36 +152,36 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
 }
 #management :is(.almanac-sections,.craft-tabs) button:hover {background:#e8ecd4;}
 #management :is(.almanac-sections,.craft-tabs) button[aria-pressed=true] {
-  background:#36583f; color:#fff8df;
+  background:var(--panel-green); color:var(--panel-on-green);
 }
 #management :is(#finance-screen,#neighbours-screen) {
   --paper:#fff9e8; font-size:14px; line-height:1.48; font-variant-numeric:tabular-nums;
-  padding:0 6px 8px 1px;
+  padding:0 0 8px;
 }
 #management:is([data-screen=finances],[data-screen=neighbours]) .management-main {scroll-padding-top:64px;}
 #management :is(#finance-screen,#neighbours-screen) h3 {font-size:18px; margin:14px 0 6px;}
 #management :is(#finance-screen,#neighbours-screen) h3:first-child {margin-top:0;}
 #management :is(#finance-screen,#neighbours-screen) p {margin:5px 0 10px; color:#565d45;}
-#management :is(#finance-screen,#neighbours-screen) summary {font-weight:650; padding-block:11px; color:#36583f;}
-#management :is(#finance-screen,#neighbours-screen) details {border-block:1px solid var(--rule); margin:10px 0;}
+#management :is(#finance-screen,#neighbours-screen) summary {font-weight:650; padding-block:11px; color:var(--panel-green);}
+#management :is(#finance-screen,#neighbours-screen) details {border-bottom:1px solid var(--rule); margin:0 0 10px;}
 #management :is(#finance-screen,#neighbours-screen) article {border-top:1px solid var(--rule); padding:10px 0;}
 #management :is(#finance-screen,#neighbours-screen) section button {
-  padding:8px 13px; border:1px solid #a79669; border-radius:8px; font-size:14px; box-shadow:0 2px #d6c69f;
+  padding:8px 13px;
 }
 #management :is(#finance-screen,#neighbours-screen) select {display:block; margin:4px 0; font-size:14px;}
 #management :is(#finance-screen .day-shift,#neighbours-screen .neighbour-card) {
   margin:0; padding:16px; border-radius:10px; min-width:0; gap:8px; align-content:start;
-  background:#f8f1db; border-color:#dacba4;
+  background:var(--panel-card); border-color:var(--panel-rule);
 }
 #management :is(#finance-screen .day-shift,#neighbours-screen .neighbour-card) button:enabled:not([data-neighbour^=cancel]),
 #management #finance-screen button[aria-pressed=true] {
-  background:#36583f; color:#fff9df; border-color:#36583f; box-shadow:none;
+  background:var(--panel-green); color:var(--panel-on-green); border-color:var(--panel-green); box-shadow:none;
 }
 #management :is(#finance-screen .day-shift,#neighbours-screen .neighbour-card) p { margin:0; }
 #management :is(#finance-screen .day-shift,#neighbours-screen .neighbour-card) label {display:block; width:100%; font-size:13px; font-weight:600;}
 #finance-screen .finance-columns {display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start;}
 #finance-screen .finance-columns > div:only-child {grid-column:1/-1;}
-#finance-screen .finance-balance {font-size:28px; color:#36583f;}
+#finance-screen .finance-balance {font-size:28px; color:var(--panel-green);}
 #finance-screen .finance-range {font-size:18px;}
 #finance-screen .finance-line, #management #finance-screen .finance-limit {
   display:flex; align-items:center; gap:16px; justify-content:space-between;
@@ -219,9 +219,8 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
 #management #neighbours-screen .neighbour-summary h3 {font-size:16px;}
 #management :is(.craft-entry strong,.craft-detail h4,.craft-workspace,.craft-workspace select,.craft-action button) {font-size:14px;}
 #management :is(.craft-entry small,.craft-detail p,.craft-method,.craft-materials,.craft-note) {font-size:13px; line-height:1.5;}
-#management .craft-entry[aria-pressed=true] {box-shadow:inset 4px 0 #36583f;}
 #management .craft-entry:hover {background:#edead1;}
-#management .craft-action button:enabled {background:#36583f; color:#fff6d9; box-shadow:none; border-color:transparent;}
+#management .craft-action button:enabled {background:var(--panel-green); color:var(--panel-on-green); box-shadow:none; border-color:transparent;}
 #management .craft-materials button {
   display:inline-block; font-size:inherit; color:#79412b; background:none; padding:0;
   text-decoration:underline; text-underline-offset:3px; border:0; border-radius:2px; box-shadow:none;
@@ -229,7 +228,6 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
 #management .craft-materials dd {text-align:right;}
 #management .craft-materials dt {min-width:0;}
 #management .craft-ready small {color:#305f31; font-weight:600;}
-#management .craft-detail {background:#faf3dc;}
 #management .craft-entry {padding:12px 10px;}
 @media(max-width:1150px) {
   #management :is(.almanac-sections,.craft-tabs) button {padding:8px 10px;}

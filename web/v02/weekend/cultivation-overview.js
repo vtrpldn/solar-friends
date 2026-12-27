@@ -1,4 +1,5 @@
 import {CROPS,LEGUME_CREDIT,cropPlan,setCropPlan,restingBed,farmAutoBuy,farmJobError,seedUnits,harvestExpired,daysToHarvest} from './cultivation.js';
+import {amount} from './amounts.js';
 import {cropFacts} from './crops.js';
 import {configureBed,queueBedJob,plantingPurchase,holdInGround} from './simulation.js';
 
@@ -73,7 +74,7 @@ export function cropPlanControl(beds,changed){
    note.textContent=`${next.name} · ${count} ${next.start[0].replace(/s$/,count===1?'':'s')} · ${next.days} growing days. `;
   }
   if(!all&&first.legumeCredit){
-   note.textContent+=`A non-legume planted next can restore up to ${(100*first.legumeCredit).toFixed(1)} fertility points.`;
+   note.textContent+=`A non-legume planted next can restore up to ${amount(100*first.legumeCredit)} fertility points.`;
   }else if(plan==='repeat'||!sameCrop||!!CROPS[first.crop].legume!==!!CROPS[plan].legume){
    note.textContent+=`Follow bush beans or cowpeas with a non-legume to restore up to ${100*LEGUME_CREDIT} fertility points.`;
   }
@@ -182,7 +183,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
   return `<option value="" disabled ${choices.some(([value])=>current===String(value))?'':'selected'}>${items.length?'Mixed':'In use'}</option>`+
    choices.map(([value,label])=>`<option value="${value}" ${current===String(value)?'selected':''}>${label}</option>`).join('');
  };
- content.innerHTML=`<section class="farm-overview"><div class="farm-overview-heading"><div><h3>Whole ${p.key==='field'?'field':p.key==='garden'?'garden':'greenhouse'}</h3><span class="farm-area">${beds.length} beds · ${beds.reduce((n,b)=>n+b.w*b.d,0).toFixed(1)} m² cultivated</span></div><span class="farm-stage">Automatic care</span></div>
+ content.innerHTML=`<section class="farm-overview"><div class="farm-overview-heading"><div><h3>Whole ${p.key==='field'?'field':p.key==='garden'?'garden':'greenhouse'}</h3><span class="farm-area">${beds.length} beds · ${amount(beds.reduce((n,b)=>n+b.w*b.d,0))} m² cultivated</span></div><span class="farm-stage">Automatic care</span></div>
  <div class="farm-care-status" role="status"><strong></strong><p></p></div>
  ${Object.keys(crops).length>1?`<p class="farm-crop-list">${Object.entries(crops).map(([id,total])=>`${CROPS[id].name} × ${total}`).join(' · ')}</p>`:''}
  <div class="farm-stage-list">${Object.entries(stages).filter(([stage])=>counts[stage]).map(([stage,label])=>`<div><span>${label}</span><strong>${counts[stage]}</strong></div>`).join('')}</div>

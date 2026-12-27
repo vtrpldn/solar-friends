@@ -1,4 +1,5 @@
 import {roomFor,used,receivingStock} from './stores.js';
+import {outOf} from './amounts.js';
 import {projectLabel} from './project-names.js';
 import {pendingExports} from './physical-trade.js';
 import {quantityText} from './material-measures.js';
@@ -41,10 +42,10 @@ export function storagePanel(s,defs,materials,inspect,open,onToggle,capacity){
   }
   const dockUsed = used({stores:receiving}) + shared.reduce((sum,p) => sum + used(p), 0);
   row(s.mode==='sandbox'?'Receiving · Unlimited supplies':
-    `Receiving crates · ${dockUsed} / ${base}${shared.length ? ' including camp shelves' : ''}`, receiving);
+    `Receiving crates · ${outOf(dockUsed,base,'spaces')}${shared.length ? ' including camp shelves' : ''}`, receiving);
   for(const p of sites){
     const room=roomFor(p,defs);
-    row(projectLabel(p,defs)+' · '+used(p)+' / '+room.capacity+(room.shared?' · Part of receiving':'')+(p.removal?' · Removal planned':p.storagePaused?' · Intake paused':''),p.stores,p);
+    row(projectLabel(p,defs)+' · '+outOf(used(p),room.capacity,'spaces')+(room.shared?' · Part of receiving':'')+(p.removal?' · Removal planned':p.storagePaused?' · Intake paused':''),p.stores,p);
   }
   for(const r of s.people)if(r.stockRun?.picked)row(r.name+' · In transit · '+r.stockRun.n,{[r.stockRun.id]:r.stockRun.n});
   if (Object.keys(reserved).length) row('Reserved for sale · '+used({stores:reserved}),reserved);
@@ -56,7 +57,7 @@ export function renderShelves(p,defs,materials,change){
   const room=roomFor(p,defs);
   panel.hidden=!room||!!p.removal;
   if(panel.hidden)return;
-  panel.querySelector('strong').textContent=room.name+' · '+used(p)+' / '+room.capacity;
+  panel.querySelector('strong').textContent=room.name+' · '+outOf(used(p),room.capacity,'spaces');
   panel.querySelector('meter').max=room.capacity;
   panel.querySelector('meter').value=used(p);
   panel.querySelector('p').textContent=contents(p.stores,materials);

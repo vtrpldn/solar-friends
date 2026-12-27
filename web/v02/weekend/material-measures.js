@@ -1,4 +1,5 @@
 import {industryUnits} from "../library/local-industry.js";
+import {amount} from './amounts.js';
 // Existing stock counts remain pieces/packs. Explicit definitions avoid the old
 // silent 2 kg fallback. Except eggs, these remain engineering/game assumptions.
 import {CROPS,seedId} from './crops.js';
@@ -37,4 +38,4 @@ const BULK=new Set(['cement','sifted','clay','aggregate','plaster','fibre','stal
 export function physicalUnit(id){const [name,kg]=MATERIAL_UNITS[id];return {unit:BULK.has(id)?'kg':id==='milk'?'L':'units',factor:BULK.has(id)?kg:1,name};}
 export function physicalQuantity(id,stockUnits){const {unit,factor}=physicalUnit(id);return {amount:stockUnits*factor,unit};}
 export function stockQuantity(id,physicalAmount){return Math.max(0,Math.floor((physicalAmount+1e-8)/physicalUnit(id).factor));}
-export function quantityText(id,n){const q=physicalQuantity(id,n);return `${Number(q.amount.toFixed(3))}${q.unit==='units'?'':` ${q.unit}`}`;}
+export function quantityText(id,n){const q=physicalQuantity(id,n);return `${amount(q.amount,3)}${q.unit==='units'?'':` ${q.unit}`}`;}

@@ -1,4 +1,5 @@
 import {animalAvailable, ANIMAL_RATIONS, MANURE_CAPACITY, pastureStatus, setGrazing} from './animal-care.js';
+import {amount, outOf} from './amounts.js';
 import {animalCareError, queueAnimalCare} from './asset-upkeep.js';
 import {animalProductionDays} from './time-skip-milestones.js';
 import {DAY} from './weather.js';
@@ -33,7 +34,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
   $('time').textContent=days>0?duration(days)+' left':'Care needed';
   $('time').classList.toggle('low',days<.25);
   function gauge(id,n,max,unit,digits=1){
-    $(id).textContent=n.toFixed(digits)+' '+unit;
+    $(id).textContent=amount(n,digits)+' '+unit;
     $(id+'-level').value=Math.min(1,n/max);
   }
   gauge('feed',feed,ration.fodder*2,'kg',2);
@@ -47,13 +48,13 @@ export function renderHusbandry(panel,s,p,kind,changed){
       button.onclick=()=>changed(setGrazing(s,p,grazing) || (grazing?'Goats can graze when 1 kg of grass is available.':'Pasture resting. Residents use stored fodder.'));
     }
     const rate=pasture.growthKgPerDay;
-    $('rate').textContent=pasture.grassKg>=pasture.capacityKg?'Fully grown':rate>0?'+'+rate.toFixed(2)+' kg/day':'Waiting for rain';
+    $('rate').textContent=pasture.grassKg>=pasture.capacityKg?'Fully grown':rate>0?'+'+amount(rate,2)+' kg/day':'Waiting for rain';
     $('grass-note').textContent=pasture.grazing
       ? 'Goats eat 1 kg of grass per visit when available. Otherwise they get a full stored ration.'
       : 'Resting grows grass twice as fast. Grazing can save 1 kg of fodder per visit.';
   }
   $('ration').textContent=(job?.partsPaid?'Reserved':'Next visit')+' · '+fodder+' kg fodder'+(fodder<ration.fodder?' + 1 kg grass':'')+' · '+ration.water+' L water';
-  $('reserves').textContent=s.materials.fodder+' kg in stores · '+node.water[0].toFixed(1)+' L in tank';
+  $('reserves').textContent=s.materials.fodder+' kg in stores · '+amount(node.water[0])+' L in tank';
   const waiting=job && !job.partsPaid && s.materials.fodder<fodder;
   $('care').textContent=waiting?'Waiting for fodder. Gather forage, prepare corn feed or buy fodder.':
     job && !job.waterPaid && node.water[0]<ration.water?'Waiting for water delivery.':
@@ -72,7 +73,7 @@ export function renderHusbandry(panel,s,p,kind,changed){
   const next=a&&animalProductionDays(p,ration);
   $('forecast').textContent=ready?'First expires in '+duration((a.lots[0].expires-s.time)/DAY):
     next!=null&&next<=days?'Next '+(goats?'litre':'egg')+' in '+duration(next):'Needs another ration';
-  $('manure').textContent=manure.toFixed(1)+' / '+MANURE_CAPACITY+' kg';
+  $('manure').textContent=outOf(manure,MANURE_CAPACITY,'kg');
   const activity=productionActivity(s,p,PROCESSES);
   $('activity').hidden=!activity;
   $('activity').textContent=activity?.detail||'';

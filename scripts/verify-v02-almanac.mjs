@@ -63,7 +63,7 @@ drySys.nodes[home.id].water[0] = 3;
 drySys.nodes[0].water[0] = 0;
 const targets = () => utilitySites(dry, 'water', n => n.kind);
 assert.deepEqual(utilityStart(targets()), {filter:'attention', id:0}, 'Thirst never hides an empty camp tank');
-assert.match(targets().find(row => row.node.id === home.id).text, /Switch on for 3.0 L/);
+assert.match(targets().find(row => row.node.id === home.id).text, /Switch on for 3 L/);
 assert.match(targets().find(row => row.node.id === 0).text, /Carry water/);
 assert.equal(queueWater(dry, -1, 0), '');
 assert.match(targets().find(row => row.node.id === 0).text, /Water delivery queued/);

@@ -1,4 +1,5 @@
 import {inboundFood,pantryForecast} from './food-planning.js';
+import {amount} from './amounts.js';
 import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
 import {ensureFoodStorage,FOOD_DAYS,FOOD_SERVINGS} from './food-storage.js';
 import {coolingStatus,coolingText} from './cold-storage.js';
@@ -139,7 +140,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   const lots=storage.lots[id].filter(l=>!!l.preserved===preserved),n=lots.reduce((a,l)=>a+l.n,0),next=Math.min(...lots.map(l=>l.expires));
   const row=make(body,'tr');make(row,'th',id==='meals'?(preserved?'Dried provisions':'Fresh meals'):materials[id].name).scope='row';make(row,'td',quantityText(id,n));
   const days=Math.max(0,(next-s.time)/3200);
-  const deadline=make(row,'td',s.mode==='sandbox'?'No spoilage':days<=1?`${Math.ceil(days*24)} h`:Number.isFinite(days)?`${days.toFixed(1)} days`:'—');
+  const deadline=make(row,'td',s.mode==='sandbox'?'No spoilage':days<=1?`${Math.ceil(days*24)} h`:Number.isFinite(days)?`${amount(days)} days`:'—');
   if(s.mode!=='sandbox'&&days<=1)deadline.className='expires-soon';
   make(row,'td',preserved?'Not needed':quantityText(id,lots.filter(l=>l.chilled).reduce((a,l)=>a+l.n,0)));
  }

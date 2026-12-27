@@ -1,4 +1,5 @@
 import {tendedProjects} from './wild-land.js';
+import {amount, outOf} from './amounts.js';
 import {DAY,rainfallRate,calendar} from './weather.js';
 import {CLIMATE_PROFILES} from './climate-profiles.js';
 import {waterFactor} from './world-settings.js';
@@ -80,5 +81,5 @@ export function captureRain(s,n,area,dt){
  s.infrastructure.account.waterReceived+=amount;
 }
 export function hydrologyText(s){const h=ensureHydrology(s);const coast=s.worldSettings?.coast==='ocean'?`Sea pumps have produced ${Math.floor(s.infrastructure?.account.desalinated||0).toLocaleString()} L of fresh water. `:'';
- return coast+`Groundwater ${Math.round(h.groundwater).toLocaleString()} / ${Math.round(h.capacity).toLocaleString()} L · river reserve ${Math.round(h.river).toLocaleString()} L · flow ${Math.round(h.flowLitersPerDay).toLocaleString()} L/day. Wells share the aquifer; rainfall recharges it gradually.`;}
+ return coast+`Groundwater ${outOf(Math.round(h.groundwater),Math.round(h.capacity),'L')} · river reserve ${amount(h.river,0)} L · flow ${Math.round(h.flowLitersPerDay).toLocaleString()} L/day. Wells share the aquifer; rainfall recharges it gradually.`;}
 export function validHydrology(s){const h=s.hydrology;return h===undefined||h?.version===1&&['capacity','groundwater','river','runoff','flowLitersPerDay'].every(k=>Number.isFinite(h[k])&&h[k]>=0)&&h.capacity>0&&h.groundwater<=h.capacity+1e-6&&h.account&&['initial','rain','upstream','recharged','baseflow','groundwaterExtracted','riverExtracted','outflow','catchmentRain','captured','catchmentOverflow'].every(k=>Number.isFinite(h.account[k])&&h.account[k]>=0);}

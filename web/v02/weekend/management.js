@@ -1,4 +1,5 @@
 import {renderSources} from "./sources-ui.js";
+import {amount, outOf} from './amounts.js';
 import {industryPanel} from "./industry-ui.js";
 import {showJournal} from './naturalist.js';
 import {fishSummary,fishingAction} from './marine.js';
@@ -60,7 +61,7 @@ const $ = (id) => document.getElementById(id);
 // a keyboard binding in keyboard-shortcuts.js and a branch in render(); verify-v02-screens.mjs checks they agree.
 export const SCREENS = {
   overview: {title: "Village overview", intro: "Check today’s reserves and choose what to tackle next."},
-  directory: {title: "Building directory", intro: "Manage work, compare buildings or find them on the map."},
+  directory: {title: "Buildings", intro: "Manage work, compare buildings or find them on the map."},
   finances: {title: "Finances", intro: "Track the village’s money, plan paid work and set spending limits."},
   journal: {title:"Naturalist’s Journal",intro:"Discover local wildlife, track visits and see how the village affects habitats."},
   neighbours: {title: "Neighbours", intro: "Welcome residents, plan a work party, teach a course or host a festa."},
@@ -217,7 +218,7 @@ export function createManagement({
         : `${formatPower(n.generation || 0)} generated · ${formatPower(n.demand || 0)} requested${n.demand ? ` · ${n.power >= 0.99 ? "Supplied" : "Needs power"}` : ""}`;
       if (n.battery) {
         const line = document.createElement("p");
-        line.textContent = `Battery ${n.charge.toFixed(1)} / ${n.battery.toFixed(1)} kWh${n.enabled ? "" : " · Unavailable until switched on"}`;
+        line.textContent = `Battery ${outOf(n.charge, n.battery, 'kWh')}${n.enabled ? "" : " · Unavailable until switched on"}`;
         const meter = document.createElement("progress");
         meter.max = n.battery;
         meter.value = n.charge;
@@ -236,7 +237,7 @@ export function createManagement({
           const line = document.createElement("div");
           line.className = `water-level ${k}`;
           if (i >= 2 && n.water[i] >= .9 * n.capacity[i]) line.classList.add('network-warning');
-          line.textContent = `${{ fresh: n.kind==="wetland"?"Reclaimed for nearby crops":"Clean water", greywater: "Greywater", sewage: "Sewage" }[k]} · ${n.water[i].toFixed(1)} / ${n.capacity[i]} L`;
+          line.textContent = `${{ fresh: n.kind==="wetland"?"Reclaimed for nearby crops":"Clean water", greywater: "Greywater", sewage: "Sewage" }[k]} · ${outOf(n.water[i], n.capacity[i], 'L')}`;
           const meter = document.createElement("progress");
           meter.max = n.capacity[i];
           meter.value = n.water[i];
@@ -330,7 +331,7 @@ export function createManagement({
         if(job.done || !job.water || job.site!==n.id)continue;
         const status=document.createElement('p'),worker=state().people.find(r=>r.operation===job.id);
         const duration=job.water.service?45:0;
-        status.textContent=`${worker?worker.name:'Awaiting a rested resident'} · ${job.status||'Queued'}${job.water.amount?` · ${job.water.amount.toFixed(1)} L carried`:''}${duration?` · ${Math.min(100,Math.round(job.work/duration*100))}%`:''}`;
+        status.textContent=`${worker?worker.name:'Awaiting a rested resident'} · ${job.status||'Queued'}${job.water.amount?` · ${amount(job.water.amount)} L carried`:''}${duration?` · ${Math.min(100,Math.round(job.work/duration*100))}%`:''}`;
         el.append(status);
       }
     }
@@ -362,7 +363,7 @@ export function createManagement({
       const free = s.mode === "sandbox";
       const status = !grid.enabled ? "Off-grid" : !free && spendableMoney(s) <= 0 ? "No funds for grid power" : "Grid backup connected";
       const paid = grid.spent + (s.finances?.fractions?.electricity || 0) / 100;
-      $("grid-power-status").textContent = `${status} · ${formatPower(grid.importing)} imported now · ${grid.imported.toFixed(1)} kWh total` +
+      $("grid-power-status").textContent = `${status} · ${formatPower(grid.importing)} imported now · ${amount(grid.imported)} kWh total` +
         (free ? "" : ` · ${brl(Math.max(0, paid))} paid`);
       const {capacity, tariff, minimumKwh, cycleDays} = GRID_POWER;
       const bill = gridBill(grid);
@@ -370,7 +371,7 @@ export function createManagement({
         `Up to ${capacity} kW at ${brl(tariff)}/kWh. Imports count toward a ${brl(tariff * minimumKwh)} minimum every ${cycleDays} days, prorated for time connected. ` +
         `Top-up so far ${brl(bill.topUp)} · billed in ${bill.daysLeft} ${bill.daysLeft === 1 ? "day" : "days"}.` +
         (bill.unpaid >= .005 ? ` ${brl(bill.unpaid)} overdue. Paid automatically when funds are available.` : "");
-      $("toggle-grid-power").textContent = grid.enabled ? "Disconnect grid power" : "Connect grid backup";
+      $("toggle-grid-power").textContent = grid.enabled ? "Disconnect grid power" : "Connect grid power";
       $("toggle-grid-power").setAttribute("aria-pressed", String(grid.enabled));
     }
     const inventoryView = view === 'resources' || view === 'items' || view === 'food';
@@ -413,7 +414,7 @@ export function createManagement({
         ? "Completed buildings connect automatically. Generation and battery capacity still determine whether the village has enough power."
         : "Completed buildings connect to compatible sources and treatment automatically. Place a water pump by a river or well for automatic supply; cisterns store it and collect rain. Greywater and sewage stay separate.";
     if(view==='water' && s.worldSettings?.coast==='ocean'){
-      const liters=(s.infrastructure.account.desalinated||0).toLocaleString(undefined,{maximumFractionDigits:1});
+      const liters=amount(s.infrastructure.account.desalinated);
       $('connection-hint').textContent+=` Seawater filters have supplied ${liters} L of fresh water. Select a pump on the coastal strip to fit a filter.`;
     }
     $("network-title").textContent =
@@ -438,20 +439,20 @@ export function createManagement({
       stats=[['Craft jobs',craftEntries(s, 'jobs').length],['Residents',s.people.length]];
     else if (view === 'items')
       stats = [
-        ['Shared savings', s.mode==='sandbox'?'Unlimited':brl(s.money)],
+        ['Savings', s.mode==='sandbox'?'Unlimited':brl(s.money)],
         ['Items owned', [...EQUIPMENT_IDS].reduce((total, id) => total + materialCount(s, id), 0)],
         ['Crafting jobs', `${craftEntries(s, 'jobs').length} queued`],
       ];
     else if(view==='food'){
       const f=forecast,c=coolingStatus(s);
-      stats=[['Edible portions',f.portions],['Rough supply',s.mode==='sandbox'?'Unlimited':`${(s.people.length?f.portions/(s.people.length*3):0).toFixed(1)} days`],['At risk of spoilage',s.mode==='sandbox'?'Inactive':`${f.atRisk.toFixed(1)} portions`],['Powered cold storage',`${c.capacity} L`]];
+      stats=[['Ready food',`${amount(f.portions)} portions`],['Rough supply',s.mode==='sandbox'?'Unlimited':`${amount(s.people.length?f.portions/(s.people.length*3):0)} days`],['At risk of spoilage',s.mode==='sandbox'?'Inactive':`${amount(f.atRisk)} portions`],['Powered cold storage',`${c.capacity} L`]];
     }
     else if (inventoryView)
       stats = [
-        ["Shared savings", s.mode==='sandbox'?'Unlimited':brl(s.money)],
+        ["Savings", s.mode==='sandbox'?'Unlimited':brl(s.money)],
         [
           "Storage used",
-          s.mode === 'sandbox' ? 'Unlimited' : `${Math.round(storedMaterials(s))} / ${storageCapacity(s)}`,
+          s.mode === 'sandbox' ? 'Unlimited' : outOf(Math.round(storedMaterials(s)), storageCapacity(s), 'spaces'),
         ],
         [
           "Resident jobs",
@@ -465,8 +466,8 @@ export function createManagement({
       stats = [
         ['Local generation', formatPower(sum('generation'))],
         ['Demand', formatPower(sum('demand'))],
-        ['Usable battery', `${battery.available.toFixed(1)} / ${battery.capacity.toFixed(1)} kWh`,
-          battery.disconnected ? `${battery.disconnected.toFixed(1)} kWh switched off` : ''],
+        ['Usable battery', outOf(battery.available, battery.capacity, 'kWh'),
+          battery.disconnected ? `${amount(battery.disconnected)} kWh switched off` : ''],
         ['Local share since arrival', account.consumed > 0
           ? `${Math.max(0, 100 * (1 - grid.imported / account.consumed)).toFixed(0)}%` : 'No usage yet'],
         ['Undersupplied', nodes.filter(n => n.enabled && n.demand > 0 && (n.power || 0) < .99).length],
@@ -485,9 +486,9 @@ export function createManagement({
         $('management-intro').textContent = who + advice;
       }
       const sanitation = needs.find(row => row.id === 'sanitation');
-      const total = i => nodes.reduce((v, n) => v + n.water[i], 0).toFixed(1) + ' L';
+      const total = i => amount(nodes.reduce((v, n) => v + n.water[i], 0)) + ' L';
       stats = [
-        ['Drinkable reserve', reserve.litres.toFixed(1) + ' L', water.summary],
+        ['Drinking water', amount(reserve.litres) + ' L', water.summary],
         ['All clean water', total(0)],
         ['Greywater', total(2)],
         ['Sewage', total(3)],
@@ -534,7 +535,7 @@ export function createManagement({
          const field=document.createElement('label');field.textContent=label;const input=document.createElement('input');input.type='number';input.min=0;input.max=max;input.step=step;input.value=s[key]??value;input.setAttribute('aria-label',label);input.oninput=()=>{s[key]=Math.max(0,Math.min(max,Number(input.value)||0));};input.onchange=()=>{refresh();};field.append(input);settingsBody.append(field);
         }
         const pantry=document.createElement('p');pantry.className='food-forecast';pantry.setAttribute('role','status');pantry.textContent=foodPlanText(s,forecast);settingsBody.append(pantry);
-        const waste=document.createElement('p');waste.textContent=s.mode==='sandbox'?'Food does not spoil in sandbox.':forecast.atRisk>0?`About ${forecast.atRisk.toFixed(1)} portions may spoil during this reserve period. Cook short-lived ingredients, dry provisions for later, or lower production targets.`:'No stored portions are forecast to spoil during this reserve period.';settingsBody.append(waste);
+        const waste=document.createElement('p');waste.textContent=s.mode==='sandbox'?'Food does not spoil in sandbox.':forecast.atRisk>0?`About ${amount(forecast.atRisk)} portions may spoil during this reserve period. Cook short-lived ingredients, dry provisions for later, or lower production targets.`:'No stored portions are forecast to spoil during this reserve period.';settingsBody.append(waste);
         const packCost=MATERIALS.food.price+transportCost(s);
         const reserveNote=document.createElement('p');
         reserveNote.textContent=`One order covers ${MATERIALS.food.quantity} portions for ${brl(packCost)} including a dedicated ${s.deliveryOnly?'delivery':'trip'}. Below two meals per person, the grocer can split the order for ${brl(MATERIALS.food.price/2+transportCost(s))} if cash or the budget runs short.`;
@@ -603,7 +604,7 @@ export function createManagement({
   }
   function renderProduction(s, search) {
       const account=productionSummary(s,PROCESSES),accountNote=document.createElement('p');
-      accountNote.textContent=s.mode==='sandbox'?'Processing records are disabled in sandbox. Recipe estimates below show the normal production balance.':`Processing record: ${account.batches} batches · approximately ${account.inputKg.toFixed(1)} kg input, ${account.outputKg.toFixed(1)} kg usable output and ${account.lossKg.toFixed(1)} kg process losses. Includes process water and local material preparation. Excludes farming, livestock and building assembly. Output may still be in transit. Earlier batches are not reconstructed.`;
+      accountNote.textContent=s.mode==='sandbox'?'Processing records are disabled in sandbox. Recipe estimates below show the normal production balance.':`Processing record: ${account.batches} batches · approximately ${amount(account.inputKg)} kg input, ${amount(account.outputKg)} kg usable output and ${amount(account.lossKg)} kg process losses. Includes process water and local material preparation. Excludes farming, livestock and building assembly. Output may still be in transit. Earlier batches are not reconstructed.`;
       const notes = document.createElement('details'), title = document.createElement('summary');
       title.textContent = 'Processing record & food storage';
       const freshnessNote=document.createElement('p');freshnessNote.textContent=[foodStorageText(s),coolingText(s),foodSafeText(s)].filter(Boolean).join(' ');
@@ -652,8 +653,8 @@ export function createManagement({
         if(activePen(s,p,kind)){
           const summary=document.createElement('p'),manage=document.createElement('button');
           const ration=ANIMAL_RATIONS[kind],pasture=kind==='goat_pasture'&&pastureStatus(s,p);
-          summary.textContent=(pasture?(pasture.grazing?'Grazing':'Pasture resting')+' · '+pasture.grassKg.toFixed(1)+' kg grass · ':'')+
-            (p.animalCare?.manureKg||0).toFixed(1)+' kg manure. Up to '+ration.dailyOutput+(pasture?' L of milk':' eggs')+' per day with full care.';
+          summary.textContent=(pasture?(pasture.grazing?'Grazing':'Pasture resting')+' · '+amount(pasture.grassKg)+' kg grass · ':'')+
+            amount(p.animalCare?.manureKg)+' kg manure. Up to '+ration.dailyOutput+(pasture?' L of milk':' eggs')+' per day with full care.';
           manage.textContent='Manage animal care';
           manage.onclick=()=>{dialog.close();inspect(p.id);};
           el.dataset.pen=p.id;
@@ -701,7 +702,7 @@ export function createManagement({
           notify(runProductionAction(s, p.id, choice.value));
           refresh();
         };
-        const locate=document.createElement('button');locate.textContent=`Find in village · ${Math.round(Math.hypot(p.x-s.stock.x,p.z-s.stock.z))} cells from receiving`;locate.onclick=()=>{dialog.close();inspect(p.id);};
+        const locate=document.createElement('button');locate.textContent=`Find on map · ${Math.round(Math.hypot(p.x-s.stock.x,p.z-s.stock.z))} cells from receiving`;locate.onclick=()=>{dialog.close();inspect(p.id);};
         const recipeInfo=document.createElement('p');
         const manual = idleKitchen ? document.createElement('p') : null;
         if (manual) manual.setAttribute('role','status');

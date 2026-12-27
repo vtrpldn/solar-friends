@@ -1,4 +1,5 @@
 import {fishingLane} from './sea-lane.js';
+import {outOf} from './amounts.js';
 // The inlet is shared by every pier. Store only the last catch, then
 // integrate recovery on demand so pause, fast-forward and reload agree.
 import {DAY,HOUR} from './weather.js';
@@ -76,7 +77,7 @@ export function fishBlocker(s,id){
   return missing>0 ? 'Let the fish recover for '+Math.ceil(missing/daily*24)+' game hours before this catch.' : '';
 }
 export function fishSummary(s,{stock,capacity,daily,reserved}=fishStock(s)){
-  return `${stock.toFixed(1)} / ${capacity} kg${reserved?' · '+reserved+' kg reserved':''} · +${daily.toFixed(1)} kg/day`;
+  return `${outOf(stock,capacity,'kg')}${reserved?' · '+reserved+' kg reserved':''} · +${daily.toFixed(1)} kg/day`;
 }
 export function landCatch(s,id){
   const {stock}=fishStock(s);

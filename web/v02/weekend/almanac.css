@@ -38,7 +38,7 @@
   min-height: 42px;
 }
 #management .management-tabs button:hover { background: #eee7cd; }
-#management .management-tabs button.active { background: #40563e; color: #fff7df; border-color: #40563e; }
+#management .management-tabs button.active { background: var(--panel-green); color: var(--panel-on-green); border-color: var(--panel-green); }
 #management .management-tabs span { display: block; margin: auto 0 0; padding-top: 20px; font-size: 11px; line-height: 1.5; }
 #management-intro { grid-column: 2; display: block; font-size: 12px; line-height: 1.6; max-width: 78ch; }
 #management .management-stats { grid-column: 2; gap: 0; border-block: 1px solid #d8ccaa; padding: 12px 0; }
@@ -63,10 +63,8 @@
 #management .water-level progress { display: block; width: 100%; height: 6px; margin-top: 7px; }
 #management .network-node > p { margin: 0; font-size: 12px; line-height: 1.6; color: #7d7157; }
 #management .node-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0; align-self: stretch; }
-#management .network-node button { align-self: flex-start; max-width: 100%; padding: 7px 11px !important; font-size: 11px !important; border-width: 1px; border-radius: 7px; box-shadow: 0 2px 0 #d6c59e; }
+#management .network-node button { align-self: flex-start; max-width: 100%; padding: 8px 12px; }
 #management .node-actions button { flex: 0 1 auto; }
-#management .network-node button[aria-pressed="true"] { background: #e4ebd4; border-color: #8a9e6d; }
-#management .network-node button[aria-pressed="false"] { border-style: dashed; }
 #management .management-section-title { flex-wrap: wrap; gap: 8px; }
 #management .management-section-title input { min-width: 0; max-width: 100%; }
 #management .crafting-crew, #management .crafting-recipes { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
@@ -82,7 +80,7 @@
 #management .purchase-settings-body label { font-size: 12px; line-height: 1.5; }
 #management .purchase-settings-body input { display: block; width: 100%; margin-top: 6px; }
 #management .purchase-settings-body p { margin: 0; font-size: 12px; line-height: 1.6; }
-#management .purchase-settings-body button { align-self: start; padding: 9px 12px; border-width: 1px; border-radius: 8px; box-shadow: 0 2px 0 #d6c59e; }
+#management .purchase-settings-body button { align-self: start; padding: 9px 12px; }
 #management .economy-controls { grid-template-columns: minmax(0, 1fr); }
 
 #management .crafting-skills { margin-bottom: 16px; border-bottom: 1px solid #d8ccaa; }
@@ -103,17 +101,15 @@
 #management .food-stock-table th, #management .food-stock-table td { text-align: left; padding: 10px 6px; border-bottom: 1px solid #ded3b8; font-variant-numeric: tabular-nums; }
 #management .food-stock-table thead { color: #796c4b; }
 #management[data-screen="food"] .management-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#management[data-screen="food"] .management-stats strong { font-size: 18px; }
 /* Crafting reads like a workshop journal: an index and one open entry. */
 #management[data-screen="crafting"] .management-main { overflow: hidden; padding: 0; min-height: 0; }
 #crafting-screen:not([hidden]) { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; }
 #management .craft-tabs { display: flex; gap: 6px; border-bottom: 1px solid #d8ccaa; padding-bottom: 10px; }
 #management .craft-tabs button { background: transparent; box-shadow: none; border: 1px solid transparent; padding: 8px 18px; border-radius: 7px; font-size: 13px; }
-#management .craft-tabs button[aria-pressed="true"] { background: #40563e; color: #fff7df; }
+#management .craft-tabs button[aria-pressed="true"] { background: var(--panel-green); color: var(--panel-on-green); }
 .craft-layout { display: grid; grid-template-columns: minmax(190px, .7fr) minmax(0, 1.3fr); min-height: 0; gap: 20px; }
 .craft-list, .craft-detail-body { overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-gutter: stable; }
 #management .craft-entry { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid transparent; border-bottom-color: #d8ccaa; background: transparent; border-radius: 6px; box-shadow: none; padding: 12px 8px; margin: 0 0 4px; }
-#management .craft-entry[aria-pressed="true"] { background: #e6ead7; border-color: #8c9b72; }
 .craft-entry strong, .craft-entry small { display: block; }
 .craft-entry strong { font-size: 13px; line-height: 1.4; }
 .craft-entry small { font-size: 11px; font-weight: normal; margin-top: 4px; color: #665c46; }
@@ -140,7 +136,7 @@
 #management .craft-action p { margin: 0 0 8px; }
 #management .craft-action button { width: 100%; margin: 0 0 6px; padding: 10px 14px; font-size: 13px; }
 .craft-action small { display: block; }
-.craft-detail progress { width: 100%; accent-color: #40563e; }
+.craft-detail progress { width: 100%; accent-color: var(--panel-green); }
 .craft-message { font-size: 12px; margin: 0; line-height: 1.5; }
 .craft-message:empty { display: none; }
 #management .craft-detail :is(select, summary):focus-visible { outline: 3px solid #537d78; outline-offset: 3px; }
@@ -164,9 +160,6 @@
 }
 #management[data-screen="power"] .management-stats {
   grid-template-columns: 1.05fr .77fr 1.32fr 1fr 1.15fr;
-}
-#management:is([data-screen="water"], [data-screen="power"]) .management-stats strong {
-  font-size: 17px;
 }
 #management .management-stats span { font-size: 12px; line-height: 1.4; }
 #management:is([data-screen="water"], [data-screen="power"]) #management-intro { max-width: none; }
@@ -205,9 +198,9 @@
 #management .network-toolbar button[aria-pressed="true"],
 #management .network-node .primary-action,
 #management #town:enabled, #management [data-action="production"]:enabled {
-  color: #fff7df; background: #40563e; border-color: #40563e; box-shadow: none;
+  color: var(--panel-on-green); background: var(--panel-green); border-color: var(--panel-green); box-shadow: none;
 }
-#management .network-toolbar input { width: 32%; margin: 0 0 0 auto; font-size: 14px; }
+#management .network-toolbar input { width: 32%; margin: 0 0 0 auto; }
 .network-layout:not([hidden]) {
   display: grid; grid-template-columns: minmax(205px, .72fr) minmax(0, 1.28fr); gap: 16px; min-height: 0; flex: 1;
 }
@@ -219,16 +212,12 @@
 #management .network-entry {
   display: block; width: 100%; text-align: left; border-bottom-color: #d8ccaa; margin-bottom: 3px;
 }
-#management .network-entry[aria-pressed="true"], #management .stock-card[aria-pressed="true"] {
-  background: #e5ebd8; border-color: #94a579; box-shadow: inset 4px 0 0 #40563e; color: #33462f;
-}
 .network-entry strong, .network-entry small { display: block; line-height: 1.4; }
 .network-entry small { font-size: 12px; font-weight: 450; color: #5f5745; margin-top: 2px; }
 #management .network-warning { color: #923e24; font-weight: 650; }
 .network-warning progress { accent-color: #a1492d; }
 #management .node-heading strong { font-size: 19px; flex: 1; }
 #management .node-heading button { flex: none; align-self: center; }
-#management .network-node button { font-size: 13px !important; }
 #management #network-detail { background: #fbf3de; border: 1px solid #d8ccaa; border-radius: 10px; }
 #management #network-detail .network-node { background: none; border: none; padding: 12px; gap: 14px; }
 #management .node-detail { font-size: 14px; line-height: 1.5; }
@@ -243,7 +232,6 @@
 
 #management .management-side label { font-size: 13px; font-weight: 650; }
 #management .management-side .hint { font-size: 12px; line-height: 1.45; }
-#management .management-side select { font-size: 13px; }
 #management .management-side #town, #management .management-side #sell {
   padding: 10px; font-size: 13px; line-height: 1.45; border-radius: 8px;
 }
@@ -251,7 +239,7 @@
   grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; font-size: 13px;
   padding: 4px 4px 10px; border-bottom: 1px solid #d8ccaa;
 }
-#management .village-purchases button { flex: none; font-size: 13px; padding: 8px 12px; }
+#management .village-purchases button { flex: none; padding: 8px 12px; }
 #management .stock-card strong { color: #425737; font-variant-numeric: tabular-nums; }
 #management .stock-card:disabled strong { color: #605d46; }
 #management .production-site [data-action="production"] { font-size: 13px; border-radius: 8px; }
@@ -263,8 +251,8 @@
 
 .craft-quantity { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; background:#eee7cf; border-radius:7px; font-size:12px; font-weight:600; }
 .craft-quantity label { display:flex; align-items:center; gap:6px; cursor:pointer; }
-#management .craft-quantity select { width:auto; padding:4px 9px; font-size:13px; }
-.craft-quantity input { accent-color:#40563e; }
+#management .craft-quantity select { width:auto; margin:0; }
+.craft-quantity input { accent-color:var(--panel-green); }
 .craft-source { display:block; margin-top:3px; color:#47604b; }
 #management .craft-quantity label { font-size:12px; color:#3d4d35; }
 #management .craft-quantity input { width:16px; height:16px; }
@@ -272,7 +260,7 @@
 #management .craft-source.craft-shortage { color:#8d3d28; }
 .craft-steps { list-style:none; padding:0; font-size:12px; line-height:1.8; }
 .craft-steps li::before { content:"○"; display:inline-block; width:20px; }
-.craft-steps .finished::before { content:"✓"; color:#40563e; }
+.craft-steps .finished::before { content:"✓"; color:var(--panel-green); }
 .craft-steps [aria-current] { color:#305d43; font-weight:700; }
 .craft-steps [aria-current]::before { content:"●"; }
 #management .craft-action [data-craft-focus="release"] { background:transparent; color:#834232; border:1px solid #c29479; box-shadow:none; }

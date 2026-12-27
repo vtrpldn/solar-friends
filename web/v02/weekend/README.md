@@ -48,7 +48,7 @@ Use **Search all pages** to jump to a chapter, activity, supply or building. Try
 
 Banners appear for new problems and escalations. Choose **All alerts**, **Urgent only** or **Off** at the bottom of the panel. The setting applies to all villages in this browser. Alerts refresh from the current state after loading or advancing days. Brief problems that start and end entirely within a time skip may only appear in the skip summary or log.
 
-**Overview (H)** lists urgent needs and links to the relevant controls. The hourly trends use up to one game hour of observations and appear after five game minutes. Water shows groundwater and river trends. Usable charge excludes switched-off batteries, including in Sandbox.
+**Overview (H)** lists urgent needs and links to the relevant controls. The hourly trends use up to one game hour of observations and appear after five game minutes. Water shows groundwater and river trends. Usable battery excludes switched-off batteries, including in Sandbox.
 
 **Buildings (Z)** opens the directory. Search by building, resident or stored supply, filter by status or category, then select two or three buildings to compare. Use **Find on map** to inspect a site. Esc returns to the same list or comparison. The Projects list also remembers your place.
 

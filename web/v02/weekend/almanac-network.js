@@ -1,4 +1,5 @@
 import {setSearchHint} from './keyboard-shortcuts.js';
+import {amount, outOf} from './amounts.js';
 import {drinkingTank, formatPower, waterReserve} from './basic-needs.js';
 import {canSwitchBuilding, hasPowerService} from './infrastructure.js';
 import {formatTrend, watershedLevels} from './resource-trends.js';
@@ -15,7 +16,7 @@ function siteStatus(view, n, operation, lowWater, sys) {
     const warnings = wasteWarnings(n);
     if (operation && /waiting for usable water/i.test(operation.status)) warnings.push(operation.status);
     if (lowWater && !n.enabled && canSwitchBuilding(sys, n) && drinkingTank(n))
-      warnings.push('Switch on for ' + n.water[0].toFixed(1) + ' L of drinking water');
+      warnings.push('Switch on for ' + amount(n.water[0]) + ' L of drinking water');
     if (lowWater && n.enabled && n.maintainFresh !== undefined && n.capacity[0] - n.water[0] >= .1) {
       const task = operation?.water;
       const action = task ? operation.status || (task.service ? 'Service queued' : 'Water delivery queued') : 'Carry water';
@@ -30,15 +31,15 @@ function siteStatus(view, n, operation, lowWater, sys) {
       return {alert: true, text: n.power > 0 && lowSupply(n) ? 'Limited power' : 'Waiting for power'};
     if (n.demand) return {text: formatPower(n.demand) + ' requested · Supplied'};
     if (n.generation) return {text: formatPower(n.generation) + ' generated'};
-    if (n.battery) return {text: n.charge.toFixed(1) + ' / ' + n.battery.toFixed(1) + ' kWh'};
+    if (n.battery) return {text: outOf(n.charge, n.battery, 'kWh')};
     return {text: 'On · No current demand'};
   }
   if (n.kind === 'river') return {text: 'Manual collection'};
   if (operation?.water) return {text: operation.status || 'Water job queued'};
-  if(n.kind==='wetland')return {text:n.water[0].toFixed(1)+' L reclaimed · nearby irrigation only'};
-  if (n.capacity[0]) return {text: n.water[0].toFixed(1) + ' / ' + n.capacity[0] + ' L clean water'};
-  if (n.capacity[1]) return {text: n.water[1].toFixed(1) + ' / ' + n.capacity[1] + ' L irrigation'};
-  return {text: 'Treatment · ' + (n.water[2] + n.water[3]).toFixed(1) + ' L waste'};
+  if(n.kind==='wetland')return {text:amount(n.water[0])+' L reclaimed · nearby irrigation only'};
+  if (n.capacity[0]) return {text: outOf(n.water[0], n.capacity[0], 'L') + ' clean water'};
+  if (n.capacity[1]) return {text: outOf(n.water[1], n.capacity[1], 'L') + ' irrigation'};
+  return {text: 'Treatment · ' + amount(n.water[2] + n.water[3]) + ' L waste'};
 }
 
 // Derive warnings from the same loads, reserve thresholds and waste readings
@@ -68,7 +69,7 @@ export function utilityStart(rows, {siteId, filter} = {}) {
 
 function renderWatershed(root, s, trends) {
   const {groundwater, capacity, river, flowLitersPerDay} = watershedLevels(s);
-  const amount = n => Math.round(n).toLocaleString('en-US');
+  const whole = n => amount(n, 0);
   const reading = (label, value, rate) => {
     const row = document.createElement('div');
     const level = document.createElement('strong');
@@ -87,9 +88,9 @@ function renderWatershed(root, s, trends) {
     ? 'Net changes cover the last game hour or time observed since loading. Rain replenishes the groundwater shared by all wells.'
     : 'Net changes appear after five game minutes. Rain replenishes the groundwater shared by all wells.';
   root.replaceChildren(
-    reading('Groundwater', amount(groundwater) + ' / ' + amount(capacity) + ' L', trends?.groundwater),
-    reading('River reserve', amount(river) + ' L', trends?.river),
-    reading('River outflow', amount(flowLitersPerDay) + ' L/day'),
+    reading('Groundwater', whole(groundwater) + ' / ' + whole(capacity) + ' L', trends?.groundwater),
+    reading('River reserve', whole(river) + ' L', trends?.river),
+    reading('River outflow', whole(flowLitersPerDay) + ' L/day'),
     note,
   );
 }

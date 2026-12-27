@@ -1,8 +1,9 @@
 import {CALCADAO,calcadaoStatus,setCalcadaoReserve,availableWater} from './infrastructure.js';
+import {amount} from './amounts.js';
 import {DRYING,dryingConditions} from './solar-drying.js';
 import {IRRIGATION_POLICIES} from './biological-production.js';
 
-const litres=n=>Math.floor(n).toLocaleString('en-US')+' L';
+const litres=n=>amount(Math.floor(n))+' L';
 const reserves=[0,25,50,100];
 const policies=Object.keys(IRRIGATION_POLICIES);
 

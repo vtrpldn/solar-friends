@@ -1,6 +1,6 @@
 /* Water and power share a network index and a facing page for the selected site. */
 #management #network-screen {
-  --network-ink: #36583f;
+  --network-ink: var(--panel-green);
   --network-alert: #923e24;
   --network-rule: #d8ccaa;
   gap: 9px;
@@ -45,7 +45,6 @@
   width: 30%;
   min-width: 0;
   flex: 0 1 30%;
-  background-color: #fffaf0;
 }
 #management .network-layout { gap: 12px; }
 #management #network-nodes {
@@ -56,10 +55,6 @@
   padding: 9px 12px;
   margin-bottom: 2px;
   line-height: 1.35;
-}
-#management .network-entry[aria-pressed="true"] {
-  box-shadow: inset 4px 0 0 var(--network-ink);
-  background: #e5ecd9;
 }
 #management .network-entry strong { font-weight: 680; }
 #management .network-entry small { font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -79,7 +74,7 @@
 }
 #management #network-detail {
   padding: 0;
-  background: #fff9e9;
+  background: var(--panel-card);
   border: 1px solid var(--network-rule);
   border-radius: 9px;
 }
@@ -97,9 +92,6 @@
 #management .node-heading strong { flex: 1 1 110px; line-height: 1.2; }
 #management .node-heading [data-action="connections"] {
   color: var(--network-ink);
-  box-shadow: none;
-  background: transparent;
-  border: 1px solid #b3bd9e;
 }
 #management .node-heading [data-action="connections"].has-disconnection {
   color: var(--network-alert);

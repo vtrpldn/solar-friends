@@ -42,7 +42,7 @@ try {
       if(recipe==='camp_cook_beans')await card.screenshot({path:`${directory}/selection-${beans}.png`});
     }
     if(!beans){
-      await card.getByRole('button',{name:/Find in village/}).click();
+      await card.getByRole('button',{name:/Find on map/}).click();
       await page.locator('#site-action').waitFor();
       assert.match(await page.locator('#site-action').innerText(),/corn and cowpeas/i);
       await page.locator('#building-tabs').getByText('Operations').click();

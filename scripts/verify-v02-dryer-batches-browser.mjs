@@ -32,7 +32,7 @@ try {
   assert(await choice.isDisabled());
   assert.match(await card.innerText(),/6 full-sun hours/);
   assert(await card.locator('[data-action="production"]').isDisabled());
-  await card.getByRole('button',{name:/Find in village/}).click();
+  await card.getByRole('button',{name:/Find on map/}).click();
   await page.locator('#production').waitFor();
   assert.equal(await page.locator('#production').inputValue(),'dry_corn');
   await page.locator('#stock-target').getByText('Clear target',{exact:true}).click();

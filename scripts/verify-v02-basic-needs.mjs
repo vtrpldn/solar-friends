@@ -19,7 +19,7 @@ Object.assign(s.infrastructure.nodes[0],{charge:1,battery:2});
 Object.assign(s.infrastructure.nodes[1],{charge:3,battery:4,enabled:false});
 assert.deepEqual(batteryReserve(s),{available:1,capacity:2,disconnected:3});
 assert.equal(resourceSnapshot(s).power,1);
-assert.match(read('power').detail,/1.0 kWh usable.*3.0 kWh switched off/);
+assert.match(read('power').detail,/1 kWh usable.*3 kWh switched off/);
 s.infrastructure.nodes[1].enabled=true;
 assert.deepEqual(batteryReserve(s),{available:4,capacity:6,disconnected:0});
 assert.equal(resourceSnapshot(s).power,4);

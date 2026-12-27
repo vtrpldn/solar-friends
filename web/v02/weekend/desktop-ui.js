@@ -1,4 +1,5 @@
 // Keep navigation and the catalogue independent of the simulation clock.
+import {outOf} from './amounts.js';
 const $ = id => document.getElementById(id);
 
 export function installDock({viewMenu, lenses, open}) {
@@ -162,7 +163,7 @@ export function constructionMeters(p, def, loads, container) {
   }
   const [deliveries,assembly]=container.children;
   const progress=Math.min(1,p.work/def.work);
-  deliveries.firstElementChild.textContent=loads ? `Deliveries · ${p.delivered}/${loads}` : 'No loads needed';
+  deliveries.firstElementChild.textContent=loads ? `Deliveries · ${outOf(p.delivered,loads)}` : 'No loads needed';
   deliveries.lastElementChild.value=loads ? p.delivered/loads : 1;
   assembly.firstElementChild.textContent=`Assembly · ${Math.floor(progress*100)}%`;
   assembly.lastElementChild.value=progress;

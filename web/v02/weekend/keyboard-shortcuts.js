@@ -61,7 +61,7 @@ export const BINDINGS = [
     hint: '#build-search, #resource-search, #network-search, #directory-search'},
 
   {id: 'overview', group: 'Almanac', label: 'H', text: 'Village overview', key: ['h'], screen: 'overview', modal: 'management', hint: '[data-manage="overview"]'},
-  {id: 'directory', group: 'Systems', label: 'Z', text: 'Building directory', key: ['z'], screen: 'directory', modal: 'management', hint: '[data-manage="directory"], #open-directory'},
+  {id: 'directory', group: 'Systems', label: 'Z', text: 'Buildings', key: ['z'], screen: 'directory', modal: 'management', hint: '[data-manage="directory"], #open-directory'},
   {id: 'finances', group: 'Systems', label: 'M', text: 'Finances', key: ['m'], screen: 'finances', modal: 'management', hint: '[data-manage="finances"], [data-panel="finances"]'},
   {id:'journal', group:'Almanac', label:'Shift+J', text:'Naturalist’s Journal', key:['j'], shift:true, screen:'journal', modal:'management', hint:'[data-manage="journal"]'},
   {id: 'neighbours', group: 'Almanac', label: 'O', text: 'Neighbours: mutirões, courses and festas', key: ['o'], screen: 'neighbours', modal: 'management', hint: '[data-manage="neighbours"]'},

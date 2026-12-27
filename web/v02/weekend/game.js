@@ -132,6 +132,7 @@ import { COMMUNITY } from "../library/community-defs.js";
 import { createManagement } from "./management.js";
 import { illustrate } from "./ui-art.js";
 import { createUtilitiesPreview } from "./utilities-preview.js";
+import { facts, outOf } from "./amounts.js";
 import { infrastructureStep, exteriorOnly, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
 import { createAccessRoad } from "./access-road.js";
 import { captureMotion, interpolateMotion } from "./presentation.js";
@@ -2582,23 +2583,18 @@ function renderUtilityUI() {
   const lightingStatus=showPower && node.enabled && node.power && atmosphere.lamps && node.lightKW!=null
     ? !node.lightKW ? ' · Lights off' : exteriorOnly(node) ? ' · Outdoor lights only' : ' · Lights on'
     : '';
-  $("building-service").textContent = node
-    ? `${showPower ? node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs` : ""}${lightingStatus}${node.battery ? ` · Battery ${node.charge.toFixed(1)}/${node.battery} kWh` : ""}${showPower ? ". " : ""}${LIQUIDS.map(k => [k, liquidSlot(k)]).map(
-        ([k, i]) =>
-          node.capacity[i]
-            ? `${{ fresh: "Clean water", greywater: "Greywater", sewage: "Sewage" }[k]}: ${node.water[i].toFixed(1)}/${node.capacity[i]} L`
-            : "",
-      )
-        .filter(Boolean)
-        .join(
-          " · ",
-        )} ${op ? op.status || "Resident job queued" : p.productionStatus || (p.readyAt > s.time ? `Growing: about ${Math.ceil((p.readyAt - s.time) * .45)} game minutes left` : "")}`
-    : "";
+  $("building-service").textContent = node ? facts(
+    showPower && (node.enabled === false ? "Switched off" : node.power >= .995 ? "Powered" : `Getting ${(node.power * 100).toFixed(0)}% of the power it needs`) + lightingStatus,
+    node.battery && `Battery ${outOf(node.charge, node.battery, "kWh")}`,
+    ...LIQUIDS.map(k => [k, liquidSlot(k)]).map(([k, i]) => node.capacity[i] &&
+      `${{ fresh: "Clean water", greywater: "Greywater", sewage: "Sewage" }[k]} ${outOf(node.water[i], node.capacity[i], "L")}`),
+    op ? op.status || "Resident job queued" : p.productionStatus || (p.readyAt > s.time ? `Growing: about ${Math.ceil((p.readyAt - s.time) * .45)} game minutes left` : ""),
+  ) : "";
   if(p && PROJECTS[p.key].kind==='wild-tree' && !op && !p.felled){
     const z=(p.z-32)*2;
     const metres=Math.abs((p.x-32)*2-riverCenter(z,s.landSeed))-riverWidth(z,s.landSeed);
     $("building-service").textContent=BIOMES[settingsFor(s.landSeed).biome].name+' · '+Math.max(0,Math.round(metres))+' m from the riverbank. Felling removes the canopy. Dispersed seeds may return to a clear gap.';
-  }else if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent.trim();$("building-service").textContent=`${status.state}: ${status.reason}${rest?` · ${rest}`:''}`;}
+  }else if(p){const status=buildingOperatingStatus(s,p),rest=$("building-service").textContent;$("building-service").textContent=facts(`${status.state}: ${status.reason}`,rest);}
   const recipe=PROCESSES[$("production").value];
   if(p?.key==='fishing-pier')$('building-service').textContent=fishSummary(s)+(batchBlocker&&!activity?' · '+batchBlocker:'');
   if(p?.key==='wild-shellfish')$('building-service').textContent=p.readyAt>s.time ?
@@ -2871,12 +2867,12 @@ function renderCampProgress() {
     : latrine&&!s.unpack.delivered.includes(s.gear.indexOf(latrine))
       ? "Residents will set up the included latrine. A private toilet is optional."
       : unplaced ? "Choose Camp gear to place the remaining items." : "Builders join projects automatically.";
-  $("camp-loads").textContent=`${s.unpack.delivered.length}/${campLoads(s).length} loads delivered · ${crew ? crew+" unpacking" : unplaced?unplaced+" still to place":"More to unload"}`;
+  $("camp-loads").textContent=`${outOf(s.unpack.delivered.length, campLoads(s).length)} loads delivered · ${crew ? crew+" unpacking" : unplaced?unplaced+" still to place":"More to unload"}`;
 }
 function renderVillageControls() {
   const active = uiActive();
   $("auto-buy").hidden=s.mode==='sandbox';
-  $("auto-buy").textContent=`Village auto-buy · ${s.autoBuy===false?'off':'on'} ↗`;
+  $("auto-buy").textContent=`Village auto-buy: ${s.autoBuy===false?'off':'on'} ↗`;
   $("sandbox-instant").hidden = s.mode !== "sandbox";
   $("sandbox-instant").textContent =
     `Instant buildings: ${s.instantBuild === false ? "off" : "on"}`;
@@ -3116,7 +3112,7 @@ function renderResidents() {
       const traits=document.createElement('p');traits.className='resident-traits';traits.textContent=profile.traits.join(' · ');
       identity.append(title,role,traits);heading.append(face,identity);detail.append(heading);
       const locate=document.createElement('button');
-      locate.textContent='Find in village';
+      locate.textContent='Find on map';
       locate.setAttribute('aria-label',`Find ${r.name} in village`);
       if (r.outsideWork?.phase === 'away') {
         locate.disabled = true;
@@ -3174,7 +3170,7 @@ function renderResidents() {
           choices.append(term,value);
         }
         const follow=document.createElement('button');
-        follow.textContent='Open '+({food:'Food',water:'Water',finances:'Finances',resources:'Resources',directory:'Building directory'})[plan.screen];
+        follow.textContent='Open '+({food:'Food',water:'Water',finances:'Finances',resources:'Resources',directory:'Buildings'})[plan.screen];
         follow.onclick=()=>{setPanel(null);management.open(plan.screen);};
         choices.lastElementChild.append(document.createElement('br'),follow);
         detail.append(choices);
@@ -3228,7 +3224,7 @@ function renderResidents() {
         const campOption=document.createElement('option');campOption.value='';campOption.textContent='Unassigned · use available shelter';homePicker.append(campOption);
         for(const home of availableHomes(s)) {
           const option=document.createElement('option'), occupants=homeResidents(s,home.id), beds=PROJECTS[home.key].beds||2;
-          option.value=String(home.id);option.textContent=`${PROJECTS[home.key].name} · (${home.x}, ${home.z}) · ${occupants.length}/${beds} beds`;
+          option.value=String(home.id);option.textContent=`${PROJECTS[home.key].name} · (${home.x}, ${home.z}) · ${outOf(occupants.length, beds)} beds`;
           const accessible=homeReachable(s,home,r);
           if(!accessible)option.textContent+=' · No walking route';
           option.disabled=home.id!==r.home && (occupants.length>=beds || !accessible);
@@ -3330,7 +3326,7 @@ function renderTownAndTrade() {
     if(basket)journeys.push(r.name+' · '+basket);
   }
   if(s.delivery)journeys.push(s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
-  $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${Math.round(storedMaterials(s))}/${storageCapacity(s)} units. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
+  $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${outOf(Math.round(storedMaterials(s)),storageCapacity(s),'spaces')}. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
   $("rain").hidden = !s.rainSeen || s.rainResolved;
   disabledReason($("boards"), `You need 2 timber pieces to protect the supplies; ${s.wood} are available.`);
   $("boards").disabled = s.wood < 2;

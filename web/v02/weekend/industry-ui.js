@@ -1,4 +1,5 @@
 import { assemblyHours } from '../library/physical-calibration.js';
+import {amount} from './amounts.js';
 import { recipeBalance } from './production-accounting.js';
 import { materialMass } from './material-measures.js';
 import { recipeEvidence, references } from './evidence.js';
@@ -147,22 +148,22 @@ export function industryPanel() {
         'Batch estimate · ' +
           ((r.work * 0.45) / 60).toFixed(2) +
           ' person-hours · ' +
-          balance.inputKg.toFixed(1) +
+          amount(balance.inputKg) +
           ' kg in',
       );
       el(
         audit,
         'p',
-        balance.outputKg.toFixed(1) +
+        amount(balance.outputKg) +
           ' kg returned to stores · ' +
-          balance.lossKg.toFixed(1) +
+          amount(balance.lossKg) +
           ' kg remaining as moisture, fuel products or process residue. Water counts as 1 kg/L.',
       );
       if (r.heat)
         el(
           audit,
           'p',
-          r.heat.suppliedMJ.toFixed(1) +
+          amount(r.heat.suppliedMJ) +
             ' MJ supplied by ' +
             materialMass({ fuel: r.input.fuel }) +
             ' kg of fuel.',
@@ -263,7 +264,7 @@ export function industryPanel() {
       'p',
       Math.round(materialMass(bill)).toLocaleString('en-US') +
         ' kg of supplies · ' +
-        assemblyHours(PROJECTS[key], bill).toFixed(1) +
+        amount(assemblyHours(PROJECTS[key], bill)) +
         ' person-hours of assembly before hauling and breaks.',
     );
     const units = Object.values(bill).reduce((a, b) => a + b, 0);

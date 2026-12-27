@@ -51,7 +51,7 @@ try {
     if(!resource.disabled)await start.click();
     const queued=await page.evaluate(()=>window.probeState());
     await setup();
-    await card.getByText(/Find in village/).click();
+    await card.getByText(/Find on map/).click();
     await gather.waitFor();
     assert.equal(await loc('#production').getAttribute('data-site'),String(site.id));
     const detail=await inspect(gather);

@@ -1,4 +1,5 @@
 import {PROJECTS, MATERIALS, materialText, storageCapacity, storedMaterials} from './simulation.js';
+import {amount, outOf} from './amounts.js';
 import {siteJobs} from './lens-data.js';
 import {basicNeeds, batteryReserve, waterReserve, formatPower} from './basic-needs.js';
 import {projectLabel} from './project-names.js';
@@ -9,8 +10,7 @@ import {pantryForecast} from './food-planning.js';
 import {spendableMoney} from './procurement-budget.js';
 import {brl} from './money.js';
 
-const number = n => Number(n.toFixed(1)).toLocaleString('en-US');
-const pair = (amount,max,unit) => max ? number(amount)+' / '+number(max)+' '+unit : '';
+const pair = (n,max,unit) => max ? outOf(n,max,unit) : '';
 export const normalizeSearch = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 
 // The directory and the work lens use the same definition of a blocked job.
@@ -91,9 +91,9 @@ export function villageReport(s) {
     'Review reserved funds and town shifts before ordering materials.','See finances','finances');
   issues.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
   const readings=[
-    {name:'Drinking water',value:number(water.litres)+' L',text:sandbox?'Hydration maintained':water.hours==null?'No local demand':(water.hours>=48?number(water.hours/24)+' days':number(water.hours)+' h')+' at current use',key:'water',unit:'L',screen:'water'},
-    {name:'Ready food',value:sandbox?'Unlimited':number(forecast.portions)+' portions',text:sandbox?'Sandbox':forecast.served+' / '+forecast.target+' over '+number(s.foodReserveDays??1.5)+' days',key:'meals',unit:'portions',screen:'food'},
-    {name:'Usable charge',value:number(battery.available)+' kWh',text:battery.disconnected?number(battery.disconnected)+' kWh disconnected':power.summary,key:'power',unit:'kWh',screen:'power'},
+    {name:'Drinking water',value:amount(water.litres)+' L',text:sandbox?'Hydration maintained':water.hours==null?'No local demand':(water.hours>=48?amount(water.hours/24)+' days':amount(water.hours)+' h')+' at current use',key:'water',unit:'L',screen:'water'},
+    {name:'Ready food',value:sandbox?'Unlimited':amount(forecast.portions)+' portions',text:sandbox?'Sandbox':forecast.served+' / '+forecast.target+' over '+amount(s.foodReserveDays??1.5)+' days',key:'meals',unit:'portions',screen:'food'},
+    {name:'Usable battery',value:amount(battery.available)+' kWh',text:battery.disconnected?amount(battery.disconnected)+' kWh switched off':power.summary,key:'power',unit:'kWh',screen:'power'},
     {name:'Savings',value:sandbox?'Unlimited':brl(s.money),text:sandbox?'Sandbox':brl(spendableMoney(s))+' available',key:'money',unit:'',screen:'finances'}
   ];
   return {issues,readings,sandbox,stock,capacity,built:rows.filter(r=>!r.building).length,

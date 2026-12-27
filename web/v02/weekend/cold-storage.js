@@ -1,4 +1,5 @@
 import {nodeIndex} from './wild-land.js';
+import {amount, outOf} from './amounts.js';
 import {materialMeasure} from './material-measures.js';
 import {ensureFoodStorage,FOOD_DAYS} from './food-storage.js';
 import {COLD_STORAGE,poweredCooler as powered,coolingOrder} from './food-preservation.js';
@@ -41,5 +42,5 @@ export function coolStoredFood(s,dt,nodes){
 export function coolingText(s){
  const c=coolingStatus(s);
  const awaiting=c.powered&&!c.occupied&&s.mode!=='sandbox'?' Powered and waiting for food.':'';
- return `${c.powered}/${c.installed} cold stores powered · ${c.occupied.toFixed(1)} / ${c.capacity} L occupied / powered capacity (${c.installed*COLD_STORAGE.litres} L installed).${awaiting} Residents carry fresh food to powered kitchens. Chilled food ages at one-quarter speed after delivery. Dried provisions do not use cooling space.`;
+ return `${c.powered} / ${c.installed} cold stores powered · ${outOf(c.occupied,c.capacity,'L')} of powered space used (${amount(c.installed*COLD_STORAGE.litres)} L installed).${awaiting} Residents carry fresh food to powered kitchens. Chilled food ages at one-quarter speed after delivery. Dried provisions do not use cooling space.`;
 }

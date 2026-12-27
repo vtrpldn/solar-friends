@@ -26,5 +26,5 @@ body[data-walking] #world:active {cursor:grabbing}
 #walk-hud button:hover {background:#ffdf97}
 #people .resident-actions {margin-left:auto; display:grid; gap:6px}
 #people .resident-actions button {margin:0; padding:6px 14px; white-space:nowrap}
-#people .resident-actions button:first-child:enabled {background:#305848; color:var(--paper)}
-#people .resident-actions button:first-child:hover:enabled {background:#44755b}
+#people .resident-actions button:first-child:enabled {background:var(--panel-green); color:var(--panel-on-green)}
+#people .resident-actions button:first-child:hover:enabled {background:var(--panel-green-hover)}

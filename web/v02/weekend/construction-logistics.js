@@ -1,4 +1,5 @@
 import {activeTrips} from './trip-state.js';
+import {amount, outOf} from './amounts.js';
 import {projectFreight} from './physical-trade.js';
 import {materialMeasure} from './material-measures.js';
 import {HAND_LOAD} from './production-hauling.js';
@@ -49,11 +50,11 @@ export function constructionStatus(state, project, definition, loads) {
   if (project.pendingMaterials) return activeTrips(state).some(trip=>(trip.projects || [trip.project]).includes(project.id)) ? 'Materials purchased · resident collecting in town' : 'Materials purchased · waiting for town pickup';
   if (project.delivered < loads) {
     const moving = crew.reduce((n,r) => n + carriedLoads(r), 0);
-    return `${project.delivered} of ${loads} loads on site · ${moving} being carried${project.staged ? ` · ${project.staged} waiting at nearby storage` : ''}`;
+    return `${amount(project.delivered)} of ${amount(loads)} loads on site · ${moving} being carried${project.staged ? ` · ${project.staged} waiting at nearby storage` : ''}`;
   }
   const building = crew.filter(r => r.action === 'build').length;
   if (building && project.key==='road') return 'Laying path · '+Math.floor(project.work/definition.work*100)+'% of this section';
-  if (building) {const estimate=constructionEstimate(state,project,definition);return `${building}/${crewLimit(definition)} builders · ~${estimate.assemblyHours.toFixed(1)} game hours of assembly left (before skill, needs and weather)`;}
+  if (building) {const estimate=constructionEstimate(state,project,definition);return `${outOf(building,crewLimit(definition))} builders · ~${amount(estimate.assemblyHours)} game hours of assembly left (before skill, needs and weather)`;}
   if (state.people.every(r => r.energy < 25 || r.tentPhase || r.needTask || r.action === 'town')) return 'Supplies ready · residents resting or meeting needs';
   return 'Supplies ready · crew finishing other work';
 }

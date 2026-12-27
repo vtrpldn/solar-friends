@@ -14,7 +14,7 @@ assert.deepEqual(restoredView(restore(save(s)).view),view);
 assert.equal(restoredView({...view,zoom:Infinity}),null);
 assert.equal(restoredView({...view,position:[NaN,0,0]}),null);
 assert.equal(restoredView(undefined),null);
-assert.deepEqual(wasteWarnings({capacity:[10,10,10,16],water:[10,10,2,15.5]}),['Sewage tank nearly full (15.5/16)']);
+assert.deepEqual(wasteWarnings({capacity:[10,10,10,16],water:[10,10,2,15.5]}),['Sewage tank nearly full (15.5 / 16 L)']);
 assert.deepEqual(wasteWarnings({capacity:[10,10,10,16],water:[10,10,2,0]}),[],'Full clean-water tanks are not problems');
 assert.equal(operationalStatus({}, {enabled:false},{label:'Batch queued'}),'Switched off');
 assert.equal(operationalStatus({}, {enabled:true,demand:2,power:0},null),'Waiting for power');

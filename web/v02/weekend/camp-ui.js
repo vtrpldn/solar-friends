@@ -292,7 +292,7 @@ export function installCampUI({
     if(tray.hidden)return;
     if(!tray.open&&!editing&&gearSignature)return;
     function readyLabel(g,i){
-      if(g.beds)return s.people.filter(p=>p.tentPhase&&p.restTent===i).length+'/'+g.beds+' beds in use';
+      if(g.beds)return s.people.filter(p=>p.tentPhase&&p.restTent===i).length+' / '+g.beds+' beds in use';
       if(g.id!=='latrine')return 'ready';
       if(servicing(s,i))return 'being serviced';
       if(gearBusy(s,i))return 'in use';

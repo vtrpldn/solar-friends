@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="./almanac-utilities.css" />
     <link rel="stylesheet" href="./almanac-pages.css" />
     <link rel="stylesheet" href="./naturalist.css" />
+    <link rel="stylesheet" href="./panels.css" />
     <link rel="stylesheet" href="./accessibility.css" />
     <link rel="stylesheet" href="./alerts.css" />
     <link rel="stylesheet" href="./first-person.css" />
@@ -202,7 +203,7 @@
       <button class="panel-close" data-close-panel aria-label="Close projects">
         ×</button
       ><small>VILLAGE WORK</small>
-      <h2>Your projects</h2>
+      <h2>Projects</h2>
       <small class="paused-note">Ⅱ Village paused</small>
       <button id="open-directory" aria-haspopup="dialog">Find &amp; compare buildings</button>
       <div id="tasks"></div>
@@ -218,7 +219,8 @@
     <dialog id="people" aria-labelledby="residents-title">
       <button class="panel-close" data-close-panel aria-label="Close residents">
         ×</button
-      ><small>COMMUNITY · VILLAGE PAUSED</small><h2 id="residents-title">Our residents</h2>
+      ><small>COMMUNITY</small><h2 id="residents-title">Residents</h2>
+      <small class="paused-note">Ⅱ Village paused</small>
       <section id="community-view" aria-label="Community overview">
         <p></p>
         <input type="search" placeholder="Find a name or skill" aria-label="Find a name or skill">
@@ -333,15 +335,15 @@
         <summary>Materials &amp; building notes</summary>
         <p id="selected-desc"></p>
       </details>
-      <button id="toggle-building">Switch off</button>
-      <button id="priority">Do this next</button
-      ><button id="focus-selection" data-shortcut="F" aria-keyshortcuts="F">Find in village</button
+      <button id="toggle-building">Switch off</button
+      ><button id="priority">Do this next</button
+      ><button id="focus-selection" data-shortcut="F" aria-keyshortcuts="F">Find on map</button
       ><button id="copy-building">Build another</button
       ><button id="move">Move building</button
       ><button id="cancel-project">Cancel plan</button
       ><small id="cancel-project-note" hidden></small
-      ><button id="remove-building" aria-haspopup="dialog">Remove…</button>
-      <button id="undo-removal" hidden>Undo removal</button>
+      ><button id="remove-building" aria-haspopup="dialog">Remove…</button
+      ><button id="undo-removal" hidden>Undo removal</button>
       <button id="close-selection" aria-label="Close project details">
         ×
       </button>
@@ -362,7 +364,7 @@
             placeholder="Find something to build…"
             aria-keyshortcuts="/"
             aria-label="Find a building"
-          /><button id="auto-buy" title="Manage village purchasing and farm defaults in Resources" aria-haspopup="dialog">Auto-buy: on</button><small class="paused-note">Ⅱ Village paused</small><button id="toggle-build-list">Close catalog</button>
+          /><button id="auto-buy" title="Manage village purchasing and farm defaults in Resources" aria-haspopup="dialog">Village auto-buy: on ↗</button><small class="paused-note">Ⅱ Village paused</small><button id="toggle-build-list">Close catalog</button>
         </div>
         <div class="build-browser"><nav id="build-categories" aria-label="Building categories"></nav><div class="build-results"><div id="build-count" aria-live="polite"></div><small id="coast-required" hidden>Fishing pier and canoe fishing need a coast. Choose an ocean when creating a village.</small><div id="build-list"></div><p id="build-empty" hidden>No buildings found. Try a name or purpose, like water or food.</p></div></div>
       </section>

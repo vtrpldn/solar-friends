@@ -1,4 +1,5 @@
 import {PROJECTS,PROCESSES,MATERIALS,materialText,prioritize,setBuildingTarget,residentWorkPlan} from './simulation.js';
+import {facts} from './amounts.js';
 import {acceptsTarget,mainProduct} from './building-policy.js';
 import {productionStock} from './food-planning.js';
 import {productionAction,runProductionAction} from './food-controls.js';
@@ -146,7 +147,7 @@ export function directoryActions(host,s,p,recipes,changed){
 }
 
 const pages={
-  Overview:'site-action selected-art selected-benefit construction-summary priority cancel-project cancel-project-note copy-building',
+  Overview:'site-action selected-benefit construction-summary priority cancel-project cancel-project-note copy-building',
   Operations:'production-controls husbandry leisure seed-house quintal-controls',
   Storage:'local-shelves intake-control',
   Maintenance:'schedule-service maintenance-info move remove-building undo-removal',
@@ -233,7 +234,7 @@ export function createInspector(){
       notes.push([person?.name,job.status||'Service queued'].filter(Boolean).join(' · '));
       notes.push(job.partsPaid?'Parts reserved':Object.entries(serviceParts(job)).map(([id,n])=>materialText(id,n)).join(', '));
     }
-    care.textContent=notes.join(' · ');
+    care.textContent=facts(...notes);
     care.hidden=!notes.length;
     renderTarget(byId('stock-target'),s,p,byId('production').value,changed);
     show();

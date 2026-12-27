@@ -1,0 +1,73 @@
+/* One look for everything that manages the village: the Almanac and Systems book, Residents,
+   and the inspectors beside the map. Loaded after the panel stylesheets, which hold layout;
+   colours, controls, cards and list rows that several panels share belong here. */
+:root {
+  --panel-green:#36583f; --panel-green-hover:#4c6a50; --panel-on-green:#fff8df;
+  --panel-picked:#e5ebd8; --panel-picked-edge:#94a579;
+  --panel-button:#fff8e5; --panel-button-edge:#ac986d; --panel-hover:#eee7cd;
+  --panel-field:#fffdf4; --panel-field-edge:#b6a378;
+  --panel-card:#fbf3de; --panel-rule:#d8ccaa; --panel-alert:#913e24;
+}
+
+/* The two full-screen books share flat, thin-edged controls. */
+:is(#management,#people) button:where(:not(.panel-close,#close-management)) {
+  font-size:14px; border-width:1px; border-radius:8px; box-shadow:none; transform:none;
+}
+:is(#management,#people) :where(.management-main,.resident-profile) button { border-color:var(--panel-button-edge); }
+:is(#management,#people) button:hover:where(:not(:disabled,.panel-close,#close-management)) { transform:none; box-shadow:none; }
+#people .resident-tabs button:hover { transform:none; }
+#people .resident-tabs button:not([aria-pressed=true]) { border-color:transparent; }
+#people .resident-actions button { box-shadow:none; }
+#people .resident-actions button:nth-child(2):enabled { color:var(--panel-green); background:var(--panel-button); border-color:var(--panel-button-edge); }
+#people .paused-note { margin:-4px 0 10px; }
+:is(#management,#people) :is(select,input):where(:not([type=checkbox],[type=radio],#almanac-search)) {
+  min-height:38px; padding:8px 10px; border:1px solid var(--panel-field-edge); border-radius:8px;
+  background-color:var(--panel-field); font-size:14px;
+}
+#management select { font-weight:500; }
+
+/* Figures at the head of each page: the same size, rule and case on every screen. */
+#management[data-screen] .management-stats > div { border-color:var(--rule); }
+#management[data-screen] .management-stats strong { font-size:20px; }
+
+/* Rows of a list sit on a straight rule. The chosen one is always the same green. */
+#management :is(.stock-card,.network-entry,.craft-entry):not([aria-pressed=true]) { border-radius:0; }
+:is(#management,#people) :is(.stock-card,.network-entry,.craft-entry,.resident-picker)[aria-pressed=true] {
+  color:#33462f; background:var(--panel-picked); border-color:var(--panel-picked-edge);
+  box-shadow:inset 4px 0 var(--panel-green);
+}
+
+/* A setting that is on is pale green; dark green is kept for the page's main action and open tab. */
+#management button[aria-pressed=true]:is([data-action^=maintain],[data-action=cooling],[data-action=auto-buy],[data-action=food-policy],[data-neighbour=roda]),
+#management .craft-tabs [data-craft-focus=automatic][aria-pressed=true] {
+  color:var(--panel-green); background:var(--panel-picked); border-color:var(--panel-picked-edge);
+}
+
+/* Sections that fold: the arrow and title share one line, with no gap above them. */
+:is(#management,#people,#selection,#projects-panel,#cultivation-panel) summary {
+  margin:0; color:var(--panel-green); font-size:14px; font-weight:650; line-height:1.45;
+}
+#management .notebook summary { font-size:18px; font-weight:700; }
+#management .notebook details { margin:0; }
+#management .node-actions button { font-size:14px; }
+#management :is(#source-guide,#local-production) { padding:0; margin-top:0; border-top-style:solid; border-radius:10px; background:var(--panel-card); border-color:var(--panel-rule); }
+#management :is(#source-guide,#local-production)[open] > summary { color:var(--panel-on-green); background:var(--panel-green); border-radius:9px 9px 0 0; }
+#management #neighbours-screen > details { margin:0; padding:0; border-top:0; }
+
+/* Inspectors keep the raised buttons of the panels on the map. */
+#selection button:where(:not(#close-selection)) { font-size:13px; }
+#selection button:hover:where(:not(#close-selection,:disabled)) { transform:none; }
+#selection :is(select,input) { font-size:14px; }
+#selection select { min-height:38px; padding:8px 10px; border:1px solid var(--panel-field-edge); border-radius:8px; background-color:var(--panel-field); }
+#selection :is(#building-tabs,#husbandry,#quintal-controls,#seed-house,#leisure,#intake-control) button { border-width:1px; }
+#selection .selection-art { height:64px; }
+#local-shelves meter { height:10px; }
+
+/* A field or greenhouse opens in the same place as a building, so it has the same frame and text sizes. */
+#cultivation-panel { right:22px; width:392px; border:2px solid var(--edge); border-radius:20px; }
+#cultivation-panel.farm-placement { width:392px; }
+#cultivation-panel:not(.farm-placement) :is(p,label,button,select,.farm-ledger,.farm-stage-list > div) { font-size:13px; }
+#cultivation-panel:not(.farm-placement) :is(.farm-area,.farm-metric > span,.farm-estimate span,.farm-stage,h4) { font-size:12px; }
+#cultivation-panel :is(select,input[type=number]) { border-color:var(--panel-field-edge); border-radius:8px; background-color:var(--panel-field); }
+#cultivation-panel button:where(:not(#close-farm)) { border-radius:8px; }
+#terrain-panel select { border-width:1px; border-radius:8px; }

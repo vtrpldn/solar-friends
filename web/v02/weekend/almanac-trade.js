@@ -237,7 +237,7 @@ export function purchaseDefaults(s, refresh) {
   const button = document.createElement('button'), text = document.createElement('span');
   section.id = 'village-purchases';
   button.dataset.action = 'auto-buy';
-  button.textContent = `Village auto-buy · ${s.autoBuy === false ? 'Off' : 'On'}`;
+  button.textContent = `Village auto-buy: ${s.autoBuy === false ? 'off' : 'on'}`;
   button.setAttribute('aria-pressed', String(s.autoBuy !== false));
   button.onclick = () => {
     s.autoBuy = s.autoBuy === false;

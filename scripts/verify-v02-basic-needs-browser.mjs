@@ -95,7 +95,7 @@ try{
  assert.equal(await battery.locator('b').innerText(),'0.0');
  await battery.click();
  assert(!(await urgent.locator('#watershed-summary').isVisible()));
- assert.match(await urgent.locator('#management-stats').innerText(),/4.0 kWh switched off/i);
+ assert.match(await urgent.locator('#management-stats').innerText(),/4 kWh switched off/i);
  await urgent.locator('.network-entry[data-site-id="'+batteryId+'"]').click();
  assert.match(await urgent.locator('#network-detail').innerText(),/Battery 4\.0 \/ 4\.0 kWh.*Unavailable/i);
  await urgent.locator('#network-detail [data-action="power"]').click();

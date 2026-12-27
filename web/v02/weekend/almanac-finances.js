@@ -134,7 +134,7 @@ function budgets(page,s,{open,inspect,persist}) {
     add(row,'p',job.status||'Waiting for an available resident');
     const parts=Object.entries(serviceParts(job)).map(([id,n])=>quantityText(id,n)+' '+MATERIALS[id].name);
     add(row,'p',(job.partsPaid?'Reserved':'Required')+' · '+parts.join(' · '));
-    if(site)action(row,'Find in village',()=>inspect(site.id));
+    if(site)action(row,'Find on map',()=>inspect(site.id));
   }
   action(jobs,'Manage service supplies',()=>open('resources'));
 }
@@ -186,5 +186,5 @@ export function renderFinances(s,screen,actions) {
   transactions(pages[2][2],f);
   assetsPage(pages[3][2],s,f);
   pageSections(screen,'Finance sections',pages);
-  return [['Shared savings',s.mode==='sandbox'?'Unlimited':brl(f.balance)],['Income recorded',brl(f.income)],['Expenses recorded',brl(f.expenses)],['Net change',(f.net>=0?'+':'−')+brl(Math.abs(f.net))]];
+  return [['Savings',s.mode==='sandbox'?'Unlimited':brl(f.balance)],['Income recorded',brl(f.income)],['Expenses recorded',brl(f.expenses)],['Net change',(f.net>=0?'+':'−')+brl(Math.abs(f.net))]];
 }

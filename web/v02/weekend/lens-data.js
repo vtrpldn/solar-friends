@@ -1,4 +1,5 @@
 import {pathRoutes,pathId} from './path-work.js';
+import {outOf} from './amounts.js';
 import {LEISURE_KINDS as leisure} from '../library/community-defs.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import { PROJECTS, PROCESSES, footprint, requiredLoads, materialCount } from './simulation.js';
@@ -120,7 +121,7 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
       if(!n.enabled)tone='muted';
       if(id==='power') {
         if(n.enabled&&n.demand>0&&n.power<.99)tone='bad';
-        const storage = n.battery?` · battery ${n.charge.toFixed(1)}/${n.battery} kWh`:'';
+        const storage = n.battery?` · battery ${outOf(n.charge,n.battery,'kWh')}`:'';
         // A paused switch changes immediately, before the next network dispatch.
         detail = !n.enabled ? 'Switched off'+storage :
           `Enabled · demand ${formatPower(n.demand||0)} · ${n.demand>0?`${Math.round(n.power*100)}% supplied`:'no current demand'}${storage}${n.generation?` · generating ${formatPower(n.generation)}`:''}`;
@@ -130,7 +131,7 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
         const filling=indices.some(i=>n.capacity[i]>0&&n.water[i]>=n.capacity[i]*.9);
         const empty=indices.every(i=>!n.water[i]);
         tone=!n.enabled?'muted':waste?(full?'bad':filling?'warn':'good'):(empty?'warn':'good');
-        detail=indices.filter(i=>n.capacity[i]).map(i=>`${pretty(['fresh',,'greywater','sewage'][i])}: ${n.water[i].toFixed(1)}/${n.capacity[i]} L`).join(' · ');
+        detail=indices.filter(i=>n.capacity[i]).map(i=>`${pretty(['fresh',,'greywater','sewage'][i])}: ${outOf(n.water[i],n.capacity[i],'L')}`).join(' · ');
         if(!n.enabled)detail+=' · Switched off';
         else if(!waste&&['coop','goat_pasture'].includes(n.kind))detail+=' · Livestock only';
       }

@@ -1,4 +1,5 @@
 import { brl } from "./money.js";
+import {amount} from './amounts.js';
 import {cropCondition} from './crop-stress.js';
 import {renderCultivationOverview,autoBuyToggle,cropPlanControl,stages,bedStage} from './cultivation-overview.js';
 import {fieldPlanner} from './field-planner.js';
@@ -9,7 +10,7 @@ import {pausePlanting,queueBedJob,configureBed,resizeField,plantingPurchase,PROJ
 function harvestTime(s,p,b){
  const days=daysToHarvest(s,p,b);
  if(!Number.isFinite(days))return 'Growth paused until the soil gets water.';
- const estimate=days<1?`${Math.max(1,Math.ceil(days*24))}h`:`${days.toFixed(1)} days`;
+ const estimate=days<1?`${Math.max(1,Math.ceil(days*24))}h`:`${amount(days)} days`;
  return `About ${estimate} to harvest at current conditions.`;
 }
 function workHint(s,p,b,stage,job){
@@ -76,12 +77,12 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
    return;
   }
   const primary={expired:['clear','Clear expired crop'],failed:['clear','Clear failed crop'],unprepared:['prepare','Prepare soil'],prepared:['plant','Plant bed'],harvestable:['harvest','Harvest crop'],harvested:['prepare','Prepare next planting']}[stage];
-  const conditionText=expired||!standing?[]:[cropCondition(b),b.browsed?'Wild visitors ate 8% of the available harvest.':b.pollination?'Pollinator visits added '+(b.pollination*100).toFixed(1)+'% to pumpkin yield.':'',b.moisture<.4?'Dry soil is slowing growth.':'',b.fertility<.5?'Low fertility is limiting growth.':'',b.density>1?'Dense spacing increases competition.':'',condition<.8?'Earlier stress has reduced this crop’s yield.':''].filter(Boolean);
+  const conditionText=expired||!standing?[]:[cropCondition(b),b.browsed?'Wild visitors ate 8% of the available harvest.':b.pollination?'Pollinator visits added '+amount(b.pollination*100)+'% to pumpkin yield.':'',b.moisture<.4?'Dry soil is slowing growth.':'',b.fertility<.5?'Low fertility is limiting growth.':'',b.density>1?'Dense spacing increases competition.':'',condition<.8?'Earlier stress has reduced this crop’s yield.':''].filter(Boolean);
   const metric=(label,value)=>`<div class="farm-metric"><span>${label}</span><strong>${Math.round(value*100)}%</strong><meter min="0" max="1" value="${value}" aria-label="${label}"></meter></div>`;
   const details=(id,title,body)=>`<details class="farm-details" data-section="${id}" ${openSections.has(id)?'open':''}><summary>${title}</summary>${body}</details>`;
-  const row=(label,value,unit='kg')=>`<div><dt>${label}</dt><dd>${value.toFixed(1)} <span>${unit}</span></dd></div>`;
+  const row=(label,value,unit='kg')=>`<div><dt>${label}</dt><dd>${amount(value)} <span>${unit}</span></dd></div>`;
   content.innerHTML=`<button id="farm-whole-site" class="farm-inspect">← Manage whole planting area</button><label class="farm-bed-picker" for="farm-bed"><span>Bed</span><select id="farm-bed">${farm.beds.map(b=>`<option value="${b.id}">${b.id+1} of ${farm.beds.length} · ${stages[bedStage(b,s.time)]}</option>`).join('')}</select></label>
-  <section class="farm-crop-summary"><div><h3>${cropLabel(b.crop)}</h3><span class="farm-area">${(b.w*b.d).toFixed(1)} m² · ${standing?'Planted area':'Planned crop'}</span></div><span class="farm-stage" data-stage="${stage}">${stages[stage]}</span></section>
+  <section class="farm-crop-summary"><div><h3>${cropLabel(b.crop)}</h3><span class="farm-area">${amount(b.w*b.d)} m² · ${standing?'Planted area':'Planned crop'}</span></div><span class="farm-stage" data-stage="${stage}">${stages[stage]}</span></section>
   ${standing?`<div class="farm-growth"><div><span>Growth</span><strong>${Math.round(b.growth*100)}%</strong></div><progress value="${b.growth}" max="1" aria-label="Crop growth"></progress></div>`:''}
   <section class="farm-work">${stage==='growing'?`<p id="farm-harvest-time">${harvestTime(s,p,b)}</p>`:''}
   <p>${workHint(s,p,b,stage,job)}</p><div id="farm-actions"></div><p id="farm-feedback" role="status"></p></section>
@@ -90,7 +91,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   <div id="farm-plan-slot"></div>
   <label class="farm-check"><input type="checkbox" id="farm-irrigation" ${b.irrigation?'checked':''} ${job?'disabled':''}><span>Irrigate from village supplies</span></label>
   <label class="farm-residues-label" for="farm-residues">Crop residues<select id="farm-residues" ${job?'disabled':''}><option value="leave">Leave residues as cover</option><option value="collect">Collect for compost</option></select></label><div id="farm-auto-buy-slot"></div></section>
-  ${standing?`<p class="farm-estimate">${b.stage==='harvestable'?'Recoverable harvest now':'Potential harvest'} <strong>${b.stage==='harvestable'?'':'0–'}${max.toFixed(1)} kg</strong><br><span>${b.stage==='harvestable'?(expired?'Clear this crop before replanting.':`${Math.max(0,CROPS[b.crop].window*2-(s.time-harvestWindowStart(b))/DAY).toFixed(1)} days until the harvest expires. Yield declines during the final ${CROPS[b.crop].window} days.`):'Future conditions and harvest timing still matter.'}</span></p>`:''}
+  ${standing?`<p class="farm-estimate">${b.stage==='harvestable'?'Recoverable harvest now':'Potential harvest'} <strong>${b.stage==='harvestable'?'':'0–'}${amount(max)} kg</strong><br><span>${b.stage==='harvestable'?(expired?'Clear this crop before replanting.':`${Math.max(0,CROPS[b.crop].window*2-(s.time-harvestWindowStart(b))/DAY).toFixed(1)} days until the harvest expires. Yield declines during the final ${CROPS[b.crop].window} days.`):'Future conditions and harvest timing still matter.'}</span></p>`:''}
   ${details('soil-care','Soil care & clearing','<div id="farm-secondary-actions"></div>')}
   ${details('balances','Water & material balances',`<dl class="farm-ledger">${row('Irrigation supplied',b.irrigated,'L')}${row('Rain received',b.rainLiters,'L')}${row('Residues on soil',b.residueKg)}${row('Compost decomposing',b.amendmentKg)}${row('Harvest carried away',b.exportedKg)}${row('Residues collected',b.residueExportedKg)}${row('Organic matter retained',b.soilOrganicKg)}${row('Decomposition losses',b.decomposedGasKg)}</dl>`)}
   ${p.key==='field'?details('resize','Field dimensions','<div class="farm-control-pair"><label>Width · grid cells<input id="farm-width" type="number" min="2" max="32" step="1"></label><label>Length · grid cells<input id="farm-depth" type="number" min="2" max="32" step="1"></label></div><button id="farm-resize">Update field</button>'):''}`;

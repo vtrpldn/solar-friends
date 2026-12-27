@@ -1,3 +1,5 @@
+import {outOf} from './amounts.js';
+
 // Everyone asleep or away: nothing to watch, so run at 64× until someone is back.
 export function simulationSpeed(state, preferred) {
   if (state.stage !== 'playing' || !state.people.length) return preferred;
@@ -91,7 +93,7 @@ export function restoredView(view) {
 export function wasteWarnings(node) {
   return ['Greywater','Sewage'].flatMap((name,j) => {
     const i=j+2, capacity=node.capacity?.[i], amount=node.water?.[i];
-    return capacity>0 && amount/capacity>=.9 ? [`${name} tank ${amount>=capacity-.1?'full':'nearly full'} (${amount.toFixed(1)}/${capacity})`] : [];
+    return capacity>0 && amount/capacity>=.9 ? [`${name} tank ${amount>=capacity-.1?'full':'nearly full'} (${outOf(amount,capacity,'L')})`] : [];
   });
 }
 export function operationalStatus(project, node, activity) {

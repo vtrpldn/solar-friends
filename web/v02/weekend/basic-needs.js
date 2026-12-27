@@ -1,4 +1,5 @@
 import {openLatrine,servicing} from './portable-camp.js';
+import {amount, outOf} from './amounts.js';
 import {hydrationDemand} from './hydration.js';
 import {foodReserve} from './food-storage.js';
 import {wasteWarnings} from './session-ui.js';
@@ -70,14 +71,14 @@ export function basicNeeds(s) {
  const power=item('power','Power',short.length?'alert':importing>0?'watch':loads.length?'good':'neutral',short.length?'Shortage':importing>0?'Grid backup':loads.length?'Supplied':'No demand',short.length?`${short.length} building${short.length===1?'':'s'} undersupplied`:importing>0?`${formatPower(importing)} imported now`:`${formatPower(loads.reduce((n,a)=>n+a.demand,0))} requested`,'power');
  const residents=(s.people||[]).filter(r=>r.outsideWork?.phase!=='away');
  const battery=batteryReserve(s,nodes);
- if(battery.capacity||battery.disconnected)power.detail+=` · ${battery.available.toFixed(1)} kWh usable`+(battery.disconnected ? ` · ${battery.disconnected.toFixed(1)} kWh switched off` : '');
+ if(battery.capacity||battery.disconnected)power.detail+=` · ${amount(battery.available)} kWh usable`+(battery.disconnected ? ` · ${amount(battery.disconnected)} kWh switched off` : '');
  const {litres,low,empty,thirsty,hours}=waterReserve(s,enabled);
  const status=empty||thirsty.length?'alert':low?'watch':residents.length?'good':'neutral';
  const supply=litres<.5?'No drinking water':low?'Low reserve':'In reserve';
  const summary=thirsty.length
    ? [empty?'Empty':low?'Low':'',`${thirsty.length} thirsty`].filter(Boolean).join(' · ')
    : residents.length?supply:count?'Away':'No residents';
- const detail=`${litres.toFixed(1)} L drinking water · ${supply}`+(thirsty.length?' · '+thirsty.map(r=>r.name).filter(Boolean).join(', '):'');
+ const detail=`${amount(litres)} L drinking water · ${supply}`+(thirsty.length?' · '+thirsty.map(r=>r.name).filter(Boolean).join(', '):'');
  const water=item('water','Water',status,summary,detail,'water');
  if(hours!==null&&!empty&&s.mode!=='sandbox'){
    const duration=hours>=24?'~'+Number((hours/24).toFixed(1))+' d left':hours<1?'<1 h left':'~'+Math.floor(hours)+' h left';
@@ -86,7 +87,7 @@ export function basicNeeds(s) {
  }
  if(s.mode==='sandbox'){water.status='neutral';water.summary='Sandbox';water.detail='Resident hydration is maintained in sandbox';}
  const portions=foodReserve(s),days=count?portions/(count*3):0;
- const food=item('food','Food',!count?'neutral':!portions?'alert':days<1?'watch':'good',!count?'No residents':!portions?'No ready food':days<1?'Low reserve':'In reserve',`${portions} portions · ${days.toFixed(1)} days estimated`,'food');
+ const food=item('food','Food',!count?'neutral':!portions?'alert':days<1?'watch':'good',!count?'No residents':!portions?'No ready food':days<1?'Low reserve':'In reserve',`${portions} portions · ${amount(days)} days estimated`,'food');
  if(s.mode==='sandbox'){food.status='neutral';food.summary='Sandbox';food.detail='Unlimited food supplies';}
  const toilets=enabled.filter(n=>['home','eco_toilet'].includes(n.kind));
  const usable=toilets.filter(n=>n.capacity[3]-n.water[3]>=1.5);
@@ -101,7 +102,7 @@ export function basicNeeds(s) {
  // All camp stalls share one tank. A processor is not a toilet.
  const wasteTanks=camp?.enabled&&stalls?[camp,...toilets]:toilets;
  const wasteFree=wasteTanks.reduce((n,t)=>n+Math.max(0,t.capacity[3]-t.water[3]),0);
- const room=Number(wasteFree.toFixed(1))+' L free';
+ const room=amount(wasteFree)+' L free';
  const missing=!usable.length&&!ready;
  const setup=missing&&included.length&&!stalls;
  const countLabel=(n,label)=>n+' '+label+(n===1?'':'s');
@@ -113,7 +114,7 @@ export function basicNeeds(s) {
   usable.length?`${usable.length} of ${toilets.length} toilet sites with space`:'',
   setup?(placing?'Place the included screened latrine from Camp gear':'Residents are setting up the included screened latrine'):
     ready?countLabel(ready,'screened latrine')+' with tank space':missing?'Check camp gear and toilet service':'',
-  camp?.capacity[3]?`Temporary camp latrine · ${camp.water[3].toFixed(1)} / ${camp.capacity[3]} L used`:'',
+  camp?.capacity[3]?`Temporary camp latrine · ${outOf(camp.water[3],camp.capacity[3],'L')} used`:'',
   needsService?'Service the waste tanks at camp':'',
   wasteTanks.length?room+' in toilet tanks':'',
   washing?'Washing stocked':'No stocked washing facility',

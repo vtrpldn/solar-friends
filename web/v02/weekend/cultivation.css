@@ -33,7 +33,7 @@ body[data-cultivation-open] #selection { visibility: hidden; }
 .farm-work { padding-bottom: 16px; border-bottom: 1px solid #d9ccaa; }
 #farm-actions { display: flex; margin-top: 10px; }
 #farm-actions:empty { display: none; }
-#cultivation-panel .farm-primary { width: 100%; min-height: 39px; background: #41593d; color: #fff8e5; border: 1px solid #41593d; font-size: 13px; font-weight: 550; }
+#cultivation-panel .farm-primary { width: 100%; min-height: 39px; background: var(--panel-green); color: var(--panel-on-green); border: 1px solid var(--panel-green); font-size: 13px; font-weight: 550; }
 #cultivation-panel .farm-primary:disabled { background: #e3e2cd; color: #7d8268; border-color: #d5d3b9; }
 #cultivation-panel #farm-feedback:not(:empty) { margin-top: 7px; color: #8a623b; font-size: 11px; }
 .farm-soil, .farm-settings { padding: 16px 0; border-bottom: 1px solid #d9ccaa; }
@@ -49,7 +49,7 @@ body[data-cultivation-open] #selection { visibility: hidden; }
 .farm-control-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .farm-control-pair label { min-width: 0; }
 .farm-plan { margin-top: 12px; padding: 10px 12px; border-radius: 7px; background: #ebe8d2; }
-#cultivation-panel #farm-plan-preview, #cultivation-panel #farm-harvest-time { color: #41593d; font-weight: 600; }
+#cultivation-panel #farm-plan-preview, #cultivation-panel #farm-harvest-time { color: var(--panel-green); font-weight: 600; }
 #cultivation-panel #farm-plan-preview { margin-top: 7px; }
 #cultivation-panel .farm-rotation-note { margin-top: 3px; font-size: 11px; color: #596345; }
 #cultivation-panel .farm-check { display: flex; gap: 8px; align-items: center; margin: 13px 0; font-size: 12px; font-weight: 400; }
