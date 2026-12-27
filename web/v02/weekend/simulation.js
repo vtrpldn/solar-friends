@@ -98,7 +98,6 @@ import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} f
 import {depositCapacity} from './land-layout.js';
 import {idleActivity,clearDowntime,downtimeInvalid} from './resident-downtime.js';
 import {workMultiplier,profileFor,keeperOf} from './resident-personality.js';
-import {BUS_STOP as ROAD_EXIT} from './outside-work.js';
 import {workPace,tirePace,waterAhead} from './wellbeing.js';
 import {farewellTurn,awayTooRecently,cameBack} from './departures.js';
 import {visitRefusal} from './newcomer-visit.js';
@@ -116,6 +115,7 @@ import { autoConnectUtilities } from "./auto-utilities.js";
 import {layLine as layUtilityLine, crewStep, linesToInstall, validLines, LINE_KINDS} from "./utility-lines.js";
 import {outageStep, outageText} from "./grid-outages.js";
 import {leakRest, leakStoredFood} from "./wear-effects.js";
+import { TRUCK_DRIVE } from "./delivery-truck.js";
 import { carDoor, TRIP_DURATION, DRIVE_DURATION } from "./town-trip.js";
 import { CELL_MIN, CELL_MAX } from "./map-size.js";
 const HALF_CELLS=(CELL_MAX-CELL_MIN)*2+1;
@@ -139,7 +139,8 @@ import {
   validInfrastructure,
 } from "./infrastructure.js";
 import { expandMaterials, expandProjects, PROCESSES } from "./catalog-rules.js";
-import { accessRoadAt, PARKING_SITE } from "./road-layout.js";
+import { trackAt, parkingSite, roadOf, roadExit } from "./road-layout.js";
+import { newTrack, recordPass, trackStep, validTrack } from "./farm-track.js";
 import { ARRIVAL_DURATION, ARRIVAL_SPOTS } from "./arrival.js";
 import {campKit,campLoads,gearCells,gearRect,pitched,tentAt,openLatrine,gearBusy,serviceAt,validKit} from './portable-camp.js';
 import { campPoint, campRect, campCells, campSiteCells, campDoor, campApproach, campDropSpot, campEdges } from "./camp.js";
@@ -301,11 +302,11 @@ function troddenAt(s,x,z){
 // changing the speed of anyone walking or carrying supplies.
 const ROAD_SPEED_COST=.65, PAVING_COST=.54;
 function surfaceCost(s,x,z,planning=false){
-  if(roadAt(s,x,z))return (planning&&!accessRoadAt(x,z)?PAVING_COST:ROAD_SPEED_COST)*roadSlopeFactor(s,x,z);
+  if(roadAt(s,x,z))return (planning&&!trackAt(s,x,z)?PAVING_COST:ROAD_SPEED_COST)*roadSlopeFactor(s,x,z);
   return (troddenAt(s,x,z) ? .8 : 1)*slopeFactor(s,x,z);
 }
 function roadAtUncached(s, x, z) {
-  if (accessRoadAt(x, z)) return true;
+  if (trackAt(s,x, z)) return true;
   if (activeNavigation?.state !== s || !wildShortcuts()) return s.projects.some((p) => finishedWay(p) && covers(p, x, z));
   // A search asks about thousands of points, so look only at what is laid nearby. Finishing,
   // moving or removing a road starts a new navigation cache, and this index goes with the old one.
@@ -1987,6 +1988,7 @@ export function createWeekend(landSeed = 0, ids=FOUNDERS) {
       sanitation: 1,
     },
     stock: { x: 32, z: 23 - ROAD_SHIFT / 2 },
+    mainRoad: newTrack(),
     projects: [],
     people,
     foundingCount:people.length,
@@ -2062,7 +2064,7 @@ export function gearError(s,index,site){
   for(const p of [site,...cells]){
     if(p.x<CELL_MIN+3||p.x>CELL_MAX-3||p.z<CELL_MIN+3||p.z>CELL_MAX-5||
       coastAt(p.x,p.z,BEACH,s.landSeed)||riverBankAt(p.x,p.z,2,s.landSeed))return 'Choose dry ground inside the plot.';
-    if(accessRoadAt(p.x,p.z,1)||occupied(s,p.x,p.z)||doors.some(d=>d.x===p.x&&d.z===p.z)||
+    if(trackAt(s,p.x,p.z,1)||occupied(s,p.x,p.z)||doors.some(d=>d.x===p.x&&d.z===p.z)||
       Math.hypot(p.x-s.stock.x,p.z-s.stock.z)<1.5||s.people.some(r=>Math.hypot(p.x-r.x,p.z-r.z)<1))
       return 'Keep people, doors, roads and supplies clear.';
   }
@@ -2177,7 +2179,7 @@ export function campPlacementError(s, x, z, rotation = 0) {
       if (riverBankAt(cell.x, cell.z, 2, s.landSeed))
         return "Keep the tents back from the river.";
       if (
-        accessRoadAt(cell.x, cell.z, 1) ||
+        trackAt(s,cell.x, cell.z, 1) ||
         taken.some((p) => p.x === cell.x && p.z === cell.z)
       )
         return "Leave the road, trees and supplies clear.";
@@ -2354,7 +2356,8 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
   }
   // The car shelter has one possible site: the cells the parked cars already fill.
   const overParking = def.fixedSite;
-  if (overParking && (x !== PARKING_SITE.x || z !== PARKING_SITE.z || rotation !== PARKING_SITE.rotation))
+  const parking = overParking && parkingSite(s);
+  if (parking && (x !== parking.x || z !== parking.z || rotation !== parking.rotation))
     return "The car shelter is built over the parking clearing, where the cars stand.";
   const graded = needsFoundation(s,key,x,z,[w,d]);
   const pad = graded && foundationPad(x,z,w,d,s.elevationSeed,s.terrainPads);
@@ -2362,7 +2365,7 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
     return "Leave a little space between foundations at different heights.";
   for (let dx = 0; dx < w; dx++)
     for (let dz = 0; dz < d; dz++)
-      if (key !== "road" && !overParking && accessRoadAt(x + dx, z + dz, 1))
+      if (key !== "road" && !overParking && trackAt(s,x + dx, z + dz, 1))
         return "Keep the access road and parking clearing open.";
   for (let dx = 0; dx < w; dx++)
     for (let dz = 0; dz < d; dz++)
@@ -3026,7 +3029,7 @@ function pickupCrew(s,material,busy){
     .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !carryingLoad(r) && !r.sleepUntil && !r.tentPhase && !r.needTask && Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25))
     .sort((a,b)=>b.energy-a.energy+3*(level(b,'trading')-level(a,'trading')));
   let vehicle,r;
-  for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate)));if(driver){vehicle=candidate;r=driver;break;}}
+  for(const candidate of vehicles){const driver=drivers.find(person=>route(s,person,carDoor(candidate,roadOf(s))));if(driver){vehicle=candidate;r=driver;break;}}
   if (!vehicles.length)return {reason:'Both vehicles are out or need service.'};
   if (!drivers.length)return {reason:'No free driver meets the rest and personal care requirements.'};
   if (!r)return {reason:'No eligible driver can reach a car.'};
@@ -3124,10 +3127,10 @@ export function resolveRain(s, choice) {
 }
 function blockedCamp(s) {
   const c = campLocation(s);
+  const [column, row] = roadOf(s).park, top = 20 - ROAD_SHIFT / 2 + row;
   const cells = [
-    ...[31, 32, 33, 34].flatMap((x) => [20, 21, 22].map((z) => ({ x, z: z - ROAD_SHIFT / 2 }))),
-    { x: 30, z: 24 - ROAD_SHIFT / 2 },
-
+    ...[31, 32, 33, 34].flatMap((x) => [0, 1, 2].map((z) => ({ x: x + column, z: top + z }))),
+    { x: 30 + column, z: top + 4 },
   ];
   if(s.gear){for(const g of s.gear){
     cells.push(...gearCells(g));
@@ -3155,7 +3158,7 @@ function prepareNavigation(s){
     }
     if(same){cache.tick=tick;return cache;}
   }
-  const campSignature=JSON.stringify([s.landSeed,s.worldSettings,s.camp,s.campSite,s.gear?.map(g=>[g.site,g.destination])]);
+  const campSignature=JSON.stringify([s.mainRoad?.revision,s.mainRoad?.park,s.landSeed,s.worldSettings,s.camp,s.campSite,s.gear?.map(g=>[g.site,g.destination])]);
   // landIndex checks project identity and order. Only felling changes a wild
   // tree's footprint, so keep just that flag for the forest.
   let same=cache?.pads===s.terrainPads && cache?.padCount===s.terrainPads?.length && cache?.land.tended===land.tended && cache.projects.length===land.tended.length && cache.campSignature===campSignature;
@@ -3354,7 +3357,7 @@ function playedTurn(s,r,i,dt,needApi,pending){
     removal:()=>removalStep(s,r,dt,lifecycle),
     operation:({thing})=>operationalWork(s,r,i,dt,false,workGroup(thing,PROCESSES)),
     link:({thing})=>s.infrastructure.lines?.includes(thing)?installLine(s,r,dt):operationalWork(s,r,i,dt),
-    care:()=>performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf),
+    care:()=>performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,false,serviceShelf),
     unpack:()=>unpackStep(s,r,dt),
     stock:()=>{
       if(pending.offDuty&&!r.stockRun.picked){delete r.stockRun;return false;}
@@ -3379,7 +3382,7 @@ function workLabel(s,{kind,thing}){
 export function jobsInReach(s,r){
   const pending=workday.get(s)||{offDuty:offDuty(s)};
   return workNearby(s,r,{
-    defs:PROJECTS,footprint,carDoor,lines:linesToInstall(s),
+    defs:PROJECTS,footprint,carDoor:i=>carDoor(i,roadOf(s)),lines:linesToInstall(s),
     tended:()=>tendedProjects(s,PROJECTS),project:id=>projectById(s,PROJECTS,id),
     paths:()=>new Set([...pathRoutes(tendedProjects(s,PROJECTS),PROJECTS.road.work).values()].map(path=>path.head)),
     room:p=>roomOnCrew(s,r,p),
@@ -3863,7 +3866,7 @@ function unpackStep(s, r, dt) {
     clearDowntime(r);
   }
   const job = r.unpack, carrying = job.phase === "carry";
-  const item=campLoads(s)[job.load],door=carDoor(item.car);
+  const item=campLoads(s)[job.load],door=carDoor(item.car,roadOf(s));
   const target = item.dismantle ? (carrying?item.destination||s.stock:item.site) : carrying
     ? item.site||campDropSpot(campLocation(s), job.load)
     : item.stored?s.stock:{ x: door.x, z: door.z + ((job.load >> 1) % 3) * 0.6 };
@@ -4467,6 +4470,7 @@ const TICK_STEPS = [
   ['storms', s=>stormStep(s,PROJECTS,weatherApi(s)), SLOW],
   ['crops', cropStep, SLOW],
   ['food storage', foodStoreStep, SLOW],
+  ['farm track', (s, ctx) => trackStep(s, ctx.dt), SLOW],
   ['delivery', deliveryTickStep],
   ['sales', salesStep],
   ['friendships', friendshipStep, SLOW],
@@ -4626,11 +4630,13 @@ function foodStoreStep(s, ctx) {
 function deliveryTickStep(s, ctx) {
   const {dt} = ctx;
   if (s.delivery || s.truckLeaving) {
-    const freight = s.delivery || {};
+    const freight = s.delivery || {}, before = freight.left;
     deliveryStep(s, dt, MATERIALS, (state,id,n,lots)=>{
       if(n>0&&FOOD_DAYS[id])journal(state).imports+=n;
       return changeMaterial(state,id,n,lots);
     }, storedMaterials(s), storageCapacity(s));
+    if(before>TRUCK_DRIVE&&freight.left<=TRUCK_DRIVE)recordPass(s,'truck');
+    if (freight.material && !s.delivery) recordPass(s,'truck');
     if (!s.delivery && freight.shipments) say(s, "The supplier truck unloaded the ordered building materials.");
   }
 }
@@ -4736,7 +4742,7 @@ function readyForUnload(r) {
 }
 
 function unloadingTarget(s,trip) {
-  const door=carDoor(trip.vehicle);
+  const door=carDoor(trip.vehicle,roadOf(s));
   let r=s.people.find(r=>r.id===trip.person);
   if(!trip.load){
     const n=unloadSpace(s,trip,MATERIALS);
@@ -4839,7 +4845,7 @@ function tripStep(s, ctx) {
     if(trip.phase==='unloading' && !store)continue;
     const r=s.people.find(person=>person.id===trip.person);
     if (trip.phase === "boarding" || trip.phase === "unloading") {
-      const target=store?.point||carDoor(trip.vehicle);
+      const target=store?.point||carDoor(trip.vehicle,roadOf(s));
       r.target = target;
       if (!r.walk.length) {
         const path=route(s,r,target);
@@ -4875,6 +4881,7 @@ function tripStep(s, ctx) {
             delete trip.boardingFare;
           }
           trip.phase="outbound";
+          recordPass(s,"car");
         }
         else finishUnload(s,trip,r,store);
       }
@@ -4890,7 +4897,8 @@ function tripStep(s, ctx) {
               : "unloading";
       if (["inbound","unloading"].includes(trip.phase)) finishMarketVisit(s,trip,r);
       if (trip.phase === "unloading") {
-        Object.assign(r, carDoor(trip.vehicle));
+        recordPass(s,"car");
+        Object.assign(r, carDoor(trip.vehicle,roadOf(s)));
         r.walk = [];
         r.target = null;
         r.cargo = false;
@@ -5154,7 +5162,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         if (!advanceNeed(s,r,dt,needApi)) outsideWorkStep(s,r,dt,go,say,materialText);
         continue;
       }
-      if (r.farewell && farewellTurn(s, r, ROAD_EXIT, go)) continue;
+      if (r.farewell && farewellTurn(s, r, roadExit(s), go)) continue;
       if (s.stage === "evening") {
         r.action = "meal";
         go(s, r, restSpot(s, i));
@@ -5210,7 +5218,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       // Off duty: what is in hand was finished above. Animals, a hungry or thirsty village
       // and, in rain, work under a roof still get done; everything else waits.
       if (pending.offDuty && !r.cargo && !r.outsideWork) {
-        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf)) continue;
+        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
         // Feeding needs fresh water even when rain or night stops field work.
         if (animalCarePending && operationsPending && operationalWork(s,r,i,dt,true)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
@@ -5223,7 +5231,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         continue;
       }
       if (!r.cargo && !r.operation && !r.outsideWork && !r.removalJob && r.action !== 'service') {
-        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,true,serviceShelf)) continue;
+        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
         if(!r.job && pending.topUp && operationalWork(s,r,i,dt,false,'drink'))continue;
@@ -5243,7 +5251,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         outsideWorkStep(s,r,dt,go,say,materialText);
         continue;
       }
-      if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,carDoor,useWater,workSpot,false,serviceShelf))continue;
+      if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,false,serviceShelf))continue;
       const activeOperation = operationsPending && s.operations.find(o => o.id === r.operation && !o.done);
       if(activeOperation && !r.job && operationalWork(s,r,i,dt,false,workGroup(activeOperation,PROCESSES))) continue;
       if (s.infrastructure.lines?.length && installLine(s, r, dt)) continue;
@@ -5562,6 +5570,9 @@ function restoreState(text, fail) {
       return fail('landSeed');
     if(s.worldSettings!==undefined&&!validSettings(s.worldSettings))return fail('world settings');
     registerWorld(s.landSeed,s.worldSettings??DEFAULT_SETTINGS);
+    // A village from before tracks wore keeps its old entrance curve, driven bare and wide.
+    s.mainRoad ??= newTrack(null,[0,0],1,1);
+    if(!validTrack(s))return fail('farm track');
     if(!validFishery(s))return fail('fishery');
     for(const p of s.projects){
       if(p.desalination!==undefined && (typeof p.desalination!=='boolean'||p.key!=='water-pump'))return fail('desalination');

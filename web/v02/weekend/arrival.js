@@ -1,5 +1,4 @@
-import { MAP_HALF } from "./map-size.js";
-import { roadCenter, ROAD_SHIFT, PARK_Z, ROAD_END_Z } from "./road-layout.js";
+import { drivePose, layoutOf, ROAD_SHIFT, PARK_Z, ROAD_END_Z } from "./road-layout.js";
 export const ARRIVAL_SPOTS = [
   [30, 24.7],
   [30.8, 25.2],
@@ -10,31 +9,35 @@ export const ARRIVAL_SPOTS = [
 ].map(([x, z]) => [x, z - ROAD_SHIFT / 2]);
 export const ARRIVAL_DURATION = 17;
 export const PARK_TIME = 6;
-const DRIVE_LENGTH = MAP_HALF + PARK_Z;
+// How far beside the end of the lane each car stands, in metres.
+const QUEUE = 9;
+const PARKED_SIDE = [-2.1, 2.1];
+export const parkedSide = (index) => PARKED_SIDE[index];
+export const parkedPose = (index, road = layoutOf()) => drivePose(road, road.length, PARKED_SIDE[index]);
 const smooth = (t) => {
   t = Math.max(0, Math.min(1, t));
   return t * t * (3 - 2 * t);
 };
-export function vehiclePose(elapsed, index) {
-  const remaining = 1 - smooth((elapsed - index * 2) / PARK_TIME);
-  const parkedX = index ? 3.2 : -1;
-  return {
-    x: roadCenter(PARK_Z - DRIVE_LENGTH * remaining) + parkedX - 1.1,
-    z: PARK_Z - DRIVE_LENGTH * remaining,
-    yaw: Math.atan2(14 * (DRIVE_LENGTH / 36) * remaining, 36),
-  };
+export function vehiclePose(elapsed, index, road = layoutOf()) {
+  // One lane: the second car waits its turn outside the gate.
+  const start = -QUEUE * index;
+  return drivePose(road, start + (road.length - start) * smooth((elapsed - index * 2) / PARK_TIME), PARKED_SIDE[index]);
 }
-export function shuttlePose(elapsed){
+export function shuttlePose(elapsed, road = layoutOf()) {
   const travel=1-smooth((elapsed-3.5)/5.4)+smooth((elapsed-13.1)/3.9);
-  const z=PARK_Z-6.6-DRIVE_LENGTH*travel;
-  return {x:roadCenter(z),z,yaw:Math.atan2(roadCenter(z+1)-roadCenter(z-1),2),visible:elapsed<ARRIVAL_DURATION};
+  return {...drivePose(road, road.length - 6.6 - (road.length + 8) * travel),visible:elapsed<ARRIVAL_DURATION};
 }
-export function arrivalPose(elapsed, index) {
+// The walk from the cars is laid out around the original clearing and moves with it.
+export function arrivalPose(elapsed, index, road = layoutOf()) {
+  const pose = arrivalSteps(elapsed, index, road), [column, row] = road.park;
+  return {...pose, x: pose.x + column * 2, z: pose.z + row * 2};
+}
+function arrivalSteps(elapsed, index, road) {
   if(index>=5){
     const [x,z]=ARRIVAL_SPOTS[index],side=x<32?-1:1;
     const start=8.9+(index-5)*.24;
     const progress=Math.min(1,Math.max(0,(elapsed-start)/(16.95-start)));
-    const door={x:roadCenter(PARK_Z-6.6)+side*1.35,z:PARK_Z-4.5};
+    const door={x:road.along(road.length-6.6).x-road.park[0]*2+side*1.35,z:PARK_Z-4.5};
     const edge={x:1.1+side*4.35,z:PARK_Z-2.9};
     const front={x:edge.x,z:PARK_Z+3.25};
     const target={x:(x-32)*2,z:(z-32)*2};
@@ -45,7 +48,7 @@ export function arrivalPose(elapsed, index) {
   }
   const vehicle = index < 3 ? 0 : 1,
     seat = index < 3 ? index : index - 3;
-  const car = vehiclePose(elapsed, vehicle);
+  const car = vehiclePose(elapsed, vehicle, road);
   const start = PARK_TIME + vehicle * 2 + 0.5 + seat * 0.9;
   const progress = Math.max(0, Math.min(1, (elapsed - start) / 4));
   const side = seat % 2 ? -1 : 1,
@@ -71,7 +74,7 @@ export function arrivalPose(elapsed, index) {
   };
 }
 
-export function arrivalLaneAt(x, z) {
-  if (z < PARK_Z - 40 || z > ROAD_END_Z + 3) return false;
-  return Math.abs(x - roadCenter(z)) < 8;
+export function arrivalLaneAt(x, z, road = layoutOf()) {
+  if (z > ROAD_END_Z + road.park[1] * 2 + 3) return false;
+  return (road.locate(x, z)?.off ?? Infinity) < 8;
 }

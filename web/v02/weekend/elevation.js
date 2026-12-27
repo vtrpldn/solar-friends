@@ -4,7 +4,6 @@ import { MAP_CELLS, MAP_HALF } from "./map-size.js";
 import { landParameters } from "./land-layout.js";
 import { settingsFor } from "./world-settings.js";
 import { riverCenter, riverWidth, riverBankAt } from "./river-layout.js";
-import { accessRoadAt } from "./road-layout.js";
 const smooth = (n) => {
   const t = Math.max(0, Math.min(1, n));
   return t * t * (3 - 2 * t);
@@ -69,10 +68,9 @@ function cornerHeight(x, z, seed, layer, edit = null) {
     strongest = Math.max(strongest, weight);
   }
   if (!total) return natural;
-  // Keep the existing riverbed and access road intact outside foundations.
+  // Keep the existing riverbed intact outside foundations.
   if (
     (isCoastal(seed) && z >= shoreZ(x,seed)-BEACH) ||
-    accessRoadAt(x / 2 + 32, z / 2 + 32, 1) ||
     riverBankAt(x / 2 + 32, z / 2 + 32, 1, seed)
   )
     return natural;

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import {PROJECTS,plan,moveProject,placementError,save,restore,route} from '../web/v02/weekend/simulation.js';
 import {upkeep,upkeepStep,carsSheltered,VEHICLE_WEATHER_DAYS} from '../web/v02/weekend/asset-upkeep.js';
 import {GAME_DAY} from '../web/v02/weekend/biological-production.js';
-import {PARKING_SITE} from '../web/v02/weekend/road-layout.js';
+import {parkingSite} from '../web/v02/weekend/road-layout.js';
 import {carDoor} from '../web/v02/weekend/town-trip.js';
 import {vehiclePose,ARRIVAL_DURATION} from '../web/v02/weekend/arrival.js';
 import {isBuildOption,buildingCategory} from '../web/v02/weekend/build-categories.js';
 import {village,advance} from './fixtures.mjs';
 
-const def=PROJECTS.carport,{x,z}=PARKING_SITE;
+const def=PROJECTS.carport,{x,z}=parkingSite();
 assert(def&&def.fixedSite&&!def.repeatable,'one shelter on one site');
 assert(isBuildOption('carport',def));assert.equal(buildingCategory(def),'Homes & shelter');
 // Both parked cars stand inside the reserved site.

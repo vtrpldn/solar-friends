@@ -1,7 +1,7 @@
 import {coastAt,BEACH} from './coast-layout.js';
 import { elevationVertex } from './elevation.js';
 import { riverBankAt } from './river-layout.js';
-import { accessRoadAt } from './road-layout.js';
+import { trackAt } from './road-layout.js';
 import { DEPOSIT_SIZE } from './natural-resources.js';
 import { MAP_HALF } from './map-size.js';
 export const TERRAIN_TOOLS = ['raise', 'lower', 'flatten', 'smooth'];
@@ -21,7 +21,7 @@ function nearProject(p,column,row) {
 function protectedVertex(s,a,b) {
   const column=a/2+32,row=b/2+32;
   return coastAt(column,row,BEACH+2,s.landSeed) || riverBankAt(column,row,3,s.landSeed) ||
-    accessRoadAt(column,row,3) || Math.hypot(column-s.stock.x,row-s.stock.z)<5 ||
+    trackAt(s,column,row,3) || Math.hypot(column-s.stock.x,row-s.stock.z)<5 ||
     s.terrainPads?.some(p=>!p.terraform && a>=p.left-2 && a<=p.right+2 && b>=p.top-2 && b<=p.bottom+2) ||
     s.projects.some(p=>nearProject(p,column,row));
 }

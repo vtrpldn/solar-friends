@@ -10,6 +10,7 @@ import {DEFAULT_SETTINGS,OCEAN_REACH,OPTIONS,PRESETS,BIOMES,applySettings,regist
 import {STARTING_CAPITAL} from "./economy-reference.js";
 import {riverEditor} from './river-editor.js';
 import {drawMap} from './map-preview.js';
+import {layFarmTrack} from './farm-track.js';
 import {reachMetres} from './coast-layout.js';
 import {MAP_HALF} from './map-size.js';
 import { freshLandSeed } from "./land-layout.js";
@@ -63,8 +64,8 @@ function start(mode, decision) {
     if (!selectedVillage) registerWorld(seed,settings);
     const state = selectedVillage
       ? createEcovillage(selectedVillage,mode,settings.coast,settings.oceanReach)
-      : beginArrival(applySettings(mode === "sandbox"
-          ? createSandbox(seed,startingGroup(),true) : prepareCamp(createWeekend(seed,startingGroup())), settings));
+      : beginArrival(layFarmTrack(applySettings(mode === "sandbox"
+          ? createSandbox(seed,startingGroup(),true) : prepareCamp(createWeekend(seed,startingGroup())), settings)));
     const data = save(state);
     menuSaves.start(mode, data, {decision, expected: pendingSave});
     enter(mode);

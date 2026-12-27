@@ -7,7 +7,7 @@ import {CELL_MIN, CELL_MAX, MAP_CELLS} from './map-size.js';
 import {landRandom} from './land-layout.js';
 import {terrainNoise} from './terrain-noise.js';
 import {riverCenter, riverWidth, riverBankAt} from './river-layout.js';
-import {accessRoadAt} from './road-layout.js';
+import {trackAt} from './road-layout.js';
 import {understory} from './understory.js';
 import {campRect} from './camp.js';
 import {trodden} from './footfall.js';
@@ -35,7 +35,7 @@ export function plantColonies(s, defs, biome) {
   const habitat = habitats[biome], dry = biome === 'caatinga', items = [];
   function put(kind, x, z, scale, bank = false) {
     if (x < CELL_MIN+1 || z < CELL_MIN+1 || x > CELL_MAX-1 || z > CELL_MAX-1 ||
-        coastAt(x,z,8,seed) || accessRoadAt(x,z,1.4) || Math.hypot(x-s.stock.x,z-s.stock.z)<3.5 ||
+        coastAt(x,z,8,seed) || trackAt(s,x,z,1.4) || Math.hypot(x-s.stock.x,z-s.stock.z)<3.5 ||
         (!bank && riverBankAt(x,z,.8,seed))) return;
     // Large specimens punctuate a patch. Keep the smaller plants around them.
     if(kind==='xaxim'&&terrainNoise(x,z,seed^0x729)>.32)kind='fern';
