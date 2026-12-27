@@ -16,7 +16,7 @@ import {inventoryTools, shelfStock, stockIcon, tradePane, purchaseDefaults} from
 import {renderPowerPlan,renderUtilityPlanning} from './utility-planning-ui.js';
 import {gridDown,outageText} from './grid-outages.js';
 import {basicNeeds,batteryReserve,waterReserve,formatPower} from './basic-needs.js';
-import {animalCareText, ANIMAL_RATIONS, pastureStatus} from './animal-care.js';
+import {animalCareText, rationFor, pastureStatus} from './animal-care.js';
 import {activePen} from './husbandry-ui.js';
 import {harvestExpired,restingBed} from './cultivation.js';
 import {foodControls, foodPlanText, productionAction, runProductionAction} from './food-controls.js';
@@ -665,7 +665,7 @@ export function createManagement({
         const kind=PROJECTS[p.key].kind;
         if(activePen(s,p,kind)){
           const summary=document.createElement('p'),manage=document.createElement('button');
-          const ration=ANIMAL_RATIONS[kind],pasture=kind==='goat_pasture'&&pastureStatus(s,p);
+          const ration=rationFor(p,kind),pasture=kind==='goat_pasture'&&pastureStatus(s,p);
           summary.textContent=(pasture?(pasture.grazing?'Grazing':'Pasture resting')+' · '+amount(pasture.grassKg)+' kg grass · ':'')+
             amount(p.animalCare?.manureKg)+' kg manure. Up to '+ration.dailyOutput+(pasture?' L of milk':' eggs')+' per day with full care.';
           manage.textContent='Manage animal care';

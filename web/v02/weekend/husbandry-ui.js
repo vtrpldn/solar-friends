@@ -1,11 +1,14 @@
-import {animalAvailable, ANIMAL_RATIONS, MANURE_CAPACITY, pastureStatus, setGrazing} from './animal-care.js';
+import {animalAvailable, ANIMAL_RATIONS, MANURE_CAPACITY, HERD_SIZE, BROOD_DAYS, headCount, herdOf, rationFor, daysOfCare, pastureStatus, setGrazing} from './animal-care.js';
 import {amount, outOf} from './amounts.js';
 import {animalCareError, queueAnimalCare} from './asset-upkeep.js';
 import {animalProductionDays} from './time-skip-milestones.js';
 import {DAY} from './weather.js';
 import {BIOLOGY} from './biological-production.js';
 import {disabledReason} from './disabled-info.js';
-import {PROCESSES, productionBlocker, queueProduction} from './simulation.js';
+import {growError, shrinkError, hatchError, hatchChicks, cancelGrowth, setRanging, fruitInRange, CLUTCH} from './herds.js';
+import {brl} from './money.js';
+import {pickupFare} from './physical-trade.js';
+import {PROCESSES, PROJECTS, MATERIALS, productionBlocker, queueProduction, addAnimals, removeAnimals, animalsInStock} from './simulation.js';
 import {productionActivity} from './project-ui.js';
 
 const duration=days=>days<=0?'empty':days<1/24?'<1 h':days<1?Math.floor(days*24)+' h':+days.toFixed(1)+' d';
@@ -17,18 +20,18 @@ export function renderHusbandry(panel,s,p,kind,changed){
   panel.hidden=!activePen(s,p,kind);
   if(panel.hidden)return;
   const $=id=>panel.querySelector('#pen-'+id);
-  const goats=kind==='goat_pasture',a=p.animalCare,ration=ANIMAL_RATIONS[kind];
+  const goats=kind==='goat_pasture',a=p.animalCare,ration=rationFor(p,kind);
   const ready=animalAvailable(p),health=Math.round(p.animalHealth??100);
   const feed=a?.feed??0,water=a?.water??0;
-  const days=ration.days*Math.min(feed/ration.fodder,water/ration.water);
+  const days=daysOfCare(p,kind,ration);
   const node=s.infrastructure.nodes[p.id];
   const job=s.upkeep?.jobs.find(j=>j.care&&!j.done&&j.target===p.id);
   const pasture=goats&&pastureStatus(s,p);
   const fodder=goats?pasture.fodderKg:ration.fodder;
   const cleaning=goats?'clean_pasture':'clean_coop';
   const manure=a?.manureKg??0,load=Math.min(Math.floor(manure),PROCESSES[cleaning].output.scraps);
-  const title=goats?'2 goats':'3 hens';
-  $('stock').textContent=title;
+  const animals=goats?'goats':'hens',places=HERD_SIZE[kind]*2;
+  $('stock').textContent=headCount(p,kind)+' '+animals;
   $('health').textContent=health+'% health';
   $('health').classList.toggle('low',health<70);
   $('time').textContent=days>0?duration(days)+' left':'Care needed';
@@ -53,6 +56,18 @@ export function renderHusbandry(panel,s,p,kind,changed){
       ? 'Goats eat 1 kg of grass per visit when available. Otherwise they get a full stored ration.'
       : 'Resting grows grass twice as fast. Grazing can save 1 kg of fodder per visit.';
   }
+  $('hens').hidden=goats;
+  if(!goats){
+    for(const range of [false,true]){
+      const button=$(range?'range':'run');
+      button.setAttribute('aria-pressed',String(range===!!a?.ranging));
+      button.onclick=()=>changed(setRanging(s,p,range) || (range?'The hens range by day.':'The hens stay in the run.'));
+    }
+    const trees=fruitInRange(s,p,PROJECTS).length;
+    $('range-note').textContent='Ranging saves 30% of the feed and enriches the soil of fruit plantings within 16 m ('+
+      (trees||'none')+' now). The flock lays 10% fewer eggs and leaves half its manure outside.';
+  }
+  herdControls();
   $('ration').textContent=(job?.partsPaid?'Reserved':'Next visit')+' · '+fodder+' kg fodder'+(fodder<ration.fodder?' + 1 kg grass':'')+' · '+ration.water+' L water';
   $('reserves').textContent=s.materials.fodder+' kg in stores · '+amount(node.water[0])+' L in tank';
   const waiting=job && !job.partsPaid && s.materials.fodder<fodder;
@@ -66,6 +81,29 @@ export function renderHusbandry(panel,s,p,kind,changed){
     button.disabled=!!error;
     disabledReason(button,error);
     button.onclick=()=>changed(run());
+  }
+  function herdControls(){
+    const n=HERD_SIZE[kind],full=herdOf(p)>1,item=MATERIALS[animals],stocked=animalsInStock(s,kind)>=n;
+    const pending=a?.joining||a?.clutch;
+    $('places').textContent=headCount(p,kind)+' of '+places+' places';
+    $('herd-note').textContent=a?.brood?'Chicks growing. They join the flock in about '+Math.ceil(a.brood.left)+' days of good care. One hen is not laying.':
+      a?.joining?n+' more '+animals+' are on order and move in on arrival.':
+      a?.clutch?'Residents are leaving eggs in the nest. '+Math.min(ready,CLUTCH)+' of '+CLUTCH+' saved.':
+      full?'Full pen. Feed, water and produce are twice those of '+n+' '+animals+'.':
+      n+' more '+animals+' double the feed, water and '+(goats?'milk':'eggs')+'.'+(goats?'':' Chicks cost '+CLUTCH+' eggs, a third of the laying and '+BROOD_DAYS+' days of care.');
+    $('more').hidden=full||!!pending||!!a?.brood;
+    action('more',stocked?'Move in '+n+' from stores':'Buy '+n+' · '+brl(item.price+pickupFare(s)),growError(s,p,kind),
+      ()=>addAnimals(s,p)||(p.animalCare.joining?n+' '+animals+' ordered.':n+' '+animals+' moved in.'));
+    $('hatch').hidden=goats||full||!!a?.brood||!!a?.joining;
+    if(pending){
+      $('hatch').hidden=false;
+      action('hatch','Cancel','',()=>{
+        const ordered=a.joining;
+        return cancelGrowth(p)||(ordered?'Plan cancelled. Animals already ordered will go to the stores.':'Plan cancelled. Residents will collect the eggs.');
+      });
+    }else if(!goats)action('hatch','Hatch chicks',hatchError(s,p),()=>hatchChicks(s,p)||'Residents will save '+CLUTCH+' eggs for a broody hen.');
+    $('fewer').hidden=!full;
+    action('fewer','Move '+n+' to stores',shrinkError(s,p,kind),()=>removeAnimals(s,p)||n+' '+animals+' moved to the stores. You can sell them in Resources.');
   }
   action('refill',job?'Care queued':'Refill early',animalCareError(s,p,kind),()=>queueAnimalCare(s,p,kind)||'A resident will refill the troughs.');
   const product=goats?' L milk':ready===1?' egg':' eggs';

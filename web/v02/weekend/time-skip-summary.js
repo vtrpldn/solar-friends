@@ -41,7 +41,7 @@ export function snapshotVillage(s) {
     beds: Object.fromEntries((s.projects || []).flatMap(p => (p.cultivation?.beds || []).map(b =>
       [`${p.id}:${b.id}`, {crop: b.crop, stage: b.stage, harvestedKg: b.exportedKg || 0, expired: harvestExpired(b, s.time)}]))),
     animals: Object.fromEntries((s.projects || []).filter(p => p.animalCare).map(p =>
-      [p.id, {produced: p.animalCare.produced || 0, collected: p.animalCare.collected || 0, spoiled: p.animalCare.spoiled || 0}])),
+      [p.id, {health: p.animalHealth ?? 100, produced: p.animalCare.produced || 0, collected: p.animalCare.collected || 0, spoiled: p.animalCare.spoiled || 0}])),
   };
 }
 
@@ -67,6 +67,7 @@ const ROUTINE = [/purified .* for drinking/, /is heading to the car for town/, /
 export function summarizeSkip(before, s, {
   projects = {}, materials = {}, recipes = {},
   money = brl,
+  alerts = [],
   requestedDays = null, completed = true,
 } = {}) {
   const elapsed = Math.max(0, s.time - before.time), days = elapsed / DAY;
@@ -75,6 +76,10 @@ export function summarizeSkip(before, s, {
   const materialName = id => materials[id]?.name || id.replaceAll('_', ' ');
   const sections = [];
   const section = (id, title, rows, extra = {}) => { if (rows.length) sections.push({id, title, rows, ...extra}); };
+
+  // What still needs the player, in the words the bell uses.
+  section('attention', 'Needs attention', alerts.map(alert => ({label: alert.title, value: alert.severity === 'urgent' ? 'Urgent' : 'Warning',
+    detail: alert.detail, tone: alert.severity === 'urgent' ? 'loss' : undefined, alert})));
 
   // Savings: the Finances ledger records every movement by category.
   const moneyRows = [];
@@ -151,6 +156,9 @@ export function summarizeSkip(before, s, {
     if (!care || !was) continue;
     const collected = Math.floor(care.collected - was.collected + 1e-6), spoiled = Math.floor(care.spoiled - was.spoiled + 1e-6);
     if (collected > 0) farmRows.push({label: `${siteName(p)}: collected`, value: String(collected), tone: 'gain', site: p.id});
+    const then = Math.round(was.health ?? 100), now = Math.round(p.animalHealth ?? 100);
+    if (then !== now) farmRows.push({label: `${siteName(p)}: health`, value: `${then}% → ${now}%`, tone: now > then ? 'gain' : 'loss', site: p.id,
+      detail: now < then ? 'Animals weaken on days without feed or water.' : undefined});
     if (spoiled > 0) farmRows.push({label: `${siteName(p)}: spoiled before collection`, value: String(spoiled), tone: 'loss', site: p.id});
   }
   for (const [id, n] of Object.entries(s.productionAccounting?.batches || {})) {

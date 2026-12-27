@@ -2,6 +2,7 @@ import {fittedItems} from './field-fittings.js';
 import {purchaseQuantity} from './trip-state.js';
 import {physicalUnit} from './material-measures.js';
 import {installedProjectMaterials} from './project-materials.js';
+import {herdOf,HERD_SIZE} from './animal-care.js';
 import {serviceParts} from './asset-upkeep.js';
 // Ownership is derived from authoritative orders, never from rendered vehicles.
 // Project materials stay project-owned while being hauled; a manifest is not a
@@ -17,6 +18,7 @@ export function inventoryOwnership(s,projects,recipes,materials){
   if(p.coldStorage)add(recipes.cold_storage.input,'installed');
   if(p.desalination)add(recipes.desalination.input,'installed');
   if(p.key==='goat-pasture-empty'&&p.stocked)add({goats:2},'installed');
+  if(herdOf(p)>1)add(d.kind==='coop'?{hens:HERD_SIZE.coop}:{goats:HERD_SIZE.goat_pasture},'installed');
  }
  for(const o of s.operations||[]){if(o.done||o.water||o.waitingSeeds)continue;const r=recipes[o.recipe];if(!r)continue;
   if(o.phase==='return')add(o.haulRemaining||o.returnItems||o.harvestOutput||r.output,o.returningToSite?'processing':'transit');else add(o.input||r.input,'processing');
