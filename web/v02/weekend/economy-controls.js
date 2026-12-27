@@ -1,9 +1,19 @@
+import {spendableMoney} from './procurement-budget.js';
 import { brl } from "./money.js";
 import {physicalUnit,stockQuantity,quantityText} from './material-measures.js';
 import {logisticsPolicy} from './logistics-policy.js';
 import {foodChange} from './food-storage.js';
 import {pendingExports,cancelExport,transportCost} from './physical-trade.js';
 import {economyPolicies,salePreview,WORK_GROUPS} from './economy-policies.js';
+// An order can still board a paid trip even when a new trip cannot leave.
+export function exportStatus(s,order){
+ if(order.holdForPickup)return 'Shared trip only';
+ const fare=transportCost({...s,deliveryOnly:false}),available=spendableMoney(s);
+ if(available<fare)return `Queued · A dedicated trip needs ${brl(fare)} for fuel. ${brl(available)} available.`;
+ if(s.people.every(r=>r.energy<=35))return 'Queued · All drivers need rest';
+ return 'Queued for town';
+}
+
 let selected='bamboo',expanded=false;
 export function economyControls(root,s,materials,recipes,count,refresh){
  const policies=economyPolicies(s),panel=document.createElement('section');panel.className='economy-controls';
@@ -49,7 +59,7 @@ export function economyControls(root,s,materials,recipes,count,refresh){
   make(title,'strong',quantityText(o.material,o.quantity)+' '+materials[o.material].name.toLowerCase());
   const price=make(title,'span',brl(o.cents/100)+' gross');
   price.title=brl(o.cents/100-transportCost({...s,deliveryOnly:false}))+' after fuel for a dedicated trip.';
-  const routing=o.holdForPickup?'Shared trip only':'Ready for town';
+  const routing=exportStatus(s,o);
   make(row,'p',(o.surplus?'Automatic surplus · ':'')+routing);
   const hold=make(row,'button',o.holdForPickup?'Allow dedicated trip':'Wait for shared trip');
   hold.onclick=()=>{

@@ -101,8 +101,10 @@ export function eventDays(s, kind, count = 4) {
 }
 // One-off shifts and favours use the first available departure morning.
 export function departureDay(s, r) {
-  const {absoluteDay, hour} = clock(s.time);
-  return absoluteDay + Number(hour >= 11 || r.lastOutsideDay === absoluteDay);
+  const {absoluteDay} = calendar(s.time);
+  // Compare simulation timestamps directly. Converting back to a fractional
+  // hour can put an exact 11:00 just before the cutoff on some days.
+  return absoluteDay + Number(s.time >= absoluteDay * DAY + 2 * HOUR || r.lastOutsideDay === absoluteDay);
 }
 export function teachingOn(s, r, day) {
   return s.community?.events.some(e => e.kind === 'course' && e.teacher === r.id && e.day === day && e.phase !== 'done');

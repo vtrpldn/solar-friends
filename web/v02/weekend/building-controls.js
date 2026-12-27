@@ -5,7 +5,7 @@ import {productionAction,runProductionAction} from './food-controls.js';
 import {canSwitchBuilding,switchBuilding} from './infrastructure.js';
 import {roomFor} from './stores.js';
 import {SITE_ACTIONS} from './site-actions.js';
-import {INTERVALS,assetCondition,serviceParts,requestService} from './asset-upkeep.js';
+import {INTERVALS,assetCondition,serviceParts,pausedRepair,requestService} from './asset-upkeep.js';
 import {quantityText} from './material-measures.js';
 
 const byId=id=>document.getElementById(id);
@@ -79,7 +79,8 @@ function renderTarget(host,s,p,recipeId,changed){
 
 const requestsByKind=new Map(Object.entries(SITE_ACTIONS).map(([id,d])=>[d.kind,id]));
 function actionDetail(el,id){
-  const d=SITE_ACTIONS[id];
+  const recipe=PROCESSES[id];
+  const d=recipe?.kind==='camp-kitchen' ? recipe : SITE_ACTIONS[id];
   el.hidden=!d;
   if(!d)return;
   const list=items=>Object.entries(items).map(([key,n])=>materialText(key,n)).join(' + ');
@@ -88,12 +89,13 @@ function actionDetail(el,id){
 export function canRequestService(s,p){
   const def=PROJECTS[p.key];
   return s.mode!=='sandbox' && !!INTERVALS[def.kind] && p.work>=def.work && !p.removal &&
-    assetCondition(p)<100 && !s.upkeep?.jobs.some(j=>j.target===p.id&&!j.done);
+    assetCondition(p)<100 && (!!pausedRepair(s,p) || !s.upkeep?.jobs.some(j=>j.target===p.id&&!j.done));
 }
 function schedule(s,p,changed){
-  changed(requestService(s,p,PROJECTS)||'Service scheduled. Residents will collect the supplies.');
+  const reserved=pausedRepair(s,p)?.partsPaid;
+  changed(requestService(s,p,PROJECTS)||(reserved?'Service resumed with reserved parts.':'Service scheduled. Residents will collect the supplies.'));
 }
-const serviceLabel='Schedule service · 1 tool pack + 1 fastener pack';
+const serviceLabel=(s,p)=>pausedRepair(s,p)?.partsPaid?'Resume service · Parts reserved':'Schedule service · 1 tool pack + 1 fastener pack';
 
 export function directoryActions(host,s,p,recipes,changed){
   const node=s.infrastructure?.nodes[p.id];
@@ -119,7 +121,7 @@ export function directoryActions(host,s,p,recipes,changed){
     }));
     if(bulk(p))host.append(intakeButton(p,changed));
   }
-  if(canRequestService(s,p))host.append(button(serviceLabel,()=>schedule(s,p,changed)));
+  if(canRequestService(s,p))host.append(button(serviceLabel(s,p),()=>schedule(s,p,changed)));
   if(!recipes.length)return;
   const select=document.createElement('select');
   select.setAttribute('aria-label','Batch recipe');
@@ -216,7 +218,7 @@ export function createInspector(){
     actionDetail(byId('site-action-detail'),byId('production').value);
     const service=byId('schedule-service');
     service.hidden=!canRequestService(s,p);
-    service.textContent=serviceLabel;
+    service.textContent=serviceLabel(s,p);
     service.onclick=()=>schedule(s,p,changed);
     const care=byId('maintenance-info');
     const job=s.upkeep?.jobs.find(j=>j.target===p.id&&!j.done);

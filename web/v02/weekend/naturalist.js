@@ -76,6 +76,7 @@ export function showJournal(host,s,locate){
  <p><b>Crop visitors</b> · ${n?.raids||0} visits to ripe beds. ${(n?.lost||0).toFixed(2)} kg lost at harvest. ${n?.raider?'Last visitor · '+fauna[n.raider].name+'.':''} In Story, greenhouses and plots within 14 m of a completed home have protection. Harvest promptly elsewhere.</p>
  </details></div></div>`;
  const field=host.querySelector('input'),filter=host.querySelector('select'),index=host.querySelector('.species-list'),page=host.querySelector('article');
+ const quiz=host.querySelector('.journal-quiz');
  function entry(f){
   choice=f;
   const r=records[f.id],v=now(f.id),available=inSeason(f.id,calendar(s.time).month);
@@ -99,8 +100,7 @@ export function showJournal(host,s,locate){
   <small>Hourly village surveys include time advanced. The index estimates habitat support and seasonality on a scale of 0–100. It does not count individual animals.</small>`;
   const button=page.querySelector('button');
   if(button)button.onclick=()=>locate(v||{id:f.id,x:r.x,z:r.z},!!v);
-  const quiz=host.querySelector('.journal-quiz');
-  quiz.replaceChildren();quiz.open=false;
+  quiz.replaceChildren();quiz.open=false;quiz.hidden=false;
   fieldQuestion(quiz,f);
   specimen(page.querySelector('canvas'),f.id);
   for(const b of index.children)b.setAttribute('aria-pressed',String(b.dataset.species===f.id));
@@ -115,7 +115,11 @@ export function showJournal(host,s,locate){
    b.onclick=()=>entry(f);index.append(b);
   }
   if(rows.length)entry(rows.includes(choice)?choice:rows[0]);
-  else {index.textContent='No matches. Try another name or filter.';page.replaceChildren();}
+  else {
+   index.textContent='No matches. Try another name or filter.';
+   page.replaceChildren();
+   quiz.replaceChildren();quiz.open=false;quiz.hidden=true;
+  }
  }
  field.oninput=filter.onchange=show;
  show();

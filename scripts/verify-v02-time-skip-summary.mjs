@@ -43,12 +43,12 @@ const stores=find(summary,'stores');
 if(foodPortions(s)===start.portions)assert.equal(stores.rows.some(row=>row.label==='Food portions'),false);
 else assert.equal(stores.rows.find(row=>row.label==='Food portions').value,`${start.portions} → ${foodPortions(s)}`);
 assert.equal(stores.rows.find(row=>row.label==='Clean water').value,`${Math.round(start.water)} → ${Math.round(water(s))} L`);
-const notes=find(summary,'notes'),runs=notes.rows.find(row=>row.label==='Emergency food runs');
+const notes=find(summary,'notes'),runs=notes.rows.find(row=>row.label==='Automatic food orders');
 // Camp tank service can fill the 48-entry history before a five-day skip ends.
 const truncated=s.events.length===48 && s.events.at(-1).time>before.time;
-const emergencyTrips=s.events.filter(e=>e.text.includes('emergency ingredients')).reduce((n,e)=>n+e.count,0);
-assert.equal(runs.value,`${truncated?'At least ':''}${emergencyTrips} trips`);
-assert.equal(runs.screen,'resources');
+const emergencyTrips=s.events.filter(e=>e.text.includes('Automatic food order placed')).reduce((n,e)=>n+e.count,0);
+assert.equal(runs.value,`${truncated?'At least ':''}${emergencyTrips} orders`);
+assert.equal(runs.screen,'food');
 assert(!notes.rows.some(row=>/purified|heading to the car|unloaded/.test(row.value)),'routine log lines are folded into counts');
 assert(!find(summary,'building')&&!find(summary,'farm'),'sections with nothing to report are left out');
 assert.equal(summary.quiet,false);

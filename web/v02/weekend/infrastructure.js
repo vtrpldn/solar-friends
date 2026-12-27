@@ -75,6 +75,15 @@ function meterGrid(s, grid, dt) {
       grid.spent += payment;
     }
   }
+  // With insufficient cash, part of the outstanding bill can still be
+  // sitting in the ledger as unposted consumption. Move it into arrears
+  // so the full debt is visible and repayment posts that fraction once.
+  if (bill.unpaid > 0 && s.finances?.fractions?.electricity < 0) {
+    const pending = -s.finances.fractions.electricity / 100;
+    bill.unpaid += pending;
+    grid.spent = Math.max(0, grid.spent - pending);
+    s.finances.fractions.electricity = 0;
+  }
 }
 // Only these three classes can be piped or carried. Slot 1 is reserved for
 // calçadão irrigation, outside the fresh water and sanitation networks.
@@ -163,7 +172,8 @@ export function switchBuilding(sys, id) {
   node.enabled = !node.enabled;
   return true;
 }
-const isTrough = n => n.kind === 'goat_pasture' || n.kind === 'coop';
+export const treatsSewage = n => n.kind === "banana_treatment" || n.kind === "biodigester";
+export const isTrough = n => n.kind === 'goat_pasture' || n.kind === 'coop';
 const emptyPens = new WeakMap();
 const CAPACITY = {
   earthworks:[40,0,0,0], press:[20,0,0,0], "bamboo-tank":[40,0,0,0],
@@ -273,9 +283,9 @@ export function syncProjectNode(sys, p, defs) {
   }
   if(kind === "water-storage" || kind === "well")node.maintainFresh ??= true;
   if (kind === "home" && node.capacity[3] === 0) node.capacity = [...CAPACITY.home];
-  // Greywater-only sites (kitchen, wash station) fill up too: left alone, a
-  // full tank stops their work for good. A wetland treats its own greywater.
-  if(node.capacity[3]>0||(node.capacity[2]>0&&kind!=="wetland"))node.maintainSanitation ??= true;
+  // Collect from waste producers, leaving treatment inputs on site.
+  if ((node.capacity[3] && !treatsSewage(node)) || (node.capacity[2] && kind !== "wetland"))
+    node.maintainSanitation ??= true;
   node.serviceFactor=serviceFactor(p);
   if(kind!=='home'){
     node.battery=battery;
@@ -517,7 +527,7 @@ function utilityNetwork(sys, index) {
   const wells = waterProcessors.filter(n => n.kind === 'groundwater-well');
   const toilets = index.live.filter(n => n.kind === 'eco_toilet' || n.kind === 'home');
   const generators = index.live.filter(n => n.kind === 'hydro');
-  const network = {index, wells, toilets, generators, hasApron: waterProcessors.some(n => n.kind === 'calcadao'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
+  const network = {index, wells, toilets, generators, hasIrrigation: waterProcessors.some(n => n.kind === 'calcadao' || n.kind === 'wetland'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
     links: powerLinks.map(l => ({from:l.from, to:l.to})), components, active: components, settled: false, waterProcessors};
   utilityNetworks.set(sys, network);
   return network;
@@ -698,7 +708,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       n.water[0] += kept;
       sys.account.waterLost += amount - kept;
     }
-    if (n.enabled && ["banana_treatment", "biodigester"].includes(n.kind)) {
+    if (n.enabled && treatsSewage(n)) {
       const amount = Math.min(n.water[3], 8 * hours);
       n.water[3] -= amount;
       sys.account.waterLost += amount;
@@ -708,7 +718,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   // Count recipients once per link, rather than scanning every link for each
   // node and liquid. Compute all shares before transfers to preserve ordering.
   const counts=new Map(),shares=new Map();
-  let covered = network.hasApron ? new Set() : null;
+  let covered = network.hasIrrigation ? new Set() : null;
   // A failed perennial cannot recover while waiting for clearing.
   for (const op of s.operations || []) {
     if (!op.done && op.droughtDamage >= 1 && CROP_CARE[op.recipe]) (covered ??= new Set()).add(op.site);
@@ -731,7 +741,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     if (i === 0 && covered?.has(to.id)) continue;
     // Leave clean water for other users while the crop has a full tank's
     // worth of supply. The fresh link remains in place for a dry spell.
-    if (i === 0 && network.hasApron && availableWater(sys,to) >= to.capacity[0]) {
+    if (i === 0 && network.hasIrrigation && availableWater(sys,to) >= to.capacity[0]) {
       covered.add(to.id);
       continue;
     }

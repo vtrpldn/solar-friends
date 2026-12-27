@@ -55,7 +55,7 @@ export function foodMarket(s,materials,ownership) {
       ownership[o.material].transit-=o.quantity;
     }else if(o.status==='sold'&&tradeDay({time:o.settled})===today)groups.sold.push(o);
   }
-  const labels={loaded:'On the way',queued:'Ready for town',held:'Waiting to share a trip',sold:'Sold today'};
+  const labels={loaded:'On the way',queued:'Queued for town',held:'Waiting to share a trip',sold:'Sold today'};
   const rows=[];
   for(const [key,orders] of Object.entries(groups)){
     if(orders.length)rows.push([labels[key],cargoText(orders,materials)]);

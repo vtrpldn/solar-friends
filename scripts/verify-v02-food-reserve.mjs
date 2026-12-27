@@ -1,7 +1,9 @@
+import {pantryForecast} from '../web/v02/weekend/food-planning.js';
+import {foodPlanText} from '../web/v02/weekend/food-controls.js';
 import {STARTING_CAPITAL} from '../web/v02/weekend/economy-reference.js';
 import assert from 'node:assert/strict';
 import {transportCost,foodPurchaseLimit} from '../web/v02/weekend/physical-trade.js';
-import {tick,save,restore,MATERIALS} from '../web/v02/weekend/simulation.js';
+import {enableFastNavigation,tick,save,restore,MATERIALS} from '../web/v02/weekend/simulation.js';
 import {village,advance} from './fixtures.mjs';
 const fresh=()=>village({materials:{food:10,meals:0}}).s;
 const s=fresh();tick(s,.1);assert(s.trip,'replenish before anyone is starving');assert(s.people.every(r=>r.needs.hunger>25));assert(s.money<STARTING_CAPITAL.modest);assert(restore(save(s)));
@@ -52,3 +54,17 @@ for(const days of [3,7]){
  assert(!s.foodPurchases);
 }
 console.log('PASS long reserve targets do not rebuy perishable surplus');
+
+// A 23-portion target needs two full orders from four, but only one from eleven.
+for(const [food,orders] of [[4,2],[11,1]]){
+ const {s}=village({materials:{food,meals:0}});
+ tick(s,.1);
+ const incoming=restore(save(s));
+ assert(incoming.trip);
+ enableFastNavigation(incoming);
+ const forecast=pantryForecast(incoming);
+ assert.equal(forecast.served,food+12);
+ assert.match(foodPlanText(incoming),/12 portions on order/);
+ advance(incoming,{seconds:12});
+ assert.equal([incoming.trip,incoming.secondTrip].filter(Boolean).length,orders);
+}

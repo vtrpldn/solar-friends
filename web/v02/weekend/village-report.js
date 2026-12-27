@@ -42,8 +42,8 @@ export function buildingRows(s) {
     const shelves=room ? pair(used(site),room.capacity,'spaces') : '';
     const water=node ? pair(node.water[0],node.capacity[0],'L') : '';
     const charge=node ? pair(node.charge,node.battery,'kWh') : '';
-    const supply=node?.generation ? formatPower(node.generation) : '';
-    const load=node?.demand ? formatPower(node.demand) : '';
+    const supply=!off && node?.generation ? formatPower(node.generation) : '';
+    const load=!off && node?.demand ? formatPower(node.demand) : '';
     const allWater=node ? ['Clean','Irrigation','Greywater','Sewage'].flatMap((title,i)=>
       node.capacity[i]?[title+' '+pair(node.water[i],node.capacity[i],'L')]:[]) : [];
     const indicators=[shelves,water,charge,supply && supply+' generated',load && load+' requested'].filter(Boolean);

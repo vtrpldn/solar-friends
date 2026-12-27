@@ -53,7 +53,7 @@ function rainyDays(s, from, to) {
 
 // Routine log lines become counts; the figures they describe are already in other sections.
 const DIGEST = [
-  [/bought emergency ingredients/, 'Emergency food runs', 'trip', 'The food reserve ran low, so residents drove to town for ingredients. You can change this rule in Resources.', 'resources'],
+  [/Automatic food order placed|bought emergency ingredients/, 'Automatic food orders', 'order', 'Residents ordered ingredients to maintain the food reserve. Orders can share a trip. Adjust automatic purchases in Food.', 'food'],
   [/returned from work and deposited/, 'Paid shifts worked', 'shift', 'Residents worked outside the village and brought their pay home.', 'finances'],
   [/returned from selling the village surplus/, 'Selling trips', 'trip', 'Residents took surplus to town and sold it.', 'finances'],
   [/the purchased food spoiled during the trip/, 'Shopping spoiled on the way home', 'trip', 'The food bought in town went off before it reached the stores.', 'food'],

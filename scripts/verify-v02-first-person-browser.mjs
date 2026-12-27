@@ -3,7 +3,7 @@ import {launchBrowser} from "./browser.mjs";
 import {serve} from "./serve.mjs";
 import {createEcovillage,ECOVILLAGES} from "../web/v02/weekend/ecovillages.js";
 import {seedSave,village,advance} from "./fixtures.mjs";
-import {restore} from "../web/v02/weekend/simulation.js";
+import {moveProject,removeProject,restore} from "../web/v02/weekend/simulation.js";
 
 const server=await serve(),browser=await launchBrowser();
 try {
@@ -11,13 +11,18 @@ try {
   page.on("pageerror",e=>{errors.push(e.message);console.log(e.message);});
   page.on("console",m=>{if(m.type()==="error")console.log(m.text().slice(0,360));});
   page.setDefaultTimeout(12000);
-  await page.route("**/game.js",async route=>{
+  const observe=tab=>tab.route("**/game.js",async route=>{
     const response=await route.fetch();
     await route.fulfill({response,body:await response.text()+`
+      $("people").addEventListener("close",()=>{
+        if(walk.resident)window.entryClock=document.querySelector(".walk-clock").textContent;
+      });
       window.walkState=()=>({view:camera.position.toArray(),zoom:camera.zoom,active:walk.resident?.id,
+        hiddenOnBreak:s.people[1].needTask?.private && !actors[1].visible,
         time:s.time,paused,people:s.people.map(({x,z})=>[x,z]),angle:walk.camera.rotation.y,
         actor:actors[0].visible,eye:walk.camera.position.toArray(),save:saveWithView()});`});
   });
+  await observe(page);
   const {s}=village();
   s.view={speed:4,paused:false,position:[20,35,20],target:[1,2,3],zoom:2};
   await seedSave(page,s);
@@ -31,6 +36,7 @@ try {
   const before=await read();
   await page.click("#start-walk");
   await page.waitForFunction(()=>window.walkState().active && !window.walkState().actor && !window.walkState().paused);
+  assert.match(await page.evaluate(()=>window.entryClock),/1× · Pause$/,"running entry shows the resumed clock");
   await page.waitForTimeout(450);
   await shot("walk");
   await page.keyboard.press("Space");
@@ -70,6 +76,7 @@ try {
   await page.click("#start-walk");
   await page.waitForTimeout(400);
   assert.equal((await read()).active,"luz");
+  assert.match(await page.evaluate(()=>window.entryClock),/Paused · Resume$/);
   await shot("walk-luz");
   await page.click("#walk-hud button");
   await page.waitForFunction(()=>!window.walkState().active);
@@ -78,13 +85,74 @@ try {
     const tab=await browser.newPage({viewport:{width:1280,height:800}});
     tab.on("pageerror",e=>errors.push(e.message));
     state.view={...s.view,paused:true};
-    await seedSave(tab,state,{mode});
+    await observe(tab);
+    await seedSave(tab,state,{mode,once:true});
     await tab.goto("http://127.0.0.1:"+server.address().port+"/v2/?mode="+mode);
     await tab.locator('[data-panel-toggle="people"]').first().click();
     await tab.click("#start-walk");
     await tab.waitForTimeout(550);
     return tab;
   }
+  // A second resident finishes the queued work while the walker stays put.
+  for(const move of [false,true]){
+    const {s:state,sites:[site]}=village({buildings:[{key:"gathering",x:40,z:39}]});
+    Object.assign(state.people[0],{x:38,z:39});
+    Object.assign(state.people[1],{x:39,z:39});
+    assert.equal(move?moveProject(state,site.id,57,42,1):removeProject(state,site.id,"demolish"),"");
+    site.removal.work=site.removal.required-.5;
+    const tab=await scenario(state,"story");
+    const picker=tab.locator(".walk-home select"),label="Gathering place 1";
+    const inspect=tab.locator(".walk-actions button").filter({hasText:label});
+    await picker.selectOption({label});
+    await tab.locator(".walk-home span").filter({hasText:"5 m"}).waitFor();
+    assert.equal(await inspect.count(),1);
+    await tab.keyboard.press("Space");
+    await tab.waitForFunction(()=>window.walkState().time>=1);
+    await tab.keyboard.press("Space");
+    await tab.waitForFunction(()=>window.walkState().paused);
+    const current=await tab.evaluate(()=>JSON.parse(window.walkState().save));
+    const remaining=current.projects.find(p=>p.id===site.id);
+    assert.equal(remaining?.x,move?57:undefined);
+    assert.equal(await inspect.count(),0,"the old location has no inspection target");
+    assert.equal(await picker.locator("option:checked").innerText(),move?label:"Camp");
+    if(move)assert.equal(await tab.locator(".walk-home span").innerText(),"40 m");
+    else assert(!(await picker.locator("option").allTextContents()).includes(label));
+    await tab.close();
+  }
+  const {s:breakState}=village({buildings:[{key:"eco_toilet",x:40,z:39}]});
+  Object.assign(breakState.people[0],{x:39.5,z:41});
+  Object.assign(breakState.people[1],{x:40.5,z:41});
+  breakState.people[1].needs.bladder=1;
+  const nearby=await scenario(breakState,"story");
+  const snapshot=()=>nearby.evaluate(()=>window.walkState());
+  const bento=nearby.getByRole("button",{name:"View Bento",exact:true});
+  await bento.waitFor();
+  await nearby.keyboard.press("Space");
+  await nearby.waitForFunction(()=>window.walkState().time>=2);
+  await nearby.keyboard.press("Space");
+  await nearby.waitForFunction(()=>window.walkState().paused);
+  await nearby.waitForTimeout(300);
+  assert.equal((await snapshot()).hiddenOnBreak,true);
+  assert.equal(await bento.count(),0,"a resident on a private break is unavailable");
+  await nearby.selectOption(".walk-home select",{label:"River"});
+  const stationary=await snapshot();
+  await nearby.keyboard.down("a");
+  await nearby.waitForFunction(([x,z])=>{
+    const [a,b]=window.walkState().people[0];
+    return Math.hypot(x-a,z-b)>.1;
+  },stationary.people[0]);
+  await nearby.keyboard.up("a");
+  await nearby.waitForTimeout(600);
+  const walked=await snapshot();
+  assert.equal(walked.time,stationary.time);
+  await nearby.reload();
+  await nearby.waitForFunction(()=>!!window.walkState);
+  const loaded=await snapshot();
+  assert.equal(loaded.active,undefined);
+  assert.equal(loaded.paused,true);
+  assert.equal(loaded.time,walked.time);
+  assert.deepEqual(loaded.people[0],walked.people[0]);
+  await nearby.close();
   const paraty=createEcovillage(ECOVILLAGES[0],"sandbox","ocean");
   // Paraty starts the residents in separate neighbourhoods. Meet at the painting garden.
   Object.assign(paraty.people[0],{x:17,z:37});

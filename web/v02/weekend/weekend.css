@@ -816,11 +816,6 @@ dialog button {
 #selection .building-notes {
   margin: 10px 0 14px;
 }
-#selection #queue-production {
-  background: #dce8b8;
-  border-color: #8da465;
-  box-shadow: 0 3px 0 #7c9258;
-}
 #production-controls {
   padding-top: 5px;
 }

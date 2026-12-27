@@ -135,10 +135,25 @@ export function villageAlerts(s, needs) {
 // One incident per cause, even as counts, text and affected sites change.
 // A brief return to normal can otherwise announce the same tank every minute.
 // Only the banner has a cooldown. The list always reflects current conditions.
-export function watchAlerts() {
-  let active = [], resolved = [];
-  const pending = new Map(), announced = new Map();
-  return (observed, time) => {
+export function watchAlerts(saved, now=0) {
+  let active = [], resolved = [], lastTime=now;
+  const pending = new Map(), announced = new Map(), continuing = new Map();
+  // Restore timing only. Titles, actions and destinations always come from
+  // live conditions. Resolved history intentionally belongs to this session.
+  const validTime=t=>Number.isFinite(t)&&t>=0&&t<=now;
+  const validLevel=level=>level==='warning'||level==='urgent';
+  if(Array.isArray(saved))for(const row of saved.slice(0,32)){
+    if(typeof row?.id!=='string'||!row.id.length||row.id.length>48)continue;
+    if(validTime(row.since)&&validLevel(row.severity))continuing.set(row.id,row);
+    if(validTime(row.pending))pending.set(row.id,row.pending);
+    if(validTime(row.last)&&validLevel(row.level))announced.set(row.id,{time:row.last,severity:row.level});
+  }
+
+  function observe(observed, time) {
+    if(time<lastTime){
+      active=[]; resolved=[]; pending.clear(); announced.clear(); continuing.clear();
+    }
+    lastTime=time;
     const previous = new Map(active.map(a => [a.id, a]));
     const current = new Set(observed.map(a => a.id));
     for (const id of pending.keys()) if (!current.has(id)) pending.delete(id);
@@ -149,19 +164,30 @@ export function watchAlerts() {
     const fresh = new Set();
     active = [];
     for (const a of observed) {
-      const old = previous.get(a.id);
+      const old = previous.get(a.id) || continuing.get(a.id);
       if (!pending.has(a.id)) pending.set(a.id, time);
       if (!old && a.delay && time - pending.get(a.id) < a.delay) continue;
-      const since = old?.since ?? time;
-      active.push({...a, since});
+      active.push({...a, since: old?.since ?? time});
       const last = announced.get(a.id);
-      const escalation = a.severity === 'urgent' && last?.severity === 'warning';
-      if (escalation || (!old && (!last || time - last.time >= HOUR))) {
+      const cooled = !last || time - last.time >= HOUR;
+      const escalation = a.severity === 'urgent' && (old?.severity ?? last?.severity) === 'warning';
+      if ((!old && cooled) || (escalation && (cooled || last?.severity !== 'urgent'))) {
         fresh.add(a.id);
         announced.set(a.id, {time, severity: a.severity});
       }
     }
+    continuing.clear();
     active.sort((a,b) => Number(b.severity === 'urgent') - Number(a.severity === 'urgent') || a.since - b.since);
     return {active, resolved: [...resolved], fresh: active.filter(a => fresh.has(a.id))};
+  }
+  observe.snapshot=()=>{
+    const rows=new Map();
+    for(const [id,time] of pending)rows.set(id,{id,pending:time});
+    for(const {id,since,severity} of [...continuing.values(),...active])rows.set(id,{id,since,severity});
+    for(const [id,last] of announced)if(lastTime-last.time<HOUR){
+      rows.set(id,{...rows.get(id),id,last:last.time,level:last.severity});
+    }
+    return [...rows.values()];
   };
+  return observe;
 }

@@ -8,7 +8,7 @@ import {recordMoney, transact} from './finances.js';
 import {spendableMoney} from './procurement-budget.js';
 import {ECONOMY_REFERENCE, tripEstimate} from './economy-reference.js';
 import {clearDowntime} from './resident-downtime.js';
-import {calendar, HOUR} from './weather.js';
+import {calendar, DAY, HOUR} from './weather.js';
 import {CELL_MIN} from './map-size.js';
 import {settleFavour, departureDay, teachingOn} from './village-life.js';
 
@@ -91,8 +91,9 @@ function departureBlocker(s, r) {
   return '';
 }
 
-function departureMorning(r, {absoluteDay, hour}) {
-  return hour >= 8 && hour < 11 && r.lastOutsideDay !== absoluteDay;
+function departureMorning(s, r, {absoluteDay}) {
+  // The simulation starts at 09:00. Use the same cutoff as the booking.
+  return s.time >= absoluteDay * DAY - HOUR && departureDay(s, r) === absoluteDay;
 }
 
 export function atTownJob(r) {
@@ -102,7 +103,7 @@ export function atTownJob(r) {
 // Keep teachers out of town pickups too. A remote trip can outlast the class.
 export function dayShiftDue(s, r) {
   const today = calendar(s.time);
-  return (!!(r.dayShiftBooked || r.favourBooked) && departureMorning(r, today)) ||
+  return (!!(r.dayShiftBooked || r.favourBooked) && departureMorning(s, r, today)) ||
     !!teachingOn(s, r, today.absoluteDay);
 }
 
@@ -141,9 +142,9 @@ export function dayShiftOffer(s, r) {
   if (r.dayShiftBooked) {
     const blocker = dayShiftDue(s, r) && (departureBlocker(s, r) || r.outsideWorkBlocked);
     return {...offer, status: 'queued', available: false,
-      reason: `Booked for ${when}, 08:00–11:00. ${blocker || 'Leaves when rested and free.'}`};
+      reason: `Queued for ${when}, 08:00–11:00. ${blocker || 'Leaves when rested and free.'} Missed shifts carry over to the next morning.`};
   }
-  return {...offer, status: 'available', available: true, reason: `Departs ${when} between 08:00 and 11:00 when rested and free.`};
+  return {...offer, status: 'available', available: true, reason: `Can leave ${when} from 08:00 until 11:00 if rested and free.`};
 }
 
 export function requestDayShift(s, r) {
@@ -163,7 +164,7 @@ export function cancelDayShift(s, r) {
 export function startOutsideWork(s, r, route) {
   if ((!r.dayShiftBooked && !r.outsideJobEnabled && !r.favourBooked) || r.outsideWork || (s.mode === 'sandbox' && !r.favourBooked) || s.stage !== 'playing') return;
   const clock = calendar(s.time);
-  if (!departureMorning(r, clock) || (!r.dayShiftBooked && !r.favourBooked && clock.absoluteDay % 7 >= 5) || departureBlocker(s, r)) return;
+  if (!departureMorning(s, r, clock) || (!r.dayShiftBooked && !r.favourBooked && clock.absoluteDay % 7 >= 5) || departureBlocker(s, r)) return;
   // Work can roll over after a missed bus. Protect a scheduled course on that day too.
   if (teachingOn(s, r, clock.absoluteDay)) return;
   const path = route(s, r, BUS_STOP);

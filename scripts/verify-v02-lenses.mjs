@@ -28,11 +28,24 @@ assert(lensData(s,'water',{liquid:'greywater'}).marks.some(m=>m.label==='Camp'&&
 assert(!lensData(s,'chains',{material:'wood'}).lines.some(l=>l.tone==='info'),'upstream resources stay marked without cluttering the map with stock lines');
 assert(lensData(s,'resources').marks.length>10);
 assert(lensData(s,'chains',{material:'wood'}).marks.some(m=>m.detail.includes('Upstream source: logs')),'timber traces back to raw wood sources');
+const ecology=lensData(s,'ecology').marks;
+assert.match(LENSES.find(l=>l.id==='ecology').description,/natural deposits/);
+for(const label of ['Earth deposit','Stone outcrop'])
+  assert(ecology.some(m=>m.label===label&&m.detail==='Natural deposit'));
+assert(ecology.some(m=>m.detail==='Standing tree'));
 const tree=s.projects.find(p=>PROJECTS[p.key].kind==='wild-tree');tree.felled=true;
 assert(!lensData(s,'resources').marks.some(m=>m.projectId===tree.id));
 assert(lensData(s,'ecology').marks.some(m=>m.projectId===tree.id&&m.tone==='muted'));
 assert.notDeepEqual(lensData(s,'chains',{material:'food'}),lensData(s,'chains',{material:'stone'}));
 const field=s.projects.find(p=>p.key==='field');
+const greens=lensData(s,'chains',{material:'greens'});
+assert(greens.marks.some(m=>m.projectId===field.id && m.tone==='good'),'beds can produce leafy greens');
+assert(greens.lines.some(line=>line.points[1]===field),'the field connects to shared supplies');
+assert(!greens.marks.some(m=>m.detail.includes('Upstream source: logs')),'optional compost does not make logs a crop input');
+for(const material of ['greens_seed','compost']){
+  const consumer=lensData(s,'chains',{material}).marks.find(m=>m.projectId===field.id);
+  assert.match(consumer?.detail,/Consumer/,material+' can be used on beds');
+}
 s.operations.push({id:999,site:field.id,recipe:'farm_plant',farm:{bed:0,action:'plant'},done:false,status:'Waiting for usable water'});
 assert(lensData(s,'food').marks.some(m=>m.projectId===field.id&&m.tone==='bad'),'stalled food production needs attention');
 // Work defaults to jobs, including work on natural resources only when queued.

@@ -1,7 +1,7 @@
 import {projectLabel} from './project-names.js';
 import {DRYING,dryingEta} from './solar-drying.js';
 import {DAY} from './weather.js';
-import {BIOLOGY, CROP_CARE, growthRate} from './biological-production.js';
+import {BIOLOGY, CROP_CARE, growthRate, honeyRate} from './biological-production.js';
 import {CROPS, harvestExpired, daysToHarvest} from './cultivation.js';
 import {ANIMAL_RATIONS, animalAvailable} from './animal-care.js';
 
@@ -36,7 +36,7 @@ export function upcomingMilestones(s, days, {projects = {}} = {}) {
         }
         const moisture = CROP_CARE[op.recipe] && p ? (p.soilMoisture ?? .75) : 1;
         const fertility = CROP_CARE[op.recipe] && p ? .5 + .5 * (p.soilFertility ?? 1) : 1;
-        const rate = growthRate(s, op.recipe) * (moisture < .1 ? 0 : Math.min(1, moisture / .4)) * fertility;
+        const rate = op.recipe==='honey' ? honeyRate(s,p) : growthRate(s, op.recipe) * (moisture < .1 ? 0 : Math.min(1, moisture / .4)) * fertility;
         if (rate > 0) add(s.time + op.growthRemaining / rate, `${label}: ready for collection`, 'At current conditions; resident collection work still required.', true);
       }
       if (op.phase === 'process' && op.ripeAt !== undefined && !op.failed) add(s.time, `${label}: ready for collection`, 'Ready now; resident collection work still required.');

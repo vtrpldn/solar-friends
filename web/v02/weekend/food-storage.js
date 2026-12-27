@@ -215,15 +215,37 @@ export function nextMeal(s){
  .sort(([a],[b])=>(storage.lots[a]?.[0]?.expires??Infinity)-(storage.lots[b]?.[0]?.expires??Infinity))
  .map(([id,quantity])=>({id,quantity}))[0]||null;
 }
-export function eatMeal(s,shelf,dockOnly=false){
- if(dockOnly&&!shelf){
-  const lots=ensureFoodStorage(s).lots;
-  shelf={id:0,stores:Object.fromEntries(servings.map(([id])=>[id,lots[id].reduce((n,l)=>n+(l.site?0:l.n),0)]))};
+// Compare only complete servings at the actual pickup point. A near-expiry
+// batch in another building must not change the order on this shelf.
+export function shelfMeal(s,site){
+ const lots=ensureFoodStorage(s).lots;
+ let best;
+ for(const [id,quantity] of servings){
+  let n=0,expires=Infinity;
+  for(const lot of lots[id]){
+   if((lot.site||0)!==site)continue;
+   n+=lot.n;
+   expires=Math.min(expires,lot.expires);
+   if(n>=quantity){
+    if(!best||expires<best.expires)best={id,quantity,expires};
+    break;
+   }
+  }
  }
- const meal=shelf?Object.entries(FOOD_SERVINGS).filter(([id,n])=>shelf.stores?.[id]>=n && s.materials[id]>=n)
-   .sort(([a],[b])=>(s.foodStorage?.lots[a]?.[0]?.expires??Infinity)-(s.foodStorage?.lots[b]?.[0]?.expires??Infinity))
-   .map(([id,quantity])=>({id,quantity}))[0]:nextMeal(s);if(!meal)return false;
- foodChange(s,meal.id,-meal.quantity,undefined,'resident meal',{preferred:shelf?.id});
+ return best;
+}
+export function eatMeal(s,shelf,dockOnly=false){
+ const site=shelf?.id??(dockOnly?0:undefined);
+ let meal;
+ if(site===undefined)meal=nextMeal(s);
+ else if(s.mode!=='sandbox')meal=shelfMeal(s,site);
+ else if(!shelf)meal=nextMeal(s);
+ else {
+  const choice=servings.find(([id,n])=>shelf.stores?.[id]>=n && s.materials[id]>=n);
+  if(choice)meal={id:choice[0],quantity:choice[1]};
+ }
+ if(!meal)return false;
+ foodChange(s,meal.id,-meal.quantity,undefined,'resident meal',{preferred:site});
  addOrganicWaste(s,meal.id==='eggs'?.024:meal.id==='milk'?0:.2);
  return true;
 }

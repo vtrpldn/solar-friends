@@ -7,6 +7,8 @@ import { constructionStatus } from './construction-logistics.js';
 import {projectLabel} from './project-names.js';
 import {needMeters} from './resident-needs.js';
 import {formatPower} from './basic-needs.js';
+import {CROPS,seedId} from './crops.js';
+import {CULTIVATION_KEYS} from './cultivation.js';
 import {FOOD_DAYS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
 import {receivingStock} from './stores.js';
@@ -24,7 +26,7 @@ export const LENSES = [
   ['work','Work','Construction, production and service jobs. Idle workplaces are optional.'],
   ['land','Land & slope','Ground elevation and local slope; building rules still apply.'],
   ['comfort','Comfort','Daily-life facilities and resident needs; proximity does not guarantee access.'],
-  ['ecology','Ecology','Standing trees, queued felling, cleared trees and cultivated land.'],
+  ['ecology','Ecology','Standing trees, queued felling, cleared trees, cultivated land, gathering sites and natural deposits.'],
   ['chains','Production chains','Potential producers and consumers of a material; lines show shared-stock relationships, not delivery routes.'],
 ].map(([id,name,description])=>({id,name,description}));
 export const COLORS={good:'#70d6ad',warn:'#ffc76a',bad:'#ff827a',info:'#80c9ed',muted:'#c7b9a4'};
@@ -34,6 +36,14 @@ for(const recipe of Object.values(PROCESSES)){
   if(!recipesByKind.has(recipe.kind))recipesByKind.set(recipe.kind,[]);
   recipesByKind.get(recipe.kind).push(recipe);
 }
+
+// Bed actions list the limits for every possible input and output together.
+// Planting uses one crop's seed. Amending with compost is a separate, optional job.
+const bedChains=Object.keys(CROPS).map(crop=>({
+  input:{[seedId(crop)]:true},output:{[crop]:true,scraps:true}
+}));
+bedChains.push({input:{compost:true},output:{}});
+const chainRecipes=[...Object.values(PROCESSES).filter(r=>!r.bedAction),...bedChains];
 
 const pretty=s=>String(s).replaceAll('_',' ').replaceAll('-',' ');
 const stockText=items=>Object.entries(items||{})
@@ -86,7 +96,7 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
   const upstream=new Set([material]);
   if(id==='chains'){
     // Walk recipe inputs with a visited set: recycling chains may contain cycles.
-    for(const resource of upstream)for(const recipe of Object.values(PROCESSES))if(recipe.output[resource])for(const input of Object.keys(recipe.input))upstream.add(input);
+    for(const resource of upstream)for(const recipe of chainRecipes)if(recipe.output[resource])for(const input of Object.keys(recipe.input))upstream.add(input);
   }
   const mark=(p,label,detail,tone='info',size=1)=>marks.push({x:p.x,z:p.z,label,detail,tone,size,projectId:p.projectId,key:p.projectId!=null?`site-${p.projectId}`:p.id!=null?`actor-${p.id}`:label});
   const projectMark=(p,detail,tone='info')=>{const size=footprint(p);mark({x:p.x+(size[0]-1)/2,z:p.z+(size[1]-1)/2,projectId:p.id},projectLabel(p,PROJECTS,s),detail,tone,Math.max(...size));};
@@ -110,7 +120,10 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
       if(!n.enabled)tone='muted';
       if(id==='power') {
         if(n.enabled&&n.demand>0&&n.power<.99)tone='bad';
-        detail=`${n.enabled?'Enabled':'Switched off'} · demand ${formatPower(n.demand||0)} · ${n.demand>0?`${Math.round(n.power*100)}% supplied`:'no current demand'}${n.battery?` · battery ${n.charge.toFixed(1)}/${n.battery} kWh`:''}${n.generation?` · generating ${formatPower(n.generation)}`:''}`;
+        const storage = n.battery?` · battery ${n.charge.toFixed(1)}/${n.battery} kWh`:'';
+        // A paused switch changes immediately, before the next network dispatch.
+        detail = !n.enabled ? 'Switched off'+storage :
+          `Enabled · demand ${formatPower(n.demand||0)} · ${n.demand>0?`${Math.round(n.power*100)}% supplied`:'no current demand'}${storage}${n.generation?` · generating ${formatPower(n.generation)}`:''}`;
       }else {
         const waste=id==='sanitation'||['greywater','sewage'].includes(liquid);
         const full=indices.some(i=>n.capacity[i]>0&&n.water[i]>=n.capacity[i]-.1);
@@ -158,8 +171,9 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
       projectMark(p,detail,done?'good':'warn');
     }
     if(id==='chains') {
-      const produces=recipes.some(r=>r.output[material]),consumes=recipes.some(r=>r.input[material])||(!done&&d.materials?.[material]);
-      const inputs=recipes.flatMap(r=>Object.keys(r.output)).filter(k=>k!==material&&upstream.has(k));
+      const chains=CULTIVATION_KEYS.includes(p.key)?bedChains:recipes;
+      const produces=chains.some(r=>r.output[material]),consumes=chains.some(r=>r.input[material])||(!done&&d.materials?.[material]);
+      const inputs=chains.flatMap(r=>Object.keys(r.output)).filter(k=>k!==material&&upstream.has(k));
       if(produces||consumes||inputs.length){
         const role=[produces?'Potential producer':'',consumes?'Consumer':'',inputs.length?`Upstream source: ${[...new Set(inputs)].map(pretty).join(', ')}`:''].filter(Boolean).join(' / ');
         const tone=produces?'good':consumes?'warn':'info';

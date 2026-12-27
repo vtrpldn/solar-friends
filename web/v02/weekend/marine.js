@@ -41,10 +41,20 @@ export const FISHING={
 // water level used for the beach, including partial windows after a reload.
 const netLevel=.76;
 const netStart=Math.acos(1-2*netLevel)*TIDE_PERIOD/(2*Math.PI);
-export const netOpen=time=>tideAt(time).level>=netLevel;
+const netEnd=TIDE_PERIOD-netStart;
+// At the exact crossings, modulo and the water-level cosine can round
+// in opposite directions. Use the same inclusive phase for work and text.
+function netPhase(time){
+  const t=time%TIDE_PERIOD, tolerance=4*Number.EPSILON*Math.max(time,TIDE_PERIOD);
+  if(Math.abs(t-netStart)<=tolerance)return netStart;
+  if(Math.abs(t-netEnd)<=tolerance)return netEnd;
+  return t;
+}
+const insideNetWindow=t=>t>=netStart && t<=netEnd;
+export const netOpen=time=>insideNetWindow(netPhase(time));
 export function netWindow(time){
-  const t=time%TIDE_PERIOD, open=netOpen(time);
-  const end=open?TIDE_PERIOD-netStart:t<netStart?netStart:netStart+TIDE_PERIOD;
+  const t=netPhase(time), open=insideNetWindow(t);
+  const end=open?netEnd:t<netStart?netStart:netStart+TIDE_PERIOD;
   const minutes=Math.ceil((end-t)*60/HOUR);
   return 'Net fishing '+(open?'closes':'opens')+' in '+Math.floor(minutes/60)+'h '+minutes%60+'m';
 }

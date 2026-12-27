@@ -10,7 +10,7 @@ import { equipmentSummary, EQUIPMENT_LIFE } from './equipment.js';
 import { ITEMS } from './items.js';
 import { quantityText } from './material-measures.js';
 import { illustrate } from './ui-art.js';
-import { craftItem, craftName, craftEntries, craftWorkspaces, chosenWorkspace, workspaceName, recipeStatus, readableBlocker, craftJobStatus } from './crafting-view.js';
+import { craftItem, craftName, craftEntries, craftWorkspaces, chosenWorkspace, workspaceName, recipeStatus, craftShortages, readableBlocker, craftJobStatus } from './crafting-view.js';
 
 // A restored/new village has a new state object. UI choices never enter saves.
 const views = new WeakMap();
@@ -118,11 +118,10 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
       const missing=recipeStatus(s, entry.recipeId, chosenWorkspace(s, recipe, ui.sites.get(id)));
       const have=materialCount(s,craftItem(recipe));
       const batches=ui.counts[id]||1;
-      const short=Object.entries(recipe.input).filter(([key,n])=>materialCount(s,key)<n*batches);
+      const short=craftShortages(s,recipe,batches);
       status=missing==='This site already has a job.' ? 'Queue · '+have+' stored' : missing || 'Ready · '+have+' stored';
-      if(short.length && !missing.startsWith('Build a '))status=short.map(([key,n])=>
-        quantityText(key,n*batches-materialCount(s,key))+' '+MATERIALS[key].name.toLowerCase()).join(', ')+' short';
-      row.classList.toggle('craft-ready',!missing && !short.length);
+      if(short && !missing.startsWith('Build a '))status=short+' short';
+      row.classList.toggle('craft-ready',!missing && !short);
     }
     if(job?.craftReason)status='Auto · '+status;
     else if(needs.has(entry.recipeId) && !entry.order)status='Needed · '+status;
@@ -162,9 +161,13 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
     if(selected.order){
       const order=selected.order, index=s.craftOrders.indexOf(order);
       const next=craftOrderStatus(s,order);
-      add(body,'h4',order.left+' of '+order.total+' batches still to start');
-      add(body,'p',readableBlocker(next.reason) || 'Next up · '+PROCESSES[next.recipe].name);
-      add(body,'p',order.parts?'Residents can prepare missing parts at the workbench.':'Waiting for finished ingredients from stores.');
+      add(body,'h4',order.total===1?'1 batch waiting':order.left+' of '+order.total+' batches still to start');
+      const short=craftShortages(s,recipe);
+      if(short)add(body,'p','Short for the next batch · '+short,'craft-shortage');
+      if(!next.reason)add(body,'p','Next up · '+PROCESSES[next.recipe].name);
+      else if(!short || !next.reason.startsWith('Missing '))
+        add(body,'p',readableBlocker(s,PROCESSES[next.recipe] || recipe,next.reason));
+      if(order.parts)add(body,'p','Residents can prepare missing parts at the workbench.');
       const sites=craftWorkspaces(s,recipe);
       if(sites.length){
         const select=workspaceSelect(body,sites,order.site,'order-site','Workspace');

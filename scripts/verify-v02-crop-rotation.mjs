@@ -108,4 +108,26 @@ assert.equal(daysToHarvest(garden,{key:'greenhouse'},growing),.5*CROPS.cassava.d
 assert.deepEqual(growing,before);
 growing.moisture=0;
 assert.equal(daysToHarvest(garden,plot,growing),Infinity);
+
+// Two pollinated beds leave .992 kg at the site. A third produces 4.032 kg,
+// so its returning load contains five kilos even after it rotates to beans.
+{
+ const {s}=village({seed:0,camp:'clearing'});
+ assert.equal(planField(s,35,24,[3,2]),'');
+ const field=s.projects.at(-1);
+ for(const [i,pollination] of [.11,.11,.12].entries()){
+  const bed=field.cultivation.beds[i];
+  Object.assign(bed,{crop:'pumpkin',stage:'harvestable',growth:1,ripeAt:0,standingBiomassKg:6,pollination});
+  assert(setCropPlan(bed,'beans'));
+  assert.equal(queueBedJob(s,field.id,i,'harvest'),'');
+  const op=s.operations.at(-1);
+  finishFarmJob(s,field,op);
+  Object.assign(op,{work:op.farm.work,phase:'return',done:i<2});
+  assert.equal(op.harvestOutput.pumpkin,3+i);
+  assert.equal(bed.crop,'beans');
+  assert(restore(save(s)),`reload after pumpkin bed ${i+1}`);
+ }
+ s.operations.at(-1).harvestOutput.pumpkin=6;
+ assert.equal(restore(save(s)),null,'reject more than a fully pollinated bed plus carry');
+}
 console.log('PASS crop rotation, delivery across reload, rest and resume, legume fertility, resizing and seasonal harvest estimates');

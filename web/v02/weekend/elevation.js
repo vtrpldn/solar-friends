@@ -30,9 +30,15 @@ function terrainLayers(pads) {
   }
   return layer;
 }
-export function elevationVertex(x, z, seed = 0, pads = []) {
+// Terrain tools also need the underlying editable height and its share
+// of the visible surface. Normal mesh and navigation samples allocate nothing.
+export function elevationVertex(x, z, seed = 0, pads = [], edit = null) {
   const layer = terrainLayers(pads);
   const natural = layer.vertices[`${x},${z}`] ?? naturalVertex(x, z, seed);
+  if (edit) {
+    edit.base = natural;
+    edit.share = 1;
+  }
   let total = 0,
     height = 0,
     strongest = 0;
@@ -41,7 +47,10 @@ export function elevationVertex(x, z, seed = 0, pads = []) {
       Math.max(p.left - x, 0, x - p.right),
       Math.max(p.top - z, 0, z - p.bottom),
     );
-    if (distance < 0.0001) return p.height;
+    if (distance < 0.0001) {
+      if (edit) edit.share = 0;
+      return p.height;
+    }
     const weight = 1 - smooth(distance / 8);
     total += weight;
     height += p.height * weight;
@@ -55,9 +64,8 @@ export function elevationVertex(x, z, seed = 0, pads = []) {
     riverBankAt(x / 2 + 32, z / 2 + 32, 1, seed)
   )
     return natural;
-  return total
-    ? natural * (1 - strongest) + (height / total) * strongest
-    : natural;
+  if (edit) edit.share = 1 - strongest;
+  return natural * (1 - strongest) + (height / total) * strongest;
 }
 export function foundationPad(x, z, w, d, seed = 0, pads = []) {
   const pad = {

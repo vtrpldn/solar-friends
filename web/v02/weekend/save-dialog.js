@@ -279,8 +279,8 @@ export function installSaveDialog(button, {
       let conflict = false;
       try { conflict = slots.changed(current().mode); } catch {}
       const rowNow = row('Unsaved changes', conflict
-        ? 'Another tab changed this village. Save a separate named copy or export your progress before leaving.'
-        : 'Save a named copy before leaving. You can also export the running village.');
+        ? 'Autosave blocked. The saved village changed or its files do not match. Save a separate copy or export this tab’s progress before leaving.'
+        : 'Autosave failed. Keep this tab open until you save a copy or export your progress.');
       rowNow.dataset.damaged = '';
       rowNow.append(control('Export current progress', () => download(current())));
     }
@@ -309,7 +309,7 @@ export function installSaveDialog(button, {
       unsaved = false;
       form.reset();
       status.textContent = separateCopy
-        ? 'Saved a separate copy. The other tab keeps its autosave. Choose Load on your copy to continue playing it.'
+        ? 'Saved a separate copy. Autosave is still blocked in this tab. Load your copy to continue playing it.'
         : 'Village saved. Progress now autosaves to this slot.';
       render();
     });

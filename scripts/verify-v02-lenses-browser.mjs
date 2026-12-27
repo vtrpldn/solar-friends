@@ -30,6 +30,17 @@ await page.keyboard.press('Escape');assert.equal(await page.locator('body').getA
 await page.keyboard.press('l');assert(await page.locator('#lens-panel').isVisible());
 await page.locator('[data-lens="power"]').click();await page.waitForTimeout(850);
 await page.screenshot({path:`${out}/power.png`});
+// A paused village can stop drawing before the next throttled lens refresh.
+await page.locator('#lens-results summary').click();
+const solar=page.locator('#lens-list button').filter({hasText:/solar farm/i});
+await solar.click();
+await page.locator('#toggle-building').click();
+assert.match(await solar.innerText(),/Switched off · battery/);
+assert.doesNotMatch(await solar.innerText(),/generating|supplied/);
+await page.locator('#toggle-building').click();
+assert.match(await solar.innerText(),/Enabled/);
+await page.locator('#close-selection').click();
+await page.locator('#lens-results summary').click();
 await page.locator('#pause').click(); // Keep buttons clickable while live values refresh.
 await page.locator('#lens-results summary').click();await page.locator('#lens-list button').filter({hasText:'Workshop'}).click();
 assert(await page.locator('#selection').isVisible());

@@ -37,7 +37,7 @@ export function openFestaPlanner(site,open,eventId){
 
 export function neighbourStats(s) {
   const c = ensureCommunity(s);
-  return [['Neighbours’ goodwill', `${Math.round(c.goodwill)} / 100`], ['Days of work owed', c.owed], ['Planned', c.events.filter(e => e.kind !== 'roda').length]];
+  return [['Neighbours’ goodwill', `${Math.round(c.goodwill)} / 100`], ['Days of work owed', c.owed], ['Planned', c.events.filter(e => e.phase === 'planned' && e.kind !== 'roda').length]];
 }
 export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready = () => true}) {
   const c = ensureCommunity(s), focused = document.activeElement?.dataset?.neighbour;
@@ -79,7 +79,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     const place = s.projects.find(p => p.id === e.site), row = el('p', undefined, coming);
     row.dataset.booking=e.id;
     row.tabIndex=-1;
-    const who = e.kind === 'course' ? `${s.people.find(r => r.id === e.teacher)?.name} teaches ${COURSES[e.teacher].toLowerCase()}` : e.guests ? `${e.guests} neighbours` : 'friends only';
+    const who = e.kind === 'course' ? `${s.people.find(r => r.id === e.teacher)?.name} teaches ${COURSES[e.teacher].toLowerCase()}` : e.guests === 1 ? '1 neighbour' : e.guests ? `${e.guests} neighbours` : 'friends only';
     el('strong', `${EVENT_KINDS[e.kind].name} · ${e.phase === 'running' ? 'happening now' : `${dayText(s, e.day)}, ${hours(e.kind)}`}`, row);
     row.append(` · ${place ? projectLabel(place, defs) : 'place removed'} · ${who}`);
     if (e.phase === 'planned') {

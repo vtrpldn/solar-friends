@@ -11,6 +11,26 @@ import {speciesFor,fauna,inSeason} from '../web/v02/weekend/fauna.js';
 import {animalRig,releaseRig} from '../web/v02/weekend/fauna-models.js';
 import {fieldWildlife} from '../web/v02/weekend/field-wildlife.js';
 const sample=s=>survey(s,PROJECTS,footprint,campLocation(s));
+// Hourly surveys record each species once, at the same point used by Watch.
+{
+ const {s}=village({seed:7});
+ advance(s,{seconds:.2});
+ const snapshot=save(s);
+ for(const corrupt of [
+  n=>n.visits[1]=n.visits[0],
+  n=>n.visits[0].x+=1,
+  n=>n.records[n.visits[0].id].z-=1,
+  n=>n.records[n.visits[0].id].count++,
+  n=>n.visits.pop(),
+ ]){
+  const data=JSON.parse(snapshot);
+  corrupt(data.nature);
+  assert(!restore(JSON.stringify(data)),String(corrupt));
+ }
+ const loaded=restore(snapshot);
+ advance(loaded,{seconds:.2});
+ assert.deepEqual(loaded.nature,s.nature,'reload within the hour does not resurvey');
+}
 const all=new Set();
 for(const biome in BIOMES){
  const {s}=village({seed:7});

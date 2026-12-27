@@ -17,6 +17,11 @@ const filters={
 export function renderCommunity(s,view){
   const query=view.querySelector('input'),filter=view.querySelector('select');
   const roster=document.getElementById('roster');
+  const selected=roster.querySelector('.resident-picker[aria-pressed="true"]')?.closest('.person');
+  const detail=document.getElementById('resident-detail');
+  const profile=detail.querySelector('.resident-profile');
+  const prompt=document.createElement('p');
+  prompt.setAttribute('role','status');
   function update(){
     const term=normalize(query.value.trim());
     let found=0;
@@ -26,6 +31,15 @@ export function renderCommunity(s,view){
       if(!row.hidden)found++;
     }
     view.querySelector('output').textContent=found+' of '+s.people.length;
+    // Keep the selection for clearing the filter, but remove its actions from
+    // the panel while that person is hidden. Leave focus in the filter.
+    if(!found||!selected||selected.hidden){
+      prompt.textContent=found?'Select a resident from the list to see their profile.':'No residents match. Try another name or filter.';
+      if(!prompt.parentNode)detail.replaceChildren(prompt);
+    }else if(profile&&!profile.parentNode){
+      detail.replaceChildren(profile);
+      detail.scrollTop=0;
+    }
   }
   query.oninput=filter.onchange=update;
   const beds=welcomeHomes(s,s.people[0].id).reduce((n,p)=>n+p.free,0);
@@ -42,8 +56,10 @@ export function renderCommunity(s,view){
 }
 
 export function suggestBed(s,r,detail,select){
-  if(r.home!=null)return;
-  const best=welcomeHomes(s,r.id)[0];
+  if(r.home!=null||select.disabled)return;
+  // The picker also checks the route from this resident, not just from camp.
+  const eligible=new Set([...select.options].filter(o=>!o.disabled).map(o=>o.value));
+  const best=welcomeHomes(s,r.id).find(({home})=>eligible.has(String(home.id)));
   if(!best)return;
   const button=document.createElement('button');
   button.type='button';

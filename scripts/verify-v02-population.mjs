@@ -36,7 +36,7 @@ for(const create of [createWeekend,createSandbox])for(let n=5;n<=20;n++){
   assert(!restoreWithReason(save(s)).state);
 }
 console.log('PASS all roster sizes in both modes, full village ticks, 380 speaker orders and save validation');
-import {village,advance,DAY} from './fixtures.mjs';
+import {village,advance,advanceUntil,DAY} from './fixtures.mjs';
 import {welcomeHomes,welcomeResident,applicants,assignHome} from '../web/v02/weekend/simulation.js';
 {
   const {s,sites:[home]}=village({buildings:['home-shared']});
@@ -56,6 +56,21 @@ import {welcomeHomes,welcomeResident,applicants,assignHome} from '../web/v02/wee
   assert.equal(loaded.state.people.at(-1).friendships.iara,37);
   s.time=DAY*7;
   assert.deepEqual(applicants(s),['teresa','miguel','camila']);
+}
+// Neither participant should leave a welcome for a chat, even when lonely
+// or approached by a third resident before the walk starts.
+for(const id of ['iara','joana','bento']){
+  const {s,sites:[home]}=village({buildings:['home-shared']});
+  assert.equal(welcomeResident(s,'joana',home.id),'');
+  const guide=s.people[0],guest=s.people.at(-1);
+  s.people.find(r=>r.id===id).needs.social=5;
+  tick(s,.1);
+  assert.equal(guide.welcome?.guest,guest.id,id);
+  assert.equal(guest.welcome?.guide,guide.id,id);
+  advanceUntil(s,()=>!guest.welcome,{seconds:55,message:'Joana finishes the welcome walk'});
+  assert(!guide.welcome);
+  assert.equal(guide.friendships.joana,37);
+  assert.equal(guest.friendships.iara,37);
 }
 {
   const {s,sites:[home]}=village({buildings:['home-studio']});

@@ -44,6 +44,9 @@
     <link rel="stylesheet" href="./first-person.css" />
     <link rel="stylesheet" href="./resident-bubbles.css" />
   <style>
+#world-loading{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:14px;background:#e4edda;color:#234337;font:bold 20px system-ui}
+#world-loading progress{accent-color:#315943;width:190px}
+
 #photo-album{width:min(900px,88vw);max-height:80vh;border:3px solid #315943;background:#fcf4dc;color:#234337;border-radius:22px;padding:24px}
 #photo-album::backdrop{background:#172e2bb3}
 #photo-album .album-actions{position:sticky;top:0;background:#fcf4dc;display:flex;align-items:center;gap:12px}
@@ -54,6 +57,7 @@
 #photo-album img{width:100%}
 </style></head>
   <body data-tray="closed">
+    <div id="world-loading" role="status">Loading your village…<progress aria-label="Loading village"></progress></div>
     <canvas
       id="world"
       aria-label="Our land. Drag to pan, right-drag to orbit. Use arrow keys to aim, and Enter to select or place at the reticle."
@@ -189,8 +193,8 @@
       <button id="hide-camp" aria-label="Dismiss camp tips">×</button>
       <strong>Setting up camp</strong>
       <div id="camp-loads"></div>
-      Builders join projects automatically.
-      <button id="camp-essentials">Browse camp essentials</button>
+      <div id="camp-guidance">Builders join projects automatically.</div>
+      <button id="camp-essentials">Browse optional builds</button>
       <small>1–4 change speed · Space pauses</small>
     </aside>
     <aside id="projects-panel" class="paper" hidden>
@@ -374,9 +378,7 @@
       </div>
       <button id="undo-road" hidden disabled>Undo last road stroke</button>
       <button id="cancel" hidden>Cancel placement</button>
-      <div id="message" role="status">
-        Move over the land to try a camp site. R turns it; click to pitch the tents.
-      </div>
+      <div id="message" role="status" hidden></div>
       <nav id="village-actions" aria-label="Village actions" hidden>
         <button
           data-panel-toggle="build" data-shortcut="B" aria-keyshortcuts="B"
@@ -423,7 +425,7 @@
       <button id="pinned-view" hidden></button>
       <span class="dock-divider" aria-hidden="true"></span>
       <details class="view-menu">
-        <summary>View &amp; options</summary>
+        <summary>View &amp; options<span id="autosave-warning" role="status" hidden> · Autosave blocked</span></summary>
         <div class="controls">
           <div class="view-control-row session-row"><button id="saved-villages" class="primary-action">Save &amp; load</button><button id="main-menu">Main menu</button></div>
           <strong>Camera &amp; controls</strong>

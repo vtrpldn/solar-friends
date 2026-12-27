@@ -1,3 +1,4 @@
+// check-input: .github/building-program/catalog.json
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FUNCTIONAL_PROGRAM} from '../web/v02/library/functional-program.js';

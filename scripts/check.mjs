@@ -15,6 +15,7 @@
 // Tiers: a script whose leading comment carries `// check-tier: soak` plays days of game time and is
 // skipped unless --soak or --soak-only is given; CI runs the soaks on main and nightly. Every other
 // script is in the default tier. `--list` shows each script's tier.
+import {facts,usesBrowser,changedChecks} from './check-dependencies.mjs';
 import {spawn,execFileSync} from 'node:child_process';
 import {rmSync} from 'node:fs';
 import {mkdir,readFile,readdir,rename,writeFile,rm,stat} from 'node:fs/promises';
@@ -35,33 +36,6 @@ const limit=(Number(option('--timeout'))||1800)*1000;
 const output=path.join(root,'artifacts/check');
 const timingFile=path.join(root,'artifacts/check-timings.json');
 
-const cache=new Map();
-async function facts(file){
-  if(cache.has(file))return cache.get(file);
-  const result={imports:[],mentions:[],browser:false,tier:'default'};cache.set(file,result);
-  let source;try{source=await readFile(file,'utf8');}catch{return result;}
-  result.tier=/^\/\/ check-tier: (\w+)\s*$/m.exec(source.slice(0,600))?.[1]??'default';
-  result.browser=/from\s*['"]playwright['"]|import\(\s*['"]playwright['"]\s*\)/.test(source);
-  const dir=path.dirname(file);
-  for(const match of source.matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g))result.imports.push(path.resolve(dir,match[1]));
-  // Files a script reads or serves by path rather than importing.
-  for(const match of source.matchAll(/['"`]((?:\.\.\/)?(?:web|scripts|docs|assets|src)\/[^'"`$\s]+\.[a-z]+)['"`]/g)){
-    const relative=match[1];result.mentions.push(relative.startsWith('../')?path.resolve(dir,relative):path.resolve(root,relative));
-  }
-  return result;
-}
-async function reach(file,seen=new Set()){
-  if(seen.has(file))return seen;seen.add(file);
-  const own=await facts(file);
-  // A mentioned script (a path string it spawns, serves or imports) is followed like an import.
-  for(const next of own.mentions){if(/\.m?js$/.test(next))await reach(next,seen);else seen.add(next);}
-  for(const next of own.imports)await reach(next,seen);
-  return seen;
-}
-async function usesBrowser(file){
-  for(const dependency of await reach(file))if(/\.m?js$/.test(dependency)&&(await facts(dependency)).browser)return true;
-  return false;
-}
 function changedFiles(){
   const git=(...a)=>execFileSync('git',a,{cwd:root,encoding:'utf8'}).split('\n').filter(Boolean);
   const base=option('--base');
@@ -84,14 +58,7 @@ for(const name of scripts){
 if(flag('--no-browser'))scripts=scripts.filter(name=>!browser.get(name));
 if(flag('--changed')){
   const changed=changedFiles();
-  const absolute=new Set(changed.map(file=>path.resolve(root,file)));
-  // The browser loads the whole game, so any game file can affect a browser check.
-  const gameChanged=changed.some(file=>file.startsWith('web/v02/')||file==='scripts/serve.mjs'||file==='scripts/site-routes.mjs');
-  const selected=[];
-  for(const name of scripts){
-    const reached=await reach(path.resolve('scripts',name));
-    if((browser.get(name)&&gameChanged)||[...reached].some(file=>absolute.has(file)))selected.push(name);
-  }
+  const selected=await changedChecks(scripts,changed,browser);
   console.log(`${changed.length} changed file${changed.length===1?'':'s'} → ${selected.length} of ${scripts.length} checks`);
   scripts=selected;
 }

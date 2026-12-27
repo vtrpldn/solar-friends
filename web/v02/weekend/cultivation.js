@@ -5,6 +5,7 @@ import {materialMass} from './material-measures.js';
 import {GAME_DAY,growthRate} from './biological-production.js';
 import {CROPS,SEED_IDS} from './crops.js';
 export {CROPS};
+const MAX_POLLINATION=.12;
 const bedCondition=b=>Math.min(1,b.moisture/.4)*(.3+.7*b.fertility)*(1/(1+Math.max(0,b.density-1)));
 const bedSeason=(p,crop,season)=>p.key==='greenhouse'?1:Math.max(crop.season||0,season);
 // Straight-line forecast for a growing bed. Weather and soil may change.
@@ -169,8 +170,8 @@ export function cultivationStep(s,dt,useWater,defs){
     if(!growing)continue;
     const before=b.growth;
     b.growth=Math.min(1,b.growth+days/crop.days*condition*bedSeason(p,crop,season));
-    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*.12*Math.min(1,(s.nature?.pollen||0)+.25*(p.hiveSupport||0)):0;
-    if(extra)b.pollination=Math.min(.12,(b.pollination||0)+extra);
+    const extra=b.crop==='pumpkin'&&p.key!=='greenhouse'?(b.growth-before)*MAX_POLLINATION*Math.min(1,(s.nature?.pollen||0)+.25*(b.hiveSupport??p.hiveSupport??0)):0;
+    if(extra)b.pollination=Math.min(MAX_POLLINATION,(b.pollination||0)+extra);
     const biomass=(b.growth-before)*potentialBiomass(b)+extra*(potentialBiomass(b)-area*crop.residue);b.grownBiomassKg+=biomass;b.standingBiomassKg+=biomass;
     if(b.growth>=1){b.stage='harvestable';b.ripeAt=s.time;}
    }
@@ -189,7 +190,7 @@ export function validCultivation(s){
   for(const [i,b]of f.beds.entries()){
    if(b.plantingPaused!==undefined&&typeof b.plantingPaused!=="boolean")return false;
    if(!validCropStress(b))return false;
-   if(b.browsed!==undefined&&typeof b.browsed!=='boolean'||b.pollination!==undefined&&(!Number.isFinite(b.pollination)||b.pollination<0||b.pollination>.12))return false;
+   if(b.browsed!==undefined&&typeof b.browsed!=='boolean'||b.pollination!==undefined&&(!Number.isFinite(b.pollination)||b.pollination<0||b.pollination>MAX_POLLINATION))return false;
    if(b.id!==i||['x','z','w','d'].some(k=>b[k]!==layout[i][k])||!cropId(b.crop)||![.5,1,1.5].includes(b.density)||typeof b.irrigation!=='boolean'||!['leave','collect'].includes(b.residues))return false;
    if(b.rotation!==undefined&&b.rotation!=='rest'&&!cropId(b.rotation))return false;
    if(b.legumeCredit!==undefined&&(!Number.isFinite(b.legumeCredit)||b.legumeCredit<=0||b.legumeCredit>LEGUME_CREDIT||!['harvested','prepared','planted'].includes(b.stage)))return false;
@@ -209,8 +210,11 @@ export function validCultivation(s){
   if(spec.work!==o.farm.work||JSON.stringify(spec.input)!==JSON.stringify(o.input))return false;
   if(o.waitingSeeds!==undefined&&(o.waitingSeeds!==true||o.done||!['plant','amend'].includes(o.farm.action)||o.phase!=='pickup'||o.work!==0))return false;
   if(!o.input||Object.entries(o.input).some(([id,n])=>!['compost',...SEED_IDS].includes(id)||!Number.isInteger(n)||n<0||n>100))return false;
-  // A small bed can complete a kilo with the fractional harvest from other beds.
-  if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps','stalks'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'||id==='stalks'?1000000:Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg))))return false;
+  // A returning load can include pollination and a fractional kilo from other beds.
+  // The bed may already have rotated, so use the harvested crop recorded on the job.
+  const bonus=o.farm.crop==='pumpkin'&&p.key!=='greenhouse'?MAX_POLLINATION:0;
+  const maxKg=Math.ceil(b.w*b.d*CROPS[o.farm.crop].yieldKg*(1+bonus));
+  if(o.harvestOutput&&Object.entries(o.harvestOutput).some(([id,n])=>![o.farm.crop,'scraps','stalks'].includes(id)||!Number.isInteger(n)||n<0||n>(id==='scraps'||id==='stalks'?1000000:maxKg)))return false;
  }
  return true;
 }

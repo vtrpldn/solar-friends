@@ -1,4 +1,4 @@
-import {openLatrine} from './portable-camp.js';
+import {openLatrine,servicing} from './portable-camp.js';
 import {hydrationDemand} from './hydration.js';
 import {foodReserve} from './food-storage.js';
 import {wasteWarnings} from './session-ui.js';
@@ -89,14 +89,21 @@ export function basicNeeds(s) {
  const washing=enabled.some(n=>['home','wash-station','eco_toilet','camp'].includes(n.kind)&&n.water[0]>=1&&n.capacity[2]-n.water[2]>=.8);
  const waiting=residents.filter(waitingForSanitation);
  const camp=sys.nodes?.[0];
- const stalls=s.gear?.filter(g=>openLatrine(s,g)).length;
- const missing=!usable.length&&stalls===0;
+ const stalls=s.gear?.filter((g,i)=>openLatrine(s,g)&&!servicing(s,i)).length??1;
+ const included=s.gear?.filter(g=>g.id==='latrine'&&!g.packed&&!g.dismantle&&!openLatrine(s,g))||[];
+ const placing=included.length&&!included.some(g=>g.site);
+ const ready=camp?.enabled&&camp.capacity[3]-camp.water[3]>=1.5?stalls:0;
+ const missing=!usable.length&&!ready;
+ const setup=missing&&included.length&&!stalls;
+ const countLabel=(n,label)=>n+' '+label+(n===1?'':'s');
+ const facilities=[usable.length&&countLabel(usable.length,'toilet'),ready&&countLabel(ready,'latrine')].filter(Boolean).join(' + ');
  const needsService=camp?.capacity[3]>0 && camp.capacity[3]-camp.water[3]<1.5;
- const sanitaryStatus=missing||waiting.length||(!usable.length&&needsService)?'alert':!usable.length||warnings.length||!washing||needsService?'watch':'good';
- const sanitarySummary=missing?'No toilet available':waiting.length?'Residents waiting':needsService?'Service latrine':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
+ const sanitaryStatus=waiting.length||missing&&!setup?'alert':setup?'neutral':!usable.length||warnings.length||!washing||needsService?'watch':'good';
+ const sanitarySummary=waiting.length?'Residents waiting':setup?(placing?'Place latrine':'Setting up'):needsService&&stalls?'Service latrine':missing?'No toilet available':warnings.length?'Tanks filling':!usable.length?'Camp latrine':!washing?'No wash water':'Available';
  const details=[
   usable.length?`${usable.length} of ${toilets.length} toilet sites with space`:'',
-  missing?'Pitch a screened latrine or provide a working toilet':stalls?stalls+' screened '+(stalls===1?'latrine':'latrines')+' ready':'',
+  setup?(placing?'Place the included screened latrine from Camp gear':'Residents are setting up the included screened latrine'):
+    ready?countLabel(ready,'screened latrine')+' with tank space':missing?'Check camp gear and toilet service':'',
   camp?.capacity[3]?`Temporary camp latrine · ${camp.water[3].toFixed(1)} / ${camp.capacity[3]} L used`:'',
   needsService?'Service the waste tanks at camp':'',
   washing?'Washing stocked':'No stocked washing facility',
@@ -104,7 +111,9 @@ export function basicNeeds(s) {
   ...warnings,
  ];
  const sanitation=item('sanitation','Sanitation',sanitaryStatus,sanitarySummary,details.filter(Boolean).join(' · '),'water');
- sanitation.headline=warnings.length?`${warnings.length} tank${warnings.length===1?'':'s'}`:usable.length?`${usable.length} toilet${usable.length===1?'':'s'}`:'Camp';
+ sanitation.headline=setup?'Included':usable.length&&ready?countLabel(usable.length+ready,'site'):facilities||'0 sites';
+ sanitation.facilities=facilities||sanitation.headline;
+ if(usable.length&&ready&&!waiting.length&&!needsService&&!warnings.length&&washing)sanitation.summary=usable.length+' built + '+ready+' camp';
  if(portions&&count&&s.mode!=='sandbox'){
   food.estimate=days<1?`~${Math.max(1,Math.round(days*24))} h left`:`~${Number(days.toFixed(1))} d left`;
  }

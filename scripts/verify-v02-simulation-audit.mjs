@@ -1,3 +1,4 @@
+// check-input: docs/balance/evidence/2026-11-17-{final,starved}-catalog-save.json
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {plan,cancelProject,restore,save,PROJECTS,PROCESSES,

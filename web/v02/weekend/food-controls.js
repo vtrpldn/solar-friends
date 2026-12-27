@@ -1,11 +1,11 @@
-import {pantryForecast} from './food-planning.js';
+import {inboundFood,pantryForecast} from './food-planning.js';
 import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
 import {ensureFoodStorage,FOOD_DAYS,FOOD_SERVINGS} from './food-storage.js';
 import {coolingStatus,coolingText} from './cold-storage.js';
 import {inventoryOwnership} from './economy-inventory.js';
 import {quantityText} from './material-measures.js';
 import {foodMarket} from './market-activity.js';
-import {productionBlocker, queueProduction, PROCESSES} from './simulation.js';
+import {materialCount, materialText, productionBlocker, queueProduction, PROCESSES} from './simulation.js';
 import {canSwitchBuilding, switchBuilding} from './infrastructure.js';
 
 // Both entry points offer a switch OR a production order. Only the second
@@ -21,7 +21,16 @@ export function productionAction(s, siteId, recipeId) {
       reason: disabled ? 'This building cannot be switched on here.' : '',
     };
   }
-  const reason = productionBlocker(s, siteId, recipeId);
+  let reason = productionBlocker(s, siteId, recipeId);
+  if (reason.startsWith('Missing ') && KITCHEN_KINDS.includes(recipe.kind)) {
+    // The engine reports the first full stock requirement. Show the actual
+    // shortfall for the selected batch in the same units as its ingredients.
+    const missing = Object.entries(recipe.input)
+      .map(([id,n]) => [id,n-materialCount(s,id)])
+      .filter(([,n]) => n>0)
+      .map(([id,n]) => materialText(id,n).toLowerCase());
+    reason = 'Missing '+missing.join(' + ')+'.';
+  }
   let label = null;
   if (recipeId === 'meals' && !s.operations?.some(o => o.site === siteId && !o.done && !o.water))
     label = `Queue meal batch · ${quantityText('food', recipe.input.food)} ingredients · ${recipe.water} L water`;
@@ -42,6 +51,11 @@ export function runProductionAction(s, siteId, recipeId) {
     : 'Job queued. Residents will collect supplies and get to work.');
 }
 
+function inboundText(s){
+ const portions=inboundFood(s).reduce((sum,t)=>sum+t.foodLots.reduce((n,l)=>n+l.n,0)/FOOD_SERVINGS[t.material],0);
+ return portions?' Includes '+Number(portions.toFixed(2))+' portions on order, still in transit.':'';
+}
+
 function reserveTip(horizon){
  return horizon>FOOD_DAYS.food
   ? 'Ingredients keep for three days. Dry provisions for longer reserves.'
@@ -60,7 +74,7 @@ export function foodPlanText(s, forecast = pantryForecast(s)) {
   const amount = n => Number(n.toFixed(2));
   const horizon = s.foodReserveDays ?? 1.5;
   return `${forecast.target} portions needed for ${horizon} ${horizon === 1 ? 'day' : 'days'} · ${amount(stored)} in stores · ${amount(moving)} on local deliveries. ` +
-    `${forecast.served} of ${forecast.target} planned portions usable before expiry. ` +
+    `${forecast.served} of ${forecast.target} planned portions usable before expiry.` + inboundText(s)+' '+
     (forecast.shortfall ? `${forecast.shortfall} portions short. ${reserveTip(horizon)}` : 'Your chosen reserve is covered.');
 }
 
@@ -75,6 +89,9 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   if (forecast.target) {
    make(status,'strong',forecast.shortfall?`${forecast.shortfall} portions short. `:'Reserve covered. ');
    status.append(`${forecast.served} of ${forecast.target} planned portions can be eaten before expiry over the next ${horizon} ${horizon===1?'day':'days'}.`);
+   status.append(inboundText(s));
+   status.append(s.emergencyFood===false?' Automatic purchases are off.':
+     ' Residents order ingredients while crops grow, within the daily budget and available savings.');
    if(forecast.shortfall)status.append(' '+reserveTip(horizon));
   } else status.textContent='No food reserve planned. Open Reserves to set a target.';
   const {rows,sales}=foodMarket(s,materials,ownership);

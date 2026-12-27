@@ -1,6 +1,8 @@
 import {productionStock} from './food-planning.js';
 import {FOOD_SERVINGS,FOOD_DAYS,ensureFoodStorage} from './food-storage.js';
 import {pendingUnits,shelfUnits} from './food-policy.js';
+import {DRYING} from './solar-drying.js';
+import {HOUR} from './weather.js';
 import {tendedProjects} from './wild-land.js';
 
 // Stock targets apply to repeatable batches, never to land management,
@@ -53,12 +55,15 @@ export function targetPlan(s,site,recipes,api){
       n+Math.floor(Math.max(0,(s.materials[id]||0)-(batch.input[id]||0))/size),0);
     if(left<s.people.length*3)return wait('Keeping a day of food in reserve.');
   }
+  // Dryer work counts loading and unloading only. Even at peak sun the
+  // ingredients must also survive the full time on the trays.
+  const finish=s.time+batch.work+(DRYING[recipe]?.sunHours||0)*HOUR;
   for(const [id,n] of Object.entries(batch.input)){
     if(!FOOD_DAYS[id])continue;
     let needed=n;
     for(const lot of ensureFoodStorage(s).lots[id]){
       if(needed<=0)break;
-      if(lot.expires<=s.time+batch.work)return wait('Ingredients expire before this batch can finish.');
+      if(lot.expires<=finish)return wait('Ingredients expire before this batch can finish.');
       needed-=lot.n;
     }
   }

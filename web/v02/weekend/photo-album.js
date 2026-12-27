@@ -52,11 +52,15 @@ export function installAlbum(state,hold,release){
   const close=()=>dialog.close();
   dialog.querySelector('.close-album').onclick=close;
   dialog.onclose=()=>release(resume);
-  dialog.onkeydown=e=>e.stopPropagation();
+  // Let the shared modal handler wrap Tab, while keeping game shortcuts out.
+  dialog.onkeydown=e=>{if(e.key!=='Tab')e.stopPropagation();};
   dialog.querySelector('.snapshot').onclick=()=>{manual=true;close();};
   button.onclick=async()=>{
     button.textContent='Photo album';
-    button.closest('details').open=false;
+    const menu=button.closest('details');
+    menu.open=false;
+    // Native dialog restoration needs an opener that stays visible.
+    menu.querySelector('summary').focus({preventScroll:true});
     resume=hold();dialog.showModal();grid.replaceChildren();
     status.textContent='Opening the album…';
     try{

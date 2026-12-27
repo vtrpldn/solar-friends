@@ -27,7 +27,7 @@ export function committed(r) {
 }
 
 export function wantsConversation(s, r, initiator) {
-  if (r === initiator || r.canoe || r.needTask || r.tentPhase || r.sleepUntil || r.action === 'rest' ||
+  if (r === initiator || r.welcome || initiator.welcome || r.canoe || r.needTask || r.tentPhase || r.sleepUntil || r.action === 'rest' ||
       r.action === 'town' || r.outsideWork || r.cargo || r.energy < 35 ||
       (r.mind?.quietUntil || 0) > s.time || PHYSICAL.some(k => r.needs?.[k] < 30)) return false;
   const operation=s.operations?.find(o=>o.id===r.operation && !o.done);

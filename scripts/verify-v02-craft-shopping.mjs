@@ -45,6 +45,19 @@ const wait=(s,test,message)=>advanceUntil(s,test,{seconds:5000,dt:.5,message});
   assert.equal(s.craftPurchases,undefined);
 }
 {
+  const {s,bench}=fixture({'carpentry-tools':0});
+  const supplies=['carpentry-tools','wood','tool_heads'];
+  s.craftBudget=Number(supplies.reduce((sum,id)=>sum+MATERIALS[id].price+transportCost(s),0).toFixed(2));
+  assert.equal(orderCraft(s,bench.id,'craft_garden-tools',1,false),'');
+  assert.equal(s.craftOrders.length,1);
+  wait(s,()=>s.materials['garden-tools']===1,'pick up tools and both inputs, then finish the waiting order');
+  assert.equal(s.craftOrders.length,0);
+  assert.equal(s.craftPurchases.spent,s.craftBudget);
+  assert.equal(s.materials['carpentry-tools'],1);
+  assert.equal(s.wood,MATERIALS.wood.quantity-2);
+  assert.equal(s.materials.tool_heads,MATERIALS.tool_heads.quantity-1);
+}
+{
   const {s,bench}=fixture({hardware:1});
   assert.equal(orderCraft(s,bench.id,'craft_watering-can',1,false),'');
   s.craftBudget=100;

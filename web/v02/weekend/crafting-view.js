@@ -1,6 +1,7 @@
 import {projectLabel} from './project-names.js';
 // Derived display state only. Queue eligibility belongs to the simulation.
-import { PROJECTS, PROCESSES, MATERIALS, productionBlocker, buildingOperatingStatus } from './simulation.js';
+import { PROJECTS, PROCESSES, MATERIALS, materialCount, productionBlocker, buildingOperatingStatus } from './simulation.js';
+import { quantityText } from './material-measures.js';
 import { ITEMS } from './items.js';
 import { equipmentSummary } from './equipment.js';
 
@@ -25,13 +26,21 @@ export function chosenWorkspace(s, recipe, chosen) {
     + (s.operations?.some(o => !o.done && !o.water && o.site === p.id) ? 1 : 0);
   return explicit || sites.sort((a, b) => rank(a) - rank(b) || a.id - b.id)[0];
 }
-export function readableBlocker(reason) {
-  // Keep the engine's decision and quantities; translate identifiers for people.
-  return reason.replace(/^Missing ([\d.]+) ([a-z_-]+)\.$/, (_, amount, id) => `Missing ${amount} ${MATERIALS[id]?.name || id}.`);
+export function craftShortages(s, recipe, batches = 1) {
+  const missing = [];
+  for (const [key, units] of Object.entries(recipe.input)) {
+    const deficit = units * batches - materialCount(s, key);
+    if (deficit > 0) missing.push(`${MATERIALS[key].name.toLowerCase()} (${quantityText(key, deficit)})`);
+  }
+  return missing.join(', ');
+}
+export function readableBlocker(s, recipe, reason) {
+  // The simulation stops at the first missing input and reports stock units.
+  return reason.replace(/Missing [\d.]+ [a-z_-]+\.$/, () => 'Missing ' + craftShortages(s, recipe) + '.');
 }
 export function recipeStatus(s, id, site) {
   if (!site) return `Build a ${PROCESSES[id].kind === 'supply-5' ? 'timber workbench' : 'workshop'} first.`;
-  return readableBlocker(productionBlocker(s, site.id, id));
+  return readableBlocker(s, PROCESSES[id], productionBlocker(s, site.id, id));
 }
 export function craftEntries(s, section) {
   if (section === 'jobs') return (s.operations || []).filter(o => !o.done && PROCESSES[o.recipe]?.craft)

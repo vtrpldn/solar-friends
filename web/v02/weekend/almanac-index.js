@@ -81,7 +81,7 @@ function entries(s,screens,materials) {
     search:normalizeSearch([entry.title,entry.keywords,screens[entry.screen].title].join(' '))}));
 }
 
-export function almanacIndex(dialog,screens,state,materials,open) {
+export function almanacIndex(dialog,screens,state,materials,open,directoryState) {
   const $ = id=>document.getElementById(id);
   const field=$('almanac-search'), results=$('almanac-results'), back=$('almanac-back');
   const pin=$('almanac-pin'), dock=$('dock-pin'), main=dialog.querySelector('.management-main');
@@ -193,7 +193,8 @@ export function almanacIndex(dialog,screens,state,materials,open) {
         const filter=utility?main.querySelector('[data-network-filter][aria-pressed=true]')?.dataset.networkFilter:undefined;
         const siteId=utility?Number(main.querySelector('.network-entry[aria-pressed=true]')?.dataset.siteId):undefined;
         const networkSearch=utility?$('network-search').value:'';
-        history.push({screen:from,scroll:main.scrollTop,stock,stockFilter,ledgerScroll,section,filter,siteId,networkSearch});
+        const directory=from==='directory'?directoryState():undefined;
+        history.push({screen:from,directory,scroll:main.scrollTop,stock,stockFilter,ledgerScroll,section,filter,siteId,networkSearch});
         if(history.length>32)history.shift();
       }
       current=next;

@@ -38,9 +38,6 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
   for(const visit of s.nature.visits){
     const {id}=visit,h=fauna[id].habitat;
     const x=metres(visit.x),z=metres(visit.z);
-    const tree=buildings.get(visit.tree)?.root;
-    let top=ground(x,z);
-    if(tree)top=new THREE.Box3().setFromObject(tree).max.y;
     const flower=h==='flower'&&plants?.nearbyFlower(x,z);
     const count=groups[id]||1;
     for(let i=0;i<count;i++){
@@ -51,7 +48,7 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
         const light=new THREE.Mesh(lightShape,fireMaterial);
         light.position.z=-.032;rig.root.add(light);rig.light=light;
       }
-      actors.push({rig,id,h,x,z,top,flower,index:i-(count-1)/2,phase:i*1.73+slot*.73,base:rig.root.scale.x});
+      actors.push({rig,id,h,x,z,tree:visit.tree,flower,index:i-(count-1)/2,phase:i*1.73+slot*.73,base:rig.root.scale.x});
     }
   }
  }
@@ -85,10 +82,17 @@ export function fieldWildlife(scene,s,buildings,plants,defs){
     yaw=-angle;roll=.23;
     y=(sea?4.2:11+ground(a.x,a.z))+.5*Math.sin(t*1.3);
    }else if(h==='nest'||h==='crown'){
+    // Keep the hourly sighting, but a tree can become a stump mid-visit.
+    const entry=buildings.get(a.tree);
+    const perch=entry?.standingTree?entry.root:null;
+    if(a.perch!==perch||a.terrainRevision!==entry?.terrainRevision){
+      a.perch=perch;a.terrainRevision=entry?.terrainRevision;
+      if(perch)a.top=new THREE.Box3().setFromObject(perch).max.y;
+    }
     const sloth=id==='sloth',sway=Math.sin(t*(sloth?.18:.52));
     x+=.83+sway*.24;z+=.67;
-    y=a.top-(h==='nest'?.46:sloth?1.12:.61)+sway*.08;
-    if(sloth)roll=Math.PI;
+    y=perch?a.top-(h==='nest'?.46:sloth?1.12:.61)+sway*.08:ground(x,z);
+    if(sloth&&perch)roll=Math.PI;
     yaw=.9+sway*.62;walk=sloth?.27:id==='toucan'||h==='nest'?0:.34;
    }else if(h==='flower'||id==='dragonfly'||id==='firefly'){
     const f=a.flower?.plant?.visible?a.flower:null;

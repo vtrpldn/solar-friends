@@ -31,6 +31,17 @@ body[data-tray="open"] #lens-legend { display:none; }
 #map-lenses :focus-visible { outline:3px solid #bb663d; outline-offset:3px; }
 
 body[data-lens]:not([data-lens=""]) #selection { right:auto; left:22px; }
+/* While a lens uses the right column, stack the inspector below Camp gear.
+   Keep the gear controls accessible while a placement is still active. */
+body[data-lens]:not([data-lens=""]):has(#gear-tray[open]) { --gear-height: 166px; }
+body[data-lens]:not([data-lens=""]):has(#selection:not([hidden])) #gear-tray {
+  top: 136px; margin: 0; max-height: var(--gear-height, 48px); overflow-y: auto;
+}
+body[data-lens]:not([data-lens=""]):has(#gear-tray:not([hidden])) #selection {
+  --inspector-top: calc((148px + var(--gear-height, 48px)) / var(--ui-scale, 1));
+  top: var(--inspector-top);
+  max-height: calc(var(--panel-height, 100dvh) - var(--inspector-top) - var(--footer-height, 120px) - 2 * var(--ui-gap));
+}
 
 #map-lenses summary, #lens-filter-label { color:#6e6047; }
 #lens-filter { color:#40503c; background:#fff7df; }

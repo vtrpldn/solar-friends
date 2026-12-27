@@ -1,3 +1,4 @@
+// check-input: web/v02/weekend/{index.html,game.js,camera-navigation.js,lenses.js,menu.html,almanac-network.js,village-screen.js}
 // Static keyboard checks: the binding table has no conflicts, every binding
 // has a handler, and no hint or help text names a key outside the table.
 import assert from 'node:assert/strict';

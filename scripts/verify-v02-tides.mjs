@@ -78,6 +78,8 @@ advanceUntil(s,()=>{
   before=materialCount(s,'food');
 },{seconds:2*HOUR,message:'carry shellfish back to stores'});
 assert.equal(stocked()?.n,4);
+assert(s.log.some(t=>t.startsWith('Gather shellfish: supplies delivered')));
+assert.equal(s.fishery,undefined,'the shellfish bed does not draw down pier fish');
 assert.equal(materialCount(s,'food'),before+4);
 assert.match(productionBlocker(s,site,recipe),/recovering/i);
 s.time=bed().readyAt-1;

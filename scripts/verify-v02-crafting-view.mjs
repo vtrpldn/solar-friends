@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {PROCESSES,queueProduction,productionBlocker} from '../web/v02/weekend/simulation.js';
+import {PROCESSES,craftOrderStatus,queueProduction,productionBlocker} from '../web/v02/weekend/simulation.js';
 import {village} from './fixtures.mjs';
 import {craftSkills} from '../web/v02/weekend/crafting.js';
-import {craftEntries,chosenWorkspace,recipeStatus,craftJobStatus} from '../web/v02/weekend/crafting-view.js';
+import {craftEntries,readableBlocker,chosenWorkspace,recipeStatus,craftJobStatus} from '../web/v02/weekend/crafting-view.js';
 function fixture() {
  const {s,sites}=village({sandbox:true,story:true,fast:false,wood:20,materials:{planks:20,hardware:10,tool_heads:3,bamboo:8,wheel_kit:1,'carpentry-tools':1,'garden-tools':1,repair_supplies:2},buildings:[40,44].map(x=>({key:'supply-5',x,z:39}))});
  s.equipment={wear:{'garden-tools':900},loans:{},soapLeft:0};return {s,sites};
@@ -23,6 +23,17 @@ blocked((s,sites)=>{assert.equal(queueProduction(s,sites[0].id,'craft_produce-cr
 blocked(s=>{s.equipment.loans.bento={item:'garden-tools',task:'job:1'};},'repair_garden-tools',/Return borrowed/);
 blocked(s=>{s.equipment.wear['garden-tools']=0;},'repair_garden-tools',/does not need repair/);
 blocked((s,sites)=>{assert.equal(queueProduction(s,sites[1].id,'repair_garden-tools'),'');},'repair_garden-tools',/repair queued/);
+{
+ const {s,sites:[bench]}=fixture();
+ s.wood=1;
+ s.materials.tool_heads=0;
+ assert.equal(recipeStatus(s,'craft_garden-tools',bench),'Missing timber pieces (4 kg), garden tool heads (1).');
+ s.materials.planks=0;
+ s.materials.reclaimed=2;
+ const next=craftOrderStatus(s,{recipe:'craft_produce-crates',site:bench.id,parts:true});
+ assert.equal(next.recipe,'craft_planks');
+ assert.match(readableBlocker(s,PROCESSES[next.recipe],next.reason),/Preparing planks · Missing salvaged boards \(1\)/i);
+}
 const {s,sites}=fixture(),recipe=PROCESSES['craft_garden-tools'];
 s.infrastructure.nodes[sites[0].id].enabled=false;
 assert.equal(chosenWorkspace(s,recipe)?.id,sites[1].id,'prefer enabled idle workspace');

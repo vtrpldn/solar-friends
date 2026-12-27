@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import {serve} from './serve.mjs';
+import {launchBrowser} from './browser.mjs';
+import {village,seedSave} from './fixtures.mjs';
+const server=await serve();
+let browser;
+try{
+ browser=await launchBrowser();
+ const page=await browser.newPage({viewport:{width:1024,height:660}});
+ page.setDefaultTimeout(15000);
+ const {s}=village();
+ s.view={speed:1,paused:true,position:[20,35,20],target:[1,2,3],zoom:1};
+ await seedSave(page,s);
+ await page.goto('http://127.0.0.1:'+server.address().port+'/v2/?mode=story');
+ await page.locator('#supplies [data-need]').first().waitFor();
+ await page.keyboard.press('i');
+ const panel=page.locator('#local-production');
+ const pane=page.locator('#management .management-main');
+ const scroll=()=>pane.evaluate(el=>el.scrollTop);
+ const box=await pane.boundingBox();
+ const wheel=async dy=>{
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+   await page.mouse.wheel(0,dy);
+   await page.waitForTimeout(250);
+ };
+ await panel.locator(':scope > summary').click();
+ await panel.locator('summary').filter({hasText:'batches'}).click();
+ const start=await scroll();
+ await wheel(300);
+ assert.ok(await scroll()>start,'wheel reaches lower plan entries');
+ await page.getByRole('button',{name:'Stock',exact:true}).click();
+ await page.keyboard.press('Tab');
+ const card=page.locator('.stock-card:focus');
+ assert.equal(await card.count(),1);
+ const rect=await card.boundingBox();
+ assert.ok(rect.y>=box.y && rect.y+rect.height<=box.y+box.height,'focused stock card is fully visible');
+ const stock=await scroll();
+ await wheel(-300);
+ assert.ok(await scroll()<stock,'wheel returns from stock towards the plan');
+ await page.getByRole('button',{name:/^Production ·/}).click();
+ const heading=await page.locator('#production-heading').boundingBox();
+ assert.ok(heading.y>=box.y-1 && heading.y<box.y+box.height);
+ await panel.locator(':scope > summary').click();
+ assert.ok((await page.locator('#stock-ledger').boundingBox()).height>rect.height);
+}finally{await browser?.close();server.close();}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {village,advanceUntil} from './fixtures.mjs';
 import {MATERIALS,PROCESSES,productionBlocker,queueProduction,storageCapacity,storedMaterials,supplyRun,tick,save,restore} from '../web/v02/weekend/simulation.js';
 import {foodPolicy,kitchenPlan} from '../web/v02/weekend/food-policy.js';
-import {foodPortions,foodReserve,foodStorageStep} from '../web/v02/weekend/food-storage.js';
+import {ensureFoodStorage,foodPortions,foodReserve,foodStorageStep} from '../web/v02/weekend/food-storage.js';
 import {pantryForecast} from '../web/v02/weekend/food-planning.js';
 
 // A hand-carried half serving changes what can be eaten immediately,
@@ -66,3 +66,21 @@ assert.equal(s.materials.meals,4);
 assert.equal(s.materials.scraps,1);
 assert.equal(storedMaterials(s),storageCapacity(s));
 console.log('PASS partial servings, spoilage across multiple deadlines and working kitchens at full storage');
+
+// The pantry forecast assumes first-expiring food is used, including
+// ingredients still at receiving when the kitchen gets a newer batch.
+for(const olderAtDock of [true,false]){
+ const {s,sites:[kitchen]}=village({zero:true,materials:{food:12},emergencyFood:false,
+   buildings:[{key:'camp-kitchen',x:40,z:39}]});
+ kitchen.stores={food:6};
+ const lots=ensureFoodStorage(s).lots;
+ lots.food=[{n:6,expires:900,site:olderAtDock?undefined:kitchen.id},
+            {n:6,expires:8000,site:olderAtDock?kitchen.id:undefined}];
+ const r=s.people[0];r.needs.hunger=5;
+ advanceUntil(s,()=>r.needTask?.kind==='hunger',{seconds:10});
+ assert.equal(r.needTask.shelf,olderAtDock?undefined:kitchen.id);
+ advanceUntil(s,()=>r.needs.hunger>80,{seconds:200});
+ assert.equal(lots.food[0].n,5);
+ assert.equal(lots.food[1].n,6);
+}
+console.log('PASS residents eat the earlier batch across receiving and kitchen shelves');

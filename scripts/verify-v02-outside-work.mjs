@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createWeekend,chooseCamp,tick,save,restore,enableFastNavigation,requiredLoads} from '../web/v02/weekend/simulation.js';
-import {village,advance} from './fixtures.mjs';
+import {village,advance,DAY,HOUR} from './fixtures.mjs';
 import {startOutsideWork,outsideWorkStep,setOutsideWork,requestDayShift,cancelDayShift,dayShiftOffer,OUTSIDE_JOBS,COMMUTE_FARE} from '../web/v02/weekend/outside-work.js';
 import {applySettings,DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
 import {EQUIPMENT_LIFE,equipmentSummary} from '../web/v02/weekend/equipment.js';
@@ -121,6 +121,46 @@ assert.equal(paid.finances.categories.outsideWork, offer.pay, 'reloading after p
 assert.equal(paid.finances.categories.commuting, -offer.fare, 'reloading does not duplicate the fare');
 assert(!paid.people[0].outsideWork, 'recurring contract cannot dispatch a second time that day');
 console.log('PASS one-off full day, cancellation before departure, recurring contract coexistence, village work exclusion and remote zero-cash settlement');
+
+// At exactly 11:00, fractional-hour rounding used to disagree across days.
+for (const day of [1, 3, 15]) {
+  const {s} = village({time: day * DAY + 2 * HOUR});
+  const r = s.people[0];
+  assert(requestDayShift(s, r));
+  assert.equal(dayShiftOffer(s, r).day, day + 1);
+  assert(!startOutsideWork(s, r, () => []));
+  s.time = (day + 1) * DAY - HOUR - .1;
+  assert(!startOutsideWork(s, r, () => []));
+  s.time = (day + 1) * DAY - HOUR;
+  assert(startOutsideWork(s, r, () => []));
+}
+
+// A tired resident can miss the window even though the booking was made before 11.
+{
+  const {s} = village({time: (15 * 1440 + 97) / .45}); // Day 16, 10:37
+  const r = s.people[0];
+  r.energy = 45;
+  assert(requestDayShift(s, r));
+  const queued = dayShiftOffer(s, r);
+  assert.match(queued.reason, /today.*Needs to rest/);
+  assert.match(queued.reason, /next morning/);
+  advance(s, {seconds: 52, dt: 1});
+  const next = reload(s);
+  const person = next.people[0];
+  assert.equal(dayShiftOffer(next, person).day, 16);
+  assert.match(dayShiftOffer(next, person).reason, /tomorrow/);
+  assert.equal(next.finances.categories.commuting, undefined);
+  const retry = reload(next);
+  retry.time = 16 * DAY;
+  retry.people[0].energy = 90;
+  advanceUntil(retry, () => !!retry.people[0].outsideWork, 90, 'missed shift retries when rested');
+  assert.equal(retry.people[0].outsideWork.day, 16);
+  assert.equal(retry.people[0].outsideWork.fullDay, true);
+  assert(cancelDayShift(next, person));
+  const cancelled = reload(next);
+  assert.equal(dayShiftOffer(cancelled, cancelled.people[0]).status, 'available');
+  assert.equal(cancelDayShift(cancelled, cancelled.people[0]), false);
+}
 
 // Book after Friday's departure window, then check Saturday's window in isolation.
 const {s: friday} = village();

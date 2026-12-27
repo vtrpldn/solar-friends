@@ -297,7 +297,9 @@ export function installCampUI({
       if(servicing(s,i))return 'being serviced';
       if(gearBusy(s,i))return 'in use';
       const tank=s.infrastructure.nodes[0];
-      return tank.capacity[3]-tank.water[3]<.5?'tank full':'available';
+      if(!tank?.enabled)return 'tank offline';
+      const space=tank.capacity[3]-tank.water[3];
+      return space<.5?'tank full':space<1.5?'pee only · service tank':'available';
     }
     const labels=s.gear.map((g,i)=>g.name+(g.beds&&!pitched(s,g)?' · '+g.beds+' beds':'')+' · '+(g.packed?'stored':g.destination?'moving':g.dismantle?'packing':!g.site?'in car':pitched(s,g)?readyLabel(g,i):'marked'));
     const signature=labels.join('|');

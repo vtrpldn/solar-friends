@@ -8,13 +8,16 @@ const filters={
   food:[['all','Stock & production'],['stock','Stored & in transit'],['production','Production sites']],
   chains:Object.entries(MATERIALS).map(([k,v])=>[k,v.name]),
 };
+// Consumers can be outnumbered by hundreds of direct producers (e.g. trees
+// for logs). Keep both ahead of shared stock and indirect inputs in the list.
+const chainListRank=m=>m.tone==='warn'?0:m.tone==='good'?1:m.projectId==null?2:3;
 const wasteKey=[['good','Space available'],['bad','Full'],['warn','Nearly full / pipe unfinished'],['muted','Off']];
 const keys={
   work:[['bad','Blocked'],['good','Active'],['info','Queued'],['muted','Idle']],
   food:[['bad','Blocked'],['good','Active'],['info','Stock / queued'],['muted','No batch']],
   land:[['good','Gentle < 10°'],['warn','Slope 10–25°'],['bad','Steep > 25°']],
   chains:[['good','Producer'],['warn','Consumer'],['info','Inputs / shared stock']],
-  ecology:[['good','Standing / cultivated'],['warn','Felling queued'],['muted','Cleared']],
+  ecology:[['good','Natural resources / cultivated land'],['warn','Felling queued'],['muted','Cleared']],
   power:[['good','Available / no demand'],['bad','Unmet demand'],['warn','Line unfinished'],['muted','Off']],
   sanitation:wasteKey,
   water:[['good','Water stored'],['warn','Empty / pipe unfinished'],['muted','Off']],
@@ -48,7 +51,7 @@ export function clusterMarkers(points){
 }
 
 // Read-only presentation. No lens preferences or derived data enter the save.
-export function installLenses({state,camera,world,focus,inspect}) {
+export function installLenses({state,camera,world,focus,inspect,showLocations}) {
   const root=document.createElement('section');root.id='map-lenses';root.setAttribute('aria-label','Map lenses');
   root.innerHTML=`<button id="lens-toggle" aria-expanded="false" aria-controls="lens-panel"><span id="lens-toggle-label">Map lenses</span></button>
     <div id="lens-panel" hidden><div class="lens-heading"><div><small>READ THE LAND</small><h2>Map lenses</h2></div><button id="lens-close" aria-label="Close lens menu">×</button></div>
@@ -74,7 +77,9 @@ export function installLenses({state,camera,world,focus,inspect}) {
   }
   // Turning the lens off hides its legend; keep focus if it was in there.
   function clear(){const inside=$('lens-legend').contains(document.activeElement);choose('');if(inside)$('lens-toggle').focus({preventScroll:true});}
+  let resetChainScroll=false;
   function choose(id){
+    resetChainScroll=id==='chains';
     active=id;groupKeys=null;last=-Infinity;terrain=[];projected=[];tooltip.hidden=true;$('lens-list').replaceChildren();$('lens-results').open=false;$('lens-results').hidden=id==='land';
     $('lens-results').querySelector('summary').textContent='Find on map';
     document.body.dataset.lens=id;canvas.hidden=!id;$('lens-legend').hidden=!id;
@@ -144,9 +149,9 @@ export function installLenses({state,camera,world,focus,inspect}) {
     $('lens-results').hidden=active==='land'||!count;
     if($('lens-results').open)renderList();
   }
-  function visit(mark){
+  function visit(mark,opener){
     focus(mark);
-    if(mark.projectId!=null)inspect(mark.projectId);
+    if(mark.projectId!=null)inspect(mark.projectId,opener);
   }
   function nearest(x,y){
     let best=null,distance=14;
@@ -163,6 +168,7 @@ export function installLenses({state,camera,world,focus,inspect}) {
     if(hit.members.length===1)visit(hit.mark);
     else{
       // A numbered badge opens a list of just those overlapping locations.
+      showLocations();
       groupKeys=new Set(hit.members.map(m=>m.key));
       $('lens-results').open=true;
       renderList();
@@ -175,12 +181,14 @@ export function installLenses({state,camera,world,focus,inspect}) {
     if(active==='land')return;
     let marks=groupKeys?data.marks.filter(m=>groupKeys.has(m.key)):data.marks;
     if(!marks.length){groupKeys=null;marks=data.marks;}
+    // Keep map clustering in its original order and retain scroll on live refreshes.
+    if(active==='chains')marks=[...marks].sort((a,b)=>chainListRank(a)-chainListRank(b));
     $('lens-all').hidden=!groupKeys;
     $('lens-results').querySelector('summary').textContent=groupKeys?`Choose location (${marks.length})`:'Find on map';
     const existing=new Map([...list.children].map(b=>[b.lensMark.key,b]));
     for(const [i,m] of marks.entries()){
       let b=existing.get(m.key);
-      if(!b){b=document.createElement('button');b.onclick=()=>visit(b.lensMark);}
+      if(!b){b=document.createElement('button');b.onclick=()=>visit(b.lensMark,b);}
       if(b!==list.children[i])list.insertBefore(b,list.children[i]||null);
       existing.delete(m.key);
       b.lensMark=m;
@@ -188,6 +196,7 @@ export function installLenses({state,camera,world,focus,inspect}) {
       if(b.textContent!==text)b.textContent=text;
     }
     for(const stale of existing.values())stale.remove();
+    if(resetChainScroll){list.scrollTop=0;resetChainScroll=false;}
   }
   $('lens-all').onclick=()=>{
     groupKeys=null;
@@ -196,9 +205,9 @@ export function installLenses({state,camera,world,focus,inspect}) {
   };
   $('lens-results').ontoggle=()=>{if($('lens-results').open)renderList();};
   choose('');
-  function update(now){
+  function update(now, force=false){
     if(!active)return;
-    if(now-last>750)refresh(now);
+    if(force || now-last>750)refresh(now);
     const ratio=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;
     if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);}
     ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);

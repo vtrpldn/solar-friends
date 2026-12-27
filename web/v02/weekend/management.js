@@ -37,6 +37,7 @@ import {upgradeAction, productionSearchText, productionActivity} from './project
 import {economyControls} from './economy-controls.js';
 import { productionBlocker } from './simulation.js';
 import { disabledReason } from './disabled-info.js';
+import { craftEntries } from './crafting-view.js';
 import { renderCrafting } from './crafting-ui.js';
 import { EQUIPMENT_LIFE } from './equipment.js';
 import { EQUIPMENT_IDS } from "./resource-groups.js";
@@ -48,7 +49,7 @@ import {
   materialCount, committedMaterials,
   storedMaterials,
   storageCapacity,
-  queueWater, queueSanitation, say, requiredLoads,
+  queueWater, queueSanitation, sanitationBlocker, say, requiredLoads,
 } from "./simulation.js";
 import {renderFarmWater} from './quintal-ui.js';
 import { LIQUIDS, liquidIndex, canSwitchBuilding, switchBuilding, GRID_POWER, gridBill } from "./infrastructure.js";
@@ -76,6 +77,7 @@ export function createManagement({
   state,
   trends = () => null,
   renderVillageScreen,
+  directoryState,
   watchWildlife,
   persist = () => {},
   refresh,
@@ -115,7 +117,7 @@ export function createManagement({
     dialog.addEventListener('close', () => build(key), {once:true});
     dialog.close();
   };
-  const index = almanacIndex(dialog, SCREENS, state, MATERIALS, open);
+  const index = almanacIndex(dialog, SCREENS, state, MATERIALS, open, directoryState);
   let directoryOptions;
   function open(next, options = {}) {
     if (state().stage === "arrival") return;
@@ -295,7 +297,11 @@ export function createManagement({
       if (warnings.length) status.className = 'network-warning';
       el.append(status);
       const sanitation=document.createElement('div');sanitation.className='node-actions';el.append(sanitation);
-      const service=document.createElement('button');service.dataset.action='service';service.textContent='Service waste tanks';disabledReason(service,n.water[2]+n.water[3]<1 ? 'There is no accumulated waste to remove.' : 'A water or sanitation job is already queued here. Wait for it to finish.');service.disabled=n.water[2]+n.water[3]<1 || state().operations?.some(o=>!o.done&&o.water&&o.site===n.id);service.onclick=()=>{notify(queueSanitation(state(),n.id)||'Waste service queued for off-site treatment.');refresh();};sanitation.append(service);
+      const service=document.createElement('button');service.dataset.action='service';service.textContent='Service waste tanks';
+      const reason=sanitationBlocker(state(),n.id);
+      disabledReason(service,reason);
+      service.disabled=!!reason;
+      service.onclick=()=>{notify(queueSanitation(state(),n.id)||'Waste service queued for off-site treatment.');refresh();};sanitation.append(service);
       const auto=document.createElement('button');auto.dataset.action='maintain-sanitation';auto.textContent=n.maintainSanitation?'Maintain sanitation: on':'Maintain sanitation: off';auto.setAttribute('aria-pressed',String(!!n.maintainSanitation));auto.onclick=()=>{n.maintainSanitation=!n.maintainSanitation;refresh();};sanitation.append(auto);
       if (warnings.length) {
         if (!service.disabled) service.className = 'primary-action';
@@ -303,8 +309,8 @@ export function createManagement({
       }
     }
     if(view==='water'){
-      const job=state().operations?.find(o=>!o.done&&o.water&&o.site===n.id);
-      if(job){
+      for(const job of state().operations || []){
+        if(job.done || !job.water || job.site!==n.id)continue;
         const status=document.createElement('p'),worker=state().people.find(r=>r.operation===job.id);
         const duration=job.water.service?45:0;
         status.textContent=`${worker?worker.name:'Awaiting a rested resident'} · ${job.status||'Queued'}${job.water.amount?` · ${job.water.amount.toFixed(1)} L carried`:''}${duration?` · ${Math.min(100,Math.round(job.work/duration*100))}%`:''}`;
@@ -406,12 +412,12 @@ export function createManagement({
       });
     }
     else if (view === 'crafting')
-      stats=[['Craft jobs',(s.operations?.filter(o=>!o.done&&PROCESSES[o.recipe]?.craft).length||0)+(s.craftOrders?.length||0)],['Residents',s.people.length]];
+      stats=[['Craft jobs',craftEntries(s, 'jobs').length],['Residents',s.people.length]];
     else if (view === 'items')
       stats = [
         ['Shared savings', s.mode==='sandbox'?'Unlimited':brl(s.money)],
         ['Items owned', [...EQUIPMENT_IDS].reduce((total, id) => total + materialCount(s, id), 0)],
-        ['Crafting jobs', `${(s.operations || []).filter(o => !o.done && (PROCESSES[o.recipe]?.equipmentRepair || Object.keys(PROCESSES[o.recipe]?.output || {}).some(id => EQUIPMENT_IDS.has(id)))).length} queued`],
+        ['Crafting jobs', `${craftEntries(s, 'jobs').length} queued`],
       ];
     else if(view==='food'){
       const f=forecast,c=coolingStatus(s);
@@ -430,6 +436,7 @@ export function createManagement({
         ],
       ];
     else if (view === 'power') {
+      const {grid, account} = s.infrastructure;
       const battery = batteryReserve(s, nodes);
       const sum = key => nodes.reduce((v, n) => v + (n.enabled ? n[key] || 0 : 0), 0);
       stats = [
@@ -437,8 +444,8 @@ export function createManagement({
         ['Demand', formatPower(sum('demand'))],
         ['Usable battery', `${battery.available.toFixed(1)} / ${battery.capacity.toFixed(1)} kWh`,
           battery.disconnected ? `${battery.disconnected.toFixed(1)} kWh switched off` : ''],
-        ['Local share since arrival', s.infrastructure.account.consumed > 0
-          ? `${Math.max(0, 100 * (1 - grid.imported / s.infrastructure.account.consumed)).toFixed(0)}%` : 'No usage yet'],
+        ['Local share since arrival', account.consumed > 0
+          ? `${Math.max(0, 100 * (1 - grid.imported / account.consumed)).toFixed(0)}%` : 'No usage yet'],
         ['Undersupplied', nodes.filter(n => n.enabled && n.demand > 0 && (n.power || 0) < .99).length],
       ];
     } else {
@@ -461,7 +468,7 @@ export function createManagement({
         ['All clean water', total(0)],
         ['Greywater', total(2)],
         ['Sewage', total(3)],
-        ['Toilets & washing', sanitation.summary, sanitation.headline],
+        ['Toilets & washing', sanitation.summary, sanitation.facilities],
       ];
     }
     $("management-stats").innerHTML = stats
@@ -637,7 +644,7 @@ export function createManagement({
         const op = (s.operations || []).find((o) => o.site === p.id && !o.done && !o.water);
         const remembered = recipeChoices.get(`${view}:${p.id}`);
         choice.value = recipes.some(([id]) => id === remembered) ? remembered : recipes[0][0];
-        if(p.key==='fishing-pier' && op){
+        if(op && (p.key==='fishing-pier' || kind==='solar-dryer')){
           choice.value=op.recipe;
           choice.disabled=true;
         }
@@ -649,7 +656,13 @@ export function createManagement({
             ? "Growing before the next harvest"
             : "Ready for a job");
         if(op && op.phase!=='growing' && !s.people.some(r=>r.operation===op.id && !r.needTask && !r.tentPhase))status.textContent=`${op.status?.startsWith('Waiting')?op.status:'Waiting for an available resident'} · residents may be resting or doing higher-priority work`;
-        if(view==='food'&&p.key!=='solar-dryer'&&!op)status.textContent=kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity},PROJECTS[p.key].kind).reason;
+        const idleKitchen = view==='food' && KITCHEN_KINDS.includes(kind) && !op;
+        if (idleKitchen) {
+          const plan = kitchenPlan(s,p,PROCESSES,{blocker:productionBlocker,stored:storedMaterials,capacity:storageCapacity},kind);
+          // A shortage from the last candidate is not a requirement for every batch.
+          const summary = plan.reason.startsWith('Missing ') ? 'No batch ready with current supplies.' : plan.reason;
+          status.textContent = 'Automatic cooking · ' + summary;
+        }
         if (activity) status.textContent = activity.detail;
         else if(p.key==='fishing-pier')status.textContent=fishSummary(s);
         else if(gatheringStatus(s,p))status.textContent=gatheringStatus(s,p);
@@ -667,8 +680,14 @@ export function createManagement({
         };
         const locate=document.createElement('button');locate.textContent=`Find in village · ${Math.round(Math.hypot(p.x-s.stock.x,p.z-s.stock.z))} cells from receiving`;locate.onclick=()=>{dialog.close();inspect(p.id);};
         const recipeInfo=document.createElement('p');
+        const manual = idleKitchen ? document.createElement('p') : null;
+        if (manual) manual.setAttribute('role','status');
         const describe=()=>{
           const r=PROCESSES[choice.value], action=productionAction(s,p.id,choice.value);
+          if (manual) {
+            manual.hidden = !!action.switchOn;
+            manual.textContent = 'Manual batch · ' + (action.reason || 'Ready to queue');
+          }
           start.disabled=action.disabled;
           disabledReason(start,action.reason);
           start.textContent=action.label||activity?.label||(
@@ -679,7 +698,9 @@ export function createManagement({
             r.gathering?'Gather resources':'Start batch');
           recipeInfo.textContent=`${Object.entries(r.input).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(' + ')||'No material input'} → ${Object.entries(r.output).map(([id,n])=>`${quantityText(id,n)} ${MATERIALS[id].name}`).join(', ')||(r.equipmentRepair?'Restore one tool worth of condition':'Building upgrade')}${r.water?` · ${r.water} L water`:''} · ${Math.ceil(r.work*.45)} game minutes of resident work${recipeLossText(choice.value,r)}${biologyText(choice.value,s)}${['vegetables','greenhouse'].includes(choice.value)&&!p.starterSeedlingsUsed&&!p.harvestCount?' · First planting seeds included in the building bill.':''}${choice.value==='desalination'?' · Up to 24 L/h of fresh water at 0.18 kW.':choice.value==='cold_storage'?' · 80 L of food, 0.08 kW average cooling load; ages food at one-quarter speed while powered.':''}${r.preservedDays?` · Dried provisions keep for ${r.preservedDays.meals} game days from completion; extra ingredients and work are required.`:''}`;};
         choice.onchange=()=>{recipeChoices.set(`${view}:${p.id}`,choice.value);describe();};describe();
-        el.prepend(img,name);el.append(locate,status,choice,recipeInfo,start);
+        el.prepend(img,name);el.append(locate,status,choice,recipeInfo);
+        if (manual) el.append(manual);
+        el.append(start);
         if (activity) { const bar=document.createElement('progress');bar.max=1;bar.value=activity.progress;bar.setAttribute('aria-label', `Production at ${name.textContent}`);el.append(bar); }
         if (kind === 'home' && node?.enabled !== false) {
           const action = upgradeAction(p,s.operations||[]);

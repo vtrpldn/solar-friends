@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {saveSlots,SLOT_KEY} from '../web/v02/weekend/save-slots.js';
+import {saveSlots,SLOT_KEY,RESCUE_PREFIX} from '../web/v02/weekend/save-slots.js';
 import {saveKey} from '../web/v02/weekend/modes.js';
 import {village} from './fixtures.mjs';
 import {save} from '../web/v02/weekend/simulation.js';
@@ -81,8 +81,8 @@ console.log('PASS recoverable previous snapshot and rejected-load preservation')
 const {readFileSync}=await import('node:fs');
 const game=readFileSync(new URL('../web/v02/weekend/game.js',import.meta.url),'utf8');
 const restart=game.slice(game.indexOf('$("confirm-reset").onclick'),game.indexOf('const actionText'));
-assert(restart.indexOf('slots.detach(mode)')>=0&&restart.indexOf('slots.detach(mode)')<restart.indexOf('createWeekend(seed)'),'in-game restart detaches named save before creating fresh state');
-assert.match(restart,/activeSaveSlot=null/);
+assert.match(restart,/villageSaves\.restart\(mode, .*activeSaveSlot\)/);
+assert(restart.indexOf('leavingForSave = true') > restart.indexOf('villageSaves.restart'));
 console.log('PASS in-game restart preserves the previous named village');
 
 {
@@ -134,3 +134,146 @@ console.log('PASS in-game restart preserves the previous named village');
   assert.equal(saves.current('sandbox').updated,Number(original.get(sandbox+'-updated')));
   console.log('PASS unprotected Load, Recover and Start require consent, preserve failed copies and isolate the other mode');
 }
+
+{
+  const story = saveKey('story'), sandbox = saveKey('sandbox');
+  const files = new Map();
+  let blocked;
+  const storage = {
+    getItem: key => files.get(key) ?? null,
+    setItem(key, value) {
+      if (key === blocked) throw Error('Quota exceeded');
+      files.set(key, value);
+    },
+    removeItem: key => files.delete(key),
+  };
+  const a = save(village({seed:73}).s), b = save(village({seed:44,sandbox:true}).s);
+  const {restore} = await import('../web/v02/weekend/simulation.js');
+  assert.equal(loadVillage(storage, story, restore), null);
+  for (const [key, raw] of [[story,''],[story,b],[sandbox,a]]) {
+    files.set(key, raw);
+    assert.throws(() => loadVillage(storage, key, restore), /preserved/);
+    assert.equal(files.get(key), raw);
+  }
+  const slots = saveSlots(storage);
+  slots.create('Other', 'sandbox', b);
+  const named = slots.create('Current', 'story', a);
+  const latest = save(village({seed:74}).s);
+  slots.autosave('story', latest);
+  const intact = new Map(files);
+  for (blocked of [SLOT_KEY, story]) {
+    assert.throws(() => slots.restart('story', 'progress', 'fresh', named.id), /Quota/);
+    assert.deepEqual(files, intact);
+    assert.equal(saveSlots(storage).active('story'), named.id);
+    assert(!slots.changed('story'));
+  }
+  blocked = null;
+  assert(slots.restart('story', 'progress', 'fresh', named.id));
+  assert.equal(files.get(story), 'fresh');
+  assert.equal(slots.active('story'), null);
+  const prior = slots.list().find(slot => slot.id === named.id);
+  assert.equal(prior.data, 'progress');
+  assert.equal(prior.previous, latest);
+  assert.equal(files.get(sandbox), b);
+  for (const orphan of [null, a]) {
+    files.set(SLOT_KEY, intact.get(SLOT_KEY));
+    if (orphan === null) files.delete(story);
+    else files.set(story, orphan);
+    const reopened = saveSlots(storage);
+    reopened.track('story');
+    assert.equal(reopened.active('story'), null);
+    // An interrupted save and a live writer between writes look identical.
+    const before = new Map(files);
+    assert.equal(reopened.autosave('story', 'new progress', null), false);
+    assert.deepEqual(files, before);
+    assert.deepEqual(JSON.parse(files.get(SLOT_KEY)).slots, JSON.parse(intact.get(SLOT_KEY)).slots);
+    assert.equal(saveSlots(storage).active('story'), null);
+  }
+}
+console.log('PASS wrong-mode and empty save rejection, atomic restart, orphaned slot protection');
+
+// Enter from a second tab exactly between the two writes, without timers.
+for (const mode of ['story','sandbox']) for (const fail of [false,true]) {
+  const key = saveKey(mode), files = new Map();
+  let between, full = false, refused, stale;
+  // A renderer can still see its own stale index during rollback.
+  const snapshot = () => new Map(files);
+  const storage = {
+    get length() { return files.size; },
+    key:i => [...files.keys()][i],
+    getItem:k => (stale ?? files).get(k) ?? null,
+    setItem(k,v) {
+      if (full || k===refused || (fail && k === key && v === 'next')) throw Error('Quota exceeded');
+      files.set(k,v);
+      if (between && k === SLOT_KEY) {
+        const run = between;
+        between = null;
+        const pending = snapshot();
+        run();
+        if (fail) stale = pending;
+      }
+    },
+    removeItem:k => files.delete(k),
+  };
+  const writer = saveSlots(storage), reader = saveSlots(storage);
+  const {id} = writer.create('Shared',mode,'original');
+  between = () => {
+    const split = new Map(files);
+    reader.track(mode);
+    assert.equal(reader.active(mode),null);
+    assert.equal(reader.current(mode).data,'original');
+    assert.equal(reader.list()[0].data,'next');
+    assert.equal(reader.autosave(mode,'racing'),false,'a split read must not detach the writer');
+    assert.equal(reader.restart(mode,'racing','fresh',null),false);
+    full = true;
+    assert.throws(()=>reader.create('Rescue',mode,'mine'),/Quota/);
+    full = false;
+    assert.deepEqual(files,split);
+    const saved = reader.create('Rescue',mode,'mine');
+    assert(saved.detached);
+    assert.equal(files.get(SLOT_KEY),split.get(SLOT_KEY));
+    assert.throws(()=>reader.load(saved.id,{decision:'replace'}),/inconsistent/);
+    assert(files.has(RESCUE_PREFIX+saved.id));
+    assert.equal(files.get(key),'original');
+  };
+  if (fail) assert.throws(()=>writer.autosave(mode,'next',id),/Quota/);
+  else assert(writer.autosave(mode,'next',id));
+  stale = null;
+  assert.equal(between,null);
+  const reload = saveSlots(storage), expected = fail ? 'original' : 'next';
+  reload.track(mode);
+  for (const view of [writer,reader,reload]) {
+    assert.equal(view.active(mode),id);
+    assert.equal(view.current(mode).data,expected);
+    assert.equal(view.list().find(s=>s.id===id).data,expected);
+    assert.equal(view.list().find(s=>s.name==='Rescue').data,'mine');
+  }
+  assert.equal(reader.autosave(mode,'pagehide',null),false);
+  const copy = reload.list().find(s=>s.name==='Rescue');
+  assert(files.has(RESCUE_PREFIX+copy.id));
+  assert.deepEqual(JSON.parse(files.get(SLOT_KEY)).slots.map(s=>s.id),[id]);
+  const keep = snapshot();
+  for (refused of [SLOT_KEY,key]) {
+    assert.throws(()=>reload.load(copy.id),/Quota/);
+    assert.deepEqual(files,keep);
+    assert.equal(reload.active(mode),id);
+  }
+  refused=undefined;
+  const extra=reader.create('Extra',mode,'spare');
+  const menu=saveSlots(storage);
+  menu.rename(extra.id,'Removable',extra);
+  assert.equal(saveSlots(storage).list().find(s=>s.id===extra.id).name,'Removable');
+  saveSlots(storage).remove(extra.id);
+  assert.deepEqual(files,keep);
+  assert(writer.autosave(mode,'later',id));
+  assert.equal(reload.autosave(mode,'stale',id),false);
+  saveSlots(storage).load(copy.id);
+  assert(!files.has(RESCUE_PREFIX+copy.id));
+  const reopened=saveSlots(storage);
+  assert.equal(reopened.active(mode),copy.id);
+  assert.equal(reopened.current(mode).data,'mine');
+  assert.equal(reopened.list().find(s=>s.id===id).data,'later');
+  assert.equal(reopened.list().length,2);
+  assert.equal(writer.autosave(mode,'pagehide',id),false);
+}
+console.log('PASS split reads block progress writes and preserve detached copies through commit and rollback');

@@ -1,3 +1,5 @@
+// check-input: web/v02/workshop/exports/house-{day,night}-r03.{json,png}
+// check-input: web/v02/workshop/exports/{resident,road,shed,tree}-{day,night}-r02.{json,png}
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";

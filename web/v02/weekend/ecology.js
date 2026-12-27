@@ -1,5 +1,6 @@
+import {bedWorld} from './cultivation.js';
 import {fauna,speciesFor,inSeason} from './fauna.js';
-import {HOUR,calendar} from './weather.js';
+import {DAY,HOUR,calendar} from './weather.js';
 import {riverCenter,riverWidth} from './river-layout.js';
 import {isCoastal,shoreZ} from './coast-layout.js';
 import {landRandom} from './land-layout.js';
@@ -32,7 +33,10 @@ export function canopyNetwork(trees){
    const next=cells.get(id+step);
    if(next){cells.delete(id+step);queue.push(id+step);patch.push(...next);}
   }
-  if(patch.length>largest.length)largest=patch;
+  // Orchards connect neighbouring cells but are not counted in cover.
+  // Compare patches by the same tree count the journal reports.
+  const cover=patch.filter(t=>!t.planted);
+  if(cover.length>largest.length)largest=cover;
  }
  return largest;
 }
@@ -47,8 +51,15 @@ export function activePeriod(period,hour,rain,recent){
  }
 }
 const blank=()=>({slot:-1,lastRain:-10,quality:1,visits:[],records:{},history:[],seeds:[],lost:0,raids:0,pollen:0,cover:0,corridor:0});
+// Dividing by HOUR puts some exact boundaries just below an integer
+// (2000 / HOUR < 15). Compare with the boundary itself, without rounding
+// a fractional time just before it into the next survey.
+function surveyHour(time){
+ const slot=Math.floor(time/HOUR);
+ return time>=(slot+1)*DAY/24?slot+1:slot;
+}
 export function survey(s,defs,footprint,camp){
- const slot=Math.floor(s.time/HOUR);
+ const slot=surveyHour(s.time);
  if(s.nature?.slot===slot||!s.landSeed)return;
  const n=s.nature??=blank();
  const {month,absoluteDay:day}=calendar(slot*HOUR+.01),hour=(slot+9)%24;
@@ -74,15 +85,25 @@ export function survey(s,defs,footprint,camp){
   if(p.natural)continue;
   if(def.kind==='home'&&p.work>=def.work)homes.push(p);
   if(p.cultivation&&p.key!=='greenhouse')fields.push(p);
-  if(p.key==='orchard'||p.cultivation)beneficiaries.push(p);
   if(p.work>=def.work){
-   if(def.kind==='apiary'&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false)hives.push(p);
+   const centre={x:p.x+(w-1)/2,z:p.z+(d-1)/2};
+   if(def.kind==='apiary'&&!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false)hives.push({site:p,centre});
    // Fruit trees serve as stepping stones across otherwise open land.
    if(['orchard','quintal','grove'].includes(p.key)){
-    const centre={x:p.x+(w-1)/2,z:p.z+(d-1)/2,planted:true};
+    centre.planted=true;
     groves.push(centre);flowers.push(centre);
-   }else if(p.cultivation?.beds.some(b=>b.stage==='growing'&&b.growth>.38&&b.growth<.91&&
-     ['pumpkin','beans','cowpea'].includes(b.crop))&&p.key!=='greenhouse')flowers.push(p);
+    if(p.key==='orchard')beneficiaries.push({site:p,centre});
+   }else if(p.cultivation&&p.key!=='greenhouse'){
+    // Keep one forage contribution per plot, but use the actual blooming beds.
+    delete p.hiveSupport;
+    const blooms=[];
+    for(const b of p.cultivation.beds){
+     const point=bedWorld(p,b,[w,d]);
+     beneficiaries.push({site:b,centre:point});
+     if(b.stage==='growing'&&b.growth>.38&&b.growth<.91&&['pumpkin','beans','cowpea'].includes(b.crop))blooms.push(point);
+    }
+    if(blooms.length)flowers.push({...blooms[0],planted:true,blooms});
+   }
   }
   // Runoff risk from accumulated manure, highest on exposed wet banks.
   // Contained sewage in sealed tanks is not a river discharge.
@@ -94,7 +115,7 @@ export function survey(s,defs,footprint,camp){
  // counts toward connectivity, without turning a footpath into an obstacle.
  n.seeds=n.seeds.filter(k=>stumps.some(p=>p.id===k.site&&clear(p)));
  const recruits=n.seeds.filter(k=>day-k.day>=730).map(k=>stumps.find(p=>p.id===k.site));
- const patch=canopyNetwork(trees.concat(recruits,groves)).filter(t=>!t.planted);
+ const patch=canopyNetwork(trees.concat(recruits,groves));
  const canopy=patch.filter(t=>!t.felled);
  n.cover=trees.length+recruits.length;
  n.corridor=patch.length;
@@ -103,13 +124,15 @@ export function survey(s,defs,footprint,camp){
  const pollinators=Object.keys(n.records).filter(id=>fauna[id].role==='Pollinator'&&slot-n.records[id].last<48).length;
  n.pollen=clamp(flowers.length/12+link*.25+trees.length/1600)*(.4+.2*pollinators);
  // Hourly forage survey. Hives cannot replace wild pollinators.
- for(const hive of hives){
-  const forage=flowers.filter(f=>near(hive,f,12));
-  hive.forage=Math.min(1,forage.length/4);
+ for(const {site,centre} of hives){
+  const forage=flowers.filter(f=>f.blooms?f.blooms.some(b=>near(centre,b,12)):near(centre,f,12));
+  site.forage=Math.min(1,forage.length/4);
  }
- for(const p of beneficiaries){
-  p.hiveSupport=0;
-  for(const hive of hives)if(near(hive,p,12))p.hiveSupport=Math.max(p.hiveSupport,hive.forage);
+ for(const {site,centre} of beneficiaries){
+  let support=0;
+  for(const hive of hives)if(near(hive.centre,centre,12))support=Math.max(support,hive.site.forage);
+  if(support)site.hiveSupport=support;
+  else delete site.hiveSupport;
  }
  const woodland=clamp(patch.length/30)*clamp(trees.length/125);
  const open=clamp(1-trees.length/900-plots.length/360);
@@ -194,12 +217,15 @@ export function validNature(s){
  const n=s.nature;if(n===undefined)return true;
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&p.x>=-32&&p.x<=96&&p.z>=-32&&p.z<=96;
  const known=id=>typeof id==='string'&&Object.hasOwn(fauna,id);
- return n&&Number.isSafeInteger(n.slot)&&n.slot>=0&&n.slot<=Math.floor(s.time/HOUR)&&
+ return n&&Number.isSafeInteger(n.slot)&&n.slot>=0&&n.slot<=surveyHour(s.time)&&
   ['quality','pollen'].every(k=>Number.isFinite(n[k])&&n[k]>=0&&n[k]<=1)&&
   ['cover','corridor','raids','lastRain'].every(k=>Number.isSafeInteger(n[k]))&&Number.isFinite(n.lost)&&n.lost>=0&&
   (n.raider===undefined||known(n.raider))&&Array.isArray(n.visits)&&n.visits.length<=4&&
   n.visits.every(v=>point(v)&&known(v.id)&&(v.tree===undefined||Number.isSafeInteger(v.tree)))&&
-  n.records&&typeof n.records==='object'&&!Array.isArray(n.records)&&Object.entries(n.records).every(([id,r])=>known(id)&&point(r)&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isInteger(r.first)&&Number.isInteger(r.last)&&r.first>=0&&r.first<=r.last&&r.last<=n.slot)&&
+  n.records&&typeof n.records==='object'&&!Array.isArray(n.records)&&Object.entries(n.records).every(([id,r])=>known(id)&&point(r)&&Number.isSafeInteger(r.count)&&r.count>0&&Number.isInteger(r.first)&&Number.isInteger(r.last)&&r.first>=0&&r.first<=r.last&&r.last<=n.slot&&
+   r.count<=r.last-r.first+1&&(r.count===1)===(r.first===r.last)&&
+   (r.last!==n.slot||n.visits.some(v=>v.id===id&&v.x===r.x&&v.z===r.z)))&&
+  new Set(n.visits.map(v=>v.id)).size===n.visits.length&&
   n.visits.every(v=>n.records[v.id]?.last===n.slot)&&Array.isArray(n.history)&&n.history.length>0&&n.history.length<=15&&n.history.every(h=>Number.isInteger(h.day)&&h.index&&Object.entries(h.index).every(([id,value])=>known(id)&&Number.isInteger(value)&&value>=0&&value<=100))&&
   Array.isArray(n.seeds)&&n.seeds.length<=40&&n.seeds.every(k=>Number.isInteger(k.site)&&Number.isInteger(k.day)&&k.day>=0);
 }

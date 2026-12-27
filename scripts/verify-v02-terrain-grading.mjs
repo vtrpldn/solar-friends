@@ -15,7 +15,7 @@ import {
   foundationPad,
 } from "../web/v02/weekend/elevation.js";
 import { createTerrain, updateTerrain } from "../web/v02/weekend/terrain.js";
-import { advance } from "./fixtures.mjs";
+import { advance, village } from "./fixtures.mjs";
 const s = createSandbox(42);
 // Bare land: this fixture places buildings at fixed cells, before any grove could grow there.
 s.naturalLandVersion = s.gatheringLandVersion = 1;
@@ -108,3 +108,18 @@ assert.equal(restore(JSON.stringify(invalid)), null);
 console.log(
   "PASS: sloped blueprints flatten foundations, adjacent pads retain height, terrain raycasts match walking heights, failed placements do not grade, and pads persist safely.",
 );
+
+// Two non-overlapping neighbours can pin opposite sides of a reserved
+// destination to different heights. The second must not strand the move.
+const {s:relocation}=village({sandbox:true,seed:42});
+assert.equal(plan(relocation,'solar_farm',45,50),'');
+const farm=relocation.projects.at(-1);
+assert.equal(moveProject(relocation,farm.id,62,62),'');
+assert.equal(plan(relocation,'streetlight',60,62),'');
+assert.equal(placementError(relocation,farm.key,62,62,farm.id),'');
+const padCount=relocation.terrainPads.length;
+assert.match(plan(relocation,'streetlight',67,62),/relocation/);
+assert.equal(relocation.terrainPads.length,padCount);
+assert.equal(plan(relocation,'streetlight',68,62),'','a gap leaves room for grading');
+assert.equal(placementError(relocation,farm.key,62,62,farm.id),'');
+console.log('PASS: grading near a relocation preserves its reserved foundation.');

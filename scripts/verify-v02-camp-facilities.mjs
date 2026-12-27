@@ -1,14 +1,38 @@
 import assert from 'node:assert/strict';
-import {advanceUntil,village} from './fixtures.mjs';
-import {arrangeGear,packGear,prepareCamp,queueSanitation,restore,restingDoor,save} from '../web/v02/weekend/simulation.js';
+import {addSite,advance,advanceUntil,village} from './fixtures.mjs';
+import {residentPlan} from '../web/v02/weekend/resident-decisions.js';
+import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
+import {PROJECTS,PROCESSES,enableFastNavigation,arrangeGear,packGear,pitchGear,prepareCamp,queueSanitation,restore,restingDoor,save} from '../web/v02/weekend/simulation.js';
 import {basicNeeds} from '../web/v02/weekend/basic-needs.js';
 
 const {s}=village({camp:false});
 prepareCamp(s);
 arrangeGear(s);
 const sanitation=()=>basicNeeds(s).find(n=>n.id==='sanitation');
-assert.equal(sanitation().summary,'No toilet available');
+assert.equal(sanitation().summary,'Setting up');
+assert.equal(sanitation().status,'neutral');
+assert.match(sanitation().detail,/included screened latrine/);
+advanceUntil(s,()=>s.people[0].unpack?.phase==='carry',{seconds:45});
+const carrying=restore(save(s));
+assert.match(residentPlan(carrying,carrying.people[0],PROJECTS,PROCESSES).why,/carrying/);
 advanceUntil(s,()=>!s.unpack,{seconds:150});
+{
+  const both=restore(save(s));
+  enableFastNavigation(both);
+  const toilet=addSite(both,'toilet',{x:both.stock.x+5,z:both.stock.z+3});
+  syncInfrastructure(both,PROJECTS);
+  const read=()=>basicNeeds(both).find(n=>n.id==='sanitation');
+  assert.equal(read().facilities,'1 toilet + 1 latrine');
+  assert.equal(read().headline,'2 sites');
+  const [one,two]=both.people;
+  one.needs.bladder=two.needs.bladder=5;
+  advanceUntil(both,()=>[one,two].some(p=>p.needTask?.site===toilet.id)&&[one,two].some(p=>p.needTask?.latrine!=null),{seconds:30});
+  advanceUntil(both,()=>one.needs.bladder>90&&two.needs.bladder>90,{seconds:90});
+  assert.equal(both.infrastructure.nodes[toilet.id].water[3],.5);
+  assert.equal(both.infrastructure.nodes[0].water[3],.5);
+  both.infrastructure.nodes[0].enabled=false;
+  assert.equal(read().facilities,'1 toilet');
+}
 const index=s.gear.findIndex(g=>g.id==='latrine');
 const door=s.gear[index].site;
 // go() accepts arrivals within .01 cells, including on rounded approaches.
@@ -41,3 +65,19 @@ loaded.people[0].home=101;
 assert.deepEqual(restingDoor(loaded,3),loaded.gear[1].site);
 assert.match(packGear(loaded,1),/empty/);
 console.log('Camp facilities passed');
+
+// A resident without a pitched bed keeps recovering past the 25-energy trigger.
+{
+  const {s} = village({camp:false});
+  prepareCamp(s);
+  const latrine = s.gear.findIndex(g => g.id === 'latrine');
+  assert(pitchGear(s, latrine, {x:s.stock.x+6, z:s.stock.z+6, rotation:0}));
+  const r = s.people[0];
+  r.energy = 24.99;
+  advance(s, {seconds:1});
+  assert(r.energy > 25 && r.action === 'rest' && !r.tentPhase);
+  const resumed = restore(save(s));
+  for (const state of [s, resumed]) advance(state, {seconds:1});
+  assert.equal(resumed.people[0].action, 'rest');
+  assert.equal(resumed.people[0].energy, r.energy, 'reloading must not interrupt outdoor rest');
+}

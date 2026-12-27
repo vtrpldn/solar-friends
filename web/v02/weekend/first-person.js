@@ -38,18 +38,22 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
     const [w,d]=footprint(p);
     return {x:p.x+(w-1)/2,z:p.z+(d-1)/2};
   };
-  function landmarks(s,r){
+  let projectList, relocating;
+  function landmarks(s,r,selection){
+    projectList=s.projects;
     sites=s.projects.filter(p=>!p.felled && !p.natural && p.key!=="road" && PROJECTS[p.key].kind!=="wild-tree");
+    relocating=sites.filter(p=>p.removal?.mode==="move");
     const house=sites.find(p=>p.id===r.home);
     const square=sites.find(p=>p.key==="square");
     const job=residentProject(s,r);
     destinations=[["Camp",camp],["Commons",square?point(square):s.stock],["River",riverAccess(s.landSeed)]];
     if(house)destinations.push(["Home",point(house)]);
     if(job)destinations.push(["Work",point(job)]);
-    const options=sites.map(p=>[projectLabel(p,PROJECTS,s),point(p)]).sort(([a],[b])=>a.localeCompare(b));
+    const options=sites.map(p=>[projectLabel(p,PROJECTS,s),point(p),p.id]).sort(([a],[b])=>a.localeCompare(b));
     destinations.push(["Map pin",mapPin()],...options);
     picker.replaceChildren(...destinations.map(([name],i)=>new Option(name,i)));
-    picker.selectedIndex=square?1:0;
+    const index=destinations.findIndex(([name,,id])=>(id??name)===selection);
+    picker.selectedIndex=index>=0?index:square?1:0;
   }
   picker.onchange=()=>{refreshAt=0;canvas.focus();};
   const pause=()=>{togglePause();refreshAt=0;canvas.focus();};
@@ -57,6 +61,12 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
   bell.onclick=()=>{leave();showAlerts();};
   care.onclick=()=>{leave();if(paused())togglePause();};
   function instruments(s,r){
+    // Demolition replaces the project list. Relocation moves a site in place.
+    if(projectList!==s.projects || relocating.some(p=>!p.removal)){
+      const [name,,id]=destinations[picker.selectedIndex];
+      landmarks(s,r,id??name);
+      refreshAt=0;
+    }
     const now=performance.now();
     if(now<refreshAt)return;
     refreshAt=now+200;
@@ -86,7 +96,8 @@ export function firstPerson({state, ground, mapPin, reducedMotion, onExit,paused
       if(gap<best){best=gap;nearest=p;}
     }
     const dist=p=>Math.hypot(r.x-p.x,r.z-p.z);
-    const friend=s.people.filter(p=>p!==r && !p.tentPhase && !p.canoe && p.action!=="town" && !p.outsideWork && dist(p)<2.5).sort((a,b)=>dist(a)-dist(b))[0];
+    const friend=s.people.filter(p=>p!==r && !p.tentPhase && !p.canoe && p.action!=="town" && !p.outsideWork &&
+      !(p.needTask?.private && p.needTask.elapsed>0) && dist(p)<2.5).sort((a,b)=>dist(a)-dist(b))[0];
     const species=wildlife().nearby(camera.position);
     const signature=[nearest?.id,friend?.id,species].join("/");
     if(lastActions===signature)return;

@@ -55,6 +55,13 @@ export const orchardPlanting=s=>NATIVE_ORCHARDS[s?.worldSettings?.biome]||null;
 const nativeFor=(s,recipe)=>recipe==='fruit'?orchardPlanting(s):null;
 export function biologyLabel(recipe){if(cycles[recipe])return cycles[recipe].stage;if(DRYING[recipe])return 'Solar drying';return ['eggs','milk','honey'].includes(recipe)?'Next collection':recipe==='compost'?'Composting':recipe==='saplings'?'Growing on':'Growing';}
 export const IRRIGATION_POLICIES={balanced:'Balanced · maintain 75% soil moisture',conserve:'Conserve water · maintain 40% soil moisture',rainfed:'Rain-fed · no stored water'};
+export function honeyRate(s,site){
+ return growthRate(s,'honey')*(.5+.5*(site?.forage??1));
+}
+function honeyStatus(s,site,remaining){
+ const days=remaining/GAME_DAY/honeyRate(s,site);
+ return `Next collection: about ${days.toFixed(1)} days at current forage and season · ${seasonAt(s.time)}`;
+}
 export function beginBiology(s,op,r){
  if(['eggs','milk'].includes(op.recipe)&&s.mode!=='sandbox')return false;
  const b=BIOLOGY[op.recipe];if(!b||op.planted||s.mode==='sandbox')return false;
@@ -67,7 +74,7 @@ export function beginBiology(s,op,r){
  }
  // Lock in the pruning decision for the whole cycle, including the harvest.
  if(op.recipe==='quintal_harvest')op.mulched=!site?.collectPrunings;
- op.status=DRYING[op.recipe]?dryingStatus(s,op):`${biologyLabel(op.recipe)}: ${Math.ceil(op.growthRemaining/GAME_DAY)} game days before collection work`;
+ op.status=op.recipe==='honey'?honeyStatus(s,site,op.growthRemaining):DRYING[op.recipe]?dryingStatus(s,op):`${biologyLabel(op.recipe)}: ${Math.ceil(op.growthRemaining/GAME_DAY)} game days before collection work`;
  r.operation=null;r.cargo=false;r.action='idle';r.target=null;r.walk=[];return true;
 }
 export const CROP_CARE={quintal_harvest:{kind:'quintal',area:100,liters:80},wood:{kind:"supply-0",area:36,liters:36},bamboo:{kind:"supply-1",area:16,liters:24},baby_greens:{kind:"garden",area:8,liters:24},vegetables:{kind:"garden",area:16,liters:48},greenhouse:{kind:"greenhouse",area:24,liters:48},fruit:{kind:"orchard",area:64,liters:32},bananas:{kind:"grove",area:32,liters:48},coffee:{kind:"coffee",area:144,liters:72}};
@@ -110,8 +117,8 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
   // Pollinator visits improve fruit set, represented by more frequent
   // harvests after establishment. Each load still respects hauling capacity.
   const fruitSet=op.recipe==='fruit'&&op.growthRemaining<=BIOLOGY.fruit.days*GAME_DAY?1+.1*Math.min(1,(s.nature?.pollen||0)+.25*(site?.hiveSupport||0)):1;
-  const forage=op.recipe==='honey'?.5+.5*(site?.forage??1):1;
-  const growth=dt*Math.max(native?.season||0,growthRate(s,op.recipe))*moisture*fertility*fruitSet*forage;
+  const rate=op.recipe==='honey'?honeyRate(s,site):Math.max(native?.season||0,growthRate(s,op.recipe));
+  const growth=dt*rate*moisture*fertility*fruitSet;
   op.growthRemaining=Math.max(0,op.growthRemaining-growth);
   if(site&&op.establishmentDays&&!site.orchardEstablished){
    site.establishmentGrowth=(site.establishmentGrowth||0)+growth;
@@ -121,7 +128,7 @@ export function biologicalStep(s,dt,useWater,projects=s.projects||[]){
    }
   }
   const days=op.growthRemaining/GAME_DAY;
-  op.status=`${native?`${native.fruit} · `:''}${biologyLabel(op.recipe)}: ${days.toFixed(1)} game days remaining · ${seasonAt(s.time)}${crop&&site?` · soil moisture ${Math.round(site.soilMoisture*100)}% · fertility ${Math.round(site.soilFertility*100)}% · up to ${crop.liters} L/day irrigation · ${IRRIGATION_POLICIES[site.irrigationPolicy||'balanced']}`:""}`;
+  op.status=op.recipe==='honey'?honeyStatus(s,site,op.growthRemaining):`${native?`${native.fruit} · `:''}${biologyLabel(op.recipe)}: ${days.toFixed(1)} game days remaining · ${seasonAt(s.time)}${crop&&site?` · soil moisture ${Math.round(site.soilMoisture*100)}% · fertility ${Math.round(site.soilFertility*100)}% · up to ${crop.liters} L/day irrigation · ${IRRIGATION_POLICIES[site.irrigationPolicy||'balanced']}`:""}`;
   if(!op.growthRemaining){if(crop&&site&&!op.mulched)site.soilFertility=Math.max(0,site.soilFertility-.1);op.phase='process';op.ripeAt=s.time;op.status=['eggs','milk','honey'].includes(op.recipe)?'Ready for resident collection':'Ready for resident harvest work';}
  }
 }

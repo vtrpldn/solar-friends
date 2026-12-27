@@ -60,5 +60,8 @@ document.addEventListener('keydown', event => {
   const edge = event.shiftKey ? stops[0] : stops.at(-1);
   if (inside && active !== edge) return;
   event.preventDefault();
-  (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
+  const next = event.shiftKey ? stops.at(-1) : stops[0];
+  // In a one-control dialog, refocusing the same button leaves it offscreen.
+  if (next === active) next.scrollIntoView({block: 'nearest'});
+  else next?.focus();
 });

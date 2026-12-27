@@ -1,3 +1,4 @@
+import {campLoads} from './portable-camp.js';
 import {calendar,HOUR,weatherAt} from './weather.js';
 import {foodPortions} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
@@ -114,10 +115,17 @@ export function residentPlan(s,r,defs,recipes){
   const task=r.needTask;
   const period=routine(s,r);
   const field=op?discipline(op,recipes[op.recipe]):job?'building':null;
+  const unpacking=r.unpack&&(r.action==='unpack'||r.action==='idle')&&!task&&!r.sleepUntil&&!r.tentPhase;
   let why='I’m free to help when a job opens up.';
   if(task)why=task.conversation?.kind==='support'?'One of us needs a listening ear.':task.label;
   else if(r.outsideWork||r.action==='town')why='I have a commitment in town.';
   else if(r.tentPhase||r.sleepUntil||r.action==='rest')why='I’m recovering my energy.';
+  else if(unpacking){
+    const item=campLoads(s)[r.unpack?.load];
+    const name=item?.name||'camp gear';
+    why=r.unpack.phase==='carry'?'I’m carrying '+name+(item?.dismantle&&!item.destination?' to storage.':' to its spot.'):
+      item?.dismantle?'I’m taking down '+name+'.':'I’m fetching '+name+(item?.stored?' from storage.':' from the cars.');
+  }
   else if(r.stockRun)why='I’m restocking a shelf so supplies are closer to where we use them.';
   else if(r.cargo)why='I’ll deliver what I’m carrying before changing jobs.';
   else if(op||job){
@@ -131,7 +139,7 @@ export function residentPlan(s,r,defs,recipes){
     why=name+' · '+reason;
   }else if(r.action==='service'||r.linkJob!=null)why='I’m keeping village equipment working.';
   else if(r.downtime)why=period+' · '+(r.downtime.label||profileFor(r).hobby);
-  const next=r.cargo?'Unload first':r.energy<35?'Rest when free':
+  const next=unpacking?(r.unpack.phase==='fetch'?'Carry the gear':'Set down the gear'):r.cargo?'Unload first':r.energy<35?'Rest when free':
     previous?'Try to resume '+(hint.kind==='project'?defs[previous.key].name:recipes[previous.recipe]?.name||'water service'):
     forecast.lowFood?'Look for food work':forecast.dusk?'Finish up before dark':
     forecast.rain?'Look for sheltered work':profileFor(r).hobby;

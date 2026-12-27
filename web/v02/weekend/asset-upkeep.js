@@ -51,11 +51,23 @@ export function queueAnimalCare(s,p,kind){
  upkeep(s).jobs.push(job);
  return '';
 }
+// A manual request can take over a paused routine repair, keeping paid
+// parts and work. Replacements have different bills and remain separate.
+export function pausedRepair(s,p){
+  if(s.upkeep?.automatic!==false)return;
+  return s.upkeep.jobs.find(j=>j.target===p.id&&!j.done&&!j.requested&&
+    !j.care&&!j.soil&&!j.battery&&!j.replacementParts);
+}
 export function requestService(s,p,defs){
   if(s.mode==='sandbox'||s.stage!=='playing'||!p||p.removal||!INTERVALS[defs[p.key].kind]||p.work<defs[p.key].work)
     return 'Service is unavailable here.';
   if(assetCondition(p)>=100)return 'Already in full working order.';
   const u=upkeep(s);
+  const paused=pausedRepair(s,p);
+  if(paused){
+    paused.requested=true;
+    return '';
+  }
   if(u.jobs.some(j=>j.target===p.id&&!j.done))return 'Service already scheduled.';
   u.jobs.push({target:p.id,work:0,partsPaid:false,done:false,requested:true});
   return '';
@@ -117,7 +129,7 @@ export function serviceParts(job){
 export const serviceCost=(parts,materials)=>Object.entries(parts).reduce((n,[id,q])=>n+q*materials[id].price/materials[id].quantity,0);
 export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWater,workSpot,careOnly=false,serviceShelf){
  const u=upkeep(s);if(r.cargo||r.removalJob||r.outsideWork||(r.operation&&r.action!=='service'))return false;
- const job=u.jobs.find(j=>{
+ const ready=j=>{
   if(careOnly&&!j.care)return false;
   if(!j.care&&s.people.some(other=>other!==r&&other.action==='service'))return false;
   const node=s.infrastructure?.nodes[j.target];
@@ -136,6 +148,20 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
    return false;
   }
   return true;
+ };
+ // Check building access before claiming parts. Even a paid job can lose
+ // its approach while a resident is away, so let later repairs proceed.
+ let position;
+ const job=u.jobs.find(j=>{
+  if(!ready(j))return false;
+  if(j.vehicle!==undefined||j.care||j.soil||!workSpot)return true;
+  const site=s.projects.find(p=>p.id===j.target);
+  if(!site)return true;
+  position=workSpot(s,r,site);
+  if(position)return true;
+  j.status='No accessible service position';
+  if(j.person===r.id)delete j.person;
+  return false;
  });
  if(!job)return false;
  const p=job.vehicle===undefined?s.projects.find(p=>p.id===job.target):null;
@@ -163,7 +189,7 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
   job.partsPaid=true;
  }
  r.operation=null;r.action='service';
- const target=p?(workSpot?workSpot(s,r,p):{x:p.x-1,z:p.z}):carDoor(job.vehicle);
+ const target=p?(position||(workSpot?workSpot(s,r,p):{x:p.x-1,z:p.z})):carDoor(job.vehicle);
  if(!target){job.status="No accessible service position";r.action="idle";return false;}
  if(!go(s,r,target))return true;
  if(care&&!job.waterPaid){if(!useWater(s,p.id,care.water,false)){job.status='Waiting for animal drinking water';return true;}job.waterPaid=true;}

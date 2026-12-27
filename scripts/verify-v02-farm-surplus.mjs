@@ -71,10 +71,11 @@ const batch=(n,days)=>[n,[{n,expires:days*DAY}]];
   assert.deepEqual(forecast(lean),{},'keep livestock output when food is short');
 }
 
-// With one day's target and early meals deferred, the last four-kilo
-// batch no longer fits before expiry. A two-day target fits all three.
-for(const [freshDays,batches] of [[1,2],[2,3]]){
-  const {s}=village({seed:0,camp:'clearing',buildings:['kitchen'],emergencyFood:false,food:{beans:batch(15,2)}});
+// Eating the oldest servings first frees kitchen capacity for all three
+// batches over two days. With only one day to expiry, the smaller fresh
+// target still leaves the third batch for market.
+for(const [shelfDays,freshDays,batches] of [[1,1,2],[1,2,3],[2,1,3],[2,2,3]]){
+  const {s}=village({seed:0,camp:'clearing',buildings:['kitchen'],emergencyFood:false,food:{beans:batch(15,shelfDays)}});
   foodPolicy(s).freshDays=freshDays;
   advance(s,{seconds:2*DAY+200,dt:1});
   const sold=s.trade.orders.filter(o=>o.material==='beans'&&o.surplus&&o.status==='sold');

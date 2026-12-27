@@ -15,7 +15,7 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
   const bell = $('show-alerts'), dialog = $('village-alerts'), entries = $('alert-entries');
   const banner = $('alert-banner'), read = $('read-alert'), preference = $('alert-preference');
   const views = dialog.querySelectorAll('[data-alert-view]');
-  const watch = watchAlerts();
+  let owner = state(), watch = watchAlerts(owner.view?.alerts, owner.time);
   let active = [], resolved = [], bannerId, timer;
   const pending = new Set();
   try {
@@ -33,25 +33,31 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     bannerId = null;
     $('alert-announcement').textContent = '';
   }
-  $('dismiss-alert').onclick = dismiss;
+  function finishBanner() {
+    dismiss();
+    showPending();
+  }
+  $('dismiss-alert').onclick = finishBanner;
 
   // Pause reading time while hovered or using the keyboard. A banner never
   // takes focus, pauses play, or replaces the current placement instructions.
   function expire() {
     clearTimeout(timer);
-    if (!banner.matches(':hover, :focus-within')) timer = setTimeout(dismiss, 8500);
+    if (!banner.matches(':hover, :focus-within')) timer = setTimeout(finishBanner, 8500);
   }
   banner.onpointerenter = () => clearTimeout(timer);
   banner.addEventListener('focusin', () => clearTimeout(timer));
   banner.onpointerleave = expire;
   banner.addEventListener('focusout', () => queueMicrotask(expire));
 
+  const allowed = a => preference.value === 'all' || preference.value === a.severity;
   function showPending() {
     if (!pending.size || document.hidden || document.querySelector('dialog[open]')) return;
-    const next = active.find(a => pending.has(a.id) &&
-      (preference.value === 'all' || preference.value === a.severity));
+    const next = active.find(a => pending.has(a.id) && allowed(a));
+    // A warning arriving behind an urgent banner still gets a turn if it persists.
+    if (next && !banner.hidden && banner.dataset.severity === 'urgent' && next.severity !== 'urgent') return;
     pending.clear();
-    if (!next || (!banner.hidden && banner.dataset.severity === 'urgent' && next.severity !== 'urgent')) return;
+    if (!next) return;
     bannerId = next.id;
     banner.dataset.severity = next.severity;
     banner.hidden = false;
@@ -60,7 +66,7 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     expire();
   }
   function renderBanner(row) {
-    const others = active.length - 1;
+    const others = active.filter(allowed).length - 1;
     read.firstElementChild.textContent = severityText(row.severity) + (others ? ' · ' + others + ' more ' + (others === 1 ? 'alert' : 'alerts') : '');
     read.lastElementChild.textContent = row.title;
     read.title = row.detail + ' Open village alerts.';
@@ -72,7 +78,15 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
 
   function render(needs, enabled) {
     $('alert-slot').hidden = !enabled;
-    if (!enabled) { if (bannerId) dismiss(); return; }
+    if (owner !== state()) {
+      owner = state();
+      watch = watchAlerts(owner.view?.alerts, owner.time);
+      active = [];
+      resolved = [];
+      pending.clear();
+      if (bannerId) dismiss();
+    }
+    if (!enabled) { pending.clear(); if (bannerId) dismiss(); return; }
     const result = watch(villageAlerts(state(), needs), state().time);
     active = result.active;
     resolved = result.resolved;
@@ -89,7 +103,10 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
       if (!current || current.severity !== banner.dataset.severity) dismiss();
       else renderBanner(current);
     }
-    for (const a of result.fresh) pending.add(a.id);
+    // A dialog can outlive the incident. Don't transfer its queued banner
+    // to a recurrence that is still within the cooldown.
+    for (const id of pending) if (!active.some(a => a.id === id && allowed(a))) pending.delete(id);
+    for (const a of result.fresh) if (allowed(a)) pending.add(a.id);
     showPending();
   }
 
@@ -155,5 +172,5 @@ export function installAlerts({state, holdPause, releasePause, beforeOpen, visit
     dialog.showModal();
   }
   read.onclick = bell.onclick = toggle;
-  return {render, toggle, get urgent(){return active.filter(a=>a.severity==='urgent');}};
+  return {render, toggle, snapshot: () => owner === state() ? watch.snapshot() : undefined, get urgent(){return active.filter(a=>a.severity==='urgent');}};
 }

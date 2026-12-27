@@ -109,7 +109,7 @@ import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
 import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
 import { drapeRoadGeometry } from "./road-surface.js";
-import { terraform } from "./terraform.js";
+import { terraform, undoTerrainEdit } from "./terraform.js";
 import { roadLine } from "./placement-helpers.js";
 import { prepareHouseLighting, updateHouseLighting, selectBuildingLights } from "./house-lighting.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
@@ -1063,12 +1063,15 @@ function previewAccess(key,x,z,rotation){
 
 let followingFauna=null;
 const obstructing=new Set(),sightline=new THREE.Ray(),towardsCamera=new THREE.Vector3();
+function restoreWatchTrees(){
+  for(const model of obstructing)model.visible=true;
+  obstructing.clear();
+}
 function releaseAnimal(){
   if(!followingFauna)return;
   followingFauna=null;
   $('wild-watch').hidden=true;
-  for(const model of obstructing)model.visible=true;
-  obstructing.clear();
+  restoreWatchTrees();
   requestSceneRender();
 }
 function trackAnimal(){
@@ -1078,6 +1081,7 @@ function trackAnimal(){
   const offset=towardsCamera.subVectors(camera.position,controls.target);
   camera.position.copy(point).add(offset);controls.target.copy(point);
   camera.updateMatrixWorld();
+  restoreWatchTrees();
   sightline.set(point,offset.normalize());
   // Only suppress intervening tree crowns, and only while observing.
   // The visitor can move underneath new branches during the observation.
@@ -1228,21 +1232,27 @@ function viewPauseState() {
   if (pauseHolds && farmingUI.placingField()) return pauseResume;
   return roadWasPaused ?? paused;
 }
-function saveWithView(pauseState = viewPauseState()) {
-  return save({...s, view: {speed, paused: pauseState, position: camera.position.toArray(), target: controls.target.toArray(), zoom: camera.zoom}});
+function saveWithView(pauseState = viewPauseState(), state = s) {
+  return save({...state, view: {speed, paused: pauseState, position: camera.position.toArray(), target: controls.target.toArray(), zoom: camera.zoom, alerts: alerts.snapshot()}});
 }
 let leavingForSave = false;
+function autosaveBlocked(reason) {
+  const warning = $("autosave-warning");
+  if (warning.hidden) message(reason);
+  warning.title = reason;
+  warning.hidden = false;
+  return false;
+}
 function persist() {
   if (arrivalPreview || leavingForSave) return;
   try {
-    if (villageSaves.autosave(s.mode || "story", saveWithView(), activeSaveSlot)) return true;
-    message("The active village changed in another tab. Use Save & load to keep a separate copy.");
-    return false;
+    if (villageSaves.autosave(s.mode || "story", saveWithView(), activeSaveSlot)) {
+      $("autosave-warning").hidden = true;
+      return true;
+    }
+    return autosaveBlocked("Autosave blocked. Keep this tab open. Use Save & load to save a separate copy or export your progress.");
   } catch {
-    message(
-      "Could not autosave. Keep this tab open or export progress in Save & load.",
-    );
-    return false;
+    return autosaveBlocked("Autosave blocked. Check browser storage or export your progress in Save & load before leaving.");
   }
 }
 let lastRoad = null,
@@ -1936,7 +1946,10 @@ function closeInspection() {
   }
   if (openPanel) setPanel(null); else refreshUI();
   if (origin?.view==="directory") management.open("directory");
-  else focusWorld();
+  else if (origin?.view==="lens" && lenses.active) {
+    const opener=origin.opener;
+    (opener.isConnected && opener.checkVisibility() ? opener : $("lens-toggle")).focus();
+  } else focusWorld();
 }
 $("close-selection").onclick = closeInspection;
 $("back-to-list").onclick = closeInspection;
@@ -2068,7 +2081,7 @@ const shortcutActions = {
     $("almanac-menu").open = false;
     if (lenses.menuOpen) lenses.closeMenu();
     viewMenu.open = !viewMenu.open;
-    if (viewMenu.open) $("show-controls").focus({preventScroll: true});
+    if (viewMenu.open) $("show-controls").focus();
     else focusWorld();
   },
   help: () => { const dialog = $("controls-dialog"); if (dialog.open) dialog.close(); else $("show-controls").click(); },
@@ -2110,10 +2123,14 @@ for (const [field, results] of [['build-search', '#build-list button:not([hidden
   });
 
 $("town").onclick = () => {
-  if (supplyRun(s, $("purchase").value)) {
+  const material = $("purchase").value;
+  if (supplyRun(s, material)) {
     message(s.log[0]);
     persist();
     renderUI();
+  } else if (!s.deliveryOnly && !returnPickup(s) && !["food","meals"].includes(material) &&
+             s.people.every(r => r.needs?.hunger <= 25)) {
+    message("Everyone is too hungry to drive for this order. A driver needs over 25% fullness. Only Ingredients and Prepared meals pickups waive this requirement.");
   } else {
     message("Town pickups depart between 07:00 and 18:00. A rested resident with no urgent needs and an available car are required. Check storage space and savings, then try again.");
   }
@@ -2330,7 +2347,7 @@ function askReset() {
 let savesWasPaused=false;
 installSaveDialog($("saved-villages"), {
   slots: villageSaves,
-  onSaved: slot => { activeSaveSlot = slot.id; },
+  onSaved: slot => { activeSaveSlot = slot.id; $("autosave-warning").hidden = true; },
   current: () => ({mode:s.mode||'story',data:saveWithView(savesWasPaused)}),
   beforeNavigate: () => { leavingForSave = true; },
   beforeOpen: () => {
@@ -2357,33 +2374,25 @@ $("sandbox-instant").onclick = () => {
 $("restart").onclick = askReset;
 $("keep").onclick = () => $("reset-dialog").close();
 $("confirm-reset").onclick = () => {
-  // Keep the old named village intact; a new world must not autosave into it.
+  if (arrivalPreview) return location.reload();
+  const mode = s.mode || "story";
+  const {coast='ocean',oceanReach=OCEAN_REACH.default}=s.worldSettings||{};
+  const seed = freshLandSeed();
+  const fresh = mode === "sandbox" ? createSandbox(seed) : createWeekend(seed);
+  applySettings(fresh,{...DEFAULT_SETTINGS,coast,oceanReach});
   try {
-    const slots=villageSaves,mode=s.mode||'story';
-    if (!slots.autosave(mode,save(s),activeSaveSlot)) {
+    if (!villageSaves.restart(mode, saveWithView(), saveWithView(viewPauseState(), fresh), activeSaveSlot)) {
       $("reset-dialog").close();
       $("saved-villages").click();
       return;
     }
-    slots.detach(mode);
-    activeSaveSlot=null;
   } catch {
     $("reset-dialog").close();
-    $("saved-villages").click();
+    message("Could not save the new village. Your current village is still open.");
     return;
   }
-  // Keep the running village until the new autosave actually fits.
-  const previous = s;
-  const {coast='ocean',oceanReach=OCEAN_REACH.default}=s.worldSettings||{};
-  const seed = freshLandSeed();
-  s = s.mode === "sandbox" ? createSandbox(seed) : createWeekend(seed);
-  applySettings(s,{...DEFAULT_SETTINGS,coast,oceanReach});
-  if (persist() === false) {
-    s = previous;
-    $("reset-dialog").close();
-    $("saved-villages").click();
-    return;
-  }
+  // The old game stays in memory until reload. Do not save it on pagehide.
+  leavingForSave = true;
   location.reload();
 };
 const actionText = {
@@ -2462,6 +2471,7 @@ function renderUtilityNetwork(sys) {
       : "Switch this connection on";
     b.onclick = () => {
       l.enabled = !l.enabled;
+      if (lenses.active === 'power') lenses.update(performance.now(), true);
       persist();
       renderUI();
     };
@@ -2594,6 +2604,7 @@ $("queue-production").onclick = () => {
 };
 $("toggle-building").onclick = () => {
   if (!switchBuilding(s.infrastructure,selected)) return;
+  if (lenses.active === 'power') lenses.update(performance.now(), true);
   persist();
   renderUI();
 };
@@ -2644,14 +2655,20 @@ $("terrain-tool").onchange = $("terrain-pick").onclick = () => {
   $("terrain-level").textContent = "Flatten uses the height of your first click.";
 };
 $("terrain-undo").onclick = () => {
-  if (!terrainHistory.length) return;
-  const layer = terrainHistory.pop();
-  s.terrainPads = s.terrainPads.filter(p=>!p.terraform);
-  if(layer) s.terrainPads.push(layer);
+  const result = undoTerrainEdit(s, terrainHistory);
+  if (result === 'empty') return;
+  // A pending path-cancellation notice must not replace this newer result.
+  latestMessage = s.log[0];
+  if (result === 'blocked') {
+    message("Undo paused. The remaining ground is protected. Retry when clear, before reloading.");
+    return;
+  }
   syncTerrain(); syncBuildings(); persist();
   disabledReason($("terrain-undo"), "There are no terrain edits to undo in this session.");
   $("terrain-undo").disabled = !terrainHistory.length;
-  message("Terrain edit undone.");
+  message(result === 'partial'
+    ? "Open ground restored. Protected ground is pending. Retry when clear, before reloading."
+    : "Terrain edit undone.");
 };
 // Where focus lands when a panel opens, and where it returns when it closes.
 let panelOpener = null;
@@ -2660,7 +2677,7 @@ function focusPanel(panel) {
     : panel === 'projects-panel' ? document.querySelector('#tasks button:not(:disabled)') || document.querySelector('#projects-panel .panel-close')
     : panel === 'people' ? document.querySelector('#roster .resident-picker[aria-pressed="true"]')
     : $("world"); // Terrain tools act on the map, so the map keeps the keys.
-  target?.focus({preventScroll: true});
+  target?.focus({preventScroll: panel !== "build"});
 }
 function setPanel(panel) {
   if(panel && farmingUI.placingField()) $("close-farm").click();
@@ -2711,6 +2728,12 @@ $("toggle-build-list").onclick = () => setPanel(null);
 filterBuildings();
 let arrivalMessageShown = false;
 function renderUI() {
+  // Felled trees stay in the land history, but their work controls and
+  // outline must disappear before rendering the next selection.
+  if (selected !== null && s.projects.find(p => p.id === selected)?.felled) {
+    selected = null;
+    inspectionOrigin = null;
+  }
   farmingUI?.refresh();
   const needs = basicNeeds(s);
   const signature = JSON.stringify([
@@ -2746,7 +2769,7 @@ function renderUI() {
     placing,
     s.log,
     s.events,
-    s.people.map((r) => [r.home, r.action, r.canoe?.stage, r.job, r.cargo, r.stockRun, r.haulLoads, r.tentPhase, r.needTask?.label, r.needBlocked, Math.floor(r.work/10), JSON.stringify(r.friendships), JSON.stringify(r.mind), downtimeLabel(r), r.needTask?.elapsed>0, ...needMeters(r).map(([,value])=>Math.round(value))]),
+    s.people.map((r) => [r.home, r.action, r.unpack?.load, r.unpack?.phase, r.canoe?.stage, r.job, r.cargo, r.stockRun, r.haulLoads, r.tentPhase, r.needTask?.label, r.needBlocked, Math.floor(r.work/10), JSON.stringify(r.friendships), JSON.stringify(r.mind), downtimeLabel(r), r.needTask?.elapsed>0, ...needMeters(r).map(([,value])=>Math.round(value))]),
     s.projects.map((p) => [
       p.id, p.delivered, p.staged, p.pendingMaterials, p.stores, p.storagePaused,
       p.removal && [p.removal.status,!!p.removal.work,Math.floor(100*p.removal.work/p.removal.required)],
@@ -2796,8 +2819,15 @@ function renderCampProgress() {
   const panel = $("camp-progress");
   panel.hidden = !s.unpack || campDismissed || !!(selected || openPanel || placing) || !uiActive();
   if (panel.hidden) return;
-  const crew = s.people.filter(r=>r.action==="unpack").length;
-  $("camp-loads").textContent=`${s.unpack.delivered.length}/${campLoads(s).length} loads delivered · ${crew ? crew+" unpacking" : "More to unload"}`;
+  const crew = s.people.filter(r=>r.unpack&&["unpack","idle"].includes(r.action)&&!r.needTask).length;
+  const latrine=s.gear?.find(g=>g.id==='latrine'&&!g.packed&&!g.dismantle);
+  const unplaced=s.gear?.filter(g=>!g.site&&!g.packed).length;
+  $("camp-guidance").textContent=latrine&&!latrine.site
+    ? "A screened latrine is included. Place it in Camp gear or use Auto-layout."
+    : latrine&&!s.unpack.delivered.includes(s.gear.indexOf(latrine))
+      ? "Residents will set up the included latrine. A private toilet is optional."
+      : unplaced ? "Choose Camp gear to place the remaining items." : "Builders join projects automatically.";
+  $("camp-loads").textContent=`${s.unpack.delivered.length}/${campLoads(s).length} loads delivered · ${crew ? crew+" unpacking" : unplaced?unplaced+" still to place":"More to unload"}`;
 }
 function renderVillageControls() {
   const active = uiActive();
@@ -2999,6 +3029,10 @@ function renderResidents() {
               : downtimeLabel(r) ||
                 actionText[r.action] ||
                 "Settling in";
+    if(r.unpack&&!r.needTask&&!r.tentPhase&&['idle','unpack'].includes(r.action)){
+      const gear=campLoads(s)[r.unpack.load];
+      status.textContent=(r.unpack.phase==='carry'?'Carrying ':gear.dismantle?'Taking down ':'Fetching ')+gear.name;
+    }
     if(s.gear&&r.action==='rest'&&!r.restSite&&!r.tentPhase&&!r.walk.length)status.textContent='Resting outside · no free tent bed';
     if(r.tentPhase==='inside'&&r.restTent!=null)status.textContent='Resting in '+s.gear[r.restTent].name.toLowerCase();
     if(r.job && r.cargo && r.haulLoads) status.textContent = `Carrying ${r.haulLoads} load${r.haulLoads===1?'':'s'} to ${r.haulStage==='storage'?'nearby storage':PROJECTS[s.projects.find(p=>p.id===r.job)?.key]?.name || 'the building site'}`;
@@ -3040,7 +3074,7 @@ function renderResidents() {
     const pick=document.createElement('button');pick.className='resident-picker';
     pick.setAttribute('aria-pressed',String(chosen));pick.setAttribute('aria-label',`View ${r.name}`);
     pick.append(portrait,name,status,energy);
-    pick.onclick=()=>{expandedResident=r.id;refreshUI();$("roster").querySelector(`[data-resident="${r.id}"] button`)?.focus();};
+    pick.onclick=()=>{expandedResident=r.id;refreshUI();$("resident-detail").scrollTop=0;$("roster").querySelector(`[data-resident="${r.id}"] button`)?.focus();};
     div.append(pick);
     if(chosen){
       const detail=document.createElement('section');detail.className='resident-profile';
@@ -3083,7 +3117,15 @@ function renderResidents() {
       const tabs=document.createElement('nav');tabs.className='resident-tabs';tabs.setAttribute('aria-label','Profile sections');
       for(const label of ['Overview','Work & home','Story','Skills','Relationships']){
         const tab=document.createElement('button');tab.textContent=label;tab.setAttribute('aria-pressed',String(residentTab===label));
-        tab.onclick=()=>{residentTab=label;refreshUI();[...$('resident-detail').querySelectorAll('button[aria-pressed]')].find(b=>b.textContent===label)?.focus();};tabs.append(tab);
+        tab.onclick=()=>{
+          const changed=residentTab!==label;
+          residentTab=label;
+          refreshUI();
+          const pane=$("resident-detail");
+          if(changed) pane.scrollTop=0;
+          pane.querySelector('.resident-tabs [aria-pressed="true"]')?.focus();
+        };
+        tabs.append(tab);
       }
       detail.append(tabs);
       const paragraph=(text,kind='p')=>{const el=document.createElement(kind);el.textContent=text;detail.append(el);};
@@ -3362,7 +3404,7 @@ function renderSelection() {
   if(!p || p.key==='road')inspectBuilding(s,p);
   if (p) {
     $("back-to-list").hidden = inspectionOrigin?.site!==p.id;
-    $("back-to-list").textContent = inspectionOrigin?.view==="directory" ? "← Buildings" : "← Projects";
+    $("back-to-list").textContent = inspectionOrigin?.view==="directory" ? "← Buildings" : inspectionOrigin?.view==="lens" ? "← Locations" : "← Projects";
     $("selection").classList.toggle("path-mode",p.key==="road");
     $("road-edit").hidden=p.key!=="road" || !!placing;
     if(p.key==="road")return renderPath(p);
@@ -3381,7 +3423,10 @@ function renderSelection() {
       s.mode !== "sandbox" && !PROJECTS[p.key].repeatable;
     illustrate($("selected-art"), PROJECTS[p.key].asset);
     const construction = constructionProgress(s, p, PROJECTS[p.key], requiredLoads(p));
-    $("selected-state").textContent = p.removal ? `${p.removal.status} · ${Math.floor(p.removal.work/p.removal.required*100)}%` : p.work < PROJECTS[p.key].work ? construction.phase : operationalStatus(p, s.infrastructure?.nodes[p.id], productionActivity(s,p,PROCESSES));
+    $("selected-state").textContent = p.removal ? `${p.removal.status} · ${Math.floor(p.removal.work/p.removal.required*100)}%`
+      : p.work < PROJECTS[p.key].work ? construction.phase
+      : GATHERING[p.key] ? buildingOperatingStatus(s,p).state
+      : operationalStatus(p, s.infrastructure?.nodes[p.id], productionActivity(s,p,PROCESSES));
     $("selected-benefit").textContent = buildingBenefit(PROJECTS[p.key], PROCESSES, COMMUNITY);
     if(p.key==='wetland')$('selected-benefit').textContent='Reed beds reclaim greywater for nearby crops. This water is reserved for irrigation.';
     if(PROJECTS[p.key].kind==='apiary')$('selected-benefit').textContent='Nearby blossoms support honey production. Bees help orchards and pumpkins within 12 cells.'+(p.forage==null?'':' Local forage '+Math.round(100*p.forage)+'%.');
@@ -3477,9 +3522,11 @@ management = createManagement({
     refreshUI();
   },
   trends: () => lastResourceTrends,
+  directoryState: villageScreens.directoryState,
   renderVillageScreen: (view,options) => villageScreens.render(view,s,lastResourceTrends,options),
   state: () => s,
   refresh: () => {
+    if (lenses.active === 'power') lenses.update(performance.now(), true);
     refreshUI();
     persist();
   },
@@ -3520,7 +3567,17 @@ $("purchase").onchange = () => {
 };
 // A paused lighting study may only draw the HUD once, so all shortcut
 // targets must exist before the first render.
-const lenses = installLenses({state:()=>s,camera,world,focus,inspect:id=>{setPanel(null);selected=id;renderUI();}});
+const lenses = installLenses({
+  state:()=>s,camera,world,focus,
+  showLocations:()=>{if(openPanel==="build")setPanel(null);},
+  inspect:(id,opener)=>{
+    setPanel(null);
+    inspectionOrigin=opener?{view:"lens",site:id,opener}:null;
+    selected=id;
+    refreshUI();
+    if(opener)$("selection").focus({preventScroll:true});
+  }
+});
 const alerts = installAlerts({
   state: () => s, holdPause, releasePause,
   beforeOpen: () => {
@@ -3549,7 +3606,8 @@ let gridBeforeWalk=false;
 const walk=firstPerson({
   state:()=>s, ground:residentGround, reducedMotion,
   mapPin:()=>({x:32+controls.target.x/METRES_PER_CELL,z:32+controls.target.z/METRES_PER_CELL}),
-  paused:()=>paused, togglePause:()=>$("pause").click(),
+  // The first HUD draw precedes the Residents dialog releasing its pause.
+  paused:()=>openPanel==="people" ? residentsWasPaused : paused, togglePause:()=>$("pause").click(),
   urgent:()=>alerts.urgent, showAlerts:()=>alerts.toggle(),
   wildlife:()=>wildlifeSurvey,
   identify:id=>management.open("journal",{species:id}),
@@ -3796,6 +3854,10 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
+  // Most frames interpolate between two simulation ticks. Pointer and
+  // keyboard edits also request a sync, including when the game is paused.
+  if(renderOwed || lastBuildingState!==s || lastBuildingTime!==s.time)syncBuildings();
+  // The first survey frame caches perch heights from the standing tree models.
   if(s.nature)wildlifeSurvey.update(!paused&&!document.hidden?dt:0);
   else wildlife.update(!paused&&!document.hidden?dt:0);
   const visual = interpolateMotion(previousMotion, s, previewCycle ? 1 : accumulator / 0.1);
@@ -3803,9 +3865,6 @@ function frame(now) {
   if(followingFauna)trackAnimal();
   const arrivalTime=visual.arrivalElapsed;
   drawCamp(Math.max(0,s.time-visual.time));
-  // Most frames interpolate between two simulation ticks. Pointer and
-  // keyboard edits also request a sync, including when the game is paused.
-  if(renderOwed || lastBuildingState!==s || lastBuildingTime!==s.time)syncBuildings();
   if (!placing) entranceMarker.visible = false;
   const selectedModel = buildings.get(selected)?.root;
   selectionOutline.visible = !!selectedModel && !placing && !selectedModel.userData.cultivatedField;
@@ -3855,6 +3914,7 @@ function frame(now) {
     }
     if (menuPreview && window.frameElement && !window.frameElement.hasAttribute("data-ready"))
       window.frameElement.setAttribute("data-ready", "");
+    $("world-loading")?.remove();
     renderOwed = false;
   }
   lastVisualTime = visual.time;

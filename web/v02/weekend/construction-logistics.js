@@ -1,3 +1,4 @@
+import {activeTrips} from './trip-state.js';
 import {projectFreight} from './physical-trade.js';
 import {materialMeasure} from './material-measures.js';
 import {HAND_LOAD} from './production-hauling.js';
@@ -45,7 +46,7 @@ export function constructionStatus(state, project, definition, loads) {
   const crew = state.people.filter(r => r.job === project.id);
   if (project.pendingMaterials && state.delivery?.shipments?.some(part => part.project === project.id)) return 'Materials purchased · supplier truck on its way';
   if (project.pendingMaterials && projectFreight(state, [project]).truck) return 'Materials purchased · waiting for a supplier truck';
-  if (project.pendingMaterials) return (state.trip?.projects || [state.trip?.project]).includes(project.id) ? 'Materials purchased · resident collecting in town' : 'Materials purchased · waiting for town pickup';
+  if (project.pendingMaterials) return activeTrips(state).some(trip=>(trip.projects || [trip.project]).includes(project.id)) ? 'Materials purchased · resident collecting in town' : 'Materials purchased · waiting for town pickup';
   if (project.delivered < loads) {
     const moving = crew.reduce((n,r) => n + carriedLoads(r), 0);
     return `${project.delivered} of ${loads} loads on site · ${moving} being carried${project.staged ? ` · ${project.staged} waiting at nearby storage` : ''}`;

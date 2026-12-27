@@ -367,11 +367,20 @@ export function createVillageScreens({panel,open,inspect,illustrate,batchOptions
       returnSite=null;
     }
   }
-  return {render(view,s,trends,options) {
+  // Each Back entry owns its filters and comparison, even across another building lookup.
+  function directoryState() {
+    return {query,category,filter,sort,compare,differencesOnly,selected:[...selected],positions:{...positions}};
+  }
+  return {directoryState,render(view,s,trends,options) {
     if(view==='overview'){managing=null;renderOverview(panel,s,trends,navigate,illustrate);}
     else if(view==='directory') {
       const searching=typeof options?.query==='string';
-      if(searching) {
+      if(options?.directory) {
+        ({query,category,filter,sort,compare,differencesOnly}=options.directory);
+        selected.clear();
+        for(const id of options.directory.selected)selected.add(id);
+        Object.assign(positions,options.directory.positions);
+      } else if(searching) {
         query=options.query;
         category=filter='';
         compare=false;

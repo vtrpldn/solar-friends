@@ -235,3 +235,16 @@
 #management .trade-guide { border-top: 1px solid #cbbb92; }
 #management .trade-guide summary { padding: 10px 0; font-size: 13px; font-weight: 650; }
 #management .trade-guide p { margin: 0 0 8px; }
+
+/* An expanded guide can be taller than the entire pane. Let the guide,
+   shortcuts and stock share one scrollbar until the guide closes. */
+#management .management-main:has(#resource-screen:not([hidden]) > details[open]:not([hidden])) {
+  overflow-y: auto;
+}
+#resource-screen:not([hidden]):has(> details[open]:not([hidden])) {
+  height: auto;
+}
+#resource-screen:has(> details[open]:not([hidden])) #stock-ledger {
+  flex: none;
+  overflow: visible;
+}

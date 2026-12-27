@@ -24,7 +24,7 @@ console.log('PASS: all biome/preset combinations persist; savings/supplies, terr
 // The player-facing restart must not select the legacy seed-zero demonstration map.
 const {readFileSync}=await import('node:fs');
 const gameSource=readFileSync(new URL('../web/v02/weekend/game.js',import.meta.url),'utf8');
-assert.match(gameSource,/const seed = freshLandSeed\(\);\s*s = s.mode === "sandbox" \? createSandbox\(seed\) : createWeekend\(seed\)/);
+assert.match(gameSource,/const seed = freshLandSeed\(\);\s*const fresh = mode === "sandbox" \? createSandbox\(seed\) : createWeekend\(seed\)/);
 const {freshLandSeed}=await import('../web/v02/weekend/land-layout.js');
 const {ensureNaturalLand}=await import('../web/v02/weekend/natural-resources.js');
 const {PROJECTS,createSandbox}=await import('../web/v02/weekend/simulation.js');

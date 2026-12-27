@@ -1,3 +1,8 @@
+// check-module: web/v02/weekend/game.js
+// check-module: web/v02/library/catalog.js
+// check-input: web/v02/{weekend,library,residents}/index.html
+// check-input: web/v02/weekend/{menu.html,weekend.css}
+// check-input: web/fonts/Outfit-VariableFont_wght.ttf
 import assert from 'node:assert/strict';
 import {serve} from './serve.mjs';
 const server=await serve(0), origin=`http://127.0.0.1:${server.address().port}`;

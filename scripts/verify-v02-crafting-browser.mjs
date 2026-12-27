@@ -114,6 +114,45 @@ try {
  await page.locator('#almanac-menu > summary').click();
  await page.locator('#almanac-menu [data-manage="crafting"]').click();
  assert.equal(await root.getByRole('button',{name:'Make',exact:true}).getAttribute('aria-pressed'),'true','newly loaded village starts with fresh UI choices');
+ const storyUrl=page.url();
+ await page.close();
+ // A blocked order has no operation yet. Both screens must count it immediately.
+ for(const tools of [0,1]){
+  const {s:blocked}=village({fast:false,wood:tools,materials:{tool_heads:0,'carpentry-tools':tools},
+    buildings:[{key:'supply-5',x:40,z:39}]});
+  blocked.view=s.view;
+  const tab=await browser.newPage({viewport:{width:1280,height:720}});
+  tab.on('pageerror',e=>errors.push(e.message));
+  await seedSave(tab,blocked);
+  await tab.goto(storyUrl);
+  const openScreen=async name=>{
+   await tab.locator('#almanac-menu > summary').click();
+   await tab.locator(`#almanac-menu [data-manage="${name}"]`).click();
+  };
+  await openScreen('crafting');
+  const craft=tab.locator('#crafting-screen');
+  await craft.locator('[data-craft-focus="entry-craft_garden-tools"]').click();
+  const short=`timber pieces (${tools?4:8} kg), garden tool heads (1)`;
+  assert((await craft.locator('.craft-entry[aria-pressed="true"]').innerText()).includes(short));
+  await craft.getByRole('button',{name:'Queue order'}).click();
+  assert.equal(await craft.getByRole('button',{name:'Jobs · 1'}).getAttribute('aria-pressed'),'true');
+  const details=await craft.locator('.craft-detail-body').innerText();
+  assert(details.includes(short),details);
+  assert.equal(details.includes('Waiting for shared carpentry tools.'),!tools);
+  if(directory)await tab.screenshot({path:path.join(directory,`waiting-${tools}-jobs.png`)});
+  await tab.keyboard.press('Escape');
+  await openScreen('items');
+  const stats=tab.locator('#management-stats');
+  assert.match(await stats.innerText(),/Crafting jobs\s+1 queued/i);
+  if(directory)await tab.screenshot({path:path.join(directory,`waiting-${tools}-items.png`)});
+  await tab.keyboard.press('Escape');
+  await openScreen('crafting');
+  await craft.getByRole('button',{name:'Cancel waiting batches'}).click();
+  await tab.keyboard.press('Escape');
+  await openScreen('items');
+  assert.match(await stats.innerText(),/Crafting jobs\s+0 queued/i);
+  await tab.close();
+ }
  assert.deepEqual(errors,[]);
- console.log('PASS crafting desktop: item browsing, illustrated details, repair states, queue-to-jobs, workspace choice and transfer, persistent selection/scroll/focus, keyboard and viewport checks.');
+ console.log('PASS crafting desktop: waiting counts, shortages, cancellation, item browsing, illustrated details, repair states, queue-to-jobs, workspace choice and transfer, persistent selection/scroll/focus, keyboard and viewport checks.');
 } finally {await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

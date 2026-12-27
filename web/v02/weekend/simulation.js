@@ -19,13 +19,13 @@ import {restingBed,sandboxPickAt,harvestWindowStart,harvestExpired,CROPS,fieldSi
 import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan} from './autonomous-work.js';
-import {pantryForecast} from './food-planning.js';
+import {inboundFood,pantryForecast} from './food-planning.js';
 import {farmSurplus} from './farm-surplus.js';
 import {marketOpen,packSurplus,planSurplusTrip,saleCancelledToday} from './surplus-trade.js';
 import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGone} from './gathering.js';
 import {validSeedLoans} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
-import {foodPortions,countPortions,FOOD_SERVINGS} from './food-storage.js';
+import {foodPortions,countPortions,shelfMeal,FOOD_SERVINGS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
 import {supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
@@ -82,7 +82,7 @@ import { OPENING_PROJECTS, openingProgress } from "./opening.js";
 import { COMMUNITY } from "../library/community-defs.js";
 import {
   ensureInfrastructure,
-  drinkingReserve, troughSurplus,
+  drinkingReserve, troughSurplus, treatsSewage,
   nodeIndex,
   syncProjectNode,
   syncInfrastructure,
@@ -764,11 +764,19 @@ export function queueWater(s, from, to, kind = "fresh") {
   wakeHelpers(s);
   return "";
 }
-export function queueSanitation(s,site) {
+export function sanitationBlocker(s,site) {
   const n=ensureInfrastructure(s).nodes[site];
   if(!n || n.water[2]+n.water[3]<1)return 'No waste to service.';
+  // A sealed carrier set down beside a full fresh tank can wait indefinitely.
+  // It needs neither the collector nor space in either waste compartment.
+  if(s.operations?.some(o=>!o.done && o.site===site && o.water &&
+    !(o.water.kind==='fresh' && o.water.stagedAt)))return 'A water or sanitation job is already queued here.';
+  return '';
+}
+export function queueSanitation(s,site) {
+  const reason=sanitationBlocker(s,site);
+  if(reason)return reason;
   s.operations??=[];
-  if(s.operations.some(o=>!o.done && o.water && o.site===site))return 'A service job is already queued here.';
   s.operations.push({id:s.nextOperation=(s.nextOperation||0)+1,site,water:{from:site,to:site,kind:'sewage',amount:0,service:true},work:0,phase:'process',done:false});
   wakeHelpers(s);return '';
 }
@@ -970,7 +978,7 @@ for (const [id, recipe] of Object.entries(PROCESSES)) {
 function maintainFood(s) {
   if(s.time<(s.nextFoodCheck||0))return;
   s.nextFoodCheck=s.time+10;
-  const incoming=[...activeTrips(s),s.delivery].filter(t=>t&&FOOD_SERVINGS[t.material]&&purchaseQuantity(t,MATERIALS)>0);
+  const incoming=inboundFood(s);
   const {served,shortfall}=pantryForecast(s,s.foodReserveDays,incoming);
   if(!shortfall)return;
   // Harvest existing food plots before construction or nonessential production.
@@ -1006,17 +1014,16 @@ function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
   if (cash < cost) {
     if(marketTrip)return;
     // Going hungry for want of money should not pass in silence.
-    const broke='Food reserve is low, but savings cannot cover an emergency food run.';
+    const broke='Food reserve is low, but savings cannot cover a food order.';
     if(!s.log.includes(broke))say(s,broke);
     return;
   }
   if (cost <= remaining && (marketTrip ? addReturnPickup(s,marketTrip,'food',pack) : orderSupplies(s,'food',null,false,pack))) {
     s.foodPurchases = {day, spent: (Math.round(spent*100)+cost)/100};
-    if(marketTrip)return;
     // The trip itself is logged on departure and return. Every run is still
     // recorded for the day recap, but the policy hint is only repeated in the
     // log once it has scrolled out of the recent lines.
-    const hint='Food reserve is low: the community bought emergency ingredients. Change this policy in Food.';
+    const hint='Automatic food order placed to maintain the reserve. Adjust purchases in Food.';
     if(s.log.includes(hint))recordEvent(s,hint,null);else say(s,hint);
   }
 }
@@ -1029,14 +1036,16 @@ export function maintainWater(s) {
   const sys=ensureInfrastructure(s);
   for(const op of [...(s.operations||[])]) {
     const recipe=PROCESSES[op.recipe],n=sys.nodes[op.site];
-    // A pen can fill through a pipe while the runner is still on the way.
-    // Release only empty pickups. Loaded carriers still own their delivery.
-    if(!op.done && op.phase==='pickup' && op.water?.kind==='fresh' &&
-       n && ANIMAL_CARE[n.kind] && n.water[0]>=n.capacity[0]){
-      op.done=true;op.status='No transfer needed';
+    // Pipes can finish the job before a worker does. A staged or carried
+    // delivery still owns its water, so only cancel empty pickups or service.
+    const drained=op.water?.service && n && n.water[2]+n.water[3]===0;
+    const filled=op.phase==='pickup' && op.water?.kind==='fresh' &&
+      n && ANIMAL_CARE[n.kind] && n.water[0]>=n.capacity[0];
+    if(!op.done && (drained || filled)){
+      op.done=true;op.status=drained?'Waste tanks already empty':'No transfer needed';
       for(const person of s.people)if(person.operation===op.id && !person.cargo){
         person.operation=null;
-        if(person.action==='fetch-water'){person.action='idle';person.walk=[];person.target=null;}
+        if(person.action==='fetch-water' || (drained && person.action==='produce')){person.action='idle';person.walk=[];person.target=null;}
       }
     }
     if(op.done||op.droughtDamage>=1||(op.waterPaid&&op.phase!=="growing")||!recipe?.water||!n||s.operations.some(o=>!o.done&&o.water&&o.site===n.id))continue;
@@ -1059,7 +1068,8 @@ export function maintainWater(s) {
   for(const n of nodeIndex(sys).live) {
     if(n.maintainFresh && n.capacity[0] && n.water[0]<drinkingReserve(s,n)-Math.min(12,drinkingReserve(s,n)*.25) &&
       !s.operations?.some(o=>!o.done && o.water && o.site===n.id)) queueWater(s,waterSource(sys,n),n.id);
-    if(n.maintainSanitation && [2,3].some(i=>n.capacity[i]>0 && n.water[i]>=n.capacity[i]*.5))queueSanitation(s,n.id);
+    // Existing saves can still carry the old automatic default on processors.
+    if(n.maintainSanitation && !treatsSewage(n) && [2,3].some(i=>n.capacity[i]>0 && n.water[i]>=n.capacity[i]*.5))queueSanitation(s,n.id);
   }
 }
 export function utilitySpot(s, node, r) {
@@ -1558,6 +1568,10 @@ function returnOperation(s, r, i, op, node, p, recipe) {
     op.done = true;
     r.operation = null;
     r.cargo = false;
+    if((isFishing(op.recipe) || op.recipe==='gather-wild-shellfish') && op.returnItems?.food===0){
+      say(s,`${recipe.name}: the catch from ${projectLabel(p,PROJECTS)} spoiled before delivery.`);
+      return true;
+    }
     if(recipe.equipmentRepair)repairEquipment(s,recipe.equipmentRepair);
     if(recipe.muck){
       say(s,`${projectLabel(p,PROJECTS)} · ${output.scraps} kg of manure added to the compost heap.`);
@@ -1629,6 +1643,7 @@ function dispatchBlueprintPickup(s,sites) {
   if(!dispatchReady(s,false,pending))return;
   if(!s.deliveryOnly)for(const trip of activeTrips(s))if(trip.phase==='boarding'&&trip.shipments){
     trip.shipments=blueprintManifest(uncollectedProjects(s,trip,sites));trip.projects=trip.shipments.map(p=>p.project);
+    trip.project=trip.projects[0];
     pending=uncollectedProjects(s,null,sites);
   }
   // Whatever no boarding car will carry goes by truck when it exceeds one car load.
@@ -2034,6 +2049,9 @@ export function usesPaving(s,key,x,z,[w,d]) {
   return standsOnRoad(key) && s.projects.some(p=>p.key==='road' && p.work>=PROJECTS.road.work &&
     p.x>=x && p.x<x+w && p.z>=z && p.z<z+d);
 }
+function needsFoundation(s, key, x, z, size) {
+  return !["road", "bridge", "field", "fishing-pier"].includes(key) && !usesPaving(s,key,x,z,size);
+}
 export function placementError(s, key, x, z, ignore = null, rotation = 0, details = null) {
   if(ignore===null && s.projects.length>=128*128)return 'This village has reached the project limit.';
   const def = PROJECTS[key];
@@ -2067,10 +2085,9 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
   const overParking = def.fixedSite;
   if (overParking && (x !== PARKING_SITE.x || z !== PARKING_SITE.z || rotation !== PARKING_SITE.rotation))
     return "The car shelter is built over the parking clearing, where the cars stand.";
-  if (
-    !["road", "bridge", "field", "fishing-pier"].includes(key) &&
-    !usesPaving(s,key,x,z,[w,d]) && !foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads)
-  )
+  const graded = needsFoundation(s,key,x,z,[w,d]);
+  const pad = graded && foundationPad(x,z,w,d,s.elevationSeed,s.terrainPads);
+  if (graded && !pad)
     return "Leave a little space between foundations at different heights.";
   for (let dx = 0; dx < w; dx++)
     for (let dz = 0; dz < d; dz++)
@@ -2130,7 +2147,19 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
     )
   )
     return "Another project occupies that space.";
-  if(s.projects.some(p=>p.id!==ignore&&p.removal?.target&&(()=>{const t=p.removal.target,[rw,rd]=footprint({...p,rotation:t.rotation});return x<t.x+rw&&x+w>t.x&&z<t.z+rd&&z+d>t.z;})()))return "That space is reserved for a building relocation.";
+  for (const p of s.projects) {
+    const t = p.removal?.target;
+    if (!t || p.id === ignore) continue;
+    const [rw,rd] = footprint({...p,rotation:t.rotation});
+    if (x<t.x+rw && x+w>t.x && z<t.z+rd && z+d>t.z)
+      return "That space is reserved for a building relocation.";
+    // A permanent pad can pin the edge of a reserved destination to a
+    // conflicting height even when the buildings do not overlap.
+    if (pad && needsFoundation(s,p.key,t.x,t.z,[rw,rd]) &&
+        !foundationPad(t.x,t.z,rw,rd,s.elevationSeed,[...(s.terrainPads || []),pad]) &&
+        foundationPad(t.x,t.z,rw,rd,s.elevationSeed,s.terrainPads))
+      return "Leave room to level the foundation for a building relocation.";
+  }
   if (
     !overParking &&
     blockedCamp(s).some(
@@ -2220,9 +2249,8 @@ export function placementError(s, key, x, z, ignore = null, rotation = 0, detail
   return "";
 }
 function gradeFoundation(s, key, x, z, rotation = 0) {
-  if (["road", "bridge", "field", "fishing-pier"].includes(key)) return;
   const [w, d] = footprint({ key, rotation });
-  if (usesPaving(s,key,x,z,[w,d])) return;
+  if (!needsFoundation(s,key,x,z,[w,d])) return;
   const pad = foundationPad(x, z, w, d, s.elevationSeed, s.terrainPads);
   s.terrainPads ??= [];
   if (
@@ -2429,19 +2457,33 @@ export function moveProject(s, id, x, z, rotation = undefined) {
   return "";
 }
 export function cancelProjectError(s, id) {
-  const p = projectById(s,PROJECTS,id);
+  return cancellationError(s,[projectById(s,PROJECTS,id)]);
+}
+
+function cancellationBlocker(s,p) {
   if (!p || PROJECTS[p.key].natural || s.stage !== 'playing') return 'This project cannot be cancelled.';
   if (p.work > 0) return 'Construction has already started.';
+  const id=p.id;
   const booking=eventSiteError(s,id);
   if(booking)return booking;
   const contains = trip => trip.shipments?.some(part => part.project === id) || (trip.projects || [trip.project]).includes(id);
   if (activeTrips(s).some(trip => contains(trip) && trip.phase !== 'boarding') || (s.delivery && contains(s.delivery))) return 'Materials are on their way. Cancel after delivery.';
-  if(s.mode!=='sandbox'){
-    const returned=Object.entries(projectMaterials(p,PROJECTS)).reduce((sum,[key,n])=>sum+n-(p.pendingMaterials?.[key]||0),0);
-    const short=storedMaterials(s)+returned-storageCapacity(s);
-    if(short>0)return 'Free '+Math.ceil(short)+' storage spaces for returned materials or finish construction.';
-  }
   return '';
+}
+
+// Pending purchases return cash. All other reserved units need shelf space
+// together before any part of a path edit can be committed.
+function cancellationError(s,projects) {
+  for(const p of projects){
+    const error=cancellationBlocker(s,p);
+    if(error)return error;
+  }
+  if(s.mode==='sandbox' || !projects.length)return '';
+  let returned=0;
+  for(const p of projects)for(const [key,n] of Object.entries(projectMaterials(p,PROJECTS)))
+    returned+=n-(p.pendingMaterials?.[key]||0);
+  const short=storedMaterials(s)+returned-storageCapacity(s);
+  return short>0?'Free '+Math.ceil(short)+' storage spaces for returned materials or finish construction.':'';
 }
 
 // Preview and commit share the same targets. Open ground between paths
@@ -2463,9 +2505,9 @@ export function pathErasePreview(s, cells) {
       issue ||= removalError(s,tile.id,'salvage',PROJECTS);
     } else {
       cancel++;
-      issue ||= cancelProjectError(s,tile.id);
     }
   }
+  if(cancel)issue ||= cancellationError(s,targets.filter(p=>!p.work));
   const label=[cancel && cancel*2+' m to cancel',lift && lift*2+' m to lift'].filter(Boolean).join(' · ');
   return {targets,label,issue,cancel,lift};
 }
@@ -2486,10 +2528,8 @@ export function erasePathStroke(s,cells) {
 
 export function cancelPath(s, tile) {
   const unused = s.projects.filter(p=>p.key==='road' && pathId(p)===pathId(tile) && !p.work && !p.removal);
-  for (const p of unused) {
-    const error = cancelProjectError(s,p.id);
-    if (error) return error;
-  }
+  const error=cancellationError(s,unused);
+  if(error)return error;
   for (const p of unused) cancelProject(s,p.id,true);
   say(s, `${unused.length*2} m of path cancelled. Reserved supplies returned.`);
   return '';
@@ -3575,10 +3615,15 @@ function mealShelf(s,r){
     if(!servings)continue;
     const diners=s.people.filter(other=>other!==r && other.needTask?.kind==='hunger' && other.needTask.shelf===site.id).length;
     const score=site.id===r.home?-1:Math.hypot(site.x-r.x,site.z-r.z)+(PROJECTS[site.key].kind==='home'?1000:0);
-    candidates.push({site,busy:diners>=servings,score});
+    const expires=s.mode==='sandbox'?0:shelfMeal(s,site.id)?.expires;
+    if(expires!=null)candidates.push({site,busy:diners>=servings,score,expires});
   }
-  candidates.sort((a,b)=>a.busy-b.busy||a.score-b.score||a.site.id-b.site.id);
-  for(const {site} of candidates){
+  candidates.sort((a,b)=>a.busy-b.busy||a.expires-b.expires||a.score-b.score||a.site.id-b.site.id);
+  // The normal no-shelf meal draws from receiving. Prefer it when its
+  // oldest serving expires before the food in a reachable pantry.
+  const dock=candidates.length&&s.mode!=='sandbox'?shelfMeal(s,0):null;
+  for(const {site,expires} of candidates){
+    if(dock && dock.expires<expires)return;
     const spot=shelfDoor(s,r,site);
     if(!spot)continue;
     const [w,d]=footprint(site);
@@ -3828,7 +3873,16 @@ function worldStep(s, ctx) {
 // Game time and weather.
 function clockStep(s, ctx) {
   const {dt} = ctx;
-  s.time += dt;
+  // Tenths of a second and the thirds at hour/tide boundaries both fit
+  // in 30 units per second. Keep fixed steps on that grid so repeated
+  // additions cannot leave the clock just short of midnight. Preserve
+  // arbitrary start times and custom steps that aren't on the grid.
+  const units = s.time * 30, nearest = Math.round(units);
+  if ((dt === .1 || dt === 1) && Math.abs(units - nearest) <= 4 * Number.EPSILON * units)
+    // Even a tiny offset may be deliberate. Advance the grid component
+    // exactly and carry the remaining fraction through unchanged.
+    s.time = (nearest + dt * 30) / 30 + (s.time - nearest / 30);
+  else s.time += dt;
   weatherStep(s,dt);
 }
 
@@ -4042,7 +4096,7 @@ function finishMarketVisit(s,trip,r){
   const summary=Object.entries(goods).map(([id,n])=>materialText(id,n)).join(', ');
   say(s,`${r.name} sold ${summary} at the town market for ${brl(cents/100)}.`);
   if(!trip.saleOnly || s.deliveryOnly || !foodPolicy(s).automatic || !marketOpen(s))return;
-  const incoming=[...activeTrips(s),s.delivery].filter(t=>t&&FOOD_SERVINGS[t.material]&&purchaseQuantity(t,MATERIALS)>0);
+  const incoming=inboundFood(s);
   const {served,shortfall}=pantryForecast(s,s.foodReserveDays,incoming);
   buyNeededFood(s,incoming,served,shortfall,trip);
 }
@@ -4857,6 +4911,11 @@ function restoreState(text, fail) {
     }
     for(const trip of activeTrips(s)){
     if (trip?.project !== undefined && !s.projects.some(p => p.id === trip.project && p.pendingMaterials)) return fail('trip project');
+    // Earlier boarding cars could retain a displaced project after a priority
+    // change. Repair only when both copies of the manifest agree.
+    if (Array.isArray(trip.projects) && trip.projects.length && !trip.projects.includes(trip.project) &&
+        trip.project !== undefined && Array.isArray(trip.shipments) && trip.shipments.length===trip.projects.length &&
+        trip.shipments.every((part,i)=>part.project===trip.projects[i])) trip.project=trip.projects[0];
     if (trip?.projects !== undefined && (!Array.isArray(trip.projects) ||
         !trip.projects.includes(trip.project) || new Set(trip.projects).size !== trip.projects.length ||
         trip.projects.some(id=>!s.projects.some(p=>p.id===id && p.pendingMaterials)))) return fail('trip projects');
@@ -4941,18 +5000,34 @@ function restoreState(text, fail) {
       clearDowntime(r);
       r.lookAt = null;
       r.supplyGoal = null;
-      r.target = null;
-      r.walk = [];
       r.job = null;
       r.workSpot = null;
-      // Finished catches still travel in the hands of the original fisher.
-      // Clearing this assignment would let a worker at camp skip the walk.
-      const carryingCatch=!!r.cargo && Array.isArray(s.operations) && s.operations.some(op=>
-        op.id===r.operation && !op.done && op.phase==='return' && isFishing(op.recipe));
-      if(!r.canoe && !carryingCatch)r.operation = null;
+      // A loaded trip belongs to its carrier, even after a reload.
+      // The final production tick changes phase before the next tick lifts
+      // the output. Preserve that assignment without claiming cargo early.
+      const returning=r.operation!=null && Array.isArray(s.operations) && s.operations.some(op=>
+        op?.id===r.operation && !op.done && (
+          (op.phase==='return' && !op.returningToSite) ||
+          (r.cargo && op.phase==='deliver' && op.water?.amount>0 && !op.water.stagedAt)));
+      const carryingOutput=returning && !!r.cargo;
+      // Keep the remaining steps to avoid backtracking to a rounded cell.
+      // Movement still checks each segment against current obstructions.
+      const inBounds=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)&&
+        p.x>=CELL_MIN&&p.x<=CELL_MAX&&p.z>=CELL_MIN&&p.z<=CELL_MAX;
+      const end=Array.isArray(r.walk)&&r.walk.at(-1);
+      if(!carryingOutput||!inBounds(r.target)||!end||end.x!==r.target.x||
+         end.z!==r.target.z||!r.walk.every(inBounds)){
+        r.target=null;
+        r.walk=[];
+      }
+      if(!r.canoe && !returning)r.operation = null;
       r.linkJob = null;
-      delete r.handling;
-      r.cargo = carryingCatch || !!r.stockRun?.picked;
+      const lift=r.handling;
+      if(carryingOutput && lift?.lifting && Number.isFinite(lift.start) &&
+         lift.start<=s.time && s.time-lift.start<1.15)
+        r.handling={start:lift.start,lifting:true,facing:null};
+      else delete r.handling;
+      r.cargo = carryingOutput || !!r.stockRun?.picked;
       if (r.unpack !== undefined) {
         const job = r.unpack;
         if (!job || !Number.isInteger(job.load) || job.load < 0 || job.load >= campLoads(s).length ||
@@ -4988,8 +5063,10 @@ function restoreState(text, fail) {
       r.washSite = null;
       r.toiletSite = null;
       r.toiletTime = 0;
+      // Without a bed, the rest action itself keeps recovery going above 25 energy.
+      const restingOutside = s.gear && !r.restSite && r.action === "rest";
       r.action =
-        activeTrips(s).some(t=>t.person===r.id) ? "town" : r.tentPhase ? "rest" : r.canoe ? "produce" : carryingCatch ? "carry" : "idle";
+        activeTrips(s).some(t=>t.person===r.id) ? "town" : r.tentPhase ? "rest" : r.canoe ? "produce" : carryingOutput ? "carry" : returning ? "produce" : restingOutside ? "rest" : "idle";
       r.name = names[r.id];
     }
     if(s.secondTrip&&(!s.trip||(s.secondTrip.person!==null && s.secondTrip.person===s.trip.person)||s.secondTrip.vehicle===s.trip.vehicle))return fail('second trip');

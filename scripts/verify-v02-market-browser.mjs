@@ -25,12 +25,13 @@ async function pantry(state=s){
 }
 try{
   // One pantry total for two batches, with individual routing and cancellation.
-  const queued=await pantry();
+  const queued=await pantry({...s,money:1.04});
   assert.match(await queued.locator('.food-market').innerText(),/16 kg leafy greens/);
   await queued.locator('.management-tabs [data-manage="resources"]').click();
   await queued.getByRole('button',{name:'Work & trade',exact:true}).click();
   const orders=queued.locator('.market-order');
   assert.equal(await orders.count(),2);
+  assert((await orders.first().textContent()).includes('A dedicated trip needs '+brl(7.70)+' for fuel. '+brl(1.04)+' available.'));
   await orders.first().getByRole('button',{name:'Wait for shared trip'}).click();
   await orders.first().getByRole('button',{name:'Allow dedicated trip'}).click();
   await orders.first().getByRole('button',{name:'Wait for shared trip'}).click();

@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {launchBrowser} from './browser.mjs';
+import {serve} from './serve.mjs';
+import {village,seedSave,advanceUntil} from './fixtures.mjs';
+import {setBuildingTarget} from '../web/v02/weekend/simulation.js';
+import {foodPolicy} from '../web/v02/weekend/food-policy.js';
+
+const dir='artifacts/dryer-batches';
+await mkdir(dir,{recursive:true});
+const {s,sites:[dryer]}=village({seed:2,fast:false,zero:true,food:{corn:6,food:25},buildings:['solar-dryer']});
+foodPolicy(s).automatic=false;
+assert.equal(setBuildingTarget(s,dryer.id,{recipe:'dry_corn',target:4}),'');
+advanceUntil(s,()=>s.operations?.some(o=>o.site===dryer.id&&o.phase==='growing'),{seconds:600,dt:.5});
+s.view={speed:1,paused:true,position:[20,35,20],target:[1,2,3],zoom:1};
+const server=await serve();
+let browser;
+try {
+  browser=await launchBrowser();
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await seedSave(page,s,{once:true});
+  await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`);
+  const card=page.locator(`[data-production-id="${dryer.id}"]`);
+  const choice=card.locator('select');
+  await page.locator('#supplies [data-panel="food"]').click();
+  await choice.waitFor();
+  await card.scrollIntoViewIfNeeded();
+  await card.screenshot({path:dir+'/active.png'});
+  assert.equal(await choice.inputValue(),'dry_corn');
+  assert(await choice.isDisabled());
+  assert.match(await card.innerText(),/6 full-sun hours/);
+  assert(await card.locator('[data-action="production"]').isDisabled());
+  await card.getByRole('button',{name:/Find in village/}).click();
+  await page.locator('#production').waitFor();
+  assert.equal(await page.locator('#production').inputValue(),'dry_corn');
+  await page.locator('#stock-target').getByText('Clear target',{exact:true}).click();
+  await page.reload();
+  await page.locator('#supplies [data-panel="food"]').click();
+  await choice.waitFor();
+  assert.equal(await choice.inputValue(),'dry_corn');
+  assert(await choice.isDisabled());
+  assert.match(await card.innerText(),/6 full-sun hours/);
+  assert.deepEqual(errors,[]);
+} finally {
+  await browser?.close();
+  server.closeAllConnections();
+  await new Promise(resolve=>server.close(resolve));
+}

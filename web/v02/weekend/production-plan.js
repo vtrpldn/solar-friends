@@ -160,15 +160,22 @@ export function forecastBill(s, bill, defs, recipes) {
       missing[id] = (missing[id] || 0) + n;
       return;
     }
-    const r = recipes[key],
-      batches = Math.ceil(n / r.output[id]);
+    const r = recipes[key];
+    let batches = Math.ceil(n / r.output[id]);
+    // A drying rack can switch from offcuts to stalks (or back) as stock
+    // runs out. Reconsider the remaining fuel just as the order queue does.
+    if (id === 'fuel' && ready) {
+      for (const [item, q] of Object.entries(r.input))
+        batches = Math.min(batches, Math.floor(stock[item] / q));
+    }
     for (const [item, q] of Object.entries(r.input)) need(item, q * (item === 'formwork' ? 1 : batches));
     water += (r.water || 0) * batches;
     work += r.work * batches;
     steps[key] = (steps[key] || 0) + batches;
     add(r.output, batches);
     if (r.input.formwork) stock.formwork -= batches - 1;
-    stock[id] -= n;
+    if (stock[id] < n) need(id, n);
+    else stock[id] -= n;
   }
   for (const [id, n] of Object.entries(bill)) need(id, n);
   return { steps, missing, water, work, sites };
