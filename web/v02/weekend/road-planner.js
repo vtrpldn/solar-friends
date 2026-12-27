@@ -1,6 +1,6 @@
 import { MAP_HALF, MAP_CELLS, CELL_MIN, CELL_MAX } from './map-size.js';
-import { CLEARING, PARK_Z, roadCenter } from './road-layout.js';
-import { elevationVertex } from './elevation.js';
+import { CLEARING, PARK_Z, layoutOf, roadCenter } from './road-layout.js';
+import { elevationAt, elevationVertex } from './elevation.js';
 import { coastAt } from './coast-layout.js';
 import { riverCenter, riverWidth } from './river-layout.js';
 import { terrainNoise } from './terrain-noise.js';
@@ -100,12 +100,29 @@ export function findRoute(land, gateX, park, blocked = () => false, { made, tree
   let line = [];
   for (let k = goal; k !== -1; k = last[k]) line.unshift([(k % SIDE + CELL_MIN - 32) * 2, (Math.floor(k / SIDE) + CELL_MIN - 32) * 2]);
   line = [[gateX, -MAP_HALF], [gateX, -MAP_HALF + 4], [gateX, -MAP_HALF + 8], ...line.slice(2, -1), [centre.x, centre.z - RUN_IN + 1], [centre.x, centre.z - RUN_IN / 2], [centre.x, centre.z]];
-  // Wheels cut corners: average away the grid, keeping both straight ends.
-  for (let pass = 0; pass < 14; pass++) line = line.map((p, i) => i < 3 || i > line.length - 4 ? p :
-    [0, 1].map(k => (line[i - 1][k] + 2 * p[k] + line[i + 1][k]) / 4));
+  // Wheels cut corners: average away the grid, keeping both straight ends, as far as that stays on open ground.
+  const grid = line, clear = ([x, z]) => { const [c, r] = cell(x, z); return !wetland(land.landSeed, x, z, BANK - 2) && !blocked(c, r); };
+  for (const passes of [40, 14, 5]) {
+    line = grid;
+    for (let pass = 0; pass < passes; pass++) line = line.map((p, i) => i < 3 || i > line.length - 3 ? p :
+      [0, 1].map(k => (line[i - 1][k] + 2 * p[k] + line[i + 1][k]) / 4));
+    if (line.every(clear)) break;
+  }
   const spaced = [line[0]];
-  for (const p of line.slice(1, -3)) if (Math.hypot(p[0] - spaced.at(-1)[0], p[1] - spaced.at(-1)[1]) >= 2.6) spaced.push(p);
-  return [...spaced, ...line.slice(-3)].map(p => p.map(n => Math.round(n * 10) / 10));
+  for (const p of line.slice(1, -2)) if (Math.hypot(p[0] - spaced.at(-1)[0], p[1] - spaced.at(-1)[1]) >= 2.6) spaced.push(p);
+  return [...spaced, ...line.slice(-2)].map(p => p.map(n => Math.round(n * 10) / 10));
+}
+
+// How far a line falls short of what a loaded truck likes: bends of eight metres and no pitch over 18%.
+const EASY_BEND = 8, EASY_PITCH = .18;
+function strainOf(land, route, park) {
+  const road = layoutOf(route, park), rise = ({ x, z }) => elevationAt(x, z, land.elevationSeed, LEVEL);
+  let strain = 0;
+  for (let d = 2; d < road.length - 4; d++) {
+    const a = road.along(d - 2), b = road.along(d + 2), turn = Math.acos(Math.max(-1, Math.min(1, a.dx * b.dx + a.dz * b.dz)));
+    strain = Math.max(strain, turn * EASY_BEND / 4 - 1, Math.abs(rise(a) - rise(b)) / 4 / EASY_PITCH - 1);
+  }
+  return strain;
 }
 
 // The gate and clearing of a new plot. The same land always gives the same track.
@@ -123,10 +140,14 @@ export function trackForLand(land) {
     choices.push({ park, gateX, score: level + taste });
   }
   choices.sort((a, b) => a.score - b.score);
-  let found = null;
+  // The first line a truck can follow comfortably, or the easiest of the first dozen.
+  let found = null, least = Infinity, tried = 0;
   for (const { park, gateX } of choices) {
     const route = findRoute(land, gateX, park);
-    if (route) { found = { route, park }; break; }
+    if (!route) continue;
+    const strain = strainOf(land, route, park);
+    if (strain < least) { least = strain; found = { route, park }; }
+    if (!strain || ++tried === 12) break;
   }
   if (plots.size > 32) plots.clear();
   plots.set(signature, found);
