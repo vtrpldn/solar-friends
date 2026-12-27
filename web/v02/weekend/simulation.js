@@ -2485,7 +2485,7 @@ export function removalPreview(s,p,mode){
   if(!own&&room([p])>=storageCapacity(s))return '';
   const queue=s.projects.filter(q=>q!==p&&leaving(q));
   const short=storedMaterials(s)+queue.reduce((n,q)=>n+yields(q,q.removal.mode),own)-room([p,...queue]);
-  return short>0?'Free '+Math.ceil(short)+' more storage spaces before removal.':'';
+  return short>0?'Free '+Math.ceil(short).toLocaleString('en-US')+' more storage spaces before removal.':'';
 }
 export function removeProject(s,id,mode){
   const p=s.projects.find(p=>p.id===id);
