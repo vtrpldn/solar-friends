@@ -27,7 +27,7 @@ function freeWorker(s,op){
 }
 const close=(a,b)=>assert(Math.abs(a-b)<1e-6,`${a} should equal ${b}`);
 
-for(const [recipe,input,hours] of [['dry_produce','food',5],['dry_corn','corn',6]]){
+for(const [recipe,input,hours] of [['dry_produce','food',10],['dry_corn','corn',10]]){
   let {s,sites:[site]}=village({seed:2,buildings:['solar-dryer'],grid:false,food:{corn:6}});
   const before=s.materials[input],meals=s.materials.meals;
   assert.equal(residentWorkPlan(s,site).recipe,undefined,'the player chooses what to preserve');

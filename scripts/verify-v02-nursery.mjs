@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createWeekend,chooseCamp,PROJECTS,PROCESSES,MATERIALS,tick,queueProduction,productionBlocker,save,restore,restoreWithReason,materialCount,plan,planMaterials,missingMaterials,residentWorkPlan,footprint,placementError,siteGrading,requiredLoads} from '../web/v02/weekend/simulation.js';
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
 import {GATHERING,GROVE_REACH,gatheringStatus} from '../web/v02/weekend/gathering.js';
+import {SAPLING_DAYS} from '../web/v02/weekend/replanting.js';
 import {BIOLOGY,GAME_DAY,NURSERY_HEAD_START} from '../web/v02/weekend/biological-production.js';
 import {registerWorld,DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
@@ -90,7 +91,8 @@ const firstCrop=s=>{
  const op=s.operations.find(o=>o.recipe==='fruit'&&o.phase==='growing');assert(op,'orchard planted');return op;
 };
 {
- assert.equal(NURSERY_HEAD_START,180);assert(!MATERIALS.saplings.quantity,'saplings are raised, not bought');
+ assert.equal(NURSERY_HEAD_START,180);assert.equal(SAPLING_DAYS,NURSERY_HEAD_START);
+ assert(MATERIALS.saplings.price>3*MATERIALS.tree_starts.price-1,'six months in a nursery cost more than a seedling');
  const s=saplingVillage;Object.assign(s.materials,{earth:8,compost:2,tree_starts:4});s.money=0;
  assert.deepEqual(planMaterials(s,'orchard'),{earth:8,compost:2,saplings:4});assert.deepEqual(missingMaterials(s,'orchard'),[]);
  assert.deepEqual(planMaterials(s,'grove'),PROJECTS.grove.materials,'only orchards take saplings');

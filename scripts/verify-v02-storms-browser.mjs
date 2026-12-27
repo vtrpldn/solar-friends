@@ -44,7 +44,7 @@ try{
 
   await page.mouse.click(720,450);
   assert.equal(await page.locator('#production').inputValue(),'replant_tree','a stump offers replanting only');
-  assert.equal(await page.locator('#production option').count(),1);
+  assert.deepEqual(await page.locator('#production option').evaluateAll(all=>all.map(o=>o.value)),['replant_tree','replant_sapling']);
   await shot('stump');
   await page.locator('#queue-production').click({timeout:5000});
   assert((await saved()).operations.some(o=>o.recipe==='replant_tree'&&o.site===tree.id));

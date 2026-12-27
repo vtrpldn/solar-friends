@@ -2,6 +2,7 @@ import {DAY,HOUR,calendar,weatherAt} from './weather.js';
 import {tendedProjects} from './wild-land.js';
 import {INTERVALS} from './asset-upkeep.js';
 import {bankGap} from './ecology.js';
+import {heightShare,treeGrowth} from './replanting.js';
 
 // Weather that asks for a decision. A storm is a wet day that also brings strong wind; the rain
 // itself is the ordinary rain in weather.js, so forecasts, tanks and rivers need nothing new. Which
@@ -12,6 +13,10 @@ import {bankGap} from './ecology.js';
 // {day, start, end, severity, choice}: start and end in s.time seconds, severity up to 1, and
 // choice 'secure' (buildings tied down), 'crops' (beds covered), 'none' or null (not decided).
 export const FIRST_STORM_DAY=7; // absoluteDay, so the eighth day of a village
+// Most heavy rain comes without damaging wind. This share of days leaves a handful to a dozen or so
+// windstorms a year by biome, most of them mild and about one of them severe. Stations count far more
+// thunder than damage, and gusts of 25 m/s are rare at any one place; docs/simulation-climate.md.
+const GUSTY=.1;
 const WARNING=24*HOUR, SPELL_DAYS=6, SPELL_REST=20;
 const clamp=(n,low=0,high=1)=>Math.max(low,Math.min(high,n));
 function hash(seed,index,salt){let x=(seed|0)^Math.imul(index|0,0x45d9f3b)^salt;x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)/4294967296;}
@@ -29,10 +34,10 @@ function rainOn(s,day){
 export function stormOn(s,day){
   if(day<FIRST_STORM_DAY||s.mode==='sandbox')return null;
   const seed=s.landSeed||0,draw=hash(seed,day,0x5a11);
-  if(hash(seed,day-1,0x5a11)<=draw||hash(seed,day+1,0x5a11)<draw)return null;
+  if(draw>GUSTY||hash(seed,day-1,0x5a11)<=draw||hash(seed,day+1,0x5a11)<draw)return null;
   const {mm,first,last}=rainOn(s,day);
   if(mm<10)return null;
-  return {day,start:hourStart(day,first),end:hourStart(day,last+1),severity:clamp(.3+mm/60+.35*hash(seed,day,0x71d3),.3,1)};
+  return {day,start:hourStart(day,first),end:hourStart(day,last+1),severity:clamp(.25+mm/90+.5*hash(seed,day,0x71d3)**3,.3,1)};
 }
 export function stormNow(s){
   const a=s.storms?.active;
@@ -49,8 +54,10 @@ const isTree=(p,defs)=>defs[p.key].kind==='wild-tree';
 // Share of the wind that reaches a site. A shelterbelt can halve it; an open bank without trees to
 // hold it also takes the flood.
 export function exposure(s,p,defs,severity){
-  let trees=0;
-  for(const q of s.projects)if(!q.felled&&isTree(q,defs)&&(q.x-p.x)**2+(q.z-p.z)**2<=64&&++trees===8)break;
+  // A young tree shelters in proportion to its height.
+  let trees=0;const day=calendar(s.time).absoluteDay;
+  for(const q of s.projects)if(!q.felled&&isTree(q,defs)&&(q.x-p.x)**2+(q.z-p.z)**2<=64&&
+    (trees=Math.min(8,trees+(q.young?heightShare(treeGrowth(q,day)):1)))===8)break;
   const flood=s.landSeed&&bankGap(p,s.landSeed)<14?.35*(1-(s.nature?.bank??0)):0;
   return severity*(1-.5*trees/8+flood);
 }
@@ -131,7 +138,7 @@ function strike(s,a,defs,label){
     const alone=trees.filter(p=>!busy.has(p.id)&&trees.filter(q=>Math.abs(q.x-p.x)<=3&&Math.abs(q.z-p.z)<=3).length<=2);
     if(alone.length){
       const tree=alone[Math.floor(hash(s.landSeed,a.day,0x3b9)*alone.length)];
-      tree.felled=true;tree.felledAt=s.time;
+      tree.felled=true;tree.felledAt=s.time;delete tree.young;
       const name=defs[tree.key].name.toLowerCase();told.push(`the wind brought down ${/^[aeiou]/.test(name)?'an':'a'} ${name}`);
     }
     const branches=s.projects.find(p=>p.key==='fallen-wood'&&p.extracted>0);

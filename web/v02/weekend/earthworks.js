@@ -1,13 +1,17 @@
 import {elevationVertex} from './elevation.js';
 import {terraform,undoTerrainEdit} from './terraform.js';
 import {ensureFinances,transact} from './finances.js';
+import {HOUR} from './weather.js';
 import {spendableMoney} from './procurement-budget.js';
 import {brl} from './money.js';
 
-// Moving earth is paid work: a hired backhoe and its operator, priced per cubic metre. The friends
-// dig a foundation's first cubic metres themselves, so only a building on a real slope costs extra.
-// Both numbers are game tuning. Sandbox land is shaped for nothing.
-export const EARTH_RATE=6, HAND_DUG=60;
+// Moving earth is work. A hired backhoe and its operator cost EARTH_RATE reais per cubic metre moved
+// (game tuning). Residents level a small site themselves with hoes and barrows before they build on
+// it: DIG_HOURS person-hours per cubic metre dug, from SINAPI composition 93358, hand excavation
+// (3.955767 h/m³), https://orcamentor.com/composicao/93358/. Above HAND_LIMIT cubic metres, about two
+// working weeks for one person, the village hires the machine if it can pay for it and digs by hand
+// if it cannot. Sandbox land is shaped for nothing.
+export const EARTH_RATE=6, DIG_HOURS=3.96, HAND_LIMIT=20;
 const VERTEX_AREA=4;
 const layer=pads=>pads.find(p=>p.terraform)?.vertices||{};
 
@@ -66,23 +70,35 @@ export function undoShaping(s,history){
 
 // Levelling a building site. `pad` comes from foundationPad and has not been added yet.
 export function gradingQuote(s,pad){
-  if(!pad||s.mode==='sandbox')return {volume:0,cost:0};
-  let volume=0;
-  for(let x=pad.left;x<=pad.right;x+=2)for(let z=pad.top;z<=pad.bottom;z+=2)
-    volume+=Math.abs(elevationVertex(x,z,s.elevationSeed,s.terrainPads)-pad.height)*VERTEX_AREA;
-  return {volume,cost:priced(s,Math.max(0,volume-HAND_DUG)),pad};
+  if(!pad||s.mode==='sandbox')return {volume:0,cost:0,hours:0};
+  let cut=0,fill=0;
+  for(let x=pad.left;x<=pad.right;x+=2)for(let z=pad.top;z<=pad.bottom;z+=2){
+    const rise=(elevationVertex(x,z,s.elevationSeed,s.terrainPads)-pad.height)*VERTEX_AREA;
+    if(rise>0)cut+=rise;else fill-=rise;
+  }
+  // Earth that fills has to be dug somewhere, so the larger of the two is what gets dug.
+  const dug=Math.max(cut,fill),volume=cut+fill;
+  // Less than a wheelbarrow is raked level while setting out.
+  const hours=dug<.1?0:dug*DIG_HOURS,cost=priced(s,volume);
+  const quote={volume,dug,cost:0,hours,pad};
+  return dug>HAND_LIMIT&&cost<=spendableMoney(s)?{...quote,cost,hours:0}:quote;
 }
-export const gradingText=({volume,cost})=>cost?`Steep ground · levelling moves ${Math.round(volume)} m³ of earth for ${brl(cost)}`:'';
+// The same levelling without the machine, for a village whose money is needed for the materials.
+export const byHand=quote=>quote.cost?{...quote,cost:0,hours:quote.dug*DIG_HOURS}:quote;
+export const gradingText=({volume,cost,hours})=>cost?`Levelling moves ${Math.round(volume)} m³ of earth by backhoe for ${brl(cost)}`:
+  hours>=1?`Levelling by hand · about ${Math.round(hours)} person-hours of digging before building starts`:'';
+// Digging still owed on a site, in resident-seconds at one person's pace.
+export const digLabour=quote=>quote.hours*HOUR;
 export function payGrading(s,quote,name){pay(s,quote.cost,`Levelling the site for ${name}`);}
 // A plan that is cancelled before work starts gets its levelling back, and the ground returns to
 // its old shape unless a neighbouring foundation now leans on it.
 export function refundGrading(s,p,name){
   if(!p.grading)return;
   const {cost,pad}=p.grading;
-  transact(s,cost,'construction',`Cancelled levelling for ${name}`);
+  if(cost)transact(s,cost,'construction',`Cancelled levelling for ${name}`);
   const same=q=>!q.terraform&&['left','right','top','bottom','height'].every(k=>q[k]===pad[k]);
   const touches=q=>!q.terraform&&!same(q)&&q.left<=pad.right&&q.right>=pad.left&&q.top<=pad.bottom&&q.bottom>=pad.top;
   if(!s.terrainPads.some(touches))s.terrainPads=s.terrainPads.filter(q=>!same(q));
 }
-export const validGrading=s=>s.projects.every(p=>p.grading===undefined||!!p.grading&&p.grading.cost>0&&Number.isFinite(p.grading.cost)&&
-  !!p.grading.pad&&['left','right','top','bottom','height'].every(k=>Number.isFinite(p.grading.pad[k])));
+export const validGrading=s=>s.projects.every(p=>(p.digging===undefined||Number.isFinite(p.digging)&&p.digging>0)&&(p.grading===undefined||!!p.grading&&p.grading.cost>=0&&Number.isFinite(p.grading.cost)&&
+  !!p.grading.pad&&['left','right','top','bottom','height'].every(k=>Number.isFinite(p.grading.pad[k]))));

@@ -1,5 +1,6 @@
 // Why a building is not moving faster, in one sentence. Everything here is read from what
 // residents are doing right now; nothing is stored.
+import {HOUR} from './weather.js';
 import {constructionProgress,carriedLoads,crewLimit} from './construction-logistics.js';
 import {PROJECTS,PROCESSES,offDuty,requiredLoads} from './simulation.js';
 import {campLoads} from './portable-camp.js';
@@ -42,10 +43,11 @@ export function constructionReason(s,project){
   if(s.unpack&&campLoads(s).length>s.unpack.delivered.length)return 'Waiting for the camp to be unpacked.';
   const crew=s.people.filter(r=>r.job===project.id), moving=crew.reduce((n,r)=>n+carriedLoads(r),0);
   const off=offDuty(s);
-  const state=project.delivered<loads?outOf(project.delivered,loads,'loads')+' carried over':Math.floor(project.work/def.work*100)+'% built';
+  const state=project.digging>0?'Levelling by hand, about '+Math.ceil(project.digging/HOUR)+' person-hours of digging left':project.delivered<loads?outOf(project.delivered,loads,'loads')+' carried over':Math.floor(project.work/def.work*100)+'% built';
   if(off&&!crew.length)return state+'. '+(off==='rain'?'Work resumes when the rain stops.':'Work resumes at 06:00.');
   const busy=elsewhere(s,project), who=busy.length?' '+join(busy)+'.':'';
   if(!crew.length)return state+'. Nobody is here yet:'+(who||' residents are on their way.');
+  if(project.digging>0)return state+' · '+crew.length+(crew.length===1?' person':' people')+' on site.'+(crew.length<2?who:'');
   const hours=haulingHours(s,project,loads);
   if(project.delivered<loads)return state+(moving?', '+moving+' on the way':'')+(hours>=1?' · about '+Math.ceil(hours)+' working hours of carrying left':'')+'.'+(crew.length<2?who:'');
   return state+' · '+crew.length+(crew.length===1?' person':' people')+' on site.'+(crew.length<2?who:'');

@@ -141,7 +141,7 @@ const extraMaterials = {
   scraps: ["Organic residues", 4, 0, 0],
   seedlings: ["Vegetable seedlings", 4, 8, 24],
   tree_starts: ["Tree seedlings", 2, 4, 40],
-  saplings: ["Nursery saplings", 2, 0, 0],
+  saplings: ["Nursery saplings", 2, 4, 120],
   bamboo_starts: ["Bamboo starts", 2, 4, 80],
   coffee_starts: ["Coffee seedlings", 10, 10, 60],
   coffee: ["Dried coffee", 4, 10, 550],
@@ -283,6 +283,7 @@ export const PROCESSES = {
   solar_upgrade:{name:'Install rooftop solar and battery',kind:'home',input:{panels:1,batteries:1,electrical:1},output:{},work:90},
   fell_tree:{name:'Fell selected tree',input:{},output:{logs:12},kind:'wild-tree',work:90},
   replant_tree:{name:'Replant with a native seedling',input:{tree_starts:1},output:{},kind:'wild-tree',work:45},
+  replant_sapling:{name:'Replant with a nursery sapling',input:{saplings:1},output:{},kind:'wild-tree',work:60},
   saw_timber:{name:'Saw raw wood into timber',input:{logs:6},output:{wood:4},kind:'supply-5',work:240},
   saw_planks:{name:'Saw timber into planks',input:{wood:3},output:{planks:6},kind:'supply-5',work:160},
   frames: {

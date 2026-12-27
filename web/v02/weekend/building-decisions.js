@@ -102,10 +102,11 @@ export function showPlacementQuote(card,name,quote,issue,sandbox,caution='') {
   card.classList.toggle('blocked',!!issue || !!quote.error);
   const lines=[element('strong',name)];
   if(issue || quote.error)lines.push(element('span',issue||quote.error,'decision-warning'));
-  if(!quote.error && quote.cost) {
-    lines.push(element('span',`Materials · ${brl(quote.cost)}`),
-      element('span',`${quote.method} · ${brl(quote.freight)}`),
-      element('b',`Total · ${brl(quote.total)}`),
+  if(!quote.error && quote.levelling)lines.push(element('span',quote.levelling));
+  if(!quote.error && (quote.cost || quote.total>0)) {
+    if(quote.cost)lines.push(element('span',`Materials · ${brl(quote.cost)}`),
+      element('span',`${quote.method} · ${brl(quote.freight)}`));
+    lines.push(element('b',`Total · ${brl(quote.total)}`),
       element('span',`${brl(quote.remaining)} available after`));
   } else if(!quote.error)lines.push(element('span',sandbox?'Free in sandbox':'Materials in stock'));
   if(caution)lines.push(element('span',caution,'decision-warning'));
