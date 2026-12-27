@@ -139,6 +139,7 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
       const label=site?projectLabel(site,PROJECTS,s):n.id===0?'Camp':n.id===-1?'River':pretty(n.kind);
       mark({...n,projectId:site?site.id:undefined},label,detail,tone,2);
     }
+    for(const l of (sys.lines||[]).filter(l=>l.work<l.required&&(l.kind==='power'?id==='power':id!=='power')))lines.push({points:[l.a,l.b],tone:'warn'});
     for(const l of sys.links.filter(l=>kinds.includes(l.kind))) {
       const a=sys.nodes[l.from],b=sys.nodes[l.to];if(!a||!b)continue;
       lines.push({points:[a,b],tone:!l.enabled?'muted':l.work<l.required?'warn':'good'});

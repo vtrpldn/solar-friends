@@ -1,5 +1,6 @@
 import {seaIntake} from './coast-layout.js';
 import { syncInfrastructure, syncedNodeIndex, hasPowerService, isTrough, troughSurplus } from "./infrastructure.js";
+import {ensureLines, linesKey, pruneLines, utilityGroups} from "./utility-lines.js";
 // A store can supply homes even when its entire stock is reserved for residents.
 const supplied=n=>['well','water-storage','camp'].includes(n.kind)&&n.enabled&&n.water[0]>.001;
 const signatures = new WeakMap();
@@ -10,18 +11,20 @@ export function autoConnectUtilities(s, defs) {
   const sys = syncInfrastructure(s, defs),
     index = syncedNodeIndex(sys),
     nodes = index.all;
-  const previous = signatures.get(sys);
+  ensureLines(sys, index);
+  pruneLines(sys);
+  const previous = signatures.get(sys), lines = linesKey(sys);
   const hasTrough = index.live.some(isTrough);
   const surplus = n => hasTrough && supplied(n) && troughSurplus(s,n) > 0;
   const unchanged = (node, old) => supplied(node)===old.supplied && surplus(node)===old.surplus && node.id === old.id && node.kind === old.kind && node.x === old.x && node.z === old.z && node.desalination === old.desalination;
   // The same index means the same nodes as last time, and a wild tree does not move.
-  if (previous?.index === index
+  if (previous?.lines === lines && (previous.index === index
     ? index.live.every((node,i) => unchanged(node, previous.nodes[index.at[i]]))
-    : previous?.nodes.length === nodes.length && nodes.every((node,i) => unchanged(node, previous.nodes[i]))) {
+    : previous.nodes.length === nodes.length && nodes.every((node,i) => unchanged(node, previous.nodes[i])))) {
     previous.index = index;
     return sys;
   }
-  signatures.set(sys, {index, nodes: nodes.map(n => ({id:n.id,kind:n.kind,x:n.x,z:n.z,desalination:n.desalination,supplied:supplied(n),surplus:surplus(n)}))});
+  signatures.set(sys, {index, lines, nodes: nodes.map(n => ({id:n.id,kind:n.kind,x:n.x,z:n.z,desalination:n.desalination,supplied:supplied(n),surplus:surplus(n)}))});
   const wanted = [], connections = new Set();
   const add = (kind, a, b) => {
     if (!a || !b || a.id === b.id) return;
@@ -30,10 +33,12 @@ export function autoConnectUtilities(s, defs) {
     wanted.push({ kind, from: a.id, to: b.id });
     connections.add(key);
   };
+  // Pipes only reach sites close together or joined by a line the player laid.
+  const pipes = utilityGroups(sys, 'pipe', index);
   const nearest = (target, list) => {
     let closest, best = Infinity;
     for (const node of list) {
-      if (node.id === target.id) continue;
+      if (node.id === target.id || !pipes.same(node, target)) continue;
       const distance = Math.hypot(node.x - target.x, node.z - target.z);
       if (distance < best || (distance === best && node.id < closest.id)) {
         best = distance;
@@ -58,7 +63,7 @@ export function autoConnectUtilities(s, defs) {
     else if(n.kind === "water-storage") {add("fresh",nearest(n,suppliers),n);add("fresh",nearest(n,pumps),n);}
     else if(isTrough(n) && troughSources.length) add("fresh",nearest(n,troughSources),n);
     // The river, wells, pumps, barrels and wetlands give water; nothing is piped back into them.
-    else if (n.capacity[0] && !["river","groundwater-well","water-pump","rain-barrel","wetland"].includes(n.kind)) add("fresh", nearest(n, available.length?available:fresh), n);
+    else if (n.capacity[0] && !["river","groundwater-well","water-pump","rain-barrel","wetland"].includes(n.kind)) add("fresh", nearest(n, available) || nearest(n, fresh), n);
     if (["garden", "greenhouse", "orchard", "grove", "coffee", "quintal"].includes(n.kind)) {
       add("fresh", nearest(n, irrigation), n);
       add("fresh", nearest(n, pumps), n);
@@ -69,14 +74,15 @@ export function autoConnectUtilities(s, defs) {
   }
   // Passive pipe endpoints must not reroute electrical lines when water supplies change.
   const powered = sites.filter(n => hasPowerService(sys, n));
-  // Prim's algorithm. Each new building only needs distances to the last
+  const cables = utilityGroups(sys, 'power', index);
+  // Prim's algorithm, one tree per group of sites that cables can reach. Each new building only needs distances to the last
   // one joined. Break ties by join order, then node order, as before.
   let joined = powered[0];
   const pending = powered.slice(1).map(node => ({node, distance: Infinity}));
   for (let order = 0; pending.length; order++) {
     let choice;
     for (const edge of pending) {
-      const d = Math.hypot(joined.x - edge.node.x, joined.z - edge.node.z);
+      const d = cables.direct(joined, edge.node) ? Math.hypot(joined.x - edge.node.x, joined.z - edge.node.z) : Infinity;
       if (d < edge.distance) {
         edge.distance = d;
         edge.from = joined;
@@ -85,7 +91,7 @@ export function autoConnectUtilities(s, defs) {
       if (!choice || edge.distance < choice.distance ||
           (edge.distance === choice.distance && edge.order < choice.order)) choice = edge;
     }
-    add("power", choice.from, choice.node);
+    if (choice.distance < Infinity) add("power", choice.from, choice.node);
     joined = choice.node;
     pending.splice(pending.indexOf(choice), 1);
   }

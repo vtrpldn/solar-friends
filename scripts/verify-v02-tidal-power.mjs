@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {serviceFactor} from '../web/v02/weekend/asset-upkeep.js';
 import {village, addSite, HOUR} from './fixtures.mjs';
 import {PROJECTS, save, restore, placementError} from '../web/v02/weekend/simulation.js';
 import {DEFAULT_SETTINGS, applySettings} from '../web/v02/weekend/world-settings.js';
@@ -49,7 +50,8 @@ assert(switchBuilding(sys,turbine.id));
 sample(9.3,0);
 assert(switchBuilding(sys,turbine.id));
 turbine.condition = 20;
-sample(9.3,.6);
+sample(9.3,1.2*serviceFactor(turbine));
+assert(serviceFactor(turbine)<.5,'a badly worn turbine makes less than half');
 
 // On the same map, the original river turbine still responds to discharge.
 assert.equal(placementError(s,'hydro',9,34),'');

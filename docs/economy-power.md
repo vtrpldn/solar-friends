@@ -20,4 +20,28 @@ The game charges for imported energy as it is used, after local generation and b
 | 15 days | 0 kWh | R$ 0.00 | R$ 14.25 | R$ 14.25 |
 | 0 days | 0 kWh | R$ 0.00 | R$ 0.00 | R$ 0.00 |
 
-Switching off the grid stops accrual and preserves the current cycle. A shortfall at settlement carries forward and is paid automatically as money becomes available. Funds committed to freight remain protected. Ledger entries use whole centavos and carry fractions into later electricity payments. The simulation omits interest, reconnection fees and compensation for exported electricity. Sandbox has no electricity charges.
+Switching off the grid stops accrual and preserves the current cycle. A shortfall at settlement carries forward and is paid automatically as money becomes available. Funds committed to freight remain protected. Ledger entries use whole centavos and carry fractions into later electricity payments. The simulation omits interest and reconnection fees. Sandbox has no electricity charges.
+
+## Selling the surplus
+
+Energy the village generates beyond its loads and batteries goes to the grid, up to the 4 kW connection, and becomes credits under [Lei 14.300/2022](https://www.gov.br/mme/pt-br/acesso-a-informacao/legislacao/leis/lei-n-14-300-2022.pdf). Article 27 leaves 60% of the distribution charge ("Fio B") uncompensated in 2026; [Canal Solar puts that share at R$ 0.1239/kWh for CPFL Paulista](https://canalsolar.com.br/consumidores-60-do-fio-b-2026/). With the same 22% tax share a credit is worth **R$ 0.79/kWh** (`CREDIT_VALUE`).
+
+When a billing cycle closes, credits first offset imports above the 30 kWh minimum, which article 16 keeps payable. The player can keep the rest banked or share it through a shared-generation cooperative (article 1, X). Members of such schemes are commonly offered around 20% off, so the village receives 80% of the credit's value, **R$ 0.63/kWh**. That discount is an assumption, not a quote. The 60-month expiry of credits, the yearly rise of the uncompensated share after 2026, and cooperative fees are left out.
+
+## Power cuts
+
+ANEEL counted [4.66 interruptions and 9.3 hours without power per consumer in 2025](https://agenciainfra.com/blog/frequencia-de-interrupcoes-de-energia-caiu-em-2025-diz-aneel-veja-ranking/). The village is assumed to sit at the end of a rural feeder with about twice as many: a 5% chance on a wet day, 1.5% on a dry one, lasting half an hour to six hours. None happen in the first ten days. Draws depend on the land seed and the date, so Advance days and reloads meet the same cuts. A storm (`s.storms.active`) may bring the line down for 2 to 12 hours, by severity. `cutGrid(s, hours, cause)` in `grid-outages.js` starts a cut from any other event.
+
+During a cut nothing is imported or exported. Generation and batteries keep working.
+
+## Priorities and backup
+
+Each consumer is essential, normal or spare-power-only. Essential loads are served first. The battery backup setting holds back 25, 50 or 75% of capacity: normal loads import rather than touch it, and only essential loads use it, when the grid can't supply them. Spare loads run on fresh surplus or the grid and never drain batteries.
+
+## Cables and pipes
+
+A finished building joins any other within 30 m by cable and within 60 m by pipe at no charge, and passes the service along. Farther ones stay separate until the player runs a line from the building's Overview or the Power and Water pages. A line takes one electrical pack or pipe kit and about one person-hour per 8 m; supplies missing from the stores are bought at catalog prices with normal freight. The alternatives are local generation, a nearby tank or well, or residents carrying water. The two free distances (one overhead span; part of a 100 m pipe roll) and the labour are engineering assumptions. Villages saved before lines existed keep all their long connections.
+
+## Wear
+
+Pumps, generators, kitchens and workshops work at full strength above 95% condition, 90% at 70, about 35% near 15, and stop below that. Kitchens and workshops never fall below half speed. Roofs under 50% leak in the rain, which costs sleep and shortens the life of food stored there. Service is due below a village-wide or per-building threshold: 85, 70 or 45%. Under 40% it becomes an overhaul with twice the work and extra parts. Intervals and curves are engineering assumptions.

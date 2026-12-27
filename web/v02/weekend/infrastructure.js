@@ -13,6 +13,9 @@ import {serviceFactor} from "./asset-upkeep.js";
 import {GRID_TARIFF,ECONOMY_REFERENCE} from "./economy-reference.js";
 import {COLD_STORAGE} from './cold-storage.js';
 import {spendableMoney} from './procurement-budget.js';
+import {gridLive,validOutage} from './grid-outages.js';
+import {exportEnergy,settleCredits,validCredits} from './grid-credits.js';
+import {priorityRank,untouchable,validPriorities} from './power-priority.js';
 import {transact} from './finances.js';
 import {waterFactor} from './world-settings.js';
 import { riverBankAt, riverAccess } from "./river-layout.js";
@@ -62,6 +65,7 @@ function meterGrid(s, grid, dt) {
     if (bill.elapsed >= CYCLE - CLOCK_EPSILON) {
       bill.connected = Math.round(bill.connected * 1e5) / 1e5;
       bill.unpaid += gridBill(grid).topUp;
+      settleCredits(s, grid, bill.imported - GRID_POWER.minimumKwh);
       bill.elapsed = bill.connected = bill.imported = bill.carry = 0;
     }
   }
@@ -200,6 +204,7 @@ const CAPACITY = {
   "rain-barrel": [60, 0, 0, 0],
   "wash-station": [8, 0, 24, 0],
 };
+export const siteCapacity = kind => CAPACITY[kind] || [0, 0, 0, 0];
 export function ensureInfrastructure(s) {
   const count=s.foundingCount??5, kits=Math.ceil(count/5);
   s.infrastructure ??= {
@@ -494,6 +499,7 @@ function utilityNetwork(sys, index) {
   // The same index means the same nodes in the same order; only a live node's kind can differ.
   if (cached && cached.index === index && powerLinks.length === cached.links.length &&
       index.live.every((n,i) => n.id === cached.ids[i] && n.kind === cached.kinds[i]) &&
+      index.live.every((n,i) => n.priority === cached.priorities[i]) &&
       powerLinks.every((l,i) => l.from === cached.links[i].from && l.to === cached.links[i].to)) {
     return cached;
   }
@@ -518,7 +524,7 @@ function utilityNetwork(sys, index) {
       }
     }
     const demandOrder = component.length === 1 ? component : [...component].sort(
-      (a,b) => (powerPriority[a.kind] ?? 6) - (powerPriority[b.kind] ?? 6) || a.id - b.id,
+      (a,b) => priorityRank(a) - priorityRank(b) || (powerPriority[a.kind] ?? 6) - (powerPriority[b.kind] ?? 6) || a.id - b.id,
     );
     const passive = component.length === 1 && !hasBuiltInPower(root.kind);
     components.push({component, demandOrder, passive});
@@ -527,7 +533,7 @@ function utilityNetwork(sys, index) {
   const wells = waterProcessors.filter(n => n.kind === 'groundwater-well');
   const toilets = index.live.filter(n => n.kind === 'eco_toilet' || n.kind === 'home');
   const generators = index.live.filter(n => n.kind === 'hydro');
-  const network = {index, wells, toilets, generators, hasIrrigation: waterProcessors.some(n => n.kind === 'calcadao' || n.kind === 'wetland'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind),
+  const network = {index, wells, toilets, generators, hasIrrigation: waterProcessors.some(n => n.kind === 'calcadao' || n.kind === 'wetland'), ids: index.live.map(n => n.id), kinds: index.live.map(n => n.kind), priorities: index.live.map(n => n.priority),
     links: powerLinks.map(l => ({from:l.from, to:l.to})), components, active: components, settled: false, waterProcessors};
   utilityNetworks.set(sys, network);
   return network;
@@ -575,6 +581,8 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
   );
   hydrologyStep(s,dt);
   sys.grid.importing = 0;
+  if (sys.grid.exporting) sys.grid.exporting = 0;
+  const live = gridLive(s);
   const network = utilityNetwork(sys, nodeIndex(sys)), {waterProcessors, wells, toilets} = network;
   const occupied=sun<LAMP_HEIGHT ? occupiedRooms(s) : null;
   // Recharge once before dispatch so build order cannot starve a pump.
@@ -625,23 +633,27 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         capacity += n.battery;
       }
     }
-    const gridConnected = sys.grid.enabled && component.some(n => n.id === 0 && n.enabled);
+    const gridConnected = live && component.some(n => n.id === 0 && n.enabled);
     let gridAvailable = gridConnected ? GRID_POWER.capacity * hours : 0;
     const generated = generation * hours;
     let remainder = stored + generated,
       used = 0;
     const canImport = deficit => gridConnected && deficit > 0 && deficit <= gridAvailable + 1e-9 &&
       (s.mode === 'sandbox' || deficit * GRID_POWER.tariff <= spendableMoney(s));
+    const reserve = capacity * (sys.batteryReserve || 0);
     // Keep water services running before workshop equipment when supply is tight.
     for (const n of demandOrder) {
       const cycle = n.enabled && n.kind==='water-pump' && pumpCycle(s,n,wells,hours);
       if (cycle) n.demand = cycle.demand;
       const need = n.demand * hours;
-      const shortfall = Math.max(0, need - remainder);
+      // Batteries hold a reserve back for essential loads, which touch it only when the grid can't help.
+      let available = Math.max(0, remainder - untouchable(n, stored, reserve));
+      if (available < need && n.priority === 'essential' && !canImport(need - available)) available = remainder;
+      const shortfall = Math.max(0, need - available);
       if (n.kind==='kitchen' || n.kind==='workshop') {
         // Lights and refrigeration alone draw less than the machine.
         const running = n.demand >= MACHINE_KW;
-        const deficit = need + (running ? 0 : MACHINE_KW * hours) - remainder;
+        const deficit = need + (running ? 0 : MACHINE_KW * hours) - available;
         const supplied = n.enabled && (deficit <= 1e-9 || canImport(deficit));
         dispatch.set(n, supplied ? (running ? 'running' : 'ready') : 'unpowered');
       }
@@ -654,8 +666,9 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
         sys.grid.importing += hours ? shortfall / hours : 0;
         gridAvailable = Math.max(0, gridAvailable - shortfall);
         remainder += shortfall;
+        available += shortfall;
       }
-      n.power = n.enabled && remainder + 1e-9 >= need ? 1 : 0;
+      n.power = n.enabled && available + 1e-9 >= need ? 1 : 0;
       if (n.power) {
         remainder -= need;
         used += need;
@@ -687,7 +700,13 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     const chargingInput=Math.min(Math.max(0,remainder-stored),Math.max(0,capacity-stored)/.9);
     const conversionLoss=chargingInput*.1;
     remainder-=conversionLoss;sys.account.storageLosses+=conversionLoss;
-    sys.account.curtailed += Math.max(0, remainder - capacity);
+    let surplus = Math.max(0, remainder - capacity);
+    if (gridConnected && surplus > 0) {
+      const sent = Math.min(surplus, GRID_POWER.capacity * hours);
+      exportEnergy(sys.grid, sent, hours);
+      surplus -= sent;
+    }
+    sys.account.curtailed += surplus;
     remainder = Math.min(capacity, remainder);
     for (const n of component) {
       if (n.enabled)
@@ -786,6 +805,7 @@ export function validInfrastructure(s) {
     return false;
   if (sys.grid && (typeof sys.grid.enabled !== "boolean" || !validGridBill(sys.grid) ||
       [sys.grid.imported, sys.grid.spent, sys.grid.importing].some(v => !Number.isFinite(v) || v < 0))) return false;
+  if (sys.grid && (!validOutage(sys.grid) || !validCredits(sys.grid)) || !validPriorities(sys)) return false;
   if (Object.values(sys.account).some((v) => !Number.isFinite(v) || v < 0))
     return false;
   for (const n of Object.values(sys.nodes))

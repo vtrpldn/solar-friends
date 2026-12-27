@@ -3,6 +3,8 @@
 import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
 import {powerShortages,waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
 import {foodReserve} from './food-storage.js';
+import {gridDown, outageText} from './grid-outages.js';
+import {lineOffer} from './utility-lines.js';
 import {farmAlerts} from './farm-alerts.js';
 import {nodeIndex, tendedProjects} from './wild-land.js';
 import {wasteWarnings} from './session-ui.js';
@@ -91,7 +93,9 @@ export function villageAlerts(s, needs) {
   if (status('power') === 'alert') {
     const short = powerShortages(s,nodes);
     const site = short.sort((a,b) => a.power - b.power)[0];
-    add('power', true, 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + ' Check cables and supply.',
+    const cut = s.infrastructure.grid.enabled && gridDown(s);
+    const apart = !cut && !!lineOffer(s, site.id, 'power');
+    add('power', !apart, cut ? 'Power cut' : apart ? 'No power line' : 'Power shortage', label(site.id) + (site.demand>0?' receives '+Math.round((site.power||0)*100)+'% of demand.':' has work waiting for electricity.') + (short.length > 1 ? ' ' + short.length + ' buildings affected.' : '') + (cut ? ' The grid is ' + outageText(s) + '. Mark essentials and keep a battery backup for the next one.' : apart ? ' Run a cable, build generation nearby or switch it off.' : ' Check cables and supply.'),
       'Check power', 'power', {siteId: site.id, filter: 'attention'},site.demand>0?0:15);
   }
   if (story) {
