@@ -96,6 +96,8 @@ import {BUS_STOP as ROAD_EXIT} from './outside-work.js';
 import {workPace,tirePace,waterAhead} from './wellbeing.js';
 import {farewellTurn,awayTooRecently,cameBack} from './departures.js';
 import {visitRefusal} from './newcomer-visit.js';
+import {buildOrder,takeStock,tidyQueue,putFirst,unqueue,shiftQueued,sortByOrder,startable,rankOf,explainOrder,validBuildOrder} from './build-order.js';
+import {needsTimeOff,countWeariness,validTimeOff} from './time-off.js';
 import {assignmentScore,discipline,level,practise,migratePractice,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
 import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation } from "./resident-needs.js";
@@ -1073,7 +1075,9 @@ const labouring = r => !r.needTask && !r.tentPhase && !r.sleepUntil && !r.downti
 function countWorkday(s, r, dt) {
   const day = clock(s.time).absoluteDay;
   if (r.workday?.day !== day) r.workday = {day, time: 0};
-  if (labouring(r)) r.workday.time += dt;
+  const working = labouring(r);
+  if (working) r.workday.time += dt;
+  countWeariness(s, r, dt, working, arrivalOver(s));
 }
 const dayDone = (s, r) => r.workday?.day === clock(s.time).absoluteDay && r.workday.time >= (arrivalOver(s) ? WORKDAY_HOURS : ARRIVAL_HOURS) * HOUR;
 // Energy per second. A night's sleep covers a waking day with eight hours of building.
@@ -1837,7 +1841,7 @@ function dispatchBlueprintPickup(s,sites) {
   let pending=uncollectedProjects(s,null,sites);
   if(!dispatchReady(s,false,pending))return;
   if(!s.deliveryOnly)for(const trip of activeTrips(s))if(trip.phase==='boarding'&&trip.shipments){
-    trip.shipments=blueprintManifest(uncollectedProjects(s,trip,sites));trip.projects=trip.shipments.map(p=>p.project);
+    trip.shipments=blueprintManifest(sortByOrder(s,PROJECTS,uncollectedProjects(s,trip,sites)));trip.projects=trip.shipments.map(p=>p.project);
     trip.project=trip.projects[0];
     pending=uncollectedProjects(s,null,sites);
   }
@@ -1848,7 +1852,7 @@ function dispatchBlueprintPickup(s,sites) {
     return;
   }
   if(activeTrips(s).length>=2)return;
-  const shipments=blueprintManifest(pending);if(!shipments.length)return;
+  const shipments=blueprintManifest(sortByOrder(s,PROJECTS,pending));if(!shipments.length)return;
   const first=projectById(s,PROJECTS,shipments[0].project);
   if(supplyRun(s,Object.keys(shipments[0].items)[0],first)){
     const trip=s.secondTrip||s.trip;trip.shipments=shipments;trip.projects=shipments.map(p=>p.project);
@@ -2852,23 +2856,64 @@ export function buyLocalRemainder(s,id) {
   return '';
 }
 export const localProgressText=p=>localProgress(p,materialText);
-export function prioritize(s, id) {
-  const tile = s.projects.find(p=>p.id===id);
-  if(tile?.key==='road'){
-    id = pathRoutes(s.projects,PROJECTS.road.work).get(pathId(tile))?.head?.id;
-    if(id==null)return;
-  }
-  const i = s.projects.findIndex((p) => p.id === id);
-  if (i < 0) return;
-  for(const project of s.projects)project.prioritized=project.id===id;
-  s.projects.unshift(...s.projects.splice(i, 1));
+// A painted path is one job: its place in the queue belongs to the section being laid now.
+function queueTarget(s, id) {
+  const p = s.projects.find(p=>p.id===id);
+  if(p?.key!=='road')return p;
+  return pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p))?.head;
+}
+const storesNow=s=>({free:storageCapacity(s)-storedMaterials(s),capacity:storageCapacity(s),waiting:activeTrips(s).some(t=>t.spaceNeeded>0)});
+export const buildQueue=s=>explainOrder(s,PROJECTS,storesNow(s),p=>projectLabel(p,PROJECTS,s));
+// Let builders choose again. Anyone carrying a load delivers it first.
+function reassignBuilders(s) {
   for (const r of s.people) if (r.job && !r.cargo && !r.needTask) {
     r.job = null; r.workSpot = null; r.supplyGoal = null; r.walk = []; r.target = null;
   }
-  say(
-    s,
-    "The group will pick up this project next. Current carrying trips finish first.",
-  );
+}
+export function prioritize(s, id) {
+  const p = queueTarget(s, id);
+  if (!p) return;
+  const was = buildOrder(s,PROJECTS)[0]?.p;
+  putFirst(s, p.id);
+  reassignBuilders(s);
+  const name = p.key==='road' ? 'Village path' : projectLabel(p,PROJECTS,s);
+  say(s, name + ' is now first in the build queue.' +
+    (was && was!==p ? ' ' + (was.key==='road' ? 'Village path' : projectLabel(was,PROJECTS,s)) + ' comes after it.' : '') +
+    (startable(p) ? ' Current carrying trips finish first.' : ' Its materials are not here yet, so builders carry on with the next job until they are.'));
+}
+// Move a building up (-1) or down (1) the list the player sees.
+export function moveInQueue(s, id, by) {
+  if (!shiftQueued(s,PROJECTS,id,by)) return false;
+  reassignBuilders(s);
+  say(s, 'Build queue updated. Residents follow your order.');
+  return true;
+}
+// Hand one building, or the whole queue, back to the residents.
+export function releaseFromQueue(s, id) {
+  unqueue(s, id);
+  reassignBuilders(s);
+  say(s, 'Residents decide ' + (id===undefined ? 'the build order' : 'where this building comes') + ' again.');
+}
+// When something urgent or placed by the player can start, builders on lesser jobs go over to it.
+function shiftBuilders(s) {
+  const order=buildOrder(s,PROJECTS);
+  if(order.length<2)return;
+  const at=new Map(order.map((row,i)=>[row.p.id,i]));
+  for(const [i,row] of order.entries()){
+    if(!startable(row.p) || !(row.place>=0 || row.band>=2))continue;
+    const free=s.people.filter(r=>r.job!=null && !r.cargo && !r.needTask && !r.tentPhase && r.energy>=25 && at.get(r.job)>i)
+      .filter(r=>{const own=order[at.get(r.job)];return row.place>=0 ? true : own.place<0 && rankOf(row)-(rankOf(own)??9)>=1;})
+      .sort((a,b)=>at.get(b.job)-at.get(a.job));
+    const moved=[];
+    for(const r of free){
+      if(!roomOnCrew(s,r,row.p))break;
+      const spot=workSpot(s,r,row.p);
+      if(!spot)continue;
+      r.job=row.p.id;r.workSpot=spot;r.supplyGoal=null;r.walk=[];r.target=null;
+      moved.push(r.name);
+    }
+    if(moved.length)say(s,moved.join(' and ')+(moved.length>1?' move':' moves')+' to '+projectLabel(row.p,PROJECTS,s)+'. '+buildQueue(s).find(q=>q.p===row.p).reason);
+  }
 }
 export function inboundStock(s){
   const baskets=s.people.reduce((n,r)=>n+(r.outsideWork?.exports?returnedFoodQuantity(s,r.outsideWork):0),0);
@@ -4214,16 +4259,16 @@ function roomOnCrew(s, r, p) {
   const missing=requiredLoads(p)-p.delivered;
   return missing<=0 || claimed<missing;
 }
+// The first building in the village's order this resident can help with. Taste, skill,
+// company and distance decide only between buildings of the same importance.
+const FIT_WEIGHT=4;
 function availableProject(s, r) {
   let forecast;
-  const score=p=>assignmentScore(s,r,p,null,null,forecast??=shiftForecast(s));
-  const sites = tendedProjects(s,PROJECTS);
-  let paths;
-  return sites.filter(p=>!p.removal && !p.pendingMaterials && !p.localSupply && p.work<PROJECTS[p.key].work &&
-    (p.key!=='road' || (paths??=pathRoutes(sites,PROJECTS.road.work)).get(pathId(p)).head===p))
-    .sort((a,b)=>Number(!!b.prioritized)-Number(!!a.prioritized) ||
-      score(b)-score(a))
-    .find(p=>roomOnCrew(s,r,p) && workSpot(s,r,p));
+  const rows=buildOrder(s,PROJECTS).filter(row=>startable(row.p));
+  for(const [i,row] of rows.entries()){row.at=i;row.rank=rankOf(row);}
+  const score=row=>row.score??=assignmentScore(s,r,row.p,null,null,forecast??=shiftForecast(s))+row.fit*FIT_WEIGHT;
+  return rows.sort((a,b)=>a.rank===null||b.rank===null ? a.at-b.at : b.rank-a.rank || score(b)-score(a))
+    .find(({p})=>roomOnCrew(s,r,p) && workSpot(s,r,p))?.p;
 }
 export function canFinish(s) {
   if (s.mode === "sandbox") return false;
@@ -4485,6 +4530,8 @@ function planWorkshops(s) {
 
 // Village planners. checkSupplies is read once, before maintainFood moves nextFoodCheck.
 function planningStep(s, ctx) {
+  tidyQueue(s,PROJECTS);
+  if (takeStock(s,PROJECTS,storesNow(s))) shiftBuilders(s);
   arrangePlantingSeeds(s);
   const checkSupplies = s.time >= (s.nextFoodCheck || 0);
   if (checkSupplies) scheduleFarmWork(s);
@@ -4814,8 +4861,9 @@ function carryToolBonus(s,r,dt) {
 }
 function residentTurn(s, r, i, dt, needApi, village) {
   if(onFoot(r))return playedTurn(s,r,i,dt,needApi,village);
-  // Someone who has put in a full day stops.
-  const pending = !village.offDuty && dayDone(s, r) ? {...village, offDuty: 'done'} : village;
+  // Someone who has put in a full day stops, and so does someone who needs time to themselves.
+  const stop = village.offDuty ? null : dayDone(s, r) ? 'done' : needsTimeOff(s, r) && !r.dayShiftBooked && !r.favourBooked ? 'rest' : null;
+  const pending = stop ? {...village, offDuty: stop} : village;
   const {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending} = pending;
   do {
       // Stay with the boat until moored. Ordinary walking and personal
@@ -4872,8 +4920,9 @@ function residentTurn(s, r, i, dt, needApi, village) {
       }
       // Going off duty turns an empty-handed resident back from the job they were walking to.
       if (!pending.offDuty) delete r.offDuty;
-      else if (!r.offDuty) {
-        r.offDuty = true;
+      else if (r.offDuty) r.offDuty = pending.offDuty;
+      else {
+        r.offDuty = pending.offDuty;
         delete r.removalJob;
         if (!r.cargo && !r.needTask && !r.outsideWork && !r.downtime && r.action !== 'service' && !r.dayShiftBooked && !r.favourBooked) { r.walk = []; r.target = null; }
       }
@@ -5218,8 +5267,7 @@ function constructionTurn(s, r, i, dt, needApi, pending) {
         invalidateNavigation(s);
         if(p.key==='road'){
           const path = pathRoutes(s.projects,PROJECTS.road.work).get(pathId(p));
-          if(path.head && p.prioritized) path.head.prioritized=true;
-          delete p.prioritized;
+          tidyQueue(s,PROJECTS);
           r.job=path.head && !path.head.pendingMaterials ? path.head.id : null;
           r.workSpot=null;
           r.supplyGoal=null;
@@ -5678,6 +5726,8 @@ function restoreState(text, fail) {
     for (const [name, valid] of [
       ['Local stores', () => validStores(s,PROJECTS,MATERIALS)],
       ['Craft shopping',()=>validCraftBudget(s)],
+      ['Build queue',()=>validBuildOrder(s)],
+      ['Time off',()=>validTimeOff(s)],
       ['Village observations',()=>validJournal(s)],
       ['Goals',()=>validGoals(s)],
       ['Craft references',()=>validOrderRefs(s)],
