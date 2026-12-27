@@ -89,7 +89,7 @@ export const HINTS = {
     ...(s.mode === 'sandbox' ? [] : ['Nobody has fixed days off. After a week or two of full days, residents take a day for themselves.'])]},
   weather: {title: 'Weather', text: () => [
     'Rain fills cisterns, waters open beds and tops up the river and groundwater. It also pauses building. Cloud cuts solar power.',
-    'Strong storms can damage buildings and crops and cut the grid. You get a day’s warning to prepare, and nearby trees break the wind.']},
+    'Strong storms can damage buildings and crops and cut the grid. The forecast warns a day ahead. Choose there how the village prepares for every storm. Nearby trees break the wind.']},
   'advance-days': {title: 'Advance days', text: () => [
     'Residents carry on with their work and needs while the days pass. Nothing is paused or protected.',
     'Before a long skip, check food, water and money, and choose what should stop it early.']},

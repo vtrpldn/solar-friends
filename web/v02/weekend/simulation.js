@@ -21,7 +21,7 @@ import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {riverPowerPreview} from './river-power.js';
 import {survey,validNature} from './ecology.js';
 import {isReplant,plantSeedling,regrowTrees,replantError,timberFrom} from './replanting.js';
-import {prepareForStorm,prepareForDrySpell,stormStep,validStorms} from './storms.js';
+import {prepareForStorm,retireDrySpells,stormStep,validStorms} from './storms.js';
 import {fishRecovery} from './nature-benefits.js';
 import {validStudy} from './field-study.js';
 import {slopeFactor,roadSlopeFactor,STEEPEST} from './slope.js';
@@ -4594,9 +4594,8 @@ const weatherApi=s=>({
   landChanged:()=>invalidateNavigation(s),
   say:text=>say(s,text),
 });
-// The player's decision about a coming storm ('secure', 'crops', 'none') or dry spell ('mulch', 'none').
+// Prepare for the storm on its way: 'secure' or 'crops'.
 export const chooseStorm=(s,choice)=>prepareForStorm(s,choice,PROJECTS,weatherApi(s));
-export const chooseDrySpell=(s,choice)=>prepareForDrySpell(s,choice,PROJECTS,weatherApi(s));
 
 // Lazily created land and finances; sandbox supplies are topped up every tick.
 function worldStep(s, ctx) {
@@ -5593,6 +5592,7 @@ function restoreState(text, fail) {
     ensureHydrology(s);
     if(s.weather===undefined)weatherStep(s);
     if(!validGathering(s))return fail('gathering');
+    retireDrySpells(s);
     restoreHomeAssignments(s);
     repairFootfall(s);
     retireUntreatedWater(s);
