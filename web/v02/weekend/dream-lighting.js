@@ -21,7 +21,7 @@ const midnight = {
 // blue hour, and by 16:00 a clear day already looked overcast.
 const golden = {
   hour: 17, sun: '#ffc282', sky: '#e3d8dc', ground: '#9a887d',
-  fog: '#e2c4ab', direct: 2.2, ambient: 1.55, shadow: .64, bloom: .10, lamps: 0, paint: 1,
+  fog: '#e2c4ab', direct: 2.2, ambient: 1.55, shadow: .64, bloom: .10, lamps: .4, paint: 1,
 };
 const cycle = [{...midnight, hour: 0}, {...midnight, hour: 4.75}, DREAM_LIGHTS.dawn, DREAM_LIGHTS.opal, golden, DREAM_LIGHTS.blue, midnight];
 

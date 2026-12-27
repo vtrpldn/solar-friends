@@ -319,8 +319,8 @@ export function functionalFacility(id,{plant,tree,goat,chicken},stage=2,species=
         const lean=.10+.08*(n%3),tx=x+Math.sin(a)*h*lean,tz=z+Math.cos(a)*h*lean;
         beam(g,[x,0,z],[tx,h,tz],.085,n%3?'leaf':'leafLight');
         for(let y=.5;y<h;y+=.9)cylinder(g,.072,.072,.035,'leafLight',x+(tx-x)*y/h,y,z+(tz-z)*y/h,4);
-        for(let k=0;k<5;k++){
-          const t=1-k*.12,turn=a+k*2.1,px=x+(tx-x)*t,pz=z+(tz-z)*t;
+        for(let k=0;k<4;k++){
+          const t=1-k*.15,turn=a+k*2.1,px=x+(tx-x)*t,pz=z+(tz-z)*t;
           const leaf=ball(g,.42,['leaf','leafLight','leafDark'][(n+k)%3],px+Math.sin(turn)*.34,h*t-.08,pz+Math.cos(turn)*.34,[.3,.09,1.15],0);
           leaf.rotation.set(.38,turn,0,'YXZ');
         }
