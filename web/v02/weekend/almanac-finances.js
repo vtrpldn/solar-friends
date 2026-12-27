@@ -64,6 +64,13 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
   } else {
     add(cash,'strong',brl(f.building),'finance-balance');
     reading(cash,'Savings',brl(f.balance));
+    if(s.commons){
+      const pending=s.commons.trials.reduce((n,t)=>n+t.cap-t.spent,0);
+      const missed=Object.values(s.commons.work).reduce((n,row)=>n+(row.foregone||0),0);
+      reading(cash,'Unused field allowances · spending limits only',brl(pending/100));
+      reading(cash,'Missed shifts this period · estimated net wages forgone',brl(missed));
+      reading(cash,'Reciprocal labour still owed',(s.community?.owed||0)+' days');
+    }
     reading(cash,'Held for collection trips',brl(f.committed));
     reading(cash,'Cash reserve for food and bills',brl(Math.min(f.available,s.expansionReserve??0)));
     add(cash,'p','Building plans use what is left. Food and bills can use the reserve too. Change it under Budgets & upkeep.');

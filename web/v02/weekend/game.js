@@ -2230,6 +2230,9 @@ $("town").onclick = () => {
     message(s.log[0]);
     persist();
     renderUI();
+  } else if (s.commons?.queue.some(p=>p.type==='purchase'&&p.args[0]===material)) {
+    message('Review this purchase in Neighbours → Weekly roda.');
+    persist();
   } else if (!s.deliveryOnly && !returnPickup(s) && !["food","meals"].includes(material) &&
              s.people.every(r => r.needs?.hunger <= 25)) {
     message("Everyone is too hungry to drive for this order. A driver needs over 25% fullness. Only Ingredients and Prepared meals pickups waive this requirement.");

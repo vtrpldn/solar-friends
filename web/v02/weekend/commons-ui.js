@@ -1,3 +1,4 @@
+import {reservedCents} from './trial-budget.js';
 import {methods,subjects,targets,commitments,defaults,found,gate,revise,closeProposal} from './commons.js';
 import {householdWater} from './reserve.js';
 import {HOUR} from './weather.js';
@@ -49,12 +50,16 @@ export function renderCommons(s,root,again,notify){
     button(box,'Delegate within limits',()=>{update();p.delegate=true;p.allowTrial=true;});
    }else button(box,'Authorize if agreed',()=>{p.delegate=true;});
    if(p.delegate)add(box,'p','Delegated · residents will act when the terms are met.');
+   if(p.failure)add(box,'p','The action is on hold. Resolve the cause, then reconsider.');
    if(!p.postponed)button(box,'Postpone one week',()=>{p.postponed=s.time+7*24*HOUR;p.delegate=false;p.status='Postponed one week';});
    button(box,'Reconsider',()=>revise(s,p,p.args));
    button(box,'Withdraw',()=>closeProposal(s,p,'Withdrawn'));
   }
   for(const t of c.trials.filter(t=>s.projects.some(p=>p.id===t.site))){
-   add(body,'p','Garden '+t.site+' · '+brl(t.spent/100)+' of '+brl(t.cap/100)+(t.short?' · short '+brl(t.short/100):''));
+   const beds=s.projects.find(p=>p.id===t.site)?.cultivation?.beds||[];
+   const irrigated=beds.reduce((sum,b)=>sum+(b.irrigated||0),0);
+   add(body,'p','Garden '+t.site+' · '+irrigated.toFixed(1)+' L applied to current beds · '+(t.harvest||0)+' kg brought to stores');
+   add(body,'p','Garden '+t.site+' · '+brl(t.spent/100)+' paid · '+brl(reservedCents(t)/100)+' reserved of '+brl(t.cap/100)+(t.short?' · short '+brl(t.short/100):''));
    if(t.short)button(body,'Propose extra '+brl(t.short/100),()=>gate(s,'renew',[t.site,t.short],['spending'],'Increase garden allowance by '+brl(t.short/100),t.short/100));
   }
  }

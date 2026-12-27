@@ -1,5 +1,6 @@
 // Persistent Story decisions. Weekly concerns may rotate without losing proposals.
 // All actions pass through the same checks again immediately before execution.
+import {reservedCents} from './trial-budget.js';
 import {validFieldPlan} from './field-plan.js';
 import {DAY,HOUR,calendar} from './weather.js';
 import {keeperOf} from './resident-personality.js';
@@ -10,7 +11,7 @@ export const methods=['consent','consensus','majority'];
 export const subjects=['rules','membership','land','water','spending','work'];
 export const commitments=['Share hauling fairly','Make time for care','Welcome neighbours'];
 export const targets=['Drinking reserve','Village crops eaten','No missed meals','Positive operating margin'];
-const actions=['remedy','judgment','field','resize','bed','welcome','build','remove','move','rules','rota','renew','rotation','buy'];
+const actions=['fitting','purchase','bulk','remedy','judgment','field','resize','bed','welcome','build','remove','move','rules','rota','renew','rotation','buy'];
 const today=s=>calendar(s.time).absoluteDay;
 const active=new WeakMap();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -18,10 +19,13 @@ const validNumber=n=>Number.isFinite(n)&&n>=0;
 const validRules=r=>r&&methods.includes(r.method)&&r.exceptions&&Object.entries(r.exceptions).every(([k,v])=>subjects.includes(k)&&methods.includes(v))&&
  (r.share===undefined||validNumber(r.share)&&r.share<=100)&&validNumber(r.reserve)&&validNumber(r.limit)&&targets.includes(r.target)&&commitments.includes(r.commitment)&&[7,28,90].includes(r.period);
 export const defaults=()=>({method:'consent',exceptions:{},reserve:15,limit:500,target:targets[0],commitment:commitments[0],period:7});
+function baseline(s){
+ return {water:drinkingLitres(s),money:s.money,people:s.people.length,river:s.nature?.clean??null};
+}
 export function found(s,rules=defaults()){
  if(s.mode==='sandbox'||s.commons||!validRules(rules))return false;
  delete s.foundingPending;
- s.commons={version:1,rules,serial:0,queue:[],history:[],reviews:[],since:today(s),next:today(s)+rules.period,low:drinkingLitres(s),work:{},roster:[],assigned:[],trials:[]};
+ s.commons={version:1,start:baseline(s),rules,serial:0,queue:[],history:[],reviews:[],since:today(s),next:today(s)+rules.period+1,low:drinkingLitres(s),work:{},roster:[],assigned:[],trials:[]};
  return true;
 }
 export function validCommons(s){
@@ -37,11 +41,14 @@ export function validCommons(s){
     p.replies&&typeof p.replies==='object'&&Object.values(p.replies).every(v=>typeof v==='string')&&validNumber(p.at)&&validNumber(p.revision)&&validNumber(p.cap)&&
     (p.type!=='rules'||validRules(p.args[0]))&&
     (p.type!=='rota'||Array.isArray(p.args[0])&&p.args[0].every(id=>typeof id==='string'))&&
+    (p.type!=='bulk'||Array.isArray(p.args[1])&&p.args[1].every(Number.isInteger)&&!!p.args[2])&&
+    (p.type!=='fitting'||['ollas','pipes','trellis'].includes(p.args[1]))&&
     (p.type!=='rotation'||Array.isArray(p.args[1])&&p.args[1].every(Number.isInteger))&&
     (p.type!=='renew'||Number.isSafeInteger(p.args[1])&&p.args[1]>0)&&
     (p.type!=='field'||p.args[4]&&validFieldPlan(p.args[4])&&Array.isArray(p.args[2])&&p.args[2].length===2&&p.args[2].every(n=>Number.isInteger(n)&&n>=2&&n<=32)))&&
-  c.trials.every(t=>t&&[t.site,t.cap,t.spent].every(validNumber)&&t.spent<=t.cap)&&
-  c.reviews.every(r=>r&&typeof r.text==='string')&&c.history.every(h=>typeof h==='string');
+  c.trials.every(t=>t&&[t.site,t.cap,t.spent].every(validNumber)&&(!t.held||Object.values(t.held).every(n=>Number.isSafeInteger(n)&&n>=0))&&t.spent+reservedCents(t)<=t.cap)&&
+  (!c.start||[c.start.money,c.start.water].every(Number.isFinite))&&
+  c.reviews.every(r=>r&&typeof r.text==='string'&&validRules(r.rules)&&r.work&&Array.isArray(r.testimony)&&r.testimony.every(v=>v&&typeof v.name==='string'&&typeof v.view==='string'))&&c.history.every(h=>typeof h==='string');
 }
 export function gate(s,type,args,subjects,label,estimate=0){
  const c=s.commons;
@@ -51,11 +58,12 @@ export function gate(s,type,args,subjects,label,estimate=0){
  }
  const applying=active.get(s);
  if(applying?.type===type&&same(applying.args,args))return '';
+ if(type==='bed'&&applying?.type==='bulk'&&applying.args[0]===args[0]&&applying.args[1].includes(args[1])&&same(applying.args[2],args[2]))return '';
  let p=c.queue.find(p=>p.type===type&&same(p.args,args));
  if(!p){
   if(c.queue.length>=32)return 'Review open proposals in Neighbours first.';
   p={type,args:JSON.parse(JSON.stringify(args)),subjects,label,id:++c.serial,revision:1,at:s.time,
-   rules:c.rules,replies:{},cap:Math.round(estimate*100),status:'Waiting for residents',delegate:false};
+   proposer:'Player',eligible:s.people.map(r=>r.id),rules:c.rules,replies:{},cap:Math.round(estimate*100),status:'Waiting for residents',delegate:false};
   c.queue.push(p);
  }
  return 'Roda #'+p.id+' · Review in Neighbours — '+p.label;
@@ -92,6 +100,7 @@ function response(s,r,p){
 export function evaluate(s,p){
  const voters=s.people.filter(r=>!r.farewell);
  for(const r of voters)if(!p.replies[r.id]&&r.outsideWork?.phase!=='away')p.replies[r.id]=response(s,r,p);
+ p.eligible=voters.map(r=>r.id);
  const answers=voters.map(r=>p.replies[r.id]),yes=answers.filter(a=>a==='yes').length;
  const objections=answers.filter(a=>a&&a!=='yes'&&!a.startsWith('Stand aside'));
  const hold=p.subjects.filter(k=>{
@@ -104,6 +113,9 @@ export function evaluate(s,p){
 }
 export function implement(s,p,apply){
  if(!s.commons?.queue.includes(p)||!p.delegate||!evaluate(s,p))return;
+ if(p.type==='field'&&p.args[4].irrigation!==false&&s.commons.assigned.length&&!s.people.some(r=>s.commons.assigned.includes(r.id)&&!r.wellbeing?.ill&&!r.farewell)){
+  p.status=p.failure='The agreed water team is unavailable. Review the rota.';p.delegate=false;return;
+ }
  if(p.type==='rota'&&p.args[0].some(id=>!s.people.some(r=>r.id===id&&!r.farewell&&!r.wellbeing?.ill))){
   p.delegate=false;p.status='A volunteer is unavailable. Revise the rota.';return;
  }
@@ -127,6 +139,9 @@ export function review(s){
  const work=s.people.map(r=>({r,h:(c.work[r.id]?.water||0)/HOUR}));
  const busiest=work.sort((a,b)=>b.h-a.h)[0];
  const statement=busiest?.h>0?busiest.r.name+' carried water for '+busiest.h.toFixed(1)+' h. '+(busiest.r.outsideJobEnabled?'Can someone cover my shift days?':'Who can share the next round?'):'No water runs recorded.';
+ const start=c.start||baseline(s),end=baseline(s);
+ const before='From '+start.water.toFixed(1)+' to '+end.water.toFixed(1)+' L · savings R$'+start.money.toFixed(2)+' to R$'+end.money.toFixed(2);
+ const outcome=days.reduce((v,d)=>v+d.harvest,0)+' kg harvested · '+days.filter(d=>d.unmet).length+' days with unmet power · '+days.filter(d=>d.illness?.length).length+' nights with illness';
  const text=c.rules.target+' · minimum '+c.low.toFixed(1)+' L (promise '+c.rules.reserve+' L) · crops eaten '+crops+' · '+days.filter(d=>d.hungry).length+' days with hunger · '+c.rules.commitment+'. '+statement;
  const margin=(s.finances?.daily||[]).filter(d=>d.day>c.since&&d.day<today(s)).reduce((v,d)=>v+Object.entries(d.categories).reduce((sum,[k,cents])=>BUILDING.includes(k)?sum:sum+cents,0),0)/100;
  const evidence=[c.low>=c.rules.reserve,meals&&!total('unknown')?total('grown')/meals>=(c.rules.share??50)/100:null,days.every(d=>!d.hungry),margin>0][targets.indexOf(c.rules.target)];
@@ -134,8 +149,8 @@ export function review(s){
  const missing=Object.values(c.work).reduce((sum,r)=>sum+(r.missed||0),0);
  const income=Object.values(c.work).reduce((sum,r)=>sum+(r.foregone||0),0);
  const testimony=work.map(({r,h})=>({name:r.name,view:c.work[r.id]?.missed?'I missed a paid shift. Can we move my chores?':h>1?'I spent '+h.toFixed(1)+' hours carrying water.':r.wellbeing?.ill?'I had to stop for illness.':'I could keep my routine.'}));
- c.reviews.unshift({day:today(s),rules:c.rules,work:c.work,testimony,text:result+' · '+text+' Operating margin R$'+margin.toFixed(2)+' · '+missing+' missed shifts (estimated R$'+income.toFixed(2)+' forgone).'});c.reviews.length=Math.min(24,c.reviews.length);
- c.low=drinkingLitres(s);c.work={};c.since=today(s)-1;c.next=today(s)+c.rules.period;
+ c.reviews.unshift({start,end,day:today(s),rules:c.rules,work:c.work,testimony,text:result+' · '+text+' '+before+' · '+outcome+'. Operating margin R$'+margin.toFixed(2)+' · '+missing+' missed shifts (estimated R$'+income.toFixed(2)+' forgone).'});c.reviews.length=Math.min(24,c.reviews.length);
+ c.start=end;c.low=drinkingLitres(s);c.work={};c.since=today(s)-1;c.next=today(s)+c.rules.period;
  return c.reviews[0].text;
 }
 export function councilStep(s,apply,say){
@@ -153,17 +168,25 @@ export function councilStep(s,apply,say){
   delete p.postponed;
   if(p.failure&&!p.delegate){p.status=p.failure;continue;}
   const ready=evaluate(s,p);
-  if(!ready&&p.type==='field'&&p.revision===1&&p.allowTrial&&Object.values(p.replies).some(a=>a!=='yes')){
+  if(!ready&&p.type==='field'&&p.allowTrial&&Object.values(p.replies).some(a=>a!=='yes')){
    const [x,z,[w,d],rot,plan]=p.args;
+   const objection=s.people.find(r=>p.replies[r.id]&&p.replies[r.id]!=='yes');
+   p.amendment=objection?objection.name+' · '+p.replies[objection.id]:'';
+   p.proposer=objection?.id||p.proposer;
    revise(s,p,[x,z,[Math.max(2,Math.floor(w/2)),d],rot,{...plan,crops:plan?.crops||['greens'],rotation:'rest'}]);
-   p.label='Resident amendment · '+p.args[2].map(n=>n*2).join(' × ')+' m for one harvest';
+   p.label=p.amendment+' · Resident amendment · '+p.args[2].map(n=>n*2).join(' × ')+' m for one harvest';
    p.delegate=true;say(s,p.label);continue;
   }
   if(ready&&p.delegate){implement(s,p,apply);say(s,c.queue.includes(p)?p.status:c.history[0]);}
  }
  if(drinkingLitres(s)<c.rules.reserve&&!c.queue.some(p=>p.type==='rota')&&today(s)>=(c.nextOffer||0)){
   const volunteers=s.people.filter(r=>!r.outsideJobEnabled&&!r.wellbeing?.ill).map(r=>r.id);
-  if(volunteers.length)gate(s,'rota',[volunteers],['work','water'],keeperOf(s.people,'water').name+' proposes a water rota on shift days');
+  if(volunteers.length){
+   const sponsor=keeperOf(s.people,'water');
+   gate(s,'rota',[volunteers],['work','water'],sponsor.name+' proposes a water rota on shift days');
+   const offer=c.queue.find(p=>p.type==='rota');
+   if(offer)offer.proposer=sponsor.id;
+  }
   c.nextOffer=today(s)+7;
  }
 }

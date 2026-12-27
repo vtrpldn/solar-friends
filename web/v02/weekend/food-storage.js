@@ -269,6 +269,7 @@ function validOrigin(o){
 }
 // Allocate cooked servings by the edible input mass actually withdrawn.
 export function batchOrigin(op){
+ if(['eggs','milk','honey'].includes(op.recipe))return {animal:1};
  const shares={};let total=0;
  for(const [id,lots] of Object.entries(op.foodInput||{}))for(const lot of lots){
   const mass=materialMass({[id]:lot.n});

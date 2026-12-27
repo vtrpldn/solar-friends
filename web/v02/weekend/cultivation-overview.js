@@ -10,6 +10,11 @@ export const bedStage=(b,time)=>restingBed(b)?'resting':harvestExpired(b,time)?'
 
 export function configureCultivation(s,p,settings){
  const result={updated:0,skipped:0};
+ if((s.commons||s.foundingPending)&&p.cultivation.beds.some(b=>settings.irrigation&&!b.irrigation||settings.crop&&settings.crop!==b.crop||settings.density>b.density)){
+  const ids=p.cultivation.beds.map(b=>b.id);
+  const pending=gate(s,'bulk',[p.id,ids,settings],['land','water'],'Field '+p.id+' · '+Object.entries(settings).map(([k,v])=>k+' '+v).join(', ')+' for '+ids.length+' beds');
+  if(pending)return {...result,skipped:ids.length,pending};
+ }
  for(const b of p.cultivation.beds){
   if(configureBed(s,p.id,b.id,settings))result.skipped++;
   else result.updated++;
@@ -225,7 +230,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
  const irrigation=content.querySelector('#farm-irrigation');irrigation.checked=common(care,'irrigation')==='true';irrigation.indeterminate=care.length>0&&common(care,'irrigation')==='';
  for(const [id,key]of [['farm-crop','crop'],['farm-density','density'],['farm-irrigation','irrigation'],['farm-residues','residues']])content.querySelector('#'+id).onchange=e=>{
   const value=key==='irrigation'?e.target.checked:key==='density'?Number(e.target.value):e.target.value;
-  const result=configureCultivation(s,p,{[key]:value});e.target.blur();message(`Updated ${counted(result.updated,'bed')}.${result.skipped?` ${counted(result.skipped,'busy or planted bed')} unchanged.`:''}`);changed();
+  const result=configureCultivation(s,p,{[key]:value});e.target.blur();message(result.pending||`Updated ${counted(result.updated,'bed')}.${result.skipped?` ${counted(result.skipped,'busy or planted bed')} unchanged.`:''}`);changed();
  };
  // Eligibility checks scale with both bed and operation counts. Defer
  // that work until somebody actually opens the optional orders.

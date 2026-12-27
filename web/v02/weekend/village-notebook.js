@@ -35,6 +35,12 @@ export function register(s,filter=''){
       }
     }
     if(end.day>first.day){
+      if(!filter||filter==='power')for(const count of [7,28]){
+        const readings=days.slice(-count-1),base=readings[0];
+        if(readings.length!==count+1||end.day-base.day!==count||readings.slice(1).some(r=>!r.complete))continue;
+        const used=end.used-base.used,local=Math.max(0,used-(end.grid-base.grid));
+        rows.push(count+' days · '+(used>0?decimal(local)+' of '+decimal(used)+' kWh supplied locally ('+decimal(100*local/used)+'%)':'No local load recorded')+' · '+decimal(end.generated-base.generated)+' kWh generated · '+(base.curtailed==null?'Curtailment unavailable':decimal(end.curtailed-base.curtailed)+' kWh curtailed')+' · '+readings.slice(1).filter(r=>r.unmet).length+' days with unmet demand.');
+      }
       if(!filter||filter==='power')rows.push('Over '+(end.day-first.day)+' days · '+decimal(end.grid-first.grid)+' kWh imported, '+decimal(end.generated-first.generated)+' kWh generated locally, '+decimal(end.used-first.used)+' kWh consumed. Storage and losses affect totals. '+days.slice(-90).slice(1).filter(d=>d.unmet).length+' days with power shortages.');
       if(!filter||filter==='habitat')rows.push('Largest connected patch · '+first.cover+' → '+end.cover+' trees. Field and orchard deliveries · '+sum(days.slice(-90).slice(1),'harvest')+' kg.');
     }

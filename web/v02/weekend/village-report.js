@@ -92,6 +92,18 @@ export function villageReport(s) {
     stalled[0].name+' · '+(stalled[0].detail || stalled[0].status),'Show buildings','directory',{filter:'attention'});
   if(!sandbox && buildingMoney(s)===0) add(false,'Little cash for new plans',
     'Review reserved funds and town shifts before ordering materials.','See finances','finances');
+  if(s.commons){
+    const [yesterday,prior]=(s.fieldNotes?.days||[]).slice(-2).reverse();
+    if(yesterday?.complete&&prior&&yesterday.day===prior.day+1){
+      const changes=[['Drinking water',yesterday.water-prior.water,' L','water',Math.max(1,s.commons.rules.reserve)],
+        ['Pantry',yesterday.food-prior.food,' portions','food',3*s.people.length],
+        ['Savings',yesterday.money-prior.money,' reais','finances',Math.max(1,s.commons.rules.limit)]];
+      const [name,delta,unit,screen]=changes.sort((a,b)=>Math.abs(b[1])/b[4]-Math.abs(a[1])/a[4])[0];
+      if(Math.abs(delta)>=.1)add(false,'Yesterday · '+name+' '+(delta>0?'+':'')+delta.toFixed(1)+unit,
+        'Largest shift relative to the reserve, one day of food or the investment threshold. '+yesterday.imports+' food units from town, '+yesterday.harvest+' kg harvested.'+(yesterday.hungry?' Someone went hungry.':''),'Check '+name.toLowerCase(),screen);
+    }
+    if(s.commons.queue.length)add(false,'Community decisions',s.commons.queue[0].label+' · '+s.commons.queue[0].status,'Review proposals','neighbours',{section:'roda'});
+  }
   issues.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
   const readings=[
     {name:'Drinking water',value:amount(water.litres)+' L',text:sandbox?'Hydration maintained':water.hours==null?'No local demand':(water.hours>=48?amount(water.hours/24)+' days':amount(water.hours)+' h')+' at current use',key:'water',unit:'L',screen:'water'},
