@@ -1,5 +1,6 @@
 // A condition can last hours. Read the current problem, independently of the
 // action log and without running a planner or modifying the save.
+import {onFoot} from './resident-control.js';
 import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
 import {powerShortages,waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
 import {foodReserve} from './food-storage.js';
@@ -57,6 +58,7 @@ export function villageAlerts(s, needs) {
     return p ? projectLabel(p, PROJECTS, s) : id === 0 ? 'Camp' : 'River';
   };
   const story = s.mode !== 'sandbox';
+  // Residents see to their own hunger and thirst. The one you walk as waits for you.
   const {low, empty, thirsty, litres} = waterReserve(s, nodes);
   if (low || thirsty.length) {
     const problem = empty ? 'No drinking water' : thirsty.length ? 'Residents are thirsty' : 'Low drinking water';
@@ -64,7 +66,7 @@ export function villageAlerts(s, needs) {
     const who = thirsty.length ? names(thirsty) + (thirsty.length === 1 ? ' needs' : ' need') + ' a drink.' : '';
     add('water', empty || thirsty.length, problem, [who, amount,
       low ? 'Carry water to a tank or check the pumps.' : 'Check the path to a stocked tank.'].filter(Boolean).join(' '),
-      'Review water', 'water', {filter: low ? 'attention' : 'all'}, low ? 0 : 60, low ? {} : {keys: thirsty.map(r => r.id)});
+      'Review water', 'water', {filter: low ? 'attention' : 'all'}, low || thirsty.some(onFoot) ? 0 : 60, low ? {} : {keys: thirsty.map(r => r.id)});
   }
   needs ??= basicNeeds(s);
   const status = id => needs.find(n => n.id === id).status;
@@ -76,7 +78,7 @@ export function villageAlerts(s, needs) {
       const amount = portions + ' ready portion' + (portions === 1 ? '' : 's') + '.';
       const hint = hungry.length && portions ? 'Check access to food stores.' : 'Check kitchen supplies, incoming food and the grocery budget in Food.';
       add('food', !portions || hungry.length, problem, (hungry.length ? names(hungry) + (hungry.length === 1 ? ' needs' : ' need') + ' a meal. ' : '') + amount + ' ' + hint,
-        'Review food', 'food', undefined, portions && hungry.length ? 60 : 0, portions && hungry.length ? {keys: hungry.map(r => r.id)} : {});
+        'Review food', 'food', undefined, portions && hungry.length && !hungry.some(onFoot) ? 60 : 0, portions && hungry.length ? {keys: hungry.map(r => r.id)} : {});
     }
   }
   // A working camp latrine and residents briefly waiting their turn are normal.
