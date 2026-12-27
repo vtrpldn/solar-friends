@@ -4,6 +4,7 @@ import {tendedProjects} from './wild-land.js';
 import {projectLabel} from './project-names.js';
 import {CROPS, harvestExpired} from './cultivation.js';
 import {cropCycle, CROP_CARE, GAME_DAY} from './biological-production.js';
+import {HOUR} from './weather.js';
 import {ANIMAL_RATIONS, canGraze, daysOfCare, rationFor} from './animal-care.js';
 
 // Beds and whole-site crops both wilt below 20% moisture. Only dry soil below
@@ -52,7 +53,9 @@ function animalShortage(s, p, kind, job, deliveringWater) {
   const remaining = hours > 0 ? `about ${Math.ceil(hours)} h left` : 'empty trough';
   // At 15 health points lost per day, the first five points mean eight
   // hours without care. Give a depleted herd priority on subsequent visits.
-  return {p, urgent: hours === 0 && health < 95, hours, health, detail: `${name} · ${remaining}. ${hint}`};
+  // Animals come to empty troughs, and the first feed is a trip or a walk away. That is a warning
+  // only once it has taken half a morning. A pen that ran low was already reported at six hours.
+  return {p, arriving: hours === 0 && health >= 95, urgent: hours === 0 && health < 95, hours, health, detail: `${name} · ${remaining}. ${hint}`};
 }
 
 // Every affected site, worst first.
@@ -89,13 +92,15 @@ export function farmIssues(s) {
 export function farmAlerts(s) {
   const {dry, hungry} = farmIssues(s);
   const alerts = [];
-  function add(id, list, title, action) {
+  function add(id, list, title, action, delay, brief) {
     if (!list.length) return;
     const {p, bedId, urgent, detail} = list[0];
     alerts.push({id, severity: urgent ? 'urgent' : 'warning', title: title + (list.length > 1 ? ` at ${list.length} sites` : ''),
-      detail, action, screen: 'inspect', options: {siteId: p.id, bedId}});
+      detail, action, screen: 'inspect', options: {siteId: p.id, bedId}, delay: urgent ? 0 : delay, keys: list.map(i => 'p' + i.p.id), ...(brief && {brief})});
   }
-  add('dry-crops', dry, dry[0]?.urgent ? 'Damaged crops need water' : 'Crops are wilting', 'Inspect crops');
-  add('animal-care', hungry, 'Livestock need care', 'Inspect pen');
+  add('dry-crops', dry, dry[0]?.urgent ? 'Damaged crops need water' : 'Crops are wilting', 'Inspect crops', 2 * HOUR);
+  const settled = hungry.filter(i => !i.arriving);
+  if (settled.length) add('animal-care', settled, 'Livestock need care', 'Inspect pen', 0);
+  else add('animal-care', hungry, 'Livestock are waiting for a first feed', 'Inspect pen', 4 * HOUR, true);
   return alerts.sort((a, b) => Number(b.severity === 'urgent') - Number(a.severity === 'urgent'));
 }

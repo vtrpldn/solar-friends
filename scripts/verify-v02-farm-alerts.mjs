@@ -79,7 +79,18 @@ assert.equal(farmAlerts(s).length, 2, 'simultaneous crop and animal problems rem
 assert.equal(farmAlerts(s)[0].id, 'animal-care', 'urgent alerts lead ordinary warnings');
 assert.deepEqual(farmAlerts({...s, mode: 'sandbox'}), []);
 assert.deepEqual(farmAlerts({...s, stage: 'arrival'}), []);
+// Animals arrive to empty troughs. The first feed gets the morning before anyone is alarmed.
+s.projects.push({id: 9999, key: 'coop', x: 80, z: 80, work: 1e9, animalHealth: 100, animalCare: {...coop.animalCare, feed: 0, water: 0}});
+sys.nodes[9999] = {...sys.nodes[coop.id], id: 9999};
 pen.removal = {};
+coop.removal = {};
+first.moisture = .5;
+const [arrived] = farmAlerts(s);
+assert.match(arrived.title, /first feed/);
+assert.deepEqual([arrived.severity, arrived.delay, arrived.brief], ['warning', 4 * HOUR, true]);
+s.projects.at(-1).animalHealth = 90;
+assert.deepEqual(farmAlerts(s).map(a => [a.title, a.severity, a.delay]), [['Livestock need care', 'urgent', 0]]);
+s.projects.pop();
 coop.work = 0;
 garden.removal = {};
 assert.deepEqual(farmAlerts(s), [], 'unfinished and dismantled sites are excluded');
