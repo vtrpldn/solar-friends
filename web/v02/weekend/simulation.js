@@ -4633,6 +4633,7 @@ function foodStoreStep(s, ctx) {
 
 // The farm track gets wet, dries, grows over and gives work.
 function farmTrackStep(s, ctx) {
+  if (!s.mainRoad) return;
   trackStep(s, ctx.dt);
   if (footingChanged(s)) invalidateNavigation(s);
   trackWorksStep(s);
@@ -4987,6 +4988,7 @@ function tripStep(s, ctx) {
 }
 
 function holdOnTrack(s, trip, r, middle) {
+  if (!s.mainRoad) return;
   const {seconds, stuck} = carDelay(s);
   if (seconds < .05) return;
   trip.left = middle;

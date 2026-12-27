@@ -126,7 +126,7 @@ export function carDelay(s) {
   });
   return { seconds: extra / REAL + (stuck >= 0 ? DIG_OUT_MINUTES / .45 : 0), stuck };
 }
-export const truckRefuses = (s) => s.mainRoad.sections.some(q => softness(q) > TRUCK_LIMIT.soft || q.rut > TRUCK_LIMIT.rut);
+export const truckRefuses = (s) => !!s.mainRoad?.sections.some(q => softness(q) > TRUCK_LIMIT.soft || q.rut > TRUCK_LIMIT.rut);
 // The driver tips the load inside the gate and residents bring it in by wheelbarrow.
 export function dropAtGate(s, kg) {
   const metres = roadOf(s).length;
