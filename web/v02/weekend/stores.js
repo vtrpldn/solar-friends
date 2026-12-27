@@ -143,6 +143,13 @@ export function furnishStores(s,defs){
     for(const [id,n] of Object.entries(stock))if(n>0)fill(p,id,s.mode==='sandbox'?8:n);
 }
 
+// A load between two shelves is off the stock count until it is put down, but
+// it still belongs to the village. Shoppers and planners must not replace it.
+export function carriedStock(s,id){
+  let n=0;
+  for(const {stockRun:job} of s.people||[])if(job?.picked&&job.id===id)n+=job.n;
+  return n;
+}
 export function transferable(s,id,protectedCount){
   const reserve=id==='meals'||id==='food'?1:protectedCount(s,id);
   return Math.max(0,count(s,id)-reserve);

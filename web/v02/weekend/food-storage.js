@@ -5,6 +5,9 @@ import {activeTrips} from "./trip-state.js";
 // Authored game shelf lives, not food-safety guidance. One day is 3200 sim seconds.
 import {CROPS} from './crops.js';
 export const FOOD_DAYS={...Object.fromEntries(Object.entries(CROPS).map(([id,c])=>[id,c.shelf])),food:3,meals:2,eggs:7,milk:1};
+// Days of ready food the village holds before shopping or selling. One default
+// for the forecast, the grocery planner and the sales reserve.
+export const reserveDays=s=>s.foodReserveDays??1.5;
 const FOOD_IDS=Object.keys(FOOD_DAYS);
 const day=3200;
 export function freshLots(s,id,n,recipe){const duration=recipe?.preservedDays?.[id]||FOOD_DAYS[id];return duration&&n>0?[{n,expires:s.time+duration*day,...(recipe?.preservedDays?.[id]?{preserved:true}:{})}]:[];}

@@ -1,5 +1,6 @@
 import {villageCraftNeeds} from './craft-needs.js';
 import {stalledForTools,restoresTools} from './crafting.js';
+import {carriedStock} from './stores.js';
 import {tendedProjects} from './wild-land.js';
 import {FOOD_SERVINGS} from './food-storage.js';
 import {ITEMS} from './items.js';
@@ -76,7 +77,7 @@ export function workNeed(s,recipe,recipes,defs,count,batches=WORKING_BATCHES) {
     if (!demand) return null;
     target = Math.max(target, demand);
   }
-  const have = (count(s,id)||0) + pendingOutput(s,recipes,id);
+  const have = (count(s,id)||0) + carriedStock(s,id) + pendingOutput(s,recipes,id);
   return have < target ? have / target : null;
 }
 

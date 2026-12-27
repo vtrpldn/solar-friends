@@ -1,8 +1,9 @@
 import {targetReserves} from './building-policy.js';
-import {FOOD_SERVINGS,foodPortions} from './food-storage.js';
+import {FOOD_SERVINGS,foodPortions,reserveDays} from './food-storage.js';
+import {stockClaims} from './stock-claims.js';
 import { protectedEquipment } from './equipment.js';
 import {buyerQuote} from './local-market.js';
-import {exportSlots} from './physical-trade.js';
+import {exportSlots,saleCancelledToday} from './physical-trade.js';
 // Shared by the simulation and the resource dialog; policies never create stock.
 export const WORK_GROUPS={food:'Food & water',maintenance:'Sanitation & maintenance',production:'Production & harvesting',construction:'Construction'};
 export function economyPolicies(s){
@@ -10,18 +11,18 @@ export function economyPolicies(s){
  return s.economyPolicies;
 }
 export function workGroup(op,recipes){return op.water?(op.water.service?'maintenance':'food'):(Object.keys(recipes[op.recipe]?.output||{}).some(id=>FOOD_SERVINGS[id])?'food':'production');}
-export function protectedStock(s,id,recipes){
- const policy=economyPolicies(s).sales[id];let reserve=policy?.keep||0;
- if(FOOD_SERVINGS[id]){const others=foodPortions(s)-Math.floor((s.materials[id]||0)/FOOD_SERVINGS[id]);reserve=Math.max(reserve,Math.max(0,Math.ceil(s.people.length*3*(s.foodReserveDays??2))-others)*FOOD_SERVINGS[id]);}
- // Craft orders release their next batch only when the bench accepts it.
- for(const order of s.craftOrders||[])if(order.left>0)reserve+=recipes?.[order.recipe]?.input[id]||0;
- return Math.max(reserve,protectedEquipment(s,id));
+export function protectedStock(s,id,recipes,target=0){
+ const policy=economyPolicies(s).sales[id];let reserve=Math.max(target,policy?.keep||0);
+ if(FOOD_SERVINGS[id]){const others=foodPortions(s)-Math.floor((s.materials[id]||0)/FOOD_SERVINGS[id]);reserve=Math.max(reserve,Math.max(0,Math.ceil(s.people.length*3*reserveDays(s))-others)*FOOD_SERVINGS[id]);}
+ // Keep the chosen reserve on top of what waiting work is about to collect.
+ return Math.max(reserve+(stockClaims(s,recipes)[id]||0),protectedEquipment(s,id));
 }
 export function salePreview(s,id,materials,recipes,count,reserves){
  const item=materials[id],p=economyPolicies(s).sales[id],stock=count(s,id);
  if(!item?.quantity||!item.price||!p)return {quantity:0,revenue:0,reserve:0,reason:'No sale policy'};
  const targets=reserves??targetReserves(s,s.projects||[],recipes);
- const reserve=Math.max(targets[id]||0,protectedStock(s,id,recipes)),day=Math.floor((540+s.time*.45)/1440);
+ const reserve=protectedStock(s,id,recipes,targets[id]),day=Math.floor((540+s.time*.45)/1440);
+ if(saleCancelledToday(s,id,day))return {quantity:0,revenue:0,reserve,day,reason:'Sale cancelled today. Offers resume tomorrow'};
  const sold=p.day===day?p.sold||0:0,limit=p.daily>0?Math.max(0,p.daily-sold):Infinity;
  const quantity=stock>Math.max(p.above,reserve)?Math.floor(Math.min(Math.max(0,stock-reserve),limit)/item.quantity)*item.quantity:0;
  const market=s.trade?.market?.[id],used=market?.day===day?market.units:0;

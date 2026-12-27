@@ -34,6 +34,11 @@ export function deliveryFare(s,manifest){
  return Math.round(Math.max(minimum,share*full)*100)/100;
 }
 export function transportCost(s){return s.deliveryOnly?deliveryFare(s):tripEstimate(s.worldSettings?.town).cost;}
+// Quotes are locked when packed. A cancelled automatic lot stays home for
+// the rest of the market day, even if the next planner sees the same excess.
+export function saleCancelledToday(s,id,day=tradeDay(s)){
+ return !!s.trade?.orders.some(o=>o.material===id&&o.cancelledDay===day);
+}
 export function ensureTrade(s){return s.trade??={version:1,nextId:1,orders:[],market:{},dispatchAt:0};}
 export function pendingExports(s){return (s.trade?.orders||[]).filter(o=>o.status==='queued');}
 // Keep the order in the ledger until the carrier is home, including after

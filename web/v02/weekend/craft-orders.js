@@ -1,5 +1,6 @@
 // Orders hold intent only. A batch goes through normal shelf reservations,
 // hauling, tools and delivery when it actually gets a free bench.
+import {carriedStock} from './stores.js';
 export const PARTS={planks:'craft_planks',rope:'craft_rope',handles:'craft_handles',strips:'craft_strips'};
 export const MAX_BATCHES=20;
 export function validCraftOrders(s,recipes){
@@ -22,7 +23,7 @@ export function nextCraftBatch(s,order,recipes,api){
     if(api.count(s,id)>=n)continue;
     const key=PARTS[id];
     if(!key)return {reason};
-    const incoming=s.operations?.some(o=>!o.done && recipes[o.recipe]?.output[id]);
+    const incoming=api.count(s,id)+carriedStock(s,id)>=n || s.operations?.some(o=>!o.done && recipes[o.recipe]?.output[id]);
     if(incoming)return {reason:'Waiting for '+api.name(id)+' to reach storage.'};
     // Prefer the selected bench. Workshop orders can use any free workbench.
     const options=api.benches(s);

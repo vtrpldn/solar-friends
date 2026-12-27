@@ -1,4 +1,4 @@
-import {ensureFoodStorage,FOOD_SERVINGS,FOOD_DAYS,foodReserve} from './food-storage.js';
+import {reserveDays,ensureFoodStorage,FOOD_SERVINGS,FOOD_DAYS,foodReserve} from './food-storage.js';
 
 import {activeTrips} from './trip-state.js';
 const DAY=3200;
@@ -7,7 +7,7 @@ export function inboundFood(s){
 }
 
 // Estimate evenly spaced portions, without future harvests, shopping or cooling.
-export function pantryForecast(s,days=s.foodReserveDays??1.5,incoming=inboundFood(s)){
+export function pantryForecast(s,days=reserveDays(s),incoming=inboundFood(s)){
  const demand=s.people.length*3,horizon=Math.max(0,Math.min(7,days));
  const storage=ensureFoodStorage(s);
  const lots=Object.fromEntries(Object.keys(FOOD_SERVINGS).map(id=>[id,storage.lots[id].map(l=>({...l})).sort((a,b)=>a.expires-b.expires)]));

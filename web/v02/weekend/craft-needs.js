@@ -1,9 +1,9 @@
 import {ITEMS} from './items.js';
 import {EQUIPMENT_LIFE,equipmentSummary} from './equipment.js';
 import {PARTS} from './craft-orders.js';
-import {designBill} from './production-plan.js';
+import {plannedBill} from './production-plan.js';
 import {tendedProjects} from './wild-land.js';
-import {serviceParts} from './asset-upkeep.js';
+import {stockClaims} from './stock-claims.js';
 import {targetReserves} from './building-policy.js';
 import {CROP_CARE} from './biological-production.js';
 
@@ -20,6 +20,7 @@ export function villageCraftNeeds(s,recipes,defs,count){
   }
   for(const op of s.operations||[])if(!op.done && !op.water && !op.farm)
     add(pending,op.haulRemaining||op.returnItems||op.harvestOutput||recipes[op.recipe]?.output);
+  for(const {stockRun:job} of s.people||[])if(job?.picked)add(pending,{[job.id]:job.n});
   for(const t of [s.trip,s.secondTrip,s.delivery]){
     if(t?.material&&!t.saleOnly&&!t.project&&!t.shipments&&!t.foodSpoiled)
       pending[t.material]=(pending[t.material]||0)+(t.remaining??t.quantity??1);
@@ -28,15 +29,9 @@ export function villageCraftNeeds(s,recipes,defs,count){
     const r=recipes[order.recipe];
     if(!r || !sites.some(p=>p.id===order.site && !p.removal))continue;
     add(pending,r.output,order.left);
-    add(keep,r.input,order.left);
-    if(order.parts)for(const [id,n] of Object.entries(r.input)){
-      const part=recipes[PARTS[id]];
-      if(part)add(keep,part.input,Math.ceil(Math.max(0,n*order.left-count(s,id))/part.output[id]));
-    }
   }
-  for(const j of s.upkeep?.jobs||[])if(!j.done&&!j.partsPaid&&(j.requested||s.upkeep.automatic))add(keep,serviceParts(j));
-  const plan=s.industry;
-  const bill=plan?.active && plan.key && plan.route!=='buy' ? designBill(defs[plan.key],plan.design) : {};
+  add(keep,stockClaims(s,recipes));
+  const plan=s.industry,bill=plannedBill(s,defs);
   add(keep,bill);
   const have=id=>(count(s,id)||0)+(pending[id]||0);
   const spare=(id,q)=>(count(s,id)||0)-q>=Math.max(keep[id]||0,s.economyPolicies?.sales?.[id]?.keep||0);

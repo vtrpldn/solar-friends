@@ -1,3 +1,4 @@
+import {reserveDays} from './food-storage.js';
 import {PROJECTS, MATERIALS, materialText, storageCapacity, storedMaterials} from './simulation.js';
 import {amount, outOf} from './amounts.js';
 import {siteJobs} from './lens-data.js';
@@ -92,7 +93,7 @@ export function villageReport(s) {
   issues.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
   const readings=[
     {name:'Drinking water',value:amount(water.litres)+' L',text:sandbox?'Hydration maintained':water.hours==null?'No local demand':(water.hours>=48?amount(water.hours/24)+' days':amount(water.hours)+' h')+' at current use',key:'water',unit:'L',screen:'water'},
-    {name:'Ready food',value:sandbox?'Unlimited':amount(forecast.portions)+' portions',text:sandbox?'Sandbox':forecast.served+' / '+forecast.target+' over '+amount(s.foodReserveDays??1.5)+' days',key:'meals',unit:'portions',screen:'food'},
+    {name:'Ready food',value:sandbox?'Unlimited':amount(forecast.portions)+' portions',text:sandbox?'Sandbox':forecast.served+' / '+forecast.target+' over '+amount(reserveDays(s))+' days',key:'meals',unit:'portions',screen:'food'},
     {name:'Usable battery',value:amount(battery.available)+' kWh',text:battery.disconnected?amount(battery.disconnected)+' kWh switched off':power.summary,key:'power',unit:'kWh',screen:'power'},
     {name:'Savings',value:sandbox?'Unlimited':brl(s.money),text:sandbox?'Sandbox':brl(spendableMoney(s))+' available',key:'money',unit:'',screen:'finances'}
   ];
