@@ -155,7 +155,7 @@ export const collectable=p=>p.animalCare?.clutch?0:animalAvailable(p);
 // Says whether an empty nest or udder is ordinary waiting or a missed ration.
 export function animalWaitText(p,product){
  const a=p.animalCare,short=[a&&a.feed<=0&&'feed',a&&a.water<=0&&'drinking water'].filter(Boolean);
- return short.length?`No ${product} today: the animals are out of ${short.join(' and ')}`:`Fed and watered; the next ${product} are not ready to collect yet`;
+ return short.length?`No ${product} today: the animals are out of ${short.join(' and ')}`:`Fed and watered; ${product==='milk'?'the next milk is':'the next eggs are'} not ready to collect yet`;
 }
 export function collectAnimal(s,p,recipe,limit){
  const a=p.animalCare;if(!a)return null;let left=Math.min(limit,Math.floor(animalAvailable(p))),quantity=left,lots=[];

@@ -20,10 +20,11 @@ export function shiftRoster(s,weeklyGroceries,refresh){
   actions.className='shift-actions';
   const suggest=el('button',`Send ${names} full-time · ${brl(suggestion.weekly)} a week`);
   suggest.type='button';suggest.dataset.roster='suggest';
+  suggest.dataset.disabledReason='These shifts are already set.';
   suggest.disabled=s.people.every(r=>shiftHours(r)===(suggestion.people.includes(r)?suggestion.hours:0));
   suggest.onclick=()=>{applyRoster(s,suggestion);changed('select');};
   const home=el('button','Everyone stays home');
-  home.type='button';home.dataset.roster='home';home.disabled=!working;
+  home.type='button';home.dataset.roster='home';home.disabled=!working;home.dataset.disabledReason='Nobody has a weekday shift yet.';
   home.onclick=()=>{applyRoster(s,null);changed('[data-roster="suggest"]');};
   actions.append(suggest,home);
   const table=el('table');

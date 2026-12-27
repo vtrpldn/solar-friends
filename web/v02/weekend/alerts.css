@@ -20,6 +20,7 @@ body > header > .time { grid-area:1/2; justify-self:end; }
   #alert-count { position:absolute; top:-8px; right:-7px; box-shadow:0 0 0 2px var(--paper); }
 }
 [data-severity="urgent"] { --signal:#a03e26; --tint:#f9dfcc; }
+[data-severity="cleared"] { --signal:#4d6b41; --tint:#e3ebcd; }
 [data-severity="warning"] { --signal:#835415; --tint:#f6e4ad; }
 #alert-announcement {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
@@ -39,6 +40,7 @@ body > header > .time { grid-area:1/2; justify-self:end; }
   color:#fff7df; background:var(--signal); width:36px; height:36px; border-radius:50%;
   font-size:25px; font-weight:800;
 }
+#alert-banner[data-severity="cleared"] #read-alert::before { content:"✓"; font-size:20px; }
 #read-alert span { color:var(--signal); font-size:13px; font-weight:700; }
 #read-alert strong { font-size:17px; line-height:1.15; }
 #dismiss-alert { font-size:22px; padding:2px 8px 5px; line-height:1; }

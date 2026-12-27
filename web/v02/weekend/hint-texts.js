@@ -191,6 +191,12 @@ export const HINTS = {
   building: {title: 'How building works', text: () => [
     'Placing a building makes a plan. Residents carry every load to the site, then put it up. Missing materials are bought if village auto-buy is on.',
     'Sites close to the stores need less walking. Think of power and water too: far from both, it needs its own line.']},
+  goals: {title: 'Goals', text: () => [
+    'Goals are suggestions. They unlock nothing, and any order works.',
+    '“Do this next” puts a building at the front of the build queue, the same as pressing it there. “Undo” hands the choice back to the residents.']},
+  alerts: {title: 'Alerts', text: () => [
+    'Small problems often sort themselves out, so most alerts wait until one has lasted a while for the same people or place.',
+    'When it ends, a banner says “Resolved” and the alert moves to that tab.']},
   'build-queue': {title: 'What gets built first', text: () => [
     'Your own order always wins. After that come shortages of water, food, beds, toilets and power, then missing basics, then everything else.',
     'A building that another one depends on goes just before it. Between similar jobs, residents pick by taste and skill. If a site waits for materials, builders start the next one.']},

@@ -31,7 +31,7 @@ export const CHAPTERS=[
     {id:'seats',title:'Somewhere to sit together',why:'A table where everyone can eat and plan.',done:v=>v.opening.gathering,act:{build:'gathering',label:'Place a gathering place'}},
     {id:'roof',title:'A dry place for the rain',why:'A canopy or shelter keeps everyone going when the weather turns.',done:v=>v.opening.shelter,act:{build:'table-canopy',label:'Place a table canopy'}},
     {id:'stores',title:'Cover the supplies',why:'Crates off the ground and out of the rain, right beside camp.',done:v=>v.opening.supplies,act:{build:'tarp-stores',label:'Place tarp-covered supplies'}},
-    {id:'stove',title:'A stove for your own food',why:'Home-cooked crops cost far less than groceries.',done:v=>v.has(['kitchen','camp-kitchen']),act:{build:'camp-kitchen',label:'Place a camp kitchen'}},
+    {id:'stove',title:'A stove for your own food',why:'Meals come from your supplies for now. Once you harvest, a stove turns crops into meals for far less than groceries.',done:v=>v.has(['kitchen','camp-kitchen']),act:{build:'camp-kitchen',label:'Place a camp kitchen'}},
     {id:'income',title:'Decide who earns in town',why:'Without wages, groceries come out of savings every day.',done:v=>v.wages>0||v.sales>=v.groceries,
       progress:v=>steps(v.wages,v.groceries,brl(v.wages)+' of about '+brl(v.groceries)+' a week in groceries'),act:{roster:true,label:'Plan town shifts'}},
   ]},

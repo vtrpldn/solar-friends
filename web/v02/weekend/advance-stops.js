@@ -15,13 +15,13 @@ export function readTroubles(s,wanted){
   if(wanted.has('crops')||wanted.has('animals')){
     const {dry,hungry}=farmIssues(s);
     found.crops=dry.filter(i=>i.urgent).map(i=>({id:i.p.id,detail:i.detail}));
-    found.animals=hungry.map(i=>({id:i.p.id,detail:i.detail}));
+    found.animals=hungry.map(i=>({id:i.p.id,detail:i.detail,delay:i.arriving?4*HOUR:0}));
   }
   if(Object.keys(VILLAGE).some(key=>wanted.has(key)))for(const a of villageAlerts(s))
     if(VILLAGE[a.id]?.(a))(found[a.id]??=[]).push({id:a.id,detail:a.detail,delay:Math.max(a.delay||0,PATIENCE[a.id]||0)});
   return found;
 }
 // What the recap lists as unfinished business. Someone waiting a moment for a
-// free latrine is not worth a line; a full tank is.
-export const recapAlerts=s=>villageAlerts(s).filter(a=>!a.delay||a.id==='sanitation'&&a.options?.siteId!=null)
+// free latrine, or animals that have only just arrived, are not worth a line; a full tank is.
+export const recapAlerts=s=>villageAlerts(s).filter(a=>!a.brief)
   .sort((a,b)=>Number(b.severity==='urgent')-Number(a.severity==='urgent'));

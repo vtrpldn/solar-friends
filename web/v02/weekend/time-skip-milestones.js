@@ -1,3 +1,4 @@
+import {counted} from './amounts.js';
 import {projectLabel} from './project-names.js';
 import {DRYING,dryingEta} from './solar-drying.js';
 import {DAY} from './weather.js';
@@ -47,8 +48,8 @@ export function upcomingMilestones(s, days, {projects = {}} = {}) {
       if (!ration || !care || (projects[p.key] && p.work < projects[p.key].work)) continue;
       if (care.brood) add(s.time + care.brood.left * DAY, `${siteName(p)}: ${HERD_SIZE[kind]} young ${kind === 'coop' ? 'hens' : 'goats'} join the herd`, 'With daily feed and water at full health.', true);
       const available = animalAvailable(p);
-      const product = ration.product === 'eggs' ? 'eggs' : 'L of milk';
-      if (available > 0) add(s.time, `${siteName(p)}: ${available} ${product} ready to collect`, 'Ready now; residents still need to collect the produce.');
+      const produce = ration.product === 'eggs' ? counted(available, 'egg') : `${available} L of milk`;
+      if (available > 0) add(s.time, `${siteName(p)}: ${produce} ready to collect`, 'Ready now; residents still need to collect the produce.');
       if (available >= ration.batch * 2) continue;
       const daysToNext = animalProductionDays(p, ration);
       const suppliedDays = daysOfCare(p, kind, ration);
@@ -64,7 +65,7 @@ export function milestoneTime(event) {
   if (event.blocked) return 'Needs care';
   if (event.remaining === 0) return 'Now';
   const hours = event.remaining / DAY * 24;
-  return `${event.estimated ? 'About ' : 'In '}${hours < 24 ? `${Math.max(1, Math.ceil(hours))}h` : `${(hours / 24).toFixed(1)} days`}`;
+  return `${event.estimated ? 'About ' : 'In '}${hours < 24 ? `${Math.max(1, Math.ceil(hours))}h` : `${counted(hours / 24, 'day')}`}`;
 }
 
 // animalStep restores five health points per fed day and produces continuously.

@@ -1,5 +1,5 @@
 import {inboundFood,pantryForecast} from './food-planning.js';
-import {amount} from './amounts.js';
+import {amount, counted} from './amounts.js';
 import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
 import {ensureFoodStorage,FOOD_DAYS,FOOD_SERVINGS,reserveDays} from './food-storage.js';
 import {coolingStatus,coolingText} from './cold-storage.js';
@@ -54,7 +54,7 @@ export function runProductionAction(s, siteId, recipeId) {
 
 function inboundText(s){
  const portions=inboundFood(s).reduce((sum,t)=>sum+t.foodLots.reduce((n,l)=>n+l.n,0)/FOOD_SERVINGS[t.material],0);
- return portions?' Includes '+Number(portions.toFixed(2))+' portions on order, still in transit.':'';
+ return portions?' Includes '+counted(portions,'portion')+' on order, still in transit.':'';
 }
 
 function reserveTip(horizon){
@@ -76,7 +76,7 @@ export function foodPlanText(s, forecast = pantryForecast(s)) {
   const horizon = reserveDays(s);
   return `${forecast.target} portions needed for ${horizon} ${horizon === 1 ? 'day' : 'days'} · ${amount(stored)} in stores · ${amount(moving)} on local deliveries. ` +
     `${forecast.served} of ${forecast.target} planned portions usable before expiry.` + inboundText(s)+' '+
-    (forecast.shortfall ? `${forecast.shortfall} portions short. ${reserveTip(horizon)}` : 'Your chosen reserve is covered.');
+    (forecast.shortfall ? `${counted(forecast.shortfall,'portion')} short. ${reserveTip(horizon)}` : 'Your chosen reserve is covered.');
 }
 
 import {provisions} from './recovery-options.js';
@@ -89,7 +89,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   status.className='pantry-status'+(forecast.shortfall?' warning':'');
   const horizon=reserveDays(s);
   if (forecast.target) {
-   make(status,'strong',forecast.shortfall?`${forecast.shortfall} portions short. `:'Reserve covered. ');
+   make(status,'strong',forecast.shortfall?`${counted(forecast.shortfall,'portion')} short. `:'Reserve covered. ');
    status.append(`${forecast.served} of ${forecast.target} planned portions can be eaten before expiry over the next ${horizon} ${horizon===1?'day':'days'}.`);
    status.append(inboundText(s));
    status.append(s.emergencyFood===false?' Automatic purchases are off.':
@@ -140,7 +140,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   const lots=storage.lots[id].filter(l=>!!l.preserved===preserved),n=lots.reduce((a,l)=>a+l.n,0),next=Math.min(...lots.map(l=>l.expires));
   const row=make(body,'tr');make(row,'th',id==='meals'?(preserved?'Dried provisions':'Fresh meals'):materials[id].name).scope='row';make(row,'td',quantityText(id,n));
   const days=Math.max(0,(next-s.time)/3200);
-  const deadline=make(row,'td',s.mode==='sandbox'?'No spoilage':days<=1?`${Math.ceil(days*24)} h`:Number.isFinite(days)?`${amount(days)} days`:'—');
+  const deadline=make(row,'td',s.mode==='sandbox'?'No spoilage':days<=1?`${Math.ceil(days*24)} h`:Number.isFinite(days)?counted(days,'day'):'—');
   if(s.mode!=='sandbox'&&days<=1)deadline.className='expires-soon';
   make(row,'td',preserved?'Not needed':quantityText(id,lots.filter(l=>l.chilled).reduce((a,l)=>a+l.n,0)));
  }

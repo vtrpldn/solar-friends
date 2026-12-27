@@ -262,6 +262,9 @@ export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=fal
  }
  return false;
 }
+function countMeal(s,r,api){
+ if(!journal(s).meals++)api.firstMeal?.(r);
+}
 // A task owns its route until completion. Needs improve through actions, never
 // merely because a destination was selected. Food and water settle exactly once.
 export function advanceNeed(s,r,dt,api) {
@@ -279,7 +282,7 @@ export function advanceNeed(s,r,dt,api) {
     }
     // Settle the portion at pickup. Interrupting the walk cannot erase it.
     task.plated=true;
-    journal(s).meals++;
+    countMeal(s,r,api);
     r.lastMealAt=s.time;r.needs.hunger=90;
     r.needs.bladder=clamp(r.needs.bladder-5);r.needs.bowels=clamp(r.needs.bowels-4);
     task.target=task.lunch.target;
@@ -319,7 +322,7 @@ export function advanceNeed(s,r,dt,api) {
   if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
   if((task.shelf&&!shelf)||!eatMeal(s,shelf,true))return retry('No serving left here. Looking for food elsewhere.');
-  journal(s).meals++;
+  countMeal(s,r,api);
   r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
   }
  } else if(task.kind==='hygiene') {

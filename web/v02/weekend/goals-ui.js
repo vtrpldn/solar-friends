@@ -1,5 +1,6 @@
 // The goals card beside the village, and the same goals as a page in Almanac → Overview.
-import {blueprintQuote,PROJECTS,MATERIALS} from './simulation.js';
+import {blueprintQuote,PROJECTS,MATERIALS,requiredLoads} from './simulation.js';
+import {outOf} from './amounts.js';
 import {currentChapter,look} from './village-goals.js';
 import {goalPrices} from './goal-prices.js';
 import {constructionReason} from './build-wait.js';
@@ -10,6 +11,12 @@ export const goalView=s=>look(s,PROJECTS,goalPrices(s,PROJECTS,MATERIALS,bluepri
 export const goalChapter=s=>currentChapter(s,goalView(s));
 
 // `act` runs a goal's button: it starts a placement or opens the page where the goal is met.
+const siteOf=(s,goal)=>goal.act.build&&s.projects.find(p=>p.key===goal.act.build&&!p.removal&&p.work<PROJECTS[p.key].work);
+// How far a planned building is, short enough for a closed row.
+function siteProgress(site){
+  const loads=requiredLoads(site);
+  return site.pendingMaterials?'Materials on the way':site.delivered<loads?outOf(site.delivered,loads,'loads')+' carried over':Math.floor(site.work/PROJECTS[site.key].work*100)+'% built';
+}
 function goalRow(s,goal,act,open){
   const row=el('li',undefined,goal.reached?'reached':'');
   row.dataset.goal=goal.id;
@@ -18,22 +25,25 @@ function goalRow(s,goal,act,open){
   row.append(el('i',goal.reached?'✓':'○'),title);
   row.firstChild.setAttribute('aria-hidden','true');
   if(goal.reached){row.append(el('small','Done','visually-hidden'));return row;}
-  if(!open)return row;
+  const site=siteOf(s,goal);
+  if(!open){
+    if(site)row.append(el('small',siteProgress(site)));
+    return row;
+  }
   row.append(el('p',goal.why));
   if(goal.at){
     const bar=el('progress');
     bar.max=goal.at.of||1;bar.value=goal.at.have;bar.setAttribute('aria-label',goal.title);
     row.append(bar,el('small',goal.at.text));
   }
-  const site=goal.act.build&&s.projects.find(p=>p.key===goal.act.build&&!p.removal&&p.work<PROJECTS[p.key].work);
   if(site){
     row.append(el('small',projectLabel(site,PROJECTS,s)+' · '+constructionReason(s,site)));
-    if(site.prioritized)row.append(el('small','✓ First in the build queue'));
-    else{
-      const first=el('button','Do this next');
-      first.type='button';first.dataset.goalAct='first';first.onclick=()=>act({prioritize:site.id});
-      row.append(first);
-    }
+    // The same switch as in the build queue and the building's own panel.
+    const first=el('button',site.prioritized?'✓ Doing this next · Undo':'Do this next');
+    first.type='button';first.dataset.goalAct='first';
+    first.setAttribute('aria-pressed',String(!!site.prioritized));
+    first.onclick=()=>act(site.prioritized?{release:site.id}:{prioritize:site.id});
+    row.append(first);
   }else{
     const button=el('button',goal.act.label);
     button.type='button';button.dataset.goalAct=goal.id;button.onclick=()=>act(goal.act);
@@ -43,7 +53,9 @@ function goalRow(s,goal,act,open){
 }
 export function goalList(s,chapter,act,expanded){
   const list=el('ul',undefined,'goal-list');
-  const shown=chapter.goals.find(g=>g.id===chosen&&!g.reached)||chapter.goals.find(g=>!g.reached);
+  // Point at the next thing to decide. A goal residents are already building needs nothing more.
+  const left=chapter.goals.filter(g=>!g.reached);
+  const shown=left.find(g=>g.id===chosen)||left.find(g=>!siteOf(s,g))||left[0];
   for(const goal of chapter.goals)list.append(goalRow(s,goal,act,expanded||goal===shown));
   return list;
 }
@@ -54,7 +66,10 @@ export function renderGoals(panel,s,visible,act){
   panel.hidden=!chapter;
   if(!chapter){signature='';return;}
   const perform=action=>{
-    if(!action.show)return act(action);
+    if(!action.show){
+      if(action.build)chosen=null; // Once it is placed, move on to the next goal.
+      return act(action);
+    }
     chosen=action.show;
     renderGoals(panel,s,true,act);
     panel.querySelector('[data-goal="'+chosen+'"] [data-goal-act]')?.focus();
@@ -68,7 +83,9 @@ export function renderGoals(panel,s,visible,act){
   const hide=el('button','×','goals-hide');
   hide.type='button';hide.setAttribute('aria-label','Hide goals');hide.dataset.goalAct='hide';
   hide.onclick=()=>perform({hide:true});
-  panel.replaceChildren(hide,el('h2',chapter.title),
+  const title=el('h2',chapter.title);
+  title.dataset.hint='goals';
+  panel.replaceChildren(hide,title,
     el('small','Goals '+(chapter.index+1)+' of '+chapter.of+' · '+(chapter.goals.length-chapter.left)+' of '+chapter.goals.length+' done'),list);
   if(focus)(panel.querySelector('[data-goal-act="'+focus+'"]')||panel.querySelector('.goal-list button')||hide).focus();
 }

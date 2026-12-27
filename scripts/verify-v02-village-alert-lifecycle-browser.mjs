@@ -88,6 +88,12 @@ try{
   assert.match(await banner.innerText(),/No spending money/);
   assert(await banner.isVisible());
   await change({money:1000});
+  // It says so when a problem clears while its banner is up, and leads to what was resolved.
+  assert.match(await banner.innerText(),/Resolved\s+No spending money/);
+  await el('#read-alert').click();
+  assert.equal(await el('[data-alert-view=resolved]').getAttribute('aria-pressed'),'true');
+  assert.match(await el('#alert-entries').innerText(),/No spending money/);
+  await close();
   // A queued warning that resolved behind a dialog cannot bypass the cooldown.
   await page.evaluate(()=>document.body.appendChild(document.createElement('dialog')).showModal());
   await change({food:8,time:end+6*HOUR});

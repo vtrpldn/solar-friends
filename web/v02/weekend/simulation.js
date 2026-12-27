@@ -44,7 +44,7 @@ import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGon
 import {validSeedLoans} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
 import {foodPortions,countPortions,shelfMeal,FOOD_SERVINGS} from './food-storage.js';
-import {quantityText} from './material-measures.js';
+import {physicalUnit,quantityText} from './material-measures.js';
 import {supplierAvailable,supplierError,reserveSupplier,validSuppliers,purchaseCategory} from './supplier-stock.js';
 import {validMaterialLedger} from './material-ledger.js';
 import {roomFor,storeDestinations,receivingStock,stockJob,transferable,carriedStock,validStores} from './stores.js';
@@ -106,7 +106,7 @@ import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
 import {batteryReserve} from "./basic-needs.js";
-import {amount} from "./amounts.js";
+import {amount,counted} from "./amounts.js";
 import { autoConnectUtilities } from "./auto-utilities.js";
 import {layLine as layUtilityLine, crewStep, linesToInstall, validLines, LINE_KINDS} from "./utility-lines.js";
 import {outageStep, outageText} from "./grid-outages.js";
@@ -863,8 +863,9 @@ export function sanitationBlocker(s,site) {
   if(!n || n.water[2]+n.water[3]<1)return 'No waste to service.';
   // A sealed carrier set down beside a full fresh tank can wait indefinitely.
   // It needs neither the collector nor space in either waste compartment.
+  // Nor does a refill nobody has gone for yet, which may wait out a rainy day.
   if(s.operations?.some(o=>!o.done && o.site===site && o.water &&
-    !(o.water.kind==='fresh' && o.water.stagedAt)))return 'A water or sanitation job is already queued here.';
+    !(o.water.kind==='fresh' && (o.water.stagedAt || o.phase==='pickup' && !s.people.some(r=>r.operation===o.id)))))return 'A water or sanitation job is already queued here.';
   return '';
 }
 export function queueSanitation(s,site) {
@@ -1788,11 +1789,20 @@ function returnOperation(s, r, i, op, node, p, recipe) {
       return true;
     }
     if(recipe.craft)fieldNote(s,'order',(op.orderRef?'Order '+op.orderRef+' · batch '+op.batch+(op.part?' · component':''):'Workshop job '+op.id)+' · '+recipe.name+' delivered by '+r.name+'.',[r.id]);
-    say(s, op.recipe === "solar_upgrade"  ? `Solar upgrade installed at ${projectLabel(p,PROJECTS)}.` : op.farm ? `${projectLabel(p,PROJECTS)}: ${op.farm.action==='harvest'?'harvest':'residues'} from bed ${op.farm.bed+1} delivered to storage.` : `${recipe.name}: supplies delivered to storage from ${projectLabel(p,PROJECTS)}.`);
+    say(s, op.recipe === "solar_upgrade"  ? `Solar upgrade installed at ${projectLabel(p,PROJECTS)}.` : op.farm ? `${projectLabel(p,PROJECTS)}: ${op.farm.action==='harvest'?'harvest':'residues'} from bed ${op.farm.bed+1} delivered to storage.` : `${recipe.name}: supplies delivered to storage${deliveredText(output)||` from ${projectLabel(p,PROJECTS)}`}.`);
     return true;
 }
+const deliveredText=output=>{
+  const list=Object.entries(output||{}).filter(([,n])=>n>0).map(([id,n])=>materialText(id,n));
+  return list.length?' · '+list.join(', '):'';
+};
+// One of something counted in pieces loses its plural: "1 Egg", but "1 kg Radishes" and "1 Garden tools".
+function materialName(id,n){
+  const name=MATERIALS[id].name.replace(/ pieces| packs| bundles/g, "");
+  return n!==1||physicalUnit(id).unit!=='units'||/(tools|supplies|is)$/i.test(name) ? name : name.replace(/ies$/,'y').replace(/s$/,'');
+}
 export function materialText(id, n) {
-  return `${quantityText(id,n)} ${MATERIALS[id].name.replace(/ pieces| packs| bundles/g, "")}`;
+  return `${quantityText(id,n)} ${materialName(id,n)}`;
 }
 // What a newly planned project will draw from the stores. An orchard is planted
 // with nursery-raised saplings when the village has enough of them.
@@ -4826,6 +4836,12 @@ const groundSpotFor=s=>(r,center,index,privateBreak=false,reserveBreaks=false)=>
 function residentsStep(s, ctx) {
   const {dt} = ctx;
   const needApi = {
+    firstMeal:r=>{
+      if(s.mode==='sandbox')return;
+      const text=`${r.name} is the first to eat a meal on our own land.`;
+      fieldNote(s,'arrival',text,[r.id]);
+      say(s,`${text} ${counted(foodPortions(s),'portion')} left in the stores.`);
+    },
     sites: ctx.sites,
     route: (r,point)=>route(s,r,point),
     go: (r,point)=>go(s,r,point),
