@@ -3,7 +3,7 @@ import {village,advanceUntil} from './fixtures.mjs';
 import {save,restore,restoreWithReason,PROJECTS,orderCraft,tick} from '../web/v02/weekend/simulation.js';
 import {defaults,advanceWatch,validStops} from '../web/v02/weekend/advance-watch.js';
 import {skipDays} from '../web/v02/weekend/time-skip.js';
-import {provisions,outlook} from '../web/v02/weekend/recovery-options.js';
+import {provisions,weekSummary} from '../web/v02/weekend/recovery-options.js';
 import {followFood,note,observeDay} from '../web/v02/weekend/village-progress.js';
 import {register} from '../web/v02/weekend/village-notebook.js';
 import {soundLevels} from '../web/v02/weekend/soundscape.js';
@@ -13,7 +13,7 @@ const before=save(s), pantry=provisions(s);
 assert.equal(pantry.ready,0);
 assert(pantry.q.split&&pantry.q.cost>pantry.q.cash);
 assert.match(pantry.lines.join(' '),/Short R/);
-assert.match(outlook(s).join(' '),/Next seven days/);
+assert.match(weekSummary(s).food.value,/^\d+ of \d+ portions covered$/);
 assert.equal(save(s),before);
 assert.deepEqual(defaults({mode:'sandbox'}),{});
 assert(!validStops({food:true,cash:-1}));
@@ -192,3 +192,19 @@ console.log('PASS recovery, forecast purity, survival transitions, rearming, clo
   }
 }
 console.log('PASS bounded annual history, voluntary follow-up, orchard delivery, legacy references and final-step stops');
+{
+  // The first meal is news once, although the daily meal count starts again every midnight.
+  const {s}=village({materials:{meals:90}});
+  await skipDays(s,3,{fast:true,yieldControl:async()=>{}});
+  assert(s.fieldNotes.days.every(d=>d.meals>0));
+  assert.equal(s.fieldNotes.entries.filter(e=>/first to eat/.test(e.text)).length,1);
+}
+{
+  // A field of one crop is one line of the week, however many beds it has.
+  const {s,sites:[field]}=village({buildings:['field']});
+  field.cultivation={beds:[0,1,2].map(id=>({id,crop:'greens',stage:'harvestable',harvestedAt:s.time}))};
+  const {coming}=weekSummary(s);
+  assert.equal(coming.length,1);
+  assert.equal(coming[0].detail,'3 beds ready now');
+}
+console.log('PASS one first meal and a week told in a few lines');

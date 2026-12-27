@@ -1,4 +1,4 @@
-// The goals card beside the village, and the same goals as a page in Almanac → Overview.
+// The goals card beside the village, and the same goals in Almanac → Overview.
 import {blueprintQuote,PROJECTS,MATERIALS,requiredLoads} from './simulation.js';
 import {outOf} from './amounts.js';
 import {currentChapter,look} from './village-goals.js';
@@ -13,7 +13,7 @@ export const goalChapter=s=>currentChapter(s,goalView(s));
 // `act` runs a goal's button: it starts a placement or opens the page where the goal is met.
 const siteOf=(s,goal)=>goal.act.build&&s.projects.find(p=>p.key===goal.act.build&&!p.removal&&p.work<PROJECTS[p.key].work);
 // How far a planned building is, short enough for a closed row.
-function siteProgress(site){
+export function siteProgress(site){
   const loads=requiredLoads(site);
   return site.pendingMaterials?'Materials on the way':site.delivered<loads?outOf(site.delivered,loads,'loads')+' carried over':Math.floor(site.work/PROJECTS[site.key].work*100)+'% built';
 }
@@ -51,11 +51,19 @@ function goalRow(s,goal,act,open){
   }
   return row;
 }
+// Point at the next thing to decide. A goal residents are already building needs nothing more.
+function goalToShow(s,chapter){
+  const left=chapter.goals.filter(g=>!g.reached);
+  return left.find(g=>g.id===chosen)||left.find(g=>!siteOf(s,g))||left[0];
+}
+export function nextGoal(s,chapter,act){
+  const list=el('ul',undefined,'goal-list');
+  list.append(goalRow(s,goalToShow(s,chapter),act,true));
+  return list;
+}
 export function goalList(s,chapter,act,expanded){
   const list=el('ul',undefined,'goal-list');
-  // Point at the next thing to decide. A goal residents are already building needs nothing more.
-  const left=chapter.goals.filter(g=>!g.reached);
-  const shown=left.find(g=>g.id===chosen)||left.find(g=>!siteOf(s,g))||left[0];
+  const shown=goalToShow(s,chapter);
   for(const goal of chapter.goals)list.append(goalRow(s,goal,act,expanded||goal===shown));
   return list;
 }

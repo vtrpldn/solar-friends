@@ -66,7 +66,7 @@ const $ = (id) => document.getElementById(id);
 // Every management screen. Adding one also needs a data-manage button in both rows of index.html,
 // a keyboard binding in keyboard-shortcuts.js and a branch in render(); verify-v02-screens.mjs checks they agree.
 export const SCREENS = {
-  overview: {title: "Village overview", intro: "Check today’s reserves and choose what to tackle next."},
+  overview: {title: "Village overview", intro: "See how the village is doing and what to do next."},
   directory: {title: "Buildings", intro: "Manage work, compare buildings or find them on the map."},
   finances: {title: "Finances", intro: "Track the village’s money, plan paid work and set spending limits."},
   journal: {title:"Naturalist’s Journal",intro:"Discover local wildlife, track visits and see how the village affects habitats."},
@@ -159,6 +159,8 @@ export function createManagement({
       trade.select(matches());
     }
     if (view === 'water' || view === 'power') network.open(options);
+    // The overview answers “how are we doing?” first, however it was left.
+    if (view === 'overview' && change) delete $('village-screen').dataset.section;
     if (change) {
       dialog.querySelector('.management-main').scrollTop = 0;
       dialog.querySelector('.management-side').scrollTop = 0;
@@ -360,7 +362,7 @@ export function createManagement({
     if(['food','directory','finances'].includes(view)){
       const outlook=document.createElement('button');
       outlook.type='button';outlook.id='view-outlook';outlook.textContent='Seven-day outlook';
-      outlook.onclick=()=>open('overview',{record:'outlook'});
+      outlook.onclick=()=>open('overview',{section:'week'});
       $('management-intro').append(' ',outlook);
     }
     document.querySelectorAll(".management-tabs [data-manage]").forEach((b) => {

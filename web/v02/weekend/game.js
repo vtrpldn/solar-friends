@@ -2338,7 +2338,7 @@ $("time-skip").onclick = () => {
 };
 $('skip-outlook').onclick=()=>{
   if(skippingTime)return;
-  skipDialog.addEventListener('close',()=>management.open('overview',{record:'outlook'}),{once:true});
+  skipDialog.addEventListener('close',()=>management.open('overview',{section:'week'}),{once:true});
   skipDialog.close();
 };
 skipDialog.addEventListener('cancel', event => { if (skippingTime) event.preventDefault(); });
@@ -2972,10 +2972,6 @@ $("camp-essentials").onclick=()=>{
   setPanel("build");
 };
 function renderCampProgress() {
-  const overview=document.querySelector('#almanac-menu [data-manage="overview"]');
-  const showGuide=!s.unpack&&s.gear&&s.stage==='playing'&&!s.hideGuide&&s.mode!=='sandbox'&&s.time<7*3200-1200;
-  const title=showGuide?'Overview · Around camp':'Overview';
-  if(overview?.lastChild?.nodeType===Node.TEXT_NODE&&overview.lastChild.data!==title)overview.lastChild.data=title;
   const panel = $("camp-progress");
   panel.hidden = !s.unpack || campDismissed || !!(selected || openPanel || placing) || !uiActive();
   if (panel.hidden) return;
@@ -3720,7 +3716,7 @@ management = createManagement({
   },
   trends: () => lastResourceTrends,
   directoryState: villageScreens.directoryState,
-  renderVillageScreen: (view,options) => villageScreens.render(view,s,lastResourceTrends,options),
+  renderVillageScreen: (view,options) => villageScreens.render(view,s,options),
   state: () => s,
   refresh: () => {
     if (lenses.active === 'power') lenses.update(performance.now(), true);

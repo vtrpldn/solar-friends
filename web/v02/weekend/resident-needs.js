@@ -263,7 +263,9 @@ export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=fal
  return false;
 }
 function countMeal(s,r,api){
- if(!journal(s).meals++)api.firstMeal?.(r);
+ const j=journal(s);
+ // The count starts again every day, so earlier days say whether this is really the first.
+ if(!j.meals++&&!j.days.some(d=>d.meals))api.firstMeal?.(r);
 }
 // A task owns its route until completion. Needs improve through actions, never
 // merely because a destination was selected. Food and water settle exactly once.

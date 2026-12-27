@@ -32,9 +32,17 @@ try {
   await visible('#management[data-screen=overview]');
   assert(!await at('.view-menu').evaluate(d=>d.open));
   assert.equal(await at('.reserve-ledger button').count(),4);
-  assert.match(await at('.report-work').innerText(),/No drinking water/i);
-  assert((await at('.report-work').innerText()).includes(s.people[0].name));
-  await at('.report-work').getByRole('button',{name:/Review water/}).click();
+  assert.match(await at('.report-priorities').innerText(),/No drinking water/i);
+  assert((await at('.report-priorities').innerText()).includes(s.people[0].name));
+  // Today comes first and holds only what a player acts on; the rest is one press away.
+  assert.equal(await at('#village-screen > .almanac-sections [aria-pressed=true]').innerText(),'Today');
+  assert(await at('.report-priorities article').count()<=3,'a long list of problems is folded');
+  await at('[data-page-section=records]').click();
+  assert(!await at('.reserve-ledger').isVisible());
+  await key('Escape');
+  await key('h');
+  assert(await at('.reserve-ledger').isVisible(),'the overview opens on Today again');
+  await at('.report-priorities').getByRole('button',{name:/Review water/}).click();
   await visible('#network-screen');
   await key('z');
   await visible('#management[data-screen=directory]');
