@@ -98,6 +98,10 @@ Try the [working farm](/v2/?scale-preview=homestead) to see residents tend two g
 
 Try the [Brazilian community garden](/v2/?scale-preview=quintal) to share planting stock at a Casa de sementes, grow cowpeas beneath fruit trees, reserve farm rainwater in a cisterna-calçadão and preserve a harvest in a solar dryer. See [how these systems work and their sources](../../../docs/brazilian-communities.md).
 
+**Goals and the first weeks.** Story shows a short chapter of goals beside the map until each is met, and lists them in Almanac → Overview (`village-goals.js`, `goals-ui.js`). Goals are read from the village as it stands and unlock nothing. Reached goals are saved in `s.goals`. While the village has fewer than eight finished buildings, supplies for a waiting site go before digging stone and earth (`first-builds.js`), and a site says what it is waiting for (`build-wait.js`). Finances → Cash & work sets weekday shifts of four or eight hours for everyone (`shift-roster.js`).
+
+**Cooking before shopping.** The grocery planner counts meals the kitchens can still cook from crops in store, and keeps up to three days of wood by a camp stove, gathered first and bought if none is left (`home-cooking.js`).
+
 **Leafy greens and food reserves.** A full kitchen can cook 4 kg of greens into four fresh meals or dry 6 kg into four provisions that keep for ten days. Drying uses two litres of water, produces two units of scraps and takes more work. Automatic kitchens check the fresh meal target first and try other provision recipes before drying greens. The camp stove only cooks fresh greens.
 
 With automatic food management and both targets enabled in Story, residents can leave ripe greens in the bed for up to one day when edible stock covers the fresh target and at least 6 kg of greens are already stored. If either supply drops, the next farm planning pass can send a worker earlier. Manual harvests remain available.
