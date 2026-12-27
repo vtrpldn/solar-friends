@@ -4641,7 +4641,7 @@ const trackApi = (s, r, dt) => ({
   go, free: p => !occupied(s, p.x, p.z) && !!route(s, r, p), walks: !onFoot(r), tire: TIRING.build,
   stone: () => materialCount(s, 'stone'),
   takeStone: n => changeMaterial(s, 'stone', -n, undefined, 'farm track'),
-  practise: person => practise(s, person, 'building', dt),
+  practise: (person, seconds) => practise(s, person, 'building', seconds),
   say: text => say(s, text),
   begin: person => clearDowntime(person),
   fell: ids => {
@@ -5924,7 +5924,7 @@ function restoreState(text, fail) {
         )
       )
         return fail('resident rest site');
-      delete r.trackJob; delete r.trackEnd; delete r.trackStarted;
+      delete r.trackJob; delete r.trackEnd; delete r.trackSince;
       r.washSite = null;
       r.toiletSite = null;
       r.toiletTime = 0;

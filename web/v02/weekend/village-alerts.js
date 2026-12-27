@@ -20,6 +20,7 @@ import {pickupFare} from './physical-trade.js';
 import {clock} from './village-life.js';
 import {HOUR} from './weather.js';
 import {undecided} from './roda-choices.js';
+import {trackWorks} from './track-works.js';
 
 const names = residents => residents.map(r => r.name).join(', ');
 
@@ -151,6 +152,12 @@ export function villageAlerts(s, needs) {
     const ill = s.people.filter(r => r.wellbeing?.ill);
     if (ill.length) add('illness', false, ill.length === 1 ? ill[0].name + ' is ill' : ill.length + ' residents are ill',
       names(ill) + (ill.length === 1 ? ' works' : ' work') + ' slowly until rested, fed and watered.', 'Check needs', ill.some(r => ['food', 'rest'].includes(r.wellbeing.ill.cause)) ? 'food' : 'water');
+  }
+  if (story && s.delivery?.gate && !s.delivery.gate.done || trackWorks(s).some(j => j.kind === 'gravel' && j.status?.startsWith('Needs'))) {
+    const gate = s.delivery?.gate && !s.delivery.gate.done;
+    add('track', false, gate ? 'Delivery left at the gate' : 'Road work needs stone',
+      gate ? 'The track was too soft for the truck. Residents are barrowing the load in. Drains and gravel keep the next one moving.'
+        : trackWorks(s).find(j => j.kind === 'gravel').status + '.', 'See the track', 'track', undefined, gate ? 0 : HOUR);
   }
   const stranded = sites.filter(p => p.noAccessUntil > s.time && !p.removal && !p.natural && !PROJECTS[p.key].natural);
   if (stranded.length) {

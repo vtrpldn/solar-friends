@@ -1,0 +1,14 @@
+/* The farm track's panel stands where a selected building's does. */
+#track-panel { position:fixed; right:var(--ui-gap); top:calc(var(--ui-gap) + 96px); z-index:4; width:330px; max-height:calc(100dvh - 230px); overflow-y:auto; padding:16px 18px; font-size:14px; line-height:1.4; }
+#track-panel[hidden] { display:none; }
+#track-panel h2 { margin:0 30px 4px 0; font-size:22px; }
+#track-panel p { margin:4px 0; }
+#track-panel button { font-size:13px; padding:7px 10px; margin:5px 6px 2px 0; box-shadow:none; }
+#track-panel .track-close { float:right; width:30px; height:30px; padding:0; margin:0; font-size:18px; }
+#track-panel dl { display:grid; grid-template-columns:auto auto; gap:2px 12px; margin:8px 0; padding:8px 0; border-block:1px dashed #c6b88d; }
+#track-panel dt { color:#655e43; }
+#track-panel dd { margin:0; text-align:right; font-weight:700; }
+#track-panel :is(.track-offer,.track-jobs > div,.track-route) { padding:8px 0; border-bottom:1px dashed #c6b88d; }
+#track-panel .track-route { border:0; padding-bottom:0; }
+#track-panel .track-tend { display:block; padding:10px 0 2px; }
+#track-panel :is(.track-offer,.track-jobs) p { color:#655e43; }

@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { createEntrancePortal, createUtilityPole } from "../library/entrance.js";
 import { MAP_HALF } from "./map-size.js";
-import { roadOf } from "./road-layout.js";
+import { layoutOf, roadOf } from "./road-layout.js";
 import { elevationAt } from "./elevation.js";
 import { landWet } from "./land-surface.js";
 import { useGroundLights } from "./ground-lights.js";
 import { terrainNoise } from "./terrain-noise.js";
 import { BIOMES, settingsFor } from "./world-settings.js";
-import { GRAVEL_DEPTH, SECTION, softness } from "./farm-track.js";
+import { GRAVEL_DEPTH, SECTION, freshSection, softness } from "./farm-track.js";
 
 // What stands beside the farm track: the gate, its fence wings, the utility pole and loose stones.
 export function createAccessRoad(s) {
@@ -76,7 +76,7 @@ export const isTrackSurface = (material) => material === earth || material === t
 
 const clay = new THREE.Color("#a5784f"), worn = new THREE.Color("#bf9766"), mud = new THREE.Color("#6d4a33"),
   lip = new THREE.Color("#94683f"), stone = new THREE.Color("#b7aa92"), paleStone = new THREE.Color("#d6cab2");
-const GAUGE = .74, STEPS = 10;
+const GAUGE = .74, STEPS = 10, surveys = new WeakMap();
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -84,13 +84,60 @@ const mix = (a, b, t) => a + (b - a) * t;
 // not on every one.
 export function trackLook(s) {
   const t = s.mainRoad;
-  return t.revision + "|" + t.sections.map(q => [q.bare * 20, q.spread * 14, q.rut / 14, softness(q) * 4, q.gravel / 15, q.drained, q.wide].map(Math.round).join()).join(";");
+  const lines = [t.sections, t.former?.sections || [], t.plan ? cutSections(s) : []];
+  return t.revision + "|" + joiningPaths(s, roadOf(s)).length + "|" + lines.map(sections => sections.map(q => [q.bare * 20, q.spread * 14, q.rut / 14, softness(q) * 4, q.gravel / 15, q.drained, q.wide].map(Math.round).join()).join(";")).join("|");
+}
+// Finished village paths that stop beside the track. Feet and barrows bare the last step between them.
+function joiningPaths(s, road) {
+  const joins = [];
+  for (const p of s.projects) {
+    if (p.key !== "road" || !p.work || p.felled) continue;
+    const x = (p.x - 32) * 2, z = (p.z - 32) * 2, spot = road.locate(x, z);
+    if (!spot || spot.off < .8 || spot.off > 4.4 || road.reserved(p.x, p.z)) continue;
+    const to = road.along(spot.d);
+    joins.push({ x, z, dx: to.x - x, dz: to.z - z });
+  }
+  return joins;
+}
+// What can already be seen of a line still being cut.
+function cutSections(s) {
+  const { plan, works } = s.mainRoad, left = new Set(works.find(j => j.kind === "build").steps);
+  const old = roadOf(s), road = layoutOf(plan.route, plan.park);
+  return Array.from({ length: Math.ceil(road.length / SECTION) }, (_, i) => {
+    const p = road.along((i + .5) * SECTION), bare = !left.has(i) && !(old.locate(p.x, p.z)?.off < 1.6);
+    return freshSection(bare ? .95 : 0, bare ? .3 : 0);
+  });
+}
+// The track in use, one growing over and one being cut.
+export function createTrackSurfaces(s) {
+  const { former, plan } = s.mainRoad, group = createTrackSurface(s);
+  if (former) group.add(...createTrackSurface(s, former).children);
+  if (plan) group.add(...createTrackSurface(s, { ...plan, sections: cutSections(s) }).children, createPegs(s, plan));
+  return group;
+}
+// Pegs and string mark out a line before it is cut.
+export function createPegs(s, plan) {
+  const road = layoutOf(plan.route, plan.park), { x, z } = road.centre, group = new THREE.Group(), string = [];
+  const pegs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .04, .7, 5).translate(0, .3, 0), new THREE.MeshStandardMaterial({ color: "#e8d3a0", roughness: 1 }), 400);
+  let count = 0;
+  const peg = new THREE.Matrix4(), at = (a, b) => new THREE.Vector3(a, elevationAt(a, b, s.elevationSeed, s.terrainPads), b);
+  const run = (points) => points.forEach(([a, b], i) => {
+    const here = at(a, b);
+    if (count < 400) pegs.setMatrixAt(count++, peg.makeTranslation(here.x, here.y, here.z));
+    if (i) { const last = at(...points[i - 1]); string.push(last.x, last.y + .55, last.z, here.x, here.y + .55, here.z); }
+  });
+  for (const side of [-1.5, 1.5]) run(Array.from({ length: Math.floor((road.length - 6) / 4) + 1 }, (_, i) => { const p = road.along(i * 4); return [p.x + p.dz * side, p.z - p.dx * side]; }));
+  run([[-1.5, -5], [-6.6, -5], [-6.6, 6], [0, 6], [6.6, 6], [6.6, -5], [1.5, -5]].map(([a, b]) => [x + a, z + b]));
+  pegs.count = count;
+  const line = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(string, 3));
+  group.add(pegs, new THREE.LineSegments(line, new THREE.LineBasicMaterial({ color: "#f4e6c0" })));
+  return group;
 }
 
 // Two wheel lines with grass between them, drawn on the ground from the state of every section.
 // Every triangle stays on one facet of the terrain, so nothing cuts through a slope.
-export function createTrackSurface(s) {
-  const road = roadOf(s), { sections } = s.mainRoad, group = new THREE.Group();
+export function createTrackSurface(s, track = s.mainRoad) {
+  const road = layoutOf(track.route, track.park), { sections } = track, group = new THREE.Group();
   const height = (x, z) => elevationAt(x, z, s.elevationSeed, s.terrainPads);
   const state = (d) => {
     const at = Math.max(0, Math.min(sections.length - 1, d / SECTION - .5)), i = Math.floor(at), t = at - i;
@@ -98,13 +145,17 @@ export function createTrackSurface(s) {
     for (const key of ["bare", "spread", "rut", "gravel", "drained", "wide"]) out[key] = mix(a[key], b[key], t);
     return out;
   };
+  const joins = joiningPaths(s, road);
   const cells = new Set(), centre = road.centre;
   for (const p of road.points) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) cells.add((Math.floor(p.x / 2) + i) + "," + (Math.floor(p.z / 2) + j));
   for (let x = -9; x <= 9; x += 2) for (let z = -8; z <= 9; z += 2) cells.add(Math.floor((centre.x + x) / 2) + "," + Math.floor((centre.z + z) / 2));
+  // Where a spot lies along the line never changes, and is most of the work of a redraw.
+  if (!surveys.has(road)) surveys.set(road, new Map());
+  const survey = surveys.get(road);
   const positions = [], colors = [], index = [], color = new THREE.Color();
-  function paint(x, z) {
+  const inspect = (x, z) => ({ spot: road.locate(x, z), rough: terrainNoise(x * 1.7, z * 1.7, 0x8a1), fine: terrainNoise(x * 6.1, z * 6.1, 0x31c) });
+  function paint(x, z, { spot, rough, fine }) {
     if (z < -MAP_HALF) return null;
-    const spot = road.locate(x, z), rough = terrainNoise(x * 1.7, z * 1.7, 0x8a1), fine = terrainNoise(x * 6.1, z * 6.1, 0x31c);
     let alpha = 0, lift = 0;
     color.copy(clay);
     if (spot && spot.off < 6) {
@@ -131,6 +182,11 @@ export function createTrackSurface(s) {
       // Earth pushed out of the ruts stands up beside them. The floor of a rut stays just above the ground.
       lift = (1 - wheel) * Math.min(.13, q.rut * .0006) * smooth(.9, .3, Math.abs(spot.off - GAUGE));
     }
+    for (const j of joins) {
+      const t = Math.max(0, Math.min(1, ((x - j.x) * j.dx + (z - j.z) * j.dz) / (j.dx * j.dx + j.dz * j.dz)));
+      const step = 1 - smooth(.45, .95, Math.hypot(x - j.x - j.dx * t, z - j.z - j.dz * t) + (rough - .5) * .35);
+      if (step > alpha) { color.lerp(worn, .5 * step); alpha = step * .9; }
+    }
     const ex = (x - centre.x) / 6.6, ez = (z - centre.z - .4) / 5.4;
     const yard = 1 - smooth(.62, 1.04, Math.hypot(ex, ez) + (rough - .5) * .34 + (fine - .5) * .1);
     if (yard > 0) {
@@ -151,8 +207,10 @@ export function createTrackSurface(s) {
   for (const cell of cells) {
     const [a, b] = cell.split(",").map(Number), first = positions.length / 3, shown = [];
     let any = false;
+    if (!survey.has(cell)) survey.set(cell, Array.from({ length: (STEPS + 1) ** 2 }, (_, k) => inspect(a * 2 + 2 * (k % (STEPS + 1)) / STEPS, b * 2 + 2 * Math.floor(k / (STEPS + 1)) / STEPS)));
+    const ground = survey.get(cell);
     for (let j = 0; j <= STEPS; j++) for (let i = 0; i <= STEPS; i++) {
-      const x = a * 2 + 2 * i / STEPS, z = b * 2 + 2 * j / STEPS, look = paint(x, z);
+      const x = a * 2 + 2 * i / STEPS, z = b * 2 + 2 * j / STEPS, look = paint(x, z, ground[shown.length]);
       shown.push(!!look); any ||= !!look;
       positions.push(x, look ? height(x, z) + .03 + look[4] : 0, z);
       colors.push(...look ? look.slice(0, 4) : [clay.r, clay.g, clay.b, 0]);

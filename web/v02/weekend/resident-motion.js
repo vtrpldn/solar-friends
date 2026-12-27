@@ -82,7 +82,7 @@ const crops=new Set(['garden','greenhouse','orchard','quintal','grove','coffee']
 const fieldwork=new Set(['coop','goat_pasture','compost','apiary']);
 export function residentAction(r,upkeep,batch,recipe,downtime,seated) {
   if(r.handling)return r.handling.lifting?'pickup':'put-down';
-  const hauling=r.cargo || r.unpack?.phase==='carry' || (upkeep?.partsPaid && !upkeep.work && !upkeep.waterPaid);
+  const hauling=r.cargo || (r.action==='roadwork' && r.trackEnd) || r.unpack?.phase==='carry' || (upkeep?.partsPaid && !upkeep.work && !upkeep.waterPaid);
   if(r.walk.length && !hauling && r.downtime?.kind==='bringCoffee')return 'trayWalk';
   if(r.walk.length && !hauling && r.downtime?.kind==='hang')return 'washWalk';
   if(r.walk.length)return hauling?'carry-walk':'walk';
@@ -106,7 +106,8 @@ export function residentAction(r,upkeep,batch,recipe,downtime,seated) {
   if(recipe?.kind==='wild-tree')return 'chop';
   if(crops.has(recipe?.kind))return batch.waterPaid && batch.work<5.9 ? 'water' : 'tend';
   if(recipe?.gathering || fieldwork.has(recipe?.kind))return 'tend';
-  if(['build','produce','install','service','roadwork'].includes(r.action))return 'work';
+  if(['build','produce','install','service'].includes(r.action))return 'work';
+  if(r.action==='roadwork')return 'tend';
   if(['look','stretch','chat','breathe'].includes(r.action))return r.action;
   return 'idle';
 }

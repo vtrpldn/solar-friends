@@ -76,9 +76,11 @@ export function stretchFor(s, kind, scope = 'all') {
   // From the parked cars outwards, over the stretch already finished.
   return list.reverse();
 }
+// The last section is cut short where the track ends.
+export const stretchMetres = (s, steps) => Math.round(Math.min(roadOf(s).length, steps.length * SECTION));
 export function quoteWork(s, kind, scope) {
   const steps = stretchFor(s, kind, scope);
-  return { steps, metres: steps.length * SECTION, hours: steps.reduce((n, i) => n + stepHours(s, kind, i), 0),
+  return { steps, metres: stretchMetres(s, steps), hours: steps.reduce((n, i) => n + stepHours(s, kind, i), 0),
     stone: kind === 'gravel' && s.mode !== 'sandbox' ? steps.reduce((n, i) => n + packsFor(s.mainRoad.sections[i]), 0) : 0 };
 }
 function addJob(s, job) {
@@ -106,7 +108,7 @@ export function cancelWork(s, id) {
 }
 function release(r) {
   delete r.trackJob;
-  delete r.trackEnd; delete r.trackStarted;
+  delete r.trackEnd; delete r.trackSince;
   if (r.action === 'roadwork') { r.action = 'idle'; r.walk = []; r.target = null; }
 }
 
@@ -222,7 +224,7 @@ function apply(s, kind, step) {
 export function workPoint(s, r, job, free = () => true) {
   const place = s.people.filter(o => o.trackJob === job.id && o.id < r.id).length;
   const plan = s.mainRoad.plan, road = job.kind === 'build' ? layoutOf(plan.route, plan.park) : roadOf(s), step = job.steps[0];
-  const ends = job.kind === 'carry' ? [road.along(9), s.stock] : step === MOVE ? [s.stock, stockAt(s, plan.park)] : null;
+  const ends = job.kind === 'carry' ? [road.along(9), s.stock] : step === MOVE ? [s.stock, haulTo.get(job) || s.stock] : null;
   if (ends) {
     const end = ends[r.trackEnd ? 1 : 0];
     return end.dx === undefined ? end : { x: 32 + end.x / 2 + place * .5, z: 32 + end.z / 2 };
@@ -238,8 +240,13 @@ export function workPoint(s, r, job, free = () => true) {
   return point;
 }
 // Finding a place to stand asks for a route, so it is kept for as long as the section lasts.
-const standing = new WeakMap();
+const standing = new WeakMap(), haulTo = new WeakMap();
 function standFor(s, r, job, api) {
+  if (job.steps[0] === MOVE && !haulTo.has(job)) {
+    // The parked cars may still stand where the pile will be, when the parking only shifts a little.
+    const to = stockAt(s, s.mainRoad.plan.park);
+    haulTo.set(job, [0, 2, 4, -4, -8].map(dz => ({ x: to.x, z: to.z + dz })).find(api.free) || s.stock);
+  }
   if (job.kind === 'carry' || job.steps[0] === MOVE) return workPoint(s, r, job);
   const known = standing.get(r), step = job.steps[0], { revision } = s.mainRoad;
   if (known?.job === job && known.step === step && known.revision === revision) return known.point;
@@ -280,17 +287,22 @@ export function trackWorkTurn(s, r, dt, api, only) {
   const point = standFor(s, r, job, api);
   r.action = 'roadwork';
   const there = api.go(s, r, point);
-  if (r.action === 'blocked') { job.status = 'Residents cannot reach this stretch'; standing.delete(r); job.retry = s.time + 30; release(r); r.action = 'idle'; return false; }
+  if (r.action === 'blocked') { job.status = 'Residents cannot reach this stretch'; standing.delete(r); haulTo.delete(job); job.retry = s.time + 30; release(r); r.action = 'idle'; return false; }
   const shuttles = job.kind === 'carry' || job.steps[0] === MOVE;
-  if (there && shuttles && api.walks) r.trackEnd = !r.trackEnd;
-  // Barrow trips are paid by the walk itself; anything else starts on arrival.
-  if (!there && !(shuttles && api.walks && r.trackStarted === job.id)) return true;
-  if (shuttles) r.trackStarted = job.id;
+  if (!there) return true;
+  let worked = dt;
+  if (shuttles && api.walks && !(job.steps[0] === MOVE && haulTo.get(job) === s.stock)) {
+    // With a barrow the walking is the work, so each end credits the way there, but not a stop for lunch.
+    const ends = [0, 1].map(end => workPoint(s, { ...r, trackEnd: !!end }, job)), way = Math.hypot(ends[0].x - ends[1].x, ends[0].z - ends[1].z);
+    worked = r.trackSince === undefined ? dt : Math.min(s.time - r.trackSince, way * 1.6 + 5);
+    r.trackSince = s.time;
+    r.trackEnd = !r.trackEnd;
+  }
   if (job.kind === 'gravel' && !job.paid) {
     if (s.mode !== 'sandbox') api.takeStone(packsFor(s.mainRoad.sections[job.steps[0]]));
     job.paid = true;
   }
-  job.work += dt * api.practise(r);
+  job.work += worked * api.practise(r, worked);
   r.work += dt;
   r.energy = Math.max(0, r.energy - dt * api.tire);
   finishSteps(s, r, job, api);

@@ -160,7 +160,7 @@ import { illustrate } from "./ui-art.js";
 import { createUtilitiesPreview } from "./utilities-preview.js";
 import { amount, facts, outOf } from "./amounts.js";
 import { infrastructureStep, exteriorOnly, syncInfrastructure, LIQUIDS, liquidIndex as liquidSlot, hasPowerService, canSwitchBuilding, switchBuilding } from "./infrastructure.js";
-import { createAccessRoad, createTrackSurface, trackLook } from "./access-road.js";
+import { createAccessRoad, createTrackSurfaces, trackLook } from "./access-road.js";
 import { captureMotion, interpolateMotion } from "./presentation.js";
 import { installCameraNavigation } from "./camera-navigation.js";
 import { createShuttle, createJimny, createDeliveryTruck, createCargoBundle } from "../library/vehicles.js";
@@ -176,6 +176,7 @@ import {
 import { createRiver } from "./river.js";
 import { riverBankAt, riverAccess, riverCenter, riverWidth } from "./river-layout.js";
 import { installCampUI } from "./camp-ui.js";
+import { installTrackUI } from "./track-ui.js";
 import { installDock, constructionMeters, searchBuildings } from './desktop-ui.js';
 import {campLoads} from "./portable-camp.js";
 import { campFacing } from "./camp.js";
@@ -481,7 +482,7 @@ function syncTrackSurface(terrainChanged = false) {
     scene.remove(trackSurface);
     for (const part of trackSurface.children) part.geometry.dispose();
   }
-  trackSurface = createTrackSurface(s);
+  trackSurface = createTrackSurfaces(s);
   scene.add(trackSurface);
 }
 syncTrackSurface();
@@ -930,7 +931,7 @@ function syncBuildings() {
   entrance.visible=s.mode==='sandbox'||Object.values(receivingStock(s,PROJECTS)).some(n=>n>0);
   const moved = layoutMoved(s), terrain = terrainRevision;
   if (moved) {
-    connections = roadConnections(s.projects, PROJECTS.road.work);
+    connections = roadConnections(s.projects, PROJECTS.road.work, (x, z) => trackAt(s, x, z));
     coveredRoads = coveredRoadCells(s.projects, footprint);
     const ids = new Set(s.projects.map(p => p.id));
     for (const [id, entry] of buildings) if (!ids.has(id)) discardBuilding(id, entry);
@@ -1596,6 +1597,15 @@ let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,
     return ()=>releasePause(resume);
   },
 });
+const trackUI = installTrackUI({
+  state: () => s, scene, hit, message, persist, elevationAt,
+  busy: () => !!placing || !!openPanel || farmingUI.placingField() || s.stage !== 'playing',
+  buyStone: () => management.open('resources'),
+  refresh: () => { syncBuildings(); syncTrackSurface(); refreshUI(); requestSceneRender(); },
+  clearSelection: () => { selected = null; setPanel(null); },
+  focus,
+});
+$("open-track").onclick = () => { $("systems-menu").open = false; trackUI.open(true); };
 campUI = installCampUI({state:()=>s,scene,campGroup,actors,world,hit,camera,message,persist,
   finish: finishStatic,
   placing:()=>!!placing||!!openPanel||farmingUI.placingField(),
@@ -1865,7 +1875,7 @@ $("world").addEventListener("click", (e) => {
   activateMap(e);
 });
 function activateMap(e) {
-  if (campUI.click(e)) return;
+  if (campUI.click(e) || trackUI.click(e)) return;
   if (!placing && openPanel !== 'terrain-panel' && !farmingUI.placingField() && lenses.pick(e.clientX,e.clientY)) return;
   const p = hit(e);
   if (!p) return;
@@ -1953,6 +1963,7 @@ function activateMap(e) {
       )?.id || hitId || s.projects.find(p=>p.key==="road" && p.x===x && p.z===z)?.id ||
       s.projects.find(p=>p.felled && p.x===x && p.z===z)?.id || null;
     openedStump = s.projects.find(p=>p.id===selected)?.felled ? selected : null;
+    if (!selected && !picked && trackAt(s,x,z)) return trackUI.open();
     if (!selected && coastAt(x,z,0,s.landSeed))message(tideText(s.time)+' · Click the tide beside the clock to visit the shore.');
     if (selected && lenses.active && openPanel) setPanel(null);
     renderUI();
@@ -2108,6 +2119,7 @@ function stepBack(e) {
     field.dispatchEvent(new Event('input', {bubbles: true}));
     return;
   }
+  if (trackUI.isOpen && !field) return trackUI.close();
   const popup = document.querySelector('#systems-menu[open], #almanac-menu[open], .weather-forecast[open]');
   if (popup) {
     popup.open = false;
@@ -3471,7 +3483,7 @@ function renderTownAndTrade() {
     const basket=marketJourney(s,r.outsideWork,MATERIALS,true);
     if(basket)journeys.push(r.name+' · '+basket);
   }
-  if(s.delivery)journeys.push(s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
+  if(s.delivery)journeys.push(s.delivery.gate&&!s.delivery.gate.done?'Delivery left at the gate: residents are carrying it in':s.delivery.left>0?`Supplier delivery: ${Math.ceil(s.delivery.left*.45)} game minutes remaining`:`Supplier truck: ${s.delivery.status||'unloading'}`);
   $("trip").textContent = journeys.length?journeys.join(' · '):s.mode==='sandbox'?'Unlimited storage':`Storage: ${outOf(Math.round(storedMaterials(s)),storageCapacity(s),'spaces')}. ${pendingExports(s).length?`Sale batches waiting: ${pendingExports(s).length}. `:''}Available to spend: ${brl(spendableMoney(s))}. ${s.deliveryOnly?'Delivery':'Car trip'}: ${brl(transportCost(s))}.`;
   $("rain").hidden = !s.rainSeen || s.rainResolved;
   disabledReason($("boards"), `You need 2 timber pieces to protect the supplies; ${s.wood} are available.`);
@@ -3575,6 +3587,7 @@ function renderPath(p){
 }
 const inspectBuilding=createInspector();
 function renderSelection() {
+  trackUI.render(!!selected || !!openPanel);
   const p = s.projects.find((p) => p.id === selected);
   $("selection").hidden = !p || s.stage === "evening";
   if(!p || p.key==='road')inspectBuilding(s,p);
@@ -3791,6 +3804,7 @@ const lenses = installLenses({
   }
 });
 function visitAlert({screen,options}) {
+  if (screen === 'track') return trackUI.open(true);
   if (screen !== 'inspect') return management.open(screen,options);
   const site = s.projects.find(p => p.id === options.siteId);
   if (!site) return;
