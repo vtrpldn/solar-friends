@@ -46,7 +46,7 @@ import {calendar,weatherText,HOUR} from './weather.js';
 import {environmentInfo} from './environment-info.js';
 import {createDiagnostics,copyDiagnostics} from './diagnostics.js';
 import {bedWorld,ensureCultivation} from './cultivation.js';
-import {cultivationSignature,harvestSignature,createCultivationModel} from './cultivation-models.js';
+import {cropSample,cultivationSignature,harvestSignature,createCultivationModel} from './cultivation-models.js';
 import {installFarmingUI} from './cultivation-ui.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import {reviewClearing, reviewParking, reviewRemoval, showPlacementQuote} from './building-decisions.js';
@@ -374,7 +374,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 const keepNewShaders = keepShaders(renderer);
 // Both playable cameras share the selected art treatment.
-const renderPaintedView = menuPreview ? null : createPaintedView(renderer);
+const renderPaintedView = menuPreview ? null : createPaintedView(renderer, cropSample);
 const camera = menuPreview
   ? new THREE.PerspectiveCamera(44, innerWidth / innerHeight, .25, 180)
   : new THREE.OrthographicCamera(-26, 26, 20, -20, 0.1, 300);

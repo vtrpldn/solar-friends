@@ -96,7 +96,7 @@ export const ART_STYLES = {
 const firstSheet = ['cordel', 'miniature', 'gouache'];
 const secondSheet = ['azulejo', 'paper', 'postcard'];
 
-export function createPaintedView(renderer) {
+export function createPaintedView(renderer, soonSeen) {
   const size = new THREE.Vector2();
   const target = new THREE.WebGLRenderTarget(1, 1, {
     samples: 4,
@@ -362,7 +362,11 @@ export function createPaintedView(renderer) {
     renderer.setRenderTarget(target);
     // Hand the graphics driver every shader at once, so it can compile them side by side
     // instead of one after another as the first picture is drawn.
-    if (!started) { started = true; renderer.compile(village, view); }
+    if (!started) {
+      started = true;
+      renderer.compile(village, view);
+      if (soonSeen) renderer.compile(soonSeen(), view, village);
+    }
     renderer.render(village, view);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
