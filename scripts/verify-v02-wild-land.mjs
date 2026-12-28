@@ -57,7 +57,7 @@ function disturb(s, step, did, name) {
 const established = mode => { const s = createEcovillage(ECOVILLAGES[0], mode); enableFastNavigation(s); return s; };
 const SCENARIOS = {
   'new village': () => village().s,
-  'built village': () => village({money: 50000, materials: {food: 60, fodder: 40}, buildings: ['kitchen', 'well', 'garden', 'solar_farm', 'coop', 'wetland', 'water-pump', 'workshop', 'shed', 'eco_toilet', 'rain-barrel', 'greenhouse']}).s,
+  'built village': () => village({money: 50000, materials: {food: 60, fodder: 40}, buildings: ['honesty-stall', 'swap-corner', 'shared-fridge', 'own-plots', 'kitchen', 'well', 'garden', 'solar_farm', 'coop', 'wetland', 'water-pump', 'workshop', 'shed', 'eco_toilet', 'rain-barrel', 'greenhouse']}).s,
   'every crop kind': () => village({money: 90000, materials: {seedlings: 200, tree_starts: 60, compost: 80, food: 120, meals: 60, seeds: 60, bamboo_starts: 40, coffee_seedlings: 40, banana_starts: 40},
     buildings: [...CROP_SITES, 'well', 'kitchen', 'shed']}).s,
   'established village': () => established('story'),

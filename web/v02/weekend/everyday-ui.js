@@ -26,7 +26,7 @@ const goodsText=o=>Object.entries(o||{}).map(([id,n])=>materialText(id,n)).join(
 
 function stall(host,s,p,changed){
  const st=stallOf(p),r=stallReading(s,p,MATERIALS);
- add(host,'p',r.place+(r.goods.length?`. About ${Math.round(r.perDay)} would stop on a day like this.`:'.'));
+ add(host,'p',r.place+(r.goods.length&&r.view>0?`. About ${Math.round(r.perDay)} would stop on a day like this.`:'.'));
  if(!foodPolicy(s).automatic)add(host,'p','Meal planning is off, so residents do not know what is spare. Turn it on in Almanac → Food to stock the stall.','low');
  add(host,'strong','On the shelf');
  if(!r.goods.length)add(host,'p',st.closed?'Closed. Nothing is being brought over.':'Empty. Residents bring what the village can spare.');
@@ -59,8 +59,7 @@ function fridge(host,s,p){
 function plots(host,s,p){
  const list=p.plots||[];
  for(const b of list){
-  row(host,s.people.find(r=>r.id===b.owner)?.name||'',plotText(s,b));
-  if(b.picked)add(host,'small',`Picked so far: ${b.picked} kg`);
+  row(host,`${s.people.find(r=>r.id===b.owner)?.name||''}${b.picked?` · ${b.picked} kg so far`:''}`,plotText(s,b));
  }
  const free=BEDS-list.length;
  if(free)add(host,'p',`${free} ${free===1?'plot is':'plots are'} free. Residents who like growing things take one in their free time.`);

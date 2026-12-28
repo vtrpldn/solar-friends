@@ -2,6 +2,7 @@
 // over what the village can spare; nobody minds the stall. Most buyers pay what the board says.
 // Traffic, stopping and payment are authored estimates: docs/village-life.md#roadside-honesty-stall
 import {draw,countOf,addGoods,takeGoods,hasStale,clearStale,freshness,retail} from './everyday-goods.js';
+import {FOOD_DAYS} from './food-storage.js';
 import {materialMass} from './material-measures.js';
 import {roadOf} from './road-layout.js';
 import {calendar,DAY,HOUR} from './weather.js';
@@ -86,7 +87,7 @@ export function holdForStalls(s,stalls,excess,api){
    const has=onShelf(p,id);
    if(!has&&kinds>=KINDS)continue;
    const first=s.foodStorage?.lots[id]?.[0]?.expires??Infinity;
-   if(first<s.time+DAY*.6)continue;
+   if(first<s.time+DAY*Math.max(.6,(FOOD_DAYS[id]||0)/4))continue;
    const n=Math.min(Math.floor(excess[id]/bag(id)),BAGS-Math.floor(has/bag(id)))*bag(id);
    if(n<=0)continue;
    if(!has)kinds++;

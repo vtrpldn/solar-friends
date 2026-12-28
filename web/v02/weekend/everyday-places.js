@@ -7,7 +7,8 @@ import {sitesWhere} from './wild-land.js';
 import {countPortions} from './food-storage.js';
 
 export const EVERYDAY=[STALL,SWAP,FRIDGE,PLOTS];
-const finished=(s,defs,test)=>sitesWhere(s,defs,test).filter(p=>p.work>=defs[p.key].work);
+// sitesWhere may hand over every project, so the kind is asked about again.
+const finished=(s,defs,test)=>sitesWhere(s,defs,test).filter(p=>test(defs[p.key])&&p.work>=defs[p.key].work);
 
 export function everydayStep(s,defs,dt,api){
  const stalls=finished(s,defs,isStall),corners=finished(s,defs,isSwap),plots=finished(s,defs,isPlots);

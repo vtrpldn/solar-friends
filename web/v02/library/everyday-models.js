@@ -1,6 +1,8 @@
-import {ball, beam, box, cylinder} from '../workshop/models.js';
+import {ball as roundBall, beam, box, cylinder} from '../workshop/models.js';
 
 const sides = [-1, 1];
+// Fruit, leaves and blossoms are small and many, so each is a simple solid.
+const ball = (g, r, colour, x, y, z) => roundBall(g, r, colour, x, y, z, [1, 1, 1], 0);
 // Colours for produce seen from the path; the rest reads as a filled crate.
 const PRODUCE = {
   radish: 'bean', greens: 'moss', beans: 'jungle', corn: 'ochre', cassava: 'clay', sweet_potato: 'guava', pumpkin: 'guava',
@@ -102,13 +104,13 @@ function ownPlots(g, stage, signature, {dye, part}) {
     box(bed, .05, .7, .05, 'timber', .6, .35, 1.42);
     dye(box(bed, .34, .18, .03, 'timberLight', .6, .68, 1.45), FLOWERS[i]);
     if (crop === 'bare') continue;
-    const s = Number(size), tall = crop === 'corn' || crop === 'cassava' ? .32 : crop === 'flowers' || crop === 'beans' || crop === 'cowpea' ? .17 : .09;
+    const s = Number(size), tall = crop === 'corn' || crop === 'cassava' ? .42 : crop === 'flowers' || crop === 'beans' || crop === 'cowpea' ? .24 : .12;
     for (let row = 0; row < 6; row++) for (let col = 0; col < 3; col++) {
       const x = -.46 + col * .46 + (row % 2 ? .06 : -.06), z = -1.2 + row * .46, h = tall * s;
       cylinder(bed, .015, .02, h, 'leaf', x, .14 + h / 2, z, 5);
-      dye(ball(bed, .05 + .03 * s, 'leaf', x, .15 + h, z), (row + col) % 3 ? 'moss' : 'jungle');
-      if (s === 4 && crop === 'flowers') dye(ball(bed, .075, 'leaf', x, .27 + h, z), FLOWERS[(row + col + i) % 4]);
-      else if (s === 4 && (row + col) % 2) dye(ball(bed, .06, 'leaf', x + .1, .15 + h * .7, z + .06), PRODUCE[crop] || 'ochre');
+      dye(ball(bed, .07 + .045 * s, 'leaf', x, .16 + h, z), (row + col) % 3 ? 'moss' : 'jungle');
+      if (s === 4 && crop === 'flowers') dye(ball(bed, .1, 'leaf', x, .36 + h, z), FLOWERS[(row + col + i) % 4]);
+      else if (s === 4 && (row + col) % 2) dye(ball(bed, .075, 'leaf', x + .2, .15 + h * .7, z + .06), PRODUCE[crop] || 'ochre');
     }
     if (weedy === '1') for (let k = 0; k < 9; k++) dye(ball(bed, .06, 'leaf', -.6 + (k * .37) % 1.2, .17, -1.35 + k * .33), 'straw');
   }

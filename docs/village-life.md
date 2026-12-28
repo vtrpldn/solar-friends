@@ -73,6 +73,32 @@ Story only. Sandbox has none of this.
 
 Where each time comes from: [How long things take people](people-times.md). The other thresholds are authored estimates. Check with `node scripts/verify-v02-roda-wellbeing.mjs` and `node scripts/verify-v02-roda-browser.mjs`.
 
+## Everyday places
+
+Four small buildings and one kind of trouble. Nothing here creates goods or money: every kilo on a table came from a shelf, and every coin came from somebody who took something. Residents carry it all on foot (`errands.js`), and no choice ever interrupts play.
+
+### Escaped goats
+
+Goats leave for two causes only. After `HUNGRY_HOURS` without feed or water they push through the fence, and a keeper with less than `TIRED_KEEPER` energy may leave the gate unlatched. They walk to a standing bed and each eats `BROWSE_KG_PER_HOUR`, about 5 kg of fresh leaves over a long day. Goats eat 1.8 to 2.0% of their body weight in dry matter a day ([MSD Veterinary Manual](https://www.msdvetmanual.com/management-and-nutrition/health-management-interaction-goats/nutrition-of-goats)). The bed loses that crop for good. Somebody notices, coaxes them out and leads them home. A spring latch (one fastener pack) ends the open gates, not the hunger.
+
+### Roadside honesty stall
+
+People driving past buy from 07:00 to 18:00. `buyersPerDay` multiplies vehicles, the share that stops, weekday, rain, distance from the road gate, variety, freshness and the price level. Low-traffic rural roads carry between 5 and 200 vehicles a day; `PASSING` (100) and `STOPPING` (5%) are our estimates inside that range, not measurements. A [field study of a flower honour box](https://econpapers.repec.org/RePEc:eee:soceco:v:57:y:2015:i:c:p:186-199) found payments high enough to be profitable but gives no rate we could use, so the shares in `paid` are estimates too: about one buyer in ten leaves nothing, a few pay short, most pay what the board says.
+
+Residents set spare food aside before the rest is packed for the market, carry up to 16 kg a trip, clear away spoiled food and empty the money box in the late afternoon. In a test village with a steady surplus the stall took about R$ 37 a day, mostly in place of town sales. It needs automatic meal planning, because that is what tells residents what is spare.
+
+### Swap corner
+
+On Saturday from 09:00 to 11:30 one resident sits at the table with up to 16 kg of spare food, seeds beyond `SPARE_SEEDS` packets and spare baskets. Three to five neighbours come, half of them only if it is dry. They swap whole units for the same value in town prices, within 15%. There is no money, no goodwill and no debt. What the player asks for decides what six in ten of them bring. `swapCallers` is the one place that decides who comes.
+
+### Community fridge
+
+A cooler with its own shelf. It cools with power at the same rate as a kitchen's cold storage. After eating there, residents with a careful trait put their name on one portion for up to `LABEL_DAYS`. Others go elsewhere while anything else is ready; if nothing is, someone eats the labelled portion and that causes a small strain (`plate`), which passes like any other. Visitors do not leave food in it.
+
+### Own plots
+
+Four beds of 4.5 m². Residents who like growing, nature or food take one in their free time. They dig, sow, water, weed and pick there only in their free time, and a break does not undo what was dug. A plot uses two seed packets when at least four are in store; otherwise they plant flowers, which feed nobody. Growth uses the crop table, soil moisture, season and weeds, and yields 70% of a tended bed. For comparison, a UK study found [about 1.8 kg/m² a year over 87 visits](https://eprints.whiterose.ac.uk/172095/1/sustainability-13-02628-v2.pdf) on allotments. Water comes from the nearest tank with some to spare. Harvests are carried to the shared stores. A plot is free again when its owner moves away.
+
 ## Assumptions and limits
 
 - Fees, turnout, the helper pace and every goodwill step are authored estimates, not sourced figures. The course fee is in the range of a day workshop with lunch at a Brazilian permaculture site.
@@ -82,7 +108,7 @@ Where each time comes from: [How long things take people](people-times.md). The 
 - Strain rates, goodwill terms and venue rates are authored game values.
 - Residents break off from a festa or roda only for a pressing bodily need, and return while it lasts. At a festa, each resident gets one chance to eat on arrival. Neighbours eat at 18:00. Only attendees count toward the food shortage penalty. A friends-only festa uses firewood and June corn once the first friend arrives.
 - Rain halves the neighbours who come to a festa unless it is held in the community hall or music gazebo, and halves the pace of neighbours at a mutirão. The Neighbours screen estimates the share of a building a mutirão would add on a dry day.
-- Guest stays, craft sales and a roadside stall are not modeled.
+- Guest stays are not modeled. The only craft sold at the roadside is the harvest basket.
 - In sandbox, events run with unlimited food and no money changes hands.
 
 ## Checks
@@ -92,3 +118,5 @@ Where each time comes from: [How long things take people](people-times.md). The 
 A story playthrough on 2026-11-25 (Cerrado, with savings raised to R$250,000 so every building could be tried) ran these events weekly for over 180 days without an error. It led to the goodwill fade, guests eating from any food in stores, the longer roda, and course participants standing under the classroom roof.
 
 `node scripts/verify-v02-village-life.mjs` plays thirteen days in a village: planning rules, a mutirão, a returned day of work, the Sunday roda, a festa and a taught course, with saves in the middle of each. Story checks cover fees, lunches, attendance after reloading, schedule conflicts and the 12-entry history limit for completed, missed and called-off events.
+
+`node scripts/verify-v02-goat-escapes.mjs` and `node scripts/verify-v02-everyday-places.mjs` cover the everyday places, including saves in the middle of an errand and taking a stocked stall down.
