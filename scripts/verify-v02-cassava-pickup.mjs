@@ -20,6 +20,8 @@ function hungry(money=57.59) {
 for(const paused of [true,false]){
   const s=hungry();
   s.view={paused,speed:1,position:[56,35,56],target:[36,0,36],zoom:1.15};
+  // Paid days are covered by verify-v02-food-money: here everyone has turned one down today.
+  for(const r of s.people)r.declinedShift=Math.floor(s.time/DAY);
   if(!paused)tick(s,.1);
   const v=restore(save(s));
   assert(v);
