@@ -104,12 +104,12 @@ function ownPlots(g, stage, signature, {dye, part}) {
     box(bed, .05, .7, .05, 'timber', .6, .35, 1.42);
     dye(box(bed, .34, .18, .03, 'timberLight', .6, .68, 1.45), FLOWERS[i]);
     if (crop === 'bare') continue;
-    const s = Number(size), tall = crop === 'corn' || crop === 'cassava' ? .42 : crop === 'flowers' || crop === 'beans' || crop === 'cowpea' ? .24 : .12;
+    const s = Number(size), tall = crop === 'corn' || crop === 'cassava' ? .34 : crop === 'flowers' || crop === 'beans' || crop === 'cowpea' ? .13 : .08;
     for (let row = 0; row < 6; row++) for (let col = 0; col < 3; col++) {
       const x = -.46 + col * .46 + (row % 2 ? .06 : -.06), z = -1.2 + row * .46, h = tall * s;
-      cylinder(bed, .015, .02, h, 'leaf', x, .14 + h / 2, z, 5);
+      dye(cylinder(bed, .05 + .02 * s, .07 + .035 * s, h, 'leaf', x, .14 + h / 2, z, 5), 'moss');
       dye(ball(bed, .07 + .045 * s, 'leaf', x, .16 + h, z), (row + col) % 3 ? 'moss' : 'jungle');
-      if (s === 4 && crop === 'flowers') dye(ball(bed, .1, 'leaf', x, .36 + h, z), FLOWERS[(row + col + i) % 4]);
+      if (s === 4 && crop === 'flowers') dye(ball(bed, .1, 'leaf', x, .33 + h, z), FLOWERS[(row + col + i) % 4]);
       else if (s === 4 && (row + col) % 2) dye(ball(bed, .075, 'leaf', x + .2, .15 + h * .7, z + .06), PRODUCE[crop] || 'ochre');
     }
     if (weedy === '1') for (let k = 0; k < 9; k++) dye(ball(bed, .06, 'leaf', -.6 + (k * .37) % 1.2, .17, -1.35 + k * .33), 'straw');
