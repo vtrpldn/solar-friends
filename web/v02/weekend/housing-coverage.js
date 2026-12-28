@@ -12,7 +12,7 @@ export function housingCoverage(s) {
   const camp = !s.gear && campLocation(s);
   const sites = tendedProjects(s, PROJECTS).filter(p => {
     const def = PROJECTS[p.key];
-    return !p.removal && p.work >= def.work && (def.kind === 'home' || p.key.startsWith('canvas-tent'));
+    return !p.removal && !p.lodging && p.work >= def.work && (def.kind === 'home' || p.key.startsWith('canvas-tent'));
   });
   const home = p => PROJECTS[p.key].kind === 'home';
   let homes = 0, tents = 0;

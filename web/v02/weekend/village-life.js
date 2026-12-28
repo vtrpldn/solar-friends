@@ -43,6 +43,7 @@ export const FESTA_PLACES_TEXT = 'Hold a festa at a finished gathering place, fi
 export const FESTA_ACTIVITIES = {coreto:'sanfona','music-gazebo':'drum','dance-courtyard':'dance'};
 
 export function eventSiteError(s,id){
+  if(s.lodging&&s.projects.find(p=>p.id===id)?.lodging)return 'Stop taking guests here first, in Neighbours.';
   const event=s.community?.events.find(e=>e.site===id && e.phase!=='done');
   if(!event)return '';
   return event.phase==='planned' ? 'Cancel the planned event in Neighbours first.' : 'Wait until the event here ends.';

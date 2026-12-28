@@ -20,6 +20,7 @@ import {pickupFare} from './physical-trade.js';
 import {clock} from './village-life.js';
 import {HOUR} from './weather.js';
 import {undecided} from './roda-choices.js';
+import {ARRIVE, openPlaces} from './guest-stays.js';
 import {trackWorks} from './track-works.js';
 
 const names = residents => residents.map(r => r.name).join(', ');
@@ -145,6 +146,11 @@ export function villageAlerts(s, needs) {
       broken.map(id => MATERIALS[id].name).join(', ') + ' · No working spares left. Queue a repair at a workshop.',
       'Review repairs', 'crafting', {section: 'repair'});
   }
+  // Making the beds is routine. It is news only when guests are due the same day.
+  const today = clock(s.time), unmade = s.lodging && openPlaces(s, PROJECTS).find(p => p.lodging.stay && !p.lodging.stay.settled && !p.lodging.stay.paid &&
+    !p.lodging.ready && today.absoluteDay % 7 === ARRIVE.weekday && today.hour >= 12);
+  if (unmade) add('guests', false, 'Guests are due and the beds are not made',
+    label(unmade.id) + ' needs a resident for an hour or so. Without beds the guests go home unpaid.', 'See guests', 'neighbours', {section: 'guests'});
   if (story) {
     const leaving = s.people.find(r => r.wellbeing?.leaving && !r.farewell), waiting = undecided(s);
     if (leaving) add('leaving', true, leaving.name + ' is thinking about leaving',

@@ -1,3 +1,4 @@
+import {PREPARE,PREPARE_WORK} from './guest-stays.js';
 import {HOME_REFITS} from './house-comfort.js';
 import {SITE_ACTIONS} from './site-actions.js';
 import {industryStock,localProcesses,workshopHeat} from "../library/local-industry.js";
@@ -512,3 +513,5 @@ Object.assign(PROCESSES,localProcesses);
 for(const [id,action] of Object.entries(SITE_ACTIONS))PROCESSES[id]={...action,requested:true};
 
 Object.assign(PROCESSES,HAND_RECIPES);
+// Cleaning and making beds where guests stay the night (guest-stays.js).
+for(const type of ['home','tent'])PROCESSES[PREPARE[type]]={name:'Make up the beds for guests',kind:'guest-beds',guestBeds:true,input:{},output:{},work:PREPARE_WORK[type]};

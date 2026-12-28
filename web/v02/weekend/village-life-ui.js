@@ -1,6 +1,7 @@
 import {renderCommons} from './commons-ui.js';
 import {portrait} from './roda-display.js';
-import {MOVING_DAYS,applicants,welcomeHomes,welcomeResident,deferArrival} from './simulation.js';
+import {MOVING_DAYS,applicants,welcomeHomes,welcomeResident,deferArrival,setGuestPlace} from './simulation.js';
+import {MEAL_PLANS,NIGHTLY,ARRIVE,LEAVE,bookingOdds,guestBeds,guestPlaces,guestStatus,isTent,openPlaces,openingError,rating,stayedOn,weekendPrice} from './guest-stays.js';
 import {CAST,names,connections} from '../residents/roster.js';
 import {newcomers} from '../residents/newcomers.js';
 import {PROFILES} from './resident-personality.js';
@@ -176,6 +177,41 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), guests: Number(count.value),host:host?.value});
   }
 
+  const stays = card('Guests for the weekend', 'guests');
+  const clockText = h => `${String(h).padStart(2, '0')}:00`, stars = rating(s), hosts = openPlaces(s, defs);
+  el('p', `Friday ${clockText(ARRIVE.hour)} to Sunday ${clockText(LEAVE.hour)} · Guests sleep in a home or canvas tent that nobody lives in. Each pays ${brl(NIGHTLY.home)} a night in a home or ${brl(NIGHTLY.tent)} in a tent, plus the meals you serve.`, stays);
+  const chance = Math.round(bookingOdds(s, Math.max(0, hosts.filter(p => p.lodging.open).length - 1)) * 100);
+  el('p', `${stars === null ? 'No reviews yet' : `${stars.toFixed(1)} of 5 stars from ${s.lodging.reviews.length} review${s.lodging.reviews.length === 1 ? '' : 's'}`} · About ${chance} weekends in 100 get booked${hosts.length > 1 ? ' for the last place you opened' : ''}.`, stays);
+  const mealOptions = Object.entries(MEAL_PLANS).map(([id, plan]) => [id, plan.name]);
+  for (const p of hosts) {
+    const box = el('div', undefined, stays, 'roda-booking guest-place'), message = el('div', undefined, box), status = guestStatus(s, p);
+    el('strong', `${projectLabel(p, defs)} · ${status.state}`, message);
+    el('p', status.reason, message);
+    if (!p.lodging.open) { el('p', 'It goes back to the residents when these guests have left.', message); continue; }
+    const key = 'guest-meals-' + p.id;
+    choices.set(key, p.lodging.meals);
+    const plan = picker(box, p.lodging.stay ? 'Meals for the next booking' : 'Meals', key, mealOptions);
+    plan.onchange = () => { choices.set(key, plan.value); notify(setGuestPlace(s, p.id, plan.value) || 'Meals updated for new bookings.'); again(); };
+    const stop = el('button', 'Stop taking guests', box);
+    stop.type = 'button'; stop.dataset.neighbour = 'cancel-guests-' + p.id;
+    stop.onclick = () => { notify(setGuestPlace(s, p.id, null) || (p.lodging ? 'No new bookings. The guests who booked will still come.' : 'This place is for residents again.')); again(); };
+  }
+  const spare = guestPlaces(s, defs).filter(p => !p.lodging), spareNow = spare.filter(p => !openingError(s, p, defs));
+  if (!spareNow.length) el('p', !spare.length && hosts.length ? 'Every spare place is open to guests.' : `You need a finished home or canvas tent that nobody lives in.${spare.length ? ' ' + projectLabel(spare[0], defs) + ': ' + openingError(s, spare[0], defs) : ''}`, stays, 'neighbour-blocked');
+  else {
+    const place = picker(stays, 'Place', 'guest-place', spareNow.map(p => [p.id, `${projectLabel(p, defs)} · ${guestBeds(p, defs)} beds${isTent(p) ? ' · tent' : ''}`]));
+    const plan = picker(stays, 'Meals', 'guest-meals', mealOptions), chosen = spareNow.find(p => p.id === Number(place.value));
+    if (!unlimited) el('p', `A full weekend pays up to ${brl(weekendPrice(chosen, guestBeds(chosen, defs), plan.value))}. Residents cannot sleep there while it is open to guests.`, stays);
+    const start = el('button', 'Open to guests', stays);
+    start.type = 'button'; start.dataset.neighbour = 'guests-open';
+    start.onclick = () => { notify(setGuestPlace(s, chosen.id, plan.value) || `${projectLabel(chosen, defs)} is open to guests. A resident will make up the beds.`); again(); };
+  }
+  if (s.lodging?.reviews.length) {
+    const said = el('details', undefined, stays);
+    el('summary', 'What guests wrote', said);
+    for (const r of s.lodging.reviews.slice(0, 5)) el('p', `Day ${r.day + 1} · ${r.by}, ${r.place} · ${r.stars} of 5 · “${r.text}”`, said);
+  }
+
   const weekly=card('The weekly roda','roda');
   weekly.classList.add('roda-weekly');
   const top=el('div',undefined,weekly,'roda-bar');
@@ -314,7 +350,8 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     portrait.width=120;portrait.height=90;
     illustrate(portrait,id);
     el('strong',names[id]+' · '+person.origin,letter);
-    el('p','“'+(leftBefore(s,id)?'I’ve missed you all. If things are better, I’d like to come home.':person.letter)+'”',letter);
+    const stayed=stayedOn(s,id);
+    el('p','“'+(stayed!==undefined?'I spent a weekend with you and went home on Day '+(stayed+1)+'. I keep thinking about it. Could I come and live there?':leftBefore(s,id)?'I’ve missed you all. If things are better, I’d like to come home.':person.letter)+'”',letter);
     el('p',person.role+' · '+person.course,letter);
     el('p','My hope · '+person.wish,letter);
     for(const [a,b,text] of connections){
@@ -352,7 +389,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   if(!screen.dataset.section&&(s.foundingPending||s.commons?.queue.length))screen.dataset.section='roda';
   pageSections(screen,'Community activities',[
     ['mutirao','Mutirão',mutirao],['course','Weekend course',course],
-    ['festa','Festa',festa],['roda','Weekly roda',weekly],['invite','Invitations',invite]
+    ['festa','Festa',festa],['guests','Weekend guests',stays],['roda','Weekly roda',weekly],['invite','Invitations',invite]
   ]);
   const navHeight=screen.querySelector('.almanac-sections').offsetHeight;
   if(navHeight)weekly.style.setProperty('--roda-offset',navHeight+'px');
