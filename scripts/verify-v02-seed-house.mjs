@@ -3,7 +3,9 @@ import {BIOLOGY} from '../web/v02/weekend/biological-production.js';
 import {village,advanceUntil,DAY} from './fixtures.mjs';
 import {PROJECTS,PROCESSES,storageCapacity,storedMaterials,inboundStock,configureBed,queueBedJob,
   queueProduction,residentWorkPlan,save,restoreWithReason} from '../web/v02/weekend/simulation.js';
-import {SEED_CROPS,exchangeSeeds} from '../web/v02/weekend/seed-house.js';
+import {SEED_CROPS,exchangeSeeds,seedVisit} from '../web/v02/weekend/seed-house.js';
+import {communityVisitors} from '../web/v02/weekend/village-life.js';
+import {seedReturn,farmOf} from '../web/v02/weekend/neighbours.js';
 import {seedId} from '../web/v02/weekend/crops.js';
 import {foodChange} from '../web/v02/weekend/food-storage.js';
 import {materialReconciliation} from '../web/v02/weekend/material-ledger.js';
@@ -48,13 +50,20 @@ for(const crop of SEED_CROPS){
 {
   const {s,sites:[house,other,garden]}=village({buildings:['seed-house','seed-house','garden']});
   const exchange=(p,action,crop='beans')=>exchangeSeeds(s,p,crop,action,api);
+  // The morning call, brought forward: the overnight wait is played in full below.
+  const called=()=>{for(const v of s.community.visits.splice(0))seedVisit(s,v,PROJECTS,()=>{});};
   assert(exchange(garden,'borrow'));
   assert(exchange(house,'borrow','cassava'));
   assert(exchange(house,'return'));
   assert.equal(exchange(house,'borrow'),'');
-  assert.equal(house.stores.beans_seed,2);
+  // Nothing appears at the counter: the seed bank's keeper walks the packets over next morning.
+  assert.equal(s.materials.beans_seed,0);assert.match(exchange(house,'return'),/not arrived/);
   assert.equal(exchange(other,'borrow','corn'),'');
-  assert.deepEqual(reload(s).seedLoans,{beans:3,corn:3});
+  assert.equal(s.community.visits.length,2);
+  reload(s);
+  called();
+  assert.equal(house.stores.beans_seed,2);assert.equal(s.materials.corn_seed,2);
+  assert.deepEqual(reload(s).seedLoans,{beans:{due:3},corn:{due:3}});
   assert(exchange(other,'borrow'),'all seed houses share the debt');
   assert(exchange(other,'return'),'two packets cannot repay three');
   assert.equal(configureBed(s,garden.id,0,{crop:'beans'}),'');
@@ -68,13 +77,18 @@ for(const crop of SEED_CROPS){
   assert.equal(queueProduction(s,other.id,'save_beans'),'');
   const op=s.operations.at(-1);
   advanceUntil(s,()=>op.done,{seconds:6*DAY,dt:.5,message:'save seeds from beans'});
+  assert.equal(seedReturn(s),3,'strangers give one packet more');
   assert.equal(exchange(house,'return'),'');
-  assert.equal(s.materials.beans_seed,1);
-  assert.deepEqual(reload(s).seedLoans,{corn:3});
-  assert.equal(exchange(other,'borrow'),'');
+  assert.equal(s.materials.beans_seed,1,'set aside at once');assert.match(exchange(house,'borrow'),/set aside/);
+  called();assert(!s.seedLoans.beans);
+  assert.deepEqual(reload(s).seedLoans,{corn:{due:3}});
+  assert.equal(seedReturn(s),2,'a loan given back earns even terms');
+  assert.match(farmOf(s,'acude').log[0].text,/gave back/);
+  assert.equal(exchange(other,'borrow'),'');assert.equal(s.seedLoans.beans.due,2);
+  called();
   assert.equal(s.materials.beans_seed,3);
   assert.deepEqual(materialReconciliation(s),{});
-  for(const loans of [{beans:0},{beans:4},{coffee:3},[],null]){
+  for(const loans of [{beans:3},{beans:{due:4}},{coffee:{due:3}},[],null]){
     s.seedLoans=loans;
     assert.match(restoreWithReason(save(s)).reason,/Seed loans/);
   }
@@ -92,6 +106,19 @@ for(const crop of SEED_CROPS){
   assert.equal(s.seedLoans,undefined);
   const sandbox=village({sandbox:true,buildings:['seed-house']});
   assert(exchangeSeeds(sandbox.s,sandbox.sites[0],'beans','borrow',api));
+}
+
+{
+  // Overnight: Cida sets out from Açude in time to reach the seed house at 07:30.
+  const {s,sites:[house]}=village({buildings:['seed-house']});
+  assert.equal(exchangeSeeds(s,house,'corn','borrow',api),'');
+  const due=s.seedLoans.corn.at;assert(due>s.time&&due-s.time<=DAY+1);assert.equal(communityVisitors(s,PROJECTS).length,0);
+  advanceUntil(s,()=>s.time>=due-60,{seconds:DAY+10,dt:.5,message:'the morning of the visit'});
+  const [cida]=communityVisitors(s,PROJECTS);assert.equal(cida.name,'Cida');assert(cida.arrive>0&&cida.arrive<=61);assert.equal(s.materials.corn_seed,0);
+  reload(s);
+  advanceUntil(s,()=>!s.seedLoans.corn.at,{seconds:200,dt:.5,message:'seeds arrive'});
+  assert.equal(s.materials.corn_seed,2);assert.equal(communityVisitors(s,PROJECTS).length,1,'she stays a while');
+  advanceUntil(s,()=>!s.community.visits.length,{seconds:400,dt:.5,message:'she leaves'});
 }
 
 console.log('PASS seed saving, food reserves, storage, borrowing, planting, repayment and saves');

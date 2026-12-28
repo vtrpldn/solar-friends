@@ -13,6 +13,7 @@ import {clearDowntime} from './resident-downtime.js';
 import {calendar, DAY, HOUR} from './weather.js';
 import {roadExit} from './road-layout.js';
 import {settleFavour, departureDay, teachingOn} from './village-life.js';
+import {FARMS} from './neighbours.js';
 
 // Campinas, 2026. See docs/economy-work.md for the construction agreement,
 // October Novo Caged hiring wages and assumptions for occasional paid shifts.
@@ -50,14 +51,15 @@ const CYCLING_KMH = 15;
 function canCycle(s) {
   return s.worldSettings?.town !== 'remote' && s.materials?.bicycle > 0 && equipmentSummary(s, 'bicycle').available > 0;
 }
-function commuteMinutes(s, bicycle, lift = false) {
+// `farm` is a neighbouring farm reached on foot.
+function commuteMinutes(s, bicycle, farm) {
+  if (farm) return FARMS[farm]?.walk ?? 25;
   const {km} = tripEstimate(s.worldSettings?.town);
   if (bicycle) return km / CYCLING_KMH * 60;
-  if (lift) return km / ECONOMY_REFERENCE.transport.roadKmPerHour * 60;
   return km / BUS_KMH * 60 + 2 * BUS_WAIT_MINUTES;
 }
 function shiftDuration(s, job, work) {
-  return (shiftHours(job, work.fullDay) + commuteMinutes(s, work.bicycle, work.favour) / 60) * HOUR;
+  return (shiftHours(job, work.fullDay) + commuteMinutes(s, work.bicycle, work.farm) / 60) * HOUR;
 }
 
 // The away interval includes both halves of the commute and the shift.
@@ -123,11 +125,11 @@ export function dayShiftOffer(s, r) {
   const favour = r.favourBooked || work?.favour;
   const bicycle = work ? !!work.bicycle : !favour && canCycle(s);
   const offer = {job: job.name, hours: shiftHours(job, fullDay), pay: shiftPay(job, fullDay),
-    fare: bicycle ? 0 : COMMUTE_FARE, day, bicycle, travelMinutes: commuteMinutes(s, bicycle, favour)};
+    fare: bicycle ? 0 : COMMUTE_FARE, day, bicycle, travelMinutes: commuteMinutes(s, bicycle, work?.farm || r.favourBooked)};
 
   if (favour) {
-    return {...offer, status: 'favour', available: false, job: 'Helping a neighbour', pay: 0, fare: 0,
-      reason: work ? 'Returning a day of help to the neighbours.' : 'Already booked to help the neighbours.'};
+    return {...offer, status: 'favour', available: false, job: 'A day at ' + FARMS[work?.farm || r.favourBooked].name, pay: 0, fare: 0,
+      reason: work ? 'Giving a day of work at ' + FARMS[work.farm].name + '.' : 'Already booked for a day at ' + FARMS[r.favourBooked].name + '.'};
   }
   if (work) {
     const reason = {
@@ -181,7 +183,7 @@ export function startOutsideWork(s, r, route) {
     r.outsideWorkBlocked = 'No walking route to the entrance.';
     return;
   }
-  // A day returned to a neighbour: they come by with a lift, and nobody is paid.
+  // A day given to a neighbouring farm: they walk there, and nobody is paid.
   const favour = !!r.favourBooked;
   const bicycle = !favour && canCycle(s);
   const bus = !favour && !bicycle;
@@ -192,6 +194,7 @@ export function startOutsideWork(s, r, route) {
   if (favour) {
     r.outsideWork.fullDay = true;
     r.outsideWork.favour = true;
+    r.outsideWork.farm = r.favourBooked;
     delete r.favourBooked;
   } else if (r.dayShiftBooked) {
     r.outsideWork.fullDay = true;
@@ -254,7 +257,7 @@ export function outsideWorkStep(s, r, dt, go, say, format) {
     if (work.favour) {
       r.outsideWork = null;
       r.action = 'idle';
-      settleFavour(s, r, say);
+      settleFavour(s, r, work.farm, say);
       return;
     }
     if (work.exports) returnUnsoldFood(s, work);
@@ -300,6 +303,7 @@ export function validOutsideWork(s) {
     if (work.bicycle !== undefined && (typeof work.bicycle !== 'boolean' || (work.bicycle && (work.favour || work.fareDue)))) return false;
     if (work.fareDue !== undefined && typeof work.fareDue !== 'boolean') return false;
     if (work.favour !== undefined && (typeof work.favour !== 'boolean' || (work.favour && work.fareDue))) return false;
+    if (!!work.favour !== !!FARMS[work.farm] || (!work.favour && work.farm !== undefined)) return false;
     if (!Number.isInteger(work.day) || work.day !== r.lastOutsideDay || work.exit?.x !== roadExit(s).x || work.exit?.z !== roadExit(s).z) return false;
     if (work.tradeSettled !== undefined && (!work.exports || typeof work.tradeSettled !== 'boolean')) return false;
     if (work.exports !== undefined) {
