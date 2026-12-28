@@ -74,7 +74,7 @@ try{
   await open();
   await el('#alert-preference').selectOption('all');
   await close();
-  await change({food:45,money:1000});
+  await change({food:45,money:20000});
   await open();
   await el('[data-alert-view=resolved]').click();
   assert.equal(await el('.alert-history').count(),2);
@@ -87,7 +87,7 @@ try{
   await change({food:45});
   assert.match(await banner.innerText(),/No spending money/);
   assert(await banner.isVisible());
-  await change({money:1000});
+  await change({money:20000});
   // It says so when a problem clears while its banner is up, and leads to what was resolved.
   assert.match(await banner.innerText(),/Resolved\s+No spending money/);
   await el('#read-alert').click();

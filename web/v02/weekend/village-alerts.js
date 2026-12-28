@@ -47,12 +47,13 @@ export function storageProblem(s, sites = tendedProjects(s, PROJECTS)) {
 
 // Early enough for a few more shifts in town to change the outcome.
 const WARN_DAYS = 21;
-// The week ahead takes a look through every store and bed, and changes slowly: once a game hour is plenty.
+// The week ahead takes a look through every store and bed, and changes slowly: once a game hour is plenty, unless money comes or goes.
 const outlooks = new WeakMap();
 function daysOfSavings(s) {
+  const money = spendableMoney(s);
   let seen = outlooks.get(s);
-  if (!seen || s.time < seen.time || s.time - seen.time >= HOUR)
-    outlooks.set(s, seen = {time: s.time, days: savingsLast(weekAhead(s, PROJECTS, PROCESSES, MATERIALS))});
+  if (!seen || seen.money !== money || s.time < seen.time || s.time - seen.time >= HOUR)
+    outlooks.set(s, seen = {time: s.time, money, days: savingsLast(weekAhead(s, PROJECTS, PROCESSES, MATERIALS))});
   return seen.days;
 }
 
