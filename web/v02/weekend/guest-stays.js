@@ -307,6 +307,7 @@ export function guestStatus(s, p) {
   return {state: 'Open to guests', reason: `No booking for now. ${bed}`};
 }
 // Guests to draw, in the shape of communityVisitors().
+// ownWalk: guests walk themselves to the gate, so when unlisted (indoors or gone) they are simply not drawn.
 export function stayingGuests(s) {
   if (!s.lodging) return [];
   const out = [];
@@ -317,7 +318,7 @@ export function stayingGuests(s) {
       const item = ITINERARY[g.next], there = g.begun !== null;
       if (g.gone || s.time < g.setOff || there && HIDDEN.includes(item.kind)) return;
       const ahead = g.walk[0], company = stay.guests[k ? 0 : 1];
-      out.push({key: `stay:${p.id}:${stay.week}:${k}`, look: g.look, ...(g.person && {person: g.person}), x: g.x, z: g.z,
+      out.push({key: `stay:${p.id}:${stay.week}:${k}`, look: g.look, ownWalk: true, ...(g.person && {person: g.person}), x: g.x, z: g.z,
         facing: ahead || there && g.facing || company || {x: p.x, z: p.z},
         pose: ahead ? 'walk' : !there ? 'look' : g.pose || (item.kind === 'meal' ? 'eat' : item.kind === 'outing' ? 'look' : 'chat')});
     });
