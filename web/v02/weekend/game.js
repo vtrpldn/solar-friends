@@ -2265,7 +2265,7 @@ for (const [field, results] of [['build-search', '#build-list button:not([hidden
 
 $("town").onclick = () => {
   const material = $("purchase").value;
-  if (supplyRun(s, material)) {
+  if (supplyRun(s, material, null, false, true)) {
     message(s.log[0]);
     persist();
     renderUI();

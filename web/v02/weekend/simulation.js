@@ -1777,11 +1777,17 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
 function disposalSite(s,node,start){
   const pits=Object.values(s.disposal||{});
   const wells=nodeIndex(s.infrastructure).live.filter(n=>n.kind==='well'||n.kind==='groundwater-well');
+  // People walk over paths and between beds, so occupied() leaves them open.
+  const used=new Set();
+  for(const p of tendedProjects(s,PROJECTS)){
+    const [w,d]=footprint(p);
+    for(let a=0;a<w;a++)for(let b=0;b<d;b++)used.add((p.x+a)+','+(p.z+b));
+  }
   for(let radius=2;radius<=32;radius++)for(let dx=-radius;dx<=radius;dx++)for(const dz of [-radius,radius]){
     for(const [a,b] of [[dx,dz],[dz,dx]]){
       const x=Math.round(start.x)+a,z=Math.round(start.z)+b;
       if(x<=CELL_MIN||x>=CELL_MAX||z<=CELL_MIN||z>=CELL_MAX||
-        riverBankAt(x,z,10,s.landSeed)||coastAt(x,z,10,s.landSeed)||occupied(s,x,z))continue;
+        riverBankAt(x,z,10,s.landSeed)||coastAt(x,z,10,s.landSeed)||used.has(x+','+z)||trackAt(s,x,z)||occupied(s,x,z))continue;
       if(wells.some(w=>Math.hypot(w.x-x,w.z-z)<6)||pits.some(p=>p.x===x&&p.z===z))continue;
       if(route(s,start,{x,z},true))return {x,z};
     }
@@ -3172,32 +3178,39 @@ function orderPrice(s,id){
 }
 // Purchases on a shared trip and repeat orders draw on the same allowance.
 // A project order already has a separate bill. Food has its own daily mandate.
-function authorizedSupplies(s,material,price,order){
+// `asked` marks an order the player placed. Anything else comes from a planner,
+// which stays quiet for a while after a refusal.
+function authorizedSupplies(s,material,price,order,asked=false){
  const c=s.commons;
  if(!c)return order();
+ const approve=label=>!asked&&declined(s,material)?'Declined for now.':
+   gate(s,'purchase',[material],['spending'],label,price,asked?'Player':'Automatic');
  const grocery=purchaseCategory(material)==='household';
  if(grocery){
    // A household shortfall can be covered immediately. Stocking up must
    // respect the agreement, including when the planner initiates the order.
    if(foodReserve(s)<s.people.length*3)return order();
    if(c.rules.target!=='Buy no food'&&price<c.rules.limit)return order();
-   const pending=gate(s,'purchase',[material],['spending'],'Stock up on '+MATERIALS[material].name+' · '+brl(price),price);
-   if(pending)return false;
+   if(approve('Stock up on '+MATERIALS[material].name+' · '+brl(price)))return false;
    return order();
  }
- const spent=c.supplies?.period===c.since?c.supplies.cents:0;
+ // The allowance renews every week of a review period, however long it is.
+ // Leftover days at the end belong to the last week.
+ const week=Math.min(Math.floor((clock(s.time).absoluteDay-c.since)/7),Math.floor(c.rules.period/7)-1);
+ const period=c.since+7*Math.max(0,week);
+ const spent=c.supplies?.period===period?c.supplies.cents:0;
  const total=spent+Math.round(price*100);
- if(total>=Math.round(c.rules.limit*100)&&gate(s,'purchase',[material],['spending'],
-    'Buy '+MATERIALS[material].name+' · '+brl(price)+' · '+brl(total/100)+' in supplies this period',price))return false;
+ if(total>=Math.round(c.rules.limit*100)&&
+    approve('Buy '+MATERIALS[material].name+' · '+brl(price)+' · '+brl(total/100)+' in supplies this week'))return false;
  const before=s.money;
  if(!order())return false;
- c.supplies={period:c.since,cents:spent+Math.max(0,Math.round((before-s.money)*100))};
+ c.supplies={period,cents:spent+Math.max(0,Math.round((before-s.money)*100))};
  return true;
 }
-export function supplyRun(s,material="wood",project=null,saleOnly=false){
+export function supplyRun(s,material="wood",project=null,saleOnly=false,asked=false){
  const order=()=>orderSupplies(s,material,project,saleOnly,MATERIALS[material]);
  if(!s.commons||project||saleOnly||!MATERIALS[material]?.quantity)return order();
- return authorizedSupplies(s,material,orderPrice(s,material),order);
+ return authorizedSupplies(s,material,orderPrice(s,material),order,asked);
 }
 function addReturnPickup(s,trip,material,item){
  if(!trip?.saleOnly||!item?.quantity||!fitsCargo({[material]:item.quantity})||
@@ -4770,7 +4783,7 @@ const herdApi={
     const item=MATERIALS[id],blocked=groceryBlocker(s,item,id);
     if(blocked)return blocked;
     if(spendableMoney(s)<item.price+pickupFare(s,id,MATERIALS))return `Needs ${brl(item.price+pickupFare(s,id,MATERIALS))} including transport.`;
-    return supplyRun(s,id)?'':'The order could not be placed. Check Resources for vehicles and storage.';
+    return supplyRun(s,id,null,false,true)?'':'The order could not be placed. Check Resources for vehicles and storage.';
   },
   say:(s,p,text)=>say(s,`${projectLabel(p,PROJECTS)}: ${text}`),
 };
@@ -6404,7 +6417,7 @@ import {setShift,shiftNet,shiftHours} from './shift-roster.js';
 import {choose as chooseRemedy} from './roda-choices.js';
 import {deliveryFare} from './physical-trade.js';
 import {quoteTrial,releaseQuote,settleQuote} from './trial-budget.js';
-import {gate,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
+import {gate,declined,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
 import {seedId} from './crops.js';
 import {seedUnits,setCropPlan} from './cultivation.js';
 import {URGENT,errandTurn,dropErrand,carriesGoods,errandLabel,validErrands} from './errands.js';
@@ -6465,7 +6478,12 @@ function applyDecision(s,p){
  case 'procurement':s.autoBuy=a[0];return '';
  case 'purchase':{
   if(!MATERIALS[a[0]]?.quantity||Math.round(orderPrice(s,a[0])*100)>p.cap)return 'Order price changed. Request a new quote.';
-  return supplyRun(s,a[0])?'':'Order unavailable. Review opening hours, cash and transport.';
+  if(!marketOpen(s))return {wait:'Agreed · the order goes out when the shops open at 07:00'};
+  if(supplyRun(s,a[0]))return '';
+  const item=MATERIALS[a[0]];
+  if(spendableMoney(s)<orderPrice(s,a[0]))return 'Savings cannot cover this order.';
+  if(storedMaterials(s)+inboundStock(s)+item.quantity>storageCapacity(s))return 'Make room in stores before ordering.';
+  return {wait:'Agreed · '+(groceryBlocker(s,item,a[0])||'Waiting for a car and driver.')};
  }
  case 'judgment':{
   const entry=c.reviews.find(v=>v.day===a[0]);

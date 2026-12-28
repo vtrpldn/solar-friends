@@ -6,6 +6,7 @@ import {HINTS, BUILDING_HINTS} from '../web/v02/weekend/hint-texts.js';
 import {SCREENS} from '../web/v02/weekend/management.js';
 import {PROJECTS} from '../web/v02/weekend/simulation.js';
 import {village} from './fixtures.mjs';
+import {found} from '../web/v02/weekend/commons.js';
 
 const folder = new URL('../web/v02/weekend/', import.meta.url), ids = Object.keys(HINTS);
 const placed = new Set([...Object.keys(SCREENS), ...Object.values(BUILDING_HINTS)]);
@@ -22,7 +23,10 @@ assert.deepEqual(ids.filter(id => !placed.has(id)), [], 'Hints that no screen sh
 const kinds = new Set(Object.entries(PROJECTS).map(([key, p]) => p.kind || key));
 for (const kind of Object.keys(BUILDING_HINTS)) assert(kinds.has(kind), `No building of kind ${kind}`);
 
-for (const s of [village().s, village({sandbox: true}).s]) {
+const chartered = village({story: true}).s;
+assert(found(chartered));
+for (const id of ['roda', 'goals']) assert(/agreement/.test(HINTS[id].text(chartered).join(' ')), `${id} explains the agreement`);
+for (const s of [village().s, village({sandbox: true}).s, chartered]) {
   for (const [id, hint] of Object.entries(HINTS)) {
     const lines = hint.text(s), text = lines.join(' ');
     assert(hint.title && lines.every(Boolean), id);

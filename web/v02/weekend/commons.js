@@ -196,7 +196,7 @@ function describe(s,p){
  p.reasons=reasons;p.alternatives=alternatives;
 }
 
-export function gate(s,type,args,subjects,label,estimate=0){
+export function gate(s,type,args,subjects,label,estimate=0,asker='Player'){
  const c=s.commons;
  if(!c||s.mode==='sandbox'){
   if(s.foundingPending&&s.mode!=='sandbox')return 'Set the founding agreement in Neighbours → Weekly roda before deciding this.';
@@ -224,7 +224,7 @@ export function gate(s,type,args,subjects,label,estimate=0){
   const terms={type,args:copy(args),subjects:unique(subjects),rules:copy(c.rules),cap};
   if(!validTerms(terms))return 'Check the terms before requesting agreement.';
   const proposal=type==='field'&&c.suggestions?.find(v=>v.crop&&args[4].crops.includes(v.crop));
-  p={...terms,label,id:++c.serial,revision:1,at:s.time,proposer:proposal?.proposer||'Player',
+  p={...terms,label,id:++c.serial,revision:1,at:s.time,proposer:proposal?.proposer||asker,
     eligible:memberIds(s),replies:{},generated:{},status:'Waiting for residents',delegate:false};
   p.sites=siteTerms(s,p);describe(s,p);c.queue.push(p);
  }
@@ -233,7 +233,7 @@ export function gate(s,type,args,subjects,label,estimate=0){
 
 export function revise(s,p,args){
  if(!s.commons?.queue.includes(p)||!validTerms({...p,args}))return false;
- delete p.postponed;delete p.failure;delete p.allowTrial;delete p.mandate;delete p.ballot;
+ delete p.postponed;delete p.failure;delete p.waiting;delete p.allowTrial;delete p.mandate;delete p.ballot;
  if(p.type==='field'){
   p.subjects=p.subjects.filter(k=>k!=='water');
   if(args[4].irrigation!==false)p.subjects.push('water');
@@ -253,9 +253,14 @@ export function authorize(s,p,allowTrial=false){
  return '';
 }
 
+// The planners retry every few seconds. Once the player turns a purchase
+// down they stay quiet for a week. Asking for it by hand still works.
+const DECLINED_DAYS=7;
+export const declined=(s,material)=>(s.commons?.declined?.[material]??0)>today(s);
 export function closeProposal(s,p,result){
  const c=s.commons;
  if(!c.queue.includes(p))return;
+ if(result==='Withdrawn'&&p.type==='purchase'&&p.proposer==='Automatic')(c.declined??={})[p.args[0]]=today(s)+DECLINED_DAYS;
  const dissent=s.people.filter(r=>objection(p.replies[r.id])).map(r=>r.name+' — '+p.replies[r.id]);
  const decision=copy({id:p.id,type:p.type,day:today(s),revision:p.revision,label:p.label,replies:p.replies,eligible:p.eligible||memberIds(s),
   result,proposer:p.proposer,subjects:p.subjects,reasons:p.reasons||[],alternatives:p.alternatives||[],affected:p.affected||[],
@@ -382,7 +387,7 @@ export function evaluate(s,p,{stagger=false}={}){
 }
 
 function hold(p,reason){
- p.status=p.failure=reason;p.delegate=false;delete p.mandate;delete p.allowTrial;
+ p.status=p.failure=reason;p.delegate=false;delete p.waiting;delete p.mandate;delete p.allowTrial;
 }
 function signed(p){
  const m=p.mandate;
@@ -401,6 +406,8 @@ export function implement(s,p,apply){
  active.set(s,p);
  try{
   const error=apply(p);
+  // A closed shop or a busy driver delays an agreed action. The approval stands.
+  if(error?.wait){p.status=p.waiting=error.wait;return;}
   if(error)return hold(p,error);
   if(p.type==='rota')s.commons.teamRequired=!!p.args[0].length;
   closeProposal(s,p,'Agreed and applied once · revision '+p.revision);
@@ -477,7 +484,12 @@ export function councilStep(s,apply,say){
   if(!ready&&p.type==='field'&&p.allowTrial&&Object.values(p.results).includes('Held')){
    amendTrial(s,p,say);continue;
   }
-  if(ready&&p.delegate){implement(s,p,apply);say(s,c.queue.includes(p)?p.status:c.history[0]);}
+  if(ready&&p.delegate){
+   const waited=p.waiting;
+   implement(s,p,apply);
+   if(!c.queue.includes(p))say(s,c.history[0]);
+   else if(!waited||!p.waiting)say(s,p.status);
+  }
  }
  if(c.assessedDay!==day){initiative(s,c,day);c.assessedDay=day;}
 }

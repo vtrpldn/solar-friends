@@ -5,7 +5,7 @@ import {names} from '../residents/roster.js';
 import {brl} from './money.js';
 import {amount} from './amounts.js';
 
-export const nameOf = id => names[id] || (id === 'Player' ? 'You' : id);
+export const nameOf = id => names[id] || (id === 'Player' ? 'You' : id === 'Automatic' ? 'automatic purchases' : id);
 export const title = s => s.charAt(0).toUpperCase() + s.slice(1);
 export const litres = n => amount(n,1)+' L';
 export const dimension = (size,rotation=0) => (rotation%2?[...size].reverse():size).map(n=>n*2).join(' × ')+' m';

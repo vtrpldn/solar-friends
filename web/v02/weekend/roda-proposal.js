@@ -167,10 +167,13 @@ export function proposalCard(parent,s,p,submit){
  if(p.failure)add(box,'p','Resolve the cause, then ask the group to reconsider.');
  const footer=row(box);
  if(!field)action(footer,'Authorize if agreed',()=>{submit(policy.authorize(s,p)||'Delegated. Close the Almanac and resume time for replies.',p.id);},'roda-primary').disabled=p.delegate;
- if(p.delegate)action(footer,'Pause delegation',()=>{p.delegate=false;p.allowTrial=false;delete p.mandate;submit('Delegation paused. The community will wait for your approval.',p.id);});
+ if(p.delegate)action(footer,'Pause delegation',()=>{p.delegate=false;p.allowTrial=false;delete p.waiting;delete p.mandate;submit('Delegation paused. The community will wait for your approval.',p.id);});
  if(!p.postponed)action(footer,'Postpone one week',()=>{
-  p.postponed=s.time+7*DAY;p.delegate=false;p.allowTrial=false;delete p.mandate;p.status='Postponed one week';submit('Postponed. Return in a week to decide.',p.id);
+  p.postponed=s.time+7*DAY;p.delegate=false;p.allowTrial=false;delete p.waiting;delete p.mandate;p.status='Postponed one week';submit('Postponed. Return in a week to decide.',p.id);
  });
  action(footer,'Reconsider',()=>{policy.revise(s,p,p.args);submit('The group will reply again.',p.id);});
- action(footer,'Withdraw',()=>{policy.closeProposal(s,p,'Withdrawn');submit('Proposal withdrawn.');},'roda-withdraw');
+ action(footer,'Withdraw',()=>{
+  policy.closeProposal(s,p,'Withdrawn');
+  submit(p.type==='purchase'&&p.proposer==='Automatic'?'Proposal withdrawn. Automatic purchases will not ask for this again for a week.':'Proposal withdrawn.');
+ },'roda-withdraw');
 }
