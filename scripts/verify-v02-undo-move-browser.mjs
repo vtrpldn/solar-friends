@@ -31,7 +31,7 @@ try{
   await shot('favour');
   await keep.click();
   assert.equal(await keep.count(),0);
-  assert(await page.locator('[data-neighbour="send"]').isEnabled());
+  assert(await page.locator('[data-neighbour="send-acude"]').isEnabled());
   await page.keyboard.press('Escape');
   await page.keyboard.press('z');
   await page.locator('.visit-site[data-site="'+shop.id+'"]').click();
