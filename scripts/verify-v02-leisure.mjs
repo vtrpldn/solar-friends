@@ -89,7 +89,7 @@ for(const key of venues){
 for(const key of ['music-gazebo','dance-courtyard']){
  const {s,p}=scene(key);
  assert(eventSites(s,'festa',PROJECTS).includes(p));
- assert.equal(planEvent(s,'festa',{site:p.id,day:0,guests:4},PROJECTS),'');
+ assert.equal(planEvent(s,'festa',{site:p.id,day:0,farms:['acude']},PROJECTS),'');
  assert.match(removeProject(s,p.id,'demolish'),/planned event/);
  assert.match(moveProject(s,p.id,44,18),/planned event/);
  assert(restore(save(s)));
