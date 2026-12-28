@@ -19,6 +19,7 @@ import {showStrays} from './stray-look.js';
 import {renderQuintal} from './quintal-ui.js';
 import {everydaySignature} from './everyday-places.js';
 import {swapVisitors} from './swap-corner.js';
+import {stayingGuests} from './guest-stays.js';
 import {renderEveryday} from './everyday-ui.js';
 import {renderSeedHouse} from './seed-house-ui.js';
 import {renderLeisure} from './leisure-ui.js';
@@ -810,7 +811,7 @@ function makeActor(r,index){
 }
 const actors=s.people.map(makeActor);
 const visitors = createVisitors(scene, { world, finish: paintVillageModel,
-  extra: s => s.projects.flatMap(p => p.swap ? swapVisitors(s, p, footprint(p), MATERIALS) : []) });
+  extra: s => [...stayingGuests(s), ...s.projects.flatMap(p => p.swap ? swapVisitors(s, p, footprint(p), MATERIALS) : [])] });
 const utilityLights = [], emitters = new Map();
 scene.add(lampGlints);
 // Connection diagrams belong to the Water and Power lenses, not the world.

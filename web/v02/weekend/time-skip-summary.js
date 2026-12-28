@@ -13,6 +13,7 @@ const MONEY_ROWS = [
   ['outsideWork', 'Paid shifts outside the village'],
   ['sales', 'Surplus sold in town'],
   ['courses', 'Courses taught'],
+  ['guests', 'Overnight guests'],
   ['household', 'Food bought'],
   ['purchases', 'Supplies bought'],
   ['construction', 'Building materials'],

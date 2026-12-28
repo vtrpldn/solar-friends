@@ -111,7 +111,7 @@ Four beds of 4.5 m². Residents who like growing, nature or food take one in the
 - Strain rates and venue rates are authored game values.
 - Residents break off from a festa or roda only for a pressing bodily need, and return while it lasts. At a festa, each resident gets one chance to eat on arrival. Neighbours eat at 18:00. Only attendees count toward the food shortage penalty. A friends-only festa uses firewood and June corn once the first friend arrives.
 - Rain halves the neighbours who come to a festa unless it is held in the community hall or music gazebo, and halves the pace of neighbours at a mutirão. The Neighbours screen estimates the share of a building a mutirão would add on a dry day.
-- Guest stays are not modeled. The only craft sold at the roadside is the harvest basket.
+- The only craft sold at the roadside is the harvest basket. Guests who stay the night have [rules of their own](guest-stays.md).
 - In sandbox, events run with unlimited food and no money changes hands.
 
 ## Checks

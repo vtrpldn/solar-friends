@@ -38,7 +38,8 @@ const GROWING=Object.keys(HELPS.food);
 const isTent=key=>key.startsWith('canvas-tent');
 const complete=(p,defs)=>p.work>=defs[p.key].work;
 const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
-const bedsIn=(p,defs)=>defs[p.key].kind==='home'?defs[p.key].beds||2:isTent(p.key)?defs[p.key].beds||2:0;
+// Beds kept for paying guests are not beds for residents.
+const bedsIn=(p,defs)=>p.lodging?0:defs[p.key].kind==='home'?defs[p.key].beds||2:isTent(p.key)?defs[p.key].beds||2:0;
 
 // A quarter of the irrigated beds wilting: hands alone no longer keep the fields watered.
 function cropsWilting(s,built){

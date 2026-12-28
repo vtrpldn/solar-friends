@@ -57,7 +57,8 @@ export function createVisitors(scene, { world, finish = model => model, extra = 
     g.visible = true;
     g.position.copy(world(at.x, at.z));
     const to = world(towards.x, towards.z);
-    if (to.x !== g.position.x || to.z !== g.position.z) g.rotation.y = Math.atan2(to.x - g.position.x, to.z - g.position.z);
+    // The last step of a walk ends on the spot it was facing. Keep the heading.
+    if (Math.hypot(to.x - g.position.x, to.z - g.position.z) > .05) g.rotation.y = Math.atan2(to.x - g.position.x, to.z - g.position.z);
     animateResident(g.rig, pose, pose === 'dance' ? time : time + look * 1.3, dt);
   };
   return {

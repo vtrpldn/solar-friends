@@ -17,7 +17,7 @@ import { projectName, projectLabel, numberProject, numberProjects } from "./proj
 import { brl } from "./money.js";
 import {herdStep,growHerd,shrinkHerd,ANIMAL_STOCK} from './herds.js';
 import {shelterGoats,rehouseGoats,ensureAnimalCare,animalAvailable,collectable,collectAnimal,validAnimalCare,animalWaitText} from './animal-care.js';
-import {packDrinkingWater,hydrationWorkFactor} from './hydration.js';
+import {drinkWater,packDrinkingWater,hydrationWorkFactor} from './hydration.js';
 import {riverPowerPreview} from './river-power.js';
 import {survey,validNature} from './ecology.js';
 import {isReplant,plantSeedling,regrowTrees,replantError,timberFrom} from './replanting.js';
@@ -66,6 +66,7 @@ import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
 import {communityStep, validCommunity, eventSiteError, weeklyLetters} from "./village-life.js";
+import {forGuests, guestLetters, guestStatus, guestStep, prepareRecipe, setGuestPlace as openToGuests, toPrepare, validGuestStays} from "./guest-stays.js";
 import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
 import {leisureHour,validInvitation} from './leisure.js';
 import {coolStoredFood} from './cold-storage.js';
@@ -75,7 +76,7 @@ import {recordProduction,validProductionAccounting} from './production-accountin
 import {applyConstructionTimes} from '../library/construction-times.js';
 import {holdsSite,validStacks} from './curing-stacks.js';
 import {applyConstructionSpecs,migrateConstructionLabor,CONSTRUCTION_LABOR_VERSION} from './construction-specs.js';
-import {depositWaste,serviceVolume,settlePits,emptyingWork,needsEmptying,toiletOpen,toiletSpace,toiletWaste} from './sanitation.js';
+import {depositWaste,isToilet,serviceVolume,settlePits,emptyingWork,needsEmptying,toiletOpen,toiletSpace,toiletWaste} from './sanitation.js';
 import {collectionBudget,spendableMoney} from './procurement-budget.js';
 import {cargoSize,returnPickup,openTrip,pickupFare,errandFare,foodPurchaseLimit,reserveExport,pendingExports,loadExports,settleExports,validTrade,transportCost,fitsCargo,blueprintManifest,projectFreight} from './physical-trade.js';
 import {recordEvent} from './event-history.js';
@@ -105,7 +106,7 @@ import {buildOrder,takeStock,tidyQueue,putFirst,unqueue,shiftQueued,sortByOrder,
 import {needsTimeOff,countWeariness,validTimeOff} from './time-off.js';
 import {assignmentScore,discipline,level,practise,migratePractice,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
-import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, inviteConversation, mealToTry } from "./resident-needs.js";
+import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, canWash, inviteConversation, mealToTry } from "./resident-needs.js";
 import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
@@ -627,7 +628,7 @@ export function productionBlocker(s, site, recipe) {
     !p || p.removal ||
     !def ||
     p.work < PROJECTS[p.key].work ||
-    PROJECTS[p.key].kind !== def.kind
+    (def.guestBeds ? !toPrepare(s,PROJECTS).includes(p) || prepareRecipe(p) !== recipe : PROJECTS[p.key].kind !== def.kind)
   )
     return "Choose a completed compatible building.";
   if(def.muck){
@@ -883,6 +884,7 @@ export function buildingOperatingStatus(s,p,selectedJob=null) {
     if(node?.demand && !node.power)return result('Waiting for power','The filter needs electricity to run.');
     return result(node?.demand?'Desalinating':'Ready','The filter supplies clean water to the village.');
   }
+  if(p.lodging){const {state,reason}=guestStatus(s,p);return result(state,reason);}
   if(gatheringStatus(s,p))return result(gatheringState(s,p),gatheringStatus(s,p));
   if(p.readyAt>s.time)return result('Growing',`Ready in about ${Math.ceil((p.readyAt-s.time)*.45)} game minutes.`);
   if(def.kind==='home'&&!p.replenish)return result('Ready','Ready for residents to rest in.');
@@ -1230,7 +1232,7 @@ function workSite(s,id){
 function isIndoorWork(s, op) {
   if (op.water) return false;
   const site = workSite(s,op.site);
-  return !!site && (site.key === 'greenhouse' || ['kitchen','camp-kitchen','workshop','seed-house','carpentry','weaving','drying-rack','earthworks','kiln'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
+  return !!site && (site.key === 'greenhouse' || !!PROCESSES[op.recipe]?.guestBeds || ['kitchen','camp-kitchen','workshop','seed-house','carpentry','weaving','drying-rack','earthworks','kiln'].includes(PROJECTS[site.key].kind) || !!PROCESSES[op.recipe]?.craft);
 }
 // Residents stop taking new work after dusk and while it rains. Arrival is the
 // exception: until the camp has somewhere to sit, a roof and covered stores they keep going.
@@ -1767,6 +1769,13 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
   if(op.work>=recipe.work*(BIOLOGY[op.recipe]?.plantingFraction??.5) && beginBiology(s,op,r))return true;
   if(op.farm?.action==='plant'&&op.work<recipe.work)p.cultivation.beds[op.farm.bed].stage='planted';
   if (op.work >= recipe.work) {
+    if(recipe.guestBeds){
+      // Made beds leave nothing to carry back.
+      if(p.lodging)p.lodging.ready=true;
+      op.work=recipe.work;op.done=true;r.operation=null;r.target=null;r.cargo=false;
+      say(s,`${r.name} made up the beds in ${projectLabel(p,PROJECTS)} for guests.`);
+      return true;
+    }
     if(isFishing(op.recipe))landCatch(s,op.recipe);
     if(op.farm)finishFarmJob(s,p,op);
     if(s.mode==='sandbox'&&farmProducts[PROJECTS[p.key].kind]===op.recipe)p.lastSandboxHarvest=s.time;
@@ -2340,7 +2349,7 @@ export function packGear(s,index){
     // The same shelter residents fall back on at bedtime. A home that is being
     // moved or taken down has no beds to offer tonight.
     const homes=new Set(availableHomes(s).map(p=>p.id));
-    const canvas=tendedProjects(s,PROJECTS).filter(p=>p.key.startsWith('canvas-tent')&&!p.removal&&p.work>=PROJECTS[p.key].work)
+    const canvas=tendedProjects(s,PROJECTS).filter(p=>p.key.startsWith('canvas-tent')&&!p.removal&&!forGuests(p)&&p.work>=PROJECTS[p.key].work)
       .reduce((n,p)=>n+(PROJECTS[p.key].beds||2),0);
     if(beds+canvas<s.people.filter(r=>!homes.has(r.home)).length)return 'Assign more residents to homes before packing this tent.';
   }
@@ -4211,8 +4220,9 @@ export function restingDoor(s, i) {
   if (!p) return campRestEntrances.get(r)||tentDoor(s,i);
   return buildingFront(p);
 }
+// Homes for residents. One that is open to guests is not.
 export function availableHomes(s) {
-  return s.projects.filter(p => !p.removal && PROJECTS[p.key]?.kind === 'home' && p.work >= PROJECTS[p.key].work);
+  return s.projects.filter(p => !p.removal && !forGuests(p) && PROJECTS[p.key]?.kind === 'home' && p.work >= PROJECTS[p.key].work);
 }
 export function homeResidents(s, id) {
   return s.people.filter(r => r.home === id);
@@ -4227,7 +4237,12 @@ export function applicants(s){
   if(s.mode==='sandbox')return pool.filter(id=>!members.has(id));
   if(!pool.length)return [];
   return Array.from({length:Math.min(weeklyLetters(s),pool.length)},(_,i)=>pool[(week*3+i)%pool.length])
-    .filter(id=>!members.has(id));
+    .concat(guestLetters(s))
+    .filter((id,i,all)=>!members.has(id)&&all.indexOf(id)===i);
+}
+// Opens a home or tent to paying guests, changes what they are fed, or with meals null closes it.
+export function setGuestPlace(s,id,meals){
+  return openToGuests(s,s.projects.find(p=>p.id===id),meals,PROJECTS);
 }
 export function homeReachable(s,home,r){
   const door=buildingFront(home);
@@ -4381,7 +4396,7 @@ export function assignHome(s, residentId, homeId) {
   return '';
 }
 function restoreHomeAssignments(s) {
-  const counts = new Map(), homes = new Map(s.projects.filter(p=>PROJECTS[p.key]?.kind==="home"&&p.work>=PROJECTS[p.key].work).map(p => [p.id, p]));
+  const counts = new Map(), homes = new Map(s.projects.filter(p=>PROJECTS[p.key]?.kind==="home"&&!forGuests(p)&&p.work>=PROJECTS[p.key].work).map(p => [p.id, p]));
   for (const r of s.people) {
     const home = homes.get(r.home), count = counts.get(r.home) || 0;
     if (!home || count >= (PROJECTS[home.key].beds || 2)) r.home = null;
@@ -4399,7 +4414,7 @@ function chooseRestingPlace(s, r, i) {
   r.restSite=null;
   const choices = s.projects.filter(
     (p) =>
-      !p.removal && p.work >= PROJECTS[p.key].work &&
+      !p.removal && !forGuests(p) && p.work >= PROJECTS[p.key].work &&
       (PROJECTS[p.key].kind === "home" || p.key.startsWith("canvas-tent")) &&
       s.people.filter((other) => other !== r && (other.restSite === p.id || other.home === p.id))
         .length < (PROJECTS[p.key].beds || 2),
@@ -4769,6 +4784,7 @@ const TICK_STEPS = [
   ['sales', salesStep],
   ['friendships', friendshipStep, SLOW],
   ['planning', planningStep, SLOW],
+  ['guests', guestsTickStep, SLOW],
   ['resident needs', residentNeedsStep],
   ['trips', tripStep],
   ['residents', residentsStep],
@@ -5121,6 +5137,105 @@ function planningStep(s, ctx) {
     const purchase=shopForCrafts(s,PROJECTS,PROCESSES,MATERIALS,craftShoppingApi);
     if(purchase)say(s,PROCESSES[purchase.key].name+' · '+MATERIALS[purchase.id].name+' ordered for '+brl(purchase.cost)+' including transport.');
   }
+}
+
+// Moves a visitor, who is nobody's resident, along the ordinary paths at a walking pace.
+// True once there, null when there is no way.
+const VISITOR_PACE=.9;
+export function walkVisitor(s,g,target,dt){
+  let left=dt*VISITOR_PACE;
+  if(Math.hypot(g.x-target.x,g.z-target.z)<.03){g.walk=[];return true;}
+  const last=g.walk.at(-1);
+  if(!last||last.x!==target.x||last.z!==target.z){
+    const path=route(s,g,target);
+    if(!path)return null;
+    g.walk=path;
+    // The search ends on the grid. The last pace goes to the exact spot.
+    const end=path.at(-1);
+    if(!end||end.x!==target.x||end.z!==target.z)path.push({x:target.x,z:target.z});
+  }
+  while(left>0&&g.walk.length){
+    const next=g.walk[0],distance=Math.hypot(next.x-g.x,next.z-g.z),step=Math.min(left,distance);
+    const point=distance?{x:g.x+(next.x-g.x)/distance*step,z:g.z+(next.z-g.z)/distance*step}:g;
+    // Something was built across the way: look for another next time.
+    if(!walkSegmentClear(s,g,point)){g.walk=[];return false;}
+    g.x=point.x;g.z=point.z;left-=step;
+    if(distance<=step+1e-6)g.walk.shift();
+  }
+  return !g.walk.length;
+}
+// What staying guests can find, reach and use. The rules are in guest-stays.js.
+const SIGHTS=['orchard','grove','quintal','coffee','goat_pasture','coop','apiary','greenhouse','garden','seed-house','workshop','square','fire-circle','community-hall','fishing-pier'];
+const isSight=(def,p)=>SIGHTS.includes(def.kind)||!!COMMUNITY[p.key]?.leisure||!!p.cultivation;
+const guestTable=(def,p)=>['table-canopy','camp-kitchen','picnic-table'].includes(p.key)||['square','kitchen'].includes(def.kind);
+const eveningPlace=(def,p)=>['fire-circle','square'].includes(def.kind)||!!COMMUNITY[p.key]?.leisure;
+function guestApi(s){
+  const spot=groundSpotFor(s),nodes=()=>nodeIndex(s.infrastructure).live.filter(n=>n.enabled!==false);
+  const near=(g,list)=>list.sort((a,b)=>Math.hypot(a.x-g.x,a.z-g.z)-Math.hypot(b.x-g.x,b.z-g.z)||a.id-b.id);
+  const places=test=>tendedProjects(s,PROJECTS).filter(p=>test(PROJECTS[p.key],p)&&!p.removal&&!p.natural&&p.work>=PROJECTS[p.key].work);
+  const beside=(g,k,p)=>{const at=spot(g,buildingFront(p),k*3);return at&&{...at,site:p.id,facing:{x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2}};};
+  const service=(g,own,test)=>{
+    for(const n of near(g,nodes().filter(test)).sort((a,b)=>(b.id===own.id)-(a.id===own.id))){
+      const at=n.id===own.id?buildingFront(own):utilitySpot(s,n,g);
+      if(at&&route(s,g,at,true))return {x:at.x,z:at.z,site:n.id};
+    }
+    return null;
+  };
+  return {
+    say,label:p=>projectLabel(p,PROJECTS),exit:()=>roadExit(s),door:buildingFront,
+    walk:(g,target,dt)=>walkVisitor(s,g,target,dt),
+    front:(p,k,g)=>spot(g,buildingFront(p),k*3),
+    toilet:(g,own,solid)=>{
+      const kind=solid?'bowels':'bladder',open=n=>toiletSpace(n)>=toiletWaste(s.infrastructure,n,kind);
+      const built=service(g,own,n=>isToilet(n.kind)&&open(n));
+      if(built)return built;
+      const camp=s.infrastructure.nodes[0];
+      if(!camp?.enabled||!open(camp))return null;
+      const at=s.gear?freeLatrine(s,g)?.site:spot(g,campLocation(s)||s.stock,8,true);
+      return at?{x:at.x,z:at.z,site:0}:null;
+    },
+    useToilet:(id,solid)=>{
+      const n=s.infrastructure.nodes[id];
+      if(!n?.enabled)return false;
+      const waste=toiletWaste(s.infrastructure,n,solid?'bowels':'bladder');
+      if(toiletSpace(n)<waste)return false;
+      n.water[3]+=waste;s.infrastructure.account.waterReceived+=waste;
+      return true;
+    },
+    washPlace:(g,own)=>service(g,own,n=>['home','wash-station','eco_toilet','camp'].includes(n.kind)&&canWash(s,n)),
+    wash:id=>{const n=s.infrastructure.nodes[id];return !!n?.enabled&&canWash(s,n)&&useWater(s,id,1);},
+    drink:g=>near(g,nodes().filter(n=>n.water[0]>=.5&&!['coop','goat_pasture','wetland'].includes(n.kind))).some(n=>drinkWater(s,n.id,.5)),
+    table:(g,k)=>{
+      const place=near(g,places(guestTable))[0];
+      return place?beside(g,k,place):spot(g,campLocation(s)||s.stock,k*3);
+    },
+    evening:(g,k)=>{
+      const party=(s.community?.events||[]).find(e=>e.kind==='festa'&&e.phase==='running'&&e.centre);
+      if(party){
+        const at=spot(g,party.centre,k*3+1)||spot(g,buildingFront(projectById(s,PROJECTS,party.site)),k*3);
+        if(at)return {...at,facing:{x:party.centre.x,z:party.centre.z},pose:'chat'};
+      }
+      const place=near(g,places(eveningPlace).filter(p=>!s.rain||COMMUNITY[p.key]?.sheltered))[0];
+      return place?beside(g,k,place):null;
+    },
+    sight:(g,k,index,seen)=>{
+      const river=nearestRiverAccess(s,g);
+      const all=[...places(isSight),...(river?[{id:-1,...river}]:[])],fresh=all.filter(p=>!seen.includes(p.id)),from=fresh.length?fresh:all;
+      for(let i=0;i<Math.min(6,from.length);i++){
+        const p=from[(index+i)%from.length];
+        const at=p.id===-1?spot(g,p,k*3):beside(g,k,p);
+        if(at)return {...at,site:p.id};
+      }
+      return null;
+    },
+  };
+}
+function guestsTickStep(s,ctx){
+  if(!s.lodging)return;
+  for(const p of toPrepare(s,PROJECTS))if(!s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water)){
+    if(!queueProduction(s,p.id,prepareRecipe(p)))s.operations.at(-1).auto=true;
+  }
+  guestStep(s,ctx.dt,PROJECTS,guestApi(s));
 }
 
 // Goals reached since the last look. See village-goals.js.
@@ -6412,6 +6527,7 @@ function restoreState(text, fail) {
       ['OutsideWork', () => validOutsideWork(s) && validDeclinedShifts(s)],
       ['Agreements',()=>validReaches(s)&&validCommons(s)&&migrateSoil(s)&&validSoil(s)],
       ['Community', () => validCommunity(s,PROJECTS)],
+      ['GuestStays', () => validGuestStays(s,PROJECTS)],
       ['Ties', () => validTies(s)],
       ['Goats', () => validGoats(s,PROJECTS)],
       ['Errands', () => validErrands(s,MATERIALS)],

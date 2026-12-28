@@ -74,7 +74,7 @@ function assign(s,r,kind,spot,details={}) {
 }
 // When someone is below the hydration warning threshold, leave a half-litre
 // drink at the source. Recheck after walking because supplies can change.
-function canWash(s,node){
+export function canWash(s,node){
  return node.water[0]>=1 && node.capacity[2]-node.water[2]>=.8 &&
    (node.water[0]>=1.5 || !s.people.some(needsDrinkingWater));
 }

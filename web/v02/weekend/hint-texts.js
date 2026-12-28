@@ -22,6 +22,7 @@ import {SWAP_OPENS, SPARE_SEEDS} from './swap-corner.js';
 import {LABEL_DAYS} from './shared-fridge.js';
 import {SEEDS_NEEDED, KEEP_SEEDS} from './own-plots.js';
 import {FARMS, SEED_FARM, FENCE_DAYS} from './neighbours.js';
+import {LAST_CHECK_IN, REVIEWS_KEPT, LETTER_DAYS as GUEST_LETTER_DAYS} from './guest-stays.js';
 import {LETTER_DAYS, HELPER_PACE, RAIN_PACE, COURSE_GAP_DAYS} from './village-life.js';
 import {FRIEND_HOURS, CLOSE_HOURS} from './friction.js';
 import {SPEAK_UP, ILL_PACE, LOW_PACE, TENT_DAYS, QUIET_DAYS} from './wellbeing.js';
@@ -58,7 +59,7 @@ export const HINTS = {
     'A building works when residents can walk to it, it has the supplies, power or water it needs, and it is switched on.',
     'Shelves close to where people live and work save them walking.']},
   finances: {title: 'Money', story: true, text: () => [
-    'Money comes in from work in town, courses, surplus sales and shared energy credits. It goes out on groceries, materials, transport and grid power.',
+    'Money comes in from work in town, courses, weekend guests, surplus sales and shared energy credits. It goes out on groceries, materials, transport and grid power.',
     'Residents build without pay. Growing food and making parts here saves cash but takes their time.']},
   food: {title: 'Food', story: true, text: s => [
     `Each resident eats three portions a day, so this village needs ${s.people.length * 3}. Crops, eggs and milk become meals in a kitchen.`,
@@ -159,6 +160,9 @@ export const HINTS = {
   festa: {title: 'How festas work', text: () => [
     'An evening of company and fun for everyone who comes. A farm that has eaten at your table lends more hands afterwards.',
     `Guests who go home hungry remember it. A festa with neighbours also brings one more letter a week for ${LETTER_DAYS} days.`]},
+  guests: {title: 'How weekend guests work', text: () => [
+    `They book midweek, walk in from the road, use your water and toilets, and pay when they leave. Beds not made by ${hour(LAST_CHECK_IN)} on Friday send them home.`,
+    `Bookings follow the last ${REVIEWS_KEPT} reviews. Guests are fed only when a plate is left for every resident. A guest who enjoyed it may write to join within ${GUEST_LETTER_DAYS / 7} weeks.`]},
   roda: {title: 'How the roda works', story: true, text: s => s.commons ? [
     'Under your agreement, new land use, larger purchases, new water uses and invitations need the residents’ consent. Cutting back food plans does not.',
     'Close the Almanac to hear replies, then authorize what was agreed. An approved order waits for the shops to open. Withdraw an automatic purchase and it stays quiet for a week.'] : [
