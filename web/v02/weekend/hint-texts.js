@@ -153,7 +153,10 @@ export const HINTS = {
   festa: {title: 'How festas work', text: () => [
     'An evening of company and fun for everyone who comes. Goodwill rises when neighbours are invited and fed.',
     'Running out of food upsets the guests, so check the stores first.']},
-  roda: {title: 'How the roda works', story: true, text: () => [
+  roda: {title: 'How the roda works', story: true, text: s => s.commons ? [
+    'Under your agreement, new land use, larger purchases, new water uses and invitations need the residents’ consent. Cutting back food plans does not.',
+    'Close the Almanac to hear replies, then authorize what was agreed. An approved order waits for the shops to open. Withdraw an automatic purchase and it stays quiet for a week.'] : [
+    'Adopt an agreement to decide together on land, water, spending and new members.',
     `Anyone who has lived with a problem for ${SPEAK_UP} hours can raise it on Sunday. Up to ${QUESTIONS} questions come to you.`,
     `If a need stays unmet and unanswered for weeks, someone may give notice: ${noticeDays('food')} days for food or water, ${noticeDays('rest')} for other needs.`]},
   invitations: {title: 'New residents', text: () => [
@@ -192,10 +195,13 @@ export const HINTS = {
     'Shared meals, evenings and venues give people that time.']},
 
   // Building and land
-  building: {title: 'How building works', text: () => [
+  building: {title: 'How building works', text: s => [
+    ...(s.commons ? ['Most new buildings go to the roda first.'] : []),
     'Placing a building makes a plan. Residents carry every load to the site, then put it up. Missing materials are bought if village auto-buy is on.',
     'Sites close to the stores need less walking. Think of power and water too: far from both, it needs its own line.']},
-  goals: {title: 'Goals', text: () => [
+  goals: {title: 'Goals', text: s => s.commons ? [
+    'Your agreement sets these: one measured priority and one commitment. They unlock nothing.',
+    'Each review compares the priority with recorded days, and residents judge the commitment. Propose other terms in the weekly roda.'] : [
     'Goals are suggestions. They unlock nothing, and any order works.',
     '“Do this next” puts a building at the front of the build queue, the same as pressing it there. “Undo” hands the choice back to the residents.']},
   alerts: {title: 'Alerts', text: () => [
@@ -270,7 +276,7 @@ export const HINTS = {
     'Connected toilets drain by pipe. Residents empty the others by hand. A biodigester also gives cooking gas after some weeks.']},
   toilet: {title: 'How toilets work', text: () => [
     'Solids stay in the tank and urine soaks away. A pipe to a biodigester or banana bed takes both. Nobody can use a toilet with a full tank.',
-    `Residents empty a tank once it is ${percent(SERVICE_AT)} full and bury the waste in a covered pit away from water.`]},
+    `Residents empty a tank once it is ${percent(SERVICE_AT)} full and bury the waste in a covered pit away from water, paths and beds.`]},
   kitchen: {title: 'How kitchens work', text: () => [
     'Residents bring ingredients, water and fuel or power, then cook a batch. With automatic food management they choose the recipe and the moment.',
     `Cooked meals keep ${FOOD_DAYS.meals} day. Dry the surplus or cook smaller batches.`]},

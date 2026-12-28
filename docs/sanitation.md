@@ -21,7 +21,7 @@ Until 27 December 2026 the camp tank held 8 L, a pee counted as 0.5 L and a bowe
 
 ## Where a load goes
 
-Open the Ecology lens to find the covered pit for a tank. The collector needs a reachable, unoccupied spot clear of river and coast buffers and at least six cells from wells. The pit blocks construction on its cell. New wells must respect the same separation. A transfer removes waste from the tank only if the entire load fits. Otherwise it stays in the tank. Treatment and new capacity can prevent a service backlog.
+Open the Ecology lens to find the covered pit for a tank. The collector needs a reachable, unoccupied spot clear of river and coast buffers, paths, beds and the farm track, and at least six cells from wells. The pit blocks construction on its cell. New wells must respect the same separation. A transfer removes waste from the tank only if the entire load fits. Otherwise it stays in the tank. Treatment and new capacity can prevent a service backlog.
 
 The game budgets at least 1,500 L per pit or four times the connected tank capacity, whichever is larger. Each day's deposits take 90 game days from the last delivery in that batch to free space. The ledger retains the settled amount. Old saves with one undated batch use the original pit opening time. The cleaning task includes the time to carry waste. It does not animate separate bucket trips.
 

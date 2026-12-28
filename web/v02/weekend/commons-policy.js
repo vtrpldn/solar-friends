@@ -89,7 +89,7 @@ export function validTerms(p){
 const validWork=rows=>members(rows)&&values(rows,row=>values(row,amount));
 const validReplies=rows=>members(rows)&&values(rows,value=>text(value));
 export const terms=p=>JSON.stringify([p.type,p.args,p.subjects,p.cap,p.rules]);
-const details=p=>optional(p.proposer,v=>v==='Player'||resident(v))&&
+const details=p=>optional(p.proposer,v=>['Player','Automatic'].includes(v)||resident(v))&&
  optional(p.affected,ids)&&optional(p.sponsors,ids)&&optional(p.reasons,lines)&&optional(p.alternatives,lines)&&
  optional(p.results,r=>object(r)&&Object.entries(r).every(([k,v])=>subjects.includes(k)&&['Held','Awaiting replies','Passed'].includes(v)))&&
  optional(p.original,o=>p.type==='field'&&object(o)&&count(o.revision)&&count(o.cap)&&validReplies(o.replies)&&Array.isArray(o.args)&&argsOK.field(o.args))&&
@@ -97,7 +97,7 @@ const details=p=>optional(p.proposer,v=>v==='Player'||resident(v))&&
 const validProposal=(s,p)=>validTerms(p)&&count(p.id)&&p.id>0&&p.id<=s.commons.serial&&count(p.revision)&&p.revision>0&&
  text(p.label,2000)&&text(p.status,2000)&&bool(p.delegate)&&amount(p.at)&&p.at<=s.time&&validReplies(p.replies)&&
  optional(p.ballot,v=>v===terms(p))&&details(p)&&optional(p.eligible,ids)&&
- optional(p.allowTrial,bool)&&optional(p.postponed,amount)&&optional(p.failure,v=>text(v,2000))&&
+ optional(p.allowTrial,bool)&&optional(p.postponed,amount)&&optional(p.failure,v=>text(v,2000))&&optional(p.waiting,v=>text(v,2000))&&
  optional(p.generated,validReplies)&&optional(p.mandate,m=>object(m)&&count(m.revision)&&count(m.cap)&&
  m.terms===terms(p)&&m.revision===p.revision&&m.cap===p.cap&&amount(m.reserve)&&m.reserve>=p.rules.reserve&&m.smaller===!!p.allowTrial);
 const validTrial=t=>object(t)&&[t.site,t.cap,t.spent].every(count)&&optional(t.held,h=>values(h,count))&&
@@ -115,6 +115,7 @@ export function validCommons(s){
  return object(c)&&c.version===1&&validRules(c.rules)&&[c.serial,c.since,c.next].every(count)&&amount(c.low)&&
    optional(c.waterByField,fields=>values(fields,f=>object(f)&&text(f.label)&&members(f.seconds)&&values(f.seconds,amount)))&&
    optional(c.supplies,v=>object(v)&&count(v.period)&&count(v.cents))&&
+   optional(c.declined,rows=>object(rows)&&Object.entries(rows).every(([key,day])=>id(key)&&count(day)))&&
    list(c.queue,32)&&c.queue.every(p=>validProposal(s,p))&&unique(c.queue.map(p=>p.id))&&
    list(c.history,32)&&c.history.every(h=>text(h,6000))&&list(c.reviews,24)&&c.reviews.every(validReview)&&
    list(c.trials,1024)&&c.trials.every(t=>validTrial(t)&&s.projects.some(b=>b.id===t.site&&b.key==='field'))&&unique(c.trials.map(t=>t.site))&&
