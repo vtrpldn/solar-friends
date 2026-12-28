@@ -82,7 +82,7 @@ Where each time comes from: [How long things take people](people-times.md). The 
 - Strain rates, goodwill terms and venue rates are authored game values.
 - Residents break off from a festa or roda only for a pressing bodily need, and return while it lasts. At a festa, each resident gets one chance to eat on arrival. Neighbours eat at 18:00. Only attendees count toward the food shortage penalty. A friends-only festa uses firewood and June corn once the first friend arrives.
 - Rain halves the neighbours who come to a festa unless it is held in the community hall or music gazebo, and halves the pace of neighbours at a mutirão. The Neighbours screen estimates the share of a building a mutirão would add on a dry day.
-- Guest stays, craft sales and a roadside stall are not modeled.
+- Craft sales and a roadside stall are not modeled. Guests who stay the night have [rules of their own](guest-stays.md).
 - In sandbox, events run with unlimited food and no money changes hands.
 
 ## Checks

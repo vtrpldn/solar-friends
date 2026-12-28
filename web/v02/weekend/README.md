@@ -136,6 +136,8 @@ Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations i
 
 **Neighbours** (O) is where the friends call a Saturday mutirão, offer a weekend course or hold a festa. The neighbours' goodwill decides how many people come, what the produce stall and café pay, and the terms for borrowed seeds. Now and then a neighbour asks for a favour; help received is repaid with a day of a resident's work. On Sundays the friends sit down for a roda and bring lasting problems to you for a decision. Someone ignored for weeks may leave. Rules, numbers and limits are in [village life](../../../docs/village-life.md); check with `node scripts/verify-v02-village-life.mjs`.
 
+**Weekend guests**, on the same page, opens a spare home or canvas tent to people who pay for their nights and meals, leave reviews and sometimes ask to join. Rules and numbers: [weekend guests](../../../docs/guest-stays.md).
+
 ## Water, power and sanitation
 
 When someone in the village drops below 30% hydration, residents leave at least half a litre for drinking at any facility they wash at. If a wash would use that reserve, they look for another facility or a reachable riverbank. Below 10% hydration, residents defer washing and leisure until they can drink. They can still fetch water and attend to other urgent physical needs.
