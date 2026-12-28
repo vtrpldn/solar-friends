@@ -8,7 +8,7 @@ Which building the village works on first, and why. The code is `web/v02/weekend
 | Group | Examples |
 | --- | --- |
 | Urgent | Drinking water for under 12 hours, food for under half a day, someone without a bed, no working toilet |
-| Eases a shortage | Water for under 36 hours, food for under a day, waste tanks almost full, buildings short of power, a delivery with nowhere to go, someone about to leave for want of leisure |
+| Eases a shortage | Water for under 36 hours, a quarter of the irrigated beds wilting, food for under a day, waste tanks almost full, buildings short of power, a delivery with nowhere to go, someone about to leave for want of leisure |
 | Basics still missing | No pump, garden, kitchen, home, toilet, washing place or electricity yet; stores almost full |
 | When there is time | Everything else |
 
@@ -18,6 +18,8 @@ Which building the village works on first, and why. The code is `web/v02/weekend
 Only as many homes as there are people without one count as a need. A garden never counts as urgent, because it feeds nobody this week.
 
 The village takes stock every ten game minutes, and a shortage has to show twice before the order changes. When urgent work, a shortage or the player's choice can start, builders on lesser jobs go over to it after putting down what they carry. A building that waits for materials keeps its place while builders do the next one that can start.
+
+Tending beds normally comes before building. The exception is a well or pump: while irrigated crops grow and it is the next building that can start, a third of the people at home, and at least one, build it instead of carrying water.
 
 The thresholds are estimates. `verify-v02-build-order.mjs` covers the rules.
 

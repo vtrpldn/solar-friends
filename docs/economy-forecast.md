@@ -15,6 +15,10 @@ Finances keeps up to 91 daily totals in centavos in addition to the bounded tran
 
 New building, courses and later sales are left out. It also says when money would run out. Past days appear next to it as a plain average, not as a forecast.
 
+Finances also turns the week into a pace: savings divided by the week's average daily loss. Below 21 days the village gets a warning, early enough for more town shifts to change the outcome. Harvests and building change the pace, so it is not a promise.
+
+**When the money is gone.** With under a day of food in the plan and no cash for the smallest order, residents offer a full-day shift for the next free morning, best paid first, until the wages due within a day and a half would buy a day of food. At least two in five stay home. Weekday wages already on the way count first. Someone who is ill, leaving or on the water rota is not asked, and a cancelled offer is not repeated that day. Nobody offers while automatic food buying is off. The code is `work-for-food.js`; `verify-v02-food-money.mjs` covers it.
+
 **Building and everyday money.** Building materials (`construction`) and the trips that bring them (`freight`) are kept apart from running costs. The figure under Savings is everyday money over the last 24 hours, never an hourly rate stretched from one purchase. "Available for building" is savings less held trips less the cash reserve, and is the same in Finances, the build catalog, site levelling and pipe or cable lines (`buildingMoney`).
 
 Measured in five simulated weeks (`scripts/verify-v02-money-figures.mjs` repeats two): with nobody in town the estimate matched the result, and with two people on full days it was within R$ 25. A week with a harvest ended R$ 259 better than estimated, because the surplus was sold.

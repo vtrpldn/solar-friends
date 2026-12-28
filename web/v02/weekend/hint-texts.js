@@ -126,7 +126,7 @@ export const HINTS = {
     'One drive brings back everything on order that fits in the car, except food, so the fare is paid once.']},
   'town-shifts': {title: 'Weekday shifts', story: true, text: () => [
     'Wages are the steadiest income, but someone in town cannot build, cook or farm that day. They come home tired.',
-    'If there is no money for food and little left in the stores, residents offer to take a paid day themselves. You can cancel it.',
+    'With no money for food and little in the stores, residents offer to take a paid day. You can cancel it.',
     'Compare the weekly pay with the grocery bill, and keep enough people here for the work you want done.']},
   budgets: {title: 'Spending limits', story: true, text: () => [
     'These limits hold back what residents buy and use on their own, so one bad day cannot empty your savings.',

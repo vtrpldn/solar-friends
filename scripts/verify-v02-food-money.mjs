@@ -79,6 +79,18 @@ const ripen=(s,beds)=>{for(const b of beds)Object.assign(b,{stage:'harvestable',
   for(const b of beds)b.irrigation=false;
   assert(villageShortages(s,PROJECTS).water.level<2,'rain-fed beds ask for no water');
 }
+{ // A thirsty field does not keep everybody carrying water while the well stands unbuilt.
+  const {s}=village({buildings:['camp-kitchen'],food:{food:40}});
+  const {beds}=field(s,'greens');
+  for(const b of beds)Object.assign(b,{stage:'growing',moisture:.1});
+  const well=addSite(s,'groundwater-well',{built:false,index:4});
+  advanceUntil(s,()=>s.people.some(r=>r.job===well.id),{seconds:DAY,message:'somebody starts on the well'});
+  advance(s,{seconds:2*DAY});
+  assert(well.delivered>0,'the well gets its materials');
+  assert(s.operations.some(o=>o.water&&o.water.to!==0),'the others go on watering');
+  assert(!beds.every(b=>b.stage==='failed'));
+  assert.equal(restoreWithReason(save(s)).error??null,null);
+}
 { // Falling savings are news weeks before they are gone.
   const pace=o=>savingsLast(weekAhead(o,PROJECTS,PROCESSES,MATERIALS)),funds=o=>villageAlerts(o).find(a=>a.id==='funds');
   const rich=village({buildings:['camp-kitchen'],money:10000}).s;assert(pace(rich)>30&&pace(rich)<200);assert(!funds(rich));

@@ -248,6 +248,14 @@ export function buildOrder(s,defs){
   }
   return list;
 }
+// The well or pump that would end carrying water to thirsty beds, when it is the next building
+// to start. Tending beds comes before building, so without this a village that plants first
+// hauls water all day and never digs the well that would free it.
+export function waterRelief(s,defs){
+  if(!tendedProjects(s,defs).some(p=>p.cultivation?.beds.some(b=>b.irrigation&&b.stage==='growing')))return null;
+  const next=buildOrder(s,defs).find(row=>startable(row.p));
+  return next&&HELPS.water[defs[next.p.key].kind]===3?next.p:null;
+}
 // Same importance: residents may pick by taste within it.
 export const rankOf=row=>row.place>=0||row.withYours?null:row.band+(row.by==='link'?.5:0);
 export function sortByOrder(s,defs,projects){

@@ -102,7 +102,7 @@ import {workMultiplier,profileFor,keeperOf} from './resident-personality.js';
 import {workPace,tirePace,waterAhead} from './wellbeing.js';
 import {farewellTurn,awayTooRecently,cameBack} from './departures.js';
 import {visitRefusal} from './newcomer-visit.js';
-import {buildOrder,takeStock,tidyQueue,putFirst,unqueue,shiftQueued,sortByOrder,startable,rankOf,explainOrder,validBuildOrder} from './build-order.js';
+import {buildOrder,takeStock,tidyQueue,putFirst,unqueue,shiftQueued,sortByOrder,startable,rankOf,explainOrder,validBuildOrder,waterRelief} from './build-order.js';
 import {needsTimeOff,countWeariness,validTimeOff} from './time-off.js';
 import {assignmentScore,discipline,level,practise,migratePractice,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
@@ -1198,6 +1198,27 @@ function bedHandsFull(s, r, {removalsPending, constructionPending}) {
     s.operations.some(op => op.id === other.operation && !op.done && isBedTending(op))).length;
   if (tending < Math.max(1, Math.floor(s.people.length / 2))) return false;
   return removalsPending || !!(constructionPending && availableProject(s, r));
+}
+
+// While fields wait for a well or pump, part of the people at home builds it instead of
+// carrying one more can: a third of them, and at least one.
+const relief = new WeakMap();
+function buildsForWater(s, r, {removalsPending, constructionPending}) {
+  if (!constructionPending || removalsPending || s.mode === 'sandbox' || r.energy < 25) return false;
+  let next = relief.get(s);
+  if (next?.time !== s.time) relief.set(s, next = {time: s.time, site: waterRelief(s,PROJECTS)});
+  const p = next.site;
+  if (!p) return false;
+  const home = s.people.filter(other => !other.outsideWork && !['rest','town'].includes(other.action));
+  const others = home.filter(other => other !== r && other.job === p.id).length;
+  if (others >= Math.max(1, Math.floor(home.length / 3))) return false;
+  if (r.job === p.id) return true;
+  const spot = roomOnCrew(s,r,p) && workSpot(s,r,p);
+  if (!spot) return false;
+  r.job = p.id; r.workSpot = spot;
+  r.operation = null; r.supplyGoal = null; r.target = null; r.walk = []; r.lookAt = null;
+  clearDowntime(r);
+  return true;
 }
 
 // Job ranking asks about the same sites for each available worker. The
@@ -5609,6 +5630,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         relax(s, r, i, dt, needApi);
         continue;
       }
+      let digging = false;
       if (!r.cargo && !r.operation && !r.outsideWork && !r.removalJob && r.action !== 'service') {
         if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
@@ -5620,7 +5642,8 @@ function residentTurn(s, r, i, dt, needApi, village) {
           !projectById(s,PROJECTS,r.home)?.stores?.meals && startStockRun(s,r,i,true))continue;
         // Ripe crops, thirsty beds and animals cannot wait. Preparing and planting can:
         // while building or clearing is waiting, only part of the village tends beds.
-        if (farmJobsPending && operationalWork(s,r,i,dt,false,bedHandsFull(s,r,pending) ? 'farm-pressing' : 'farm')) continue;
+        digging = farmJobsPending && buildsForWater(s,r,pending);
+        if (farmJobsPending && !digging && operationalWork(s,r,i,dt,false,bedHandsFull(s,r,pending) ? 'farm-pressing' : 'farm')) continue;
       }
       if (operationsPending && !r.cargo && !r.operation && !r.job && !r.removalJob && napForTide(s,r)) { r.action = 'rest'; continue; }
       // Finish an assigned batch before reconsidering work categories. Otherwise
@@ -5638,7 +5661,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       // Needs and completed carrying trips always win. Reserve available people,
       // not fixed residents who might be asleep, for essential and income work.
       const priorities = economyPolicies(s).work;
-      if (operationsPending) {
+      if (operationsPending && !digging) {
         const ready = s.people.filter(a => !a.canoe && a.energy >= 25 && !a.tentPhase && !a.sleepUntil && !a.needTask && !a.cargo && a.action !== 'town' && !a.outsideWork);
         const slot = ready.indexOf(r);
         const essentialSlots = priorities.essentialWorkers ?? 1;
