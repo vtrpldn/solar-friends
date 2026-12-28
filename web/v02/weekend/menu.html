@@ -162,6 +162,18 @@
         <button id="copy-new" class="primary-action">Save a copy and start</button>
       </div>
     </dialog>
+    <script>
+      // The menu shows before menu.js and its imports arrive. Remember a button pressed in that
+      // time, so menu.js can answer it once it is ready.
+      window.earlyMenuPress = {button: null};
+      earlyMenuPress.note = (event) => {
+        const button = event.target.closest(".menu-actions button, #accessibility");
+        if (!button) return;
+        earlyMenuPress.button = button;
+        document.getElementById("menu-status").textContent = "Opening…";
+      };
+      document.addEventListener("click", earlyMenuPress.note);
+    </script>
     <script type="module" src="menu.js"></script>
   </body>
 </html>

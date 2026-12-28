@@ -382,3 +382,12 @@ function updateVillageTerms(){
 $("fresh-land").onclick = () => chooseStart(null);
 $("established").onclick = () => chooseStart(selectedVillage || ECOVILLAGES[0]);
 showStudy(query.get("menu"), ECOVILLAGES, chooseStart);
+// Every button works from here on. Answer the one pressed while this file was still loading.
+const early = window.earlyMenuPress;
+if (early) {
+  document.removeEventListener("click", early.note);
+  if (early.button) {
+    if ($("menu-status").textContent === "Opening…") $("menu-status").textContent = "";
+    early.button.click();
+  }
+}
