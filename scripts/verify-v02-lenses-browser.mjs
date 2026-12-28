@@ -13,6 +13,15 @@ await page.waitForSelector('#lens-toggle');
 // The lighting preview starts paused, which also exercises view updates without simulation ticks.
 const ids=['power','water','construction','resources','residents','access','food','sanitation','work','land','comfort','ecology','chains'];
 for(const id of ids){await page.locator('#lens-toggle').click();await page.locator(`[data-lens="${id}"]`).click();await page.waitForTimeout(850);assert.equal(await page.locator('body').getAttribute('data-lens'),id);assert(await page.locator('#lens-legend').isVisible());console.log(id,await page.locator('#lens-count').innerText());
+  if(id==='access'||id==='comfort'){
+    // The village is paused here: the walks are measured all the same.
+    await page.locator('#lens-results summary').click();
+    await page.waitForFunction(()=>{const text=document.getElementById('lens-list').innerText;return text&&!text.includes('Measuring');});
+    if(id==='access')assert.match(await page.locator('#lens-list').innerText(),/\d+ m on foot from the shared supplies/);
+    await page.locator('#lens-hint .hint-dot').click();
+    assert.match(await page.locator('#hint-note').innerText(),/way/);
+    await page.locator('#lens-hint .hint-dot').click();
+  }
   if(id==='work'){
     assert.match(await page.locator('#lens-count').innerText(),/No blocked jobs/);
     await page.locator('#lens-filter').selectOption('blocked');

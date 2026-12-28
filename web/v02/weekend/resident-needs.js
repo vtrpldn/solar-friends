@@ -78,6 +78,12 @@ function canWash(s,node){
  return node.water[0]>=1 && node.capacity[2]-node.water[2]>=.8 &&
    (node.water[0]>=1.5 || !s.people.some(needsDrinkingWater));
 }
+// What a resident on a break looks for. The Comfort view measures the walk to the same places.
+export const SERVICES={
+ toilet:(s,node,kind='bowels')=>isToilet(node.kind) && toiletSpace(node)>=toiletWaste(s.infrastructure,node,kind),
+ wash:(s,node)=>['home','wash-station','eco_toilet','camp'].includes(node.kind) && canWash(s,node),
+ leisure:(s,node)=>LEISURE_KINDS.includes(node.kind)&&!(s.rain&&node.kind==='hammock'),
+};
 // Food can be in the stores and still out of this resident's reach, behind a blocked
 // door for example. After a failed try they see to thirst and rest before looking again.
 const MEAL_RETRY=60;
@@ -199,7 +205,7 @@ export function chooseNeed(s,r,i,api) {
   }
   if(kind==='bladder'||kind==='bowels') {
    const waste=node=>toiletWaste(s.infrastructure,node,kind);
-   const facility=choose(node=>isToilet(node.kind) && toiletSpace(node)>=waste(node));
+   const facility=choose(node=>SERVICES.toilet(s,node,kind));
    if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:true,label:kind==='bowels'?'Using the toilet':'Taking a pee break',animation:kind==='bowels'?'toilet':'pee',waste:waste(facility.node)});return;}
    // The fallback has its own private spot, but shares the camp's sealed waste tank.
    const camp=s.infrastructure.nodes[0];
@@ -215,7 +221,7 @@ export function chooseNeed(s,r,i,api) {
    if(spot) {assign(s,r,kind,spot,{label:'Using the temporary camp latrine',animation:kind==='bowels'?'toilet':'pee',waste:waste(camp)});return;}
   }
   if(kind==='hygiene') {
-   const facility=choose(node=>['home','wash-station','eco_toilet','camp'].includes(node.kind) && canWash(s,node));
+   const facility=choose(node=>SERVICES.wash(s,node));
    if(facility) {assign(s,r,kind,facility.spot,{site:facility.node.id,private:facility.node.kind==='home',label:facility.node.kind==='home'?'Bathing at home':'Washing up',animation:facility.node.kind==='home'?'bathe':'wash'});return;}
    const bank=ensureHydrology(s).river>=1 && api.river(r);
    const spot=bank && api.groundSpot(r,bank,i);
@@ -228,7 +234,7 @@ export function chooseNeed(s,r,i,api) {
    if(table?.visit){assign(s,r,'fun',table.spot,table.visit);return;}
   }
   if(kind==='fun') {
-   const facility=choose(node=>LEISURE_KINDS.includes(node.kind)&&!(s.rain&&node.kind==='hammock'),true);
+   const facility=choose(node=>SERVICES.leisure(s,node),true);
    if(facility?.node.kind==='hammock' && !s.rain){
     assign(s,r,kind,facility.spot,{site:facility.node.id,label:'Reading in the rede',animation:'rede'});return;
    }
