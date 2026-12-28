@@ -3,7 +3,6 @@ import {bedLayout, fieldSizeValid, seedUnits, farmAutoBuy} from './cultivation.j
 import {fieldPlanting} from './field-plan.js';
 import {createFieldPreview, FIELD_TINTS} from './field-preview.js';
 import {gardenEstimate,trialSize,estimateBasis,walkText} from './garden-estimate.js';
-import {standingTrial} from './commons.js';
 import {householdWater} from './reserve.js';
 import {fieldPlacementError, fieldCost, planField, MATERIALS, plantingPacks} from './simulation.js';
 import {errandFare} from './physical-trade.js';
@@ -113,8 +112,6 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     help.classList.toggle('field-error',!!error);
     const confirm=byId('confirm-field');
     submitted=false;
-    if(s.foundingPending)confirm.textContent='Set founding agreement';
-    if(s.commons)confirm.textContent='Propose field';
     confirm.disabled=!fixed||!!error||!valid;
     confirm.dataset.disabledReason=error||'Finish the outline on the map first.';
     const crops=plan.crops.map(id=>CROPS[id]);
@@ -138,8 +135,6 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     note.textContent=plan.irrigation===false
       ?'No hauling. Dry weather can cost the harvest.'+comparison
       :`${full.loads} loads · ${walkText(full.hours)} walking${comparison}. Drinking stock ${stock.toFixed(1)} L · reserve ${reserve} L. ${gap?`Need ${Math.ceil(gap)} L more on a dry day.`:'Dry day covered.'}`;
-    if(!error&&fixed&&standingTrial(s,x,z,size,rotation,plan,fieldCost(s,size,plan)))
-      confirm.textContent='Start one harvest under our agreement';
   }
 
   function updatePlan() {
@@ -182,17 +177,17 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
   }
   function confirm() {
     if (!fixed || byId('confirm-field').disabled) return;
-    if(submitted||state().foundingPending){review();return;}
+    if(submitted){review();return;}
     const r=corners(a,b,rotation);
     const error=planField(state(),r.x,r.z,r.size,rotation,plan);
     if(error){
       draw();
-      submitted=error.startsWith('Roda #');
+      submitted=error.startsWith('For the village to decide');
       if(submitted){
-        byId('confirm-field').textContent='Review in the roda';
+        byId('confirm-field').textContent='See what the village is deciding';
         saved();
       }
-      byId('field-cost').textContent=submitted?error.split(' · ')[0]+' · Awaiting agreement. No field planted.':error;
+      byId('field-cost').textContent=submitted?error.split('. ').slice(1).join('. ')+' No field planted yet.':error;
       return;
     }
     finish(state().projects.at(-1).id);

@@ -110,15 +110,16 @@ for (let a = -20; a <= 30; a += 5) for (let b = 0; b <= 40; b += 4) {
 assert(pick, 'there is somewhere else to park');
 assert(planNewTrack(s, from).error, 'not where the cars already are');
 assert(planNewTrack(s, [-60, 0]).error, 'not off the plot');
-// Where village agreements are in force, the roda decides this as it does any other move.
+// Where a village agreement is in force, the friends decide a new track at their evening meeting.
 {
   const together = saved(s, 'before the proposal');
   assert(found(together));
-  assert.match(buildNewTrack(together, pick.plan.park), /^Roda #1/);
+  assert.match(buildNewTrack(together, pick.plan.park), /^For the village to decide/);
   assert(!together.mainRoad.plan, 'nothing is cut before they agree');
   saved(together, 'a track on the agenda');
   enableFastNavigation(together);
-  until(together, () => { if (together.commons.queue[0]?.status.startsWith('Agreed')) together.commons.queue[0].delegate = true; return together.mainRoad.plan; }, 2, 'residents agree and, once authorized, start');
+  until(together, () => together.mainRoad.plan, 2, 'residents meet, agree and start');
+  assert.match(together.commons.history.join(' '), /Meeting · /);
 }
 assert.equal(buildNewTrack(s, pick.plan.park), '');
 assert(orderWork(s, 'widen', 'all'), 'the old line is left alone meanwhile');

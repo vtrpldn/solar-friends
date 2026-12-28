@@ -2,50 +2,51 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {serve} from './serve.mjs';
 import {launchBrowser} from './browser.mjs';
-import {defaults,found,review} from '../web/v02/weekend/commons.js';
+import {defaults,evaluate,found,gate,review} from '../web/v02/weekend/commons.js';
 import {advance,village,seedSave} from './fixtures.mjs';
 const server=await serve(), browser=await launchBrowser();
 try{
  await mkdir('artifacts/ecovila',{recursive:true});
  const {s}=village({story:true,buildings:['gathering','home-shared']});
  s.view={speed:1,paused:true,position:[64,35,64],target:[0,0,0],zoom:1};
+ s.foundingPending=true;
  const page=await browser.newPage({viewport:{width:1500,height:940}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await seedSave(page,s);
  await page.goto('http://127.0.0.1:'+server.address().port+'/v2/?mode=story');
  await page.locator('.time [data-panel=finances] b').waitFor();
+ // The Settle in goals stay on the map beside a village that has yet to agree.
+ assert.match(await page.locator('#goals').innerText().catch(()=>page.locator('body').innerText()),/Settle in|Feed ourselves/);
  await page.keyboard.press('o');await page.locator('[data-page-section=roda]').click();
  const root=page.locator('.community-agreement');
- await root.getByLabel('Default decision method').selectOption('majority');
- await root.getByLabel('Shared priority').selectOption('Clean river');
- await root.getByLabel('Minimum share or quality').selectOption('90');
- await root.getByText('Commitments and decision rules').click();
- await root.getByLabel('Our own words').fill('Protect the downstream reach');
- await root.getByLabel('One harvest without a new vote').selectOption('9');
+ // Three choices, and a fourth only when the aim needs a number.
+ assert.equal(await root.locator('select:visible').count(),3);
+ await root.getByLabel('What we work toward').selectOption('Clean river');
+ assert.equal(await root.locator('select:visible').count(),4);
+ await root.getByLabel('How far').selectOption('90');
+ await root.getByLabel('We ask each other before spending').selectOption('250');
  await page.screenshot({path:'artifacts/ecovila/founding.png'});
- await root.getByText('Adopt founding agreement').click();
- assert.match(await root.innerText(),/Protect the downstream reach/);
+ await root.getByText('Adopt our agreement').click();
  assert.match(await root.innerText(),/Clean river · 90%/);
- assert.match(await root.innerText(),/majority/);
+ assert.match(await root.innerText(),/R\$\s?250,00/);
+ assert.doesNotMatch(await root.innerText(),/Authorize|Delegate|Revision|consensus|majority/i);
  await page.screenshot({path:'artifacts/ecovila/roda.png'});
- await root.getByText('Volunteer water rota').focus();
- await page.keyboard.press('Enter');
- await root.getByRole('checkbox').first().check();
- await page.screenshot({path:'artifacts/ecovila/volunteers.png'});
- await root.getByText('Propose rota').click();
- assert.match(await root.innerText(),/Garden water/);
- await root.getByText('Withdraw').click();
- await root.getByText('Propose changes to our agreement').click();
- await root.getByText('Commitments and decision rules').click();
- await root.getByLabel('membership').selectOption('consensus');
- await root.getByText('Bring changes to the roda').click();
- await root.getByText('Authorize if agreed').click();
- assert.match(await root.innerText(),/Delegated/);
+ // A change to the agreement waits for the friends, with nothing to authorize.
+ await root.getByText('Change our agreement').click();
+ await root.locator('.roda-more').getByLabel('Water we keep for drinking').selectOption('30');
+ await root.getByText('Ask the village').click();
+ const waiting=root.locator('.roda-proposal').first();
+ assert.match(await waiting.innerText(),/You asked/);
+ assert.match(await waiting.innerText(),/They meet (this evening|tomorrow evening|at the Sunday roda)/);
+ assert.match(await waiting.innerText(),/Kept for drinking · 15 L → 30 L/);
+ assert.equal(await waiting.locator('button').count(),1,'only Withdraw until the friends have met');
  await page.screenshot({path:'artifacts/ecovila/proposal.png'});
+ await waiting.getByText('Withdraw').click();
+ assert.equal(await root.locator('.roda-proposal').count(),0);
  await page.locator('[data-page-section=invite]').click();
  await page.locator('[data-neighbour^=arrival-]').selectOption('7');
  await page.locator('[data-neighbour=welcome]').click();
- await page.getByText('Review in the roda',{exact:true}).click();
+ await page.getByText('See what the village is deciding',{exact:true}).click();
  const invitation=root.locator('.roda-proposal').last();
  assert.match(await invitation.innerText(),/37 days after acceptance/);
  await invitation.getByLabel('Time after acceptance').selectOption('14');
@@ -66,6 +67,10 @@ try{
  assert(found(season,{...defaults(),reserve:60}));
  advance(season,{dt:1});
  review(season,{amended:true});
+ gate(season,'rules',[{...defaults(),reserve:30}],['rules'],'Change our agreement · keep 30 L');
+ evaluate(season,season.commons.queue[0],season.people.map(r=>r.id));
+ season.commons.queue[0].replies.iara='Keep a full day of water.';
+ evaluate(season,season.commons.queue[0]);
  season.view=s.view;
  const history=await browser.newPage({viewport:{width:1280,height:720}});
  history.on('pageerror',e=>errors.push(e.message));
@@ -75,18 +80,19 @@ try{
  await history.keyboard.press('o');
  await history.locator('[data-page-section=roda]').click();
  const weekly=history.locator('.community-agreement');
- for(const tab of ['meeting','rota','rules','history','reviews']){
-  await weekly.locator('[data-roda-tab='+tab+']').click();
-  assert(await weekly.evaluate(el=>el.scrollWidth<=el.clientWidth+1),tab+' fits the notebook');
+ for(const fold of ['rules','reviews','history']){
+  await weekly.locator('[data-roda-fold='+fold+'] > summary').click();
+  assert(await weekly.evaluate(el=>el.scrollWidth<=el.clientWidth+1),fold+' fits the notebook');
  }
  const voices=weekly.getByText('Who gave up time?');
  assert(await voices.evaluate(node=>node.parentElement.open));
- assert.match(await weekly.locator('.roda-review .roda-verdict').innerText(),/Open for discussion/);
- assert(!await weekly.locator('.roda-review > p').first().innerText().then(text=>text.includes(season.commons.rules.commitment)));
  await voices.scrollIntoViewIfNeeded();
  await history.screenshot({path:'artifacts/ecovila/review.png'});
- await weekly.getByText('Needs discussion',{exact:true}).click();
- assert.match(await weekly.innerText(),/review · Needs discussion/);
+ // A plan the friends turned down says who objected and offers to ask again.
+ const held=weekly.locator('.roda-proposal').first();
+ assert.match(await held.innerText(),/Iara\s+“Keep a full day of water\.”/);
+ await held.getByText('Ask again').click();
+ assert.equal(await weekly.getByText('Ask again').count(),0);
  assert.deepEqual(errors,[]);
- console.log('PASS founding, water rota, rule amendment and resident review in the desktop Almanac');
+ console.log('PASS three-choice agreement, a waiting change, invitations, a refused plan and the weekly look back in the desktop Almanac');
 }finally{await browser.close();server.close();}

@@ -132,7 +132,7 @@ Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations i
 
 ## Neighbours
 
-**Weekly roda** lets the founders decide how the village governs itself. [Community agreements](../../../docs/community-agreements.md) explains the choices, a contested garden, the work rota and how to interpret the review.
+**Weekly roda** holds the village's agreement: the water kept for drinking, the amount one may spend without asking, and what everyone works toward. What touches everyone is decided at an evening meeting or Sunday's roda. [How a village decides](../../../docs/community-agreements.md) lists what goes to the group and how a meeting works.
 
 **Neighbours** (O) is where the friends call a Saturday mutirão, offer a weekend course or hold a festa. Three named farms share the road. Each lends hands for a mutirão and is owed a day of work for every person who came; in their own busy weeks they ask for those days back. Sítio do Açude keeps the seed bank and walks borrowed packets over the next morning. On Sundays the friends sit down for a roda and bring lasting problems to you for a decision. Someone ignored for weeks may leave. Rules, numbers and limits are in [village life](../../../docs/village-life.md); check with `node scripts/verify-v02-village-life.mjs`.
 

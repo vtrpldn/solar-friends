@@ -56,14 +56,7 @@ function workLedger(parent,work){
 }
 function reviewPanel(parent,s,r,submit){
  const box=add(parent,'article','','roda-review');
- const promise=r.rules.promise||r.rules.commitment;
- // Older reviews appended the qualitative promise to the measured result.
- const result=r.text.endsWith(' '+promise+'.')?r.text.slice(0,-promise.length-2):r.text;
- add(box,'p','Measured goal · '+result,r.achieved===true?'roda-approved':r.achieved===false?'roda-warning':'roda-status');
- const pending=s.commons.queue.find(p=>p.type==='judgment'&&p.args[0]===r.day);
- const status=r.judgment?'Village judgment · '+r.judgment:pending?'Awaiting replies on proposal '+pending.id+' · '+pending.args[1]:'Open for discussion';
- heading(box,'Our commitment · '+promise);
- add(box,'strong',status,'roda-verdict');
+ add(box,'p',r.text,r.achieved===true?'roda-approved':r.achieved===false?'roda-warning':'roda-status');
  if(r.dissent?.length){
   const warning=add(box,'div','','roda-warning');
   add(warning,'strong','Still in dispute');
@@ -74,13 +67,6 @@ function reviewPanel(parent,s,r,submit){
  for(const v of r.testimony||[])voice(people,v.id,v.name,v.view);
  workLedger(fold(box,'Hours by resident','hours-'+r.day),r.work);
  lines(box,r.evidence);
- if(!r.judgment&&!pending){
-  add(box,'p','How did we do? Bring your assessment to the group.');
-  const choices=row(box);
-  for(const answer of ['Kept','Needs discussion','Revisit later']){
-   action(choices,answer,()=>submit(gate(s,'judgment',[r.day,answer],['work'],'Day '+(r.day+1)+' review · '+answer)));
-  }
- }
 }
 
 function observation(parent,s,count){
@@ -102,9 +88,9 @@ export function reviewRecords(parent,s,c,submit){
   const [latest,...earlier]=c.reviews;
   heading(parent,'Day '+(latest.day+1)+' · '+latest.rules.target);
   reviewPanel(parent,s,latest,submit);
-  for(const r of earlier)reviewPanel(fold(parent,'Day '+(r.day+1)+' · '+r.rules.target+' · '+(r.judgment||'No judgment yet'),'review-'+r.day),s,r,submit);
+  for(const r of earlier)reviewPanel(fold(parent,'Day '+(r.day+1)+' · '+r.rules.target,'review-'+r.day),s,r,submit);
  }
- heading(parent,'This period · next review on Day '+(c.next+1));
+ heading(parent,'This week · the roda looks back on Day '+(c.next+1));
  const stock=householdWater(s);
  stats(parent,[['Drinking stock',litres(stock)],['Lowest reading',litres(c.low)],['Promised reserve',litres(c.rules.reserve)]]);
  workLedger(parent,c.work);
@@ -114,12 +100,12 @@ export function reviewRecords(parent,s,c,submit){
 }
 
 export function decisionRecords(parent,c,s){
- if(!c.history.length&&!c.decisions?.length)add(parent,'p','When a proposal closes, the terms and replies appear here.');
+ if(!c.history.length&&!c.decisions?.length)add(parent,'p','Nothing decided yet.');
  for(const p of c.decisions||[]){
   const box=fold(parent,'Day '+(p.day+1)+' · '+p.label,'history-'+p.id);
   add(box,'strong',p.result);
   const field=p.site&&s.projects.find(v=>v.id===p.site&&v.key==='field');
-  add(box,'p','Proposal '+p.id+' · revision '+p.revision+' · from '+nameOf(p.proposer||'Player')+(field?' · Field '+field.number:''));
+  add(box,'p',(p.proposer==='Automatic'?'Asked because stores ran low':'Asked by '+nameOf(p.proposer||'Player'))+(field?' · Field '+field.number:''));
   if(p.affected?.length)add(box,'p','Affected · '+p.affected.map(nameOf).join(', '));
   if(p.original){
    box.open=true;
@@ -131,9 +117,9 @@ export function decisionRecords(parent,c,s){
   for(const id of p.eligible||[]){
    const answer=p.replies?.[id];
    if(answer==='yes')yes.push(nameOf(id));
-   else voice(box,id,nameOf(id),answer||'No reply recorded.');
+   else if(answer)voice(box,id,nameOf(id),answer);
   }
-  if(yes.length)add(box,'p','In favour · '+yes.join(', '));
+  if(yes.length)add(box,'p','Agreed · '+yes.join(', '));
  }
  // Standing garden permissions also write to the legacy history, so the
  // chronology need not line up with the separate structured decision list.

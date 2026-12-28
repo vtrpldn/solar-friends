@@ -36,7 +36,7 @@ A review starts at five stars. It loses one for each of these: a wait of more th
 
 ## Asking to join
 
-About a third of parties include someone from the wider cast. If they give four or five stars and the village mood is at least 50, they write in six cases out of ten. Their letter joins the others under **Invitations** for four weeks. They then look around, are voted on and move in 30 days later like any other applicant.
+About a third of parties include someone from the wider cast. If they give four or five stars and the village mood is at least 50, they write in six cases out of ten. Their letter joins the others under **Invitations** for four weeks. They then look around, are agreed on at a meeting where the village has an agreement, and move in 30 days later like any other applicant.
 
 ## Assumptions and limits
 

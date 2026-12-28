@@ -3,7 +3,8 @@
 import {calendar,HOUR} from './weather.js';
 import {householdWater} from './reserve.js';
 import {BUILDING} from './finances.js';
-import {commitments,targets} from './commons-policy.js';
+import {targets} from './commons-policy.js';
+import {daysOwed} from './neighbours.js';
 
 const hours=t=>((t||0)/HOUR).toFixed(1);
 const brl=cents=>'R$'+(cents/100).toFixed(2);
@@ -36,7 +37,7 @@ export function resetReserve(c,stock){
 export function baseline(s){
  return {
   water:householdWater(s),money:s.money,people:s.people.length,river:s.nature?.clean??null,
-  guests:s.community?.guestsHosted||0,owed:s.community?.owed||0,
+  guests:s.community?.guestsHosted||0,owed:daysOwed(s),
   byId:Object.fromEntries(s.people.map(r=>[r.id,r.name])),
   soil:soil(s)
  };
@@ -107,15 +108,10 @@ export function review(s,{amended=false}={}){
  const work=Object.values(c.work),missing=sum(work,r=>r.missed),foregone=sum(work,r=>r.foregone);
  const testimony=voices(s,c,start,days);
  const dissent=[];
- if(rules.commitment===commitments[0]){
-  const average=sum(testimony,v=>v.water)/Math.max(1,testimony.length);
-  for(const v of testimony)if(c.work[v.id]?.missed||v.water>Math.max(2*average,4*HOUR))
-    dissent.push(v.name+' asks for a different rota next week.');
- }
- if(rules.commitment===commitments[1])for(const r of s.people)if(r.wellbeing?.ill||r.wellbeing?.strain?.rest>=6)
-   dissent.push(r.name+' still needs support and rest.');
+ const average=sum(testimony,v=>v.water)/Math.max(1,testimony.length);
+ for(const v of testimony)if(c.work[v.id]?.missed||v.water>Math.max(2*average,4*HOUR))
+   dissent.push(v.name+' asks for a different rota next week.');
  const guests=Math.max(0,end.guests-(start.guests||0));
- if(rules.commitment===commitments[2]&&!guests)dissent.push('No visiting guests recorded. Ask whether neighbours felt welcome.');
  for(const decision of c.decisions||[]){
   if(decision.day<=c.since||decision.day>=today)continue;
   for(const [id,answer] of Object.entries(decision.replies)){

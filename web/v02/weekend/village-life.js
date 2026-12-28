@@ -1,4 +1,4 @@
-import {recordDuty} from './commons.js';
+import {recordDuty,agendaTonight} from './commons.js';
 import {counted} from './amounts.js';
 import {newcomers} from '../residents/newcomers.js';
 import {calendar, DAY, HOUR} from './weather.js';
@@ -22,6 +22,8 @@ export const EVENT_KINDS = {
   course: {name: 'Weekend course', from: 9, to: 15, lunch: 12, weekend: true},
   festa: {name: 'Festa', from: 17, to: 21, lunch: 18, weekend: false},
   roda: {name: 'Roda', from: 18, to: 19.5, weekend: true},
+  // Called for the same evening whenever the village has something to decide.
+  meeting: {name: 'Village meeting', from: 18, to: 18.75, weekend: false},
 };
 export const COURSES = {
   ...Object.fromEntries(Object.entries(newcomers).map(([id,n])=>[id,n.course])),
@@ -124,7 +126,7 @@ export function planError(s, kind, options = {}, defs) {
   const {site, day, teacher} = options;
   const c = ensureCommunity(s), rule = EVENT_KINDS[kind];
   const guests = kind === 'mutirao' && Array.isArray(options.farms) ? headcount(helpers(s, day, {farms: options.farms.filter(id => FARMS[id])}, planned(s, 'mutirao'))) : options.guests || 0;
-  if (!rule || kind === 'roda') return 'Choose a kind of event.';
+  if (!rule || kind === 'roda' || kind === 'meeting') return 'Choose a kind of event.';
   if (s.stage !== 'playing') return 'Set up camp first.';
   const place = eventSites(s, kind, defs).find(p => p.id === site);
   if (!place) return kind === 'mutirao' ? 'Choose a building that is still being built.' : kind === 'course' ? 'A course needs a finished outdoor classroom or community hall.' : FESTA_PLACES_TEXT;
@@ -216,8 +218,8 @@ export function gatheringFor(s, r) {
     const venue=e.kind==='festa' && s.projects.find(p=>p.id===e.site);
     const performance=FESTA_ACTIVITIES[venue?.key];
     return {id: e.id, centre: e.centre, venue:performance?venue:null,
-      label: e.kind === 'course' ? `Teaching ${COURSES[r.id].toLowerCase()}` : e.kind === 'festa' ? `At the ${e.title || 'festa'}` : 'Sitting in the roda',
-      animation: performance ? 'dance' : e.kind === 'roda' ? 'fire-sit' : 'chat'};
+      label: e.kind === 'course' ? `Teaching ${COURSES[r.id].toLowerCase()}` : e.kind === 'festa' ? `At the ${e.title || 'festa'}` : e.kind === 'meeting' ? 'At the village meeting' : 'Sitting in the roda',
+      animation: performance ? 'dance' : e.kind === 'roda' || e.kind === 'meeting' ? 'fire-sit' : 'chat'};
   }
   return null;
 }
@@ -312,6 +314,13 @@ function start(s, e, defs, say) {
     e.phase = 'done';
     recordEvent(c, e, text); say(s, text);
   };
+  // Before there is anywhere to sit, the village talks things over at camp.
+  if (e.kind === 'meeting' && !place && e.at) {
+    e.phase = 'running'; e.until = s.time + (rule.to - Math.max(rule.from, clock(s.time).hour)) * HOUR;
+    e.centre = {x: e.at.x, z: e.at.z, radius: 1.6};
+    say(s, 'The friends are gathering at camp to decide together.');
+    return;
+  }
   if (!place || (e.kind === 'mutirao' ? place.work >= defs[place.key].work : !built(place, defs)))
     return fail(`${rule.name} called off: ${e.kind === 'mutirao' ? 'the building is already finished' : 'the place is not ready'}.${e.guests ? e.kind === 'mutirao' ? ' The neighbours had set out for nothing, and their day is still owed.' : ' The neighbours had set out for nothing.' : ''}`, true);
   if(e.kind==='mutirao'&&mutiraoShare(place,e.guests,defs)<=0)
@@ -338,6 +347,7 @@ function start(s, e, defs, say) {
     say(s, `The ${e.title} has begun${e.guests ? ` with ${e.guests} neighbours from ${farmNames(e.farms)}` : ''}${e.fire ? ', around a fire' : ''}.${e.rained ? ' It is raining, and half the neighbours stayed home.' : ''}`);
   }
   if (e.kind === 'roda') say(s, 'The friends are sitting down for the weekly roda.');
+  if (e.kind === 'meeting') say(s, `The friends are sitting down at the ${defs[place.key].name.toLowerCase()} to decide together.`);
 }
 function finish(s, e, defs, say) {
   const c = ensureCommunity(s), place = s.projects.find(p => p.id === e.site);
@@ -392,6 +402,13 @@ function finish(s, e, defs, say) {
     text = said.length>6 ? `Roda: ${present.length} friends attended. ${said.length} concerns are recorded in the minutes.` : present.length < 2 ? 'The roda did not happen this week: the friends were at work, away or asleep.'
       : `Roda: ${present.length} friends sat together. ${said.length ? said.map(v => `${s.people.find(r => r.id === v.id).name}: “${v.text}”`).join(' ') : 'Nobody had a worry to raise.'}`;
   }
+  // Whoever sat down for ten minutes has a say in what the village decides
+  // (commons.js reads this on the next tick).
+  if (e.kind === 'roda' || e.kind === 'meeting') {
+    const seated = s.people.filter(r => e.present?.[r.id] > HOUR / 6);
+    if (s.commons) s.commons.session = {present: seated.map(r => r.id)};
+    if (e.kind === 'meeting') text = seated.length ? `Village meeting: ${counted(seated.length,'friend')} sat together.` : 'Nobody came to the village meeting.';
+  }
   fieldNote(s,'gathering',text.slice(0,400),s.people.filter(r=>e.present?.[r.id]>HOUR/6).map(r=>r.id).slice(0,20));
   if(e.here>0&&(e.kind!=='course'||e.taught>=.4*(EVENT_KINDS.course.to-EVENT_KINDS.course.from)*HOUR))c.guestsHosted=(c.guestsHosted||0)+e.here;
   e.phase = 'done'; delete e.centre; delete e.here; delete e.present;
@@ -413,7 +430,15 @@ export function communityStep(s, dt, defs, api) {
       !c.events.some(e => e.phase === 'running')) {
     const place = eventSites(s, 'festa', defs)[0];
     c.lastRodaDay = now.absoluteDay;
-    if (place) c.events.push({id: c.nextId++, kind: 'roda', site: place.id, day: now.absoluteDay, guests: 0, phase: 'planned'});
+    if (place) { c.lastMeetingDay = now.absoluteDay; c.events.push({id: c.nextId++, kind: 'roda', site: place.id, day: now.absoluteDay, guests: 0, phase: 'planned'}); }
+  }
+  // Anything new for the group to decide brings everyone together that evening.
+  // Sunday's roda hears it instead when there is one.
+  if (agendaTonight(s) && c.lastMeetingDay !== now.absoluteDay && now.hour >= EVENT_KINDS.meeting.from && now.hour < EVENT_KINDS.meeting.from + .25 &&
+      !c.events.some(e => e.phase === 'running' || e.kind === 'roda')) {
+    const place = eventSites(s, 'festa', defs)[0], camp = api.camp?.();
+    c.lastMeetingDay = now.absoluteDay;
+    if (place || camp) c.events.push({id: c.nextId++, kind: 'meeting', site: place ? place.id : 0, ...(place ? {} : {at: {x: camp.x, z: camp.z}}), day: now.absoluteDay, guests: 0, phase: 'planned'});
   }
   for (const e of c.events) {
     const rule = EVENT_KINDS[e.kind];
@@ -455,7 +480,7 @@ export function validCommunity(s, defs) {
   return c.events.every(e => e && EVENT_KINDS[e.kind] && Number.isInteger(e.id) && e.id > 0 && e.id < c.nextId && Number.isInteger(e.day) && e.day >= 0 &&
     Number.isInteger(e.guests) && e.guests >= 0 && e.guests <= 14 &&
     (e.farms === undefined ? !e.guests : e.farms && typeof e.farms === 'object' && ['mutirao', 'festa'].includes(e.kind) && headcount(e.farms) === e.guests &&
-      Object.entries(e.farms).every(([id, n]) => FARMS[id] && Number.isInteger(n) && n >= 0 && n <= FARMS[id].household)) && ['planned', 'running'].includes(e.phase) && s.projects.some(p => p.id === e.site && defs[p.key]) &&
+      Object.entries(e.farms).every(([id, n]) => FARMS[id] && Number.isInteger(n) && n >= 0 && n <= FARMS[id].household)) && ['planned', 'running'].includes(e.phase) && (s.projects.some(p => p.id === e.site && defs[p.key]) || e.kind === 'meeting' && e.at && Number.isFinite(e.at.x) && Number.isFinite(e.at.z)) &&
     (e.kind !== 'course' || s.people.some(r => r.id === e.teacher)) &&
     (e.phase !== 'running' || (Number.isFinite(e.until) && e.until <= s.time + DAY && e.centre && ['x', 'z', 'radius'].every(k => Number.isFinite(e.centre[k])))) &&
     (e.present === undefined || (e.present && typeof e.present === 'object' && !Array.isArray(e.present) &&

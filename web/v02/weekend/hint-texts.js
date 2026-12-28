@@ -164,9 +164,9 @@ export const HINTS = {
     `They book midweek, walk in from the road, use your water and toilets, and pay when they leave. Beds not made by ${hour(LAST_CHECK_IN)} on Friday send them home.`,
     `Bookings follow the last ${REVIEWS_KEPT} reviews. Guests are fed only when a plate is left for every resident. A guest who enjoyed it may write to join within ${GUEST_LETTER_DAYS / 7} weeks.`]},
   roda: {title: 'How the roda works', story: true, text: s => s.commons ? [
-    'Under your agreement, new land use, larger purchases, new water uses and invitations need the residents’ consent. Cutting back food plans does not.',
-    'Close the Almanac to hear replies, then authorize what was agreed. An approved order waits for the shops to open. Withdraw an automatic purchase and it stays quiet for a week.'] : [
-    'Adopt an agreement to decide together on land, water, spending and new members.',
+    'A new resident, a home someone lives in, one expense above your limit, a field the tanks cannot water or a change to the agreement goes to the friends. The rest happens at once.',
+    'They sit down at 18:00 that evening, or at Sunday’s roda. More than half must come. If nobody objects, it goes ahead by itself.'] : [
+    'Adopt an agreement to decide the weightiest things together.',
     `Anyone who has lived with a problem for ${SPEAK_UP} hours can raise it on Sunday. Up to ${QUESTIONS} questions come to you.`,
     `If a need stays unmet and unanswered for weeks, someone may give notice: ${noticeDays('food')} days for food or water, ${noticeDays('rest')} for other needs.`]},
   invitations: {title: 'New residents', text: () => [
@@ -212,12 +212,10 @@ export const HINTS = {
 
   // Building and land
   building: {title: 'How building works', text: s => [
-    ...(s.commons ? ['Most new buildings go to the roda first.'] : []),
+    ...(s.commons ? ['A costly building is pegged out until the evening meeting.'] : []),
     'Placing a building makes a plan. Residents carry every load to the site, then put it up. Missing materials are bought if village auto-buy is on.',
     'Sites close to the stores need less walking. Think of power and water too: far from both, it needs its own line.']},
-  goals: {title: 'Goals', text: s => s.commons ? [
-    'Your agreement sets these: one measured priority and one commitment. They unlock nothing.',
-    'Each review compares the priority with recorded days, and residents judge the commitment. Propose other terms in the weekly roda.'] : [
+  goals: {title: 'Goals', text: () => [
     'Goals are suggestions. They unlock nothing, and any order works.',
     '“Do this next” puts a building at the front of the build queue, the same as pressing it there. “Undo” hands the choice back to the residents.']},
   alerts: {title: 'Alerts', text: () => [
@@ -360,7 +358,7 @@ export const HINTS = {
     'Residents come in their free time for fun, company or rest. Each place gives a different mix, and places are limited.',
     `An invitation lasts ${INVITE_HOURS} hours. Friends say no if they are tired, busy or at odds with someone there.`]},
   gathering: {title: 'How gathering places work', text: () => [
-    'Residents eat and talk here, and the Sunday roda meets here. Company at meals lifts everyone’s social need.',
+    'Residents eat and talk here, and village meetings and the Sunday roda are held here. Company at meals lifts everyone’s social need.',
     'It can also host a festa with the neighbours.']},
   hall: {title: 'How the community hall works', text: () => [
     'It hosts weekend courses, festas and the Sunday roda. Its roof keeps guests coming when it rains.',

@@ -5,11 +5,9 @@ import {validFieldPlan} from './field-plan.js';
 import {CROPS} from './crops.js';
 import {CELL_MIN,CELL_MAX} from './map-size.js';
 
-export const methods=['consent','consensus','majority'];
 export const subjects=['rules','membership','land','water','spending','work'];
-export const commitments=['Share hauling fairly','Make time for care','Welcome neighbours'];
 export const targets=['Drinking reserve','Village crops eaten','No missed meals','Positive operating margin','Buy no food','Clean river','Local power'];
-export const defaults=()=>({method:'consent',exceptions:{},reserve:15,limit:500,target:targets[0],commitment:commitments[0],period:7,trialCells:0,priorityValue:80});
+export const defaults=()=>({reserve:15,limit:500,target:targets[0],period:7,priorityValue:80});
 
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const list=(xs,n)=>Array.isArray(xs)&&xs.length<=n;
@@ -30,12 +28,13 @@ const values=(data,test)=>object(data)&&Object.values(data).every(test);
 const members=data=>object(data)&&Object.keys(data).every(resident);
 const lines=xs=>list(xs,64)&&xs.every(v=>text(v,2000));
 const optional=(x,check)=>x===undefined||check(x);
+// Talked over and not going ahead: an objection, too few people, or it could not start.
+export const stuckDecision=p=>!!p.failure||p.heard===p.revision&&!p.waiting&&Object.values(p.results||{}).includes('Held');
 export function validRules(r){
- return object(r)&&methods.includes(r.method)&&object(r.exceptions)&&
-   Object.entries(r.exceptions).every(([k,v])=>subjects.includes(k)&&methods.includes(v))&&
-   optional(r.share,percent)&&optional(r.priorityValue,percent)&&optional(r.promise,v=>text(v,120))&&
-   [0,4,9,18,36].includes(r.trialCells??0)&&amount(r.reserve)&&amount(r.limit)&&
-   targets.includes(r.target)&&commitments.includes(r.commitment)&&[7,28,90].includes(r.period);
+ return object(r)&&
+   optional(r.share,percent)&&optional(r.priorityValue,percent)&&
+   amount(r.reserve)&&amount(r.limit)&&
+   targets.includes(r.target)&&[7,28,90].includes(r.period);
 }
 const fieldSettings=x=>object(x)&&Object.entries(x).every(([k,v])=>
  k==='crop'?Object.hasOwn(CROPS,v):k==='density'?[.5,1,1.5].includes(v):k==='irrigation'?bool(v):k==='residues'&&['leave','collect'].includes(v));
@@ -64,7 +63,6 @@ const argsOK={
  foodPlan:([key,value])=>['emergencyFood','automatic'].includes(key)?bool(value):amount(value)&&
    (key==='foodPurchaseBudget'?value<=100000:['freshDays','provisionDays','foodReserveDays'].includes(key)&&value<=7),
  procurement:([enabled])=>bool(enabled),
- judgment:([day,decision])=>count(day)&&['Kept','Needs discussion','Revisit later'].includes(decision),
  remedy:([topic,choice,who])=>id(topic)&&id(choice)&&optional(who,ids),
  build:([key,x,z,rot])=>id(key)&&coord(x)&&coord(z)&&rotation(rot),
  remove:([site,mode])=>count(site)&&id(mode),
@@ -93,20 +91,20 @@ const details=p=>optional(p.proposer,v=>['Player','Automatic'].includes(v)||resi
  optional(p.affected,ids)&&optional(p.sponsors,ids)&&optional(p.reasons,lines)&&optional(p.alternatives,lines)&&
  optional(p.results,r=>object(r)&&Object.entries(r).every(([k,v])=>subjects.includes(k)&&['Held','Awaiting replies','Passed'].includes(v)))&&
  optional(p.original,o=>p.type==='field'&&object(o)&&count(o.revision)&&count(o.cap)&&validReplies(o.replies)&&Array.isArray(o.args)&&argsOK.field(o.args))&&
- optional(p.amendment,v=>text(v,2000))&&optional(p.site,count);
+ optional(p.amendment,v=>text(v,2000))&&optional(p.site,count)&&optional(p.heard,count);
 const validProposal=(s,p)=>validTerms(p)&&count(p.id)&&p.id>0&&p.id<=s.commons.serial&&count(p.revision)&&p.revision>0&&
  text(p.label,2000)&&text(p.status,2000)&&bool(p.delegate)&&amount(p.at)&&p.at<=s.time&&validReplies(p.replies)&&
  optional(p.ballot,v=>v===terms(p))&&details(p)&&optional(p.eligible,ids)&&
- optional(p.allowTrial,bool)&&optional(p.postponed,amount)&&optional(p.failure,v=>text(v,2000))&&optional(p.waiting,v=>text(v,2000))&&
+ optional(p.failure,v=>text(v,2000))&&optional(p.waiting,v=>text(v,2000))&&
  optional(p.generated,validReplies)&&optional(p.mandate,m=>object(m)&&count(m.revision)&&count(m.cap)&&
- m.terms===terms(p)&&m.revision===p.revision&&m.cap===p.cap&&amount(m.reserve)&&m.reserve>=p.rules.reserve&&m.smaller===!!p.allowTrial);
+ m.terms===terms(p)&&m.revision===p.revision&&m.cap===p.cap&&amount(m.reserve)&&m.reserve>=p.rules.reserve);
 const validTrial=t=>object(t)&&[t.site,t.cap,t.spent].every(count)&&optional(t.held,h=>values(h,count))&&
  t.spent+reservedCents(t)<=t.cap&&optional(t.reserve,amount)&&optional(t.harvest,amount)&&optional(t.short,count)&&['rain','fresh','reclaimed','cistern','hauling'].every(k=>optional(t[k],amount))&&
  optional(t.once,bool)&&optional(t.irrigation,bool)&&optional(t.crops,keys=>list(keys,2)&&keys.every(key=>Object.hasOwn(CROPS,key)));
 const validBaseline=b=>object(b)&&[b.money,b.water].every(amount)&&count(b.people)&&
  optional(b.owed,amount)&&optional(b.guests,count)&&optional(b.byId,validReplies)&&optional(b.soil,v=>v===null||amount(v));
 const validReview=r=>object(r)&&text(r.text,4000)&&count(r.day)&&validRules(r.rules)&&validWork(r.work)&&
- optional(r.achieved,v=>v===null||bool(v))&&optional(r.judgment,v=>argsOK.judgment([r.day,v]))&&
+ optional(r.achieved,v=>v===null||bool(v))&&
  list(r.testimony,40)&&r.testimony.every(v=>v&&text(v.name)&&text(v.view))&&optional(r.evidence,lines)&&optional(r.dissent,lines);
 export function validCommons(s){
  const c=s.commons;
@@ -120,10 +118,9 @@ export function validCommons(s){
    list(c.history,32)&&c.history.every(h=>text(h,6000))&&list(c.reviews,24)&&c.reviews.every(validReview)&&
    list(c.trials,1024)&&c.trials.every(t=>validTrial(t)&&s.projects.some(b=>b.id===t.site&&b.key==='field'))&&unique(c.trials.map(t=>t.site))&&
    ids(c.roster)&&ids(c.assigned)&&validWork(c.work)&&optional(c.start,validBaseline)&&
-   optional(c.usedPlots,plots=>list(plots,16384)&&plots.every(v=>count(v)&&v<16384))&&
    optional(c.decisions,rows=>list(rows,32)&&rows.every(d=>validTerms(d)&&details(d)&&count(d.revision)&&count(d.id)&&count(d.day)&&text(d.label,2000)&&text(d.result)&&validReplies(d.replies)&&ids(d.eligible)))&&
    optional(c.suggestions,rows=>list(rows,8)&&rows.every(v=>v&&resident(v.proposer)&&optional(v.crop,k=>Object.hasOwn(CROPS,k))&&text(v.label)&&text(v.reason)&&count(v.day)&&id(v.topic)))&&
    optional(c.members,map=>members(map)&&values(map,v=>v===-1||count(v)))&&
    optional(c.sampled,bool)&&optional(c.shortSince,count)&&optional(c.recovered,count)&&
-   optional(c.poll,amount)&&optional(c.nextOffer,count)&&optional(c.assessedDay,count)&&optional(c.teamRequired,bool);
+   optional(c.session,v=>object(v)&&ids(v.present))&&optional(c.poll,amount)&&optional(c.nextOffer,count)&&optional(c.assessedDay,count)&&optional(c.teamRequired,bool);
 }

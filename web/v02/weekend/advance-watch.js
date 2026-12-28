@@ -1,10 +1,11 @@
 import {foodReserve} from './food-storage.js';
+import {stuckDecision} from './commons-policy.js';
 import {nodeIndex} from './wild-land.js';
 import {waterReserve,powerShortages} from './basic-needs.js';
 import {spendableMoney} from './procurement-budget.js';
 
 export const stopOptions = {
-  council:'Community decision waiting', food:'No food reserves', water:'No drinking water', power:'Power shortage at an active site',
+  council:'The village did not go ahead', food:'No food reserves', water:'No drinking water', power:'Power shortage at an active site',
   crops:'Crops are dying of thirst', animals:'Animals are short of feed or water',
   sanitation:'Toilets or waste tanks blocked', storage:'Full stores are blocking work', cars:'A car is out of service',
   built:'Construction finished', ripe:'A field is ready to harvest'
@@ -28,7 +29,7 @@ export function advanceWatch(s,options,defs,readTroubles){
   const troubles=readTroubles&&troubleWatch(s,options,readTroubles);
   const tests=[];
   if(s.mode!=='sandbox'){
-    if(options.council)tests.push(['council',()=>s.commons?.queue.filter(p=>!p.delegate).map(p=>p.id+'/'+p.revision).join(',')]);
+    if(options.council)tests.push(['council',()=>s.commons?.queue.filter(stuckDecision).map(p=>p.id+'/'+p.revision).join(',')]);
     if(options.food)tests.push(['food',()=>foodReserve(s)===0]);
     if(options.water)tests.push(['water',()=>waterReserve(s).empty]);
     if(options.cash!=null)tests.push(['cash',()=>spendableMoney(s)<=options.cash]);
@@ -48,7 +49,7 @@ export function advanceWatch(s,options,defs,readTroubles){
       const now=tests[i][1]();
       if(tests[i][0]==='council'){
         const previous=new Set((seen[i]||'').split(','));
-        for(const key of (now||'').split(','))if(key&&!previous.has(key))reasons.push(label(tests[i])+' #'+key);
+        for(const key of (now||'').split(','))if(key&&!previous.has(key))reasons.push(label(tests[i]));
       }else if(now&&!seen[i])reasons.push(label(tests[i]));
       seen[i]=now;
     }

@@ -35,10 +35,10 @@ export function spoken(s, present) {
 }
 
 // A live deliberation is neither silence nor a fulfilled promise. A failed
-// proposal, a postponement or a proposal awaiting player action still needs help.
+// proposal or a proposal awaiting player action still needs help.
 function awaitingReplies(s,topic){
   return s.commons?.queue.some(p=>p.type==='remedy'&&p.args[0]===topic&&!p.failure&&
-    !(p.postponed>s.time)&&(!p.results||Object.values(p.results).includes('Awaiting replies')));
+    (!p.results||Object.values(p.results).includes('Awaiting replies')));
 }
 
 function settle(s, c) {

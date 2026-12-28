@@ -55,6 +55,7 @@ Each resident has three, one after the other: the building in their profile, the
 | Weekend course | Saturday or Sunday, 09:00–15:00 | A finished outdoor classroom or community hall | A resident to teach, who is kept from other work; lunch for the participants | R$120 per participant with lunch, R$95 without. 2–12 come. One course a fortnight |
 | Festa | Any day, 17:00–21:00 | A finished gathering place, fire circle or community hall | A portion of food for everyone; 2 pieces of timber for the fire | Company and enjoyment for the friends, memories, and neighbours who know the village. In June it is a festa junina and uses 4 kg of sweet corn if there is some |
 | Roda | Sunday, 18:00–19:30 | A gathering place | Nothing | The friends who are free sit together; what they say is kept as minutes. Lasting problems become questions for the player |
+| Meeting | The evening something weighty comes up, 18:00–18:45 | A gathering place, or at camp before there is one | More than half the friends | A decision under the [community agreements](community-agreements.md) |
 
 A day of work owed is returned by sending a resident from the Neighbours screen. The booking can be called off until they set out. They leave between 08:00 and 11:00 when rested and free, walk to the farm, are away for a working day like a town shift, and are not paid. Guests eat as residents do: a portion of whatever the stores hold, oldest first, so a village without a kitchen can still feed a mutirão from ingredients.
 
@@ -107,7 +108,7 @@ Four beds of 4.5 m². Residents who like growing, nature or food take one in the
 - Fees, turnout, the helper pace, the farms, their calendars and lending limits are authored estimates, not sourced figures. The course fee is in the range of a day workshop with lunch at a Brazilian permaculture site.
 - Neighbours walk in and out but do not use toilets or water. Their farms are off the map, and only the seed bank's keeper is drawn by name.
 - A mutirão does not change what the residents themselves choose to work on.
-- The roda has no votes. Several people can share a problem, and the player decides.
+- The roda's questions about lasting problems go to the player. The weightier decisions are made by the friends who come, at the roda or an evening meeting: see [community agreements](community-agreements.md).
 - Strain rates and venue rates are authored game values.
 - Residents break off from a festa or roda only for a pressing bodily need, and return while it lasts. At a festa, each resident gets one chance to eat on arrival. Neighbours eat at 18:00. Only attendees count toward the food shortage penalty. A friends-only festa uses firewood and June corn once the first friend arrives.
 - Rain halves the neighbours who come to a festa unless it is held in the community hall or music gazebo, and halves the pace of neighbours at a mutirão. The Neighbours screen estimates the share of a building a mutirão would add on a dry day.

@@ -561,12 +561,10 @@ export function planField(s,x,z,size,rotation=0,plan=undefined){
   if(s.stage!=='playing')return 'Choose a campsite first.';
   if(!validFieldPlan(plan))return 'Choose a valid planting plan.';
   const error=fieldPlacementError(s,x,z,size,rotation);if(error)return error;
-  let standing=false, cost=0;
   if(s.commons||s.foundingPending){
     plan??={crops:['greens']};
-    cost=fieldCost(s,size,plan);
-    standing=standingTrial(s,x,z,size,rotation,plan,cost);
-    const pending=!standing&&gate(s,'field',[x,z,size,rotation,plan],['land','spending',...(plan.irrigation===false?[]:['water'])],
+    const cost=fieldCost(s,size,plan);
+    const pending=gate(s,'field',[x,z,size,rotation,plan],['land','spending',...(plan.irrigation===false?[]:['water'])],
       size.map(n=>n*2).join(' × ')+' m · '+plan.crops.join(' + ')+' · '+brl(cost),cost);
     if(pending)return pending;
   }
@@ -585,7 +583,6 @@ export function planField(s,x,z,size,rotation=0,plan=undefined){
   s.projects.push(p);
   syncInfrastructure(s,PROJECTS);
   invalidateNavigation(s);
-  if(standing)signTrial(s,p.id,Math.round(cost*100),true);
   // Leave the beds editable while paused. On the next tick, run the supply
   // planners immediately so residents can take the first jobs.
   s.nextFoodCheck=0;
@@ -3231,36 +3228,19 @@ function orderPrice(s,id){
  const item=MATERIALS[id];
  return item.price+(s.deliveryOnly?deliveryFare(s,[{items:{[id]:item.quantity}}]):pickupFare(s,id,MATERIALS));
 }
-// Purchases on a shared trip and repeat orders draw on the same allowance.
-// A project order already has a separate bill. Food has its own daily mandate.
+// One order at or above the village's limit goes to the group, and so do
+// groceries beyond a day's need in a village that works toward buying no food.
 // `asked` marks an order the player placed. Anything else comes from a planner,
 // which stays quiet for a while after a refusal.
 function authorizedSupplies(s,material,price,order,asked=false){
- const c=s.commons;
- if(!c)return order();
- const approve=label=>!asked&&declined(s,material)?'Declined for now.':
-   gate(s,'purchase',[material],['spending'],label,price,asked?'Player':'Automatic');
+ if(!s.commons)return order();
  const grocery=purchaseCategory(material)==='household';
- if(grocery){
-   // A household shortfall can be covered immediately. Stocking up must
-   // respect the agreement, including when the planner initiates the order.
-   if(foodReserve(s)<s.people.length*3)return order();
-   if(c.rules.target!=='Buy no food'&&price<c.rules.limit)return order();
-   if(approve('Stock up on '+MATERIALS[material].name+' · '+brl(price)))return false;
-   return order();
- }
- // The allowance renews every week of a review period, however long it is.
- // Leftover days at the end belong to the last week.
- const week=Math.min(Math.floor((clock(s.time).absoluteDay-c.since)/7),Math.floor(c.rules.period/7)-1);
- const period=c.since+7*Math.max(0,week);
- const spent=c.supplies?.period===period?c.supplies.cents:0;
- const total=spent+Math.round(price*100);
- if(total>=Math.round(c.rules.limit*100)&&
-    approve('Buy '+MATERIALS[material].name+' · '+brl(price)+' · '+brl(total/100)+' in supplies this week'))return false;
- const before=s.money;
- if(!order())return false;
- c.supplies={period,cents:spent+Math.max(0,Math.round((before-s.money)*100))};
- return true;
+ // Nobody waits for a meeting to eat.
+ if(grocery&&foodReserve(s)<s.people.length*3)return order();
+ if(!asked&&declined(s,material)&&weighty(s,'purchase',[material],Math.round(price*100)))return false;
+ const label=(grocery?'Stock up on ':'Buy ')+MATERIALS[material].name+' · '+brl(price);
+ if(gate(s,'purchase',[material],['spending'],label,price,asked?'Player':'Automatic'))return false;
+ return order();
 }
 export function supplyRun(s,material="wood",project=null,saleOnly=false,asked=false){
  const order=()=>orderSupplies(s,material,project,saleOnly,MATERIALS[material]);
@@ -4885,7 +4865,7 @@ function upkeepTickStep(s, ctx) {
     // A newly approved path stroke may have exchanged the utility snapshot.
     ctx.sys=s.infrastructure;
   }
-  communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p), visit: (s, v) => seedVisit(s, v, PROJECTS, say)});
+  communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p), camp: () => campLocation(s), visit: (s, v) => seedVisit(s, v, PROJECTS, say)});
   // Animals going without feed or water are easy to miss; say so as it happens.
   for(const [p,before] of herds){
     const now=p.animalHealth??100;
@@ -6677,7 +6657,7 @@ import {setShift,shiftNet,shiftHours} from './shift-roster.js';
 import {choose as chooseRemedy} from './roda-choices.js';
 import {deliveryFare} from './physical-trade.js';
 import {quoteTrial,releaseQuote,settleQuote} from './trial-budget.js';
-import {gate,declined,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
+import {gate,weighty,declined,withinQuote,councilStep,validCommons,recordDuty,adoptRules,signTrial,canHaul} from './commons.js';
 import {seedId} from './crops.js';
 import {seedUnits,setCropPlan} from './cultivation.js';
 import {everydayStep,holdForNeighbours,clearPlace,validEveryday} from './everyday-places.js';
@@ -6716,7 +6696,7 @@ function applyDecision(s,p){
  switch(p.type){
  case 'field':{
   const cost=fieldCost(s,a[2],a[4]);
-  if(cost*100>p.cap+.001)return 'First planting exceeds limit by '+brl(cost-p.cap/100);
+  if(!withinQuote(p,Math.round(cost*100)))return 'First planting exceeds limit by '+brl(cost-p.cap/100);
   if(cost>spendableMoney(s))return 'Insufficient funds for this planting.';
   const error=planField(s,...a);
   if(!error)signTrial(s,s.projects.at(-1).id,p.cap,a[4]?.rotation==='rest');
@@ -6739,7 +6719,7 @@ function applyDecision(s,p){
  case 'foodPlan':return setFoodPlan(s,...a);
  case 'procurement':s.autoBuy=a[0];return '';
  case 'purchase':{
-  if(!MATERIALS[a[0]]?.quantity||Math.round(orderPrice(s,a[0])*100)>p.cap)return 'Order price changed. Request a new quote.';
+  if(!MATERIALS[a[0]]?.quantity||!withinQuote(p,Math.round(orderPrice(s,a[0])*100)))return 'Order price changed. Request a new quote.';
   if(!marketOpen(s))return {wait:'Agreed · the order goes out when the shops open at 07:00'};
   if(supplyRun(s,a[0]))return '';
   const item=MATERIALS[a[0]];
@@ -6747,18 +6727,13 @@ function applyDecision(s,p){
   if(storedMaterials(s)+inboundStock(s)+item.quantity>storageCapacity(s))return 'Make room in stores before ordering.';
   return {wait:'Agreed · '+(groceryBlocker(s,item,a[0])||'Waiting for a car and driver.')};
  }
- case 'judgment':{
-  const entry=c.reviews.find(v=>v.day===a[0]);
-  if(!entry||entry.judgment)return 'Review already closed';
-  entry.judgment=a[1];return '';
- }
  case 'remedy':{
   const item=s.community?.agenda?.find(v=>v.topic===a[0]&&!v.choice);
   return item?chooseRemedy(s,item,a[1],PROJECTS,a[2]):'Concern resolved or no longer on the agenda.';
  }
  case 'rules':return adoptRules(s,p);
  case 'rota':c.assigned=a[0];return '';
- case 'build':if(blueprintQuote(s,a[0]).total*100>p.cap+.01)return 'Building quote changed. Review the new cost.';return plan(s,...a);
+ case 'build':if(!withinQuote(p,Math.round(blueprintQuote(s,a[0]).total*100)))return 'Building quote changed. Review the new cost.';return plan(s,...a);
  case 'welcome':return welcomeResident(s,...a);
  case 'delay':{
    const arrival=s.community?.arrivals?.find(v=>v.id===a[0]);
