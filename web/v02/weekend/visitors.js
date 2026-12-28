@@ -36,10 +36,11 @@ export function along(path, left) {
 
 export function createVisitors(scene, { world, finish = model => model, extra = () => [] }) {
   const pool = new Map();
-  const make = look => {
-    const root = createResident('resident');
+  // `person` is a cast id drawn as that person's own model; everyone else is a neighbour.
+  const make = ({look, person}) => {
+    const root = createResident(person || 'resident');
     root.traverse(o => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || person) return;
       const hex = o.material.color.getHexString(), color = hex === 'd3ad58' ? SHIRTS[look] : hex === 'b87950' ? SKIN[look] : null;
       if (color) { o.material = o.material.clone(); o.material.color.set(color); }
     });
@@ -68,8 +69,8 @@ export function createVisitors(scene, { world, finish = model => model, extra = 
       for (const v of visitors) {
         seen.add(v.key);
         let g = pool.get(v.key);
-        if (!g) pool.set(v.key, g = make(v.look));
-        const state = g.userData.visitor ??= {name: v.name, farm: v.farm};
+        if (!g) pool.set(v.key, g = make(v));
+        const state = g.userData.visitor ??= {name: v.name, farm: v.farm, ownWalk: v.ownWalk};
         if (v.arrive > 0 || state.path) state.path ??= wayIn(s, v);
         const walking = v.arrive > 0 && along(state.path, v.arrive * VISITOR_PACE);
         state.look = v.look; state.left = 0; state.walking = v.arrive > 0;
@@ -81,7 +82,8 @@ export function createVisitors(scene, { world, finish = model => model, extra = 
       // Whoever is no longer listed walks back to the gate and is gone.
       for (const [key, g] of pool) if (!seen.has(key)) {
         const state = g.userData.visitor;
-        if (!g.visible || !state) { discard(key, g); continue; }
+        // A row with `ownWalk` moves itself in the simulation: unlisted means indoors or gone.
+        if (!g.visible || !state || state.ownWalk) { discard(key, g); continue; }
         state.path ??= wayIn(s, state);
         state.left += dt * VISITOR_PACE; state.walking = true;
         const at = along(state.path, state.left);
