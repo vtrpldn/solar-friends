@@ -1,7 +1,7 @@
-// Refusing, approving and pacing purchases under an agreement, cutbacks without a vote, and pits off paths.
+// Refusing and agreeing purchases under an agreement, food settings without a meeting, and pits off paths.
 import assert from 'node:assert/strict';
 import {village,addSite,advance,DAY,HOUR} from './fixtures.mjs';
-import {authorize,closeProposal,defaults,found} from '../web/v02/weekend/commons.js';
+import {closeProposal,defaults,found} from '../web/v02/weekend/commons.js';
 import {setFoodPlan} from '../web/v02/weekend/community-actions.js';
 import {save,restoreWithReason,supplyRun,queueSanitation,tick,PROJECTS} from '../web/v02/weekend/simulation.js';
 import {syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
@@ -32,26 +32,22 @@ const stocked=(rules={})=>{
  advance(s,{seconds:12*HOUR,dt:1});
  assert.equal(supplyRun(s,'wood',null,false,true),false);
  const {id}=purchase(s),cash=s.money;
- authorize(s,purchase(s));
+ s.commons.session={present:s.people.map(r=>r.id)};
  advance(s,{seconds:60,dt:1});
  assert.match(purchase(s).status,/shops open/);
- assert.ok(purchase(s).delegate,'the approval stands overnight');
+ assert.ok(purchase(s).delegate&&purchase(s).waiting,'what the meeting agreed stands overnight');
  assert.equal(s.money,cash);
  s=reload(s);
  advance(s,{seconds:14*HOUR,dt:1});
  assert.ok(!s.commons.queue.some(p=>p.id===id),'the order goes out in the morning');
  assert.equal(s.commons.decisions.find(d=>d.id===id).result.startsWith('Agreed'),true);
 }
-for(const period of [7,28,90]){
- const s=stocked({period});
- const c=s.commons,limit=c.rules.limit*100,refused=day=>{
-  s.time=day*DAY;c.queue=[];
-  supplyRun(s,'wood',null,false,true);
-  return !!purchase(s);
- };
- c.supplies={period:c.since,cents:limit-1};
- assert.ok(refused(c.since+2),'the week is spent');
- assert.equal(refused(c.since+7),period===7,'a longer review renews the allowance weekly');
+{
+ // Each order is weighed on its own: small ones never add up to a meeting.
+ const s=stocked();
+ s.time=10*HOUR;
+ for(let i=0;i<4;i++)supplyRun(s,'wood',null,false,true);
+ assert.ok(!purchase(s),'orders below the limit go out');
 }
 {
  const s=stocked();
@@ -62,10 +58,11 @@ for(const period of [7,28,90]){
  assert.equal(s.emergencyFood,false);
  assert.equal(setFoodPlan(s,'foodPurchaseBudget',20,260),'');
  assert.equal(s.commons.queue.length,0);
- assert.match(setFoodPlan(s,'emergencyFood',true),/Roda/);
- assert.match(setFoodPlan(s,'foodReserveDays',4),/Roda/);
- assert.match(setFoodPlan(s,'foodPurchaseBudget',500,260),/Roda/);
- assert.deepEqual([s.emergencyFood,s.foodReserveDays,s.foodPurchaseBudget],[false,1,20]);
+ // Raising them is everyday too. Only a daily budget at the village's limit is asked.
+ assert.equal(setFoodPlan(s,'emergencyFood',true),'');
+ assert.equal(setFoodPlan(s,'foodReserveDays',4),'');
+ assert.match(setFoodPlan(s,'foodPurchaseBudget',500,260),/^For the village to decide/);
+ assert.deepEqual([s.emergencyFood,s.foodReserveDays,s.foodPurchaseBudget],[true,4,20]);
 }
 {
  const {s,sites:[toilet]}=village({story:true,buildings:['toilet']});
@@ -83,4 +80,4 @@ for(const period of [7,28,90]){
  assert.ok(pit,'the tank is still emptied');
  assert.ok(!s.projects.some(p=>p.key==='road'&&p.x===pit.x&&p.z===pit.z),'the pit is off the path');
 }
-console.log('PASS refusals, after-hours approvals, weekly allowance, cutbacks and pit siting');
+console.log('PASS refusals, after-hours agreements, small orders, food settings and pit siting');

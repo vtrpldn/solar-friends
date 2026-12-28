@@ -3175,36 +3175,19 @@ function orderPrice(s,id){
  const item=MATERIALS[id];
  return item.price+(s.deliveryOnly?deliveryFare(s,[{items:{[id]:item.quantity}}]):pickupFare(s,id,MATERIALS));
 }
-// Purchases on a shared trip and repeat orders draw on the same allowance.
-// A project order already has a separate bill. Food has its own daily mandate.
+// One order at or above the village's limit goes to the group, and so do
+// groceries beyond a day's need in a village that works toward buying no food.
 // `asked` marks an order the player placed. Anything else comes from a planner,
 // which stays quiet for a while after a refusal.
 function authorizedSupplies(s,material,price,order,asked=false){
- const c=s.commons;
- if(!c)return order();
- const approve=label=>!asked&&declined(s,material)?'Declined for now.':
-   gate(s,'purchase',[material],['spending'],label,price,asked?'Player':'Automatic');
+ if(!s.commons)return order();
  const grocery=purchaseCategory(material)==='household';
- if(grocery){
-   // A household shortfall can be covered immediately. Stocking up must
-   // respect the agreement, including when the planner initiates the order.
-   if(foodReserve(s)<s.people.length*3)return order();
-   if(c.rules.target!=='Buy no food'&&price<c.rules.limit)return order();
-   if(approve('Stock up on '+MATERIALS[material].name+' · '+brl(price)))return false;
-   return order();
- }
- // The allowance renews every week of a review period, however long it is.
- // Leftover days at the end belong to the last week.
- const week=Math.min(Math.floor((clock(s.time).absoluteDay-c.since)/7),Math.floor(c.rules.period/7)-1);
- const period=c.since+7*Math.max(0,week);
- const spent=c.supplies?.period===period?c.supplies.cents:0;
- const total=spent+Math.round(price*100);
- if(total>=Math.round(c.rules.limit*100)&&
-    approve('Buy '+MATERIALS[material].name+' · '+brl(price)+' · '+brl(total/100)+' in supplies this week'))return false;
- const before=s.money;
- if(!order())return false;
- c.supplies={period,cents:spent+Math.max(0,Math.round((before-s.money)*100))};
- return true;
+ // Nobody waits for a meeting to eat.
+ if(grocery&&foodReserve(s)<s.people.length*3)return order();
+ if(!asked&&declined(s,material)&&weighty(s,'purchase',[material],Math.round(price*100)))return false;
+ const label=(grocery?'Stock up on ':'Buy ')+MATERIALS[material].name+' · '+brl(price);
+ if(gate(s,'purchase',[material],['spending'],label,price,asked?'Player':'Automatic'))return false;
+ return order();
 }
 export function supplyRun(s,material="wood",project=null,saleOnly=false,asked=false){
  const order=()=>orderSupplies(s,material,project,saleOnly,MATERIALS[material]);
@@ -6375,7 +6358,7 @@ import {setShift,shiftNet,shiftHours} from './shift-roster.js';
 import {choose as chooseRemedy} from './roda-choices.js';
 import {deliveryFare} from './physical-trade.js';
 import {quoteTrial,releaseQuote,settleQuote} from './trial-budget.js';
-import {gate,declined,withinQuote,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
+import {gate,weighty,declined,withinQuote,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
 import {seedId} from './crops.js';
 import {seedUnits,setCropPlan} from './cultivation.js';
 import {cropTank,irrigationOffer,forgetWaterAccess,surveyWaterAccess} from './reserve.js';

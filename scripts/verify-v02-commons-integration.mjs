@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {ensureCommunity,bookFavour} from '../web/v02/weekend/village-life.js';
 import {village,HOUR,DAY,advance} from './fixtures.mjs';
 import {supplyRun,save,restoreWithReason,PROJECTS,placementError} from '../web/v02/weekend/simulation.js';
-import {found,authorize} from '../web/v02/weekend/commons.js';
+import {found,evaluate,defaults} from '../web/v02/weekend/commons.js';
+const DECIDE=/^For the village to decide/;
+const everyone=s=>s.people.map(r=>r.id);
 import {setShift} from '../web/v02/weekend/shift-roster.js';
 import {depositWaste,settlePits} from '../web/v02/weekend/sanitation.js';
 import {groundRect,inheritSoil} from '../web/v02/weekend/soil-memory.js';
@@ -19,12 +21,8 @@ function load(s){
  const {s}=village({story:true,grid:false});
  found(s);
  assert(supplyRun(s,'wood'));
- const after=load(s),cash=after.money;
- assert.equal(supplyRun(after,'wood'),false);
- assert.equal(after.money,cash);
- const p=after.commons.queue.find(p=>p.type==='purchase');
- assert(p&&p.cap<50000&&p.cap+after.commons.supplies.cents>=50000);
- assert.equal(authorize(after,p),'');
+ const after=load(s);
+ assert.equal(after.commons.queue.length,0,'an ordinary order asks nobody');
  const r=after.people.find(r=>r.id==='bento');
  after.commons.assigned=[r.id];
  assert.equal(setShift(after,r,8),false);
@@ -93,7 +91,7 @@ for(const clean of [1,0]){
  if(!clean)assert(sys.account.treatmentKWh>0&&sys.account.treatmentKWh<=sys.account.consumed);
  console.log({clean,delta,treatmentKWh:sys.account.treatmentKWh||0});
 }
-console.log('PASS shared supply allowance, water duties, rotated beds, pit service, runoff and powered treatment');
+console.log('PASS ordinary orders, water duties, rotated beds, pit service, runoff and powered treatment');
 {
  const {gate}=await import('../web/v02/weekend/commons.js');
  const {requestDayShift}=await import('../web/v02/weekend/outside-work.js');
@@ -101,7 +99,7 @@ console.log('PASS shared supply allowance, water duties, rotated beds, pit servi
  found(s);
  const home=s.projects.find(p=>p.key==='home-shared');
  for(const [i,id] of ['joana','davi','marina'].entries()){
-  assert.match(gate(s,'welcome',[id,home.id,0],['membership','water'],'Invite '+id),/Roda/);
+  assert.match(gate(s,'welcome',[id,home.id,0],['membership','water'],'Invite '+id),DECIDE);
   const projected=s.commons.queue.at(-1).reasons.join(' ');
   assert(projected.includes((18+i*3)+' portions'),projected);
   if(i)assert(projected.includes('Short by '+(i*3-1)+' portions'),projected);
@@ -115,17 +113,18 @@ console.log('PASS shared supply allowance, water duties, rotated beds, pit servi
 }
 {
  const {setFoodPlan,setMaintenance}=await import('../web/v02/weekend/community-actions.js');
- const {defaults,evaluate}=await import('../web/v02/weekend/commons.js');
+
  const {s}=village({story:true,grid:false});
  found(s,{...defaults(),target:'Buy no food',limit:100});
  const before=s.money;
  assert.equal(supplyRun(s,'food'),false);
  assert.equal(before,s.money);
- assert.equal(evaluate(s,s.commons.queue[0]),false);
- assert.match(setFoodPlan(s,'foodReserveDays',3),/Roda/);
- assert.notEqual(s.foodReserveDays,3);
- assert.match(setMaintenance(s,0,'maintainFresh',false),/Roda/);
- assert.equal(load(s).commons.queue.length,3);
+ assert.equal(evaluate(s,s.commons.queue[0],everyone(s)),false);
+ assert.match(Object.values(s.commons.queue[0].replies).join(' '),/no-buying promise/);
+ assert.equal(setFoodPlan(s,'foodReserveDays',3),'');
+ assert.equal(s.foodReserveDays,3);
+ assert.equal(setMaintenance(s,0,'maintainFresh',false),'');
+ assert.equal(load(s).commons.queue.length,1);
  const {s:empty}=village({story:true,zero:true});
  found(empty,{...defaults(),target:'Buy no food',limit:100});
  assert(supplyRun(empty,'food'));
@@ -156,15 +155,14 @@ console.log('PASS shared supply allowance, water duties, rotated beds, pit servi
  const size=[4,3],plan={crops:['radish'],irrigation:false};
  const solo=fieldCost(s,size,plan);
  assert(supplyRun(s,'wood'));
- found(s);
+ found(s,{...defaults(),limit:1});
  const x=Array.from({length:10},(_,i)=>42+i).find(x=>!fieldPlacementError(s,x,44,size));
- assert.match(planField(s,x,44,size,0,plan),/Roda/);
+ assert.match(planField(s,x,44,size,0,plan),DECIDE);
  const proposal=s.commons.queue[0],cash=s.money;
  assert(solo*100>proposal.cap);
- // Everyone already replied before the car started home.
- proposal.replies=Object.fromEntries(s.people.map(r=>[r.id,'yes']));
- assert.equal(authorize(s,proposal),'');
+ // The car starts home before the friends sit down, and the free ride is gone.
  s.trip.phase='inbound';
+ s.commons.session={present:everyone(s)};
  advance(s,{seconds:4,dt:1});
  assert.match(proposal.failure,/limit|increased/);
  assert(!s.projects.some(p=>p.key==='field'));
