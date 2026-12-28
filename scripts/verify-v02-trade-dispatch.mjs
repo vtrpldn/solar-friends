@@ -79,8 +79,8 @@ assert(restore(save(small)));
 
 // A booked favour cannot also become a paid workday.
 const {s:help}=village(),worker=help.people[0];
-ensureCommunity(help).owed=1;
-assert(bookFavour(help,worker));
+ensureCommunity(help).farms.acude.owed=1;
+assert(bookFavour(help,worker,'acude'));
 assert.equal(dayShiftOffer(help,worker).pay,0);
 assert.equal(requestDayShift(help,worker),false);
 assert(restore(save(help)));

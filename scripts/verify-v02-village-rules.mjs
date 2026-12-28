@@ -5,7 +5,8 @@ import {village,addSite,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {PROJECTS,prepareCamp,arrangeGear,packGear,assignHome,moveProject,removeProject,plan,supplyRun,
   placementError,storageCapacity,storedMaterials,route,save,restore} from '../web/v02/weekend/simulation.js';
 import {undoRemoval,canUndoRemoval,removalLabor} from '../web/v02/weekend/building-lifecycle.js';
-import {ensureCommunity,planEvent,bookFavour,cancelFavour,favourError} from '../web/v02/weekend/village-life.js';
+import {planEvent,bookFavour,cancelFavour,favourError} from '../web/v02/weekend/village-life.js';
+import {farmOf,daysOwed} from '../web/v02/weekend/neighbours.js';
 
 const base={seed:0,zero:true,wood:0,emergencyFood:false,materials:{meals:90}};
 
@@ -141,25 +142,23 @@ for(const leave of ['shift','drive']){
 // A booked day of help can be called off, and still has to be returned.
 {
   const {s}=village(base);
-  ensureCommunity(s).owed=1;
+  farmOf(s,'acude').owed=-1;
   const [r,other]=s.people;
-  assert(bookFavour(s,r));
-  assert.match(favourError(s,other),/already going/);
+  assert(bookFavour(s,r,'acude'));
+  assert.match(favourError(s,other,'acude'),/already owes you 2 days, counting people on their way/);
   assert(cancelFavour(s,r));
   assert(!cancelFavour(s,r));
-  assert.equal(s.community.owed,1);
-  assert.equal(favourError(s,other),'');
+  assert.equal(farmOf(s,'acude').owed,-1);
+  assert.equal(favourError(s,other,'acude'),'');
 }
-// Neighbours called out to a site without materials went home for nothing.
+// Neighbours called out to a site without materials went home for nothing, and are owed the day.
 {
   const {s}=village(base);
   const p=addSite(s,'house',{x:40,z:39,built:false});
   p.pendingMaterials={wood:1};
   assert.equal(planEvent(s,'mutirao',{site:p.id,day:5,guests:4},PROJECTS),'');
   s.time=5*DAY-2*HOUR;
-  const goodwill=ensureCommunity(s).goodwill;
   advance(s,{seconds:6*HOUR,dt:.5});
-  assert.equal(s.community.goodwill,goodwill-5);
-  assert.equal(s.community.owed,0);
+  assert.equal(daysOwed(s),4,'they gave up their day all the same');
 }
 console.log('PASS village rules: moves, removals, camp packing, departures and neighbours');

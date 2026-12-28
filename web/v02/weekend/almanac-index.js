@@ -57,7 +57,7 @@ const keywords = {
   overview:'shortages alerts needs attention warnings problems trends',
   directory:'compare buildings construction locate find on map residents',
   finances:'money spend funds savings costs',
-  neighbours:'community calendar events goodwill favours guests',
+  neighbours:'community calendar events farms days owed favours guests',
   food:'pantry meals recipes reserves policy spoilage kitchen eat',
   resources:'storage warehouse supplies materials orders purchase buy sell trade delivery town wood',
   items:'tools buy store equipment shop bicycle',

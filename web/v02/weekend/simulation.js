@@ -41,7 +41,7 @@ import {firstBuildsWaiting,yieldsToBuilding} from './first-builds.js';
 import {farmSurplus} from './farm-surplus.js';
 import {marketOpen,packSurplus,planSurplusTrip,saleCancelledToday} from './surplus-trade.js';
 import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGone} from './gathering.js';
-import {validSeedLoans} from './seed-house.js';
+import {validSeedLoans,seedVisit} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
 import {foodReserve,foodPortions,countPortions,shelfMeal,FOOD_SERVINGS} from './food-storage.js';
 import {physicalUnit,quantityText} from './material-measures.js';
@@ -64,10 +64,9 @@ import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceFactor
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
-import {communityStep, validCommunity, eventSiteError} from "./village-life.js";
+import {communityStep, validCommunity, eventSiteError, weeklyLetters} from "./village-life.js";
 import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
 import {leisureHour,validInvitation} from './leisure.js';
-import {weeklyLetters} from './goodwill.js';
 import {coolStoredFood} from './cold-storage.js';
 import {shadeStoredFood} from './camp-buildings.js';
 import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,foodStorageStep,mealAllowance,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
@@ -2806,7 +2805,7 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
         error=planEvent(s,'mutirao',{site,day,guests:2},PROJECTS);
         if(!error)break;
       }
-      say(s,error||'Mutirão booked with two neighbours. Check Neighbours for the date.');
+      say(s,error||'Mutirão booked with two neighbours. Check Neighbours for the date and who is coming.');
     }
     s.industry.key=null;
   }
@@ -4824,7 +4823,7 @@ function upkeepTickStep(s, ctx) {
     // A newly approved path stroke may have exchanged the utility snapshot.
     ctx.sys=s.infrastructure;
   }
-  communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p)});
+  communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p), visit: (s, v) => seedVisit(s, v, PROJECTS, say)});
   // Animals going without feed or water are easy to miss; say so as it happens.
   for(const [p,before] of herds){
     const now=p.animalHealth??100;

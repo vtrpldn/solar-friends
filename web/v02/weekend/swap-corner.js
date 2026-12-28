@@ -1,5 +1,5 @@
 // Saturday morning at the swap corner. One resident carries over what the village can spare, sits
-// with it while neighbours come by, and brings the rest home. Things change hands at the price they
+// with it while people from the farms along the road come by, and brings the rest home. Things change hands at the price they
 // would fetch in town; no money is involved and nobody owes anybody anything afterwards.
 // docs/village-life.md#swap-corner
 import {draw,countOf,addGoods,takeGoods,clearStale,retail} from './everyday-goods.js';
@@ -7,6 +7,7 @@ import {gatherGoods,carryHome} from './errand-goods.js';
 import {freshLots} from './food-storage.js';
 import {materialMass} from './material-measures.js';
 import {calendar,DAY,HOUR} from './weather.js';
+import {farmsOn,swapped,FARMS} from './neighbours.js';
 import {CROPS,seedId} from './crops.js';
 
 export const SWAP='swap-corner';
@@ -17,28 +18,34 @@ const FAIR=.15;                   // two sides of a swap may differ by this much
 const LOAD_KG=16,KINDS=6;
 export const WISHES={seeds:'Seeds and young trees',tools:'Garden tools',food:'Other food'};
 const SEEDS=[...Object.keys(CROPS).map(seedId),'tree_starts'];
-const TOOLS=['garden-tools','watering-can','harvest-basket'];
-const FOOD=[...Object.keys(CROPS),'eggs','honey'];
-const MOST={tree_starts:3,eggs:12,honey:2};
-export const TABLE_GOODS=[...new Set([...FOOD,'coffee',...SEEDS,'harvest-basket'])];
+const FOOD=[...Object.keys(CROPS),'eggs','honey','milk'];
+// Beyond the food a farm has over that week: what else its people could part with. Açude keeps the
+// district's seed bank, Boa Vista's sheds are full of tools, and Marta raises young trees.
+const KEEPS={
+ 'boa-vista':{seeds:['corn_seed'],tools:['garden-tools','watering-can']},
+ acude:{seeds:['beans_seed','cowpea_seed','greens_seed','radish_seed'],tools:['harvest-basket']},
+ 'beija-flor':{seeds:['cassava_seed','pumpkin_seed','tree_starts'],tools:['harvest-basket']},
+};
+const MOST={seeds:5,tools:1};
 
 export const isSwap=def=>def?.kind===SWAP;
 export const swapOf=p=>p.swap??={goods:[],wish:'seeds'};
-const at=s=>calendar(s.time);
+const at=s=>calendar(s.time),FARMS_AT=Object.keys(FARMS);
 export const isSwapDay=s=>at(s).absoluteDay%7===SATURDAY;
 
-/** Who comes this Saturday, when, and what they would part with. Neighbours have no names here;
- *  this is the one place that decides who they are. */
+/** Who comes this Saturday, when, and what they would part with. One person walks over from each
+ *  farm, unless its own heavy weeks keep everyone there. */
 export function swapCallers(s,p,materials){
- const day=at(s).absoluteDay,count=3+Math.floor(draw(p.id,day,1)*3);
- return Array.from({length:count},(_,k)=>{
-  const hour=SWAP_OPENS+.15+(k+draw(p.id,day,k,2)*.7)*(SWAP_CLOSES-SWAP_OPENS-.5)/count;
-  const kinds={seeds:SEEDS,tools:TOOLS,food:FOOD};
-  const wish=p.swap?.wish||'seeds',other=['seeds','food','tools'][Math.floor(draw(p.id,day,k,3)*3)];
+ const day=at(s).absoluteDay,farms=farmsOn(day).filter(f=>!f.busy);
+ return farms.map((farm,k)=>{
+  const pick=n=>draw(p.id,day,FARMS_AT.indexOf(farm.id),n);
+  const hour=SWAP_OPENS+.15+(k+pick(2)*.7)*(SWAP_CLOSES-SWAP_OPENS-.5)/farms.length;
+  const wish=p.swap?.wish||'seeds',other=['seeds','food','tools'][Math.floor(pick(3)*3)];
   // Word gets round about what the village is looking for, but people bring what they have.
-  const list=kinds[draw(p.id,day,k,4)<.6?wish:other].filter(id=>materials[id]);
-  const id=list[Math.floor(draw(p.id,day,k,5)*list.length)];
-  return {key:`${day}:${k}`,hour,id,most:MOST[id]||(TOOLS.includes(id)?1:SEEDS.includes(id)?5:4),staysHome:draw(p.id,day,k,6)<.5,taste:draw(p.id,day,k,7)};
+  const kind=pick(4)<.6?wish:other,list=(kind==='food'?Object.keys(farm.spare):KEEPS[farm.id][kind]).filter(id=>materials[id]);
+  const id=list[Math.floor(pick(5)*list.length)];
+  return {key:`${day}:${farm.id}`,farm:farm.id,name:farm.name,look:farm.look,hour,id,
+   most:kind==='food'?farm.spare[id]:id==='tree_starts'?3:MOST[kind],staysHome:pick(6)<.5,taste:pick(7)};
  });
 }
 /** The best even swap for what this neighbour brought: {give,get} or nothing. */
@@ -63,7 +70,7 @@ export function swapStep(s,corners,api){
   const w=p.swap;
   if(!w)continue;
   if(!isSwapDay(s)||hour<SWAP_OPENS||hour>=SWAP_CLOSES||p.removal){if(w.here?.length)w.here=[];continue;}
-  if(w.last?.day!==day)w.last={day,came:0,left:0,given:{},got:{}};
+  if(w.last?.day!==day)w.last={day,came:0,left:0,who:[],given:{},got:{}};
   const seen=w.seen?.day===day?w.seen:w.seen={day,keys:[]};
   w.here??=[];
   for(const c of swapCallers(s,p,api.materials)){
@@ -71,7 +78,7 @@ export function swapStep(s,corners,api){
    seen.keys.push(c.key);
    if(s.rain&&c.staysHome)continue;
    w.here.push({key:c.key,since:s.time,until:s.time+PATIENCE});
-   w.last.came++;
+   w.last.came++;w.last.who.push(c.farm);
   }
   const host=s.people.some(r=>r.errand?.kind==='swap'&&r.errand.site===p.id&&r.errand.hosting);
   for(const v of w.here){
@@ -85,7 +92,9 @@ export function swapStep(s,corners,api){
    addGoods(w.goods,{id,n,lots:freshLots(s,id,n,undefined,{bought:1})});
    (w.kept??={})[id]=(w.kept[id]||0)+n;
    w.last.got[id]=(w.last.got[id]||0)+n;
-   api.say(`A neighbour swapped ${api.text(id,n)} for ${deal.give.map(g=>api.text(g.id,g.n)).join(' and ')} at ${api.label(p)}.`);
+   const gave=deal.give.map(g=>api.text(g.id,g.n)).join(' and ');
+   swapped(s,caller.farm,gave,api.text(id,n));
+   api.say(`${caller.name} swapped ${api.text(id,n)} for ${gave} at ${api.label(p)}.`);
   }
   w.here=w.here.filter(v=>v.until>s.time);
  }
@@ -170,13 +179,19 @@ export const swapErrand={
  label:()=>'Look after the swap table',
 };
 export const tableCount=(p,id)=>countOf(p.swap?.goods||[],id);
-/** Neighbours to draw at the table: [{key,x,z,facing,look,pose}] in map cells. */
-export function swapVisitors(s,p,size){
- const here=p.swap?.here||[],cx=p.x+(size[0]-1)/2,cz=p.z+(size[1]-1)/2;
- return here.map((v,i)=>{
-  const a=.5+i*.9,x=cx+Math.cos(a)*1.25,z=cz+Math.sin(a)*1.25;
-  return {key:`swap:${p.id}:${v.key}`,x,z,facing:{x:cx,z:cz},pose:v.done?'chat':'look',look:(Number(v.key.split(':')[0])*2+Number(v.key.split(':')[1]))%6};
- });
+const WALKS_IN=1; // hours before they are due that someone may be seen on the way
+/** People from the farms to draw at the table or on their way to it, for visitors.js. */
+export function swapVisitors(s,p,size,materials){
+ if(!isSwapDay(s)||p.removal||p.work<=0)return [];
+ const {hour}=at(s),cx=p.x+(size[0]-1)/2,cz=p.z+(size[1]-1)/2,rows=[];
+ for(const c of swapCallers(s,p,materials)){
+  const v=p.swap?.here?.find(v=>v.key===c.key),wait=c.hour-hour;
+  if(!v&&!(wait>0&&wait<WALKS_IN&&!(s.rain&&c.staysHome)))continue;
+  const a=.5+FARMS_AT.indexOf(c.farm)*.9;
+  rows.push({key:`swap:${p.id}:${c.key}`,farm:c.farm,name:c.name,look:c.look,x:cx+Math.cos(a)*1.25,z:cz+Math.sin(a)*1.25,
+   facing:{x:cx,z:cz},pose:v?.done?'chat':'look',...(v?{}:{arrive:wait*HOUR})});
+ }
+ return rows;
 }
 export function validSwap(p,materials){
  const w=p.swap,number=n=>Number.isFinite(n)&&n>=0;
@@ -184,7 +199,7 @@ export function validSwap(p,materials){
  const totals=o=>!!o&&typeof o==='object'&&Object.entries(o).every(([id,n])=>materials[id]&&number(n));
  return p.key===SWAP&&!!w&&Object.hasOwn(WISHES,w.wish)&&Array.isArray(w.goods)&&w.goods.length<=30&&
   w.goods.every(g=>materials[g?.id]&&Number.isInteger(g.n)&&g.n>0&&Array.isArray(g.lots)&&g.lots.every(l=>Number.isFinite(l?.expires)&&l.n>0))&&
-  (w.last===undefined||[w.last?.day,w.last?.came,w.last?.left].every(number)&&totals(w.last.given)&&totals(w.last.got))&&
-  (w.here===undefined||Array.isArray(w.here)&&w.here.every(v=>/^\d+:\d+$/.test(v?.key)&&number(v.since)&&number(v.until)))&&
+  (w.last===undefined||[w.last?.day,w.last?.came,w.last?.left].every(number)&&Array.isArray(w.last.who)&&w.last.who.every(id=>Object.hasOwn(FARMS,id))&&totals(w.last.given)&&totals(w.last.got))&&
+  (w.here===undefined||Array.isArray(w.here)&&w.here.every(v=>typeof v?.key==='string'&&/^\d+:[a-z-]+$/.test(v.key)&&number(v.since)&&number(v.until)))&&
   (w.seen===undefined||number(w.seen?.day)&&Array.isArray(w.seen.keys))&&(w.kept===undefined||totals(w.kept));
 }

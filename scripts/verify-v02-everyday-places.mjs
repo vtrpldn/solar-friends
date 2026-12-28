@@ -6,6 +6,7 @@ import {stallOf,visibility,buyersPerDay,bagPrice} from '../web/v02/weekend/hones
 import {swapOf,evenSwap,swapCallers} from '../web/v02/weekend/swap-corner.js';
 import {ateFromFridge,freePortions} from '../web/v02/weekend/shared-fridge.js';
 import {plotsStep,PLOT_JOBS} from '../web/v02/weekend/own-plots.js';
+import {farmsOn,farmOf} from '../web/v02/weekend/neighbours.js';
 import {strainBetween} from '../web/v02/weekend/friction.js';
 import {calendar,weatherAt} from '../web/v02/weekend/weather.js';
 
@@ -49,6 +50,13 @@ const all=(s,id)=>(s.materials[id]||0)+s.projects.reduce((n,p)=>n+[...p.stall?.g
   assert(!s.finances?.entries.some(e=>e.category==='stall'));
   const caller=swapCallers(s,p,MATERIALS)[0];
   assert.equal(evenSwap([],caller,MATERIALS),undefined);
+  assert.equal(new Set(p.swap.last.who).size,came,'each farm sends one person');
+  assert(p.swap.last.who.some(id=>farmOf(s,id).log.some(l=>/swap corner/.test(l.text))),'the farm remembers it');
+  assert(Object.values(s.community.farms).every(f=>f.owed===0),'and nobody owes anything for it');
+  // A farm in its heavy weeks stays home.
+  const day=calendar(s.time).absoluteDay,later=Array.from({length:365},(_,d)=>day+d).find(d=>farmsOn(d).some(f=>f.busy));
+  const busy={...s,time:s.time+(later-day)*DAY},away=farmsOn(later).filter(f=>f.busy).map(f=>f.id);
+  assert(swapCallers(busy,p,MATERIALS).every(c=>!away.includes(c.farm)));
 }
 // Fridge: a careful resident labels a portion; eating the last labelled one strains things.
 {

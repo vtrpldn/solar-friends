@@ -6,25 +6,28 @@ The village has neighbours. They are not residents: they come for an event and l
 
 An ecovila is a community among other communities. These events give the kitchen, the hall, the classroom and the gathering places something to be for, and give the village ways to live that are not selling produce or taking day shifts in town.
 
-## Goodwill
+## The farms along the road
 
-One number, 0–100, starting at 40. It sets how many people come: up to `2 + goodwill/12` neighbours to a mutirão (2–10), up to `4 + goodwill/10` to a festa (4–14), and more course participants. It rises by 3 when a friend returns a day of work, by up to 6 after a festa with neighbours, and by 1 after a course. It falls by 5 when people are called out for nothing, including a mutirão whose materials never arrive, or a course collapses, by 2 for each neighbour sent home from a mutirão without lunch, and when festa guests go hungry. Calling an event off before its day costs nothing.
+There is no goodwill score. `neighbours.js` describes three households that share the village's road, and what the village has with each of them is a count of days of work and a short memory of what happened.
 
-Goodwill is kept up, not banked. Each week it loses 8% of whatever it holds above 30, so a village that stops hosting drifts back to plain acquaintance within a year, and one that hosts every week settles in the 80s rather than at 100. Below 30 it recovers by 1 a week.
+| Farm | Who | What they keep | Hands | Household | Walk | Heavy weeks |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sítio Boa Vista | Dona Zefa, Seu Raimundo and their two sons | Dairy cows and a field of corn | 4 | 6 | 25 min | 5–18 February (silage), 8–17 September (planting corn), and four days after a storm that brings fence down |
+| Sítio do Açude | Dona Lourdes and her daughter Cida | Beans, cowpeas and the district's seed bank | 2 | 3 | 15 min | 10–21 January and 6–17 May (bean harvests) |
+| Chácara Beija-Flor | Tião, Marta and Marta's brother Nando | Cassava, pumpkins and a flour house | 3 | 4 | 35 min | 9–18 April (pumpkins), 4–17 July (farinha) |
 
-### What goodwill is worth
+- **Days of work.** Every neighbour who comes to a mutirão is a day the village owes their farm, in the tradition of *troca de dias*. That holds when the materials were missing, when lunch ran out, and when the mutirão is called off on the morning itself: they gave up their day. A resident sent from the Neighbours page walks over, works a full day unpaid and takes one day off the count. A day can also be given ahead, and the farm then owes it; a farm accepts no more of those than it has hands.
+- **How much a farm lends.** Each of its hands once to people it hardly knows, so nine people at most for a new village. Once the village has returned a day or the family has eaten at a festa, twice over. A farm in its heavy weeks sends nobody.
+- **When a farm asks.** On the first day of its heavy weeks, and at Boa Vista on the day after a storm of strength 0.55 or more (the village's own storm, from `storms.js`), a farm asks for hands: up to two of the days it is owed, or one day as a favour it will owe back. Not giving a favour costs nothing. Letting the heavy weeks pass without the days owed means that farm lends nobody until the debt is paid.
+- **Festas.** Whole households are invited by farm. Guests who all eat make the farm one that knows the village; guests who go hungry remember that instead.
+- **Seeds.** Açude keeps the seed bank. Borrowing 2 packets books a call: Cida walks them over at 07:30 the next morning and stays twenty minutes. Packets given back are set aside at once and collected the same way. The seed bank asks 3 back for 2, and 2 for 2 once any loan has been given back.
+- **Town prices** do not depend on the neighbours. The produce stall and café pay everyone the same.
+- **Letters.** Three people write each Monday. A festa with neighbours who ate, and a course, each add one for the following 30 days.
+- **Courses** draw 4 to 7 people the first time and one more for each course taught, up to 12: people hear of it from those who came.
 
-`goodwill.js` holds the terms. A new village starts at 40, in the neutral band, where nothing changes.
+`farmsOn(day)` lists what each farm has over for a swap (milk and corn, beans and cowpeas, cassava and pumpkins; doubled for eight weeks after that crop's harvest), for the swap corner to use.
 
-| Goodwill | Produce stall and café | Borrow 2 seed packets, give back | Letters each Monday |
-| --- | --- | --- | --- |
-| Under 15 | 10% less | Nobody lends | 1 |
-| 15–34 | Usual | 3 | 2 |
-| 35–59 | Usual | 3 | 3 |
-| 60–79 | 5% more | 2 | 4 |
-| 80 and up | 10% more | 2 | 5 |
-
-From nine days after the last request, a neighbour asks for food, timber or a day of work. Helping adds 4 or 5 goodwill. The request lasts four days, and refusing or ignoring it costs nothing.
+Neighbours are drawn walking in from the gate during the 45 minutes before a mutirão or festa and walking home afterwards (`visitors.js`).
 
 ## Friendships and strain
 
@@ -48,14 +51,14 @@ Each resident has three, one after the other: the building in their profile, the
 
 | Event | When | Where | What it needs | What it gives |
 | --- | --- | --- | --- | --- |
-| Mutirão | Saturday or Sunday, 08:00–16:00 | A building under construction | Its materials on site; a portion of food per neighbour at 12:00 | Each neighbour works at 70% of a resident's pace, up to 97% of the building. The village then owes one day of work |
+| Mutirão | Saturday or Sunday, 08:00–16:00 | A building under construction | Its materials on site; a portion of food per neighbour at 12:00 | Each neighbour works at 70% of a resident's pace, up to 97% of the building. The village then owes each helper's farm a day of work |
 | Weekend course | Saturday or Sunday, 09:00–15:00 | A finished outdoor classroom or community hall | A resident to teach, who is kept from other work; lunch for the participants | R$120 per participant with lunch, R$95 without. 2–12 come. One course a fortnight |
-| Festa | Any day, 17:00–21:00 | A finished gathering place, fire circle or community hall | A portion of food for everyone; 2 pieces of timber for the fire | Company and enjoyment for the friends, memories, and goodwill when neighbours come. In June it is a festa junina and uses 4 kg of sweet corn if there is some |
+| Festa | Any day, 17:00–21:00 | A finished gathering place, fire circle or community hall | A portion of food for everyone; 2 pieces of timber for the fire | Company and enjoyment for the friends, memories, and neighbours who know the village. In June it is a festa junina and uses 4 kg of sweet corn if there is some |
 | Roda | Sunday, 18:00–19:30 | A gathering place | Nothing | The friends who are free sit together; what they say is kept as minutes. Lasting problems become questions for the player |
 
-A day of work owed is returned by sending a resident from the Neighbours screen. The booking can be called off until they set out. They leave between 08:00 and 11:00 when rested and free, are away for a working day like a town shift, and are not paid. Help already asked for counts towards the limit of two days owed. Guests eat as residents do: a portion of whatever the stores hold, oldest first, so a village without a kitchen can still feed a mutirão from ingredients.
+A day of work owed is returned by sending a resident from the Neighbours screen. The booking can be called off until they set out. They leave between 08:00 and 11:00 when rested and free, walk to the farm, are away for a working day like a town shift, and are not paid. Guests eat as residents do: a portion of whatever the stores hold, oldest first, so a village without a kitchen can still feed a mutirão from ingredients.
 
-A teacher cannot book a paid shift or a day of help with neighbours on the same morning. If an earlier shift slips into the course day, the teacher keeps the class and takes the next available shift. Other residents handle supply runs that morning. When a teacher attends less than 40% of a class, the village returns the fees and loses goodwill.
+A teacher cannot book a paid shift or a day of help with neighbours on the same morning. If an earlier shift slips into the course day, the teacher keeps the class and takes the next available shift. Other residents handle supply runs that morning. When a teacher attends less than 40% of a class, the village returns the fees, and the class does not count towards word of mouth.
 
 ## Wellbeing, the roda's questions and leaving
 
@@ -89,7 +92,7 @@ Residents set spare food aside before the rest is packed for the market, carry u
 
 ### Swap corner
 
-On Saturday from 09:00 to 11:30 one resident sits at the table with up to 16 kg of spare food, seeds beyond `SPARE_SEEDS` packets and spare baskets. Three to five neighbours come, half of them only if it is dry. They swap whole units for the same value in town prices, within 15%. There is no money, no goodwill and no debt. What the player asks for decides what six in ten of them bring. `swapCallers` is the one place that decides who comes.
+On Saturday from 09:00 to 11:30 one resident sits at the table with up to 16 kg of spare food, seeds beyond `SPARE_SEEDS` packets and spare baskets. One person walks over from each of the three farms (`neighbours.js`), unless their own heavy weeks keep them there; rain keeps about half of them home. They bring food the farm has over that week, or seeds, young trees or tools it keeps (`KEEPS`, authored). They swap whole units for the same value in town prices, within 15%. There is no money and no debt; the farm only remembers that it happened. What the player asks for decides what six in ten of them bring. `swapCallers` is the one place that decides who comes.
 
 ### Community fridge
 
@@ -101,11 +104,11 @@ Four beds of 4.5 m². Residents who like growing, nature or food take one in the
 
 ## Assumptions and limits
 
-- Fees, turnout, the helper pace and every goodwill step are authored estimates, not sourced figures. The course fee is in the range of a day workshop with lunch at a Brazilian permaculture site.
-- Neighbours appear at the event and vanish after it. They do not walk in, use toilets or water, or have names.
+- Fees, turnout, the helper pace, the farms, their calendars and lending limits are authored estimates, not sourced figures. The course fee is in the range of a day workshop with lunch at a Brazilian permaculture site.
+- Neighbours walk in and out but do not use toilets or water. Their farms are off the map, and only the seed bank's keeper is drawn by name.
 - A mutirão does not change what the residents themselves choose to work on.
 - The roda has no votes. Several people can share a problem, and the player decides.
-- Strain rates, goodwill terms and venue rates are authored game values.
+- Strain rates and venue rates are authored game values.
 - Residents break off from a festa or roda only for a pressing bodily need, and return while it lasts. At a festa, each resident gets one chance to eat on arrival. Neighbours eat at 18:00. Only attendees count toward the food shortage penalty. A friends-only festa uses firewood and June corn once the first friend arrives.
 - Rain halves the neighbours who come to a festa unless it is held in the community hall or music gazebo, and halves the pace of neighbours at a mutirão. The Neighbours screen estimates the share of a building a mutirão would add on a dry day.
 - Guest stays are not modeled. The only craft sold at the roadside is the harvest basket.
@@ -113,9 +116,9 @@ Four beds of 4.5 m². Residents who like growing, nature or food take one in the
 
 ## Checks
 
-`node scripts/verify-v02-friendships-goodwill.mjs` covers friendship, strain, making up, goodwill terms, requests, dreams, venue rates, cards and invitations.
+`node scripts/verify-v02-friendships-goodwill.mjs` covers friendship, strain, making up, town prices, letters, storm calls from Boa Vista, dreams, venue rates, cards and invitations.
 
-A story playthrough on 2026-11-25 (Cerrado, with savings raised to R$250,000 so every building could be tried) ran these events weekly for over 180 days without an error. It led to the goodwill fade, guests eating from any food in stores, the longer roda, and course participants standing under the classroom roof.
+A story playthrough on 2026-11-25 (Cerrado, with savings raised to R$250,000 so every building could be tried) ran these events weekly for over 180 days without an error. It led to guests eating from any food in stores, the longer roda, and course participants standing under the classroom roof.
 
 `node scripts/verify-v02-village-life.mjs` plays thirteen days in a village: planning rules, a mutirão, a returned day of work, the Sunday roda, a festa and a taught course, with saves in the middle of each. Story checks cover fees, lunches, attendance after reloading, schedule conflicts and the 12-entry history limit for completed, missed and called-off events.
 

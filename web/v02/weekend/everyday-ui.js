@@ -10,6 +10,7 @@ import {countPortions} from './food-storage.js';
 import {MATERIALS,materialText} from './simulation.js';
 import {calendar} from './weather.js';
 import {brl} from './money.js';
+import {farmNames,farmsOn} from './neighbours.js';
 
 const add=(host,tag,text,className)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;host.append(el);return el;};
 const row=(host,name,value)=>{const line=add(host,'div',undefined,'farm-row');add(line,'span',name);add(line,'strong',value);return line;};
@@ -44,8 +45,10 @@ function swap(host,s,p,changed){
  if(w.goods.length)row(host,'On the table',goodsText(Object.fromEntries(w.goods.map(g=>[g.id,g.n]))));
  if(w.last){
   const given=goodsText(w.last.given),got=goodsText(w.last.got);
-  add(host,'p',`${w.last.day===calendar(s.time).absoluteDay?'Today':'Last time'}: ${w.last.came} came. ${got?`We gave ${given} and got ${got}.`:'Nothing changed hands.'}`);
+  add(host,'p',`${w.last.day===calendar(s.time).absoluteDay?'Today':'Last time'}: ${w.last.came?farmNames(Object.fromEntries(w.last.who.map(id=>[id,1])))+' came':'nobody came'}. ${got?`We gave ${given} and got ${got}.`:'Nothing changed hands.'}`);
  }
+ const day=calendar(s.time).absoluteDay,next=day+(5-day%7+7)%7,busy=farmsOn(next).filter(f=>f.busy);
+ if(busy.length)add(host,'p',`${busy.map(f=>f.name).join(' and ')} cannot come ${next===day?'today':'this Saturday'}: there is too much work on their own land.`);
  add(host,'strong','What we are looking for');
  choice(host,'What we are looking for',Object.entries(WISHES),w.wish,k=>{w.wish=k;changed(`Word goes round: ${WISHES[k].toLowerCase()} wanted.`);});
 }

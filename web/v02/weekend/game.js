@@ -810,7 +810,7 @@ function makeActor(r,index){
 }
 const actors=s.people.map(makeActor);
 const visitors = createVisitors(scene, { world, finish: paintVillageModel,
-  neighbours: s => s.projects.flatMap(p => p.swap?.here?.length ? swapVisitors(s, p, footprint(p)) : []) });
+  extra: s => s.projects.flatMap(p => p.swap ? swapVisitors(s, p, footprint(p), MATERIALS) : []) });
 const utilityLights = [], emitters = new Map();
 scene.add(lampGlints);
 // Connection diagrams belong to the Water and Power lenses, not the world.

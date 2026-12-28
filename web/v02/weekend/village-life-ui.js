@@ -15,11 +15,11 @@ import {brl} from './money.js';
 import {projectLabel} from './project-names.js';
 import {foodReserve} from './food-storage.js';
 import {
-  ensureCommunity, planEvent, planError, cancelEvent, eventSites, eventDays, bookFavour, cancelFavour, favourError, maxHelpers, maxGuests,
-  FESTA_PLACES_TEXT, goodwillText, dayName, clock, mutiraoShare, HELPER_PACE, EVENT_KINDS, COURSES, COURSE_FEE, COURSE_FEE_NO_LUNCH, COURSE_SEATS, FESTA_WOOD,
+  ensureCommunity, planEvent, planError, cancelEvent, eventSites, eventDays, bookFavour, cancelFavour, favourError,
+  FESTA_PLACES_TEXT, weeklyLetters, dayName, clock, mutiraoShare, HELPER_PACE, EVENT_KINDS, COURSES, COURSE_FEE, COURSE_FEE_NO_LUNCH, COURSE_SEATS, FESTA_WOOD,
 } from './village-life.js';
 
-import {goodwillPerks, nextTier, requestText, requestAction, requestError, requestReward, answerRequest, declineRequest, weeklyLetters} from './goodwill.js';
+import {FARMS, FARM_IDS, farmOf, busyWith, handsFor, helpers, headcount, guestsFrom, farmNames, daysOwed, daysOwedToVillage} from './neighbours.js';
 
 // The Neighbours screen: what is coming up, what the village owes, and the
 // three things the friends can call. Every figure comes from village-life.js.
@@ -48,7 +48,7 @@ export function openFestaPlanner(site,open,eventId){
 
 export function neighbourStats(s) {
   const c = ensureCommunity(s);
-  return [['Neighbours’ goodwill', `${Math.round(c.goodwill)} / 100`], ['Days of work owed', c.owed], ['Planned', c.events.filter(e => e.phase === 'planned' && e.kind !== 'roda').length]];
+  return [['Days of work you owe', daysOwed(s)], ['Days owed to you', daysOwedToVillage(s)], ['Planned', c.events.filter(e => e.phase === 'planned' && e.kind !== 'roda').length]];
 }
 import {followFood,suggestion,acknowledge} from './village-progress.js';
 export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready = () => true}) {
@@ -84,29 +84,49 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const dayOptions = kind => eventDays(s, kind).map(day => [day, dayText(s, day)]);
   const meals = foodReserve(s), unlimited = s.mode === 'sandbox';
 
-  const note=el('details',undefined,screen);
-  el('summary',goodwillText(c.goodwill)+' How goodwill works',note);
-  el('p','Goodwill sets how many people will come. Hosting a festa, returning a day of work or helping when asked raises it. Turning people away hungry or without work lowers it.',note);
-  for(const perk of goodwillPerks(s))el('p',perk,note);
-  if(nextTier(s))el('p','Better terms start at '+nextTier(s)+' goodwill.',note);
+  // Which farms to ask, kept between redraws. Everyone is asked until the player says otherwise.
+  const farmPicker = (parent, key, label, line) => {
+    const chosen = choices.get(key) || new Set(FARM_IDS), box = el('fieldset', undefined, parent, 'farm-picker');
+    choices.set(key, chosen);
+    el('legend', label, box);
+    for (const id of FARM_IDS) {
+      const {text, off} = line(id), row = el('label', undefined, box), tick = el('input', undefined, row);
+      tick.type = 'checkbox'; tick.dataset.neighbour = `${key}-${id}`; tick.disabled = !!off; tick.checked = !off && chosen.has(id);
+      row.append(` ${FARMS[id].name} · ${text}`);
+      tick.onchange = () => { tick.checked ? chosen.add(id) : chosen.delete(id); again(); };
+    }
+    return FARM_IDS.filter(id => chosen.has(id));
+  };
+  const balance = id => {
+    const owed = farmOf(s, id).owed;
+    return owed > 0 ? `You owe them ${owed === 1 ? 'a day' : owed + ' days'} of work` : owed < 0 ? `They owe you ${owed === -1 ? 'a day' : -owed + ' days'} of work` : 'Nothing owed either way';
+  };
 
-  if(c.request){
-    const ask=card('A neighbour asks','requests');
-    ask.classList.add('neighbour-request');
-    el('p','“'+requestText(c.request)+'”',ask);
-    const left=c.request.until-clock(s.time).absoluteDay;
-    el('p',(left>0?'They need an answer within '+(left===1?'a day':left+' days'):'They need an answer today')+'. Helping adds '+requestReward(c.request)+' goodwill. Saying no costs nothing.',ask);
-    const error=requestError(s),give=el('button',requestAction(c.request),ask);
-    give.type='button';give.dataset.neighbour='request';give.disabled=!!error;
-    if(error)el('p',error,ask,'neighbour-blocked');
-    give.onclick=()=>{
-      const failed=answerRequest(s);
-      notify(failed||'The neighbours are grateful. Goodwill is now '+Math.round(c.goodwill)+'.');
-      again();
-    };
-    const no=el('button','Not this time',ask);
-    no.type='button';no.dataset.neighbour='cancel-request';
-    no.onclick=()=>{declineRequest(s);again();};
+  const farms = card('The farms along the road', 'neighbours');
+  farms.classList.add('neighbour-farms');
+  const day = clock(s.time).absoluteDay;
+  for (const id of FARM_IDS) {
+    const farm = FARMS[id], f = farmOf(s, id), busy = busyWith(id, day), row = el('article', undefined, farms, 'neighbour-farm');
+    row.dataset.farm = id;
+    el('strong', farm.name, row);
+    el('p', `${farm.people} · ${farm.keeps} · ${farm.walk} minutes on foot`, row);
+    el('p', balance(id) + (f.letDown ? ' · They will not lend hands until it is returned' : '') + '.', row, f.owed > 0 ? 'farm-owed' : undefined);
+    if (f.ask) el('p', `They are ${f.ask.why} until Day ${f.ask.until + 1} and ask for ${f.ask.days === 1 ? 'a day' : f.ask.days + ' days'} of work${f.ask.owed ? ' from what you owe' : '. They would owe you for it'}.`, row, 'farm-ask');
+    else if (busy) el('p', `They are ${busy.what} until Day ${busy.until + 1}.`, row);
+    if (f.log[0]) el('p', `Day ${f.log[0].day + 1} · ${f.log[0].text}`, row, 'farm-memory');
+    const going = s.people.filter(r => r.favourBooked === id || r.outsideWork?.farm === id);
+    if (going.length) el('p', `${going.map(r => r.name).join(' and ')} ${going.some(r => r.outsideWork) ? (going.length === 1 ? 'is' : 'are') + ' there today or on the way' : (going.length === 1 ? 'is' : 'are') + ' booked to go'}.`, row);
+    for (const r of going.filter(r => r.favourBooked)) {
+      const cancel = el('button', `Keep ${r.name} here`, row); cancel.type = 'button'; cancel.dataset.neighbour = `keep-${r.id}`;
+      cancel.onclick = () => { if (cancelFavour(s, r)) notify(`${r.name} stays.`); again(); };
+    }
+    if (f.owed > 0 || f.ask) {
+      const who = picker(row, 'Who goes', 'favour-' + id, s.people.map(r => [r.id, r.name]));
+      const resident = s.people.find(r => r.id === who.value), error = favourError(s, resident, id);
+      const send = el('button', `Send ${resident.name} for a day`, row); send.type = 'button'; send.dataset.neighbour = 'send-' + id; send.disabled = !!error;
+      if (error) el('p', error, row, 'neighbour-blocked');
+      send.onclick = () => { if (bookFavour(s, resident, id)) notify(`${resident.name} will walk over the next morning they are rested and free, and be away for a working day, unpaid.`); again(); };
+    }
   }
 
   const coming = card('Coming up');
@@ -117,7 +137,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     const place = s.projects.find(p => p.id === e.site), row = el('p', undefined, coming);
     row.dataset.booking=e.id;
     row.tabIndex=-1;
-    const who = e.kind === 'course' ? `${s.people.find(r => r.id === e.teacher)?.name} teaches ${COURSES[e.teacher].toLowerCase()}` : e.guests === 1 ? '1 neighbour' : e.guests ? `${e.guests} neighbours` : 'friends only';
+    const who = e.kind === 'course' ? `${s.people.find(r => r.id === e.teacher)?.name} teaches ${COURSES[e.teacher].toLowerCase()}` : e.guests ? `${e.guests === 1 ? '1 neighbour' : e.guests + ' neighbours'} from ${farmNames(e.farms)}` : 'friends only';
     el('strong', `${EVENT_KINDS[e.kind].name} · ${e.phase === 'running' ? 'happening now' : `${dayText(s, e.day)}, ${hours(e.kind)}`}`, row);
     row.append(` · ${place ? projectLabel(place, defs) : 'place removed'} · ${who}`);
     if (e.phase === 'planned') {
@@ -125,36 +145,27 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       cancel.onclick = () => { cancelEvent(s, e.id, say); again(); };
     }
   }
-  if (c.owed > 0) {
-    el('p', `The village owes the neighbours ${c.owed} day${c.owed === 1 ? '' : 's'} of work for their help. A friend who goes is away from 08:00 for a working day, unpaid.`, coming);
-    const going = s.people.filter(r => r.favourBooked || r.outsideWork?.favour);
-    if (going.length) el('p', `${going.map(r => r.name).join(' and ')} ${going.length === 1 ? 'is' : 'are'} booked to go.`, coming);
-    for (const r of going.filter(r => r.favourBooked)) {
-      const cancel = el('button', `Keep ${r.name} here`, coming); cancel.type = 'button'; cancel.dataset.neighbour = `keep-${r.id}`;
-      cancel.onclick = () => { if (cancelFavour(s, r)) notify(`${r.name} stays. The day of work is still owed.`); again(); };
-    }
-    const who = picker(coming, 'Who goes', 'favour', s.people.map(r => [r.id, r.name]));
-    const resident = s.people.find(r => r.id === who.value), error = favourError(s, resident);
-    const send = el('button', `Send ${resident.name} for a day`, coming); send.type = 'button'; send.dataset.neighbour = 'send'; send.disabled = !!error;
-    if (error) el('p', error, coming, 'neighbour-blocked');
-    send.onclick = () => { if (bookFavour(s, resident)) notify(`${resident.name} will go the next morning they are rested and free.`); again(); };
-  }
 
   const mutirao = card('Call a mutirão', 'mutirao');
-  el('p', `Weekend · ${hours('mutirao')} · Neighbours help with one building. Have its materials on site, provide lunch at noon and return one day of work.`, mutirao);
+  el('p', `Weekend · ${hours('mutirao')} · Neighbours help with one building. Have its materials on site and lunch at noon. Every person who comes is a day of work to return to their farm.`, mutirao);
   if (!siteOptions('mutirao').length) el('p', 'There is no building under construction to work on.', mutirao, 'neighbour-blocked');
   else {
     const site = picker(mutirao, 'Building', 'mutirao-site', siteOptions('mutirao')), day = picker(mutirao, 'Day', 'mutirao-day', dayOptions('mutirao'));
-    const most = maxHelpers(s), count = picker(mutirao, 'Neighbours', 'mutirao-guests', Array.from({length: most - 1}, (_, i) => [i + 2, String(i + 2)]));
-    el('p', unlimited ? 'Sandbox stores always have lunch for them.' : `Lunch for ${count.value}: ${meals} portions of food in stores now. Up to ${most} neighbours will come at this goodwill.`, mutirao);
+    const booked = id => c.events.filter(e => e.kind === 'mutirao' && e.phase === 'planned').reduce((n, e) => n + (e.farms?.[id] || 0), 0);
+    const asked = farmPicker(mutirao, 'mutirao-farm', 'Farms to ask', id => {
+      const {hands, why} = handsFor(s, id, Number(day.value), booked(id));
+      return hands ? {text: `${hands === 1 ? '1 person' : hands + ' people'} can come · ${balance(id).toLowerCase()}`} : {text: why, off: true};
+    }).filter(id => handsFor(s, id, Number(day.value), booked(id)).hands);
+    const arriving = headcount(helpers(s, Number(day.value), {farms: asked}, c.events.filter(e => e.kind === 'mutirao' && e.phase === 'planned'))), count = {value: arriving};
+    el('p', !arriving ? 'Nobody is asked yet.' : unlimited ? 'Sandbox stores always have lunch for them.' : `Lunch for ${arriving}: ${meals} portions of food in stores now. You will owe ${arriving} days of work.`, mutirao);
     const chosen = s.projects.find(p => p.id === Number(site.value)), share = mutiraoShare(chosen, Number(count.value), defs);
-    el('p', `${count.value} neighbours for a dry day would add about ${share < .005 ? 'less than 1' : Math.round(share * 100)}% of this building. Each works at ${Math.round(HELPER_PACE * 100)}% of a resident’s pace, half that in rain, and they leave the last touches to the friends.`, mutirao);
+    if (arriving) el('p', `${count.value} neighbours for a dry day would add about ${share < .005 ? 'less than 1' : Math.round(share * 100)}% of this building. Each works at ${Math.round(HELPER_PACE * 100)}% of a resident’s pace, half that in rain, and they leave the last touches to the friends.`, mutirao);
     if (!ready(chosen)) el('p','Still waiting for materials. They must arrive before the work party can begin.',mutirao,'neighbour-blocked');
-    call(mutirao, 'mutirao-call', 'Call the mutirão', 'mutirao', {site: Number(site.value), day: Number(day.value), guests: Number(count.value)});
+    call(mutirao, 'mutirao-call', 'Call the mutirão', 'mutirao', {site: Number(site.value), day: Number(day.value), farms: asked});
   }
 
   const course = card('Offer a weekend course', 'course');
-  el('p', `Weekend · ${hours('course')} · One resident teaches instead of working that day. Up to ${COURSE_SEATS} visitors pay ${brl(COURSE_FEE)} each with lunch or ${brl(COURSE_FEE_NO_LUNCH)} without. Goodwill attracts students. The region fills one course every two weeks.`, course);
+  el('p', `Weekend · ${hours('course')} · One resident teaches instead of working that day. Up to ${COURSE_SEATS} visitors pay ${brl(COURSE_FEE)} each with lunch or ${brl(COURSE_FEE_NO_LUNCH)} without. Word of a good class brings more people to the next. The region fills one course every two weeks.`, course);
   if (!siteOptions('course').length) el('p', 'A course needs a finished outdoor classroom or community hall.', course, 'neighbour-blocked');
   else {
     const site = picker(course, 'Place', 'course-site', siteOptions('course')), day = picker(course, 'Day', 'course-day', dayOptions('course'));
@@ -170,10 +181,14 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   if (!siteOptions('festa').length) el('p', FESTA_PLACES_TEXT, festa, 'neighbour-blocked');
   else {
     const site = picker(festa, 'Place', 'festa-site', siteOptions('festa')), day = picker(festa, 'Day', 'festa-day', dayOptions('festa'));
-    const count = picker(festa, 'Neighbours invited', 'festa-guests', Array.from({length: maxGuests(s) + 1}, (_, i) => [i, i ? String(i) : 'Friends only']));
+    const invited = farmPicker(festa, 'festa-farm', 'Farms to invite', id => {
+      const busy = busyWith(id, Number(day.value));
+      return busy ? {text: `They are ${busy.what} and will stay home`, off: true} : {text: `${FARMS[id].household} people`};
+    });
+    const count = {value: headcount(guestsFrom(s, Number(day.value), invited))};
     el('p', unlimited ? 'Sandbox stores always have food for everyone.' : `Allow up to ${s.people.length + Number(count.value)} portions. You have ${meals} in stores.`, festa);
     const host=s.commons?picker(festa,'Host','festa-host',s.people.filter(r=>!r.farewell&&!r.wellbeing?.ill).map(r=>[r.id,r.name])):null;
-    call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), guests: Number(count.value),host:host?.value});
+    call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), farms: invited,host:host?.value});
   }
 
   const weekly=card('The weekly roda','roda');
@@ -272,7 +287,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const pool=applicants(s);
   const full=s.people.length===CAST.length;
   el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':
-    unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. Goodwill brings more. They look around before accepting and move in '+(s.commons?'at least ':'')+MOVING_DAYS+' days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
+    unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. A festa with neighbours or a course in the last month brings one more each. They look around before accepting and move in '+(s.commons?'at least ':'')+MOVING_DAYS+' days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
   const reviewButton=parent=>{
     const b=el('button','Review in the roda',parent);
     b.type='button';
@@ -344,14 +359,12 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       };
     }
   }
-  // Keep the village-wide calendar and goodwill guide after the active
-  // activity, so its controls remain visible on a short desktop display.
-  const request=screen.querySelector('.neighbour-request');
-  if(request)screen.append(request);
-  screen.append(coming,note);
+  // Keep the village-wide calendar after the active activity, so its
+  // controls remain visible on a short desktop display.
+  screen.append(coming);
   if(!screen.dataset.section&&(s.foundingPending||s.commons?.queue.length))screen.dataset.section='roda';
   pageSections(screen,'Community activities',[
-    ['mutirao','Mutirão',mutirao],['course','Weekend course',course],
+    ['farms','The farms',farms],['mutirao','Mutirão',mutirao],['course','Weekend course',course],
     ['festa','Festa',festa],['roda','Weekly roda',weekly],['invite','Invitations',invite]
   ]);
   const navHeight=screen.querySelector('.almanac-sections').offsetHeight;
