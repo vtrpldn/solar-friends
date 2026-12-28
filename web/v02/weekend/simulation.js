@@ -559,12 +559,10 @@ export function planField(s,x,z,size,rotation=0,plan=undefined){
   if(s.stage!=='playing')return 'Choose a campsite first.';
   if(!validFieldPlan(plan))return 'Choose a valid planting plan.';
   const error=fieldPlacementError(s,x,z,size,rotation);if(error)return error;
-  let standing=false, cost=0;
   if(s.commons||s.foundingPending){
     plan??={crops:['greens']};
-    cost=fieldCost(s,size,plan);
-    standing=standingTrial(s,x,z,size,rotation,plan,cost);
-    const pending=!standing&&gate(s,'field',[x,z,size,rotation,plan],['land','spending',...(plan.irrigation===false?[]:['water'])],
+    const cost=fieldCost(s,size,plan);
+    const pending=gate(s,'field',[x,z,size,rotation,plan],['land','spending',...(plan.irrigation===false?[]:['water'])],
       size.map(n=>n*2).join(' × ')+' m · '+plan.crops.join(' + ')+' · '+brl(cost),cost);
     if(pending)return pending;
   }
@@ -583,7 +581,6 @@ export function planField(s,x,z,size,rotation=0,plan=undefined){
   s.projects.push(p);
   syncInfrastructure(s,PROJECTS);
   invalidateNavigation(s);
-  if(standing)signTrial(s,p.id,Math.round(cost*100),true);
   // Leave the beds editable while paused. On the next tick, run the supply
   // planners immediately so residents can take the first jobs.
   s.nextFoodCheck=0;
@@ -6358,7 +6355,7 @@ import {setShift,shiftNet,shiftHours} from './shift-roster.js';
 import {choose as chooseRemedy} from './roda-choices.js';
 import {deliveryFare} from './physical-trade.js';
 import {quoteTrial,releaseQuote,settleQuote} from './trial-budget.js';
-import {gate,weighty,declined,withinQuote,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
+import {gate,weighty,declined,withinQuote,councilStep,validCommons,recordDuty,adoptRules,signTrial,canHaul} from './commons.js';
 import {seedId} from './crops.js';
 import {seedUnits,setCropPlan} from './cultivation.js';
 import {cropTank,irrigationOffer,forgetWaterAccess,surveyWaterAccess} from './reserve.js';
@@ -6423,11 +6420,6 @@ function applyDecision(s,p){
   if(spendableMoney(s)<orderPrice(s,a[0]))return 'Savings cannot cover this order.';
   if(storedMaterials(s)+inboundStock(s)+item.quantity>storageCapacity(s))return 'Make room in stores before ordering.';
   return {wait:'Agreed · '+(groceryBlocker(s,item,a[0])||'Waiting for a car and driver.')};
- }
- case 'judgment':{
-  const entry=c.reviews.find(v=>v.day===a[0]);
-  if(!entry||entry.judgment)return 'Review already closed';
-  entry.judgment=a[1];return '';
  }
  case 'remedy':{
   const item=s.community?.agenda?.find(v=>v.topic===a[0]&&!v.choice);

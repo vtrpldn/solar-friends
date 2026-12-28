@@ -3,7 +3,7 @@ import {village,advance} from './fixtures.mjs';
 import {choose} from '../web/v02/weekend/roda-choices.js';
 import {ensureCommunity} from '../web/v02/weekend/village-life.js';
 import {save,restoreWithReason,fieldPlacementError,planField,PROJECTS} from '../web/v02/weekend/simulation.js';
-import {adoptRules,authorize,canHaul,councilStep,defaults,evaluate,found,gate,implement,review,revise,standingTrial} from '../web/v02/weekend/commons.js';
+import {adoptRules,authorize,canHaul,councilStep,defaults,evaluate,found,gate,implement,review,revise} from '../web/v02/weekend/commons.js';
 import {DAY,HOUR} from '../web/v02/weekend/weather.js';
 
 function charter(rules={}){
@@ -98,18 +98,15 @@ const hear=(s,ids=everyone(s))=>{s.commons.session={present:ids};advance(s,{seco
  assert.equal(p.delegate,false);
 }
 {
- let s=charter({trialCells:18,reserve:0,limit:250});
+ let s=charter({reserve:0,limit:250});
  const size=[3,6],plan={crops:['greens'],rotation:'rest',irrigation:false};
  let spot;
  for(let z=44;!spot&&z<54;z++)for(let x=42;!spot&&x<54;x++)if(!fieldPlacementError(s,x,z,size))spot=[x,z,size,0,plan];
  assert.ok(spot);
- assert.ok(standingTrial(s,...spot,100));
  assert.equal(planField(s,...spot),'');
  s=roundTrip(s);
- assert.equal(s.commons.trials.length,1);
- assert.equal(s.commons.trials[0].once,true);
- assert.equal(standingTrial(s,...spot,100),false);
- const id=s.commons.trials[0].site;
+ assert.equal(s.commons.trials.length,0,'a small rain-fed plot is everyday work and signs nothing');
+ const id=s.projects.at(-1).id;
  assert.equal(gate(s,'resize',[id,[3,7]],['land'],'Resize'),'','resizing is everyday work');
  const p=propose(s,'resize',[id,[3,7]],['land','spending'],'Resize',300);
  assert.ok(sit(s,p));
@@ -150,8 +147,5 @@ for(const period of [7,28,90]){
  assert.ok(row.dissent.some(v=>v.startsWith('Iara ')));
  assert.ok(!row.dissent.some(v=>v.startsWith('Bento ')));
  assert.equal(c.next,period*2+1);
- const p=propose(s,'judgment',[row.day,'Kept'],['work'],'Review');
- assert.equal(sit(s,p),false);
- assert.match(p.replies.iara,/missed paid work/);
 }
 console.log('PASS initiatives, charter changes, personal consent, signed scope, one harvest, evidence and dissent');

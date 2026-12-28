@@ -92,7 +92,7 @@ console.log('PASS shared authority, garden, reserve, membership and river reache
  gate(s,'welcome',['joana',1],['membership'],'Welcome');
  assert.equal(watch.crossing().length,0);
  assert.equal(advanceWatch(s,{},PROJECTS).crossing().length,0);
- const broken=JSON.parse(save(s));broken.commons.queue[0].rules.method='unanimous silence';
+ const broken=JSON.parse(save(s));broken.commons.queue[0].rules.period=5;
  assert.equal(restoreWithReason(JSON.stringify(broken)).state,null);
 }
 {

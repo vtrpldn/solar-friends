@@ -2,7 +2,6 @@
 // project nor reserves a bed. The simulation checks physical feasibility again
 // when it calls implement, at normal speed and during Advance days.
 import {calendar,DAY,HOUR} from './weather.js';
-import {CELL_MIN,MAP_CELLS} from './map-size.js';
 import {householdWater} from './reserve.js';
 import {keeperOf,profileFor} from './resident-personality.js';
 import {meetingConcern} from './resident-mind.js';
@@ -11,12 +10,12 @@ import {atOdds} from './friction.js';
 import {purchaseCategory} from './supplier-stock.js';
 import {foodReserve} from './food-storage.js';
 import {lookAround} from './newcomer-visit.js';
-import {gardenEstimate,trialSize} from './garden-estimate.js';
+import {gardenEstimate} from './garden-estimate.js';
 import {suggestion} from './village-progress.js';
-import {defaults,validRules,validTerms,terms,commitments} from './commons-policy.js';
+import {defaults,validRules,validTerms,terms} from './commons-policy.js';
 import {baseline,review,observeReserve,resetReserve} from './commons-review.js';
 
-export {commitments,methods,subjects,targets,defaults,validCommons,stuckDecision} from './commons-policy.js';
+export {subjects,targets,defaults,validCommons,stuckDecision} from './commons-policy.js';
 export {review,recordDuty} from './commons-review.js';
 
 const active=new WeakMap();
@@ -26,7 +25,6 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const voters=s=>s.people.filter(r=>!r.farewell);
 const memberIds=s=>voters(s).map(r=>r.id);
 const available=r=>!r.farewell&&!r.wellbeing?.leaving&&!r.wellbeing?.ill;
-const home=r=>r.outsideWork?.phase!=='away'&&r.action!=='town'&&!r.canoe;
 const aside=answer=>answer?.startsWith('Stand aside');
 const objection=answer=>answer&&answer!=='yes'&&!aside(answer);
 const insert=(array,row,max=32)=>{array.unshift(row);if(array.length>max)array.length=max;};
@@ -42,7 +40,7 @@ export function found(s,rules=defaults()){
  delete s.foundingPending;
  s.commons={version:1,start:baseline(s),rules:copy(rules),serial:0,queue:[],history:[],decisions:[],reviews:[],
    since:today(s),next:today(s)+rules.period+1,low:householdWater(s),work:{},roster:memberIds(s),members:members(s),
-   assigned:[],trials:[],usedPlots:[],suggestions:[]};
+   assigned:[],trials:[],suggestions:[]};
  return true;
 }
 
@@ -57,26 +55,6 @@ export function adoptRules(s,p){
  return '';
 }
 
-function plotCells(x,z,size,rot){
- const [w,d]=rot%2?[size[1],size[0]]:size,keys=[];
- for(let j=0;j<d;j++)for(let i=0;i<w;i++)keys.push((z+j-CELL_MIN)*MAP_CELLS+x+i-CELL_MIN);
- return keys;
-}
-
-// An optional charter clause can let the player try one modest crop. Repeat
-// requests, even after demolition, are lasting decisions. An active proposal
-// must pass its own gate, never this fast path.
-export function standingTrial(s,x,z,size,rot,plan,cost){
- const c=s.commons;
- if(!c?.rules.trialCells||active.has(s)||plan?.rotation!=='rest'||size[0]*size[1]>c.rules.trialCells||
-    !Number.isFinite(cost)||cost<0||cost>=c.rules.limit||cost>s.money)return false;
- const keys=new Set(plotCells(x,z,size,rot));
- if(c.usedPlots?.some(k=>keys.has(k))||c.queue.some(p=>p.type==='field'&&plotCells(...p.args).some(k=>keys.has(k))))return false;
- const p={type:'field',args:[x,z,size,rot,plan],rules:c.rules,cap:Math.round(cost*100),subjects:['land','spending','water']};
- if(plan.irrigation!==false&&(householdWater(s)<c.rules.reserve+gardenEstimate(s,x,z,size,rot,plan).demand||!s.people.some(r=>canHaul(s,r))))return false;
- return voters(s).every(r=>home(r)&&response(s,r,p)==='yes');
-}
-
 export function signTrial(s,site,cap,once){
  const c=s.commons,p=active.get(s),field=s.projects.find(item=>item.id===site);
  if(!field?.fieldSize||!c||c.trials.some(t=>t.site===site))return;
@@ -84,18 +62,7 @@ export function signTrial(s,site,cap,once){
  const floor=p?Math.max(p.mandate?.reserve??0,drinkingFloor(s,p)):c.rules.reserve;
  c.trials.push({site,cap,spent:0,once,reserve:floor,proposal:p?.id??null,
    footprint:[x,z,...size,rotation],crops:[...(plan?.crops||[])],irrigation:plan?.irrigation!==false,day:today(s)});
- c.usedPlots=unique([...(c.usedPlots||[]),...plotCells(x,z,size,rotation)]);
  if(p)p.site=site;
- else{
-  // Standing approvals have no ballot. Keep their entry aligned with the
-  // decision history without inventing individual votes.
-  const label='Standing permission · field '+site+' for one harvest · R$'+(cap/100).toFixed(2);
-  const decision={type:'field',site,id:++c.serial,revision:1,day:today(s),label,cap,
-   args:[x,z,size,rotation,plan],rules:copy(c.rules),result:'One harvest under the founding agreement',
-   subjects:['land','spending',...(plan.irrigation===false?[]:['water'])],eligible:[],replies:{}};
-  insert(c.decisions??=[],copy(decision));
-  insert(c.history,'Day '+(today(s)+1)+' · '+label);
- }
 }
 
 // Never redirect a load already in transit. Check only when claiming a fresh
@@ -195,7 +162,7 @@ function describe(s,p){
 // few things: who joins, the agreement itself, a home somebody lives in, one
 // expense above the village's limit, a field the drinking water cannot spare,
 // and duties that need a named person's own yes.
-const PERSONAL=['rota','shift','dayShift','remedy','judgment'];
+const PERSONAL=['rota','shift','dayShift','remedy'];
 const ALWAYS=['rules','welcome','delay','track',...PERSONAL];
 const HOMES=['remove','move','repurpose'];
 export function weighty(s,type,args,cap=0){
@@ -217,7 +184,7 @@ export const withinQuote=(p,cents)=>cents<=Math.round(p.cap*(1+QUOTE_LEEWAY));
 export const quorum=s=>Math.floor(voters(s).length/2)+1;
 const heard=p=>p.heard===p.revision;
 // Something new to talk about calls the village together that evening.
-export const agendaTonight=s=>!!s.commons?.queue.some(p=>!heard(p)&&!p.failure&&!(p.postponed>s.time));
+export const agendaTonight=s=>!!s.commons?.queue.some(p=>!heard(p)&&!p.failure);
 
 export function gate(s,type,args,subjects,label,estimate=0,asker='Player'){
  const c=s.commons;
@@ -261,7 +228,7 @@ export function whenHeard(s){
 }
 export function revise(s,p,args){
  if(!s.commons?.queue.includes(p)||!validTerms({...p,args}))return false;
- delete p.postponed;delete p.failure;delete p.waiting;delete p.allowTrial;delete p.mandate;delete p.ballot;delete p.heard;
+ delete p.failure;delete p.waiting;delete p.mandate;delete p.ballot;delete p.heard;
  if(p.type==='field'){
   // Keep what was first asked and what was said about it beside the new plan.
   if(!same(args,p.args))p.original??={args:copy(p.args),replies:copy(p.replies),cap:p.cap,revision:p.revision};
@@ -273,12 +240,12 @@ export function revise(s,p,args){
  describe(s,p);authorize(s,p);return true;
 }
 
-export function authorize(s,p,allowTrial=false){
+export function authorize(s,p){
  if(!s.commons?.queue.includes(p)||!validTerms(p))return 'Check the proposed terms.';
  if(p.ballot&&p.ballot!==terms(p))return revise(s,p,p.args)?'':'Check the proposed terms.';
- p.delegate=true;p.allowTrial=p.type==='field'&&!!allowTrial;
- p.mandate={terms:terms(p),revision:p.revision,cap:p.cap,reserve:drinkingFloor(s,p),smaller:p.allowTrial};
- delete p.postponed;delete p.failure;
+ p.delegate=true;
+ p.mandate={terms:terms(p),revision:p.revision,cap:p.cap,reserve:drinkingFloor(s,p)};
+ delete p.failure;
  describe(s,p);
  return '';
 }
@@ -314,15 +281,6 @@ function response(s,r,p,visit){
   const role={food:'food',water:'water',toilet:'wash',mood:'company',past:'shelter'};
   for(const check of visit.blockers)if(r===keeperOf(voters(s),role[check.id]))return check.text+'. Include the people already coming.';
   if(!size&&!protectedByRota&&work.water>=4*HOUR&&r.outsideJobEnabled)return 'Extra drinking water will cost me time. Stagger the move or offer a rota.';
- }
- if(p.type==='delay'&&profileFor(r).interests.includes('community')&&c.rules.commitment===commitments[2])
-  return 'Stand aside — I would rather keep our original invitation.';
- if(p.type==='judgment'&&z==='Kept'){
-  const prior=c.reviews.find(v=>v.day===x);
-  if(prior?.work[r.id]?.missed&&prior.rules.commitment===commitments[0])return 'I missed paid work. I want to revisit fairness.';
-  if(prior?.dissent?.some(v=>v.startsWith(r.name+' ')))return 'I still want the group to address my concern from that review.';
-  if(prior?.rules.commitment===commitments[2]&&prior.dissent?.some(v=>v.startsWith('No visiting'))&&r===keeperOf(voters(s),'company'))
-   return 'No guests came. How did we keep our welcome promise?';
  }
  if(workers(p).includes(r.id)){
   if(!available(r)&&!(p.type==='shift'&&!z))return 'I cannot take this duty now.';
@@ -407,16 +365,15 @@ export function evaluate(s,p,present=null){
 }
 
 function hold(p,reason){
- p.status=p.failure=reason;p.delegate=false;delete p.waiting;delete p.mandate;delete p.allowTrial;
+ p.status=p.failure=reason;p.delegate=false;delete p.waiting;delete p.mandate;
 }
 function signed(p){
  const m=p.mandate;
- return m&&m.revision===p.revision&&m.terms===terms(p)&&m.cap===p.cap&&m.smaller===!!p.allowTrial;
+ return m&&m.revision===p.revision&&m.terms===terms(p)&&m.cap===p.cap;
 }
 
 export function implement(s,p,apply){
  if(!s.commons?.queue.includes(p)||!p.delegate||active.has(s))return;
- // Previous saves delegated by a boolean. Capture those exact terms once.
  if(!signed(p))return hold(p,'The terms changed. The village will talk it over again.');
  if(!evaluate(s,p))return;
  if(p.sites&&!same(p.sites,siteTerms(s,p)))return hold(p,'The site changed. Check the new conditions and reconsider.');
@@ -431,22 +388,6 @@ export function implement(s,p,apply){
   if(p.type==='rota')s.commons.teamRequired=!!p.args[0].length;
   closeProposal(s,p,'Agreed');
  }finally{active.delete(s);}
-}
-
-function amendTrial(s,p,say){
- if(!p.delegate||!p.allowTrial||!signed(p))return;
- const initiator=s.people.find(r=>objection(p.replies[r.id]));
- if(!initiator)return;
- const [x,z,size,rot,plan]=p.args;
- const smaller=trialSize(size);
- if(same(smaller,size)&&plan.rotation==='rest')return;
- p.amendment=initiator.name+' · '+p.replies[initiator.id];
- p.proposer=initiator.id;
- p.original??={args:copy(p.args),replies:copy(p.replies),cap:p.cap,revision:p.revision};
- revise(s,p,[x,z,smaller,rot,{...plan,rotation:'rest'}]);
- p.label=p.amendment+' · Resident amendment · '+smaller.map(n=>n*2).join(' × ')+' m for one harvest';
- authorize(s,p,false);
- say(s,p.label);
 }
 
 function initiative(s,c,day){
@@ -490,14 +431,12 @@ function initiative(s,c,day){
 function meet(s,c,present,apply,say){
  const names=voters(s).filter(r=>present.includes(r.id)).map(r=>r.name);
  for(const p of [...c.queue]){
-  if(p.postponed>s.time||p.failure)continue;
-  delete p.postponed;
-  if(!p.delegate||!signed(p))authorize(s,p,p.allowTrial);
+  if(p.failure)continue;
+  if(!p.delegate||!signed(p))authorize(s,p);
   if(evaluate(s,p,present)){
    implement(s,p,apply);
    say(s,c.queue.includes(p)?p.label+' · '+p.status:'The village agreed · '+p.label);
-  }else if(p.type==='field'&&p.allowTrial&&voters(s).some(r=>objection(p.replies[r.id])))amendTrial(s,p,say);
-  else say(s,p.label+' · '+p.status);
+  }else say(s,p.label+' · '+p.status);
  }
  const line='Day '+(today(s)+1)+' · Meeting · '+(names.join(', ')||'nobody came');
  if(c.history[0]!==line)insert(c.history,line);

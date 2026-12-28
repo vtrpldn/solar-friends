@@ -97,7 +97,7 @@ export function proposalCard(parent,s,p,submit){
  const stuck=!!p.failure||heard(p)&&!p.waiting&&Object.values(p.results||{}).includes('Held');
  const meta=add(box,'div','','roda-meta');
  add(meta,'span',asker(p));
- add(meta,'span',p.postponed>s.time?'Set aside until Day '+(calendar(p.postponed).absoluteDay+1):stuck?'Talked over':p.waiting?'Agreed':policy.whenHeard(s));
+ add(meta,'span',stuck?'Talked over':p.waiting?'Agreed':policy.whenHeard(s));
  const field=p.type==='field';
  const [x,z,size,,plan]=p.args;
  add(box,'h4',field?dimension(size,p.args[3])+' · '+cropNames(plan):p.label);

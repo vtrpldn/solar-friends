@@ -3,7 +3,6 @@ import {bedLayout, fieldSizeValid, seedUnits, farmAutoBuy} from './cultivation.j
 import {fieldPlanting} from './field-plan.js';
 import {createFieldPreview, FIELD_TINTS} from './field-preview.js';
 import {gardenEstimate,trialSize,estimateBasis,walkText} from './garden-estimate.js';
-import {standingTrial} from './commons.js';
 import {householdWater} from './reserve.js';
 import {fieldPlacementError, fieldCost, planField, MATERIALS, plantingPacks} from './simulation.js';
 import {errandFare} from './physical-trade.js';
@@ -136,8 +135,6 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     note.textContent=plan.irrigation===false
       ?'No hauling. Dry weather can cost the harvest.'+comparison
       :`${full.loads} loads · ${walkText(full.hours)} walking${comparison}. Drinking stock ${stock.toFixed(1)} L · reserve ${reserve} L. ${gap?`Need ${Math.ceil(gap)} L more on a dry day.`:'Dry day covered.'}`;
-    if(!error&&fixed&&standingTrial(s,x,z,size,rotation,plan,fieldCost(s,size,plan)))
-      confirm.textContent='Start one harvest under our agreement';
   }
 
   function updatePlan() {

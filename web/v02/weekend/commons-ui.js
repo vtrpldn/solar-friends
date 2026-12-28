@@ -32,7 +32,7 @@ function agreementForm(parent,s,rules,submit){
  target.onchange=update;update();
  const footer=row(form);
  action(footer,s.commons?'Ask the village':'Adopt our agreement',()=>{
-  const next={...rules,exceptions:{...rules.exceptions},reserve:+reserve.value,limit:+limit.value,target:target.value,
+  const next={...rules,reserve:+reserve.value,limit:+limit.value,target:target.value,
    share:+share.value,priorityValue:+percent.value};
   if(!s.commons){
    if(found(s,next))submit('The friends shook on it. The agreement is in place.');

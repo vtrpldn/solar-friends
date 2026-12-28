@@ -56,10 +56,7 @@ function workLedger(parent,work){
 }
 function reviewPanel(parent,s,r,submit){
  const box=add(parent,'article','','roda-review');
- const promise=r.rules.promise||r.rules.commitment;
- // Older reviews appended the qualitative promise to the measured result.
- const result=r.text.endsWith(' '+promise+'.')?r.text.slice(0,-promise.length-2):r.text;
- add(box,'p',result,r.achieved===true?'roda-approved':r.achieved===false?'roda-warning':'roda-status');
+ add(box,'p',r.text,r.achieved===true?'roda-approved':r.achieved===false?'roda-warning':'roda-status');
  if(r.dissent?.length){
   const warning=add(box,'div','','roda-warning');
   add(warning,'strong','Still in dispute');
