@@ -1,24 +1,53 @@
 # How a village decides
 
-In Story, open **Neighbours** with **O** and choose **Weekly roda**. Adopt the short agreement to choose a decision method, drinking reserve and shared priority. Open **Commitments and decision rules** to write a promise, adjust the investment threshold and set different rules for membership, land, water, spending, work and changes to the agreement. Older villages can adopt an agreement without restarting. Sandbox remains available for unrestricted experiments.
+In Story the friends share the land, the water and the savings. Most of what you ask for simply happens. A few things touch everyone, and those the friends decide together at a meeting you can watch. Sandbox has no agreement.
 
-After founding, **Our agreement** on the map and in Overview follows the village's choices. A season with a positive operating margin can still leave a neighbour hungry. A water target can be met while three volunteers demand a different rota. The numeric result and the residents' judgment have separate records.
+## The agreement
 
-## Try a contested garden
+Open **Neighbours** with **O** and choose **Weekly roda**. The agreement has three choices.
 
-1. Give two residents weekday shifts. Draw a 12 × 12 m irrigated field with radish and leafy greens. Compare the estimated dry-day water, walking time, alternative plans and seed order. Paths and headlands count toward the footprint. Only beds grow crops.
-2. Bring the plan to the roda. The proposed site remains free until agreement. Review each subject and each resident's response. Consent requires responses and no blocking objections. Consensus needs everyone's support. A majority needs more than half the eligible members, with a day for responses unless everyone agrees sooner.
-3. Delegate within a limit and optionally permit a smaller, single-harvest trial. Close the Almanac and let time pass. A resident can suggest a revision. A vote cannot volunteer an unwilling neighbour. A missed ride, a changed site or a higher quote can prevent approval from turning into construction.
-4. In **Decisions**, compare the revised plot with the original and read the objections. In **Evidence and weekly reviews**, check delivered harvest, inputs, irrigation and time. Follow the field from the map back to its record. A one-harvest bed rests until the village authorizes another planting plan.
-5. At review, compare each person's account and any unresolved objections. Agree on a judgment, change the rota or propose new terms. An amendment preserves the earlier review and starts a new period.
+- **Water we keep for drinking.** Irrigation never draws the household tanks below this.
+- **We ask each other before spending.** One purchase or building at or above this amount goes to the group.
+- **What we work toward.** One measured aim, looked back on every week.
+
+Until the agreement is adopted, nothing goes to the group. Changing it later is itself decided together.
+
+## What goes to the group
+
+- A new resident, or a later moving date for one.
+- A change to the agreement.
+- Removing, moving or repurposing a home somebody lives in.
+- One expense at or above the village's limit: a building, a path, a supply order, a pipe or cable.
+- An irrigated field that, on a dry day, needs more water than the tanks hold above the drinking reserve.
+- Groceries beyond a day's need when the village works toward buying no food.
+- A new farm track.
+- A duty for a named person: the garden water rota, a paid shift on a water day, an answer to a roda concern that gives someone work. That person has to say yes for themselves.
+
+Everything else happens at once: small buildings, bed and crop settings, pipes and valves, kitchen and food settings, production targets, felling a tree.
+
+## The meeting
+
+A plan that waits is pegged out on the map where it would stand, with a yellow rag on the first stake. At 18:00 that evening the friends walk to the gathering place and sit down for 45 minutes. Before there is a gathering place they meet at camp. On Sunday the weekly roda hears everything instead.
+
+- Whoever sat for ten minutes has a say. Someone in town, ill or asleep does not.
+- More than half the members must be there.
+- If nobody present objects, the plan goes ahead by itself: the site is planned, the order goes out, the invitation is sent. An order agreed after hours waits for the shops.
+- An objection comes from how that person is living: too little drinking water, money needed for groceries, their own home, a missed shift, too little rest. The rag turns red, and the roda page shows who objected and why.
+- A plan that was turned down is heard again at the next roda, or sooner when you press **Ask again** or change it. A field can be asked again as a smaller one-harvest plot or with rain only.
+- A price can drift between asking and doing. The agreement stands while it stays within a tenth of the quote the friends heard.
+
+Advance days can stop when the village does not go ahead with a plan. A plan that is only waiting for its meeting raises no alert.
+
+## Looking back
+
+Each week the roda compares the measured aim with complete recorded days. **How we are doing** on the roda page shows the result, who gave up time for shared duties and the week's meals. **What we decided** keeps the last decisions with each person's answer.
 
 ## Reading the numbers
 
-- The planting allowance covers field purchases including transport. Committed quotes reduce remaining authority. They do not reduce the bank balance until paid. Ordinary supply orders share a separate allowance, equal to the investment threshold, that renews every week however long the review period is. A single order at the threshold always needs agreement. Withdrawing an automatic purchase keeps the planners from asking for it again for a week. An approved order waits for opening hours and a free driver. Construction orders have project bills. Raising a grocery or kitchen setting is a recurring decision. Lowering one or switching it off applies at once. Households below one day of food can buy essentials immediately even when they hope to avoid purchases.
-- Check **Food** for meal origins, groups, missed sittings, illness and time spent hungry. A meal served in town is separate from the village pantry. Sending away a sack or losing it to spoilage does not count as feeding a resident. A missing origin prevents a verified crop-share claim.
-- A review uses 7, 28 or 90 full calendar days. The initial partial day does not qualify. Paid and unpaid activity is recorded from the time of agreement. Lost shift earnings are estimates, never cash expenses. Electricity supplied locally is consumption less grid imports over the same interval. Zero consumption leaves the share undefined.
-- One drinking reserve covers reachable household tanks. Direct rain, stored rain and reclaimed water have separate records. Drinking can draw stock below the target. Irrigation cannot spend the protected amount. The **Ecology** lens locates intakes and covered pits. See [river recovery](naturalist-journal.md) and [waste service](sanitation.md).
-- Time estimates use the model's route assumptions. Actual assignments, weather, time away and access can change the outcome. A trial is not a forecast for the next season.
+- Check **Food** for meal origins, groups, missed sittings, illness and time spent hungry. A meal served in town is separate from the village pantry.
+- One drinking reserve covers reachable household tanks. Direct rain, stored rain and reclaimed water have separate records. Drinking can draw stock below the reserve. Irrigation cannot.
+- A field agreed by the group keeps a budget for seeds, compost and fittings. **Garden budgets** on the roda page shows what is spent and reserved.
+- Time estimates use the model's route assumptions. Assignments, weather, time away and access can change the outcome.
 
 ## Reproduce the comparisons
 
@@ -31,5 +60,3 @@ node scripts/playtest-commons.mjs fresh paraty growth prepared
 node scripts/playtest-commons-replay.mjs paraty 60 fast --charter
 node scripts/playtest-commons-replay.mjs paraty-buy 60 fast --charter
 ```
-
-The coastal run writes the starting save needed by the longer comparison. The two Paraty branches read one opening save. Run the default Paraty branch first for each mode. Omitting `--charter` preserves the earlier playtest's agreement-free strategy. The Story driver uses the desktop controls. The other experiments run the simulation directly.

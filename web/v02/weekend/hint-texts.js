@@ -155,8 +155,8 @@ export const HINTS = {
     'Running out of food upsets the guests, so check the stores first.']},
   roda: {title: 'How the roda works', story: true, text: s => s.commons ? [
     'A new resident, a home someone lives in, one expense above your limit, a field the tanks cannot water or a change to the agreement goes to the friends. The rest happens at once.',
-    `They sit down at 18:00 that evening, or at Sunday’s roda. More than half must come. If nobody objects, it goes ahead by itself.`] : [
-    'Adopt an agreement and the friends decide the weightiest things together, at a meeting you can watch.',
+    'They sit down at 18:00 that evening, or at Sunday’s roda. More than half must come. If nobody objects, it goes ahead by itself.'] : [
+    'Adopt an agreement to decide the weightiest things together.',
     `Anyone who has lived with a problem for ${SPEAK_UP} hours can raise it on Sunday. Up to ${QUESTIONS} questions come to you.`,
     `If a need stays unmet and unanswered for weeks, someone may give notice: ${noticeDays('food')} days for food or water, ${noticeDays('rest')} for other needs.`]},
   invitations: {title: 'New residents', text: () => [
