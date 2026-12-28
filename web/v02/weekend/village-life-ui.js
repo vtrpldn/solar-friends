@@ -1,4 +1,5 @@
 import {renderCommons} from './commons-ui.js';
+import {whenHeard} from './commons.js';
 import {portrait} from './roda-display.js';
 import {MOVING_DAYS,applicants,welcomeHomes,welcomeResident,deferArrival} from './simulation.js';
 import {CAST,names,connections} from '../residents/roster.js';
@@ -111,7 +112,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
 
   const coming = card('Coming up');
   coming.classList.add('neighbour-summary');
-  const planned = c.events.filter(e => e.kind !== 'roda' || e.phase === 'running');
+  const planned = c.events.filter(e => !['roda','meeting'].includes(e.kind) || e.phase === 'running');
   if (!planned.length) coming.querySelector('h3').textContent='No upcoming events';
   for (const e of planned) {
     const place = s.projects.find(p => p.id === e.site), row = el('p', undefined, coming);
@@ -119,7 +120,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     row.tabIndex=-1;
     const who = e.kind === 'course' ? `${s.people.find(r => r.id === e.teacher)?.name} teaches ${COURSES[e.teacher].toLowerCase()}` : e.guests === 1 ? '1 neighbour' : e.guests ? `${e.guests} neighbours` : 'friends only';
     el('strong', `${EVENT_KINDS[e.kind].name} · ${e.phase === 'running' ? 'happening now' : `${dayText(s, e.day)}, ${hours(e.kind)}`}`, row);
-    row.append(` · ${place ? projectLabel(place, defs) : 'place removed'} · ${who}`);
+    row.append(` · ${place ? projectLabel(place, defs) : e.at ? 'Camp' : 'place removed'} · ${who}`);
     if (e.phase === 'planned') {
       const cancel = el('button', 'Call it off', coming); cancel.type = 'button'; cancel.dataset.neighbour = `cancel-${e.id}`;
       cancel.onclick = () => { cancelEvent(s, e.id, say); again(); };
@@ -274,7 +275,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':
     unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. Goodwill brings more. They look around before accepting and move in '+(s.commons?'at least ':'')+MOVING_DAYS+' days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
   const reviewButton=parent=>{
-    const b=el('button','Review in the roda',parent);
+    const b=el('button','See what the village is deciding',parent);
     b.type='button';
     b.onclick=()=>{
       screen.querySelector('[data-page-section=roda]').click();
@@ -299,11 +300,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   if(s.commons?.queue.some(p=>p.type==='welcome')){
     const box=el('div',undefined,invite,'roda-booking');
     const pending=s.commons.queue.filter(p=>p.type==='welcome');
-    el('p','Awaiting agreement · '+pending.map(p=>names[p.args[0]]).join(', ')+'. No beds reserved yet.',box);
-    reviewButton(box);
-  }else if(s.foundingPending){
-    const box=el('div',undefined,invite,'roda-booking');
-    el('p','Choose how to decide together before inviting a new member.',box);
+    el('p','For the village to decide · '+pending.map(p=>names[p.args[0]]).join(', ')+'. '+whenHeard(s)+'. No beds reserved yet.',box);
     reviewButton(box);
   }
   if(!pool.length&&!full)el('p','You’ve welcomed everyone who wrote this week.',invite);
@@ -336,7 +333,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
           (mates.length?' · with '+mates.map(m=>m.name).join(', '):'')]));
       if(s.commons)el('p','Welcoming someone sends a proposal to the roda. A bed is reserved only after acceptance.',invite);
       const accept=el('button','Welcome '+names[id],invite);
-      accept.type='button';accept.dataset.neighbour='welcome';accept.disabled=visit.blockers.length>0||!!s.foundingPending||!!s.commons?.queue.some(p=>p.type==='welcome'&&p.args[0]===id);
+      accept.type='button';accept.dataset.neighbour='welcome';accept.disabled=visit.blockers.length>0||!!s.commons?.queue.some(p=>p.type==='welcome'&&p.args[0]===id);
       accept.onclick=()=>{
         const error=welcomeResident(s,id,Number(bed.value),delay);
         notify(error||(unlimited?names[id]+' has joined the village.':names[id]+' accepted and will move in about a month from now.'));

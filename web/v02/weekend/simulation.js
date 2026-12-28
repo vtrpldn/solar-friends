@@ -4817,7 +4817,7 @@ function upkeepTickStep(s, ctx) {
     // A newly approved path stroke may have exchanged the utility snapshot.
     ctx.sys=s.infrastructure;
   }
-  communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p)});
+  communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p), camp: () => campLocation(s)});
   // Animals going without feed or water are easy to miss; say so as it happens.
   for(const [p,before] of herds){
     const now=p.animalHealth??100;
@@ -6375,7 +6375,7 @@ import {setShift,shiftNet,shiftHours} from './shift-roster.js';
 import {choose as chooseRemedy} from './roda-choices.js';
 import {deliveryFare} from './physical-trade.js';
 import {quoteTrial,releaseQuote,settleQuote} from './trial-budget.js';
-import {gate,declined,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
+import {gate,declined,withinQuote,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
 import {seedId} from './crops.js';
 import {seedUnits,setCropPlan} from './cultivation.js';
 import {cropTank,irrigationOffer,forgetWaterAccess,surveyWaterAccess} from './reserve.js';
@@ -6410,7 +6410,7 @@ function applyDecision(s,p){
  switch(p.type){
  case 'field':{
   const cost=fieldCost(s,a[2],a[4]);
-  if(cost*100>p.cap+.001)return 'First planting exceeds limit by '+brl(cost-p.cap/100);
+  if(!withinQuote(p,Math.round(cost*100)))return 'First planting exceeds limit by '+brl(cost-p.cap/100);
   if(cost>spendableMoney(s))return 'Insufficient funds for this planting.';
   const error=planField(s,...a);
   if(!error)signTrial(s,s.projects.at(-1).id,p.cap,a[4]?.rotation==='rest');
@@ -6433,7 +6433,7 @@ function applyDecision(s,p){
  case 'foodPlan':return setFoodPlan(s,...a);
  case 'procurement':s.autoBuy=a[0];return '';
  case 'purchase':{
-  if(!MATERIALS[a[0]]?.quantity||Math.round(orderPrice(s,a[0])*100)>p.cap)return 'Order price changed. Request a new quote.';
+  if(!MATERIALS[a[0]]?.quantity||!withinQuote(p,Math.round(orderPrice(s,a[0])*100)))return 'Order price changed. Request a new quote.';
   if(!marketOpen(s))return {wait:'Agreed · the order goes out when the shops open at 07:00'};
   if(supplyRun(s,a[0]))return '';
   const item=MATERIALS[a[0]];
@@ -6452,7 +6452,7 @@ function applyDecision(s,p){
  }
  case 'rules':return adoptRules(s,p);
  case 'rota':c.assigned=a[0];return '';
- case 'build':if(blueprintQuote(s,a[0]).total*100>p.cap+.01)return 'Building quote changed. Review the new cost.';return plan(s,...a);
+ case 'build':if(!withinQuote(p,Math.round(blueprintQuote(s,a[0]).total*100)))return 'Building quote changed. Review the new cost.';return plan(s,...a);
  case 'welcome':return welcomeResident(s,...a);
  case 'delay':{
    const arrival=s.community?.arrivals?.find(v=>v.id===a[0]);

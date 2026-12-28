@@ -196,21 +196,47 @@ function describe(s,p){
  p.reasons=reasons;p.alternatives=alternatives;
 }
 
+// Most of what the player asks for simply happens. The group meets about a
+// few things: who joins, the agreement itself, a home somebody lives in, one
+// expense above the village's limit, a field the drinking water cannot spare,
+// and duties that need a named person's own yes.
+const PERSONAL=['rota','shift','dayShift','remedy','judgment'];
+const ALWAYS=['rules','welcome','delay','track',...PERSONAL];
+const HOMES=['remove','move','repurpose'];
+export function weighty(s,type,args,cap=0){
+ const c=s.commons;
+ if(!c||s.mode==='sandbox')return false;
+ if(ALWAYS.includes(type))return true;
+ if(HOMES.includes(type))return s.people.some(r=>!r.farewell&&r.home===args[0]);
+ if(cap>=Math.round(c.rules.limit*100))return true;
+ if(type==='purchase')return c.rules.target==='Buy no food'&&purchaseCategory(args[0])==='household';
+ if(type==='field'&&args[4]?.irrigation!==false)
+  return householdWater(s)<c.rules.reserve+gardenEstimate(s,args[0],args[1],args[2],args[3],args[4]).demand;
+ return false;
+}
+// Prices drift between asking and doing. The village agreed to the thing, so
+// a tenth more than the quote it heard still stands.
+export const QUOTE_LEEWAY=.1;
+export const withinQuote=(p,cents)=>cents<=Math.round(p.cap*(1+QUOTE_LEEWAY));
+// How many members must sit down before a meeting can decide.
+export const quorum=s=>Math.floor(voters(s).length/2)+1;
+const heard=p=>p.heard===p.revision;
+// Something new to talk about calls the village together that evening.
+export const agendaTonight=s=>!!s.commons?.queue.some(p=>!heard(p)&&!p.failure&&!(p.postponed>s.time));
+
 export function gate(s,type,args,subjects,label,estimate=0,asker='Player'){
  const c=s.commons;
- if(!c||s.mode==='sandbox'){
-  if(s.foundingPending&&s.mode!=='sandbox')return 'Set the founding agreement in Neighbours → Weekly roda before deciding this.';
-  return '';
- }
+ if(!c||s.mode==='sandbox')return '';
  const applying=active.get(s),cap=Math.round(estimate*100);
  if(!Number.isSafeInteger(cap)||cap<0)return 'The village needs a valid quote before deciding.';
  const nested=type==='dayShift'&&applying?.type==='remedy'&&applying.args[1]==='shift'&&applying.args[2]?.includes(args[0])||
    type==='bed'&&applying?.type==='bulk'&&applying.args[0]===args[0]&&applying.args[1].includes(args[1])&&same(applying.args[2],args[2]);
  if(applying&&(nested||applying.type===type&&same(applying.args,args))){
-  if(cap>applying.cap)return 'Quote increased by R$'+((cap-applying.cap)/100).toFixed(2)+'. Review the new total.';
+  if(!withinQuote(applying,cap))return 'The price rose by R$'+((cap-applying.cap)/100).toFixed(2)+' since the village agreed. Ask again at the new price.';
   if(!nested&&subjects.some(k=>!applying.subjects.includes(k)))return 'The proposal now involves another agreement. Submit it again.';
   return '';
  }
+ if(!weighty(s,type,args,cap))return '';
  if(applying)return 'Action changed. Seek approval for the new terms.';
  let p=c.queue.find(p=>p.type===type&&same(p.args,args));
  // Refresh a failed quote only when the player requests the action again.
@@ -225,27 +251,34 @@ export function gate(s,type,args,subjects,label,estimate=0,asker='Player'){
   if(!validTerms(terms))return 'Check the terms before requesting agreement.';
   const proposal=type==='field'&&c.suggestions?.find(v=>v.crop&&args[4].crops.includes(v.crop));
   p={...terms,label,id:++c.serial,revision:1,at:s.time,proposer:proposal?.proposer||asker,
-    eligible:memberIds(s),replies:{},generated:{},status:'Waiting for residents',delegate:false};
-  p.sites=siteTerms(s,p);describe(s,p);c.queue.push(p);
+    eligible:memberIds(s),replies:{},generated:{},status:WAITING,delegate:false};
+  p.sites=siteTerms(s,p);describe(s,p);c.queue.push(p);authorize(s,p);
  }
- return 'Roda #'+p.id+' · Review in Neighbours — '+p.label;
+ return 'For the village to decide · '+p.label+'. '+whenHeard(s)+'.';
 }
 
+const WAITING='On the agenda for the next meeting';
+// When the village will next sit down together, for messages and cards.
+export function whenHeard(s){
+ const {absoluteDay,hour}=calendar(s.time),tonight=hour<18.5;
+ const day=absoluteDay+(tonight?0:1);
+ return 'They meet '+(day%7===6?'at the Sunday roda':tonight?'this evening at 18:00':'tomorrow evening at 18:00');
+}
 export function revise(s,p,args){
  if(!s.commons?.queue.includes(p)||!validTerms({...p,args}))return false;
- delete p.postponed;delete p.failure;delete p.waiting;delete p.allowTrial;delete p.mandate;delete p.ballot;
+ delete p.postponed;delete p.failure;delete p.waiting;delete p.allowTrial;delete p.mandate;delete p.ballot;delete p.heard;
  if(p.type==='field'){
   p.subjects=p.subjects.filter(k=>k!=='water');
   if(args[4].irrigation!==false)p.subjects.push('water');
  }
  p.args=copy(args);p.at=s.time;p.revision++;p.replies={};p.generated={};p.results={};
- p.status='Revised terms awaiting replies';p.delegate=false;p.sites=siteTerms(s,p);
- describe(s,p);return true;
+ p.status=WAITING;p.delegate=false;p.sites=siteTerms(s,p);
+ describe(s,p);authorize(s,p);return true;
 }
 
 export function authorize(s,p,allowTrial=false){
  if(!s.commons?.queue.includes(p)||!validTerms(p))return 'Check the proposed terms.';
- if(p.ballot&&p.ballot!==terms(p))revise(s,p,p.args);
+ if(p.ballot&&p.ballot!==terms(p))return revise(s,p,p.args)?'':'Check the proposed terms.';
  p.delegate=true;p.allowTrial=p.type==='field'&&!!allowTrial;
  p.mandate={terms:terms(p),revision:p.revision,cap:p.cap,reserve:drinkingFloor(s,p),smaller:p.allowTrial};
  delete p.postponed;delete p.failure;
@@ -343,7 +376,11 @@ function syncMembers(s){
  }
 }
 
-export function evaluate(s,p,{stagger=false}={}){
+// Replies are given face to face. `present` are the members sitting at a
+// meeting. Without it nothing new is said and the last meeting's answers stand.
+// The village decides by consent: more than half the members must be there,
+// nobody present may object, and a duty needs its own person's yes.
+export function evaluate(s,p,present=null){
  syncMembers(s);
  if(p.ballot&&p.ballot!==terms(p)){revise(s,p,p.args);return false;}
  p.ballot??=terms(p);
@@ -354,36 +391,22 @@ export function evaluate(s,p,{stagger=false}={}){
   p.reasons.push(...visit.blockers.map(v=>v.text));
  }
  p.generated??={};
- for(const [index,r] of group.entries()){
-  // Existing signed answers stay on the proposal when a member leaves for work.
-  if(!home(r)||stagger&&s.time<p.at+Math.min(8,index+1))continue;
-  const previous=p.replies[r.id];
-  if(previous&&previous!==p.generated[r.id])continue;
-  // Only responses generated from living conditions are re-evaluated. A
-  // changed pantry or a new volunteer may remove a concrete objection.
-  p.replies[r.id]=p.generated[r.id]=response(s,r,p,visit);
+ if(present){
+  p.replies={};p.generated={};
+  for(const r of group)if(present.includes(r.id))p.replies[r.id]=p.generated[r.id]=response(s,r,p,visit);
+  p.heard=p.revision;
  }
- const answers=group.map(r=>p.replies[r.id]),yes=answers.filter(a=>a==='yes').length;
- const missing=answers.includes(undefined),opposed=answers.some(objection);
- p.results={};
- for(const subject of p.subjects){
-  const rule=p.rules.exceptions[subject]||p.rules.method;
-  let result='Passed';
-  if(!group.length)result='Held';
-  else if(rule==='majority'){
-   if(yes<group.length&&s.time<p.at+DAY)result='Awaiting replies';
-   else if(yes<=group.length/2)result='Held';
-  }else if(opposed||rule==='consensus'&&answers.some(aside))result='Held';
-  else if(missing)result='Awaiting replies';
-  p.results[subject]=result;
- }
- // A majority may approve the project, but may not assign another member a job.
+ const answers=group.map(r=>p.replies[r.id]).filter(Boolean);
+ const opposed=answers.some(objection),enough=answers.length>=quorum(s);
  const unwilling=workers(p).filter(id=>!p.eligible.includes(id)||p.replies[id]!=='yes');
- if(unwilling.length)p.results.work=unwilling.every(id=>p.eligible.includes(id)&&!p.replies[id])?'Awaiting replies':'Held';
- const holds=Object.keys(p.results).filter(k=>p.results[k]!=='Passed');
- p.status=unwilling.length?'Need willing volunteers · '+unwilling.map(id=>role(s,id)).join(', '):
-  holds.length?'Waiting on '+holds.join(', '):'Agreed · authorize execution';
- return !holds.length;
+ const result=!heard(p)?'Awaiting replies':opposed||!enough||unwilling.length?'Held':'Passed';
+ p.results=Object.fromEntries(p.subjects.map(k=>[k,result]));
+ const objector=group.find(r=>objection(p.replies[r.id]));
+ p.status=!heard(p)?WAITING:
+  objector?objector.name+' objects · '+p.replies[objector.id]:
+  unwilling.length?'Needs a yes from '+unwilling.map(id=>role(s,id)).join(', ')+' in person':
+  !enough?'Too few came to decide · '+answers.length+' of '+group.length+' were there':'Agreed';
+ return result==='Passed';
 }
 
 function hold(p,reason){
@@ -397,8 +420,7 @@ function signed(p){
 export function implement(s,p,apply){
  if(!s.commons?.queue.includes(p)||!p.delegate||active.has(s))return;
  // Previous saves delegated by a boolean. Capture those exact terms once.
- if(!p.mandate)authorize(s,p,p.allowTrial);
- if(!signed(p))return hold(p,'The terms changed. Request fresh replies and authorization.');
+ if(!signed(p))return hold(p,'The terms changed. The village will talk it over again.');
  if(!evaluate(s,p))return;
  if(p.sites&&!same(p.sites,siteTerms(s,p)))return hold(p,'The site changed. Check the new conditions and reconsider.');
  if(p.type==='field'&&p.args[4].irrigation!==false&&(s.commons.teamRequired||s.commons.assigned.length)&&
@@ -410,7 +432,7 @@ export function implement(s,p,apply){
   if(error?.wait){p.status=p.waiting=error.wait;return;}
   if(error)return hold(p,error);
   if(p.type==='rota')s.commons.teamRequired=!!p.args[0].length;
-  closeProposal(s,p,'Agreed and applied once · revision '+p.revision);
+  closeProposal(s,p,'Agreed');
  }finally{active.delete(s);}
 }
 
@@ -466,29 +488,42 @@ function initiative(s,c,day){
  c.suggestions=ideas;
 }
 
+// A gathering that just ended (village-life.js) leaves who was there in
+// `c.session`. Everything on the agenda is talked through once, in order.
+function meet(s,c,present,apply,say){
+ const names=voters(s).filter(r=>present.includes(r.id)).map(r=>r.name);
+ for(const p of [...c.queue]){
+  if(p.postponed>s.time||p.failure)continue;
+  delete p.postponed;
+  if(!p.delegate||!signed(p))authorize(s,p,p.allowTrial);
+  if(evaluate(s,p,present)){
+   implement(s,p,apply);
+   say(s,c.queue.includes(p)?p.label+' · '+p.status:'The village agreed · '+p.label);
+  }else if(p.type==='field'&&p.allowTrial&&voters(s).some(r=>objection(p.replies[r.id])))amendTrial(s,p,say);
+  else say(s,p.label+' · '+p.status);
+ }
+ insert(c.history,'Day '+(today(s)+1)+' · Meeting · '+(names.join(', ')||'nobody came'));
+}
+
 export function councilStep(s,apply,say){
  const c=s.commons;
- if(!c||s.time<(c.poll??0))return;
+ if(!c)return;
+ if(c.session){
+  const present=c.session.present;delete c.session;
+  syncMembers(s);meet(s,c,present,apply,say);
+ }
+ if(s.time<(c.poll??0))return;
  const day=today(s);
  c.poll=s.time+10;
  syncMembers(s);
  if(day>=c.next&&s.fieldNotes?.day===day)say(s,'Roda review · '+review(s));
  observeReserve(s,day,householdWater(s));
+ // An agreed order can wait for the shops or a driver. Try it again.
  for(const p of [...c.queue]){
-  if(p.postponed>s.time&&!p.delegate)continue;
-  delete p.postponed;
-  if(p.failure&&!p.delegate){p.status=p.failure;continue;}
-  if(p.delegate&&!p.mandate)authorize(s,p,p.allowTrial);
-  if(p.delegate&&!signed(p)){hold(p,'Terms changed. Reconsider and authorize the new revision.');continue;}
-  const ready=evaluate(s,p,{stagger:true});
-  if(!ready&&p.type==='field'&&p.allowTrial&&Object.values(p.results).includes('Held')){
-   amendTrial(s,p,say);continue;
-  }
-  if(ready&&p.delegate){
-   const waited=p.waiting;
+  if(!p.waiting||!p.delegate||!signed(p))continue;
+  if(evaluate(s,p)){
    implement(s,p,apply);
-   if(!c.queue.includes(p))say(s,c.history[0]);
-   else if(!waited||!p.waiting)say(s,p.status);
+   if(!c.queue.includes(p))say(s,'The village agreed · '+p.label);
   }
  }
  if(c.assessedDay!==day){initiative(s,c,day);c.assessedDay=day;}
