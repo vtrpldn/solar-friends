@@ -47,7 +47,10 @@ export function dayShiftControls(state, resident, refresh, chooseResident) {
     action.textContent = queued ? 'Cancel day shift' : 'Book one day shift';
     action.onclick = () => {
       if (queued) cancelDayShift(state, resident);
-      else requestDayShift(state, resident);
+      else if(!requestDayShift(state,resident)){
+        status.textContent='Review this shift in Neighbours → Weekly roda.';
+        return;
+      }
       refresh();
       document.querySelector('dialog[open] .day-shift button')?.focus();
     };

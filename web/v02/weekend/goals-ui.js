@@ -8,7 +8,20 @@ import {projectLabel} from './project-names.js';
 
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node;};
 export const goalView=s=>look(s,PROJECTS,goalPrices(s,PROJECTS,MATERIALS,blueprintQuote));
-export const goalChapter=s=>currentChapter(s,goalView(s));
+export function goalChapter(s){
+ const c=s.commons;
+ if(!c)return currentChapter(s,goalView(s));
+ const r=c.rules,review=c.reviews[0];
+ const target=r.target==='Drinking reserve'?r.reserve+' L for drinking':r.target==='Village crops eaten'?
+   (r.share??50)+'% of meals from crops':['Clean river','Local power'].includes(r.target)?
+   r.target+' · '+(r.priorityValue??80)+'%':r.target;
+ const act={label:'Open weekly roda',screen:'neighbours',options:{section:'roda'}};
+ const goals=[
+   {id:'priority',title:target,why:'Next review on Day '+(c.next+1)+'. '+(review?'Last review · '+review.text:'The first review uses complete days.'),act},
+   {id:'commitment',title:r.promise||r.commitment,why:'The village discusses this commitment separately from its measured goal.',act}
+ ];
+ return {id:'charter',title:'Our agreement',of:1,index:0,goals,left:goals.length};
+}
 
 // `act` runs a goal's button: it starts a placement or opens the page where the goal is met.
 const siteOf=(s,goal)=>goal.act.build&&s.projects.find(p=>p.key===goal.act.build&&!p.removal&&p.work<PROJECTS[p.key].work);
@@ -96,6 +109,6 @@ export function renderGoals(panel,s,visible,act){
   const title=el('h2',chapter.title);
   title.dataset.hint='goals';
   panel.replaceChildren(hide,title,
-    el('small','Goals '+(chapter.index+1)+' of '+chapter.of+' · '+(chapter.goals.length-chapter.left)+' of '+chapter.goals.length+' done'),list);
+    el('small',s.commons?'Chosen by the village':'Goals '+(chapter.index+1)+' of '+chapter.of+' · '+(chapter.goals.length-chapter.left)+' of '+chapter.goals.length+' done'),list);
   if(focus)(panel.querySelector('[data-goal-act="'+focus+'"]')||panel.querySelector('.goal-list button')||hide).focus();
 }

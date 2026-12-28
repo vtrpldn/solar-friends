@@ -1,193 +1,483 @@
-// Persistent Story decisions. Weekly concerns may rotate without losing proposals.
-// All actions pass through the same checks again immediately before execution.
-import {reservedCents} from './trial-budget.js';
-import {validFieldPlan} from './field-plan.js';
-import {DAY,HOUR,calendar} from './weather.js';
-import {keeperOf} from './resident-personality.js';
-import {householdWater as drinkingLitres} from './reserve.js';
-import {BUILDING} from './finances.js';
+// A proposal is permission to perform one exact action. It neither modifies a
+// project nor reserves a bed. The simulation checks physical feasibility again
+// when it calls implement, at normal speed and during Advance days.
+import {calendar,DAY,HOUR} from './weather.js';
+import {CELL_MIN,MAP_CELLS} from './map-size.js';
+import {householdWater} from './reserve.js';
+import {keeperOf,profileFor} from './resident-personality.js';
+import {meetingConcern} from './resident-mind.js';
+import {strainOf,SPEAK_UP} from './wellbeing.js';
+import {atOdds} from './friction.js';
+import {purchaseCategory} from './supplier-stock.js';
 import {foodReserve} from './food-storage.js';
-export const methods=['consent','consensus','majority'];
-export const subjects=['rules','membership','land','water','spending','work'];
-export const commitments=['Share hauling fairly','Make time for care','Welcome neighbours'];
-export const targets=['Drinking reserve','Village crops eaten','No missed meals','Positive operating margin'];
-const actions=['fitting','purchase','bulk','remedy','judgment','field','resize','bed','welcome','build','remove','move','rules','rota','renew','rotation','buy','track'];
-const today=s=>calendar(s.time).absoluteDay;
+import {lookAround} from './newcomer-visit.js';
+import {gardenEstimate,trialSize} from './garden-estimate.js';
+import {suggestion} from './village-progress.js';
+import {defaults,validRules,validTerms,terms,commitments} from './commons-policy.js';
+import {baseline,review,observeReserve,resetReserve} from './commons-review.js';
+
+export {commitments,methods,subjects,targets,defaults,validCommons} from './commons-policy.js';
+export {review,recordDuty} from './commons-review.js';
+
 const active=new WeakMap();
+const today=s=>calendar(s.time).absoluteDay;
+const copy=data=>JSON.parse(JSON.stringify(data));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const validNumber=n=>Number.isFinite(n)&&n>=0;
-const validRules=r=>r&&methods.includes(r.method)&&r.exceptions&&Object.entries(r.exceptions).every(([k,v])=>subjects.includes(k)&&methods.includes(v))&&
- (r.share===undefined||validNumber(r.share)&&r.share<=100)&&validNumber(r.reserve)&&validNumber(r.limit)&&targets.includes(r.target)&&commitments.includes(r.commitment)&&[7,28,90].includes(r.period);
-export const defaults=()=>({method:'consent',exceptions:{},reserve:15,limit:500,target:targets[0],commitment:commitments[0],period:7});
-function baseline(s){
- return {water:drinkingLitres(s),money:s.money,people:s.people.length,river:s.nature?.clean??null};
-}
+const voters=s=>s.people.filter(r=>!r.farewell);
+const memberIds=s=>voters(s).map(r=>r.id);
+const available=r=>!r.farewell&&!r.wellbeing?.leaving&&!r.wellbeing?.ill;
+const home=r=>r.outsideWork?.phase!=='away'&&r.action!=='town'&&!r.canoe;
+const aside=answer=>answer?.startsWith('Stand aside');
+const objection=answer=>answer&&answer!=='yes'&&!aside(answer);
+const insert=(array,row,max=32)=>{array.unshift(row);if(array.length>max)array.length=max;};
+const unique=xs=>[...new Set(xs)];
+const role=(s,id)=>s.people.find(r=>r.id===id)?.name||id;
+const subjectActions=['bed','bulk','resize','fitting','remove','move','rotation','buy','renew','line','resume','remainder','repurpose','renewal','fell','waterPlan','service'];
+const waterSubjects=['bed','bulk','resize','rotation','renewal','waterPlan'];
+const members=s=>Object.fromEntries(voters(s).map(r=>[r.id,r.joinedWeek??-1]));
+const drinkingFloor=(s,p)=>Math.max(p.rules.reserve,s.commons.rules.reserve);
+
 export function found(s,rules=defaults()){
  if(s.mode==='sandbox'||s.commons||!validRules(rules))return false;
  delete s.foundingPending;
- s.commons={version:1,start:baseline(s),rules,serial:0,queue:[],history:[],reviews:[],since:today(s),next:today(s)+rules.period+1,low:drinkingLitres(s),work:{},roster:[],assigned:[],trials:[]};
+ s.commons={version:1,start:baseline(s),rules:copy(rules),serial:0,queue:[],history:[],decisions:[],reviews:[],
+   since:today(s),next:today(s)+rules.period+1,low:householdWater(s),work:{},roster:memberIds(s),members:members(s),
+   assigned:[],trials:[],usedPlots:[],suggestions:[]};
  return true;
 }
-export function validCommons(s){
+
+export function adoptRules(s,p){
  const c=s.commons;
- if(s.foundingPending!==undefined&&(typeof s.foundingPending!=='boolean'||s.foundingPending&&c))return false;
- if(c===undefined)return true;
- const list=(xs,n)=>Array.isArray(xs)&&xs.length<=n;
- return !!c&&c.version===1&&validRules(c.rules)&&[c.serial,c.since,c.next,c.low].every(validNumber)&&
-  list(c.queue,32)&&list(c.history,32)&&list(c.reviews,24)&&list(c.trials,1024)&&list(c.roster,20)&&list(c.assigned,20)&&
-  c.work&&Object.values(c.work).every(row=>row&&Object.values(row).every(validNumber))&&
-  c.queue.every(p=>p&&actions.includes(p.type)&&Number.isSafeInteger(p.id)&&Array.isArray(p.args)&&p.subjects?.length&&Array.isArray(p.subjects)&&p.subjects.every(k=>subjects.includes(k))&&
-    typeof p.label==='string'&&validRules(p.rules)&&typeof p.delegate==='boolean'&&
-    p.replies&&typeof p.replies==='object'&&Object.values(p.replies).every(v=>typeof v==='string')&&validNumber(p.at)&&validNumber(p.revision)&&validNumber(p.cap)&&
-    (p.type!=='rules'||validRules(p.args[0]))&&
-    (p.type!=='track'||Array.isArray(p.args[0])&&p.args[0].length===2&&p.args[0].every(Number.isInteger))&&
-    (p.type!=='rota'||Array.isArray(p.args[0])&&p.args[0].every(id=>typeof id==='string'))&&
-    (p.type!=='bulk'||Array.isArray(p.args[1])&&p.args[1].every(Number.isInteger)&&!!p.args[2])&&
-    (p.type!=='fitting'||['ollas','pipes','trellis'].includes(p.args[1]))&&
-    (p.type!=='rotation'||Array.isArray(p.args[1])&&p.args[1].every(Number.isInteger))&&
-    (p.type!=='renew'||Number.isSafeInteger(p.args[1])&&p.args[1]>0)&&
-    (p.type!=='field'||p.args[4]&&validFieldPlan(p.args[4])&&Array.isArray(p.args[2])&&p.args[2].length===2&&p.args[2].every(n=>Number.isInteger(n)&&n>=2&&n<=32)))&&
-  c.trials.every(t=>t&&[t.site,t.cap,t.spent].every(validNumber)&&(!t.held||Object.values(t.held).every(n=>Number.isSafeInteger(n)&&n>=0))&&t.spent+reservedCents(t)<=t.cap)&&
-  (!c.start||[c.start.money,c.start.water].every(Number.isFinite))&&
-  c.reviews.every(r=>r&&typeof r.text==='string'&&validRules(r.rules)&&r.work&&Array.isArray(r.testimony)&&r.testimony.every(v=>v&&typeof v.name==='string'&&typeof v.view==='string'))&&c.history.every(h=>typeof h==='string');
+ if(active.get(s)!==p||p.type!=='rules'||!validRules(p.args[0]))return 'The current agreement must approve the new terms.';
+ if(!same(p.rules,c.rules))return 'The founding terms have changed. Submit a fresh amendment.';
+ if(same(c.rules,p.args[0]))return 'These terms are already in force.';
+ if(c.reviews[0]?.day!==today(s)&&(c.since<today(s)||Object.keys(c.work).length))review(s,{amended:true});
+ c.rules=copy(p.args[0]);
+ c.since=today(s);c.next=c.since+c.rules.period+1;c.start=baseline(s);resetReserve(c,c.start.water);
+ return '';
 }
+
+function plotCells(x,z,size,rot){
+ const [w,d]=rot%2?[size[1],size[0]]:size,keys=[];
+ for(let j=0;j<d;j++)for(let i=0;i<w;i++)keys.push((z+j-CELL_MIN)*MAP_CELLS+x+i-CELL_MIN);
+ return keys;
+}
+
+// An optional charter clause can let the player try one modest crop. Repeat
+// requests, even after demolition, are lasting decisions. An active proposal
+// must pass its own gate, never this fast path.
+export function standingTrial(s,x,z,size,rot,plan,cost){
+ const c=s.commons;
+ if(!c?.rules.trialCells||active.has(s)||plan?.rotation!=='rest'||size[0]*size[1]>c.rules.trialCells||
+    !Number.isFinite(cost)||cost<0||cost>=c.rules.limit||cost>s.money)return false;
+ const keys=new Set(plotCells(x,z,size,rot));
+ if(c.usedPlots?.some(k=>keys.has(k))||c.queue.some(p=>p.type==='field'&&plotCells(...p.args).some(k=>keys.has(k))))return false;
+ const p={type:'field',args:[x,z,size,rot,plan],rules:c.rules,cap:Math.round(cost*100),subjects:['land','spending','water']};
+ if(plan.irrigation!==false&&(householdWater(s)<c.rules.reserve+gardenEstimate(s,x,z,size,rot,plan).demand||!s.people.some(r=>canHaul(s,r))))return false;
+ return voters(s).every(r=>home(r)&&response(s,r,p)==='yes');
+}
+
+export function signTrial(s,site,cap,once){
+ const c=s.commons,p=active.get(s),field=s.projects.find(item=>item.id===site);
+ if(!field?.fieldSize||!c||c.trials.some(t=>t.site===site))return;
+ const {x,z,rotation=0,fieldSize:size,plantingPlan:plan}=field;
+ const floor=p?Math.max(p.mandate?.reserve??0,drinkingFloor(s,p)):c.rules.reserve;
+ c.trials.push({site,cap,spent:0,once,reserve:floor,proposal:p?.id??null,
+   footprint:[x,z,...size,rotation],crops:[...(plan?.crops||[])],irrigation:plan?.irrigation!==false,day:today(s)});
+ c.usedPlots=unique([...(c.usedPlots||[]),...plotCells(x,z,size,rotation)]);
+ if(p)p.site=site;
+ else{
+  // Standing approvals have no ballot. Keep their entry aligned with the
+  // decision history without inventing individual votes.
+  const label='Standing permission · field '+site+' for one harvest · R$'+(cap/100).toFixed(2);
+  const decision={type:'field',site,id:++c.serial,revision:1,day:today(s),label,cap,
+   args:[x,z,size,rotation,plan],rules:copy(c.rules),result:'One harvest under the founding agreement',
+   subjects:['land','spending',...(plan.irrigation===false?[]:['water'])],eligible:[],replies:{}};
+  insert(c.decisions??=[],copy(decision));
+  insert(c.history,'Day '+(today(s)+1)+' · '+label);
+ }
+}
+
+// Never redirect a load already in transit. Check only when claiming a fresh
+// discretionary garden run. Loss of the last volunteer requires a new rota.
+export function canHaul(s,r){
+ const c=s.commons;
+ if(!c)return true;
+ if(!available(r)||r.outsideWork||r.dayShiftBooked||r.favourBooked)return false;
+ if((c.teamRequired||c.assigned.length)&&!c.assigned.includes(r.id))return false;
+ const {absoluteDay,hour}=calendar(s.time);
+ return !(r.outsideJobEnabled&&absoluteDay%7<5&&r.lastOutsideDay!==absoluteDay&&hour<12);
+}
+
+function references(p){
+ if(p.type==='productionTarget'||subjectActions.includes(p.type))return [p.args[0]];
+ if(p.type==='link')return [p.args[1],p.args[2]];
+ if(p.type==='welcome')return [p.args[1]];
+ return [];
+}
+
+function siteTerms(s,p){
+ if(p.type==='productionSetting'){
+  const [key,value]=p.args;
+  const model=['automatic','dailyBudget','restockBudget'].includes(key)?s.upkeep:s;
+  return [model?.[key]??(typeof value==='boolean'?true:0)];
+ }
+ if(p.type==='connection'){
+  const l=s.infrastructure?.links.find(v=>v.id===p.args[0]);
+  return l?[l.kind,l.from,l.to]:[];
+ }
+ return references(p).map(id=>{
+  const site=s.projects.find(v=>v.id===id);
+  if(!site)return [id,null];
+  const terrain=[id,site.key,site.x,site.z,site.rotation??0,site.fieldSize?.slice()||null,site.removal?.mode||null];
+  // No growth, weather or storage data here. Only changes to voted terms
+  // invalidate a reply. Natural feasibility is checked by the action handler.
+  if(p.type==='productionTarget')terrain.push(site.replenish?.recipe??null,site.replenish?.target??0);
+  if(['rotation','bulk','bed'].includes(p.type)){
+   const ids=p.type==='bed'?[p.args[1]]:p.args[1];
+   terrain.push(ids.map(i=>{
+    const b=site.cultivation?.beds[i];
+    return b?[b.crop,b.rotation||null,b.density,b.irrigation]:null;
+   }));
+  }
+  return terrain;
+ });
+}
+
+function workers(p){
+ if(p.type==='rota')return p.args[0];
+ if(p.type==='shift'||p.type==='dayShift')return [p.args[0]];
+ if(p.type==='remedy')return p.args[2]||[];
+ return [];
+}
+
+function describe(s,p){
+ const [first,,size,,plan]=p.args;
+ const reasons=[],alternatives=[];
+ const assigned=workers(p);
+ const homes=references(p);
+ p.affected=unique([...assigned,...s.people.filter(r=>homes.includes(r.home)).map(r=>r.id)]);
+ if(p.subjects.includes('rules'))reasons.push('The current agreement decides any amendment.');
+ if(p.subjects.includes('membership'))reasons.push('A new member changes everyone’s use of food, water and housing.');
+ if(p.subjects.includes('land'))reasons.push('The group shares the land and any changes to its use.');
+ if(p.type==='productionTarget'){
+  reasons.push('Residents will repeat this batch whenever stock falls below the target.');
+  alternatives.push('Queue one batch or choose a smaller target.');
+ }
+ if(p.type==='productionSetting'||p.type==='productionTarget'&&p.subjects.includes('spending'))
+  reasons.push('Future orders still need available funds and purchase authority.');
+ else if(p.subjects.includes('spending'))reasons.push('Shared spending · up to R$'+(p.cap/100).toFixed(2)+'.');
+ if(p.subjects.includes('water'))reasons.push('Keep '+drinkingFloor(s,p)+' L available for drinking.');
+ if(assigned.length)reasons.push('Personal agreement needed from '+assigned.map(id=>role(s,id)).join(', ')+'.');
+ if(p.type==='field'){
+  if(plan.irrigation!==false){
+   alternatives.push('Use rain only.','Add storage before irrigating.');
+   p.affected=unique([...p.affected,...s.people.filter(r=>r.outsideJobEnabled||s.commons.assigned.includes(r.id)).map(r=>r.id)]);
+  }
+  if(size[0]>2||size[1]>2)alternatives.push('Reduce the plot to one harvest.');
+  if(plan.rotation!=='rest')reasons.push('Replanting commits the village beyond this harvest.');
+ }
+ if(p.type==='welcome'){
+  const n=s.people.length+1+(s.community?.arrivals||[]).filter(a=>a.id!==first&&a.day<=today(s)+30+(size||0)).length;
+  reasons.push('With accepted arrivals, '+n+' people need '+3*n+' portions and '+3*n+' L for one day.');
+  // Pending invitations are a scenario, never a commitment or a reserved bed.
+  const earlier=new Set(s.commons.queue.filter(q=>q.id<p.id&&q.type==='welcome'&&
+    (q.args[2]||0)<=(size||0)&&q.args[0]!==first&&
+    !s.community?.arrivals?.some(a=>a.id===q.args[0])).map(q=>q.args[0]));
+  if(earlier.size){
+   const total=n+earlier.size,need=total*3,short=Math.max(0,need-foodReserve(s));
+   reasons.push('If earlier invitations also go ahead, '+total+' people need '+need+' portions and '+need+' L.'+
+     (short?' Short by '+short+' portions today.':''));
+  }
+  alternatives.push('Offer a later date or replenish the pantry.');
+ }
+ if(p.type==='rota')alternatives.push('Choose volunteers who are home on shift days.');
+ if(p.type==='judgment')reasons.push('Residents judge the commitment separately from the measured target.');
+ p.reasons=reasons;p.alternatives=alternatives;
+}
+
 export function gate(s,type,args,subjects,label,estimate=0){
  const c=s.commons;
  if(!c||s.mode==='sandbox'){
   if(s.foundingPending&&s.mode!=='sandbox')return 'Set the founding agreement in Neighbours → Weekly roda before deciding this.';
   return '';
  }
- const applying=active.get(s);
- if(applying?.type===type&&same(applying.args,args))return '';
- if(type==='bed'&&applying?.type==='bulk'&&applying.args[0]===args[0]&&applying.args[1].includes(args[1])&&same(applying.args[2],args[2]))return '';
+ const applying=active.get(s),cap=Math.round(estimate*100);
+ if(!Number.isSafeInteger(cap)||cap<0)return 'The village needs a valid quote before deciding.';
+ const nested=type==='dayShift'&&applying?.type==='remedy'&&applying.args[1]==='shift'&&applying.args[2]?.includes(args[0])||
+   type==='bed'&&applying?.type==='bulk'&&applying.args[0]===args[0]&&applying.args[1].includes(args[1])&&same(applying.args[2],args[2]);
+ if(applying&&(nested||applying.type===type&&same(applying.args,args))){
+  if(cap>applying.cap)return 'Quote increased by R$'+((cap-applying.cap)/100).toFixed(2)+'. Review the new total.';
+  if(!nested&&subjects.some(k=>!applying.subjects.includes(k)))return 'The proposal now involves another agreement. Submit it again.';
+  return '';
+ }
+ if(applying)return 'Action changed. Seek approval for the new terms.';
  let p=c.queue.find(p=>p.type===type&&same(p.args,args));
+ // Refresh a failed quote only when the player requests the action again.
+ // A field's explicit cap is editable and must never increase automatically.
+ if(p?.failure&&type!=='field'&&cap>p.cap){
+  p.cap=cap;p.label=label;p.subjects=unique(subjects);
+  revise(s,p,args);
+ }
  if(!p){
   if(c.queue.length>=32)return 'Review open proposals in Neighbours first.';
-  p={type,args:JSON.parse(JSON.stringify(args)),subjects,label,id:++c.serial,revision:1,at:s.time,
-   proposer:'Player',eligible:s.people.map(r=>r.id),rules:c.rules,replies:{},cap:Math.round(estimate*100),status:'Waiting for residents',delegate:false};
-  c.queue.push(p);
+  const terms={type,args:copy(args),subjects:unique(subjects),rules:copy(c.rules),cap};
+  if(!validTerms(terms))return 'Check the terms before requesting agreement.';
+  const proposal=type==='field'&&c.suggestions?.find(v=>v.crop&&args[4].crops.includes(v.crop));
+  p={...terms,label,id:++c.serial,revision:1,at:s.time,proposer:proposal?.proposer||'Player',
+    eligible:memberIds(s),replies:{},generated:{},status:'Waiting for residents',delegate:false};
+  p.sites=siteTerms(s,p);describe(s,p);c.queue.push(p);
  }
  return 'Roda #'+p.id+' · Review in Neighbours — '+p.label;
 }
+
 export function revise(s,p,args){
- delete p.postponed;delete p.failure;delete p.allowTrial;p.args=args;p.at=s.time;p.revision++;p.replies={};p.status='Revised terms awaiting replies';p.delegate=false;
+ if(!s.commons?.queue.includes(p)||!validTerms({...p,args}))return false;
+ delete p.postponed;delete p.failure;delete p.allowTrial;delete p.mandate;delete p.ballot;
+ if(p.type==='field'){
+  p.subjects=p.subjects.filter(k=>k!=='water');
+  if(args[4].irrigation!==false)p.subjects.push('water');
+ }
+ p.args=copy(args);p.at=s.time;p.revision++;p.replies={};p.generated={};p.results={};
+ p.status='Revised terms awaiting replies';p.delegate=false;p.sites=siteTerms(s,p);
+ describe(s,p);return true;
 }
+
+export function authorize(s,p,allowTrial=false){
+ if(!s.commons?.queue.includes(p)||!validTerms(p))return 'Check the proposed terms.';
+ if(p.ballot&&p.ballot!==terms(p))revise(s,p,p.args);
+ p.delegate=true;p.allowTrial=p.type==='field'&&!!allowTrial;
+ p.mandate={terms:terms(p),revision:p.revision,cap:p.cap,reserve:drinkingFloor(s,p),smaller:p.allowTrial};
+ delete p.postponed;delete p.failure;
+ describe(s,p);
+ return '';
+}
+
 export function closeProposal(s,p,result){
  const c=s.commons;
- const dissent=s.people.filter(r=>p.replies[r.id]&&p.replies[r.id]!=='yes').map(r=>r.name+' — '+p.replies[r.id]);
- c.history.unshift(['Day '+(today(s)+1),p.label,result,...dissent].join(' · '));
- c.history.length=Math.min(32,c.history.length);
+ if(!c.queue.includes(p))return;
+ const dissent=s.people.filter(r=>objection(p.replies[r.id])).map(r=>r.name+' — '+p.replies[r.id]);
+ const decision=copy({id:p.id,type:p.type,day:today(s),revision:p.revision,label:p.label,replies:p.replies,eligible:p.eligible||memberIds(s),
+  result,proposer:p.proposer,subjects:p.subjects,reasons:p.reasons||[],alternatives:p.alternatives||[],affected:p.affected||[],
+  args:p.args,site:p.site,original:p.original,cap:p.cap,rules:p.rules,amendment:p.amendment,results:p.results});
+ insert(c.decisions??=[],decision);
+ insert(c.history,['Day '+(today(s)+1),p.label,result,...dissent].join(' · ').slice(0,6000));
  c.queue=c.queue.filter(q=>q!==p);
 }
-function response(s,r,p){
- const [x,z,size,,plan]=p.args, water=drinkingLitres(s),floor=p.rules.reserve;
- if(p.type==='field'&&plan?.irrigation!==false){
-  const risk=water<floor+size[0]*size[1];
-  if(risk&&r===keeperOf(s.people,'water')&&plan?.rotation!=='rest')return 'Protect drinking water. Try one harvest first.';
-  if(risk&&r.outsideJobEnabled&&size[0]*size[1]>18)return 'Extra hauling competes with my paid shift. Reduce the plot.';
-  if(water<floor&&r.needs.hydration<35)return 'I need drinking water before we irrigate.';
+function response(s,r,p,visit){
+ const [x,z,size,rot,plan]=p.args,c=s.commons,water=householdWater(s),floor=drinkingFloor(s,p);
+ const work=c.work[r.id]||{},protectedByRota=c.assigned.length&&!c.assigned.includes(r.id);
+ if(p.type==='field'&&plan.irrigation!==false){
+  const risk=water<floor+gardenEstimate(s,x,z,size,rot,plan).demand;
+  if(risk&&r===keeperOf(voters(s),'water')&&plan.rotation!=='rest')return 'Protect drinking water. Try one harvest first.';
+  if(risk&&r.outsideJobEnabled&&!protectedByRota&&size[0]*size[1]>18)return 'Extra hauling competes with my paid shift. Reduce the plot.';
+  if(water<floor&&r.needs?.hydration<35)return 'I need drinking water before we irrigate.';
+  if(!protectedByRota&&work.missed&&work.water>HOUR)return 'I already missed a shift while carrying water. Agree on cover first.';
  }
- if(p.type==='field'&&plan.irrigation===false&&r===keeperOf(s.people,'water')&&water<floor)return 'Stand aside — I prefer storage before planting.';
- if(p.type==='welcome'&&foodReserve(s)<3*(s.people.length+1+(s.community?.arrivals?.length||0))&&r===keeperOf(s.people,'food'))return 'Include the people already coming when we stock food.';
+ if(p.type==='field'&&plan.irrigation===false&&r===keeperOf(voters(s),'water')&&water<floor)return 'Stand aside — I prefer storage before planting.';
+ if(p.type==='welcome'){
+  const role={food:'food',water:'water',toilet:'wash',mood:'company',past:'shelter'};
+  for(const check of visit.blockers)if(r===keeperOf(voters(s),role[check.id]))return check.text+'. Include the people already coming.';
+  if(!size&&!protectedByRota&&work.water>=4*HOUR&&r.outsideJobEnabled)return 'Extra drinking water will cost me time. Stagger the move or offer a rota.';
+ }
+ if(p.type==='delay'&&profileFor(r).interests.includes('community')&&c.rules.commitment===commitments[2])
+  return 'Stand aside — I would rather keep our original invitation.';
  if(p.type==='judgment'&&z==='Kept'){
-  const prior=s.commons.reviews.find(v=>v.day===x);
+  const prior=c.reviews.find(v=>v.day===x);
   if(prior?.work[r.id]?.missed&&prior.rules.commitment===commitments[0])return 'I missed paid work. I want to revisit fairness.';
+  if(prior?.dissent?.some(v=>v.startsWith(r.name+' ')))return 'I still want the group to address my concern from that review.';
+  if(prior?.rules.commitment===commitments[2]&&prior.dissent?.some(v=>v.startsWith('No visiting'))&&r===keeperOf(voters(s),'company'))
+   return 'No guests came. How did we keep our welcome promise?';
  }
- if(p.type==='rota'&&x.includes(r.id)&&(r.wellbeing?.ill||r.leaving))return 'I cannot take this duty now.';
- if(p.type==='rules'&&x.reserve<floor&&water<floor&&r===keeperOf(s.people,'water'))return 'Restore drinking supplies before cutting our reserve.';
- if(p.subjects.includes('spending')&&p.cap>s.money*70&&r===keeperOf(s.people,'food'))return 'Keep money for groceries.';
+ if(workers(p).includes(r.id)){
+  if(!available(r)&&!(p.type==='shift'&&!z))return 'I cannot take this duty now.';
+  const paidShift=p.type==='dayShift'||p.type==='shift'&&z||p.type==='remedy'&&z==='shift';
+  if((p.type==='rota'||paidShift)&&strainOf(r,'rest')>=SPEAK_UP)return 'Please let me rest before I take another duty.';
+  if(p.type==='rota'){
+   if(r.outsideJobEnabled&&work.missed)return 'I missed a shift. Please find another volunteer.';
+   const tension=s.people.find(other=>x.includes(other.id)&&r!==other&&atOdds(s,r,other));
+   if(tension)return 'I need to talk with '+tension.name+' before sharing a rota.';
+  }
+  if(paidShift&&c.assigned.includes(r.id)&&c.assigned.every(id=>workers(p).includes(id)))
+   return 'No designated carrier would be left. Offer another volunteer before this shift.';
+ }
+ if(p.type==='rules'&&x.reserve<floor&&water<floor&&r===keeperOf(voters(s),'water'))return 'Restore drinking supplies before cutting our reserve.';
+ if(['remove','move','repurpose'].includes(p.type)&&r.home===x)return 'I live here. Help me move before changing my home.';
+ if(p.type==='fell'&&c.rules.target==='Clean river'&&profileFor(r).interests.includes('nature')){
+  const tree=s.projects.find(v=>v.id===x);
+  if(tree&&s.nature?.reaches?.[Math.floor(tree.z/8)]?.load>0)return 'Keep cover beside the polluted reach while it recovers.';
+ }
+ if(p.type==='productionTarget'&&p.subjects.includes('water')&&water<floor&&r===keeperOf(voters(s),'water'))
+  return 'Restore drinking supplies before committing water to repeated batches.';
+ const extraWater=p.type==='bed'||p.type==='bulk'?size.irrigation||size.density>1:
+  p.type==='resize'?s.projects.find(v=>v.id===x)?.fieldSize?.reduce((a,b)=>a*b)<z[0]*z[1]:
+  p.type==='waterPlan'?z==='balanced':waterSubjects.includes(p.type);
+ if(extraWater&&water<floor&&r===keeperOf(voters(s),'water')&&z!=='rainfed'&&z!=='conserve')
+  return 'Rebuild our drinking stock before adding irrigation.';
+ const groceries=p.type==='remedy'&&z==='stock'||p.type==='purchase'&&purchaseCategory(x)==='household'||
+   p.type==='foodPlan'&&(x==='emergencyFood'&&z||x==='foodPurchaseBudget'&&z>(s.foodPurchaseBudget??0)||x==='foodReserveDays'&&z>(s.foodReserveDays??1.5));
+ if(groceries&&c.rules.target==='Buy no food'&&foodReserve(s)>=s.people.length*3&&r===keeperOf(voters(s),'food'))
+  return 'Keep our no-buying promise while we still have a day of food.';
+ if(p.subjects.includes('spending')&&p.cap>s.money*70&&r===keeperOf(voters(s),'food'))return 'Keep money for groceries.';
  return 'yes';
 }
-export function evaluate(s,p){
- const voters=s.people.filter(r=>!r.farewell);
- for(const r of voters)if(!p.replies[r.id]&&r.outsideWork?.phase!=='away')p.replies[r.id]=response(s,r,p);
- p.eligible=voters.map(r=>r.id);
- const answers=voters.map(r=>p.replies[r.id]),yes=answers.filter(a=>a==='yes').length;
- const objections=answers.filter(a=>a&&a!=='yes'&&!a.startsWith('Stand aside'));
- const hold=p.subjects.filter(k=>{
-  const rule=p.rules.exceptions[k]||p.rules.method;
-  if(rule==='majority')return yes<=voters.length/2||answers.includes(undefined)&&s.time<p.at+DAY;
-  return !voters.length||answers.includes(undefined)||(rule==='consensus'?yes<voters.length:objections.length>0);
- });
- p.status=hold.length?'Waiting on '+hold.join(', '):'Agreed · authorize execution';
- return hold.length===0;
+
+function syncMembers(s){
+ const c=s.commons,now=members(s),current=Object.keys(now);
+ if(same(now,c.members))return;
+ const previous=c.members||{};
+ const changed=id=>!Object.hasOwn(now,id)||Object.hasOwn(previous,id)&&previous[id]!==now[id];
+ if(c.assigned.length)c.teamRequired=true;
+ c.assigned=c.assigned.filter(id=>!changed(id));
+ c.members=now;c.roster=current;
+ for(const p of c.queue){
+  for(const id of Object.keys(p.replies))if(changed(id)){
+   delete p.replies[id];if(p.generated)delete p.generated[id];
+  }
+  p.eligible=current;
+ }
 }
+
+export function evaluate(s,p,{stagger=false}={}){
+ syncMembers(s);
+ if(p.ballot&&p.ballot!==terms(p)){revise(s,p,p.args);return false;}
+ p.ballot??=terms(p);
+ const group=voters(s),visit=p.type==='welcome'?lookAround(s,p.args[0],p.args[2]):null;
+ p.eligible=group.map(r=>r.id);
+ if(visit){
+  describe(s,p);
+  p.reasons.push(...visit.blockers.map(v=>v.text));
+ }
+ p.generated??={};
+ for(const [index,r] of group.entries()){
+  // Existing signed answers stay on the proposal when a member leaves for work.
+  if(!home(r)||stagger&&s.time<p.at+Math.min(8,index+1))continue;
+  const previous=p.replies[r.id];
+  if(previous&&previous!==p.generated[r.id])continue;
+  // Only responses generated from living conditions are re-evaluated. A
+  // changed pantry or a new volunteer may remove a concrete objection.
+  p.replies[r.id]=p.generated[r.id]=response(s,r,p,visit);
+ }
+ const answers=group.map(r=>p.replies[r.id]),yes=answers.filter(a=>a==='yes').length;
+ const missing=answers.includes(undefined),opposed=answers.some(objection);
+ p.results={};
+ for(const subject of p.subjects){
+  const rule=p.rules.exceptions[subject]||p.rules.method;
+  let result='Passed';
+  if(!group.length)result='Held';
+  else if(rule==='majority'){
+   if(yes<group.length&&s.time<p.at+DAY)result='Awaiting replies';
+   else if(yes<=group.length/2)result='Held';
+  }else if(opposed||rule==='consensus'&&answers.some(aside))result='Held';
+  else if(missing)result='Awaiting replies';
+  p.results[subject]=result;
+ }
+ // A majority may approve the project, but may not assign another member a job.
+ const unwilling=workers(p).filter(id=>!p.eligible.includes(id)||p.replies[id]!=='yes');
+ if(unwilling.length)p.results.work=unwilling.every(id=>p.eligible.includes(id)&&!p.replies[id])?'Awaiting replies':'Held';
+ const holds=Object.keys(p.results).filter(k=>p.results[k]!=='Passed');
+ p.status=unwilling.length?'Need willing volunteers · '+unwilling.map(id=>role(s,id)).join(', '):
+  holds.length?'Waiting on '+holds.join(', '):'Agreed · authorize execution';
+ return !holds.length;
+}
+
+function hold(p,reason){
+ p.status=p.failure=reason;p.delegate=false;delete p.mandate;delete p.allowTrial;
+}
+function signed(p){
+ const m=p.mandate;
+ return m&&m.revision===p.revision&&m.terms===terms(p)&&m.cap===p.cap&&m.smaller===!!p.allowTrial;
+}
+
 export function implement(s,p,apply){
- if(!s.commons?.queue.includes(p)||!p.delegate||!evaluate(s,p))return;
- if(p.type==='field'&&p.args[4].irrigation!==false&&s.commons.assigned.length&&!s.people.some(r=>s.commons.assigned.includes(r.id)&&!r.wellbeing?.ill&&!r.farewell)){
-  p.status=p.failure='The agreed water team is unavailable. Review the rota.';p.delegate=false;return;
- }
- if(p.type==='rota'&&p.args[0].some(id=>!s.people.some(r=>r.id===id&&!r.farewell&&!r.wellbeing?.ill))){
-  p.delegate=false;p.status='A volunteer is unavailable. Revise the rota.';return;
- }
+ if(!s.commons?.queue.includes(p)||!p.delegate||active.has(s))return;
+ // Previous saves delegated by a boolean. Capture those exact terms once.
+ if(!p.mandate)authorize(s,p,p.allowTrial);
+ if(!signed(p))return hold(p,'The terms changed. Request fresh replies and authorization.');
+ if(!evaluate(s,p))return;
+ if(p.sites&&!same(p.sites,siteTerms(s,p)))return hold(p,'The site changed. Check the new conditions and reconsider.');
+ if(p.type==='field'&&p.args[4].irrigation!==false&&(s.commons.teamRequired||s.commons.assigned.length)&&
+    !s.people.some(r=>s.commons.assigned.includes(r.id)&&available(r)))return hold(p,'The agreed water team is unavailable. Review the rota.');
  active.set(s,p);
  try{
   const error=apply(p);
-  if(error){p.failure=p.status=error;p.delegate=false;return;}
+  if(error)return hold(p,error);
+  if(p.type==='rota')s.commons.teamRequired=!!p.args[0].length;
   closeProposal(s,p,'Agreed and applied once · revision '+p.revision);
  }finally{active.delete(s);}
 }
-export function recordDuty(s,r,kind,dt){
- const c=s.commons;
- if(c){const row=c.work[r.id]??={};row[kind]=(row[kind]||0)+dt;}
- r.contributed=(r.contributed??r.work??0)+dt;
+
+function amendTrial(s,p,say){
+ if(!p.delegate||!p.allowTrial||!signed(p))return;
+ const initiator=s.people.find(r=>objection(p.replies[r.id]));
+ if(!initiator)return;
+ const [x,z,size,rot,plan]=p.args;
+ const smaller=trialSize(size);
+ if(same(smaller,size)&&plan.rotation==='rest')return;
+ p.amendment=initiator.name+' · '+p.replies[initiator.id];
+ p.proposer=initiator.id;
+ p.original??={args:copy(p.args),replies:copy(p.replies),cap:p.cap,revision:p.revision};
+ revise(s,p,[x,z,smaller,rot,{...plan,rotation:'rest'}]);
+ p.label=p.amendment+' · Resident amendment · '+smaller.map(n=>n*2).join(' × ')+' m for one harvest';
+ authorize(s,p,false);
+ say(s,p.label);
 }
-export function review(s){
- const c=s.commons,days=(s.fieldNotes?.days||[]).filter(d=>d.day>c.since&&d.complete);
- const total=k=>days.reduce((a,d)=>a+(d.diet?.[k]||0),0);
- const meals=days.reduce((a,d)=>a+Object.values(d.diet||{}).reduce((v,n)=>v+n,0),0);
- const crops=meals&&!total('unknown')?Math.round(total('grown')*100/meals)+'%':'unverified';
- const work=s.people.map(r=>({r,h:(c.work[r.id]?.water||0)/HOUR}));
- const busiest=work.sort((a,b)=>b.h-a.h)[0];
- const statement=busiest?.h>0?busiest.r.name+' carried water for '+busiest.h.toFixed(1)+' h. '+(busiest.r.outsideJobEnabled?'Can someone cover my shift days?':'Who can share the next round?'):'No water runs recorded.';
- const start=c.start||baseline(s),end=baseline(s);
- const before='From '+start.water.toFixed(1)+' to '+end.water.toFixed(1)+' L · savings R$'+start.money.toFixed(2)+' to R$'+end.money.toFixed(2);
- const outcome=days.reduce((v,d)=>v+d.harvest,0)+' kg harvested · '+days.filter(d=>d.unmet).length+' days with unmet power · '+days.filter(d=>d.illness?.length).length+' nights with illness';
- const text=c.rules.target+' · minimum '+c.low.toFixed(1)+' L (promise '+c.rules.reserve+' L) · crops eaten '+crops+' · '+days.filter(d=>d.hungry).length+' days with hunger · '+c.rules.commitment+'. '+statement;
- const margin=(s.finances?.daily||[]).filter(d=>d.day>c.since&&d.day<today(s)).reduce((v,d)=>v+Object.entries(d.categories).reduce((sum,[k,cents])=>BUILDING.includes(k)?sum:sum+cents,0),0)/100;
- const evidence=[c.low>=c.rules.reserve,meals&&!total('unknown')?total('grown')/meals>=(c.rules.share??50)/100:null,days.every(d=>!d.hungry),margin>0][targets.indexOf(c.rules.target)];
- const result=!days.length||days.length!==today(s)-1-c.since||evidence==null?'Incomplete evidence':evidence?'Target met':'Target missed';
- const missing=Object.values(c.work).reduce((sum,r)=>sum+(r.missed||0),0);
- const income=Object.values(c.work).reduce((sum,r)=>sum+(r.foregone||0),0);
- const testimony=work.map(({r,h})=>({name:r.name,view:c.work[r.id]?.missed?'I missed a paid shift. Can we move my chores?':h>1?'I spent '+h.toFixed(1)+' hours carrying water.':r.wellbeing?.ill?'I had to stop for illness.':'I could keep my routine.'}));
- c.reviews.unshift({start,end,day:today(s),rules:c.rules,work:c.work,testimony,text:result+' · '+text+' '+before+' · '+outcome+'. Operating margin R$'+margin.toFixed(2)+' · '+missing+' missed shifts (estimated R$'+income.toFixed(2)+' forgone).'});c.reviews.length=Math.min(24,c.reviews.length);
- c.start=end;c.low=drinkingLitres(s);c.work={};c.since=today(s)-1;c.next=today(s)+c.rules.period;
- return c.reviews[0].text;
+
+function initiative(s,c,day){
+ // Daily deliberation reuses the observations residents bring to a roda.
+ // Suggestions are not permissions and expire when the conditions change.
+ const people=voters(s),ideas=[];
+ if(!people.length)return;
+ const add=(r,topic,label,reason,crop)=>ideas.push({proposer:r.id,topic,day,label,reason,...(crop?{crop}:{})});
+ const hungry=keeperOf(people,'food'),food=meetingConcern(s,hungry,'food');
+ if(food||foodReserve(s)<3*people.length){
+  const crop=profileFor(hungry).interests.includes('growing')?'radish':'greens';
+  add(hungry,'food','Try one harvest of '+crop+'. Draw the plot in the field planner.',food?.text||'Our pantry holds less than a day of food.',crop);
+ }
+ const note=suggestion(s),speaker=people.find(r=>r.id===note?.speaker);
+ if(speaker&&note.id!=='pantry')add(speaker,'welcome','Invite neighbours to share a meal.',note.id==='orchard'?'The first orchard delivery came in.':'Someone new has joined us.');
+ const worried=people.filter(r=>meetingConcern(s,r,'water')||c.work[r.id]?.missed&&c.work[r.id]?.water);
+ const short=householdWater(s)<c.rules.reserve;
+ const needsRelief=c.teamRequired&&!people.some(r=>c.assigned.includes(r.id)&&available(r));
+ if(short||worried.length||needsRelief){
+  const sponsor=worried[0]||keeperOf(people,'water');
+  const volunteers=people.filter(r=>!r.outsideJobEnabled&&available(r)&&strainOf(r,'rest')<SPEAK_UP)
+   .sort((a,b)=>(c.work[a.id]?.water||0)-(c.work[b.id]?.water||0));
+  const ids=volunteers.slice(0,Math.min(3,volunteers.length)).map(r=>r.id);
+  add(sponsor,'water','Share hauling with people who are home on shift days.',needsRelief?'Our agreed volunteers are unavailable.':
+    short?'Our drinking stock is below the agreement.':'Carrying water has left too little time for other duties.');
+  if(ids.length&&day>=(c.nextOffer||0)&&!c.queue.some(p=>p.type==='rota')&&!same([...ids].sort(),[...c.assigned].sort())){
+   gate(s,'rota',[ids],['work','water'],sponsor.name+' proposes cover on shift days · '+volunteers.slice(0,ids.length).map(r=>r.name).join(', '));
+   const offer=c.queue.find(p=>p.type==='rota');
+   if(offer){
+    offer.proposer=sponsor.id;offer.sponsors=worried.filter(r=>r!==sponsor).map(r=>r.id);
+    offer.reasons.unshift(ideas.at(-1).reason);
+   }
+   c.nextOffer=day+7;
+  }
+ }
+ c.suggestions=ideas;
 }
+
 export function councilStep(s,apply,say){
  const c=s.commons;
  if(!c||s.time<(c.poll??0))return;
- c.poll=s.time+10;c.low=Math.min(c.low,drinkingLitres(s));
- if(today(s)>=c.next)say(s,'Roda review · '+review(s));
- if(c.roster.join()!==s.people.map(r=>r.id).join()){
-  c.roster=s.people.map(r=>r.id);
-  c.assigned=c.assigned.filter(id=>c.roster.includes(id));
-  for(const p of c.queue)for(const id of Object.keys(p.replies))if(!c.roster.includes(id))delete p.replies[id];
- }
+ const day=today(s);
+ c.poll=s.time+10;
+ syncMembers(s);
+ if(day>=c.next&&s.fieldNotes?.day===day)say(s,'Roda review · '+review(s));
+ observeReserve(s,day,householdWater(s));
  for(const p of [...c.queue]){
   if(p.postponed>s.time&&!p.delegate)continue;
   delete p.postponed;
   if(p.failure&&!p.delegate){p.status=p.failure;continue;}
-  const ready=evaluate(s,p);
-  if(!ready&&p.type==='field'&&p.allowTrial&&Object.values(p.replies).some(a=>a!=='yes')){
-   const [x,z,[w,d],rot,plan]=p.args;
-   const objection=s.people.find(r=>p.replies[r.id]&&p.replies[r.id]!=='yes');
-   p.amendment=objection?objection.name+' · '+p.replies[objection.id]:'';
-   p.proposer=objection?.id||p.proposer;
-   revise(s,p,[x,z,[Math.max(2,Math.floor(w/2)),d],rot,{...plan,crops:plan?.crops||['greens'],rotation:'rest'}]);
-   p.label=p.amendment+' · Resident amendment · '+p.args[2].map(n=>n*2).join(' × ')+' m for one harvest';
-   p.delegate=true;say(s,p.label);continue;
+  if(p.delegate&&!p.mandate)authorize(s,p,p.allowTrial);
+  if(p.delegate&&!signed(p)){hold(p,'Terms changed. Reconsider and authorize the new revision.');continue;}
+  const ready=evaluate(s,p,{stagger:true});
+  if(!ready&&p.type==='field'&&p.allowTrial&&Object.values(p.results).includes('Held')){
+   amendTrial(s,p,say);continue;
   }
   if(ready&&p.delegate){implement(s,p,apply);say(s,c.queue.includes(p)?p.status:c.history[0]);}
  }
- if(drinkingLitres(s)<c.rules.reserve&&!c.queue.some(p=>p.type==='rota')&&today(s)>=(c.nextOffer||0)){
-  const volunteers=s.people.filter(r=>!r.outsideJobEnabled&&!r.wellbeing?.ill).map(r=>r.id);
-  if(volunteers.length){
-   const sponsor=keeperOf(s.people,'water');
-   gate(s,'rota',[volunteers],['work','water'],sponsor.name+' proposes a water rota on shift days');
-   const offer=c.queue.find(p=>p.type==='rota');
-   if(offer)offer.proposer=sponsor.id;
-  }
-  c.nextOffer=today(s)+7;
- }
+ if(c.assessedDay!==day){initiative(s,c,day);c.assessedDay=day;}
 }

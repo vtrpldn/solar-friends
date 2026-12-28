@@ -1,4 +1,5 @@
 // Use the public Story controls. Save screenshots and visible recaps for comparison.
+import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {serve} from './serve.mjs';
 import {launchBrowser} from './browser.mjs';
@@ -14,7 +15,8 @@ try{
   const label=name=>page.getByText(name,{exact:true}).first().click();
   const press=key=>page.keyboard.press(key);
   const save=async name=>{
-   await page.screenshot({path:destination+'/'+scenario+'-'+name+'.jpg',quality:80});
+   await page.waitForTimeout(300);
+   await page.screenshot({animations:'disabled',path:destination+'/'+scenario+'-'+name+'.jpg',quality:80});
    await writeFile(destination+'/'+scenario+'-'+name+'.txt',await page.locator('body').innerText());
   };
   async function skip(days,tag,ignore=false){
@@ -31,7 +33,11 @@ try{
    if(scenario==='fresh'){
     await label('Customize land & supplies');await page.locator('#setup-seed').fill('42');await press('Tab');
     await click('#setup-start');await page.waitForTimeout(2800);await press('Escape');await label('Auto-layout');
+    await press('o');await click('[data-page-section=roda]');await label('Adopt founding agreement');await press('Escape');
     await press('y');await label('Food reserves & delivery');await label('Automatic food purchases: on');await press('Escape');
+    await press('o');await click('[data-page-section=roda]');
+    await page.locator('.roda-proposal').filter({hasText:'Automatic food purchases'}).getByText('Authorize if agreed',{exact:true}).click();
+    await save('purchase-decision');await press('Escape');
     await skip(7,'shortage');await skip(3,'hungry');await press('o');await click('[data-page-section=roda]');
     await save('requests');await click('[data-neighbour=roda-food-stock]');await press('Escape');
     await skip(7,'recovery');
@@ -44,14 +50,36 @@ try{
      await skip(6,'week');await press('o');await click('[data-page-section=roda]');await save('roda');await press('Escape');await skip(7,'fortnight');
     }else{
      await press('o');await click('[data-page-section=roda]');await label('Adopt founding agreement');await click('[data-page-section=invite]');
-     for(const name of ['Joana','Davi','Marina']){
+     await save('before-invitations');
+     const welcome=page.locator('[data-neighbour=welcome]');
+     if(scenario==='prepared'||await welcome.isDisabled()){
+      await press('Escape');await press('y');await label('Food reserves & delivery');
+      const reserve=page.getByRole('spinbutton',{name:'Food reserve in days',exact:true});
+      await reserve.fill('3');await reserve.press('Tab');
+      const enable=page.getByText('Automatic food purchases: off',{exact:true});
+      if(await enable.isVisible())await enable.click();
+      await save('supplies');await press('Escape');
+      await press('o');await click('[data-page-section=roda]');
+      const changes=page.locator('.roda-proposal').filter({hasText:/Automatic food purchases|Food reserve in days/});
+      assert(await changes.count(),'food plan must go to the roda');
+      for(const proposal of await changes.all())await proposal.getByText('Authorize if agreed',{exact:true}).click();
+      await save('reserve-votes');await press('Escape');await skip(1,'reserve-restored',true);
+      await press('o');await click('[data-page-section=invite]');
+     }
+     for(const [i,name] of ['Joana','Davi','Marina'].entries()){
       await page.locator('[data-neighbour=candidate]').selectOption(name.toLowerCase());
       const b=page.getByRole('button',{name:'Welcome '+name,exact:true});
-      if(await b.count()&&await b.isEnabled())await b.click();
+      assert(await b.isEnabled(),name+' blocked. '+await page.locator('.roda-visit').innerText());
+      if(scenario==='prepared')await page.locator('[data-neighbour^=arrival-]').selectOption(String(7*i));
+      await page.locator('[data-neighbour^=bed-]').selectOption({index:i});
+      await b.click();
+      assert((await page.locator('.roda-booking').allInnerTexts()).some(t=>t.includes(name)),name+' proposal missing');
       await save(name);
      }
      await click('[data-page-section=roda]');
-     for(const button of await page.getByText('Authorize if agreed',{exact:true}).all())await button.click();
+     const proposals=page.locator('.roda-proposal').filter({hasText:/Joana|Davi|Marina/});
+     assert.equal(await proposals.count(),3);
+     for(const proposal of await proposals.all())await proposal.getByText('Authorize if agreed',{exact:true}).click();
      await save('votes');await press('Escape');await skip(31,'arrivals',true);await press('n');await save('residents');await press('Escape');
      await skip(35,'follow-up',true);
      await press('o');await click('[data-page-section=invite]');await save('outcome');

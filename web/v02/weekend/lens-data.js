@@ -107,7 +107,7 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
   if(id==='ecology'){
     for(const [key,pit] of Object.entries(s.disposal||{})){
       const free=Math.floor(pit.capacity-pit.litres);
-      mark(pit,'Covered pit '+key,free+' L free · sealed waste, outside runoff',free<=0?'bad':'info');
+      mark(pit,'Covered pit '+key,free+' L free · sealed waste · loads settle after 90 days',free<=0?'bad':'info');
     }
     const pumps=Object.values(sys.nodes).filter(p=>p.kind==='water-pump');
     for(const [key,r] of Object.entries(s.nature?.reaches||{})){
@@ -115,8 +115,10 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
       const intakes=pumps.filter(p=>reach(p.z)===Number(key));
       if(!intakes.length&&!r.load&&r.clean>=.99)continue;
       const detail=[Math.round(r.buffer*100)+'% bank cover',Math.round(r.clean*100)+'% clean',
-        r.load?'Manure runoff · retain nearby trees':'Recovering or protected',
+        r.load?'Manure runoff · retain nearby trees':r.incoming?'Manure washing in from upstream':'Recovering or protected',
         Math.round(r.quality*100)+'% aquatic health',Math.round(treatmentFactor(s,z)*100)+'% intake rate after treatment'];
+      if(r.clean<.8)detail.push('After runoff stops, about '+Math.ceil(Math.log(.2/(1-r.clean))/Math.log(.952))+' h to full intake rate');
+      if(r.quality<.99)detail.push('Habitat responds over months');
       if(intakes.length)detail.push('Pumps '+intakes.map(n=>'#'+n.id).join(', '));
       mark({x,z},'River rows '+(z-4)+'–'+(z+3),detail.join(' · '),r.clean<.8?'bad':r.load?'warn':'info',2);
     }

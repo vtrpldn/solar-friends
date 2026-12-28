@@ -2,8 +2,10 @@ import {CROPS, cropFacts, seedId} from './crops.js';
 import {bedLayout, fieldSizeValid, seedUnits, farmAutoBuy} from './cultivation.js';
 import {fieldPlanting} from './field-plan.js';
 import {createFieldPreview, FIELD_TINTS} from './field-preview.js';
+import {gardenEstimate,trialSize,estimateBasis,walkText} from './garden-estimate.js';
+import {standingTrial} from './commons.js';
 import {householdWater} from './reserve.js';
-import {fieldPlacementError, planField, MATERIALS, plantingPacks} from './simulation.js';
+import {fieldPlacementError, fieldCost, planField, MATERIALS, plantingPacks} from './simulation.js';
 import {errandFare} from './physical-trade.js';
 import {buildingMoney} from './procurement-budget.js';
 import {brl} from './money.js';
@@ -45,11 +47,13 @@ function plannerMarkup(s) {
       <div><span>Potential crop</span><strong id="field-yield"></strong></div>
       <div><span>Water / day</span><strong id="field-water"></strong></div>
     </div>
-    <p class="field-aftercare">Residents prepare the soil, sow, water and harvest. ${s.mode==='sandbox'?'Sandbox crops grow instantly. Residents pick the first crop after six hours, then follow the schedule above. You can harvest sooner.':'Weather and soil affect the harvest.'}</p>
+    ${s.commons?`<label class="field-buy">Water supply<select id="field-irrigation">
+      <option value="shared">Irrigate as needed</option><option value="rain">Rain only</option></select></label>
+    <p id="field-reserve"></p><details class="field-assumptions"><summary>How we estimate water and work</summary>${estimateBasis}</details>`:`<p class="field-aftercare">Residents prepare the soil, sow, water and harvest. ${s.mode==='sandbox'?'Sandbox crops grow instantly. Residents pick the first crop after six hours, then follow the schedule above. You can harvest sooner.':'Weather and soil affect the harvest.'}</p>`}
     ${s.mode==='sandbox'?'':`<label class="field-buy">Planting stock &amp; compost<select id="field-purchases">
       <option value="inherit">Follow village · ${s.autoBuy===false?'off':'on'}</option><option value="always">Buy missing</option><option value="never">Use stores only</option></select></label>`}
   </div>
-  <div class="field-footer"><p id="field-cost"></p><button class="farm-primary" id="confirm-field" disabled>Place field</button></div>`;
+  <div class="field-footer"><p id="field-cost" role="status"></p><button class="farm-primary" id="confirm-field" disabled>Place field</button></div>`;
 }
 
 // Quote the first sowing only. Orders use actual stock when the soil is ready.
@@ -81,9 +85,9 @@ function corners(a,b,rotation) {
 const same=(a,b)=>a&&b&&a.x===b.x&&a.z===b.z;
 const byId=id=>document.getElementById(id);
 
-export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,finish}) {
+export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,finish,saved,review}) {
   const canvas=byId('world'), preview=createFieldPreview(scene);
-  let active=false, a=null,b=null, fixed=false, drag=null, rotation=0, plan, unlock;
+  let submitted=false, active=false, a=null,b=null, fixed=false, drag=null, rotation=0, plan, unlock;
   const cell=e=>{
     const p=hit(e);
     if(!p) return null;
@@ -108,6 +112,8 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
       'Drag a corner to resize or the middle to move.');
     help.classList.toggle('field-error',!!error);
     const confirm=byId('confirm-field');
+    submitted=false;
+    if(s.foundingPending)confirm.textContent='Set founding agreement';
     if(s.commons)confirm.textContent='Propose field';
     confirm.disabled=!fixed||!!error||!valid;
     confirm.dataset.disabledReason=error||'Finish the outline on the map first.';
@@ -118,12 +124,22 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     byId('field-yield').textContent=valid?plan.crops.reduce((n,id)=>n+potential(id),0)+' kg':'—';
     byId('field-water').textContent=s.mode==='sandbox'?'Free':valid?Math.ceil(water)+' L':'—';
     byId('field-cost').textContent=valid?seedEstimate(s,beds,ids,plan):'Each grid cell is 2 × 2 m. Choose 2–32 per side.';
-    if(valid&&s.commons){
-      const trialSize=[Math.max(2,Math.floor(rect.size[0]/2)),rect.size[1]];
-      const trial=bedLayout({key:'field',fieldSize:trialSize}).reduce((litres,bed,i)=>litres+bed.w*bed.d*CROPS[fieldPlanting(i,plan,trialSize).crop].water,0);
-      const stock=householdWater(s),reserve=s.commons.rules.reserve;
-      byId('field-cost').textContent+=' · Dry day estimate from crop area · '+Math.ceil(water/12)+' loads at 12 L without pipes · trial '+Math.ceil(trial)+' L · rain only 0 L hauled. Drinking stock '+stock.toFixed(1)+' L, reserve '+reserve+' L. Extra water for a dry day '+Math.ceil(Math.max(0,water+reserve-stock))+' L.';
-    }
+    if(!s.commons)return;
+    const note=byId('field-reserve');
+    note.hidden=!valid;
+    if(!valid)return;
+    const {x,z,size}=rect;
+    const full=gardenEstimate(s,x,z,size,rotation,plan);
+    const trial=trialSize(size);
+    const stock=householdWater(s),reserve=s.commons.rules.reserve;
+    const gap=Math.max(0,reserve+full.demand-stock);
+    const comparison=trial[0]===size[0]?'':` · Smaller trial ${gardenEstimate(s,x,z,trial,rotation,plan).demand} L`;
+    note.classList.toggle('field-risk',gap>0&&plan.irrigation!==false);
+    note.textContent=plan.irrigation===false
+      ?'No hauling. Dry weather can cost the harvest.'+comparison
+      :`${full.loads} loads · ${walkText(full.hours)} walking${comparison}. Drinking stock ${stock.toFixed(1)} L · reserve ${reserve} L. ${gap?`Need ${Math.ceil(gap)} L more on a dry day.`:'Dry day covered.'}`;
+    if(!error&&fixed&&standingTrial(s,x,z,size,rotation,plan,fieldCost(s,size,plan)))
+      confirm.textContent='Start one harvest under our agreement';
   }
 
   function updatePlan() {
@@ -133,6 +149,7 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
     next.options[0].disabled=!pair.value;
     if (!pair.value && next.value==='alternate') next.value='repeat';
     plan={crops:[main.value,pair.value].filter(Boolean),rotation:next.value};
+    if(byId('field-irrigation')?.value==='rain')plan.irrigation=false;
     const purchase=byId('field-purchases')?.value;
     if (purchase && purchase!=='inherit') plan.autoBuy=purchase==='always';
     for(const select of [main,pair]) {
@@ -165,9 +182,19 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
   }
   function confirm() {
     if (!fixed || byId('confirm-field').disabled) return;
+    if(submitted||state().foundingPending){review();return;}
     const r=corners(a,b,rotation);
     const error=planField(state(),r.x,r.z,r.size,rotation,plan);
-    if (error) { draw(); byId('field-cost').textContent=error; return; }
+    if(error){
+      draw();
+      submitted=error.startsWith('Roda #');
+      if(submitted){
+        byId('confirm-field').textContent='Review in the roda';
+        saved();
+      }
+      byId('field-cost').textContent=submitted?error.split(' · ')[0]+' · Awaiting agreement. No field planted.':error;
+      return;
+    }
     finish(state().projects.at(-1).id);
   }
   function start() {

@@ -1,5 +1,6 @@
 import {renderCommons} from './commons-ui.js';
-import {applicants,welcomeHomes,welcomeResident} from './simulation.js';
+import {portrait} from './roda-display.js';
+import {MOVING_DAYS,applicants,welcomeHomes,welcomeResident,deferArrival} from './simulation.js';
 import {CAST,names,connections} from '../residents/roster.js';
 import {newcomers} from '../residents/newcomers.js';
 import {PROFILES} from './resident-personality.js';
@@ -53,7 +54,11 @@ import {followFood,suggestion,acknowledge} from './village-progress.js';
 export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready = () => true}) {
   const c = ensureCommunity(s), focused = document.activeElement?.dataset?.neighbour;
   screen.replaceChildren();
-  const again = () => { refresh(); renderNeighbours(s, screen, defs, {notify, refresh, say, open, ready}); };
+  const again = () => {
+    const before=screen.firstElementChild;
+    refresh();
+    if(screen.firstElementChild===before)renderNeighbours(s,screen,defs,{notify,refresh,say,open,ready});
+  };
   const card = (title, hint = '') => { const section = el('section', undefined, screen, 'day-shift neighbour-card'); el('h3', title, section).dataset.hint = hint; return section; };
   const picker = (parent, label, key, options) => {
     const wrap = el('label', label, parent), select = el('select', undefined, wrap);
@@ -87,6 +92,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
 
   if(c.request){
     const ask=card('A neighbour asks','requests');
+    ask.classList.add('neighbour-request');
     el('p','“'+requestText(c.request)+'”',ask);
     const left=c.request.until-clock(s.time).absoluteDay;
     el('p',(left>0?'They need an answer within '+(left===1?'a day':left+' days'):'They need an answer today')+'. Helping adds '+requestReward(c.request)+' goodwill. Saying no costs nothing.',ask);
@@ -170,27 +176,39 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), guests: Number(count.value),host:host?.value});
   }
 
-  const roda = card('The weekly roda', 'roda');
-  renderCommons(s,roda,again,notify);
+  const weekly=card('The weekly roda','roda');
+  weekly.classList.add('roda-weekly');
+  const top=el('div',undefined,weekly,'roda-bar');
+  top.append(weekly.querySelector('h3'));
+  el('span','Sunday · 18:00',top);
+  const roda=renderCommons(s,weekly,again,notify);
   function reply(key,label,action){
     const button=el('button',label,roda);
     button.type='button';
     button.dataset.neighbour=key;
     button.onclick=()=>{action();again();};
   }
-  el('p', 'On Sunday from 18:00 the friends who are free sit together for a while at a gathering place and say what is on their minds. Lasting problems come to you for a decision. Leave them unanswered for weeks and people may move away.', roda);
-  const toggle = el('button', `Weekly roda: ${c.roda ? 'on' : 'off'}`, roda); toggle.type = 'button'; toggle.dataset.neighbour = 'roda'; toggle.setAttribute('aria-pressed', String(c.roda));
+  if(c.agenda?.length)el('h4','What residents raised',roda);
+  if(!c.agenda?.length&&!c.minutes&&!s.commons?.queue.length)
+    el('p','Friends who are free meet at a gathering place on Sundays. Answer their concerns before someone decides to leave.',roda,'roda-caption');
+  const toggle = el('button', `Weekly roda: ${c.roda ? 'on' : 'off'}`, top); toggle.type = 'button'; toggle.dataset.neighbour = 'roda'; toggle.setAttribute('aria-pressed', String(c.roda));
   toggle.onclick = () => { c.roda = !c.roda; again(); };
   for (const item of c.agenda || []) {
-    const who = s.people.find(r => r.id === item.speaker), others = item.backers.map(id => s.people.find(r => r.id === id).name);
+    const who = s.people.find(r => r.id === item.speaker), others = item.backers.map(id=>names[id]).filter(Boolean);
     const box = el('article', undefined, roda, 'roda-question');
-    el('strong', who.name + (others.length ? ' · with ' + (others.length > 3 ? others.length + ' others' : others.join(', ')) : ''), box);
-    el('p', '“' + item.text + '”', box);
+    if(!who)continue;
+    const speaker=el('div',undefined,box,'roda-voice');
+    portrait(speaker,who.id);
+    const copy=el('div',undefined,speaker);
+    el('strong', who.name + (others.length ? ' · with ' + (others.length > 3 ? others.length + ' others' : others.join(', ')) : ''), copy);
+    el('p', '“' + item.text + '”', copy);
     if (item.choice) { el('p', 'Agreed · ' + choiceLabel(item.choice), box); continue; }
+    const options=el('div',undefined,box,'roda-remedies');
     for (const option of choicesFor(s, item, defs)) {
-      const button = el('button', option.label, box);
+      const entry=el('div',undefined,options);
+      const button = el('button', option.label, entry);
       button.type = 'button'; button.dataset.neighbour = `roda-${item.topic}-${option.id}`; button.disabled = !!option.error;
-      el('p', option.error || option.effect, box, option.error ? 'neighbour-blocked' : undefined);
+      el('p', option.error || option.effect, entry, option.error ? 'neighbour-blocked' : undefined);
       button.onclick = () => { notify(choose(s, item, option.id, defs) || (option.id === 'leave' ? 'Left for another week.' : `Agreed: ${option.label.toLowerCase()}.`)); again(); };
     }
   }
@@ -209,6 +227,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     for(const line of c.minutes.said){
       if(c.agenda?.some(item=>item.topic===line.topic))continue;
       const who=s.people.find(r=>r.id===line.id);
+      if(!who)continue;
       el('p',who.name+' · “'+line.text+'”',roda);
       const [view,label]=line.topic==='food'?['food','Check food reserves']:
         ['water','wash'].includes(line.topic)?['water','Review water and sanitation']:
@@ -222,7 +241,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const j=s.fieldNotes, concern=j?.concern;
   if(concern){
     const who=s.people.find(r=>r.id===concern.speaker);
-    el('p',who.name+(concern.met!==undefined?' · On Day '+(concern.met+1)+' we had enough in store for a day. How are things now?':' · Let’s check at midnight for three portions per person.'),roda);
+    el('p',(who?.name||names[concern.speaker])+(concern.met!==undefined?' · On Day '+(concern.met+1)+' we had enough in store for a day. How are things now?':' · Let’s check at midnight for three portions per person.'),roda);
     if(concern.met===undefined){
       const latest=j.days.at(-1);
       if(latest&&concern.review!==undefined)el('p','Last midnight · '+latest.food+' portions for '+latest.people+' people. Today’s estimate is '+s.people.length*3+'.',roda);
@@ -253,8 +272,40 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const pool=applicants(s);
   const full=s.people.length===CAST.length;
   el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':
-    unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. Goodwill brings more. They look around before accepting and move in 30 days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
-  for(const a of c.arrivals||[])el('p',names[a.id]+' is moving in on Day '+(a.day+1)+'. A bed is kept for them.',invite);
+    unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. Goodwill brings more. They look around before accepting and move in '+(s.commons?'at least ':'')+MOVING_DAYS+' days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
+  const reviewButton=parent=>{
+    const b=el('button','Review in the roda',parent);
+    b.type='button';
+    b.onclick=()=>{
+      screen.querySelector('[data-page-section=roda]').click();
+      screen.querySelector('[data-roda-tab=meeting]')?.click();
+      screen.querySelector('[data-proposal],.community-agreement select')?.focus();
+    };
+  };
+  for(const a of c.arrivals||[]){
+    const booking=el('div',undefined,invite,'roda-booking');
+    const message=el('div',undefined,booking);
+    el('strong',names[a.id]+' is moving in on Day '+(a.day+1)+'. A bed is kept for them.',message);
+    if(a.reason)el('p',a.reason,message,'roda-warning');
+    if(s.commons){
+      if(s.commons.queue.some(p=>p.type==='delay'&&p.args[0]===a.id))reviewButton(booking);
+      else{
+        const delay=el('button','Propose a week later',booking);
+        delay.type='button';
+        delay.onclick=()=>{notify(deferArrival(s,a.id));again();};
+      }
+    }
+  }
+  if(s.commons?.queue.some(p=>p.type==='welcome')){
+    const box=el('div',undefined,invite,'roda-booking');
+    const pending=s.commons.queue.filter(p=>p.type==='welcome');
+    el('p','Awaiting agreement · '+pending.map(p=>names[p.args[0]]).join(', ')+'. No beds reserved yet.',box);
+    reviewButton(box);
+  }else if(s.foundingPending){
+    const box=el('div',undefined,invite,'roda-booking');
+    el('p','Choose how to decide together before inviting a new member.',box);
+    reviewButton(box);
+  }
   if(!pool.length&&!full)el('p','You’ve welcomed everyone who wrote this week.',invite);
   if(pool.length){
     const id=picker(invite,'Letters','candidate',pool.map(id=>[id,names[id]+' · '+(newcomers[id]??PROFILES[id]).role])).value;
@@ -271,29 +322,40 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       if(friend&&s.people.some(p=>p.id===friend))el('p','I know '+names[friend]+'. '+text,letter);
     }
     const homes=welcomeHomes(s,id);
-    const visit=lookAround(s,id);
+    const delay=s.commons?Number(picker(invite,'Time after acceptance','arrival-'+id,[0,7,14,28].map(n=>[n,(MOVING_DAYS+n)+' days'])).value):0;
+    const visit=lookAround(s,id,delay);
     if(visit.checks.length){
-      el('strong',visit.blockers.length?names[id]+' would not move in yet':names[id]+' likes what they see',invite);
-      for(const check of visit.checks)el('p',(check.ok?'✓ ':'✗ ')+check.text,invite,check.ok?undefined:'neighbour-blocked');
+      const visitCard=el('div',undefined,invite,'roda-visit');
+      el('strong',visit.blockers.length?names[id]+' would not move in yet':names[id]+' likes what they see',visitCard);
+      for(const check of visit.checks)el('p',(check.ok?'✓ ':'✗ ')+check.text,visitCard,check.ok?undefined:'neighbour-blocked');
     }
     if(!homes.length)el('p','Open a reachable home with a spare bed to invite '+names[id]+'.',invite,'neighbour-blocked');
     else{
       const bed=picker(invite,'Choose a bed · friends and similar bedtimes first','bed-'+id,
         homes.map(({home,mates,free},i)=>[home.id,(i?'':'Suggested · ')+projectLabel(home,defs)+' · '+free+' free'+
           (mates.length?' · with '+mates.map(m=>m.name).join(', '):'')]));
+      if(s.commons)el('p','Welcoming someone sends a proposal to the roda. A bed is reserved only after acceptance.',invite);
       const accept=el('button','Welcome '+names[id],invite);
-      accept.type='button';accept.dataset.neighbour='welcome';accept.disabled=visit.blockers.length>0;
+      accept.type='button';accept.dataset.neighbour='welcome';accept.disabled=visit.blockers.length>0||!!s.foundingPending||!!s.commons?.queue.some(p=>p.type==='welcome'&&p.args[0]===id);
       accept.onclick=()=>{
-        const error=welcomeResident(s,id,Number(bed.value));
+        const error=welcomeResident(s,id,Number(bed.value),delay);
         notify(error||(unlimited?names[id]+' has joined the village.':names[id]+' accepted and will move in about a month from now.'));
         again();
       };
     }
   }
+  // Keep the village-wide calendar and goodwill guide after the active
+  // activity, so its controls remain visible on a short desktop display.
+  const request=screen.querySelector('.neighbour-request');
+  if(request)screen.append(request);
+  screen.append(coming,note);
+  if(!screen.dataset.section&&(s.foundingPending||s.commons?.queue.length))screen.dataset.section='roda';
   pageSections(screen,'Community activities',[
     ['mutirao','Mutirão',mutirao],['course','Weekend course',course],
-    ['festa','Festa',festa],['roda','Weekly roda',roda],['invite','Invitations',invite]
+    ['festa','Festa',festa],['roda','Weekly roda',weekly],['invite','Invitations',invite]
   ]);
+  const navHeight=screen.querySelector('.almanac-sections').offsetHeight;
+  if(navHeight)weekly.style.setProperty('--roda-offset',navHeight+'px');
   if (c.history.length) {
     el('h3', 'Lately', screen);
     for (const entry of c.history.slice(0, 6)) el('p', `${dayName(entry.day)} · ${entry.text}`, screen);

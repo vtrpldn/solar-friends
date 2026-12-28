@@ -1,6 +1,7 @@
+import {dining} from './meal-evidence.js';
 import {sitesWhere} from './wild-land.js';
 import {poweredCooler} from './food-preservation.js';
-import {ensureFoodStorage,FOOD_SERVINGS} from './food-storage.js';
+import {foodPortions,ensureFoodStorage,FOOD_SERVINGS} from './food-storage.js';
 import {productionStock} from './food-planning.js';
 
 export function foodPolicy(s){return s.foodPolicy??={version:1,automatic:true,freshDays:1,provisionDays:2,coolingPriority:'expiry'};}
@@ -95,5 +96,13 @@ export function manageKitchens(s,defs,recipes,api){
   if(!isKitchen(defs[p.key])||p.work<defs[p.key].work||p.removal)continue;
   const plan=kitchenPlan(s,p,recipes,api,defs[p.key].kind);
   if(plan.recipe)p.productionStatus=api.queue(s,p.id,plan.recipe);
+  // Record one concrete obstacle at an empty pantry. This runs in the
+  // planner only, so a UI preview cannot write a cause into the diary.
+  else if(!s.dining?.kitchen&&foodPortions(s)===0){
+   const current=s.operations?.find(o=>!o.done&&o.site===p.id&&!o.water);
+   const recipe=recipes[current?.recipe];
+   const message=recipe?[recipe.name,current.status||'In progress'].join(' · '):plan.reason;
+   if(message)dining(s).kitchen=message.slice(0,240);
+  }
  }
 }

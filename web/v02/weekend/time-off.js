@@ -17,6 +17,10 @@ const enjoying=r=>r.downtime?.arrived||!r.needTask?.duty&&['fun','social','gathe
 
 export function countWeariness(s,r,dt,working,settled){
   if(!inStory(s))return;
+  if(!working&&s.commons&&enjoying(r)){
+    const row=s.commons.work[r.id]??={};
+    row.leisure=(row.leisure||0)+dt;
+  }
   if(working&&settled)r.weariness=Math.min(200,(r.weariness||0)+dt/HOUR);
   else if(r.weariness&&enjoying(r))r.weariness=Math.max(0,r.weariness-dt/HOUR*EASE);
 }

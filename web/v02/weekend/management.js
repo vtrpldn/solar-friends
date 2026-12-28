@@ -29,6 +29,7 @@ import {supplierAvailable} from './supplier-stock.js';
 import {marketTerms} from './local-market.js';
 import {priceFactor} from './goodwill.js';
 import {foodPurchaseLimit,transportCost} from './physical-trade.js';
+import {setGridService,setWaterPlan,setMaintenance,setFoodPlan} from './community-actions.js';
 import {biologyText,CROP_CARE,IRRIGATION_POLICIES} from "./biological-production.js";
 import {materialUnitText,quantityText,physicalUnit} from "./material-measures.js";
 import {renderFinances} from "./almanac-finances.js";
@@ -99,8 +100,8 @@ export function createManagement({
 }) {
   $("toggle-grid-power").onclick = () => {
     const grid = state().infrastructure.grid;
-    grid.enabled = !grid.enabled;
-    if (!grid.enabled) grid.importing = 0;
+    const pending=setGridService(state(),0,!grid.enabled);
+    if(pending){notify(pending);refresh();return;}
     notify(grid.enabled ? "Grid backup connected." : "Grid disconnected. The village now relies on its own power.");
     refresh();
   };
@@ -181,6 +182,16 @@ export function createManagement({
     $("management-message").textContent = "";
     refresh();
     index.land(next, options);
+    if(next==='neighbours'&&options.decision){
+      const page=$('neighbours-screen');
+      page.querySelector('[data-roda-tab=meeting]')?.click();
+      const card=page.querySelector('[data-proposal]');
+      if(card){
+        card.focus({preventScroll:true});
+        const main=dialog.querySelector('.management-main');
+        main.scrollTop+=card.getBoundingClientRect().top-page.querySelector('.almanac-sections').getBoundingClientRect().bottom-page.querySelector('.roda-tabs').offsetHeight-8;
+      }
+    }
     if(next==='resources' && options.storage)dialog.querySelector('.local-stores summary')?.focus();
     if(next==='food' && options.budget)dialog.querySelector('.purchase-settings summary')?.focus();
   }
@@ -263,7 +274,7 @@ export function createManagement({
     if(view==='water' && n.kind==='calcadao'){
       const controls=document.createElement('section');
       controls.className='farm-readings';
-      renderFarmWater(controls,state().infrastructure,n.id,text=>{notify(text);refresh();});
+      renderFarmWater(controls,state().infrastructure,n.id,text=>{notify(text);refresh();},state());
       for (const b of controls.querySelectorAll('button')) b.dataset.action = 'reserve-' + b.textContent;
       detail.append(controls);
     }
@@ -312,7 +323,7 @@ export function createManagement({
       if (state().hydrology?.river === 0) fetch.textContent = 'Queue pickup when the river flows';
       if (!fetch.disabled && n.maintainFresh !== undefined && waterReserve(state()).low) fetch.className='primary-action';
       fetch.onclick=()=>{notify(queueWater(state(),-1,n.id)||'Water collection queued for the next available resident.');refresh();};actions.append(fetch);
-      if(n.maintainFresh!==undefined) {const maintain=document.createElement('button');maintain.dataset.action='maintain-water';maintain.textContent=n.maintainFresh?'Maintain drinking reserve: on':'Maintain drinking reserve: off';maintain.setAttribute('aria-pressed',String(!!n.maintainFresh));maintain.onclick=()=>{n.maintainFresh=!n.maintainFresh;refresh();};actions.append(maintain);}
+      if(n.maintainFresh!==undefined) {const maintain=document.createElement('button');maintain.dataset.action='maintain-water';maintain.textContent=n.maintainFresh?'Maintain drinking reserve: on':'Maintain drinking reserve: off';maintain.setAttribute('aria-pressed',String(!!n.maintainFresh));maintain.onclick=()=>{const e=setMaintenance(state(),n.id,'maintainFresh',!n.maintainFresh);if(e)notify(e);refresh();};actions.append(maintain);}
       const sources=nodeIndex(state().infrastructure).live.filter(a=>a.id!==n.id && ['groundwater-well','rain-barrel','water-pump'].includes(a.kind) && a.water[0]>=1);
       for(const source of sources){const carry=document.createElement('button');carry.dataset.action='source-'+source.id;carry.textContent=`Carry from ${label(source)}`;disabledReason(carry,pending ? "Wait for the current water job to finish." : "The receiving tank is full.");carry.disabled=pending||full;carry.onclick=()=>{notify(queueWater(state(),source.id,n.id)||'Water collection queued.');refresh();};actions.append(carry);}
       el.append(actions);
@@ -330,7 +341,7 @@ export function createManagement({
       disabledReason(service,reason);
       service.disabled=!!reason;
       service.onclick=()=>{notify(queueSanitation(state(),n.id)||'Queued. A resident will bury the waste in a covered pit away from water.');refresh();};sanitation.append(service);
-      const auto=document.createElement('button');auto.dataset.action='maintain-sanitation';auto.textContent=n.maintainSanitation?'Maintain sanitation: on':'Maintain sanitation: off';auto.setAttribute('aria-pressed',String(!!n.maintainSanitation));auto.onclick=()=>{n.maintainSanitation=!n.maintainSanitation;refresh();};sanitation.append(auto);
+      const auto=document.createElement('button');auto.dataset.action='maintain-sanitation';auto.textContent=n.maintainSanitation?'Maintain sanitation: on':'Maintain sanitation: off';auto.setAttribute('aria-pressed',String(!!n.maintainSanitation));auto.onclick=()=>{const e=setMaintenance(state(),n.id,'maintainSanitation',!n.maintainSanitation);if(e)notify(e);refresh();};sanitation.append(auto);
       if (warnings.length) {
         if (!service.disabled) service.className = 'primary-action';
         detail.after(status, sanitation);
@@ -535,7 +546,7 @@ export function createManagement({
         economyControls($("resource-grid"),s,resourceMaterials,PROCESSES,materialCount,refresh);
       }
       if(view==='food' && !search && !stock.filter.value){
-        foodControls($('resource-grid'),s,PROJECTS,PROCESSES,MATERIALS,refresh,forecast);
+        foodControls($('resource-grid'),s,PROJECTS,PROCESSES,MATERIALS,refresh,forecast,notify);
         const purchaseSettings=document.createElement('details');
         purchaseSettings.className='purchase-settings';purchaseSettings.open=purchaseSettingsOpen;
         purchaseSettings.ontoggle=()=>{if (purchaseSettings.isConnected) purchaseSettingsOpen=purchaseSettings.open;};
@@ -546,10 +557,10 @@ export function createManagement({
         reserve.dataset.action='food-purchases';reserve.textContent=`Automatic food purchases: ${s.emergencyFood===false?'off':'on'}`;
         reserve.title='Maintain the chosen food reserve with affordable ingredient purchases, within the daily food budget. Growing crops cannot replace food needed today.';
         reserve.setAttribute('aria-pressed',String(s.emergencyFood!==false));
-        reserve.onclick=()=>{s.emergencyFood=s.emergencyFood===false;refresh();};
+        reserve.onclick=()=>{const e=setFoodPlan(s,'emergencyFood',s.emergencyFood===false);if(e)notify(e);refresh();};
         settingsBody.append(reserve);
         for(const [key,label,value,max,step] of [['foodReserveDays','Food reserve in days',1.5,7,.5],['foodPurchaseBudget','Daily food purchase budget including transport (R$)',foodPurchaseLimit(s,MATERIALS.food),100000,1]]){
-         const field=document.createElement('label');field.textContent=label;const input=document.createElement('input');input.type='number';input.min=0;input.max=max;input.step=step;input.value=s[key]??value;input.setAttribute('aria-label',label);input.oninput=()=>{s[key]=Math.max(0,Math.min(max,Number(input.value)||0));};input.onchange=()=>{refresh();};field.append(input);settingsBody.append(field);
+         const field=document.createElement('label');field.textContent=label;const input=document.createElement('input');input.type='number';input.min=0;input.max=max;input.step=step;input.value=s[key]??value;input.setAttribute('aria-label',label);input.onchange=()=>{const e=setFoodPlan(s,key,Math.max(0,Math.min(max,Number(input.value)||0)));if(e)notify(e);refresh();};field.append(input);settingsBody.append(field);
         }
         const pantry=document.createElement('p');pantry.className='food-forecast';pantry.setAttribute('role','status');pantry.textContent=foodPlanText(s,forecast);settingsBody.append(pantry);
         const waste=document.createElement('p');waste.textContent=s.mode==='sandbox'?'Food does not spoil in sandbox.':forecast.atRisk>0?`About ${amount(forecast.atRisk)} portions may spoil during this reserve period. Cook short-lived ingredients, dry provisions for later, or lower production targets.`:'No stored portions are forecast to spoil during this reserve period.';settingsBody.append(waste);
@@ -661,7 +672,7 @@ export function createManagement({
           const irrigationLabel=document.createElement('label');irrigationLabel.textContent='Crop irrigation ';
           const irrigation=document.createElement('select');irrigation.setAttribute('aria-label',`Irrigation for ${projectLabel(p,PROJECTS)}`);
           for(const [value,text] of Object.entries(IRRIGATION_POLICIES)){const option=document.createElement('option');option.value=value;option.textContent=text;irrigation.append(option);}
-          irrigation.value=p.irrigationPolicy||'balanced';irrigation.onchange=()=>{p.irrigationPolicy=irrigation.value;refresh();};irrigationLabel.append(irrigation);el.append(irrigationLabel);
+          irrigation.value=p.irrigationPolicy||'balanced';irrigation.onchange=()=>{const pending=setWaterPlan(s,p.id,irrigation.value);if(pending)notify(pending);refresh();};irrigationLabel.append(irrigation);el.append(irrigationLabel);
           const hint=document.createElement('p');hint.textContent='Change during growth: conserving saves stored water but leaves less drought buffer. Rain-fed crops rely on rain; dry soil slows or stops growth. Residents still handle harvesting.';el.append(hint);
         }
         if(p.soilFertility!==undefined){const soil=document.createElement("p");soil.textContent=`Soil fertility: ${Math.round(p.soilFertility*100)}%. Residents apply stored compost below 70%; each application restores 30 percentage points. ${s.upkeep?.jobs.find(j=>j.target===p.id&&j.soil)?.status||""}`;el.append(soil);}

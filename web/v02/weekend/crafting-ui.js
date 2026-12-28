@@ -8,7 +8,7 @@ import {craftIcons} from './craft-art.js';
 import {villageCraftNeeds,REPAIR_AT} from './craft-needs.js';
 import { PARTS,MAX_BATCHES } from './craft-orders.js';
 import { CRAFT_SKILLS,nextCraftLevel, skillLevel, craftStage } from './crafting.js';
-import { canReleaseCraft,releaseCraft,PROJECTS,PROCESSES,orderCraft,craftOrderStatus,MATERIALS, materialCount, queueProduction, moveCraftJob } from './simulation.js';
+import { setProductionSetting,canReleaseCraft,releaseCraft,PROJECTS,PROCESSES,orderCraft,craftOrderStatus,MATERIALS, materialCount, queueProduction, moveCraftJob } from './simulation.js';
 import { equipmentSummary, EQUIPMENT_LIFE } from './equipment.js';
 import { ITEMS } from './items.js';
 import { quantityText } from './material-measures.js';
@@ -60,10 +60,10 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
   root.classList.toggle('craft-budgeted',s.mode!=='sandbox');
   if(s.mode!=='sandbox'){
     const toggle=button(nav,'Auto craft & repair: '+(automatic?'on':'off'),'automatic',()=>{
-      s.autoCraft=!automatic;
+      const pending=setProductionSetting(s,'autoCraft',!automatic);
       persist();
-      announce(s.autoCraft?'Residents will make needed tools and parts, and service equipment at '+(100*REPAIR_AT)+'% wear.':
-        'Automatic crafting paused. Existing jobs, your orders and building targets continue.');
+      announce(pending||(s.autoCraft?'Residents will make needed tools and parts, and service equipment at '+(100*REPAIR_AT)+'% wear.':
+        'Automatic crafting paused. Existing jobs, your orders and building targets continue.'));
       refresh();redraw();
     });
     toggle.setAttribute('aria-pressed',String(automatic));
@@ -82,11 +82,14 @@ export function renderCrafting(s, root, notify, refresh, open, planBuilding, per
       hint.textContent=!automatic ? 'Shopping paused with automatic crafting.' :
         (s.craftBudget?'Set 0 to stop. ':'Off. ')+'Includes parts, tools and transport.';
     }
-    input.oninput=()=>{
-      s.craftBudget=Math.min(100000,Math.max(0,Math.round((input.valueAsNumber||0)*100)/100));
+    input.onchange=()=>{
+      const value=Math.min(100000,Math.max(0,Math.round((input.valueAsNumber||0)*100)/100));
+      const pending=setProductionSetting(s,'craftBudget',value);
+      input.value=s.craftBudget||0;
+      persist();
       update();
+      if(pending){hint.textContent=pending;announce(pending);}
     };
-    input.onchange=()=>{input.value=s.craftBudget||0;persist();};
     update();
   }
   const layout = add(root, 'div', '', 'craft-layout');

@@ -33,7 +33,11 @@ const CHOICES = {
   shift: {
     label: 'Work in town', effect: s => { const who = earners(s); return `${who.map(r => r.name).join(' and ')} each take a day in town and bring home about ${brl(who.reduce((n, r) => n + dayShiftOffer(s, r).pay, 0))} together.`; },
     error: s => earners(s).length ? '' : 'Nobody is free to take a shift.',
-    apply: s => { for (const r of earners(s)) requestDayShift(s, r); },
+    apply: (s,defs,ids) => {
+      const workers=ids?ids.map(id=>s.people.find(r=>r.id===id)):earners(s);
+      if(!workers.length||workers.some(r=>!r||!dayShiftOffer(s,r).available))return 'A named worker is unavailable. Ask for a new shift plan.';
+      for (const r of workers) requestDayShift(s,r);
+    },
   },
   haul: {
     label: 'Keep the tanks fuller', effect: () => 'For a week, residents fetch water sooner and fill every drinking tank to half as much again.',
@@ -49,7 +53,11 @@ const CHOICES = {
   home_shifts: {
     label: 'Stop weekday shifts', effect: s => `${s.people.filter(r => r.outsideJobEnabled).map(r => r.name).join(', ')} will stay in the village. Wages stop.`,
     error: s => s.people.some(r => r.outsideJobEnabled) ? '' : 'Nobody works regular shifts in town.',
-    apply: s => { for (const r of s.people) if (r.outsideJobEnabled) setOutsideWork(s, r, false); },
+    apply: (s,defs,ids) => {
+      const workers=s.people.filter(r=>r.outsideJobEnabled);
+      if(ids&&(workers.length!==ids.length||workers.some(r=>!ids.includes(r.id))))return 'The weekday roster has changed. Ask for a new plan.';
+      for(const r of workers)setOutsideWork(s,r,false);
+    },
   },
   festa: {
     label: 'Hold a small festa', effect: s => `Friends only, on the next free evening. Allow ${s.people.length} portions. You have ${foodPortions(s)}.`,
@@ -76,15 +84,29 @@ export function choicesFor(s, item, defs) {
 }
 export const undecided = s => (s.community?.agenda || []).filter(item => !item.choice);
 
-export function choose(s, item, id, defs) {
+// Emergency supplies and immediate care never depend on the result of a vote.
+// Long commitments and changes to the village's promises follow its charter.
+function reviewSubjects(s,id){
+  if(!s.commons)return;
+  if(['home_shifts','shift','easy'].includes(id))return ['work'];
+  if(['promise_home','promise_place'].includes(id))return ['land','work'];
+  if(id==='cook')return ['work','spending'];
+  if(id==='stock'&&foodPortions(s)>=s.people.length*3)return ['spending'];
+  if(id==='haul'&&s.commons.assigned.length&&!s.infrastructure?.thirst)return ['water','work'];
+  if(id==='festa'&&foodPortions(s)<s.people.length*3)return ['work','spending'];
+}
+
+export function choose(s,item,id,defs,approvedWorkers) {
   const c = s.community, offered = c?.agenda?.includes(item) && !item.choice && choicesFor(s, item, defs).find(v => v.id === id);
   if (!offered) return 'This has already been settled.';
   if (offered.error) return offered.error;
-  if(s.commons&&['home_shifts','shift','easy'].includes(id)){
-    const pending=gate(s,'remedy',[item.topic,id],id==='haul'?['water','work']:id==='stock'?['spending']:['work'],CHOICES[id].label);
+  const subjects=reviewSubjects(s,id);
+  if(subjects){
+    const workers=approvedWorkers??(id==='shift'?earners(s):id==='home_shifts'?s.people.filter(r=>r.outsideJobEnabled):[]).map(r=>r.id);
+    const pending=gate(s,'remedy',[item.topic,id,workers],subjects,CHOICES[id].label);
     if(pending)return pending;
   }
-  const choice = CHOICES[id], failed = choice.apply?.(s, defs);
+  const choice = CHOICES[id], failed = choice.apply?.(s,defs,approvedWorkers);
   if (typeof failed === 'string' && failed) return failed;
   item.choice = id;
   if (id === 'leave') return '';
@@ -94,7 +116,9 @@ export function choose(s, item, id, defs) {
   c.agreements.push({topic: item.topic, choice: id, askers, day: clock(s.time).absoluteDay, until: s.time + (choice.promise || 6.5) * DAY, ...(choice.promise ? {promise: true} : {})});
   for (const r of s.people) if (askers.includes(r.id)) {
     const w = wellbeing(r);
-    w.heardUntil = s.time + 7 * DAY; w.ignored = Math.max(0, w.ignored - 1);
+    // A promise is not an improvement to food, rest or housing. In chartered
+    // villages keep the concern open until the next check of actual strain.
+    if(!s.commons){w.heardUntil=s.time+7*DAY;w.ignored=Math.max(0,w.ignored-1);}
     // An answer buys someone with notice more time to see it work.
     if (w.leaving?.topic === item.topic) w.leaving.answered = true;
   }

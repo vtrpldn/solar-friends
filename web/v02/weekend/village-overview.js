@@ -93,7 +93,7 @@ function today(panel,s,open,artwork,act,chapter) {
   reserves(panel,report.readings,open,artwork);
   const next=add(panel,'div','','overview-next');
   if(chapter) {
-    const goal=add(next,'section'), heading=add(goal,'h3','Next goal');
+    const goal=add(next,'section'), heading=add(goal,'h3',s.commons?'Shared priority':'Next goal');
     if(chapter.left>1)button(heading,'All goals','today-goals',()=>open('overview',{section:'goals'}),'overview-link');
     goal.append(nextGoal(s,chapter,act));
   }
@@ -126,7 +126,7 @@ function dated(list,when,title,detail) {
 
 function goals(panel,s,chapter,act) {
   add(panel,'h3',chapter.title).dataset.hint='goals';
-  add(panel,'p',outOf(chapter.goals.length-chapter.left,chapter.goals.length,'goals')+' reached · Chapter '+(chapter.index+1)+' of '+chapter.of);
+  add(panel,'p',s.commons?'Review the measured goal and the commitment together.':outOf(chapter.goals.length-chapter.left,chapter.goals.length,'goals')+' reached · Chapter '+(chapter.index+1)+' of '+chapter.of);
   if(s.goals?.hidden) {
     const show=button(panel,'Show goals beside the village','',()=>{act({unhide:true});show.remove();});
   }
@@ -171,7 +171,7 @@ export function renderOverview(panel,s,open,illustrate,act) {
   };
   page('today','Today',el=>today(el,s,open,artwork,act,chapter));
   page('week','This week',el=>week(el,s,open));
-  if(chapter)page('goals','Goals · '+(chapter.goals.length-chapter.left)+' of '+chapter.goals.length,el=>goals(el,s,chapter,act));
+  if(chapter)page('goals',s.commons?'Our agreement':'Goals · '+(chapter.goals.length-chapter.left)+' of '+chapter.goals.length,el=>goals(el,s,chapter,act));
   page('records','Records',el=>history(el,s));
   panel.replaceChildren(...pages.map(p=>p[2]));
   pageSections(panel,'Overview sections',pages);

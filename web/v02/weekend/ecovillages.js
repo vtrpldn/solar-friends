@@ -6,6 +6,7 @@ import {autoConnectUtilities} from './auto-utilities.js';
 import {CROPS,ensureCultivation,finishFarmJob,farmJobSpec} from './cultivation.js';
 import {DAY} from './weather.js';
 import {foodPolicy} from './food-policy.js';
+import {ensureFoodStorage} from './food-storage.js';
 import {furnishStores} from './stores.js';
 import {upkeep} from './asset-upkeep.js';
 import {pierRow,pierSiteError} from './marine.js';
@@ -166,11 +167,29 @@ export function createEcovillage(v,mode='story',coast,oceanReach){
   for(const farm of s.projects.filter(p=>['greenhouse','field'].includes(p.key))){
     for(const b of ensureCultivation(s,farm).beds)beds.push({farm,b});
   }
+  // A staggered first harvest leaves time to prepare and replant each
+  // bed. Beans restore nitrogen and squash and roots keep longer while
+  // the next round of leafy greens grows. Days are until maturity at
+  // ideal growth, so weather, care and staffing can still delay harvests.
+  const plantings=[
+    {crop:'greens',share:65,first:0,last:45},
+    {crop:'beans',share:15,first:40,last:57},
+    {crop:'pumpkin',share:10,first:43,last:60},
+    {crop:'sweet_potato',share:10,first:45,last:62}
+  ];
   beds.forEach(({farm,b},i)=>{
+    // Interleave the beds across the fields and greenhouse.
+    let position=((i*17)%beds.length)*100/beds.length;
+    const plan=plantings.find(p=>{
+      if(position<p.share)return true;
+      position-=p.share;
+    });
+    b.crop=plan.crop;
     const spec=farmJobSpec(b,'plant');
     finishFarmJob(s,farm,{...spec,farm:{bed:b.id,action:'plant'}});
     const crop=CROPS[b.crop];
-    b.growth=1-((i*17)%beds.length)/beds.length;
+    const maturity=plan.first+(plan.last-plan.first)*position/plan.share;
+    b.growth=1-maturity/crop.days;
     b.elapsed=b.growth*crop.days*DAY;
     b.grownBiomassKg=b.growth*b.w*b.d*(crop.yieldKg+crop.residue);
     b.standingBiomassKg=b.grownBiomassKg+b.sownSeedKg;
@@ -188,12 +207,13 @@ export function createEcovillage(v,mode='story',coast,oceanReach){
     if(mode==='story')person.outsideJobEnabled=i===1||i===3;
   });
   if(mode==='story'){
-    Object.assign(s.materials,{greens_seed:160,greens:24,food:15,meals:24,compost:40,repair_supplies:12});
+    Object.assign(s.materials,{greens_seed:104,beans_seed:24,pumpkin_seed:16,sweet_potato_seed:16,greens:24,food:15,meals:24,compost:40,repair_supplies:12});
     s.emergencyFood=false;
     foodPolicy(s).freshDays=2;
     upkeep(s).restockBudget=100;
   }
   furnishStores(s,PROJECTS);
+  if(mode==='story')for(const lots of Object.values(ensureFoodStorage(s).lots))for(const lot of lots)lot.origin??={starting:1};
   const sys=autoConnectUtilities(s,PROJECTS);
   sys.grid.enabled=false;
   for(const n of Object.values(sys.nodes)){

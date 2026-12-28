@@ -1,5 +1,6 @@
+import {gate} from './commons.js';
 import {treatmentFactor} from './river-reaches.js';
-import {irrigationLimit} from './reserve.js';
+import {irrigationOffer} from './reserve.js';
 import {LAMP_HEIGHT} from './sunlight.js';
 import {seaIntake} from './coast-layout.js';
 import {riverPower} from './river-power.js';
@@ -434,6 +435,9 @@ export function connect(s, defs, kind, from, to) {
   for (const [id, n] of Object.entries(recipe))
     if ((s.materials[id] || 0) < n)
       return `Need ${n} ${id} for this connection.`;
+  const pending=gate(s,'link',[kind,from,to],kind==='power'?['land']:['land','water'],
+    'Connect '+kind+' from #'+from+' to #'+to);
+  if(pending)return pending;
   for (const [id, n] of Object.entries(recipe)) {withdraw(s,id,n);s.materials[id] -= n;}
   sys.links.push({
     id: sys.nextLink++,
@@ -518,14 +522,22 @@ export function useWater(s, node, amount, irrigation = false) {
   if (!irrigation && !drinking && n.capacity[2] - n.water[2] < amount * 0.8)
     return false;
   // Check the full request first. A failed watering must not debit any tank.
-  let remaining = amount;
+  let remaining = amount, capturedRain=0;
   if (irrigation) for (const source of irrigationSources(sys,n)) {
     if (sys.nodes[source.id] !== source) continue;
     const take = Math.min(remaining, releasable(source));
     if(source.kind==='wetland')source.water[0]-=take;
-    else {source.water[1]-=take;source.irrigationUsed+=take;}
+    else {source.water[1]-=take;source.irrigationUsed+=take;capturedRain+=take;}
     remaining -= take;
     if (!remaining) break;
+  }
+  if(irrigation&&s.commons){
+    const trial=s.commons.trials.find(t=>t.site===node);
+    if(trial){
+      trial.fresh=(trial.fresh||0)+remaining;
+      trial.reclaimed=(trial.reclaimed||0)+Math.max(0,amount-remaining-capturedRain);
+      trial.cistern=(trial.cistern||0)+capturedRain;
+    }
   }
   n.water[i] = Math.max(0,n.water[i]-remaining);
   if (irrigation || drinking) sys.account.waterUsed += amount;
@@ -623,7 +635,7 @@ function pumpCycle(s, pump, wells, hours) {
   const river = room > 0 && riverBankAt(pump.x+.5,pump.z+.5,3,s.landSeed)
     ? Math.min(room*factor, s.hydrology.river) : 0;
   liters += river/factor;
-  if (liters > 0) return {draws, river, demand: POWER_LOAD[pump.kind] * (liters / throughput)};
+  if (liters > 0) return {draws, river, factor, throughput, demand: POWER_LOAD[pump.kind] * (liters / throughput)};
 }
 
 export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs)) {
@@ -741,6 +753,13 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
           }
           if (cycle.river) {
             const added = extractWater(s,"river",cycle.river);
+            if(cycle.factor<1){
+              const a=sys.account;
+              a.treatedRiver=(a.treatedRiver||0)+added;
+              // This share of the metered motor load went to treatment.
+              const extra=added*(1/cycle.factor-1)*POWER_LOAD[n.kind]*hours/cycle.throughput;
+              a.treatmentKWh=(a.treatmentKWh||0)+extra;
+            }
             sys.account.waterReceived += added;
             n.water[0] += added;
           }
@@ -836,7 +855,10 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
       // A river is a manual source. Only a placed pump can extract automatically.
       if(a.kind==='river') continue;
       const share=shares.get(l.from*4+liquidIndex(l.kind));
-      if(share)transferWater(sys, l.from, l.to, l.kind, Math.min(PIPE_FLOW * hours,share,l.kind==='fresh'?irrigationLimit(s,a,sys.nodes[l.to]):Infinity));
+      if(share){
+        const requested=Math.min(PIPE_FLOW*hours,share);
+        transferWater(sys,l.from,l.to,l.kind,l.kind==='fresh'?irrigationOffer(s,a,sys.nodes[l.to],requested):requested);
+      }
     }
   }
   if (troughs) for (const [from, destinations] of troughs) {

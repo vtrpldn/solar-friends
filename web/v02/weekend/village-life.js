@@ -221,7 +221,7 @@ export function attend(s, r, id, dt) {
     e.present ??= {};
     if (e.kind === 'festa' && !Object.hasOwn(e.present, r.id)) {
       if (!e.here && !Object.keys(e.present).length) prepareFire(s, e);
-      if (feed(s, 1, true)) {
+      if (feed(s, 1, r)) {
         e.friendsFed = (e.friendsFed || 0) + 1;
         r.lastMealAt = s.time;
         r.needs.hunger = Math.max(r.needs.hunger, 90);

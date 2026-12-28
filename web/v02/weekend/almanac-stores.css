@@ -239,3 +239,41 @@
   flex: none;
   overflow: visible;
 }
+
+/* The dining record uses the same cream ledger, rule lines and pressed
+   state as Kitchen policy. Labels carry each value without relying on hue. */
+#management .meal-report { margin-block: 6px 14px; }
+#management .meal-period { display:flex; gap:6px; margin:6px 0 12px; }
+#management .meal-period button { padding:5px 12px; font-size:13px; }
+#management .meal-period [aria-pressed=true] { background:var(--panel-green); color:#fff9e9; }
+#management .meal-detail {
+  border:1px solid #d8ccaa;
+  border-radius:8px;
+  padding:12px 14px;
+  background:#fbf3de;
+  font-variant-numeric:tabular-nums;
+}
+#management .meal-detail p { margin:6px 0; }
+#management .meal-detail dl {
+  display:grid;
+  grid-template-columns:max-content minmax(0,1fr);
+  gap:5px 14px;
+  margin:11px 0;
+  padding-top:10px;
+  border-top:1px solid #d8ccaa;
+  font-size:13px;
+}
+#management .meal-detail :is(dt,caption) { font-weight:650; }
+#management .meal-detail dd { margin:0; }
+#management .meal-detail caption { text-align:left; padding-block:8px; }
+#management .meal-detail .meal-warning { color:#8e3d27; }
+#management .meal-bar { height:10px; display:flex; overflow:hidden; border-radius:6px; }
+#management .meal-detail [data-source=grown] { --origin:#577943; }
+#management .meal-detail [data-source=animal] { --origin:#ac593c; }
+#management .meal-detail [data-source=gathered] { --origin:#368585; }
+#management .meal-detail [data-source=bought] { --origin:#cb922e; }
+#management .meal-detail [data-source=starting] { --origin:#88638f; }
+#management .meal-detail [data-source=unknown] { --origin:#80765e; }
+#management .meal-legend { display:flex; flex-wrap:wrap; gap:4px 16px; margin:8px 0; font-size:13px; font-weight:600; }
+#management .meal-bar span, #management .meal-legend span::before { background:var(--origin); }
+#management .meal-legend span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }

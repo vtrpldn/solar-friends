@@ -34,13 +34,20 @@ export function spoken(s, present) {
   return said;
 }
 
+// A live deliberation is neither silence nor a fulfilled promise. A failed
+// proposal, a postponement or a proposal awaiting player action still needs help.
+function awaitingReplies(s,topic){
+  return s.commons?.queue.some(p=>p.type==='remedy'&&p.args[0]===topic&&!p.failure&&
+    !(p.postponed>s.time)&&(!p.results||Object.values(p.results).includes('Awaiting replies')));
+}
+
 function settle(s, c) {
   for (const item of c.agenda || []) {
     const askers = [item.speaker, ...item.backers].map(id => s.people.find(r => r.id === id)).filter(Boolean);
     for (const r of askers) {
       const w = wellbeing(r);
       if (strainOf(r, item.topic) < SPEAK_UP) w.ignored = 0;
-      else if ((!item.choice || item.choice === 'leave')&&!s.commons?.queue.some(p=>p.type==='remedy'&&p.args[0]===item.topic)) w.ignored++;
+      else if ((!item.choice || item.choice === 'leave')&&!awaitingReplies(s,item.topic)) w.ignored++;
     }
   }
 }
@@ -82,7 +89,7 @@ function giveNotice(s, c, today, say, note) {
   let going;
   for (const r of s.people) {
     const ignored = r.wellbeing?.ignored || 0;
-    const topic = TOPICS.filter(t => ignored >= patience(t) && !COMFORTS.includes(t) && !agreement(s, t)).sort((a, b) => strainOf(r, b) - strainOf(r, a))[0];
+    const topic = TOPICS.filter(t => ignored >= patience(t) && !COMFORTS.includes(t) && !agreement(s, t) && !awaitingReplies(s,t)).sort((a, b) => strainOf(r, b) - strainOf(r, a))[0];
     const strain = topic ? strainOf(r, topic) : 0;
     if (strain >= LEAVE_STRAIN && (!going || strain > going.strain)) going = {r, topic, strain};
   }

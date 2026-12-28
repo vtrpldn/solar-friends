@@ -122,6 +122,7 @@ function packExports(s,trip,base,limits){
  if(!waiting)t.dispatchAt=0;
  return cargo;
 }
+import {saleOfFood} from './meal-evidence.js';
 export function settleExports(s,trip,transact,format=quantityText){
  if(trip.tradeSettled)return;
  const orders=(trip.exports||[]).map(id=>s.trade?.orders.find(o=>o.id===id)).filter(o=>o?.status==='loaded');
@@ -131,6 +132,7 @@ export function settleExports(s,trip,transact,format=quantityText){
  for(const o of orders){
   transact(s,o.cents/100,'sales',`Sold ${format(o.material,o.quantity)} in town`);
   o.status='sold';o.settled=s.time;
+  saleOfFood(s,o.material,o.quantity);
  }
  trip.tradeSettled=true;
 }

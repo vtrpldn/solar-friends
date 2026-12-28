@@ -71,7 +71,10 @@ for(const [recipe,input,hours] of [['dry_produce','food',10],['dry_corn','corn',
   assert.equal(s.materials.meals,meals);
   awaitPhase(s,op,'return');
   const expires=s.time+90*DAY;
-  assert.deepEqual(op.foodOutput.meals,[{n:4,preserved:true,expires}]);
+  // Corn retains its food group. A generic ingredient pack has no
+  // documented contents, so it cannot assert a particular group.
+  const groups=input==='corn'?{groups:{staples:1}}:{};
+  assert.deepEqual(op.foodOutput.meals,[{n:4,preserved:true,expires,...groups}]);
   assert.equal(s.materials.meals,meals,'unloaded trays are still in transit');
   ({s,op}=resume(s,op.id));
   awaitPhase(s,op,'done');

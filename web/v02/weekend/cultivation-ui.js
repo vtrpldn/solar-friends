@@ -32,7 +32,7 @@ function workHint(s,p,b,stage,job){
  default:return 'A resident will loosen the soil before planting.';
  }
 }
-export function installFarmingUI({state,selected,scene,hit,select,changed,message,begin,placementGrid,confirmClear}){
+export function installFarmingUI({state,selected,scene,hit,select,changed,message,begin,placementGrid,confirmClear,openRoda}){
  const button=document.getElementById('build-field');
  const reopen=document.createElement('button');reopen.textContent='Manage cultivation beds';reopen.hidden=true;document.getElementById('selection').append(reopen);
  const panel=document.createElement('aside');panel.id='cultivation-panel';panel.hidden=true;
@@ -42,6 +42,7 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
  let hiddenSite=null,bedId=0,lastSite=null,lastRender=null,wholeSite=true,bulkFeedback='';
  const content=panel.querySelector('#farm-content');
  const planner=fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
+  saved:changed,review:()=>{stop();changed();openRoda();},
   finish:id=>{stop();hiddenSite=null;select(id);refresh();}
  });
  function stop(){
@@ -75,6 +76,25 @@ export function installFarmingUI({state,selected,scene,hit,select,changed,messag
   document.getElementById('farm-title').dataset.hint=p.key==='greenhouse'?'greenhouse':'garden';
   if(wholeSite){
    renderCultivationOverview({content,s,p,confirmClear,feedback:bulkFeedback,changed:()=>{lastRender=null;changed();refresh();},message:text=>{bulkFeedback=text;message(text);},inspect:()=>{wholeSite=false;lastRender=null;refresh();content.scrollTop=0;}});
+   const trial=s.commons?.trials.find(t=>t.site===p.id);
+   if(trial){
+    const link=document.createElement('button');
+    link.type='button';link.id='farm-decision';link.className='farm-inspect';
+    const decision=s.commons.decisions?.find(d=>d.id===trial.proposal);
+    link.textContent=decision?'View proposal '+decision.id+' and replies':'View field agreement';
+    link.onclick=()=>{
+     openRoda();
+     const screen=document.getElementById('neighbours-screen');
+     screen.querySelector(decision?'[data-roda-tab=history]':'[data-roda-tab=meeting]')?.click();
+     const target=screen.querySelector(decision?'[data-roda-fold="history-'+decision.id+'"]':'[data-field-record="'+p.id+'"]');
+     if(!target)return;
+     if(decision)target.open=true;
+     target.tabIndex=-1;
+     target.focus({preventScroll:true});
+     target.scrollIntoView({block:'start'});
+    };
+    content.querySelector('.farm-overview-heading').after(link);
+   }
    return;
   }
   const primary={expired:['clear','Clear expired crop'],failed:['clear','Clear failed crop'],unprepared:['prepare','Prepare soil'],prepared:['plant','Plant bed'],harvestable:['harvest','Harvest crop'],harvested:['prepare','Prepare next planting']}[stage];

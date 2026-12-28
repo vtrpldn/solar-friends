@@ -198,16 +198,136 @@ html body #selection.building-inspector, html body[data-lens] #selection.buildin
 #selection .stock-target p, #village-screen .stock-target p { font-size:12px; margin:6px 0; line-height:1.4; }
 #selection .stock-target .target-help, #village-screen .stock-target .target-help { color:#635b41; }
 
-.community-agreement {
-  padding: 14px 16px;
-  margin-block: 12px;
-  border: 1px solid #52745255;
-  background: #94b48215;
-  border-radius: 12px;
+/* The roda shares the Almanac paper, ink, rules and form controls. Its
+   decisions are a reading column, with wrap-safe ledgers on small desktops. */
+#management #neighbours-screen {
+  .roda-weekly:not([hidden]) { display:block; justify-items:stretch; padding:0; border:0; background:none; }
+  .roda-weekly, .roda-booking, .roda-visit {
+    --leaf:#44613e; --earth:#863f23;
+    color:var(--forest); overflow-wrap:anywhere; font-size:var(--reading-size,14px);
+  }
+  .roda-bar, .roda-head, .roda-actions, .roda-booking, .roda-meta {
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  }
+  .roda-bar { margin-bottom:12px; color:#5c6246; }
+  .roda-bar h3 { color:var(--forest); }
+  .neighbour-card.roda-weekly .roda-bar button:enabled:not(.roda-primary) { margin-left:auto; }
+  .community-agreement,.roda-bar,.roda-agenda { width:100%; min-width:0; }
+  .roda-head {
+    justify-content:space-between; padding:14px 18px; border-radius:10px;
+    background:#e8edcf; border:1px solid #c1c9a0;
+  }
+  .roda-head > div:first-child { flex:1 1 48%; }
+  .roda-head h4 { font-size:20px; margin:0 0 2px; letter-spacing:-.02em; }
+  .roda-head p { color:#3d5336; }
+  .roda-faces { display:flex; align-items:center; justify-content:end; padding-left:12px; }
+  .roda-face {
+    flex:none; width:48px; height:48px; object-fit:cover; border-radius:50%;
+    background:var(--paper); border:1px solid #c9bd93;
+  }
+  .roda-faces .roda-face { margin-left:-10px; background:#fff6d9; border:2px solid #e8edcf; }
+  .roda-faces b { margin-left:6px; }
+  .roda-form { padding:14px 0 6px; }
+  .roda-fields, .roda-remedies, .roda-choices, .roda-volunteers, .roda-work, .roda-visit {
+    display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+  }
+  .roda-fields, .roda-choices { margin-bottom:12px; }
+  .roda-fields > label, .roda-actions > label, .roda-fold > label { min-width:0; color:var(--forest); }
+  .roda-form input[type=text], .roda-fields select, .roda-actions select {
+    margin:4px 0 0; width:100%; min-width:0; max-width:none; text-overflow:ellipsis;
+    background:var(--panel-field); color:var(--forest); border:1px solid var(--panel-field-edge);
+    font:inherit; font-weight:500; font-size:var(--reading-size,14px); line-height:1.3;
+    padding:8px 10px; border-radius:8px; min-height:38px;
+  }
+  .roda-form input[type=text] { margin-bottom:12px; }
+  .roda-form h4,.roda-page h4,.roda-agenda h4 { margin:12px 0 6px; font-size:17px; line-height:1.3; }
+  .roda-page > h4:first-child,.roda-proposal h4,.roda-agenda h4:first-child { margin-top:0; }
+  .roda-meta { justify-content:space-between; color:#73502e; font-size:13px; font-weight:650; margin-bottom:5px; }
+  .roda-weekly .roda-actions { margin-top:12px; align-items:center; gap:8px; }
+  .roda-weekly .roda-actions:has(select) { align-items:end; }
+  .roda-actions > label:has(select) { flex:0 1 185px; }
+  .roda-weekly .roda-actions > label.roda-home { flex:0 1 330px; }
+  .roda-weekly .roda-actions > label.roda-jump { flex:1 1 360px; }
+  .roda-weekly .roda-actions > label.roda-jump select { max-width:100%; }
+  .roda-caption { color:#555f46; font-size:13px; }
+  .roda-tabs {
+    position:sticky; top:var(--roda-offset,53px); z-index:1;
+    background:var(--paper); display:flex; flex-wrap:wrap; gap:4px 8px; padding:6px 0; border-block:1px solid var(--rule); margin-bottom:14px; }
+  .neighbour-card.roda-weekly button:enabled:not(.roda-primary) {
+    margin:0; background:var(--panel-field); color:var(--forest);
+    border:1px solid var(--panel-button-edge); box-shadow:none;
+  }
+  .neighbour-card.roda-weekly .roda-tabs button:enabled { padding:7px 9px; border-color:transparent; background:transparent; }
+  .roda-weekly :is(.roda-tabs,.roda-bar) button:enabled[aria-pressed=true] {
+    background:#e6ebd1; color:#244e33; border-color:#a2b58d;
+  }
+  .neighbour-card.roda-weekly button.roda-withdraw:enabled { color:var(--earth); margin-left:auto; background:transparent; border-color:transparent; }
+  .neighbour-card.roda-weekly button:enabled:not(.roda-primary):hover { background:#e6edd5; border-color:var(--leaf); }
+  .roda-weekly button.roda-primary:enabled:hover { background:#2c492d; }
+  .roda-weekly .roda-actions .roda-check,.roda-weekly .roda-volunteers label {
+    display:flex; align-items:center; gap:8px; cursor:pointer; font-size:inherit; font-weight:500;
+  }
+  .roda-actions .roda-check { flex:1 1 280px; }
+  .roda-weekly input[type=checkbox] { width:17px; height:17px; flex:none; margin:0; accent-color:var(--forest); }
+  .roda-weekly .roda-prompt,.roda-weekly .roda-warning,.roda-weekly .roda-approved,.roda-weekly .roda-status {
+    margin:8px 0 12px; border-left:3px solid #ad9560; padding:8px 12px; background:#f7efd5; color:#635131;
+  }
+  .roda-weekly .roda-warning,.roda-booking p.roda-warning { color:var(--earth); background:#fae7ce; border-color:#bb6642; }
+  .roda-weekly .roda-approved,.roda-weekly .roda-status { color:#335436; border-color:#76925c; background:#eaf0d6; font-weight:600; }
+  .roda-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:10px 0; margin:14px 0; }
+  .roda-stats div { padding:0 12px; border-left:1px solid var(--rule); }
+  .roda-stats div:first-child { padding-left:0; border-left:none; }
+  .roda-stats dt { color:#74603f; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+  .roda-stats dd { margin:2px 0 0; font-size:17px; font-weight:700; line-height:1.25; }
+  .roda-stats dd.roda-sub { color:#5c6349; font-size:13px; font-weight:500; }
+  .roda-weekly .roda-fold { padding-bottom:6px; margin-bottom:10px; }
+  .roda-fold summary { cursor:pointer; padding-block:7px; }
+  .roda-fold summary:hover { color:#744322; }
+  .roda-page .roda-proposal,.roda-page .roda-garden,.roda-weekly .roda-question,.roda-booking,.roda-visit {
+    padding:14px 16px; border:1px solid var(--panel-rule); background:var(--panel-card); border-radius:10px;
+    margin:0 0 12px; scroll-margin-top:14px;
+  }
+  .roda-page .roda-proposal:focus-visible { outline:2px solid var(--forest); outline-offset:-2px; }
+  .roda-page .roda-proposal p:not([class]) { margin:4px 0; }
+  .roda-methods { display:flex; flex-wrap:wrap; margin:10px 0; gap:6px 20px; border-block:1px solid var(--rule); padding:10px 0; }
+  .roda-methods div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+  .roda-methods span { font-size:13px; color:#59593a; }
+  .roda-methods span:last-child { padding:2px 7px; margin:0; border:0; border-radius:5px; font-weight:600; }
+  .roda-methods span.roda-approved { color:#355733; background:#e1eac6; }
+  .roda-methods span.roda-warning { color:#81391c; background:#ffdcb2; }
+  .roda-voice { display:flex; align-items:center; gap:12px; padding:6px 0; }
+  .roda-voice strong,.roda-voice p { display:block; }
+  .roda-weekly .roda-voice p { margin:0; }
+  .roda-choices { grid-template-columns:repeat(3,minmax(0,1fr)); margin:12px 0; gap:8px; }
+  .roda-choices:has(> :nth-child(4)) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .roda-choices > div,.roda-volunteers label { padding:10px 12px; border:1px solid var(--panel-rule); border-radius:8px; background:var(--paper); }
+  .roda-choices span,.roda-volunteers span span { display:block; color:#535b41; font-size:13px; }
+  .roda-choices strong { display:block; margin-bottom:4px; }
+  .roda-volunteers,.roda-work { margin-top:12px; }
+  .roda-volunteers { grid-template-columns:repeat(auto-fit,minmax(min(100%,183px),1fr)); }
+  .roda-volunteers label:has(:checked) { background:#e6ebd1; border-color:#809968; }
+  .roda-weekly .roda-remedies { margin-top:8px; }
+  .roda-weekly .roda-remedies button { width:100%; }
+  .roda-weekly .roda-remedies p { font-size:13px; line-height:1.45; }
+  .roda-weekly .roda-remedies p.neighbour-blocked { color:var(--earth); }
+  .roda-lines,.roda-changes { margin:8px 0 12px; padding-left:20px; }
+  .roda-lines li,.roda-changes li { margin:4px 0; }
+  .roda-weekly .roda-garden progress { display:block; max-width:100%; width:100%; accent-color:var(--leaf); height:10px; margin:12px 0 6px; }
+  .roda-booking,.roda-visit { flex:1 0 100%; margin:0; background:var(--paper); }
+  .roda-booking { justify-content:space-between; }
+  .roda-visit { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 18px; }
+  .roda-visit strong { grid-column:1/-1; }
+  .neighbour-card .application-letter { padding:14px 16px; border:1px solid var(--panel-rule); background:var(--paper); }
+  .roda-weekly .roda-agenda:not(:empty) { margin-top:14px; }
 }
-.community-agreement h4 { margin: 0 0 8px; font-size: 1.1em; }
-.community-agreement label { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-block: 7px; }
-.community-agreement select { max-width: 62%; min-width: 0; }
-.community-agreement summary { cursor: pointer; padding: 8px 0; font-weight: 650; }
-.community-agreement button { margin: 5px 6px 4px 0; }
-.community-agreement article { padding: 12px; margin-block: 8px; border-left: 3px solid #789560; }
+
+#resident-detail .resident-profile .resident-roda {
+  margin:12px 0; padding:12px 14px; border-radius:10px;
+  border:1px solid #c1c9a0; background:#e8edcf;
+}
+#resident-detail .resident-profile .resident-roda h3 {margin:0 0 5px;}
+#resident-detail .resident-profile .resident-roda button {margin-top:6px;}
+
+#management[data-screen=neighbours] .management-main:has(.roda-weekly:not([hidden]) .roda-tabs) {
+  scroll-padding-top:112px;
+}

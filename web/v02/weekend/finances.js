@@ -1,3 +1,4 @@
+import {journal} from './village-progress.js';
 import {GRID_TARIFF} from "./economy-reference.js";
 import {buildingMoney,collectionBudget,spendableMoney} from './procurement-budget.js';
 // Building materials and the trips that bring them. One-off costs, never part of a daily rate.
@@ -13,6 +14,11 @@ export function recordMoney(s, amount, category, description) {
   const f=ensureFinances(s);
   f.incomeCents??=Math.round(f.income*100);f.expenseCents??=Math.round(f.expenses*100);
   const cents=Math.round(amount*100);
+  if(category==='household'&&cents<0){
+    // The village can buy food before its first tick.
+    const notes=journal(s);
+    notes.foodBought=(notes.foodBought||0)-cents;
+  }
   // A cancelled blueprint reverses materials and unused fuel. Keep both
   // receipts visible without counting the same cash as new earnings.
   const returned=cents>0 && BUILDING.includes(category)

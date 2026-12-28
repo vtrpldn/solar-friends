@@ -55,6 +55,7 @@ import {setShift} from './shift-roster.js';
 import {constructionReason} from './build-wait.js';
 import {renderBuildQueue,queuePlace} from './build-queue-ui.js';
 import {purchaseWarning} from './money-ahead.js';
+import {changeConnection} from './community-actions.js';
 import {undoRemoval,canUndoRemoval} from './building-lifecycle.js';
 import {returnPickup,openTrip,pickupFare} from './physical-trade.js';
 import {foodReserve} from './food-storage.js';
@@ -62,7 +63,7 @@ import {supplierError} from './supplier-stock.js';
 import {activeTrips} from "./trip-state.js";
 import {marketJourney} from './market-activity.js';
 import {riverPowerPreview} from './river-power.js';
-import {OUTSIDE_JOBS, FULL_DAY_HOURS, setOutsideWork} from "./outside-work.js";
+import {OUTSIDE_JOBS, FULL_DAY_HOURS} from "./outside-work.js";
 import {dayShiftControls} from './day-shift-ui.js';
 import {comfortText} from './house-comfort.js';
 import {renderLocalParts} from './local-parts-ui.js';
@@ -1590,6 +1591,7 @@ function hit(e) {
 }
 let fieldGridPrevious=null;
 let farmingUI=installFarmingUI({state:()=>s,selected:()=>selected,scene,hit,
+  openRoda:()=>management.open('neighbours',{section:'roda'}),
   placementGrid:active=>{if(active){fieldGridPrevious??={visible:grid.visible,opacity:grid.material.opacity,transparent:grid.material.transparent};grid.visible=true;grid.material.transparent=true;grid.material.opacity=.35;}else if(fieldGridPrevious!==null){grid.visible=fieldGridPrevious.visible;grid.material.opacity=fieldGridPrevious.opacity;grid.material.transparent=fieldGridPrevious.transparent;fieldGridPrevious=null;}},
   select:id=>{selected=id;syncBuildings();persist();renderUI();},
   changed:()=>{syncBuildings();persist();renderUI();},message,
@@ -2641,7 +2643,8 @@ function renderUtilityNetwork(sys) {
       ? "Switch this connection off"
       : "Switch this connection on";
     b.onclick = () => {
-      l.enabled = !l.enabled;
+      const pending=changeConnection(s,l.id,l.enabled?'off':'on');
+      if(pending)message(pending);
       if (lenses.active === 'power') lenses.update(performance.now(), true);
       persist();
       renderUI();
@@ -2652,7 +2655,8 @@ function renderUtilityNetwork(sys) {
     remove.dataset.linkId = l.id;
     remove.textContent = "Remove connection";
     remove.onclick = () => {
-      sys.links = sys.links.filter((item) => item.id !== l.id);
+      const pending=changeConnection(s,l.id,'remove');
+      if(pending)message(pending);
       persist();
       renderUI();
     };
@@ -3364,7 +3368,7 @@ function renderResidents() {
           repeat.type = 'checkbox';
           repeat.checked = !!r.outsideJobEnabled;
           repeat.onchange = () => {
-            setOutsideWork(s, r, repeat.checked);
+            setShift(s,r,repeat.checked ? (r.outsideFullDay ? FULL_DAY_HOURS : job.hours) : 0);
             refreshWork();
             $('resident-detail').querySelector('.day-shift input')?.focus();
           };
@@ -3447,7 +3451,7 @@ function renderResidents() {
     }
     $("roster").append(div);
   }
-  renderCommunity(s,$("community-view"));
+  renderCommunity(s,$("community-view"),()=>{setPanel(null);management.open('neighbours',{section:'roda'});});
 }
 
 // Town trips, purchases, sales and journeys under way.

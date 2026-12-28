@@ -9,10 +9,12 @@ export function records(s,filter=''){
   if(!j)return {figures:['Observations will begin when time moves.'],events};
   const rows=['Observations since Day '+day(j.since)+'. Only complete recorded days are compared.'];
   if(!filter||filter==='habitat'){
+    const a=s.infrastructure?.account;
+    if(a?.treatedRiver||a?.handTreated)rows.push('River treatment since records began · '+decimal(a.treatedRiver||0)+' L pumped · '+decimal(a.treatmentKWh||0)+' kWh of pump energy used for treatment · '+decimal(a.handTreated||0)+' L treated by hand over '+(a.treatmentTrips||0)+' trips.');
     for(const [k,r] of Object.entries(s.nature?.reaches||{})){
-      if(r.load||r.clean<.99)rows.push('River rows '+(k*8)+'–'+(k*8+7)+' · bank cover '+Math.round(100*r.buffer)+'% · cleanliness '+Math.round(100*r.clean)+'% · aquatic health '+Math.round(100*r.quality)+'%. Restore banks near manure runoff. Dirty intakes need extra pump power or more trips.');
+      if(r.load||r.clean<.99)rows.push('River rows '+(k*8)+'–'+(k*8+7)+' · bank cover '+Math.round(100*r.buffer)+'% · upstream runoff '+decimal(r.incoming||0)+' kg equivalent · cleanliness '+Math.round(100*r.clean)+'% · aquatic health '+Math.round(100*r.quality)+'%. Restore banks near manure runoff. Dirty intakes need extra pump power or more trips.');
     }
-    for(const pit of Object.values(s.disposal||{}))rows.push('Covered pit at '+pit.x+', '+pit.z+' · '+decimal(pit.litres)+' / '+pit.capacity+' L · replacement from Day '+(day(pit.since)+90));
+    for(const pit of Object.values(s.disposal||{}))rows.push('Covered pit at '+pit.x+', '+pit.z+' · '+decimal(pit.litres)+' / '+pit.capacity+' L · '+decimal(pit.settled||0)+' L settled'+(pit.litres?' · first load settles from Day '+(day(pit.since)+90):''));
   }
   for(const key of Object.keys(s.goals?.archived||{}))rows.push('Historical award · '+key+' · previous evidence unverified.');
   if(j.camp!==undefined&&!j.entries.some(e=>e.kind==='arrival'&&!e.people.length))rows.push('Day '+day(j.camp)+' · Camp established.');

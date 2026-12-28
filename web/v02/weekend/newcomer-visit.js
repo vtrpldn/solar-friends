@@ -1,5 +1,6 @@
 // An applicant looks around before accepting a bed. The essentials decide
 // whether they come.
+import {calendar} from './weather.js';
 import {foodReserve} from './food-storage.js';
 import {basicNeeds, drinkingLitres} from './basic-needs.js';
 import {villageMood, strainOf, SPEAK_UP} from './wellbeing.js';
@@ -7,9 +8,10 @@ import {leftBefore} from './departures.js';
 import {amount} from './amounts.js';
 
 // [{id, ok, text}] for the things every applicant checks, and the ones not met.
-export function lookAround(s, id) {
+export function lookAround(s, id, delayDays=0) {
   if (s.mode === 'sandbox') return {checks: [], blockers: []};
-  const next = s.people.length + 1 + (s.community?.arrivals||[]).filter(a=>a.id!==id).length, food = foodReserve(s), water = drinkingLitres(s);
+  const due=calendar(s.time).absoluteDay+30+delayDays;
+  const next = s.people.length + 1 + (s.community?.arrivals||[]).filter(a=>a.id!==id&&(a.day??0)<=due).length, food = foodReserve(s), water = drinkingLitres(s);
   const sanitation = basicNeeds(s).find(item => item.id === 'sanitation');
   const feeling = villageMood(s), going = s.people.find(r => r.wellbeing?.leaving || r.farewell);
   const checks = [
@@ -26,7 +28,7 @@ export function lookAround(s, id) {
   return {checks, blockers: checks.filter(c => !c.ok)};
 }
 // Empty when they would accept a bed today.
-export function visitRefusal(s, id, name) {
-  const {blockers} = lookAround(s, id);
+export function visitRefusal(s, id, name, delayDays=0) {
+  const {blockers} = lookAround(s, id, delayDays);
   return blockers.length ? `${name} wants to see this first. ${blockers.map(b => b.text).join('. ')}.` : '';
 }

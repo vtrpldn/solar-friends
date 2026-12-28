@@ -1,3 +1,4 @@
+import {householdTank} from './reserve.js';
 import {openLatrine,servicing} from './portable-camp.js';
 import {amount, outOf} from './amounts.js';
 import {hydrationDemand} from './hydration.js';
@@ -12,7 +13,7 @@ const liveNodes=s=>s.infrastructure?.nodes?nodeIndex(s.infrastructure).live:[];
 // A usable reserve still needs an accessible route to the water.
 export const drinkingTank = n => !['coop','goat_pasture','wetland'].includes(n.kind) && n.water?.[0] >= .5;
 export function drinkingLitres(s,nodes=liveNodes(s)){
- return nodes.reduce((litres,n)=>litres+(n.enabled!==false && drinkingTank(n) ? n.water[0] : 0),0);
+ return nodes.reduce((litres,n)=>litres+((s.commons?householdTank(s,n):n.enabled!==false && drinkingTank(n)) ? n.water[0] : 0),0);
 }
 
 // A resident's immediate need and the stock left in tanks can both be urgent.

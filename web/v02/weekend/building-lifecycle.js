@@ -1,3 +1,4 @@
+import {gate} from './commons.js';
 import {passesOver} from './resident-control.js';
 import {shelterGoats,herdOf,HERD_SIZE} from './animal-care.js';
 import {recoveryRate} from '../library/physical-calibration.js';
@@ -52,6 +53,8 @@ export function undoRemoval(s,id){
  const p=s.projects.find(p=>p.id===id);
  if(!p?.removal)return 'No dismantling or move is queued.';
  if(!canUndoRemoval(p))return p.removal.mode==='move'?'The move has already started.':'Dismantling has already started.';
+ const pending=gate(s,'resume',[id],['land'],'Keep '+p.key+' in its original place');
+ if(pending)return pending;
  delete p.removal;
  for(const r of s.people)if(r.removalJob===id){
   delete r.removalJob;

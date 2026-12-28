@@ -6,7 +6,7 @@ import {save,restoreWithReason,createWeekend,prepareCamp,beginArrival,skipArriva
 import {DEFAULT_SETTINGS,registerWorld,applySettings} from '../web/v02/weekend/world-settings.js';
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
 import {setShift} from '../web/v02/weekend/shift-roster.js';
-import {defaults,found} from '../web/v02/weekend/commons.js';
+import {defaults,found,authorize} from '../web/v02/weekend/commons.js';
 import {householdWater} from '../web/v02/weekend/reserve.js';
 import {DAY} from '../web/v02/weekend/weather.js';
 const dir='artifacts/ecovila';
@@ -28,9 +28,11 @@ for(const policy of ['trial','full','defer']){
  found(s,{...defaults(),reserve:15});
  assert.match(planField(s,39,-13,[6,6],0,{crops:['radish','greens'],rotation:'alternate'}),/Roda/);
  const request=s.commons.queue[0];
- Object.assign(request,{cap:15000,delegate:policy!=='defer',allowTrial:policy==='trial'});
+ request.cap=15000;
+ if(policy!=='defer')assert.equal(authorize(s,request,policy==='trial'),'');
+ s=load(save(s));
  const snapshots={},days=[];
- for(let i=1;i<=28*DAY;i++){
+ for(let i=1;i<=65*DAY;i++){
   tick(s,1);
   const trial=s.commons.trials[0];
   if(trial)assert(trial.spent<=trial.cap);
@@ -42,6 +44,7 @@ for(const policy of ['trial','full','defer']){
   }
   if(i%DAY===0)days.push({day:i/DAY,cash:s.money,water:householdWater(s),record:s.fieldNotes.days.at(-1),spent:trial?.spent});
  }
+ await writeFile(dir+'/coast-'+policy+'-final.json',save(s));
  const {queue,history,reviews,trials}=load(save(s)).commons;
  assert(trials.length<=1);
  const fields=s.projects.filter(p=>p.key==='field').map(p=>p.fieldSize);

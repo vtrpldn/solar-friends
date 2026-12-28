@@ -1,3 +1,4 @@
+import {fieldArea} from './garden-estimate.js';
 import {CROPS,LEGUME_CREDIT,cropPlan,setCropPlan,restingBed,farmAutoBuy,farmJobError,seedUnits,harvestExpired,daysToHarvest} from './cultivation.js';
 import {amount, counted} from './amounts.js';
 import {fittingsControl} from './field-fittings-ui.js';
@@ -55,7 +56,7 @@ export function cropPlanControl(beds,changed,s,p){
  }
  select.value=plan;
  select.onchange=()=>{
-  if(s?.commons&&select.value!=='rest'&&gate(s,'rotation',[p.id,beds.map(b=>b.id),select.value],['water','land'],'Renew field '+p.id+' · '+select.value)){select.value=plan;changed();return;}
+  if((s?.commons||s?.foundingPending)&&select.value!=='rest'&&gate(s,'rotation',[p.id,beds.map(b=>b.id),select.value],['water','land'],'Renew field '+p.id+' · '+select.value)){select.value=plan;changed();return;}
   for(const b of beds)setCropPlan(b,select.value);
   select.blur();
   changed();
@@ -102,7 +103,7 @@ export function autoBuyToggle(s,p,changed,bedView=false){
  select.add(new Option('Never buy','never'));
  select.value=p.autoBuyInputs===undefined?'inherit':on?'always':'never';
  select.onchange=()=>{
-  if(s.commons&&select.value!=='never'&&gate(s,'buy',[p.id,select.value],['spending'],'Allow purchases for field '+p.id)){changed();return;}
+  if((s.commons||s.foundingPending)&&select.value!=='never'&&gate(s,'buy',[p.id,select.value],['spending'],'Allow purchases for field '+p.id)){changed();return;}
   if(select.value==='inherit')delete p.autoBuyInputs;
   else p.autoBuyInputs=select.value==='always';
   changed();
@@ -192,7 +193,7 @@ export function renderCultivationOverview({content,s,p,changed,message,inspect,f
   return `<option value="" disabled ${choices.some(([value])=>current===String(value))?'':'selected'}>${items.length?'Mixed':'In use'}</option>`+
    choices.map(([value,label])=>`<option value="${value}" ${current===String(value)?'selected':''}>${label}</option>`).join('');
  };
- content.innerHTML=`<section class="farm-overview"><div class="farm-overview-heading"><div><h3>Whole ${p.key==='field'?'field':p.key==='garden'?'garden':'greenhouse'}</h3><span class="farm-area">${beds.length} beds · ${amount(beds.reduce((n,b)=>n+b.w*b.d,0))} m² cultivated</span></div><span class="farm-stage">Automatic care</span></div>
+ content.innerHTML=`<section class="farm-overview"><div class="farm-overview-heading"><div><h3>Whole ${p.key==='field'?'field':p.key==='garden'?'garden':'greenhouse'}</h3><span class="farm-area">${beds.length} beds · ${p.key==='field'?fieldArea(p.fieldSize,beds):amount(beds.reduce((n,b)=>n+b.w*b.d,0))+' m² cultivated'}</span></div><span class="farm-stage">Automatic care</span></div>
  <div class="farm-care-status" role="status"><strong></strong><p></p></div>
  ${Object.keys(crops).length>1?`<p class="farm-crop-list">${Object.entries(crops).map(([id,total])=>`${CROPS[id].name} × ${total}`).join(' · ')}</p>`:''}
  <div class="farm-stage-list">${Object.entries(stages).filter(([stage])=>counts[stage]).map(([stage,label])=>`<div><span>${label}</span><strong>${counts[stage]}</strong></div>`).join('')}</div>

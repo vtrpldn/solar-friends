@@ -60,7 +60,7 @@ export function villageAlerts(s, needs) {
     return p ? projectLabel(p, PROJECTS, s) : id === 0 ? 'Camp' : 'River';
   };
   const story = s.mode !== 'sandbox';
-  if(story&&s.commons?.queue.length)add('council',false,'Community decisions',s.commons.queue[0].label,'Review proposals','neighbours',{section:'roda'});
+  if(story&&s.commons?.queue.length)add('council',false,'Community decisions',s.commons.queue[0].label,'Review proposals','neighbours',{section:'roda',decision:true});
   if(story&&!s.commons&&s.foundingPending)add('founding',false,'Founding agreement','Choose a decision method, drinking reserve and community goal.','Meet the founders','neighbours',{section:'roda'});
   // Residents see to their own hunger and thirst. The one you walk as waits for you.
   const {low, empty, thirsty, litres} = waterReserve(s, nodes);

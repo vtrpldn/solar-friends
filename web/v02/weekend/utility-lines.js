@@ -121,6 +121,7 @@ export function lineOffer(s, id, kind) {
   return {...pair, kind, pending, alone: own.length === 1};
 }
 
+import {gate} from './commons.js';
 export function layLine(s, id, kind, materials, changeMaterial, crew = false) {
   if (s.stage !== 'playing') return 'Choose a camp first.';
   if (!Object.hasOwn(LINE_KINDS, kind)) return 'Unknown connection type.';
@@ -129,6 +130,9 @@ export function layLine(s, id, kind, materials, changeMaterial, crew = false) {
   if (offer.pending) return 'This line is already planned.';
   const quote = lineQuote(s, kind, offer.cells, materials, crew), sys = s.infrastructure;
   if (quote.error) return quote.error;
+  const pending=gate(s,'line',[id,kind,!!crew],kind==='pipe'?['land','water','spending']:['land','spending'],
+    'Lay '+kind+' to #'+id+(crew?' with hired crew':' with residents')+' · R$'+quote.cost.toFixed(2),quote.cost);
+  if(pending)return pending;
   if (quote.buy) {
     if (!reserveSupplier(s, {[quote.id]: quote.buy}, materials)) return 'The supplier is out of stock today.';
     transact(s, -quote.goods, 'construction', 'Supplies for a ' + LINE_KINDS[kind].name);

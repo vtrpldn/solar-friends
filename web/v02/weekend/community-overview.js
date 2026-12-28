@@ -2,6 +2,9 @@ import {counted} from './amounts.js';
 import {applicants,welcomeHomes,PROJECTS} from './simulation.js';
 import {needMeters} from './resident-needs.js';
 import {profileFor} from './resident-personality.js';
+import {walkText} from './garden-estimate.js';
+import {HOUR} from './weather.js';
+import {brl} from './money.js';
 import {clock} from './village-life.js';
 import {MAX_RESIDENTS,names} from '../residents/roster.js';
 
@@ -15,12 +18,45 @@ const filters={
   town:r=>r.outsideWork||r.action==='town',
   camp:r=>r.home==null,
 };
-export function renderCommunity(s,view){
+function residentAgreement(s,id,anchor,openRoda){
+  const c=s.commons;
+  if(!c||!id||!anchor)return;
+  const items=[],work=c.work[id];
+  if(c.assigned.includes(id))items.push('On the garden water rota');
+  if(work?.water)items.push(walkText(work.water/HOUR)+' carrying water this period');
+  if(work?.missed)items.push(counted(work.missed,'missed shift')+' · estimated '+brl(work.foregone||0)+' forgone');
+  const own=c.suggestions?.find(v=>v.proposer===id);
+  if(own)items.push(own.label+' · '+own.reason);
+  const pending=c.queue.filter(p=>p.eligible?.includes(id));
+  const objection=pending.find(p=>p.replies[id]&&p.replies[id]!=='yes');
+  const subject=objection||pending.find(p=>p.proposer===id)||pending[0];
+  if(subject){
+    const reply=subject.replies[id];
+    items.push('Proposal '+subject.id+' · '+subject.label,reply==='yes'?'In favour':reply||'Has yet to reply');
+  }
+  if(!items.length)return;
+  const section=document.createElement('section');
+  section.className='resident-roda';
+  const title=document.createElement('h3');
+  title.textContent='At the roda';
+  section.append(title);
+  for(const line of items){
+    const p=document.createElement('p');
+    p.textContent=line;section.append(p);
+  }
+  if(openRoda){
+    const button=document.createElement('button');
+    button.type='button';button.textContent='Open weekly roda';button.onclick=openRoda;section.append(button);
+  }
+  anchor.after(section);
+}
+export function renderCommunity(s,view,openRoda){
   const query=view.querySelector('input'),filter=view.querySelector('select');
   const roster=document.getElementById('roster');
   const selected=roster.querySelector('.resident-picker[aria-pressed="true"]')?.closest('.person');
   const detail=document.getElementById('resident-detail');
   const profile=detail.querySelector('.resident-profile');
+  residentAgreement(s,selected?.dataset.resident,profile?.querySelector('.resident-plan'),openRoda);
   const prompt=document.createElement('p');
   prompt.setAttribute('role','status');
   function update(){
@@ -52,7 +88,8 @@ export function renderCommunity(s,view){
     counted(s.people.filter(needsHelp).length,'needs help','need help'),counted(beds,'free bed'),
     s.people.filter(filters.work).length+' on village tasks',s.people.filter(filters.town).length+' on town trips',
     welcome.length?'Settling in · '+welcome.join(', '):intake,
-    ...(s.community?.arrivals||[]).map(a=>names[a.id]+' moves in on Day '+(a.day+1)),
+    ...(s.community?.arrivals||[]).map(a=>names[a.id]+(a.reason?' · retry on Day ':' moves in on Day ')+(a.day+1)),
+    ...(s.commons?.queue||[]).filter(p=>p.type==='welcome').map(p=>names[p.args[0]]+' · invitation under review'),
   ].join('   /   ');
   update();
 }

@@ -53,3 +53,13 @@ Which group a species belongs to, the half-as-long-again for untended seedlings 
 - [ICMBio’s shorebird plan](https://www.gov.br/icmbio/pt-br/assuntos/biodiversidade/pan/pan-aves-limicolas-migratorias/2-ciclo/pan-aves-limicolas-sumario.pdf) explains how migratory birds depend on habitats across borders.
 - The [Federal University of Goiás Pampa guide](https://escola.lapig.iesa.ufg.br/app/bioma/pampa/tema/fauna-e-flora) introduces grassland and woodland habitats. [ISPN’s Cerrado guide](https://ispn.org.br/biomas/cerrado/fauna-e-flora-do-cerrado/) gives an overview of the region’s fauna and flora.
 - [Embrapa’s pumpkin pollination guide](https://www.infoteca.cnptia.embrapa.br/bitstream/doc/746154/1/documento225.pdf) explains how pollen moves between male and female flowers.
+
+## Tracing a polluted intake
+
+Open the **Ecology** map lens. Each river marker covers eight map rows, or 16 metres. Compare the affected stretch with the one just downstream. A pump marker shows the fraction of its normal intake that can be treated in the time available. The notebook separates energy already consumed by the pump for treatment from litres treated by hand.
+
+The hourly survey gives full bank cover to eight nearby trees. Full cover reduces local manure pressure by 67%. The next stretch also receives 25% of the pressure left upstream. The calculation uses a single catchment for water volume. Sealed tanks and covered pits contribute no exposed load.
+
+These rates tune gameplay. Once the source is removed, each hour closes 4.8% of the remaining cleanliness gap. The intake runs at full rate above 80% cleanliness and falls to a tenth of normal at the worst condition. The model uses the existing pump throughput and power curve. A two-pump fixture that draws 24 L in 15 minutes draws 2.4 L at minimum cleanliness, with 0.00648 kWh of its motor load attributed to treatment. A hand collection of up to 12 L yields up to 1.2 L under the same conditions. Only collected litres leave the river.
+
+Aquatic health responds over a seven-day timescale when deteriorating and 120 days when recovering. These timescales describe gradual adjustment. They are not deadlines for full recovery. Run `node scripts/verify-v02-commons-integration.mjs` to reproduce the comparison.

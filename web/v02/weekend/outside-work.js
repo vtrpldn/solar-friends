@@ -1,8 +1,10 @@
+import {gate} from './commons.js';
 import {newcomers} from '../residents/newcomers.js';
 import { brl } from "./money.js";
 import {equipmentSummary, finishBikeRide} from './equipment.js';
 import {activeTrips} from './trip-state.js';
 import {loadMarketBasket, settleExports} from './physical-trade.js';
+import {awayMeal} from './meal-evidence.js';
 import {returnUnsoldFood} from './food-storage.js';
 import {recordMoney, transact} from './finances.js';
 import {spendableMoney} from './procurement-budget.js';
@@ -64,6 +66,9 @@ function marketArrival(s, job, work) {
 }
 
 export function setOutsideWork(s, r, enabled) {
+  // Turning on a job after the morning departure window cannot lose today's pay.
+  if(enabled&&!r.outsideJobEnabled&&s.commons&&calendar(s.time).hour>=11)
+    r.reviewedShift=calendar(s.time).absoluteDay;
   r.outsideJobEnabled = !!enabled;
   return true;
 }
@@ -150,6 +155,8 @@ export function dayShiftOffer(s, r) {
 
 export function requestDayShift(s, r) {
   if (!s.people.includes(r) || !dayShiftOffer(s, r).available) return false;
+  if(s.commons?.assigned.includes(r.id)&&gate(s,'dayShift',[r.id],['work','water'],
+    r.name+' · book one full shift while on the water rota'))return false;
   r.dayShiftBooked = true;
   r.outsideWorkBlocked = null;
   return true;
@@ -224,6 +231,10 @@ export function outsideWorkStep(s, r, dt, go, say, format) {
     }
   } else if (work.phase === 'away') {
     r.action = 'outside';
+    if(!work.mealProvided&&s.time>=work.until-shiftDuration(s,job,work)/2){
+      awayMeal(s,r);
+      work.mealProvided=true;
+    }
     r.energy = Math.max(25, r.energy - dt * .04);
     for (const key of ['hunger', 'bladder', 'bowels', 'hydration']) r.needs[key] = Math.max(55, r.needs[key]);
     if (work.exports && !work.tradeSettled && s.time >= marketArrival(s, job, work)) {
@@ -284,6 +295,7 @@ export function validOutsideWork(s) {
     if (!work) return true;
     if (s.mode === 'sandbox' && !work.favour) return false;
     if (activeTrips(s).some(t => t.person === r.id)) return false;
+    if (work.mealProvided !== undefined && (typeof work.mealProvided !== 'boolean' || work.phase === 'outbound')) return false;
     if (work.fullDay !== undefined && typeof work.fullDay !== 'boolean') return false;
     if (work.bicycle !== undefined && (typeof work.bicycle !== 'boolean' || (work.bicycle && (work.favour || work.fareDue)))) return false;
     if (work.fareDue !== undefined && typeof work.fareDue !== 'boolean') return false;

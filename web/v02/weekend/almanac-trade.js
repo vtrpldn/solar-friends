@@ -1,3 +1,4 @@
+import {gate} from './commons.js';
 import {brl} from './money.js';
 import {inventoryGroups} from './resource-groups.js';
 import {quantityText} from './material-measures.js';
@@ -240,7 +241,11 @@ export function purchaseDefaults(s, refresh) {
   button.textContent = `Village auto-buy: ${s.autoBuy === false ? 'off' : 'on'}`;
   button.setAttribute('aria-pressed', String(s.autoBuy !== false));
   button.onclick = () => {
-    s.autoBuy = s.autoBuy === false;
+    const enabled=s.autoBuy===false;
+    const pending=gate(s,'procurement',[enabled],['spending','land'],
+      (enabled?'Allow':'Stop')+' automatic purchases for construction and farms');
+    if(pending){text.textContent=pending;return;}
+    s.autoBuy=enabled;
     refresh();
   };
   text.textContent = 'Missing building materials, plus seeds and compost for farms following this default.';

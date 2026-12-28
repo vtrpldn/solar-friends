@@ -14,7 +14,7 @@ import {dayShiftControls} from './day-shift-ui.js';
 import {shiftRoster} from './shift-roster-ui.js';
 import {weekAhead,weekAheadLines} from './money-ahead.js';
 import {projectLabel} from './project-names.js';
-import {MATERIALS,PROJECTS,PROCESSES} from './simulation.js';
+import {MATERIALS,PROJECTS,PROCESSES,setProductionSetting} from './simulation.js';
 import {pageSections} from './almanac-sections.js';
 
 function add(parent,tag,text,css) {
@@ -36,7 +36,8 @@ function action(parent,text,onclick) {
   button.onclick=onclick;
   return button;
 }
-function amount(parent,title,help,accessible,model,key) {
+function amount(parent,title,help,accessible,s,key) {
+  const model=['dailyBudget','restockBudget'].includes(key)?upkeep(s):s;
   const label=add(parent,'label','','finance-limit');
   const body=add(label,'div');
   add(body,'strong',title+' (R$)');
@@ -48,10 +49,12 @@ function amount(parent,title,help,accessible,model,key) {
   input.step=.01;
   input.value=model[key]??0;
   input.setAttribute('aria-label',accessible);
-  input.oninput=()=>{
-    if(input.value!=='')model[key]=Math.min(100000,Math.max(0,Math.round(input.valueAsNumber*100)/100));
+  const status=add(body,'span');
+  status.setAttribute('role','status');
+  input.onchange=()=>{
+    if(input.value!=='')status.textContent=setProductionSetting(s,key,Math.min(100000,Math.max(0,Math.round(input.valueAsNumber*100)/100)));
+    input.value=model[key]??0;
   };
-  input.onchange=()=>{input.value=model[key]??0;};
 }
 
 function cashPage(page,s,f,{refresh,open,choose,resident}) {
@@ -115,10 +118,12 @@ function budgets(page,s,{open,inspect,persist}) {
   const line=add(page,'div','','finance-line');
   add(line,'h3','Asset upkeep').dataset.hint='upkeep';
   const toggle=action(line,'',()=>{
-    service.automatic=!service.automatic;
+    upkeepStatus.textContent=setProductionSetting(s,'automatic',!service.automatic);
     sync();
     persist();
   });
+  const upkeepStatus=add(page,'span');
+  upkeepStatus.setAttribute('role','status');
   function sync() {
     toggle.textContent='Automatic upkeep: '+(service.automatic?'on':'off');
     toggle.setAttribute('aria-pressed',String(service.automatic));
@@ -130,9 +135,9 @@ function budgets(page,s,{open,inspect,persist}) {
     add(rule,'small','Early service keeps pumps, generators and kitchens near full output. Below '+OVERHAUL_BELOW+'% condition a building needs an overhaul with more parts and twice the work.');
   }
   amount(page,'Daily materials allowance',`${brl(service.used)} used today. Limits the value of materials used for maintenance and repairs.`,
-    'Daily upkeep materials allowance in reais',service,'dailyBudget');
+    'Daily upkeep materials allowance in reais',s,'dailyBudget');
   amount(page,'Daily feed and repair shopping',`${brl(service.restockSpent??0)} spent today. Includes transport. Buys supplies for queued jobs after using stores and local fodder. Set 0 to stop.`,
-    'Daily feed and repair shopping budget including transport (R$)',service,'restockBudget');
+    'Daily feed and repair shopping budget including transport (R$)',s,'restockBudget');
   if(s.mode!=='sandbox')amount(page,'Daily crafting and tool repair shopping',
     brl(craftAllowance(s).spent)+' spent today including transport. Requires Auto craft & repair in Crafting. New equipment leaves the cash reserve alone. Set 0 to stop.',
     'Daily craft shopping budget in reais',s,'craftBudget');

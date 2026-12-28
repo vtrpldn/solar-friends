@@ -1,3 +1,4 @@
+import {setWaterPlan} from './community-actions.js';
 import {CALCADAO,calcadaoStatus,setCalcadaoReserve,availableWater} from './infrastructure.js';
 import {amount} from './amounts.js';
 import {DRYING,dryingConditions} from './solar-drying.js';
@@ -16,7 +17,7 @@ function choices(panel,values,current,select){
 
 // This same control also appears in Water & sanitation. Patch live readings
 // in place so the player can keep focus while the clock is running.
-export function renderFarmWater(panel,sys,id,changed){
+export function renderFarmWater(panel,sys,id,changed,s){
   const tank=calcadaoStatus(sys,id);
   if(!tank)return;
   if(!panel.firstElementChild)panel.innerHTML=`
@@ -31,7 +32,9 @@ export function renderFarmWater(panel,sys,id,changed){
   panel.querySelector('p').textContent=`${tank.plots} ${tank.plots===1?'plot':'plots'} within ${CALCADAO.radius} cells · ${litres(tank.used)} supplied · ${litres(tank.available)} available`;
   panel.querySelector('small').textContent=tank.reserve===CALCADAO.capacity?'Irrigation paused':litres(tank.reserve)+' target';
   choices(panel,reserves,100*tank.reserve/CALCADAO.capacity,percent=>{
-    setCalcadaoReserve(sys,id,CALCADAO.capacity*percent/100);
+    const litres=CALCADAO.capacity*percent/100;
+    if(s){const pending=setWaterPlan(s,id,litres);if(pending){changed(pending);return;}}
+    else setCalcadaoReserve(sys,id,litres);
     changed(percent===100?'Cistern still collecting · irrigation paused.':`Cistern reserve set to ${percent}% of capacity.`);
   });
 }
@@ -55,7 +58,7 @@ function renderGarden(panel,s,p,op,changed){
     'Leave residues under the trees to maintain fertility and cut dry-weather demand to 60 L/day.';
   const select=panel.querySelector('select');
   select.value=p.irrigationPolicy||'balanced';
-  select.onchange=()=>{p.irrigationPolicy=select.value;changed(IRRIGATION_POLICIES[select.value]);};
+  select.onchange=()=>{changed(setWaterPlan(s,p.id,select.value)||IRRIGATION_POLICIES[select.value]);};
   const sys=s.infrastructure,node=sys.nodes[p.id];
   const supply=availableWater(sys,node)-node.water[0];
   const stock=s.materials.cowpea_seed;
@@ -70,7 +73,7 @@ export function renderQuintal(panel,s,p,def,recipe,changed){
   panel.hidden=!['calcadao','quintal','solar-dryer'].includes(kind)||p.work<def.work||!!p.removal;
   if(panel.hidden)return;
   if(panel.dataset.kind!==kind){panel.replaceChildren();panel.dataset.kind=kind;}
-  if(kind==='calcadao')return renderFarmWater(panel,s.infrastructure,p.id,changed);
+  if(kind==='calcadao')return renderFarmWater(panel,s.infrastructure,p.id,changed,s);
   const op=s.operations?.find(o=>o.site===p.id&&!o.done&&!o.water);
   if(kind==='quintal')return renderGarden(panel,s,p,op,changed);
   const batch=DRYING[op?.recipe||recipe]||DRYING.dry_produce;

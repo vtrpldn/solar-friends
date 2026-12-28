@@ -2,6 +2,7 @@
 // (outsideJobEnabled, and outsideFullDay for eight hours), so older saves need no migration.
 import {OUTSIDE_JOBS,COMMUTE_FARE,FULL_DAY_HOURS,setOutsideWork} from './outside-work.js';
 
+import {gate} from './commons.js';
 const FULL=FULL_DAY_HOURS;
 export const shiftHours=r=>!r.outsideJobEnabled?0:r.outsideFullDay?FULL:OUTSIDE_JOBS[r.id].hours;
 export function shiftNet(r,hours){
@@ -11,6 +12,8 @@ export function shiftNet(r,hours){
 export const shiftChoices=r=>[0,OUTSIDE_JOBS[r.id].hours,FULL];
 export function setShift(s,r,hours){
   if(s.mode==='sandbox'||!s.people.includes(r)||!shiftChoices(r).includes(hours))return false;
+  if(hours>shiftHours(r)&&s.commons?.assigned.includes(r.id)&&
+    gate(s,'shift',[r.id,hours],['work','water'],r.name+' · '+hours+' paid hours on water duty days'))return false;
   setOutsideWork(s,r,hours>0);
   if(hours===FULL)r.outsideFullDay=true;
   else delete r.outsideFullDay;

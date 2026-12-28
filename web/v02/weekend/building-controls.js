@@ -62,7 +62,8 @@ function renderTarget(host,s,p,recipeId,changed){
       const help=host.querySelector('.target-help');
       input.oninput=()=>{
         help.textContent=input.validity.valid
-          ? 'Aim for '+materialText(id,input.valueAsNumber)+'. Whole batches add '+quantityText(id,n)+' at a time. Counts village stock and work in progress.'
+          ? 'Aim for '+materialText(id,input.valueAsNumber)+'. Whole batches add '+quantityText(id,n)+' at a time. Counts village stock and work in progress.'+
+            (s.commons?' New recipes and larger targets go to the roda.'+(recipe.water?' Each batch uses '+recipe.water+' L.':''):'')
           : 'Enter a whole number of stock units from 1 to 10,000.';
       };
       input.oninput();

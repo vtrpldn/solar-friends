@@ -152,6 +152,7 @@ export function cultivationStep(s,dt,useWater,defs,sites=tendedProjects(s,defs))
  for(const p of sites){
   if(p.work<(defs[p.key]?.work||0))continue;
   const farm=ensureCultivation(s,p);if(!farm)continue;
+  const trial=s.commons?.trials.find(t=>t.site===p.id);
   // Bounded steps make evaporation and decomposition stable across fast-forward.
   for(let remaining=dt;remaining>1e-8;){const step=Math.min(remaining,GAME_DAY/24),days=step/GAME_DAY;remaining-=step;
    // All beds here experience the same weather in this time slice.
@@ -175,6 +176,7 @@ export function cultivationStep(s,dt,useWater,defs,sites=tendedProjects(s,defs))
     const refill=Math.max(0,demand-rain)+area*2*days;
     const irrigate=standing&&!harvestExpired(b,s.time)&&b.irrigation&&s.infrastructure?.nodes[p.id]?.enabled!==false&&b.moisture<.75&&rain<demand&&useWater(s,p.id,refill,true)?refill:0;
     b.irrigated+=irrigate;b.rainLiters+=rain;
+    if(trial&&rain)trial.rain=(trial.rain||0)+rain;
     const available=b.moisture*capacity+rain+irrigate;
     b.evaporated+=Math.min(available,demand);b.drained+=Math.max(0,available-demand-capacity);
     b.moisture=Math.max(0,Math.min(1,(available-demand)/capacity));

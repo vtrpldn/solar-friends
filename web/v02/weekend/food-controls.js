@@ -1,3 +1,5 @@
+import {setFoodPlan} from './community-actions.js';
+import {renderMeals} from './meal-report.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
 import {amount, counted} from './amounts.js';
 import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
@@ -80,7 +82,7 @@ export function foodPlanText(s, forecast = pantryForecast(s)) {
 }
 
 import {provisions} from './recovery-options.js';
-export function foodControls(root,s,projects,recipes,materials,refresh,forecast=pantryForecast(s)){
+export function foodControls(root,s,projects,recipes,materials,refresh,forecast=pantryForecast(s),notify=()=>{}){
  const ownership=inventoryOwnership(s,projects,recipes,materials).rows;
  const policy=foodPolicy(s),storage=ensureFoodStorage(s),panel=document.createElement('section');panel.className='food-management';
  const make=(parent,tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
@@ -101,16 +103,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
      for(const line of provisions(s).lines)make(more,'p',line);
    }
   } else status.textContent='No food reserve planned. Open Reserves to set a target.';
-  const week=(s.fieldNotes?.days||[]).slice(-7);
-  const meals={};
-  for(const day of week)for(const [origin,n] of Object.entries(day.diet||{}))meals[origin]=(meals[origin]||0)+n;
-  const total=Object.values(meals).reduce((a,b)=>a+b,0);
-  const verified=week.length===7&&week.every((d,i)=>d.complete&&d.diet&&d.day===week[0].day+i)&&!meals.unknown&&total>0;
-  const origins=make(panel,'details');
-  make(origins,'summary',verified?Math.round((meals.grown||0)*100/total)+'% of resident servings from village crops · 7 days':'Meal origins unavailable');
-  make(origins,'p',Object.entries(meals).map(([key,n])=>n.toFixed(1)+' '+key).join(' · ')||'No recorded meals yet.');
-  const sick=[...new Set(week.flatMap(d=>Array.isArray(d.illness)?d.illness:[]))];
-  make(origins,'p','Includes shared meals. Mixed dishes count by ingredient mass. Guests and meals away are excluded. '+week.filter(d=>d.hungry).length+' recorded days with acute hunger.'+(sick.length?' Ill at day end · '+sick.join(', '):''));
+  renderMeals(panel,s,materials);
   const {rows,sales}=foodMarket(s,materials,ownership);
   if(rows.length){
    const market=make(panel,'section');
@@ -127,10 +120,10 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
   }
  }
  const controls=make(panel,'fieldset');controls.className='food-policy-controls';make(controls,'legend','Kitchen policy').dataset.hint='cooking';
- const toggle=make(controls,'button',policy.automatic?'Automatic food management: on':'Automatic food management: off');toggle.dataset.action='food-policy';toggle.setAttribute('aria-pressed',String(policy.automatic));toggle.disabled=s.mode==='sandbox';toggle.dataset.disabledReason='Food automation is inactive in sandbox, where food is unlimited.';toggle.onclick=()=>{policy.automatic=!policy.automatic;refresh();};
+ const toggle=make(controls,'button',policy.automatic?'Automatic food management: on':'Automatic food management: off');toggle.dataset.action='food-policy';toggle.setAttribute('aria-pressed',String(policy.automatic));toggle.disabled=s.mode==='sandbox';toggle.dataset.disabledReason='Food automation is inactive in sandbox, where food is unlimited.';toggle.onclick=()=>{const e=setFoodPlan(s,'automatic',!policy.automatic);if(e)notify(e);refresh();};
  for(const [key,label]of [['freshDays','Fresh-meal target (days)'],['provisionDays','Dried-provision target (days)']]){
   const field=make(controls,'label',label),input=make(field,'input');input.setAttribute('aria-label',label);input.type='number';input.min=0;input.max=7;input.step=.5;input.value=policy[key];input.disabled=s.mode==='sandbox';input.dataset.disabledReason='Food reserve targets are inactive in sandbox, where food is unlimited.';
-  input.onchange=()=>{policy[key]=Math.max(0,Math.min(7,Number(input.value)||0));refresh();};
+  input.onchange=()=>{const e=setFoodPlan(s,key,Math.max(0,Math.min(7,Number(input.value)||0)));if(e)notify(e);refresh();};
  }
  make(controls,'p',s.mode==='sandbox'?'Food automation and spoilage forecasts are inactive in sandbox.':'Plan for three portions per resident each day and a day in reserve. Cooked meals keep for one day, so a kitchen without a powered fridge cooks about half a day ahead. With automation on, residents sell surplus at the market. Commuters take small baskets. Drivers can bring back needed ingredients.');
  const cooling=make(panel,'fieldset');make(cooling,'legend','Refrigeration').dataset.hint='cold-storage';

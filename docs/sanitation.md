@@ -19,9 +19,16 @@ The numbers live in `web/v02/weekend/sanitation.js`.
 
 Until 27 December 2026 the camp tank held 8 L, a pee counted as 0.5 L and a bowel movement as 1.5 L, and service started at half full. Five people emptied tanks 3–5 times a day, and 1–4 times a day even with a private toilet, whose tank took the same litres. Now it is about three times a week, or about once a week with a private toilet, mostly for washing water.
 
+## Where a load goes
+
+Open the Ecology lens to find the covered pit for a tank. The collector needs a reachable, unoccupied spot clear of river and coast buffers and at least six cells from wells. The pit blocks construction on its cell. New wells must respect the same separation. A transfer removes waste from the tank only if the entire load fits. Otherwise it stays in the tank. Treatment and new capacity can prevent a service backlog.
+
+The game budgets at least 1,500 L per pit or four times the connected tank capacity, whichever is larger. Each day's deposits take 90 game days from the last delivery in that batch to free space. The ledger retains the settled amount. Old saves with one undated batch use the original pit opening time. The cleaning task includes the time to carry waste. It does not animate separate bucket trips.
+
+These are simulation assumptions for comparing service workloads. They do not establish safe siting or treatment in the real world.
+
 ## Known gaps
 
-- The pit is not placed on the map, and its distance to wells is not checked.
 - Emptied waste and diverted urine are not used as fertiliser.
 - Piped toilets do not use flush water.
 - Cover material is not taken from the stores.

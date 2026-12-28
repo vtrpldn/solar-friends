@@ -405,7 +405,7 @@ function gather(s,r,a,dt,api){
     case 'feast':case 'birthday':case 'supper':
     case 'riverside':case 'grill':
       if(!index && a.kind==='grill')s.lastGrill=calendar(s.time).absoluteDay;
-      if(t>12 && !a.served && r.needs.hunger<92 && foodPortions(s)>s.people.length && eatMeal(s)){
+      if(t>12 && !a.served && r.needs.hunger<92 && foodPortions(s)>s.people.length && eatMeal(s,undefined,false,r)){
         if(a.kind==='feast')s.harvestFeast=true;
         a.served=true;r.needs.hunger=Math.min(100,r.needs.hunger+28);
       }

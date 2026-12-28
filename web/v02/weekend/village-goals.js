@@ -17,6 +17,7 @@ const TANK_KINDS=['well','water-storage','rain-barrel','groundwater-well'];
 // Complete recorded days, newest last. A break in the record ends the run.
 function recentDays(s,n){
   const days=s.fieldNotes?.days||[], run=[];
+  if(s.fieldNotes?.day!==undefined&&days.at(-1)?.day!==s.fieldNotes.day-1)return run;
   for(let i=days.length-1;i>=0&&run.length<n;i--){
     if(run.length&&days[i].day!==run[0].day-1)break;
     run.unshift(days[i]);
@@ -83,7 +84,7 @@ export function look(s,defs,prices){
   const beds=sites.flatMap(p=>p.cultivation?.beds||[]);
   const j=s.fieldNotes, week=recentDays(s,WEEK), full=week.length===WEEK;
   let fedDays=0;
-  for(let i=week.length-1;i>=0&&!week[i].hungry;i--)fedDays++;
+  for(let i=week.length-1;i>=0&&week[i].complete&&!week[i].hungry&&!week[i].dining?.missed;i--)fedDays++;
   const portions=week.reduce((n,d)=>n+Object.values(d.diet||{}).reduce((a,b)=>a+b,0),0);
   const grown=week.reduce((n,d)=>n+(d.diet?.grown||0),0);
   const measured=full&&week.every(d=>d.complete&&d.diet&&!d.diet.unknown);
@@ -109,7 +110,7 @@ export function look(s,defs,prices){
     harvested:!!j&&(j.harvest>0||j.days.some(d=>d.harvest>0)),
     fedDays,met:s.community?.guestsHosted>0,
     localShare:measured&&portions?grown/portions:null,
-    powerShare:used>0?Math.max(0,Math.min(1,1-imported/used)):null,
+    powerShare:used>0&&imported>=0&&interval.slice(1).every(d=>d.complete)?Math.max(0,Math.min(1,1-imported/used)):null,
     ledgerDays:Math.max(0,Math.min(28,today(s)-since)),
     margin:since<=start?cash(start,k=>!BUILDING.includes(k)):null,
   };
@@ -125,7 +126,7 @@ export function noteGoals(s,view){
   const goals=s.goals??={version:1,done:{}}, fresh=[];
   goals.evidence=1;
   for(const g of ALL)if(goals.done[g.id]===undefined&&g.done(view)){goals.done[g.id]=s.time;fresh.push(g);}
-  return quiet?[]:fresh;
+  return quiet||s.commons?[]:fresh;
 }
 // The chapter to show: the first with anything left to do, or null once every goal is met.
 export function currentChapter(s,view){

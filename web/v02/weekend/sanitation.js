@@ -36,3 +36,40 @@ export function emptyTanks(n){
   for(const i of tanksToEmpty(n)){litres+=n.water[i];n.water[i]=0;}
   return litres;
 }
+
+// Game assumptions for on-site containment, not engineering design guidance.
+// Age the deposited volume, not the pit: a late deposit cannot vanish when
+// the first one matures. Settled waste stays recorded outside active capacity.
+const REST_DAYS=90;
+export function settlePits(s,now){
+ for(const pit of Object.values(s.disposal||{})){
+   pit.loads??=pit.litres?[{at:pit.since,litres:pit.litres}]:[];
+   while(pit.loads.length&&now>=pit.loads[0].at+REST_DAYS*3200){
+     const {litres}=pit.loads.shift();
+     pit.settled=(pit.settled||0)+litres;
+     pit.litres=Math.max(0,pit.litres-litres);
+   }
+   if(!pit.loads.length)pit.litres=0;
+   pit.since=pit.loads[0]?.at??now;
+ }
+}
+export const serviceVolume=node=>tanksToEmpty(node).reduce((sum,i)=>sum+node.water[i],0);
+export function depositWaste(s,node,point){
+ const pits=s.disposal??={};
+ const pit=pits[node.id]??={x:point.x,z:point.z,litres:0,capacity:Math.max(1500,4*(node.capacity[2]+node.capacity[3])),since:s.time};
+ settlePits(s,s.time);
+ if(serviceVolume(node)>pit.capacity-pit.litres)return 0;
+ const amount=emptyTanks(node);
+ if(!amount)return 0;
+ // Combine one day's visits and let the newest delivery set its closing time.
+ let load=pit.loads.at(-1);
+ if(!load||Math.floor(load.at/3200)!==Math.floor(s.time/3200)){
+   load={at:s.time,litres:0};
+   pit.loads.push(load);
+ }
+ load.at=s.time;load.litres+=amount;
+ pit.since=pit.loads[0].at;pit.litres+=amount;
+ pit.transfers=(pit.transfers||0)+1;
+ pit.lastTransfer={from:node.id,time:s.time,litres:amount};
+ return amount;
+}
