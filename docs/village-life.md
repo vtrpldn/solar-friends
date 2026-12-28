@@ -25,6 +25,8 @@ There is no goodwill score. `neighbours.js` describes three households that shar
 - **Letters.** Three people write each Monday. A festa with neighbours who ate, and a course, each add one for the following 30 days.
 - **Courses** draw 4 to 7 people the first time and one more for each course taught, up to 12: people hear of it from those who came.
 
+`farmsOn(day)` lists what each farm has over for a swap (milk and corn, beans and cowpeas, cassava and pumpkins; doubled for eight weeks after that crop's harvest), for the swap corner to use.
+
 Neighbours are drawn walking in from the gate during the 45 minutes before a mutirão or festa and walking home afterwards (`visitors.js`).
 
 ## Friendships and strain

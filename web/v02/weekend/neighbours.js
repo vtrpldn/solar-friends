@@ -25,6 +25,11 @@ export const FARMS = {
     busy: [[3, 9, 18, 'bringing in the pumpkins'], [6, 4, 17, 'making farinha']]},
 };
 export const FARM_IDS = Object.keys(FARMS);
+// What each farm has over, in kilograms or litres a week (village material ids), for the
+// swap corner. A crop is plentiful for SPARE_WEEKS weeks from the end of its harvest.
+const SPARE = {'boa-vista': {milk: 6, corn: 4}, acude: {beans: 4, cowpea: 3}, 'beija-flor': {cassava: 6, pumpkin: 5}};
+const HARVESTS = {'boa-vista': {corn: 0}, acude: {beans: 0, cowpea: 1}, 'beija-flor': {pumpkin: 0, cassava: 1}};
+export const SPARE_WEEKS = 8;
 // A storm this strong brings down fence on open pasture (storms.js calls it "A storm").
 export const FENCE_STORM = .55, FENCE_DAYS = 4;
 const LOG = 4;
@@ -54,6 +59,23 @@ export function busyWith(id, day) {
   const {month, day: date} = dayAt(day);
   const now = FARMS[id].busy.find(([m, from, to]) => m === month && date + 1 >= from && date + 1 <= to);
   return now ? {what: now[3], until: day + now[2] - (date + 1)} : null;
+}
+// Who could come by on a day and what they could bring: {id, name, look, busy, spare}.
+// The same all day. A farm in its heavy weeks stays home; a crop just brought in is doubled.
+export function farmsOn(day) {
+  return FARM_IDS.map(id => {
+    const spare = {};
+    for (const [item, n] of Object.entries(SPARE[id])) {
+      const harvest = HARVESTS[id][item], fresh = harvest !== undefined &&
+        Array.from({length: SPARE_WEEKS * 7}, (_, i) => day - 1 - i).some(d => busyWith(id, d)?.what === FARMS[id].busy[harvest][3] && !busyWith(id, d + 1));
+      spare[item] = fresh ? n * 2 : n;
+    }
+    return {id, name: FARMS[id].name, look: FARMS[id].looks[0], busy: !!busyWith(id, day), spare};
+  });
+}
+// A swap is even, so nothing is owed for it; the farm only remembers that it happened.
+export function swapped(s, id, given, got) {
+  if (FARMS[id]) remember(s, id, `Swapped ${got} for ${given} at your swap corner.`);
 }
 // Days of work the village owes all the farms together, and the days owed to it.
 export const daysOwed = s => FARM_IDS.reduce((n, id) => n + Math.max(0, s.community?.farms?.[id]?.owed || 0), 0);

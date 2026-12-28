@@ -113,6 +113,9 @@ console.log('PASS planning rules, mutirão work and debt, returned favour, weekl
  quiet.time=(feb5+14)*DAY;farmsStep(quiet,say);assert(!farmOf(quiet,'boa-vista').letDown);
  // They will not take more help than they can return.
  farmOf(quiet,'boa-vista').owed=-4;assert.match(favourError(quiet,quiet.people[0],'boa-vista'),/already owes you 4 days/);assert(validCommunity(quiet,PROJECTS));
+ // What a farm can spare for a swap: more after its own harvest, and nobody comes during it.
+ {const {farmsOn}=await import('../web/v02/weekend/neighbours.js');const spare=day=>farmsOn(day).find(f=>f.id==='acude');
+  assert.deepEqual(spare(5).spare,{beans:4,cowpea:3});assert(spare(75).busy);assert.deepEqual(spare(85).spare,{beans:8,cowpea:3});assert.equal(spare(85).name,'Sítio do Açude');}
  // Days owed to the village come off the next mutirão.
  farmOf(quiet,'beija-flor').owed=-2;assert.equal(handsFor(quiet,'beija-flor',130).hands,3);}
 // Rain: half the neighbours stay home from an open-air festa, none from one in the hall,
