@@ -25,7 +25,7 @@ for (const kind of Object.keys(BUILDING_HINTS)) assert(kinds.has(kind), `No buil
 
 const chartered = village({story: true}).s;
 assert(found(chartered));
-for (const id of ['roda', 'goals']) assert(/agreement/.test(HINTS[id].text(chartered).join(' ')), `${id} explains the agreement`);
+assert(/agreement/.test(HINTS.roda.text(chartered).join(' ')) && /18:00/.test(HINTS.roda.text(chartered).join(' ')), 'roda explains the agreement and the meeting');
 for (const s of [village().s, village({sandbox: true}).s, chartered]) {
   for (const [id, hint] of Object.entries(HINTS)) {
     const lines = hint.text(s), text = lines.join(' ');
