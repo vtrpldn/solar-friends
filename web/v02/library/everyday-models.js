@@ -18,7 +18,7 @@ function leanTo(g, w, d, front, back, dye) {
     beam(g, [x * (w / 2 - .12), front, d / 2 - .1], [x * (w / 2 - .12), back, -d / 2 + .1], .08, 'timber');
   }
   const roof = dye(box(g, w + .24, .05, Math.hypot(d + .3, front - back), 'tile', 0, (front + back) / 2 + .08, 0), 'blue');
-  roof.rotation.x = Math.atan2(front - back, d);
+  roof.rotation.x = -Math.atan2(front - back, d);
 }
 // A crate with up to four rows of whatever is in it.
 function crate(g, id, amount, x, y, z, dye) {
