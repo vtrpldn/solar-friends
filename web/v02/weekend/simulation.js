@@ -42,7 +42,7 @@ import {firstBuildsWaiting,yieldsToBuilding} from './first-builds.js';
 import {farmSurplus} from './farm-surplus.js';
 import {marketOpen,packSurplus,planSurplusTrip,saleCancelledToday} from './surplus-trade.js';
 import {registerGathering,gatheringStatus,gatheringState,validGathering,groveGone} from './gathering.js';
-import {validSeedLoans} from './seed-house.js';
+import {validSeedLoans,seedVisit} from './seed-house.js';
 import {biologyLabel} from './biological-production.js';
 import {foodReserve,foodPortions,countPortions,shelfMeal,FOOD_SERVINGS} from './food-storage.js';
 import {physicalUnit,quantityText} from './material-measures.js';
@@ -65,10 +65,9 @@ import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceFactor
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
 import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
-import {communityStep, validCommunity, eventSiteError} from "./village-life.js";
+import {communityStep, validCommunity, eventSiteError, weeklyLetters} from "./village-life.js";
 import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
 import {leisureHour,validInvitation} from './leisure.js';
-import {weeklyLetters} from './goodwill.js';
 import {coolStoredFood} from './cold-storage.js';
 import {shadeStoredFood} from './camp-buildings.js';
 import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,foodStorageStep,mealAllowance,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
@@ -125,7 +124,7 @@ import { OPENING_PROJECTS, openingProgress } from "./opening.js";
 import { COMMUNITY } from "../library/community-defs.js";
 import {
   ensureInfrastructure,
-  drinkingReserve, troughSurplus, treatsSewage,
+  drinkingReserve, isTrough, troughSurplus, treatsSewage,
   nodeIndex,
   syncProjectNode,
   syncInfrastructure,
@@ -407,6 +406,7 @@ export function automaticSales(s) {
 export function sellFoodSurplus(s) {
   if(s.stage!=='playing'||s.mode==='sandbox'||!foodPolicy(s).automatic)return;
   const excess=farmSurplus(s,PROJECTS,PROCESSES);
+  holdForNeighbours(s,PROJECTS,excess,neighbourApi(s));
   const pools={};
   if(excess.meals){
     const levels=targetReserves(s,tendedProjects(s,PROJECTS),PROCESSES,pools);
@@ -1240,7 +1240,7 @@ export const WORKDAY_START = 6, WORKDAY_END = 19;
 export const WORKDAY_HOURS = 8, ARRIVAL_HOURS = 10;
 const LABOUR = ['build', 'produce', 'install', 'carry', 'collect', 'service', 'roadwork'];
 const labouring = r => !r.needTask && !r.tentPhase && !r.sleepUntil && !r.downtime && (r.outsideWork || r.action === 'town' ||
-  r.job != null || r.operation != null || r.linkJob != null || r.removalJob != null || r.stockRun || LABOUR.includes(r.action));
+  r.job != null || r.operation != null || r.linkJob != null || r.removalJob != null || r.stockRun || r.errand || LABOUR.includes(r.action));
 function countWorkday(s, r, dt) {
   const day = clock(s.time).absoluteDay;
   if (r.workday?.day !== day) r.workday = {day, time: 0};
@@ -1543,7 +1543,7 @@ function operationalWork(s, r, i, dt, penWaterOnly = false, group = null) {
       }
       return false;
     }
-    if(s.mode!=='sandbox'&&['eggs','milk'].includes(op.recipe)){const p=projectById(s,PROJECTS,op.site);if(p&&!animalAvailable(p)){op.status=animalWaitText(p,op.recipe);return false;}}
+    if(s.mode!=='sandbox'&&['eggs','milk'].includes(op.recipe)){const p=projectById(s,PROJECTS,op.site);if(p&&(p.strays||!animalAvailable(p))){op.status=animalWaitText(p,op.recipe);return false;}}
     const node = sys.nodes[op.site],
       recipe = farmRecipe(op,PROCESSES);
     if(recipe.craft && PROJECTS[projectById(s,PROJECTS,op.site)?.key]?.kind!==recipe.kind) {op.status='Needs a compatible crafting workspace.';return false;}
@@ -2851,7 +2851,7 @@ function planSite(s,key,x,z,rotation,inRoadStroke) {
         error=planEvent(s,'mutirao',{site,day,guests:2},PROJECTS);
         if(!error)break;
       }
-      say(s,error||'Mutirão booked with two neighbours. Check Neighbours for the date.');
+      say(s,error||'Mutirão booked with two neighbours. Check Neighbours for the date and who is coming.');
     }
     s.industry.key=null;
   }
@@ -2953,6 +2953,7 @@ export function moveProject(s, id, x, z, rotation = undefined) {
   if (!p || p.removal || s.stage !== "playing") return "Cannot move that now.";
   const booking=eventSiteError(s,id);
   if(booking)return booking;
+  if(p.strays)return 'Wait until the goats are home.';
   if(p.cultivation)return 'Cultivated soil stays on its land. Designate a new field instead.';
   if(PROJECTS[p.key].fixedSite)return 'The car shelter stands where the cars park and cannot be moved.';
   if (
@@ -3607,7 +3608,7 @@ export function endWalk(r) {
 
 // The shortages and closing time that residentsStep last worked out, for offers made between ticks.
 const workday=new WeakMap();
-const lifecycle={leaveSoil,bridgeAccessError,defs:PROJECTS,recipes:PROCESSES,workSpot,go,stored:storedMaterials,capacity:storageCapacity,change:changeMaterial,invalidate:invalidateNavigation,say,placement:placementError,grade:gradeFoundation};
+const lifecycle={clearPlace:(s,p)=>clearPlace(s,p,{change:changeMaterial,earn:amount=>transact(s,amount,'stall','Money box of the roadside stall')}),leaveSoil,bridgeAccessError,defs:PROJECTS,recipes:PROCESSES,workSpot,go,stored:storedMaterials,capacity:storageCapacity,change:changeMaterial,invalidate:invalidateNavigation,say,placement:placementError,grade:gradeFoundation};
 // The player's turn: the picked job runs through the same steps as the ladder in residentTurn.
 function playedTurn(s,r,i,dt,needApi,pending){
   playerTurn(r,{
@@ -3618,7 +3619,7 @@ function playedTurn(s,r,i,dt,needApi,pending){
       kind==='care' ? thing.done||!s.upkeep.jobs.includes(thing) :
       kind==='link' ? thing.work>=thing.required||!s.infrastructure.links.includes(thing)&&!s.infrastructure.lines?.includes(thing) :
       kind==='road' ? !trackWorks(s).includes(thing) :
-      kind==='unpack' ? !s.unpack : kind==='stock' ? !r.stockRun : !r.needTask,
+      kind==='unpack' ? !s.unpack : kind==='stock' ? !r.stockRun : kind==='errand' ? !r.errand : !r.needTask,
     blocked:w=>workBlocked(r,w,pending,(op,group)=>matchesWorkGroup(s,op,group)),
     project:w=>{
       const p=w.thing;
@@ -3641,6 +3642,7 @@ function playedTurn(s,r,i,dt,needApi,pending){
       if(pending.offDuty&&!r.stockRun.picked){delete r.stockRun;return false;}
       stockRunStep(s,r,i);
     },
+    errand:()=>errandTurn(s,r,dt,errandApi(s,i),[]),
     talk:()=>advanceNeed(s,r,dt,needApi),
     partWays:()=>cancelNeed(s,r),
   });
@@ -3654,6 +3656,7 @@ function workLabel(s,{kind,thing}){
   if(kind==='unpack')return 'Carry the camp gear';
   if(kind==='road')return TRACK_WORKS[thing.kind].name;
   if(kind==='stock')return 'Restock '+at(thing.to);
+  if(kind==='errand')return errandLabel(s,thing);
   if(thing.water)return (thing.water.service?'Empty the waste tanks at ':'Carry water to ')+at(thing.site);
   return farmRecipe(thing,PROCESSES).name+' · '+at(thing.site);
 }
@@ -3688,7 +3691,7 @@ export function leaveWork(s,r){
   if(r.needTask)cancelNeed(s,r);
   if(w?.kind==='care'&&w.thing.person===r.id)delete w.thing.person;
   r.job=null;r.workSpot=null;r.supplyGoal=null;r.operation=null;r.linkJob=null;
-  delete r.removalJob;delete r.unpack;delete r.stockRun;delete r.trackJob;
+  delete r.removalJob;delete r.unpack;delete r.stockRun;delete r.trackJob;delete r.errand;
   r.action='idle';
   setChosenWork(r,null);
   return '';
@@ -4523,7 +4526,7 @@ function mealShelf(s,r){
     const diners=s.people.filter(other=>other!==r && other.needTask?.kind==='hunger' && other.needTask.shelf===site.id).length;
     const score=site.id===r.home?-1:Math.hypot(site.x-r.x,site.z-r.z)+(PROJECTS[site.key].kind==='home'?1000:0);
     const expires=s.mode==='sandbox'?0:shelfMeal(s,site.id)?.expires;
-    if(expires!=null)candidates.push({site,busy:diners>=servings,score,expires});
+    if(expires!=null)candidates.push({site,busy:diners>=servings||site.key==='shared-fridge'&&freePortions(s,site,r)<=diners,score,expires});
   }
   candidates.sort((a,b)=>a.busy-b.busy||a.expires-b.expires||a.score-b.score||a.site.id-b.site.id);
   // The normal no-shelf meal draws from receiving. Prefer it when its
@@ -4856,6 +4859,9 @@ function upkeepTickStep(s, ctx) {
   for(const p of sitesWhere(s,PROJECTS,keepsAnimals))if(p.animalCare)herds.push([p,p.animalHealth??100]);
   upkeepStep(s, PROJECTS, dt, project => syncProjectNode(sys, project, PROJECTS));
   herdStep(s, PROJECTS, dt, herds.map(([p])=>p).concat(rangeSites(s, herds)), herdApi);
+  const goatPens=herds.map(([p])=>p).filter(p=>isGoatPen(PROJECTS[p.key],p));
+  everydayStep(s,PROJECTS,dt,neighbourApi(s));
+  if(goatPens.length)goatStep(s, goatPens, sitesWhere(s,PROJECTS,hasBeds), dt, goatApi(s));
   updateWaterAccess(s);
   arrivalsStep(s);
   if(s.commons){
@@ -4863,7 +4869,7 @@ function upkeepTickStep(s, ctx) {
     // A newly approved path stroke may have exchanged the utility snapshot.
     ctx.sys=s.infrastructure;
   }
-  communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p)});
+  communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p), visit: (s, v) => seedVisit(s, v, PROJECTS, say)});
   // Animals going without feed or water are easy to miss; say so as it happens.
   for(const [p,before] of herds){
     const now=p.animalHealth??100;
@@ -4979,6 +4985,51 @@ const trackApi = (s, r, dt) => ({
       if (free) { p.x = free.x; p.z = free.z; p.walk = []; p.target = null; }
     }
   },
+});
+// Free ground beside a site or a bed, nearest first, that can be reached on foot.
+function freeBeside(s,cells,near,from=s.stock){
+  return cells.filter(c=>!occupied(s,c.x,c.z)).sort((a,b)=>Math.hypot(a.x-near.x,a.z-near.z)-Math.hypot(b.x-near.x,b.z-near.z))
+    .find(c=>route(s,from,c));
+}
+function fenceCells(p){
+  const [w,d]=footprint(p),cells=[];
+  for(let x=-1;x<=w;x++)cells.push({x:p.x+x,z:p.z-1},{x:p.x+x,z:p.z+d});
+  for(let z=0;z<d;z++)cells.push({x:p.x-1,z:p.z+z},{x:p.x+w,z:p.z+z});
+  return cells;
+}
+const around=c=>[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].map(([x,z])=>({x:Math.round(c.x)+x,z:Math.round(c.z)+z}));
+const neighbourApi=s=>({
+  materials:MATERIALS,say:text=>say(s,text),text:materialText,
+  label:p=>projectLabel(p,PROJECTS,s),
+  value:id=>MATERIALS[id].price/MATERIALS[id].quantity,
+  spare:id=>{const level=saleReserves(s,{})[id]||0;return Math.max(0,Math.floor(materialCount(s,id)-Math.max(level,protectedEquipment(s,id)+1)));},
+});
+const goatApi=s=>({
+  footprint,
+  outside:(p,near)=>freeBeside(s,fenceCells(p),near),
+  // Goats step right up to a bed, wherever it can be reached from.
+  beside:(p,b,from)=>freeBeside(s,around(bedWorld(p,b,footprint(p))),from,from),
+  route:(from,to)=>route(s,from,to),
+  label:p=>projectLabel(p,PROJECTS,s),
+  say:text=>say(s,text),
+});
+const goatsAbroad=s=>sitesWhere(s,PROJECTS,isGoatPen).some(p=>p.strays?.seen);
+const errandApi=(s,i)=>({
+  go,practise:(r,field,dt)=>practise(s,r,field,dt),begin:r=>clearDowntime(r),say:text=>say(s,text),
+  label:p=>projectLabel(p,PROJECTS,s),
+  site:id=>projectById(s,PROJECTS,id),
+  pens:()=>sitesWhere(s,PROJECTS,isGoatPen),
+  free:o=>!onFoot(o)&&!o.cargo&&!o.operation&&!o.needTask&&!o.errand&&!o.sleepUntil&&!o.tentPhase&&!o.outsideWork&&!o.canoe&&o.action!=='town'&&o.energy>=30,
+  home:(r,p)=>workSpot(s,r,p),
+  near:(r,c)=>freeBeside(s,around(c),r,r),
+  sites:key=>tendedProjects(s,PROJECTS).filter(p=>p.key===key&&p.work>=PROJECTS[key].work),
+  count:id=>materialCount(s,id),
+  shelfFor:(r,parts)=>serviceShelf(s,r,parts),
+  take:(id,n,preferred,reason)=>changeMaterial(s,id,-n,undefined,reason,{preferred}),
+  dest:(r,items)=>storageDestination(s,r,i,items),
+  put:(site,id,n,lots,reason)=>deliverToStore(s,site,PROJECTS,id,n,FOOD_DAYS[id]?lots:undefined,reason),
+  waste:kg=>addOrganicWaste(s,kg),
+  earn:amount=>transact(s,amount,'stall','Money box of the roadside stall'),
 });
 const roadTurn = (s, r, dt, only) => trackWorkTurn(s, r, dt, trackApi(s, r, dt), only);
 // A new line for the track, ending where the player wants the cars: {plan, steps, length, hours} or {error}.
@@ -5347,6 +5398,7 @@ const groundSpotFor=s=>(r,center,index,privateBreak=false,reserveBreaks=false)=>
 function residentsStep(s, ctx) {
   const {dt} = ctx;
   const needApi = {
+    ate:(r,shelf)=>{if(shelf&&shelf.key==='shared-fridge')ateFromFridge(s,shelf,r,say);},
     firstMeal:r=>{
       if(s.mode==='sandbox')return;
       const text=`${r.name} is the first to eat a meal on our own land.`;
@@ -5434,6 +5486,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       if(downtimeInvalid(s,r,PROJECTS,needApi.sites)){clearDowntime(r);r.walk=[];r.target=null;}
       if(r.downtime && (r.job!=null || r.operation!=null || r.linkJob!=null || r.needTask || r.cargo || r.tentPhase || r.sleepUntil || r.outsideWork || r.action==='town'))clearDowntime(r);
       if(r.stockRun&&!r.stockRun.picked&&(r.action==='town'||r.outsideWork||r.sleepUntil||r.energy<25||pending.offDuty))delete r.stockRun;
+      if(r.errand&&(r.action==='town'||r.outsideWork||r.sleepUntil||r.energy<25||pending.offDuty&&!URGENT.includes(r.errand.kind)))dropErrand(r);
       if (r.action === "town") continue;
       if(atTownJob(r)){outsideWorkStep(s,r,dt,go,say,materialText);continue;}
       const canDrink=r.needs.hydration<10&&nodeIndex(s.infrastructure).live.some(n=>{
@@ -5583,6 +5636,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       }
       if (advanceNeed(s,r,dt,needApi)) continue;
       if(r.stockRun){stockRunStep(s,r,i);continue;}
+      if(r.errand&&errandTurn(s,r,dt,errandApi(s,i),[]))continue;
       if (
         !r.cargo && (r.sleepUntil || r.energy < 25 ||
         (r.action === "rest" &&
@@ -5631,6 +5685,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       // Off duty: what is in hand was finished above. Animals, a hungry or thirsty village
       // and, in rain, work under a roof still get done; everything else waits.
       if (pending.offDuty && !r.cargo && !r.outsideWork) {
+        if (goatsAbroad(s) && errandTurn(s,r,dt,errandApi(s,i),URGENT)) continue;
         if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
         // Feeding needs fresh water even when rain or night stops field work.
         if (animalCarePending && operationsPending && operationalWork(s,r,i,dt,true)) continue;
@@ -5645,6 +5700,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       }
       let digging = false;
       if (!r.cargo && !r.operation && !r.outsideWork && !r.removalJob && r.action !== 'service') {
+        if (goatsAbroad(s) && errandTurn(s,r,dt,errandApi(s,i),URGENT)) continue;
         if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
@@ -5668,6 +5724,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       }
       if(r.energy>=25&&performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,false,serviceShelf))continue;
       if((s.mainRoad?.works?.length||r.trackJob)&&roadTurn(s,r,dt))continue;
+      if(!r.job&&!r.operation&&!r.outsideWork&&!r.dayShiftBooked&&errandTurn(s,r,dt,errandApi(s,i),EVERYDAY_WALKS))continue;
       const activeOperation = operationsPending && s.operations.find(o => o.id === r.operation && !o.done);
       if(activeOperation && !r.job && operationalWork(s,r,i,dt,false,workGroup(activeOperation,PROCESSES))) continue;
       if (s.infrastructure.lines?.length && installLine(s, r, dt)) continue;
@@ -5695,11 +5752,29 @@ function residentTurn(s, r, i, dt, needApi, village) {
   } while (false);
 }
 
+// The nearest tank with water to spare beyond drinking, within a walk with a watering can.
+function canTank(s,p){
+  let best,far=20;
+  for(const site of tendedProjects(s,PROJECTS)){
+    const node=s.infrastructure.nodes[site.id];
+    if(!node?.enabled||isTrough(node)||site.removal||!(node.capacity[0]>0)||node.water[0]<drinkingReserve(s,node)+40)continue;
+    const away=Math.hypot(site.x-p.x,site.z-p.z);
+    if(away<far){far=away;best=node;}
+  }
+  return best;
+}
 function relax(s, r, i, dt, needApi) {
   idleActivity(s, r, i, dt, {
     ...needApi,catalog:PROJECTS,
     openPatch:(a,b)=>[a,b].every(q=>q.x>CELL_MIN+1 && q.x<CELL_MAX-1 && q.z>CELL_MIN+1 && q.z<CELL_MAX-1) && walkSegmentClear(s,a,b),
     wash:id=>useWater(s,id,4),
+    say,label:p=>projectLabel(p,PROJECTS,s),
+    change:(id,n,lots,reason)=>changeMaterial(s,id,n,lots,reason),
+    tank:p=>canTank(s,p),
+    pour:(p,litres)=>{
+      const tank=canTank(s,p),got=tank?Math.min(litres,Math.floor(tank.water[0]-drinkingReserve(s,tank))):0;
+      return got>0&&useWater(s,tank.id,got,true)?got:0;
+    },
     projectSpot:(p,resident)=>leisureSpot(s,resident,p),
     center:p=>({x:p.x+(footprint(p)[0]-1)/2,z:p.z+(footprint(p)[1]-1)/2}),
     sheltered:kind=>['shed','rain-shelter'].includes(kind)||!!COMMUNITY[kind]?.sheltered,
@@ -6217,7 +6292,7 @@ function restoreState(text, fail) {
          lift.start<=s.time && s.time-lift.start<1.15)
         r.handling={start:lift.start,lifting:true,facing:null};
       else delete r.handling;
-      r.cargo = carryingOutput || !!r.stockRun?.picked;
+      r.cargo = carryingOutput || !!r.stockRun?.picked || carriesGoods(r);
       if (r.unpack !== undefined) {
         const job = r.unpack;
         if (!job || !Number.isInteger(job.load) || job.load < 0 || job.load >= campLoads(s).length ||
@@ -6338,6 +6413,9 @@ function restoreState(text, fail) {
       ['Agreements',()=>validReaches(s)&&validCommons(s)&&migrateSoil(s)&&validSoil(s)],
       ['Community', () => validCommunity(s,PROJECTS)],
       ['Ties', () => validTies(s)],
+      ['Goats', () => validGoats(s,PROJECTS)],
+      ['Errands', () => validErrands(s,MATERIALS)],
+      ['Everyday places', () => validEveryday(s,MATERIALS)],
       ['FoodStorage', () => validFoodStorage(s,PROCESSES,MATERIALS)],
       ['ProductionAccounting', () => validProductionAccounting(s,PROCESSES)],
       ['Infrastructure', () => validInfrastructure(s)],
@@ -6414,7 +6492,7 @@ function restoreState(text, fail) {
   }
 }
 
-import {batchOrigin,batchGroups} from './food-storage.js';
+import {batchOrigin,batchGroups,addOrganicWaste} from './food-storage.js';
 
 import {validReaches,treatmentFactor} from './river-reaches.js';
 import {groundRect,inheritSoil,validSoil,migrateSoil} from './soil-memory.js';
@@ -6426,6 +6504,10 @@ import {quoteTrial,releaseQuote,settleQuote} from './trial-budget.js';
 import {gate,declined,councilStep,validCommons,recordDuty,adoptRules,signTrial,standingTrial,canHaul} from './commons.js';
 import {seedId} from './crops.js';
 import {seedUnits,setCropPlan} from './cultivation.js';
+import {everydayStep,holdForNeighbours,clearPlace,validEveryday} from './everyday-places.js';
+import {ateFromFridge,freePortions} from './shared-fridge.js';
+import {EVERYDAY_WALKS,URGENT,errandTurn,dropErrand,carriesGoods,errandLabel,validErrands} from './errands.js';
+import {goatStep,isGoatPen,validGoats} from './goat-escapes.js';
 import {cropTank,irrigationOffer,forgetWaterAccess,surveyWaterAccess} from './reserve.js';
 
 export function fieldCost(s,size,plan){

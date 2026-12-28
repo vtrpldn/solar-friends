@@ -15,7 +15,11 @@ import {reachMetres,coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} fr
 import {renderShelves} from './storage-ui.js';
 import {ANIMAL_RATIONS,PASTURE_CAPACITY,HERD_SIZE,headCount,rationFor} from './animal-care.js';
 import {showHerd} from './herd-look.js';
+import {showStrays} from './stray-look.js';
 import {renderQuintal} from './quintal-ui.js';
+import {everydaySignature} from './everyday-places.js';
+import {swapVisitors} from './swap-corner.js';
+import {renderEveryday} from './everyday-ui.js';
 import {renderSeedHouse} from './seed-house-ui.js';
 import {renderLeisure} from './leisure-ui.js';
 import {renderHusbandry} from './husbandry-ui.js';
@@ -805,7 +809,8 @@ function makeActor(r,index){
   return root;
 }
 const actors=s.people.map(makeActor);
-const visitors = createVisitors(scene, { world, finish: paintVillageModel });
+const visitors = createVisitors(scene, { world, finish: paintVillageModel,
+  extra: s => s.projects.flatMap(p => p.swap ? swapVisitors(s, p, footprint(p), MATERIALS) : []) });
 const utilityLights = [], emitters = new Map();
 scene.add(lampGlints);
 // Connection diagrams belong to the Water and Power lenses, not the world.
@@ -960,10 +965,11 @@ function syncBuildings() {
     if(entry?.standing===standing && (!p.felled || entry.fresh===stumpIsFresh(s,p) && entry.seedling===seedlingStep(s,p)))continue;
     const fraction = p.work / def.work;
     const cultivation=fraction>=1&&ensureCultivation(s,p);
-    const harvest=fraction>=1&&(p.key==='quintal'||p.key==='solar-dryer');
+    const everyday=fraction>=1&&everydaySignature(p,s);
+    const harvest=fraction>=1&&(!!everyday||p.key==='quintal'||p.key==='solar-dryer');
     const stand=fraction>=1?standSize(s,p):1;
     const drying=fraction>=1&&dryingSignature(s,p);
-    const farmSignature=drying||(stand<1?`stand:${stand}`:harvest?harvestSignature(p,s):cultivation&&cultivationSignature(p,s));
+    const farmSignature=drying||(stand<1?`stand:${stand}`:harvest?everyday||harvestSignature(p,s):cultivation&&cultivationSignature(p,s));
     let id = def.asset;
     if(GATHERING[p.key]&&(p.readyAt>s.time||(GATHERING[p.key].gatherLimit&&(p.extracted||0)>=GATHERING[p.key].gatherLimit)))id+='-gathered';
     if (p.key === "goat-pasture-empty" && p.stocked) id = "goat_pasture";
@@ -3610,6 +3616,7 @@ function renderSelection() {
     $("selected-name").textContent = projectLabel(p, PROJECTS,s);
     $("selected-name").dataset.hint = p.work >= PROJECTS[p.key].work ? BUILDING_HINTS[PROJECTS[p.key].kind] || '' : '';
     const changed=text=>{message(text);persist();refreshUI();};
+    renderEveryday($('everyday-place'),s,p,PROJECTS[p.key],changed);
     renderQuintal($('quintal-controls'),s,p,PROJECTS[p.key],$('production').value,changed);
     renderSeedHouse($('seed-house'),s,p,PROJECTS[p.key],changed);
     renderLeisure($('leisure'),s,p,PROJECTS[p.key],changed,(screen,options)=>management.open(screen,options));
@@ -4183,7 +4190,7 @@ function animateBuildings(dt,visual) {
   animalTime += elapsed * speed;
   for (const [id, entry] of buildings){
     if(entry.asset==='cineclube')projectShort(entry,id,s,visual.time);
-    if (entry.animals.length)
+    if (entry.animals.length && !showStrays(entry, animalTime + id * 2.73, elapsed * speed, world))
       animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, rationFor(entry.pen,entry.asset), PASTURE_CAPACITY);
     if(entry.asset==='hammock'){
       const fabric=entry.root.getObjectByName('rede');

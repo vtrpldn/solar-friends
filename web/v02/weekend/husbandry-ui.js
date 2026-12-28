@@ -6,6 +6,7 @@ import {DAY} from './weather.js';
 import {BIOLOGY} from './biological-production.js';
 import {disabledReason} from './disabled-info.js';
 import {growError, shrinkError, hatchError, hatchChicks, kidsError, raiseKids, cancelGrowth, setRanging, fruitInRange, CLUTCH} from './herds.js';
+import {askForLatch, strayText} from './goat-escapes.js';
 import {brl} from './money.js';
 import {pickupFare} from './physical-trade.js';
 import {PROCESSES, PROJECTS, MATERIALS, productionBlocker, queueProduction, addAnimals, removeAnimals, animalsInStock} from './simulation.js';
@@ -55,6 +56,14 @@ export function renderHusbandry(panel,s,p,kind,changed){
     $('grass-note').textContent=pasture.grazing
       ? 'Goats eat 1 kg of grass per visit when available. Otherwise they get a full stored ration.'
       : 'Resting grows grass twice as fast. Grazing can save 1 kg of fodder per visit.';
+  }
+  $('strays').hidden=!p.strays;
+  $('strays').textContent=strayText(p);
+  if(goats){
+    $('gate').textContent=p.latch===true?'Closes by itself':p.latch?'Spring latch at the next feeding':'Latched by hand';
+    $('latch').hidden=p.latch===true;
+    $('latch').textContent=p.latch?'Cancel the latch':'Fit a spring latch · 1 '+MATERIALS.hardware.name.toLowerCase();
+    $('latch').onclick=()=>changed(askForLatch(s,p)||(p.latch?'Whoever feeds the goats next will fit it.':'The gate stays as it is.'));
   }
   $('hens').hidden=goats;
   if(!goats){

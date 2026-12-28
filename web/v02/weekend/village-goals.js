@@ -50,7 +50,7 @@ export const CHAPTERS=[
     {id:'saving',title:'Save for a first home',why:'Keep a week of groceries aside and pay for the rest.',done:v=>v.homes>0||v.homeCost>0&&v.money>=v.homeCost+v.groceries,
       progress:v=>v.homeCost>0?steps(v.money,v.homeCost+v.groceries,brl(v.money)+' of '+brl(v.homeCost+v.groceries)+paceText(v)):null,act:{screen:'finances',label:'See finances'}},
     {id:'home',title:'Raise the first home',why:'Real walls, a real bed. The cheapest plan sleeps one; making materials here lowers the bill.',done:v=>v.homes>0,act:{category:'Homes & shelter',label:'Compare homes'}},
-    {id:'neighbours',title:'Bring the neighbours over',why:'A mutirão, a course or a festa. Goodwill brings hands for heavy work.',done:v=>v.met,act:{screen:'neighbours',label:'Open Neighbours'}},
+    {id:'neighbours',title:'Bring the neighbours over',why:'A mutirão, a course or a festa. Days of work are lent and returned between farms.',done:v=>v.met,act:{screen:'neighbours',label:'Open Neighbours'}},
     {id:'newcomer',title:'Welcome someone new',why:'A spare bed in a home lets you answer a letter.',done:v=>v.joined||v.people>v.founders,act:{screen:'neighbours',label:'Read the letters'}},
   ]},
   {id:'stand',title:'Stand on our own feet',goals:[

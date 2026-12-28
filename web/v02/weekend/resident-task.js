@@ -12,6 +12,7 @@ import {explainOrder,rankOf,startable} from './build-order.js';
 import {crewLimit,crewEfficiency} from './construction-logistics.js';
 import {projectLabel,inSentence} from './project-names.js';
 import {activeTrips} from './trip-state.js';
+import {errandPlan} from './errands.js';
 import {hoursLeft} from './track-works.js';
 import {discipline,disciplines,level,routine,shiftForecast} from './resident-decisions.js';
 
@@ -111,6 +112,8 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
   }else if(r.stockRun){
     why='I’m restocking a shelf so supplies are closer to where we use them.';
     next=r.stockRun.picked?'Put it on the shelf. Then: '+later:'Carry it over.';
+  }else if(r.errand){
+    ({why,next}=errandPlan(s,r));next+=' Then: '+later;
   }else if(job){
     const row=rows.find(o=>o.p===job),def=defs[job.key],loads=loadsFor?.(job)??0;
     why=buildingReason(s,r,row,rows,defs);

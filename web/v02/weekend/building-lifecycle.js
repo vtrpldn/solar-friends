@@ -33,6 +33,7 @@ export function removalError(s,id,mode,defs){
  if(!p||defs[p.key].natural||!['salvage','demolish'].includes(mode))return 'Choose a constructed building.';
  if(p.cultivation?.beds.some(b=>['planted','growing','harvestable'].includes(b.stage)))return 'Clear or harvest the standing crops before removing this site.';
  if(p.removal)return 'Resident dismantling is already queued.';
+ if(p.strays)return 'Wait until the goats are home.';
  const booking=eventSiteError(s,id);
  if(booking)return booking;
  if(p.pendingMaterials)return 'Wait for the purchased supplies to arrive before dismantling.';
@@ -132,6 +133,7 @@ export function removalStep(s,r,dt,api){
   api.invalidate(s);api.say(s,`${api.defs[p.key].name} relocated by residents.`);return true;
  }
  const {recovered,lost}=removalYield(p,api.defs,api.recipes,job.mode);
+ api.clearPlace?.(s,p);
  if(p.cultivation)api.leaveSoil?.(s,p,p.cultivation.beds);
  if(s.commons)s.commons.trials=s.commons.trials.filter(t=>t.site!==p.id);
  const remaining={...s,projects:s.projects.filter(a=>a.id!==p.id)};

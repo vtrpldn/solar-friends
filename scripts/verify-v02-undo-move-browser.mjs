@@ -10,8 +10,8 @@ assert.equal(moveProject(s,shop.id,50,50,0),'');
 // The destination was taken while residents were working.
 Object.assign(shop.removal,{work:shop.removal.required,blocked:true,recheckAt:s.time+1,status:'Move blocked. Another project occupies that space.'});
 addSite(s,'gathering',{x:50,z:50});
-ensureCommunity(s).owed=1;
-assert(bookFavour(s,s.people[0]));
+ensureCommunity(s).farms.acude.owed=1;
+assert(bookFavour(s,s.people[0],'acude'));
 s.view={paused:true,speed:1,position:[20,35,20],target:[1,2,3],zoom:1};
 const server=await serve();
 let browser;
@@ -31,7 +31,7 @@ try{
   await shot('favour');
   await keep.click();
   assert.equal(await keep.count(),0);
-  assert(await page.locator('[data-neighbour="send"]').isEnabled());
+  assert(await page.locator('[data-neighbour="send-acude"]').isEnabled());
   await page.keyboard.press('Escape');
   await page.keyboard.press('z');
   await page.locator('.visit-site[data-site="'+shop.id+'"]').click();

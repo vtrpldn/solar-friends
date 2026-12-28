@@ -7,4 +7,4 @@ export function cropStress(crop,moisture,dt,options){
  return crop.droughtDamage>=1?'failed':crop.droughtDamage>0?'damaged':moisture<.2?'wilting':'healthy';
 }
 export function validCropStress(c){return (c.drySeconds===undefined||Number.isFinite(c.drySeconds)&&c.drySeconds>=0)&&(c.droughtDamage===undefined||Number.isFinite(c.droughtDamage)&&c.droughtDamage>=0&&c.droughtDamage<=1);}
-export function cropCondition(c){return c.stage==='failed'?'Failed · clear and prepare this bed':c.droughtDamage>0?`Damaged · ${Math.round(c.droughtDamage*100)}% irreversible drought loss`:c.moisture<.2?'Wilting · restore irrigation':'Healthy';}
+export function cropCondition(c){return c.stage==='failed'&&c.grazed>=.85?'Eaten by the goats · clear and prepare this bed':c.stage==='failed'?'Failed · clear and prepare this bed':c.droughtDamage>0?`Damaged · ${Math.round(c.droughtDamage*100)}% irreversible drought loss`:c.moisture<.2?'Wilting · restore irrigation':'Healthy';}

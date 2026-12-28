@@ -1,10 +1,11 @@
 import {freePrograms} from './free-time.js';
 import {INDUSTRY} from './industry-defs.js';
+import {EVERYDAY_PLACES} from './everyday-defs.js';
 import {HOME_DESIGNS} from './home-designs.js';
 // Design targets only; production and resource rules remain separate.
 export const FUNCTIONAL_PROGRAM = {
   ...freePrograms,
-  ...Object.fromEntries(Object.entries(INDUSTRY).map(([id, def]) => [id, {
+  ...Object.fromEntries([...Object.entries(INDUSTRY), ...Object.entries(EVERYDAY_PLACES)].map(([id, def]) => [id, {
     site: def.size, shell: null, targetUsableArea: null, capacity: {}, requirements: def.description,
   }])),
   'fishing-pier':{site:[3,6],shell:null,targetUsableArea:null,capacity:{},requirements:'A 12 m boardwalk with a covered landing, a clear centre aisle and a berth for one canoe.'},

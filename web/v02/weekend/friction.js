@@ -15,14 +15,15 @@ export const DAY_HOURS = 4;
 export const COOLING = 3, APOLOGY = 25;
 const SOON = 20; // Strain at which someone notices they owe an apology.
 const TOLERATED = 3; // Nights a housemate lets pass in a fortnight.
-const HURT = {woken: 6, chores: 30, noise: 12, idle: 30};
+const HURT = {woken: 6, chores: 30, noise: 12, idle: 30, plate: 8};
 const REASONS = {
   woken: (by, to) => `${by} keeps coming in late and waking ${to}.`,
   chores: (by, to) => `${to} feels that ${by} left most of last week’s work to the others.`,
   noise: (by, to) => `${by} promised to come in quietly, then woke ${to} again.`,
+  plate: (by, to) => `${by} ate the portion ${to} had put a name on in the shared fridge.`,
   idle: (by, to) => `${by} promised ${to} a fairer share of the work, and it has not happened.`,
 };
-const PROMISES = {woken: 'quiet', noise: 'quiet', chores: 'share', idle: 'share'};
+const PROMISES = {plate: 'ask', woken: 'quiet', noise: 'quiet', chores: 'share', idle: 'share'};
 const SLOW_TO_APOLOGISE = ['Stubborn', 'Private', 'Reserved', 'Independent', 'Quiet'];
 
 const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
@@ -133,6 +134,12 @@ function weighTheWeek(s, today, say) {
 // Someone who promised a fairer share takes fewer breaks for the next fortnight.
 export const makingAmends = (s, r) => Object.values(s.ties?.pairs || {}).some(tie => promised(tie, r, 'share') && dayOf(s) - tie.talked < 14);
 
+// The last ready food in the shared fridge had someone else's name on it.
+export function tookPlate(s, by, to, say) {
+  if (!by || !to || by === to || promised(ensureTie(s, by, to), by, 'ask')) return;
+  hurt(s, by, to, 'plate', say);
+}
+
 export const talkAsked = (s, a, b) => !!s.ties?.asked.includes(key(a.id, b.id));
 // The player suggests a talk. It comes sooner than it would have, and settles no more.
 export function askToTalk(s, a, b) {
@@ -155,12 +162,13 @@ export function clearTheAir(s, a, b) {
   const by = nameOf(s, tie.by), to = nameOf(s, tie.by === a.id ? b.id : a.id);
   tie.talked = dayOf(s); tie.promise = PROMISES[tie.reason]; tie.promiser = tie.by; delete tie.woken;
   // Small things are settled between the two of them.
-  if (tie.told >= tie.since) s.ties.news.push(`${by} apologised to ${to}, and promised ${tie.promise === 'quiet' ? 'to come in quietly from now on' : 'to do a fairer share'}.`);
+  if (tie.told >= tie.since) s.ties.news.push(`${by} apologised to ${to}, and promised ${{quiet: 'to come in quietly from now on', share: 'to do a fairer share', ask: 'to ask before eating a labelled portion'}[tie.promise]}.`);
   tie.since = tie.talked;
   ease(s, pair, APOLOGY);
 }
 // The one at fault speaks first.
 const talks = {
+  plate: ['The plate with your name on it. That was me.', 'I was looking forward to it all morning.', 'There was nothing else ready. I should have asked.', 'Ask me next time. I’d have halved it.'],
   woken: ['I keep waking you when I come in. I’m sorry.', 'I lie there until two after that.', 'I’ll leave my boots outside and use the small lamp.', 'That would help. Thank you for saying it.'],
   noise: ['I said I’d be quiet, and I wasn’t.', 'You were falling over. I was still angry.', 'I’ll come home before I get that tired.', 'All right.'],
   chores: ['I left you with too much last week.', 'I noticed. I didn’t know how to say it.', 'I’ll take my share this week.', 'Then I’ll stop counting.'],
@@ -241,7 +249,7 @@ export function validTies(s) {
         !(tie.hours >= 0 && tie.hours <= DAY_HOURS) || !(tie.strain >= 0 && tie.strain <= 100) ||
         !['last', 'since', 'told', 'talked', 'wokenDay'].every(k => optional(tie[k], past)) || !optional(tie.woken, whole) ||
         !optional(tie.reason, v => Object.hasOwn(REASONS, v)) || (tie.strain > 0) !== (tie.reason !== undefined) || tie.reason && (!ids.includes(tie.by) || tie.since === undefined || tie.last === undefined) ||
-        !optional(tie.promise, v => ['quiet', 'share'].includes(v) && ids.includes(tie.promiser) && tie.talked !== undefined)) return false;
+        !optional(tie.promise, v => ['quiet', 'share', 'ask'].includes(v) && ids.includes(tie.promiser) && tie.talked !== undefined)) return false;
   }
   t.asked = t.asked.filter(pair => Object.hasOwn(t.pairs, pair));
   return true;

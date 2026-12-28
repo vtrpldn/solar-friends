@@ -5,6 +5,7 @@ import {projectLabel} from './project-names.js';
 import {CROPS, harvestExpired} from './cultivation.js';
 import {cropCycle, CROP_CARE, GAME_DAY} from './biological-production.js';
 import {HOUR} from './weather.js';
+import {strayText} from './goat-escapes.js';
 import {ANIMAL_RATIONS, canGraze, daysOfCare, rationFor} from './animal-care.js';
 
 // Beds and whole-site crops both wilt below 20% moisture. Only dry soil below
@@ -60,7 +61,7 @@ function animalShortage(s, p, kind, job, deliveringWater) {
 
 // Every affected site, worst first.
 export function farmIssues(s) {
-  if (s.mode === 'sandbox' || s.stage !== 'playing') return {dry: [], hungry: []};
+  if (s.mode === 'sandbox' || s.stage !== 'playing') return {dry: [], hungry: [], loose: []};
   const crops = new Map(), deliveries = new Set(), jobs = new Map();
   for (const op of s.operations || []) {
     if (op.done) continue;
@@ -71,7 +72,7 @@ export function farmIssues(s) {
         s.time - op.ripeAt < 2 * cropCycle(s,op.recipe).window * GAME_DAY) crops.set(op.site, op);
   }
   for (const job of s.upkeep?.jobs || []) if (job.care && !job.done) jobs.set(job.target, job);
-  const dry = [], hungry = [];
+  const dry = [], hungry = [], loose = [];
   for (const p of tendedProjects(s, PROJECTS)) {
     const def = PROJECTS[p.key];
     if (p.removal || p.felled || p.work < def.work) continue;
@@ -79,18 +80,19 @@ export function farmIssues(s) {
       const issue = dryPlanting(s, p, crops.get(p.id));
       if (issue) dry.push(issue);
     }
-    if (p.animalCare) {
+    if (p.strays?.seen) loose.push({p, urgent: !!p.strays.browsing, detail: `${projectLabel(p, PROJECTS, s)} · ${strayText(p)}`});
+    else if (p.animalCare) {
       const issue = animalShortage(s, p, def.kind, jobs.get(p.id), deliveries.has(p.id));
       if (issue) hungry.push(issue);
     }
   }
   dry.sort((a, b) => b.loss - a.loss || a.moisture - b.moisture);
   hungry.sort((a, b) => a.hours - b.hours || a.health - b.health);
-  return {dry, hungry};
+  return {dry, hungry, loose};
 }
 
 export function farmAlerts(s) {
-  const {dry, hungry} = farmIssues(s);
+  const {dry, hungry, loose} = farmIssues(s);
   const alerts = [];
   function add(id, list, title, action, delay, brief) {
     if (!list.length) return;
@@ -98,6 +100,7 @@ export function farmAlerts(s) {
     alerts.push({id, severity: urgent ? 'urgent' : 'warning', title: title + (list.length > 1 ? ` at ${list.length} sites` : ''),
       detail, action, screen: 'inspect', options: {siteId: p.id, bedId}, delay: urgent ? 0 : delay, keys: list.map(i => 'p' + i.p.id), ...(brief && {brief})});
   }
+  add('goats-out', loose, 'The goats are out', 'Inspect pen', 0);
   add('dry-crops', dry, dry[0]?.urgent ? 'Damaged crops need water' : 'Crops are wilting', 'Inspect crops', 2 * HOUR);
   const settled = hungry.filter(i => !i.arriving);
   if (settled.length) add('animal-care', settled, 'Livestock need care', 'Inspect pen', 0);

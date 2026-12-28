@@ -59,6 +59,7 @@ export function workInHand(s, r) {
   if (r.needTask) return null;
   if (r.unpack && s.unpack) return {kind: 'unpack', thing: s.unpack};
   if (r.stockRun) return {kind: 'stock', thing: r.stockRun};
+  if (r.errand) return {kind: 'errand', thing: r.errand};
   const op = s.operations?.find(o => o.id === r.operation && !o.done);
   if (op) return {kind: 'operation', thing: op};
   const site = s.projects.find(p => p.id === r.removalJob && p.removal);
@@ -113,7 +114,7 @@ export function workNearby(s, r, rules) {
 
 /** Why the workday rules keep this resident off a job right now, or ''. */
 export function workBlocked(r, {kind, thing}, pending, matches) {
-  if (carrying(r) || ['talk', 'stock'].includes(kind)) return '';
+  if (carrying(r) || ['talk', 'stock', 'errand'].includes(kind)) return '';
   if (r.energy < 25) return r.name + ' is too tired to work.';
   if (!pending.offDuty || kind === 'unpack' || (kind === 'care' && thing.care)) return '';
   if (kind === 'operation' && (

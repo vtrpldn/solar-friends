@@ -192,7 +192,7 @@ export function villageAlerts(s, needs) {
   });
   if (gathering) add('mutirao', false, 'Mutirão has no work left',
     'The planned build no longer needs help. ' + (clock(s.time).absoluteDay < gathering.day
-      ? 'Cancel before the day to protect goodwill.' : 'The neighbours have already set out.'),
+      ? 'Cancel before the day, or the neighbours’ day is still owed.' : 'The neighbours have already set out.'),
     'Review event', 'neighbours', {section: 'mutirao'});
   return alerts;
 }

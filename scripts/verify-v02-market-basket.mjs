@@ -93,8 +93,8 @@ function reserve(s,id) {
 {
   const {s}=village({food:{corn:1},emergencyFood:false});
   const o=reserve(s,'corn');
-  ensureCommunity(s).owed=1;
-  assert(bookFavour(s,s.people[0]));
+  ensureCommunity(s).farms.acude.owed=1;
+  assert(bookFavour(s,s.people[0],'acude'));
   tick(s,.5);
   assert(work(s).favour&&!work(s).exports);
   assert.equal(o.status,'queued');

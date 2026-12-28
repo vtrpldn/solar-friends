@@ -188,7 +188,7 @@ export function workingMachine(s,node) {
     ['Working','Waiting for power'].includes(o.status) && !o.biogas && s.people.some(r=>r.operation===o.id && ['produce','blocked'].includes(r.action) && r.energy>=25 && !r.sleepUntil));
 }
 function hasBuiltInPower(kind) {
-  return !!POWER_LOAD[kind] || kind === "solar_farm" || kind === "hydro" || kind === "home" || kind === "camp";
+  return !!POWER_LOAD[kind] || kind === "solar_farm" || kind === "hydro" || kind === "home" || kind === "camp" || kind === "shared-fridge";
 }
 // Capability, not instantaneous demand: lights still have a switch in daylight,
 // and pumps still have one while their tanks are empty or their pipes disabled.
@@ -341,7 +341,7 @@ export function syncProjectNode(sys, p, defs) {
   if(kind==='goat_pasture'&&node.capacity[0]<40)node.capacity[0]=40;
   if (p.key === 'goat-pasture-empty') emptyPens.set(node, p);
   if(kind==='water-pump' && (p.desalination || node.desalination))node.desalination=!!p.desalination;
-  if(kind==='kitchen'){node.coldStorage=!!p.coldStorage;node.coolingEnabled=p.coolingEnabled!==false;}
+  if(kind==='kitchen'||kind==='shared-fridge'){node.coldStorage=kind==='shared-fridge'||!!p.coldStorage;node.coolingEnabled=p.coolingEnabled!==false;}
   if(kind==='home'){node.solarUpgrade=!!p.solarUpgrade;node.battery=p.solarUpgrade?4*batteryHealth:0;if(node.charge>node.battery){sys.account.curtailed+=node.charge-node.battery;node.charge=node.battery;}}
   if(kind==='water-storage' && (node.kind!==kind || node.capacity[0]<500)) {
     // Existing starter tanks become passive without destroying stored water.
@@ -549,7 +549,7 @@ export function useWater(s, node, amount, irrigation = false) {
 }
 const powerPriority = {
   "water-pump": 0, river: 0, well: 0, camp: 0, eco_toilet: 1,
-  home: 2, streetlight: 3, kitchen: 4, workshop: 5,
+  home: 2, streetlight: 3, kitchen: 4, "shared-fridge": 4, workshop: 5,
 };
 const WATER_PROCESSOR_KINDS = new Set([
   'groundwater-well', 'water-pump', 'rain-barrel', 'well', 'calcadao', 'wetland', 'banana_treatment', 'biodigester',

@@ -297,6 +297,7 @@ export function advanceNeed(s,r,dt,api) {
     if((task.shelf&&!pantry)||!eatMeal(s,pantry,true,r)){
      release(r);r.needBlocked='No serving left here. Looking for food elsewhere.';r.needRetryAt=s.time+3;r.noMealUntil=s.time+MEAL_RETRY;return true;
     }
+    api.ate?.(r,pantry);
     // Settle the portion at pickup. Interrupting the walk cannot erase it.
     task.plated=true;
     countMeal(s,r,api);
@@ -339,6 +340,7 @@ export function advanceNeed(s,r,dt,api) {
   if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
   if((task.shelf&&!shelf)||!eatMeal(s,shelf,true,r)){r.noMealUntil=s.time+MEAL_RETRY;return retry('No serving left here. Looking for food elsewhere.');}
+  api.ate?.(r,shelf);
   countMeal(s,r,api);
   r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
   }

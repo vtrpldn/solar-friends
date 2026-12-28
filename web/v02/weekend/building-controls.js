@@ -162,7 +162,7 @@ export function directoryActions(host,s,p,recipes,changed){
 
 const pages={
   Overview:'site-action selected-benefit utility-planning construction-summary priority cancel-project cancel-project-note copy-building',
-  Operations:'production-controls husbandry leisure seed-house quintal-controls',
+  Operations:'production-controls husbandry leisure seed-house quintal-controls everyday-place',
   Storage:'local-shelves intake-control',
   Maintenance:'schedule-service service-rule maintenance-info move remove-building undo-removal',
 };
@@ -199,7 +199,7 @@ export function createInspector(){
       return;
     }
     const complete=p.work>=def.work;
-    const special=['husbandry','leisure','seed-house','quintal-controls'].some(id=>!byId(id).hidden);
+    const special=['husbandry','leisure','seed-house','quintal-controls','everyday-place'].some(id=>!byId(id).hidden);
     buttons.Operations.hidden=!complete||!!p.removal||(!special && byId('production-controls').hidden);
     buttons.Storage.hidden=byId('local-shelves').hidden;
     buttons.Maintenance.hidden=false;
