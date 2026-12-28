@@ -179,8 +179,8 @@ for(const id of ['bento','nina']){
  const workers=s.people.filter(r=>['bento','nina'].includes(r.id));
  for(const r of workers)r.outsideJobEnabled=true;
  found(s);
- ensureCommunity(s).owed=1;
- assert(bookFavour(s,workers.find(r=>r.id===id)));
+ ensureCommunity(s).farms.acude.owed=1;
+ assert(bookFavour(s,workers.find(r=>r.id===id),'acude'));
  advance(s,{seconds:5*HOUR,dt:1});
  const resumed=load(s);
  advance(resumed,{seconds:HOUR,dt:1});

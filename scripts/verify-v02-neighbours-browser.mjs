@@ -6,7 +6,7 @@ import {PROJECTS,tick} from '../web/v02/weekend/simulation.js';
 import {planEvent} from '../web/v02/weekend/village-life.js';
 
 const {s,sites:[hall]}=village({buildings:['community-hall','home-shared']});
-assert.equal(planEvent(s,'festa',{site:hall.id,day:0,guests:1},PROJECTS),'');
+assert.equal(planEvent(s,'festa',{site:hall.id,day:0,farms:['acude']},PROJECTS),'');
 assert.equal(planEvent(s,'course',{site:hall.id,day:5,teacher:'iara'},PROJECTS),'');
 s.time=8*HOUR;
 tick(s,.1);
@@ -23,7 +23,7 @@ try{
   await page.click('[data-page-section=invite]');
   const planned=page.locator('#management-stats div').filter({hasText:'Planned'}).locator('strong');
   assert.equal(await planned.innerText(),'1');
-  assert.match(await page.innerText('[data-booking="1"]'),/happening now.*1 neighbour$/);
+  assert.match(await page.innerText('[data-booking="1"]'),/happening now.*3 neighbours from Sítio do Açude$/);
   await page.click('[data-neighbour="cancel-2"]');
   assert.equal(await planned.innerText(),'0');
   assert.match(await page.innerText('.application-letter'),/I know Iara/);

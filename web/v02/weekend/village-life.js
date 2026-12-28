@@ -171,7 +171,7 @@ export function cancelEvent(s, id, say) {
   // Calling it off with a day's notice costs nothing. On the day the helpers have already
   // left their own work, and the day they gave up is owed all the same.
   const late = event.guests > 0 && clock(s.time).absoluteDay >= event.day;
-  if (late && event.kind === 'mutirao') lendDays(s, event.farms, n => `${counted(n, 'person')} set out for your mutirão, and it was called off that morning.`);
+  if (late && event.kind === 'mutirao') lendDays(s, event.farms, n => `${counted(n, 'person', 'people')} set out for your mutirão, and it was called off that morning.`);
   c.events = c.events.filter(e => e !== event);
   fieldNote(s,'gathering',EVENT_KINDS[event.kind].name+' called off.');
   say?.(s, `${EVENT_KINDS[event.kind].name} called off${late ? event.kind === 'mutirao' ? '. The neighbours had already set out, and their day is still owed' : '. The neighbours had already set out' : ''}.`);
@@ -307,7 +307,7 @@ function prepareFire(s, e) {
 function start(s, e, defs, say) {
   const c = ensureCommunity(s), place = s.projects.find(p => p.id === e.site), rule = EVENT_KINDS[e.kind];
   const fail = (text, cameAnyway) => {
-    if (cameAnyway && e.kind === 'mutirao') lendDays(s, e.farms, n => `${counted(n, 'person')} came for a mutirão that could not happen.`);
+    if (cameAnyway && e.kind === 'mutirao') lendDays(s, e.farms, n => `${counted(n, 'person', 'people')} came for a mutirão that could not happen.`);
     e.phase = 'done';
     recordEvent(c, e, text); say(s, text);
   };
@@ -342,14 +342,14 @@ function finish(s, e, defs, say) {
   const c = ensureCommunity(s), place = s.projects.find(p => p.id === e.site);
   let text;
   if (e.kind === 'mutirao') {
-    lendDays(s, e.farms, n => e.worked ? `${counted(n, 'person')} worked at your mutirão${e.unfed ? ', and some went home without lunch' : ''}.` : `${counted(n, 'person')} came to a mutirão with nothing to build with.`);
+    lendDays(s, e.farms, n => e.worked ? `${counted(n, 'person', 'people')} worked at your mutirão${e.unfed ? ', and some went home without lunch' : ''}.` : `${counted(n, 'person', 'people')} came to a mutirão with nothing to build with.`);
     if(!e.worked){
       e.phase='done';
       const note=`Mutirão ended without progress. The neighbours gave up their day for nothing, and the village owes ${counted(e.guests,'day')} all the same.`;
       recordEvent(c,e,note);say(s,note);return;
     }
     const hours = e.worked / HOUR, share = place && defs[place.key] ? e.worked / defs[place.key].work : 0;
-    text = `Mutirão over: ${counted(e.guests,'neighbour')} gave ${counted(hours,'hour')} of work${share >= .01 ? `, ${Math.round(share * 100)}% of the building` : ''}${e.wet > HOUR ? ', slowed by rain' : ''}${e.unfed ? `; ${e.unfed} went home hungry` : ''}. The village owes ${Object.entries(e.farms).map(([id, n]) => `${FARMS[id].name} ${counted(n, 'day')}`).join(', ')}.`;
+    text = `Mutirão over: ${counted(e.guests,'neighbour')} gave ${counted(hours,'hour')} of work${share >= .01 ? `, ${Math.round(share * 100)}% of the building` : ''}${e.wet > HOUR ? ', slowed by rain' : ''}${e.unfed ? `; ${e.unfed} went home hungry` : ''}. The village owes ${Object.entries(e.farms || {}).map(([id, n]) => `${FARMS[id].name} ${counted(n, 'day')}`).join(', ')}.`;
     for (const r of s.people) rememberShared(s, r, `Neighbours came for a mutirão. ${profileFor(r).traits.includes('Reserved') ? 'So many hands; it was good, and a lot.' : 'Many hands made the day feel light.'}`);
   }
   if (e.kind === 'course') {

@@ -3,7 +3,9 @@ import {village,addSite,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {PROJECTS,MATERIALS,applicants,save,restore,restoreWithReason,materialCount} from '../web/v02/weekend/simulation.js';
 import {CAST} from '../web/v02/residents/roster.js';
 import {askToTalk,atOdds,cameHome,clearTheAir,friendToCheer,frictionStep,grow,homeWish,makingAmends,removeTies,shareTime,strainBetween,strainReason,talkAsked,villageTies,APOLOGY,CLOSE,CLOSE_HOURS,DAY_HOURS,FRIENDS,FRIEND_HOURS} from '../web/v02/weekend/friction.js';
-import {answerRequest,declineRequest,goodwillTier,priceFactor,requestStep,seedReturn,weeklyLetters,REQUEST_DAYS,REQUEST_EVERY} from '../web/v02/weekend/goodwill.js';
+import {FARMS,FARM_IDS,farmOf,farmsStep,seedReturn,FENCE_STORM,FENCE_DAYS} from '../web/v02/weekend/neighbours.js';
+import {weeklyLetters,LETTER_DAYS} from '../web/v02/weekend/village-life.js';
+import {stormOn} from '../web/v02/weekend/storms.js';
 import {currentDream,dreamsDone,dreamsFor,DREAM_GAP} from '../web/v02/weekend/dreams.js';
 import {assignmentScore} from '../web/v02/weekend/resident-decisions.js';
 import {aspirationStatus,conversationFor,conversationPartners,finishConversation,noticeAspiration} from '../web/v02/weekend/resident-mind.js';
@@ -115,33 +117,29 @@ const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.key
  iara.needs.social=20;assert.equal(conversationPartners(s,iara)[0],bento);
 }
 
-// Goodwill: a new village is on neutral terms, and both ends of the scale matter.
+// No score stands between the village and the town: the stall pays everyone the same, the seed
+// bank's terms follow loans given back, and letters follow who has been to the village lately.
 {
  const {s}=village({materials:{beans:0},food:{beans:200}}),c=ensureCommunity(s);
  s.time=at(8,10);
- const quote=()=>tradeQuote(s,'beans',MATERIALS,materialCount).cents;
- assert.equal(goodwillTier(s),2);assert.equal(priceFactor(s),1);assert.equal(seedReturn(s),3);assert.equal(applicants(s).length,3);
- const usual=quote();
- c.goodwill=85;assert.equal(quote(),Math.round(usual*1.1));assert.equal(seedReturn(s),2);assert.equal(applicants(s).length,weeklyLetters(s));assert.equal(weeklyLetters(s),5);
+ const quote=()=>tradeQuote(s,'beans',MATERIALS,materialCount).cents,usual=quote();
+ assert.equal(seedReturn(s),3);assert.equal(weeklyLetters(s),2);assert.equal(applicants(s).length,2);
+ for(const id of FARM_IDS)farmOf(s,id).owed=-FARMS[id].hands;assert.equal(quote(),usual);
+ for(const id of FARM_IDS)Object.assign(farmOf(s,id),{owed:6,letDown:true});assert.equal(quote(),usual,'what the farms think does not move town prices');
  for(const [id,item] of Object.entries(MATERIALS))if(item.quantity&&item.price&&!tradeQuote(s,id,MATERIALS,()=>1000).error)assert(tradeQuote(s,id,MATERIALS,()=>1000).cents<item.price*100,id+': no buying to sell');
- c.goodwill=5;assert.equal(quote(),Math.round(usual*.9));assert.equal(seedReturn(s),0);assert.equal(applicants(s).length,1);
- // Neighbours ask in turn; helping is paid for and remembered, refusing is free.
- c.goodwill=40;delete c.askedDay;delete c.request;const lines=[],say=(_,t)=>lines.push(t);
- s.time=at(20,10);requestStep(s,say);assert(!c.request);
- const seen=new Set();
- for(let i=1;i<=3;i++){
-  s.time=at(20+i*REQUEST_EVERY,10);requestStep(s,say);assert(c.request);seen.add(c.request.kind);
-  assert(restore(save(s)));
-  const {kind,amount}=c.request,before=c.goodwill,beans=s.materials.beans,wood=s.wood,owed=c.owed;
-  if(kind==='timber'){s.wood=0;assert.match(answerRequest(s),/0 pieces/);assert(c.request);s.wood=10;}
-  assert.equal(answerRequest(s),'');assert(c.goodwill>before);assert(!c.request);
-  if(kind==='timber')assert.equal(s.wood,10-amount);
-  if(kind==='hands')assert.equal(c.owed,owed+1);
+ c.lastGuestFestaDay=6;assert.equal(weeklyLetters(s),3);c.lastCourseDay=5;assert.equal(weeklyLetters(s),4);assert.equal(applicants(s).length,4);
+ s.time=at(6+LETTER_DAYS+1,10);assert.equal(weeklyLetters(s),2,'word fades after a month without guests');
+ // A storm that brings fence down at Boa Vista is the same storm the village had.
+ const lines=[],say=(_,t)=>lines.push(t);for(const id of FARM_IDS)Object.assign(farmOf(s,id),{owed:0,letDown:undefined});
+ let stormy=0;
+ for(let day=40;day<400;day++){
+  s.time=at(day,10);farmsStep(s,say);
+  const ask=farmOf(s,'boa-vista').ask,storm=stormOn(s,day-1);
+  if(ask&&/fence/.test(ask.why)&&ask.until===day+FENCE_DAYS-1){stormy++;assert(storm&&storm.severity>=FENCE_STORM,'day '+day);}
+  assert(restore(save(s)),'day '+day);
  }
- assert.equal(seen.size,3);
- const settled=c.goodwill;
- s.time=at(20+4*REQUEST_EVERY,10);requestStep(s,say);declineRequest(s);assert.equal(c.goodwill,settled);
- s.time=at(20+5*REQUEST_EVERY,10);requestStep(s,say);s.time+=(REQUEST_DAYS+1)*DAY;requestStep(s,say);assert(!c.request);assert.equal(c.goodwill,settled);assert.match(lines.at(-1),/elsewhere/);
+ assert(stormy>0,'a year has at least one fence-breaking storm');assert(lines.some(t=>/could use a day of help/.test(t)));
+ assert(FARM_IDS.every(id=>!farmOf(s,id).letDown),'a favour not given is not held against the village');
 }
 
 // Dreams: everyone has three, they arrive a season apart, and stay in the save.
@@ -205,4 +203,4 @@ const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.key
  caua.downtime={site:p.id,slot:0};
  assert.match(replyTo(s,iara,p).why,/rather not sit with Cauã/);
 }
-console.log('PASS friendship over time, strain and making up, choices, goodwill terms and requests, follow-up dreams, venue character, cards and invitations');
+console.log('PASS friendship over time, strain and making up, choices, farms, town prices and letters, follow-up dreams, venue character, cards and invitations');
