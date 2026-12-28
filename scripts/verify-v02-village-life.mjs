@@ -58,7 +58,7 @@ assert.equal(handsFor(s,'boa-vista',12).hands,4,'they lend twice over to people 
 until(7,1);assert(s.community.history.some(h=>h.kind==='roda'),'a roda was held on Sunday');
 assert(s.community.minutes&&s.community.minutes.day===6);
 
-// Festa on a weekday evening: friends and neighbours gather, and goodwill grows.
+// Festa on a weekday evening: friends and neighbours gather, and the family is known afterwards.
 assert.equal(planEvent(s,'festa',{site:fire.id,day:9,farms:['boa-vista']},PROJECTS),'');
 until(9,19);assert.equal(communityVisitors(s).length,6);
 const festa=s.community.events.find(e=>e.kind==='festa');assert(Object.keys(festa.present||{}).length>=3,'most friends came to the festa');

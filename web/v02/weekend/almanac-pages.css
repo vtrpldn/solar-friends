@@ -264,3 +264,17 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
 #management #neighbours-screen .neighbour-card .roda-question { border:0; flex:1 0 100%; padding:14px; border-radius:12px; background:#fff7df; line-height:1.5; }
 #management #neighbours-screen .neighbour-card .roda-question p { margin:4px 0 10px; }
 #management #neighbours-screen .neighbour-card .roda-question button { margin:4px 0 0; }
+/* The farms along the road: one row each, with what is owed and what they last remember. */
+#management #neighbours-screen .neighbour-farms {display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; align-items:start;}
+#management #neighbours-screen .neighbour-farms > h3 {grid-column:1/-1;}
+#management #neighbours-screen .neighbour-farm {display:flex; flex-direction:column; gap:5px; padding:12px 14px; border:1px solid var(--rule); border-radius:10px; background:#fbf8ea;}
+#management #neighbours-screen .neighbour-farm strong {font-size:15px;}
+#management #neighbours-screen .neighbour-farm p {margin:0; font-size:13px; line-height:1.45;}
+#management #neighbours-screen .neighbour-farm :is(.farm-owed,.farm-ask) {font-weight:650;}
+#management #neighbours-screen .neighbour-farm .farm-ask {color:#7a4a12;}
+#management #neighbours-screen .neighbour-farm .farm-memory {color:#5d5a48; font-style:italic;}
+#management #neighbours-screen .neighbour-farm :is(button,select) {margin-top:4px;}
+#management #neighbours-screen .farm-picker {flex-basis:100%; margin:0; padding:8px 12px; border:1px solid var(--rule); border-radius:8px;}
+#management #neighbours-screen .farm-picker legend {font-size:13px; font-weight:650; padding:0 4px;}
+#management #neighbours-screen .farm-picker label {display:block; width:auto; font-size:13px; font-weight:400; padding:3px 0;}
+#management #neighbours-screen .farm-picker input {margin-right:6px;}
