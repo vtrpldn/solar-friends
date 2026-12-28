@@ -68,7 +68,7 @@ import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, outsideWorkSt
 import {communityStep, validCommunity, eventSiteError, weeklyLetters} from "./village-life.js";
 import {forGuests, guestLetters, guestStatus, guestStep, prepareRecipe, setGuestPlace as openToGuests, toPrepare, validGuestStays} from "./guest-stays.js";
 import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
-import {leisureHour,validInvitation} from './leisure.js';
+import {leisureHour,validInvitation,reserveLeisure} from './leisure.js';
 import {coolStoredFood} from './cold-storage.js';
 import {shadeStoredFood} from './camp-buildings.js';
 import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,foodStorageStep,mealAllowance,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
@@ -106,7 +106,7 @@ import {buildOrder,takeStock,tidyQueue,putFirst,unqueue,shiftQueued,sortByOrder,
 import {needsTimeOff,countWeariness,validTimeOff} from './time-off.js';
 import {assignmentScore,discipline,level,practise,migratePractice,shiftForecast,validDecisions} from './resident-decisions.js';
 import {noticeAspiration,validMind} from './resident-mind.js';
-import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, canWash, inviteConversation, mealToTry } from "./resident-needs.js";
+import { ensureNeeds, decayNeeds, chooseNeed, advanceNeed, validNeeds, cancelNeed, canWash, inviteConversation, mealToTry, SERVICES } from "./resident-needs.js";
 import { validTerrainVertices } from "./terraform.js";
 import { ROAD_SHIFT } from "./road-layout.js";
 import { roadLine } from "./placement-helpers.js";
@@ -5510,34 +5510,94 @@ const groundSpotFor=s=>(r,center,index,privateBreak=false,reserveBreaks=false)=>
   }
   return null;
 };
+// Where a resident goes for each need, and how they get there.
+const needApiFor=(s,sites)=>({
+  ate:(r,shelf)=>{if(shelf&&shelf.key==='shared-fridge')ateFromFridge(s,shelf,r,say);},
+  firstMeal:r=>{
+    if(s.mode==='sandbox')return;
+    const text=`${r.name} is the first to eat a meal on our own land.`;
+    fieldNote(s,'arrival',text,[r.id]);
+    say(s,`${text} ${counted(foodPortions(s),'portion')} left in the stores.`);
+  },
+  sites,
+  route: (r,point)=>route(s,r,point),
+  go: (r,point)=>go(s,r,point),
+  serviceSpot: (node,r)=>utilitySpot(s,node,r),
+  camp: ()=>campLocation(s)||s.stock,
+  latrine:r=>freeLatrine(s,r),
+  pantry: r=>mealShelf(s,r),
+  mealDoor:buildingFront,
+  mealOpen:p=>!p.removal&&p.work>=PROJECTS[p.key].work&&s.infrastructure.nodes[p.id]?.enabled!==false,
+  mealSize:footprint,
+  shade:center=>s.projects.filter(p=>p.natural&&!p.felled&&PROJECTS[p.key].kind==='wild-tree'&&
+    Math.hypot(p.x-center.x,p.z-center.z)<6).slice(0,2),
+  // Meals are eaten at the table canopy or the camp kitchen once there is one.
+  mealPlace: (r)=>tendedProjects(s,PROJECTS).filter(p=>['table-canopy','camp-kitchen'].includes(p.key)&&p.work>=PROJECTS[p.key].work&&!p.removal)
+    .sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z)||a.id-b.id)[0]||null,
+  river: (r)=>nearestRiverAccess(s,r),
+  groundSpot: groundSpotFor(s),
+});
+// The walks the Access and Comfort views show. Places and routes are chosen by the rules residents
+// follow, so ask about a copy of the village with nobody in it (walk-views.js): a route asked for
+// here would otherwise stay in the residents' own cache and change where they walk later.
+export function onLand(view,measure){
+  const previous=activeNavigation;
+  activeNavigation=prepareNavigation(view);
+  try{return measure(activeNavigation);}finally{activeNavigation=previous;}
+}
+const walkAlong=(from,path)=>{
+  const points=[{x:from.x,z:from.z},...path];
+  return {points,cells:points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-points[i].x,p.z-points[i].z),0)};
+};
+// From the shared supplies to where people work at a site. Null when nobody can get there.
+export function supplyWalk(view,p){
+  const from=view.stock,done=p.work>=PROJECTS[p.key].work;
+  const spot=done&&accessGeometry(p,PROJECTS[p.key],footprint(p)).work.find(t=>!occupied(view,t.x,t.z)&&route(view,from,t))||workSpot(view,from,p);
+  const path=spot&&route(view,from,spot);
+  return path?walkAlong(from,path):null;
+}
+// From a home's door to a meal, a wash, a toilet and something to do. Each answer has the walk and
+// the place it leads to, or says whether a place is missing or only out of reach.
+export function homeWalks(view,home){
+  const door=buildingFront(home),r={id:home.id,home:home.id,x:door.x,z:door.z};
+  const api=needApiFor(view,tendedProjects(view,PROJECTS));
+  const to=(kind,spot,place)=>{
+    const path=spot&&route(view,r,spot);
+    return path?{kind,...place,walk:walkAlong(r,path)}:null;
+  };
+  // Residents try places nearest first, as the crow flies, and take the first they can walk to.
+  const seek=(kind,suits,fallback)=>{
+    const places=nodeIndex(view.infrastructure).live.filter(n=>n.enabled&&suits(view,n))
+      .sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z));
+    for(const node of places){
+      if(node.id===home.id)return {kind,home:true,walk:{points:[],cells:0}};
+      const site=COMMUNITY[node.kind]?.leisure&&projectById(view,PROJECTS,node.id);
+      const found=to(kind,site?reserveLeisure(view,r,site,api.route)?.target:api.serviceSpot(node,r),{site:node.id});
+      if(found)return found;
+    }
+    return fallback?.()||{kind,blocked:places.length>0};
+  };
+  const shelf=api.pantry(r),table=api.mealPlace(r);
+  const meals=shelf?.site.id===home.id?{kind:'meals',home:true,walk:{points:[],cells:0}}:
+    shelf?to('meals',shelf.spot,{site:shelf.site.id}):
+    to('meals',api.groundSpot(r,table||view.stock,0),table?{site:table.id}:{name:'shared supplies'});
+  const camp=view.infrastructure.nodes[0];
+  return [
+    meals||{kind:'meals',blocked:true},
+    seek('washing',SERVICES.wash,()=>{
+      const bank=view.hydrology?.river>=1&&api.river(r);
+      return bank&&to('washing',api.groundSpot(r,bank,0),{name:'river'});
+    }),
+    seek('toilet',SERVICES.toilet,()=>{
+      if(!camp?.enabled||toiletSpace(camp)<toiletWaste(view.infrastructure,camp,'bowels'))return null;
+      return to('toilet',view.gear?api.latrine(r)?.site:api.groundSpot(r,api.camp(),8,true),{name:'camp latrine'});
+    }),
+    seek('leisure',SERVICES.leisure),
+  ];
+}
 function residentsStep(s, ctx) {
   const {dt} = ctx;
-  const needApi = {
-    ate:(r,shelf)=>{if(shelf&&shelf.key==='shared-fridge')ateFromFridge(s,shelf,r,say);},
-    firstMeal:r=>{
-      if(s.mode==='sandbox')return;
-      const text=`${r.name} is the first to eat a meal on our own land.`;
-      fieldNote(s,'arrival',text,[r.id]);
-      say(s,`${text} ${counted(foodPortions(s),'portion')} left in the stores.`);
-    },
-    sites: ctx.sites,
-    route: (r,point)=>route(s,r,point),
-    go: (r,point)=>go(s,r,point),
-    serviceSpot: (node,r)=>utilitySpot(s,node,r),
-    camp: ()=>campLocation(s)||s.stock,
-    latrine:r=>freeLatrine(s,r),
-    pantry: r=>mealShelf(s,r),
-    mealDoor:buildingFront,
-    mealOpen:p=>!p.removal&&p.work>=PROJECTS[p.key].work&&s.infrastructure.nodes[p.id]?.enabled!==false,
-    mealSize:footprint,
-    shade:center=>s.projects.filter(p=>p.natural&&!p.felled&&PROJECTS[p.key].kind==='wild-tree'&&
-      Math.hypot(p.x-center.x,p.z-center.z)<6).slice(0,2),
-    // Meals are eaten at the table canopy or the camp kitchen once there is one.
-    mealPlace: (r)=>tendedProjects(s,PROJECTS).filter(p=>['table-canopy','camp-kitchen'].includes(p.key)&&p.work>=PROJECTS[p.key].work&&!p.removal)
-      .sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z)||a.id-b.id)[0]||null,
-    river: (r)=>nearestRiverAccess(s,r),
-    groundSpot: groundSpotFor(s),
-  };
+  const needApi = needApiFor(s, ctx.sites);
   // Residents can finish orders during this pass. Skip absent categories and recheck live orders before assigning them.
   const removalsPending = ctx.sites.some(p => p.removal);
   const constructionPending = removalsPending || anyUnfinished(ctx.sites, PROJECTS);

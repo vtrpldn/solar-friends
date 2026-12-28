@@ -201,6 +201,15 @@ export const HINTS = {
     `Friendship is time spent together: about ${FRIEND_HOURS} hours to become friends and ${CLOSE_HOURS} to be close. It never fades and does not change how fast people work.`,
     'Shared meals, evenings and venues give people that time.']},
 
+  // Map lenses
+  'walk-access': {title: 'The way from the supplies', text: () => [
+    'This is the way residents walk, measured in metres. They choose the quickest one: paved paths first, then worn tracks, and around steep ground, buildings and water.',
+    'Building in the way, a new path or mud on the farm track can change it. A closer shelf saves more walking than a shortcut.']},
+  'walk-comfort': {title: 'The ways from home', text: () => [
+    'Residents wash, use the toilet and relax at the nearest open place they can walk to. Full tanks send them further.',
+    'For meals they go to the shelf whose food spoils first, even if another is closer.',
+    'The distance is the way they walk from the front door, not a straight line.']},
+
   // Building and land
   building: {title: 'How building works', text: s => [
     ...(s.commons ? ['Most new buildings go to the roda first.'] : []),

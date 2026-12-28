@@ -1,5 +1,6 @@
 import {pathRoutes,pathId} from './path-work.js';
 import {outOf} from './amounts.js';
+import {METRES_PER_CELL} from '../library/scale.js';
 import {LEISURE_KINDS as leisure} from '../library/community-defs.js';
 import {GATHERING,gatheringStatus} from './gathering.js';
 import { PROJECTS, PROCESSES, footprint, requiredLoads, materialCount } from './simulation.js';
@@ -17,6 +18,13 @@ import {FOOD_DAYS} from './food-storage.js';
 import {quantityText} from './material-measures.js';
 import {receivingStock} from './stores.js';
 import { depositCapacity } from './land-layout.js';
+import {measuredWalks,walkMetres} from './walk-views.js';
+
+// Walks longer than this are worth shortening. The first is one way with a load; the second is
+// from a home's door, several times a day.
+export const FAR_SUPPLIES=50, FAR_FROM_HOME=100;
+// The straight line is worth mentioning when the way round is this much longer.
+const DETOUR=1.4;
 
 export const LENSES = [
   ['power','Power','Supply, demand and installed connections.'],
@@ -24,12 +32,12 @@ export const LENSES = [
   ['construction','Construction','Deliveries and assembly still needed.'],
   ['resources','Resources','Local trees and finite deposits.'],
   ['residents','Residents','Current activities and needs below 30.'],
-  ['access','Access & hauling','Actual queued walking paths; straight-line distances from supplies are estimates, not reachability.'],
+  ['access','Access & hauling','How far residents walk from the shared supplies to each building. Point at one to see the way.'],
   ['food','Food','Food on shelves, at receiving and in transit, plus production sites.'],
   ['sanitation','Sanitation','Waste storage and installed wastewater pipes.'],
   ['work','Work','Construction, production and service jobs. Idle workplaces are optional.'],
   ['land','Land & slope','Ground elevation and local slope; building rules still apply.'],
-  ['comfort','Comfort','Daily-life facilities and resident needs; proximity does not guarantee access.'],
+  ['comfort','Comfort','How far residents walk from each home for daily life. Point at a home to see the ways.'],
   ['ecology','Ecology','Standing trees, queued felling, cleared trees, cultivated land, gathering sites and natural deposits.'],
   ['chains','Production chains','Potential producers and consumers of a material; lines show shared-stock relationships, not delivery routes.'],
 ].map(([id,name,description])=>({id,name,description}));
@@ -94,7 +102,7 @@ export function siteJobs(s,ops=(s.operations||[]).filter(o=>!o.done)){
 const jobDetail=jobs=>jobs.map(j=>`${j.state[0].toUpperCase()+j.state.slice(1)} · ${j.detail}`).join(' / ');
 const jobTone=jobs=>toneFor[['blocked','active','queued','idle'].find(state=>jobs.some(j=>j.state===state))];
 
-export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='all'}={}) {
+export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='all',walks=['access','comfort'].includes(id)?measuredWalks(s,id):null}={}) {
   const marks=[],lines=[],sys=s.infrastructure||{nodes:{},links:[]};
   const projects=s.projects||[],people=s.people||[],ops=(s.operations||[]).filter(o=>!o.done);
   const upstream=new Set([material]);
@@ -102,8 +110,8 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
     // Walk recipe inputs with a visited set: recycling chains may contain cycles.
     for(const resource of upstream)for(const recipe of chainRecipes)if(recipe.output[resource])for(const input of Object.keys(recipe.input))upstream.add(input);
   }
-  const mark=(p,label,detail,tone='info',size=1)=>marks.push({x:p.x,z:p.z,label,detail,tone,size,projectId:p.projectId,key:p.projectId!=null?`site-${p.projectId}`:p.id!=null?`actor-${p.id}`:label});
-  const projectMark=(p,detail,tone='info')=>{const size=footprint(p);mark({x:p.x+(size[0]-1)/2,z:p.z+(size[1]-1)/2,projectId:p.id},projectLabel(p,PROJECTS,s),detail,tone,Math.max(...size));};
+  const mark=(p,label,detail,tone='info',size=1,routes)=>marks.push({routes,x:p.x,z:p.z,label,detail,tone,size,projectId:p.projectId,key:p.projectId!=null?`site-${p.projectId}`:p.id!=null?`actor-${p.id}`:label});
+  const projectMark=(p,detail,tone='info',routes)=>{const size=footprint(p);mark({x:p.x+(size[0]-1)/2,z:p.z+(size[1]-1)/2,projectId:p.id},projectLabel(p,PROJECTS,s),detail,tone,Math.max(...size),routes);};
   if(id==='ecology'){
     for(const [key,pit] of Object.entries(s.disposal||{})){
       const free=Math.floor(pit.capacity-pit.litres);
@@ -188,11 +196,29 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
         projectMark(p,detail,tasks?jobTone(tasks):stock?'info':'muted');
       }
     }
-    if(id==='access'&&!d.natural&&!['road','bridge'].includes(kind))projectMark(p,`${Math.hypot(p.x-s.stock.x,p.z-s.stock.z).toFixed(1)} cells from shared supplies (straight line)`,Math.hypot(p.x-s.stock.x,p.z-s.stock.z)>25?'warn':'info');
+    if(id==='access'&&!d.natural&&!['road','bridge'].includes(kind)){
+      const walk=walks.of(p);
+      if(walk===undefined)projectMark(p,'Measuring the way…','muted');
+      else if(!walk)projectMark(p,'No way through on foot from the shared supplies','bad');
+      else{
+        const metres=walkMetres(walk),straight=Math.round(Math.hypot(walk.points.at(-1).x-walk.points[0].x,walk.points.at(-1).z-walk.points[0].z)*METRES_PER_CELL);
+        projectMark(p,`${metres} m on foot from the shared supplies${metres>20&&metres>straight*DETOUR?` · ${straight} m in a straight line`:''}`,metres>FAR_SUPPLIES?'warn':'info',[{points:walk.points,label:`${metres} m`}]);
+      }
+    }
     if(id==='comfort'&&['home','kitchen','eco_toilet','wash-station',...leisure].includes(kind)) {
-      const nearest=predicate=>{const sites=Object.values(sys.nodes).filter(n=>n.enabled&&predicate(n));return sites.length?`${Math.min(...sites.map(n=>Math.hypot(n.x-p.x,n.z-p.z))).toFixed(0)} cells`:'none available';};
-      const detail=kind==='home'&&done?`Straight-line proximity · meals at supplies ${Math.hypot(p.x-s.stock.x,p.z-s.stock.z).toFixed(0)} cells · washing ${nearest(n=>['home','wash-station','eco_toilet','camp'].includes(n.kind)&&n.water[0]>=1&&n.capacity[2]-n.water[2]>=.8)} · toilet ${nearest(n=>['home','eco_toilet'].includes(n.kind)&&n.capacity[3]-n.water[3]>=1.5)} · leisure ${nearest(n=>leisure.includes(n.kind))}`:`${pretty(kind)} · ${!done?'Under construction':sys.nodes[p.id]?.enabled===false?'Switched off':'Built'} · inspect for service details`;
-      projectMark(p,detail,done?'good':'warn');
+      const daily=kind==='home'&&done&&!p.removal,found=daily&&walks.of(p);
+      if(daily&&!found)projectMark(p,'Measuring the ways…','muted');
+      else if(daily){
+        const far=w=>w.walk&&walkMetres(w.walk)>FAR_FROM_HOME;
+        const place=w=>{
+          // Until the ways are measured again, one may still lead to a building that was just removed.
+          const site=projects.find(q=>q.id===w.site),name=w.site===0?'camp':site?projectLabel(site,PROJECTS,s):w.name;
+          return name?` (${name})`:'';
+        };
+        const detail=found.map(w=>`${w.kind} ${w.home?'at home':w.walk?`${walkMetres(w.walk)} m${place(w)}`:w.blocked?'no way there on foot':'none available'}`);
+        projectMark(p,'On foot · '+detail.join(' · '),found.some(w=>!w.walk&&w.kind!=='leisure')?'bad':found.some(w=>!w.walk||far(w))?'warn':'good',
+          found.filter(w=>w.walk&&!w.home).map(w=>({points:w.walk.points,label:`${w.kind} ${walkMetres(w.walk)} m`})));
+      }else projectMark(p,`${pretty(kind)} · ${!done?'Under construction':sys.nodes[p.id]?.enabled===false?'Switched off':'Built'} · inspect for service details`,done?'good':'warn');
     }
     if(id==='chains') {
       const chains=CULTIVATION_KEYS.includes(p.key)?bedChains:recipes;
