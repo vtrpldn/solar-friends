@@ -44,7 +44,6 @@ function fieldChoices(box,s,p,submit){
  const gap=Math.max(0,first.demand+floor-stock);
  add(box,'p',(first.loads?'Needs '+first.demand+' L on a dry day, '+first.loads+' loads carried. ':'')+litres(stock)+' in the drinking tanks, '+litres(floor)+' kept back. '+(plan.irrigation===false?'Crops may dry out between rains.':gap?'Store another '+litres(gap)+' to cover one dry day before household use.':'There is enough for one dry day before household use.'),'roda-prompt');
  const change=(dimensions,next)=>{
-  p.original??={args:structuredClone(p.args),replies:{...p.replies},cap:p.cap,revision:p.revision};
   policy.revise(s,p,[x,z,dimensions,rotation,next]);
   p.label=dimension(dimensions,rotation)+' · '+cropNames(next)+' · '+(next.irrigation===false?'rain only':'irrigated')+' · '+brl(p.cap/100);
   submit('Changed. '+policy.whenHeard(s)+'.',p.id);

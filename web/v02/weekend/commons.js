@@ -263,6 +263,8 @@ export function revise(s,p,args){
  if(!s.commons?.queue.includes(p)||!validTerms({...p,args}))return false;
  delete p.postponed;delete p.failure;delete p.waiting;delete p.allowTrial;delete p.mandate;delete p.ballot;delete p.heard;
  if(p.type==='field'){
+  // Keep what was first asked and what was said about it beside the new plan.
+  if(!same(args,p.args))p.original??={args:copy(p.args),replies:copy(p.replies),cap:p.cap,revision:p.revision};
   p.subjects=p.subjects.filter(k=>k!=='water');
   if(args[4].irrigation!==false)p.subjects.push('water');
  }
@@ -497,7 +499,8 @@ function meet(s,c,present,apply,say){
   }else if(p.type==='field'&&p.allowTrial&&voters(s).some(r=>objection(p.replies[r.id])))amendTrial(s,p,say);
   else say(s,p.label+' · '+p.status);
  }
- insert(c.history,'Day '+(today(s)+1)+' · Meeting · '+(names.join(', ')||'nobody came'));
+ const line='Day '+(today(s)+1)+' · Meeting · '+(names.join(', ')||'nobody came');
+ if(c.history[0]!==line)insert(c.history,line);
 }
 
 export function councilStep(s,apply,say){
