@@ -265,7 +265,7 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
 #management #neighbours-screen .neighbour-card .roda-question p { margin:4px 0 10px; }
 #management #neighbours-screen .neighbour-card .roda-question button { margin:4px 0 0; }
 /* The farms along the road: one row each, with what is owed and what they last remember. */
-#management #neighbours-screen .neighbour-farms {display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; align-items:start;}
+#management #neighbours-screen .neighbour-farms {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; align-items:stretch;}
 #management #neighbours-screen .neighbour-farms > h3 {grid-column:1/-1;}
 #management #neighbours-screen .neighbour-farm {display:flex; flex-direction:column; gap:5px; padding:12px 14px; border:1px solid var(--rule); border-radius:10px; background:#fbf8ea;}
 #management #neighbours-screen .neighbour-farm strong {font-size:15px;}

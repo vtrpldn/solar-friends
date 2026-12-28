@@ -38,7 +38,7 @@ export const HELPER_PACE = .7;
 // People hear of a course from those who took the last one: a first class draws
 // COURSE_FIRST to COURSE_FIRST + 3, and each one taught adds a place, up to COURSE_WORD more.
 export const COURSE_FIRST = 4, COURSE_WORD = 5;
-// Letters from people asking to join: the founders' own circle sends two a week, and each
+// Letters from people asking to join: the founders' own circle sends three a week, and each
 // kind of gathering with outsiders in the last LETTER_DAYS days adds one.
 export const LETTER_DAYS = 30;
 const GATHERING_PLACES = ['coreto','square', 'fire-circle', 'community-hall', 'music-gazebo', 'dance-courtyard'];
@@ -64,7 +64,7 @@ export function clock(time) {
 export {ensureCommunity};
 export function weeklyLetters(s) {
   const c = s.community, day = clock(s.time).absoluteDay, recent = last => last !== undefined && day - last <= LETTER_DAYS;
-  return 2 + Number(recent(c?.lastGuestFestaDay)) + Number(recent(c?.lastCourseDay));
+  return 3 + Number(recent(c?.lastGuestFestaDay)) + Number(recent(c?.lastCourseDay));
 }
 const HISTORY_LIMIT = 12;
 import {note as fieldNote} from './village-progress.js';

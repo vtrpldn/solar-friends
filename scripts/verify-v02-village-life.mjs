@@ -64,14 +64,14 @@ until(9,19);assert.equal(communityVisitors(s).length,6);
 const festa=s.community.events.find(e=>e.kind==='festa');assert(Object.keys(festa.present||{}).length>=3,'most friends came to the festa');
 let gathered=false;for(let i=0;i<60&&!gathered;i++){tick(s,1);gathered=s.people.some(r=>r.needTask?.kind==='gather');}assert(gathered,'friends keep returning to the festa between breaks');reload();
 until(9,21.2);assert.match(history().text,/festa is over: 6 neighbours came from Sítio Boa Vista/);assert.match(farmOf(s,'boa-vista').log[0].text,/ate at your table/);
-assert.equal(weeklyLetters(s),3,'guests carry word of the village');
+assert.equal(weeklyLetters(s),4,'guests carry word of the village');
 
 // Weekend course: the teacher stays with the class and the fees reach savings.
 assert.equal(planEvent(s,'course',{site:classroom.id,day:12,teacher:'nina'},PROJECTS),'');
 assert.match(planError(s,'course',{site:classroom.id,day:13,teacher:'luz'},PROJECTS),/within a fortnight/);
 until(12,11);s.people.find(r=>r.id==='nina').energy=100; // A rested teacher: this is about the course, not her nap.
 const course=s.community.events.find(e=>e.kind==='course');assert(course.here>=2&&course.here<=12);assert.equal(communityVisitors(s).length,course.here);
-until(12,15.2);assert.match(history().text,/Course finished\. \d+ participants/);assert.equal(s.community.coursesHeld,1);assert.equal(weeklyLetters(s),4);
+until(12,15.2);assert.match(history().text,/Course finished\. \d+ participants/);assert.equal(s.community.coursesHeld,1);assert.equal(weeklyLetters(s),5);
 assert.match(planError(s,'course',{site:classroom.id,day:19,teacher:'luz'},PROJECTS),/one course a fortnight/);
 console.log('PASS planning rules, mutirão work and debt, returned favour, weekly roda, festa and a taught course in a living village');
 

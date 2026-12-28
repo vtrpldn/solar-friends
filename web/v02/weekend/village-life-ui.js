@@ -359,12 +359,12 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       };
     }
   }
-  // Keep the village-wide calendar and the farms after the active
-  // activity, so its controls remain visible on a short desktop display.
-  screen.append(coming,farms);
+  // Keep the village-wide calendar after the active activity, so its
+  // controls remain visible on a short desktop display.
+  screen.append(coming);
   if(!screen.dataset.section&&(s.foundingPending||s.commons?.queue.length))screen.dataset.section='roda';
   pageSections(screen,'Community activities',[
-    ['mutirao','Mutirão',mutirao],['course','Weekend course',course],
+    ['farms','The farms',farms],['mutirao','Mutirão',mutirao],['course','Weekend course',course],
     ['festa','Festa',festa],['roda','Weekly roda',weekly],['invite','Invitations',invite]
   ]);
   const navHeight=screen.querySelector('.almanac-sections').offsetHeight;

@@ -70,7 +70,7 @@ export const SCREENS = {
   directory: {title: "Buildings", intro: "Manage work, compare buildings or find them on the map."},
   finances: {title: "Finances", intro: "Track the village’s money, plan paid work and set spending limits."},
   journal: {title:"Naturalist’s Journal",intro:"Discover local wildlife, track visits and see how the village affects habitats."},
-  neighbours: {title: "Neighbours", intro: "Welcome residents, plan a work party, teach a course or host a festa."},
+  neighbours: {title: "Neighbours", intro: "Trade days of work with the farms along the road, plan a work party, teach a course, host a festa or welcome residents."},
   food: {title: "Food", intro: "Check what’s ready to eat, set reserves and plan the next batch."},
   resources: {title: "Resources", intro: "Check stock, manage storage and arrange supplies from town."},
   items: {title: "Items & equipment", intro: "Buy shared tools here or make and repair them in Crafting."},

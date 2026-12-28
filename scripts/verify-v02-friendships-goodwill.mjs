@@ -123,12 +123,12 @@ const comfort=s=>{for(const r of s.people){r.energy=90;for(const k of Object.key
  const {s}=village({materials:{beans:0},food:{beans:200}}),c=ensureCommunity(s);
  s.time=at(8,10);
  const quote=()=>tradeQuote(s,'beans',MATERIALS,materialCount).cents,usual=quote();
- assert.equal(seedReturn(s),3);assert.equal(weeklyLetters(s),2);assert.equal(applicants(s).length,2);
+ assert.equal(seedReturn(s),3);assert.equal(weeklyLetters(s),3);assert.equal(applicants(s).length,3);
  for(const id of FARM_IDS)farmOf(s,id).owed=-FARMS[id].hands;assert.equal(quote(),usual);
  for(const id of FARM_IDS)Object.assign(farmOf(s,id),{owed:6,letDown:true});assert.equal(quote(),usual,'what the farms think does not move town prices');
  for(const [id,item] of Object.entries(MATERIALS))if(item.quantity&&item.price&&!tradeQuote(s,id,MATERIALS,()=>1000).error)assert(tradeQuote(s,id,MATERIALS,()=>1000).cents<item.price*100,id+': no buying to sell');
- c.lastGuestFestaDay=6;assert.equal(weeklyLetters(s),3);c.lastCourseDay=5;assert.equal(weeklyLetters(s),4);assert.equal(applicants(s).length,4);
- s.time=at(6+LETTER_DAYS+1,10);assert.equal(weeklyLetters(s),2,'word fades after a month without guests');
+ c.lastGuestFestaDay=6;assert.equal(weeklyLetters(s),4);c.lastCourseDay=5;assert.equal(weeklyLetters(s),5);assert.equal(applicants(s).length,5);
+ s.time=at(6+LETTER_DAYS+1,10);assert.equal(weeklyLetters(s),3,'word fades after a month without guests');
  // A storm that brings fence down at Boa Vista is the same storm the village had.
  const lines=[],say=(_,t)=>lines.push(t);for(const id of FARM_IDS)Object.assign(farmOf(s,id),{owed:0,letDown:undefined});
  let stormy=0;

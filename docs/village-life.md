@@ -22,7 +22,7 @@ There is no goodwill score. `neighbours.js` describes three households that shar
 - **Festas.** Whole households are invited by farm. Guests who all eat make the farm one that knows the village; guests who go hungry remember that instead.
 - **Seeds.** Açude keeps the seed bank. Borrowing 2 packets books a call: Cida walks them over at 07:30 the next morning and stays twenty minutes. Packets given back are set aside at once and collected the same way. The seed bank asks 3 back for 2, and 2 for 2 once any loan has been given back.
 - **Town prices** do not depend on the neighbours. The produce stall and café pay everyone the same.
-- **Letters.** Two people write each Monday. A festa with neighbours who ate, and a course, each add one for the following 30 days.
+- **Letters.** Three people write each Monday. A festa with neighbours who ate, and a course, each add one for the following 30 days.
 - **Courses** draw 4 to 7 people the first time and one more for each course taught, up to 12: people hear of it from those who came.
 
 Neighbours are drawn walking in from the gate during the 45 minutes before a mutirão or festa and walking home afterwards (`visitors.js`).
