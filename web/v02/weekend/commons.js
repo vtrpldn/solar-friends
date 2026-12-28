@@ -16,7 +16,7 @@ import {suggestion} from './village-progress.js';
 import {defaults,validRules,validTerms,terms,commitments} from './commons-policy.js';
 import {baseline,review,observeReserve,resetReserve} from './commons-review.js';
 
-export {commitments,methods,subjects,targets,defaults,validCommons} from './commons-policy.js';
+export {commitments,methods,subjects,targets,defaults,validCommons,stuckDecision} from './commons-policy.js';
 export {review,recordDuty} from './commons-review.js';
 
 const active=new WeakMap();
@@ -157,25 +157,21 @@ function describe(s,p){
  const assigned=workers(p);
  const homes=references(p);
  p.affected=unique([...assigned,...s.people.filter(r=>homes.includes(r.home)).map(r=>r.id)]);
- if(p.subjects.includes('rules'))reasons.push('The current agreement decides any amendment.');
- if(p.subjects.includes('membership'))reasons.push('A new member changes everyone’s use of food, water and housing.');
- if(p.subjects.includes('land'))reasons.push('The group shares the land and any changes to its use.');
- if(p.type==='productionTarget'){
-  reasons.push('Residents will repeat this batch whenever stock falls below the target.');
-  alternatives.push('Queue one batch or choose a smaller target.');
- }
- if(p.type==='productionSetting'||p.type==='productionTarget'&&p.subjects.includes('spending'))
-  reasons.push('Future orders still need available funds and purchase authority.');
- else if(p.subjects.includes('spending'))reasons.push('Shared spending · up to R$'+(p.cap/100).toFixed(2)+'.');
- if(p.subjects.includes('water'))reasons.push('Keep '+drinkingFloor(s,p)+' L available for drinking.');
- if(assigned.length)reasons.push('Personal agreement needed from '+assigned.map(id=>role(s,id)).join(', ')+'.');
+ // First the plain reason this is for everyone and not the player alone.
+ const limit=Math.round(s.commons.rules.limit*100),living=s.people.filter(r=>!r.farewell&&homes.includes(r.home));
+ if(p.type==='rules')reasons.push('A change to the agreement is for everyone to decide.');
+ else if(p.subjects.includes('membership'))reasons.push('A new member shares everyone’s food, water and housing.');
+ else if(HOMES.includes(p.type)&&living.length)reasons.push(living.map(r=>r.name).join(' and ')+(living.length===1?' lives':' live')+' here.');
+ else if(assigned.length)reasons.push('It needs a yes from '+assigned.map(id=>role(s,id)).join(', ')+' in person.');
+ else if(p.cap>=limit)reasons.push('It costs more than the R$'+s.commons.rules.limit+' the village spends without asking.');
+ else if(p.type==='field')reasons.push('On a dry day it needs more water than the tanks can spare above the '+drinkingFloor(s,p)+' L kept for drinking.');
+ if(p.type==='productionTarget')alternatives.push('Queue one batch or choose a smaller target.');
  if(p.type==='field'){
   if(plan.irrigation!==false){
    alternatives.push('Use rain only.','Add storage before irrigating.');
    p.affected=unique([...p.affected,...s.people.filter(r=>r.outsideJobEnabled||s.commons.assigned.includes(r.id)).map(r=>r.id)]);
   }
   if(size[0]>2||size[1]>2)alternatives.push('Reduce the plot to one harvest.');
-  if(plan.rotation!=='rest')reasons.push('Replanting commits the village beyond this harvest.');
  }
  if(p.type==='welcome'){
   const n=s.people.length+1+(s.community?.arrivals||[]).filter(a=>a.id!==first&&a.day<=today(s)+30+(size||0)).length;
@@ -192,7 +188,6 @@ function describe(s,p){
   alternatives.push('Offer a later date or replenish the pantry.');
  }
  if(p.type==='rota')alternatives.push('Choose volunteers who are home on shift days.');
- if(p.type==='judgment')reasons.push('Residents judge the commitment separately from the measured target.');
  p.reasons=reasons;p.alternatives=alternatives;
 }
 

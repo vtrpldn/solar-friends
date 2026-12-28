@@ -30,6 +30,8 @@ const values=(data,test)=>object(data)&&Object.values(data).every(test);
 const members=data=>object(data)&&Object.keys(data).every(resident);
 const lines=xs=>list(xs,64)&&xs.every(v=>text(v,2000));
 const optional=(x,check)=>x===undefined||check(x);
+// Talked over and not going ahead: an objection, too few people, or it could not start.
+export const stuckDecision=p=>!!p.failure||p.heard===p.revision&&!p.waiting&&Object.values(p.results||{}).includes('Held');
 export function validRules(r){
  return object(r)&&methods.includes(r.method)&&object(r.exceptions)&&
    Object.entries(r.exceptions).every(([k,v])=>subjects.includes(k)&&methods.includes(v))&&
@@ -93,7 +95,7 @@ const details=p=>optional(p.proposer,v=>['Player','Automatic'].includes(v)||resi
  optional(p.affected,ids)&&optional(p.sponsors,ids)&&optional(p.reasons,lines)&&optional(p.alternatives,lines)&&
  optional(p.results,r=>object(r)&&Object.entries(r).every(([k,v])=>subjects.includes(k)&&['Held','Awaiting replies','Passed'].includes(v)))&&
  optional(p.original,o=>p.type==='field'&&object(o)&&count(o.revision)&&count(o.cap)&&validReplies(o.replies)&&Array.isArray(o.args)&&argsOK.field(o.args))&&
- optional(p.amendment,v=>text(v,2000))&&optional(p.site,count);
+ optional(p.amendment,v=>text(v,2000))&&optional(p.site,count)&&optional(p.heard,count);
 const validProposal=(s,p)=>validTerms(p)&&count(p.id)&&p.id>0&&p.id<=s.commons.serial&&count(p.revision)&&p.revision>0&&
  text(p.label,2000)&&text(p.status,2000)&&bool(p.delegate)&&amount(p.at)&&p.at<=s.time&&validReplies(p.replies)&&
  optional(p.ballot,v=>v===terms(p))&&details(p)&&optional(p.eligible,ids)&&
@@ -125,5 +127,5 @@ export function validCommons(s){
    optional(c.suggestions,rows=>list(rows,8)&&rows.every(v=>v&&resident(v.proposer)&&optional(v.crop,k=>Object.hasOwn(CROPS,k))&&text(v.label)&&text(v.reason)&&count(v.day)&&id(v.topic)))&&
    optional(c.members,map=>members(map)&&values(map,v=>v===-1||count(v)))&&
    optional(c.sampled,bool)&&optional(c.shortSince,count)&&optional(c.recovered,count)&&
-   optional(c.poll,amount)&&optional(c.nextOffer,count)&&optional(c.assessedDay,count)&&optional(c.teamRequired,bool);
+   optional(c.session,v=>object(v)&&ids(v.present))&&optional(c.poll,amount)&&optional(c.nextOffer,count)&&optional(c.assessedDay,count)&&optional(c.teamRequired,bool);
 }

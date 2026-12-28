@@ -1,3 +1,4 @@
+import {createStakedPlans} from './staked-plans.js';
 import {installStops,advanceWatch} from './advance-watch.js';
 import {readTroubles,recapAlerts} from './advance-stops.js';
 import {installAlbum} from './photo-album.js';
@@ -4032,6 +4033,7 @@ requestSceneRender();
 // A slow orbit around the commons. Keep the menu at most 30 fps and
 // discard time spent behind a dialog or in another tab.
 let orbitAngle = .38;
+let stakedPlans;
 function frame(now) {
   if (menuPreview) {
     if (document.hidden || (window.frameElement?.hasAttribute("data-still") && !renderOwed)) {
@@ -4117,6 +4119,7 @@ function frame(now) {
   selectionOutline.visible = !!selectedModel && !placing && !selectedModel.userData.cultivatedField;
   if (selectionOutline.visible) { selectedModel.updateWorldMatrix(true, true); selectionOutline.setFromObject(buildings.get(selected).deck||selectedModel); }
   animateBuildings(dt,visual);
+  (stakedPlans ??= createStakedPlans(scene, key => PROJECTS[key]?.size)).sync(s);
   placeVehicles(dt, visual, arrivalTime);
   const residentSeconds=paused || document.hidden ? 0
     : s.arrivalAnimating ? dt*speed : THREE.MathUtils.clamp(visual.time-lastVisualTime,0,1);

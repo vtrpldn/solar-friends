@@ -21,6 +21,7 @@ import {clock} from './village-life.js';
 import {HOUR} from './weather.js';
 import {undecided} from './roda-choices.js';
 import {trackWorks} from './track-works.js';
+import {stuckDecision} from './commons-policy.js';
 
 const names = residents => residents.map(r => r.name).join(', ');
 
@@ -60,8 +61,11 @@ export function villageAlerts(s, needs) {
     return p ? projectLabel(p, PROJECTS, s) : id === 0 ? 'Camp' : 'River';
   };
   const story = s.mode !== 'sandbox';
-  if(story&&s.commons?.queue.length)add('council',false,'Community decisions',s.commons.queue[0].label,'Review proposals','neighbours',{section:'roda',decision:true});
-  if(story&&!s.commons&&s.foundingPending)add('founding',false,'Founding agreement','Choose a decision method, drinking reserve and community goal.','Meet the founders','neighbours',{section:'roda'});
+  // A plan the village is still to talk over needs nothing from the player.
+  // Only one it turned down, or could not start, does.
+  const stuck=story&&s.commons?.queue.find(p=>stuckDecision(p));
+  if(stuck)add('council',false,'The village did not go ahead',stuck.label+' · '+stuck.status,'See why','neighbours',{section:'roda',decision:true});
+  if(story&&!s.commons&&s.foundingPending)add('founding',false,'Our agreement','The friends want to settle what they keep back, what needs asking and what they work toward.','Sit down with them','neighbours',{section:'roda'});
   // Residents see to their own hunger and thirst. The one you walk as waits for you.
   const {low, empty, thirsty, litres} = waterReserve(s, nodes);
   if (low || thirsty.length) {

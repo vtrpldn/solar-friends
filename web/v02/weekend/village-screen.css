@@ -240,7 +240,7 @@ html body #selection.building-inspector, html body[data-lens] #selection.buildin
     padding:8px 10px; border-radius:8px; min-height:38px;
   }
   .roda-form input[type=text] { margin-bottom:12px; }
-  .roda-form h4,.roda-page h4,.roda-agenda h4 { margin:12px 0 6px; font-size:17px; line-height:1.3; }
+  .roda-form h4,.roda-deciding h4,.roda-more h4,.roda-agenda h4 { margin:12px 0 6px; font-size:17px; line-height:1.3; }
   .roda-page > h4:first-child,.roda-proposal h4,.roda-agenda h4:first-child { margin-top:0; }
   .roda-meta { justify-content:space-between; color:#73502e; font-size:13px; font-weight:650; margin-bottom:5px; }
   .roda-weekly .roda-actions { margin-top:12px; align-items:center; gap:8px; }
@@ -281,14 +281,17 @@ html body #selection.building-inspector, html body[data-lens] #selection.buildin
   .roda-stats dd { margin:2px 0 0; font-size:17px; font-weight:700; line-height:1.25; }
   .roda-stats dd.roda-sub { color:#5c6349; font-size:13px; font-weight:500; }
   .roda-weekly .roda-fold { padding-bottom:6px; margin-bottom:10px; }
+  .roda-deciding { margin:16px 0; }
+  .roda-deciding > .roda-caption { margin:0 0 10px; }
+  .roda-more { margin-top:16px; border-top:1px solid var(--rule); padding-top:8px; }
   .roda-fold summary { cursor:pointer; padding-block:7px; }
   .roda-fold summary:hover { color:#744322; }
-  .roda-page .roda-proposal,.roda-page .roda-garden,.roda-weekly .roda-question,.roda-booking,.roda-visit {
+  .community-agreement .roda-proposal,.community-agreement .roda-garden,.roda-weekly .roda-question,.roda-booking,.roda-visit {
     padding:14px 16px; border:1px solid var(--panel-rule); background:var(--panel-card); border-radius:10px;
     margin:0 0 12px; scroll-margin-top:14px;
   }
-  .roda-page .roda-proposal:focus-visible { outline:2px solid var(--forest); outline-offset:-2px; }
-  .roda-page .roda-proposal p:not([class]) { margin:4px 0; }
+  .community-agreement .roda-proposal:focus-visible { outline:2px solid var(--forest); outline-offset:-2px; }
+  .community-agreement .roda-proposal p:not([class]) { margin:4px 0; }
   .roda-methods { display:flex; flex-wrap:wrap; margin:10px 0; gap:6px 20px; border-block:1px solid var(--rule); padding:10px 0; }
   .roda-methods div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
   .roda-methods span { font-size:13px; color:#59593a; }
