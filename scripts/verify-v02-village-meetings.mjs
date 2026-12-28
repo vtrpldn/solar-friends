@@ -1,10 +1,13 @@
 // What goes to the group, and how an evening meeting decides it.
 import assert from 'node:assert/strict';
-import {plan, save, restore} from '../web/v02/weekend/simulation.js';
+import {plan, save, restore, PROJECTS} from '../web/v02/weekend/simulation.js';
 import {calendar} from '../web/v02/weekend/weather.js';
 import {defaults, found, gate, weighty, quorum, withinQuote, stuckDecision, revise} from '../web/v02/weekend/commons.js';
 import {setFoodPlan, setWaterPlan} from '../web/v02/weekend/community-actions.js';
 import {advance, advanceUntil, village, HOUR, DAY} from './fixtures.mjs';
+import {villageAlerts} from '../web/v02/weekend/village-alerts.js';
+import {stakedCells} from '../web/v02/weekend/staked-plans.js';
+const asked = s => villageAlerts(s).filter(a => a.id === 'council');
 
 const hourOf = s => calendar(s.time).hour;
 const DECIDE = /^For the village to decide/;
@@ -53,6 +56,12 @@ function settled(options = {}) {
   const p = s.commons.queue[0];
   assert.equal(p.status, 'On the agenda for the next meeting');
   assert(!stuckDecision(p));
+  assert.equal(asked(s).length, 0, 'a plan that only waits raises no alert');
+  // It is pegged out where it would stand.
+  const [w, d] = PROJECTS.well.size;
+  assert.deepEqual(stakedCells(p, key => PROJECTS[key]?.size), {x: p.args[1], z: p.args[2], w, d});
+  assert.equal(stakedCells({type: 'rules', args: [{}]}, () => null), null);
+  assert.deepEqual(stakedCells({type: 'field', args: [3, 4, [2, 5], 1, {}]}, () => null), {x: 3, z: 4, w: 5, d: 2});
   advanceUntil(s, () => hourOf(s) >= 17.9, {message: 'late afternoon'});
   assert.equal(wells(), 0, 'nothing is decided before the friends sit down');
   assert.deepEqual(p.replies, {});
@@ -87,6 +96,8 @@ function settled(options = {}) {
   advanceUntil(s, () => p.heard === p.revision, {message: 'the meeting hears it'});
   assert(stuckDecision(p), 'held');
   assert.match(p.status, /objects · Keep money for groceries/);
+  assert.equal(asked(s).length, 1, 'a refused plan tells the player');
+  assert.match(asked(s)[0].title + asked(s)[0].detail, /did not go ahead.*Keep money for groceries/);
   assert.equal(s.projects.filter(v => v.key === 'well').length, 0);
   assert(Object.values(p.replies).filter(v => v === 'yes').length >= quorum(s) - 1);
   advance(s, {seconds: 2 * HOUR});
