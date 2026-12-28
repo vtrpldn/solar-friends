@@ -126,6 +126,7 @@ export const HINTS = {
     'One drive brings back everything on order that fits in the car, except food, so the fare is paid once.']},
   'town-shifts': {title: 'Weekday shifts', story: true, text: () => [
     'Wages are the steadiest income, but someone in town cannot build, cook or farm that day. They come home tired.',
+    'If there is no money for food and little left in the stores, residents offer to take a paid day themselves. You can cancel it.',
     'Compare the weekly pay with the grocery bill, and keep enough people here for the work you want done.']},
   budgets: {title: 'Spending limits', story: true, text: () => [
     'These limits hold back what residents buy and use on their own, so one bad day cannot empty your savings.',
@@ -202,7 +203,7 @@ export const HINTS = {
     'Small problems often sort themselves out, so most alerts wait until one has lasted a while for the same people or place.',
     'When it ends, a banner says “Resolved” and the alert moves to that tab.']},
   'build-queue': {title: 'What gets built first', text: () => [
-    'Your own order always wins. After that come shortages of water, food, beds, toilets and power, then missing basics, then everything else.',
+    'Your own order always wins. After that come shortages of water, food, beds, toilets and power, then missing basics, then everything else. Wilting crops count as a water shortage.',
     'A building that another one depends on goes just before it. Between similar jobs, residents pick by taste and skill. If a site waits for materials, builders start the next one.']},
   construction: {title: 'Deliveries and assembly', text: () => [
     'Deliveries counts loads carried to the site. Assembly is the building work, and it starts once every load has arrived.',
@@ -303,7 +304,7 @@ export const HINTS = {
     'Good soil and compost matter here as much as outside.']},
   garden: {title: 'How beds and fields work', text: () => [
     'Residents look after the whole cycle, from soil to harvest. Crops grow faster in moist, fertile soil and in the right season.',
-    'Ripe crops wait a limited time, so plant what the village can harvest and store.']},
+    'Ripe crops wait a few days in the bed. Residents pick what the kitchen can use, and groceries wait while there is a harvest to cook.']},
   goats: {title: 'How goats work', story: true, text: () => [
     `${HERD_SIZE.goat_pasture} goats eat ${ANIMAL_RATIONS.goat_pasture.fodder} kg of fodder and drink ${ANIMAL_RATIONS.goat_pasture.water} L a day, and give up to ${ANIMAL_RATIONS.goat_pasture.dailyOutput} L of milk.`,
     'Someone has to feed them every day. A water tank and fodder nearby make that much easier.']},

@@ -20,8 +20,8 @@ const cents=n=>Math.round(n*100)/100;
 // Forecasting may create missing food lots, so it always works on a copy.
 const copyFood=s=>({...s,materials:{...s.materials},foodStorage:structuredClone(s.foodStorage)});
 
-// Food on hand, on order and still to be cooked from crops in the stores.
-export const plannedFood=(s,projects,recipes)=>[...inboundFood(s),...homeMeals(s,projects,recipes)];
+// Food on order and still to be cooked from crops in the stores and in ripe beds.
+export const plannedFood=(s,projects,recipes,ripe=true)=>[...inboundFood(s),...homeMeals(s,projects,recipes,ripe)];
 
 // Reais for one bought portion, transport included.
 export function groceryPrice(s,materials){
@@ -64,7 +64,7 @@ function suppliesAhead(s,days){
 }
 
 export function weekAhead(s,projects,recipes,materials,days=7){
-  const copy=copyFood(s), plan=pantryForecast(copy,days,plannedFood(copy,projects,recipes));
+  const copy=copyFood(s), plan=pantryForecast(copy,days,plannedFood(copy,projects,recipes,false));
   const perDay=s.people.length*3;
   // Fresh crops only replace portions still missing after the day they are cooked.
   // Employers feed people at work, so every shift saves a portion at home.
@@ -91,6 +91,13 @@ export function weekAhead(s,projects,recipes,materials,days=7){
   }
   return {days,portions:short+reserve,harvest,groceries,wages,sales,power,supplies,available,after,runsOut,
     dailyGroceries:cents(perDay*price),workers:s.people.filter(r=>payAhead(s,r,days).length).length};
+}
+// Days until savings are gone if every week costs what the coming one does. Infinity when a week
+// pays for itself. A harvest or a building changes it, so it is a pace, not a promise.
+export function savingsLast(week){
+  if(week.runsOut!==null)return week.runsOut;
+  const daily=(week.available-week.after)/week.days;
+  return daily>.005?Math.floor(week.available/daily):Infinity;
 }
 // The same figures for the Finances page, one line each. Costs are negative.
 export function weekAheadLines(week){

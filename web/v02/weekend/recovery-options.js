@@ -28,7 +28,7 @@ export function provisions(s){
   if(portions)lines.push(counted(portions,'portion')+' coming from local production. Wait for delivery before counting them as ready.');
   if(ready&&s.people.some(r=>r.needs?.hunger<25))lines.push('Check access to the stores before ordering more.');
   const cooking=planned.find(t=>t.planned)?.foodLots.reduce((n,l)=>n+l.n,0);
-  if(cooking)lines.push('Residents can cook '+cooking+' more portions from crops in stores. Groceries wait for those.');
+  if(cooking)lines.push('Residents can cook '+cooking+' more portions from crops in stores and ripe beds. Groceries wait for those.');
   if(!plan.target)lines.push('No food reserve target. Set a horizon in Food if you want automatic coverage.');
   if(plan.shortfall){
     lines.push(plan.served+' of '+plan.target+' planned portions usable before expiry, including expected deliveries.');

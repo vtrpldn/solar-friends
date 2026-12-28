@@ -29,12 +29,13 @@ import {byHand,digLabour,gradingQuote,needsLevelling,payGrading,refundGrading,va
 import {ensureHydrology,extractWater,validHydrology} from './hydrology.js';
 import {weatherStep,validWeather,HOUR,rainfallRate} from './weather.js';
 import {fieldPlanting,validFieldPlan} from './field-plan.js';
-import {restingBed,sandboxPickAt,harvestWindowStart,harvestExpired,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
+import {restingBed,sandboxPickAt,harvestWindowStart,harvestExpired,harvestYield,CROPS,fieldSizeValid,bedLayout,bedWorld,ensureCultivation,farmAutoBuy,farmRecipe,farmJobError,farmJobSpec,finishFarmJob,cultivationStep,validCultivation} from './cultivation.js';
 import {validTarget,targetPlan,runTargets,targetReserves} from './building-policy.js';
 import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-policy.js';
 import {startAutonomousWork,autonomousWorkPlan,MAX_WALK} from './autonomous-work.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
-import {homeMeals,stockFuel} from './home-cooking.js';
+import {homeMeals,kitchens,stockFuel} from './home-cooking.js';
+import {workForFood,validDeclinedShifts} from './work-for-food.js';
 import {chapterFinished,look,noteGoals,validGoals} from './village-goals.js';
 import {goalPrices} from './goal-prices.js';
 import {firstBuildsWaiting,yieldsToBuilding} from './first-builds.js';
@@ -992,7 +993,25 @@ export function nearestRiverAccess(s,origin) {
 // A crop that keeps for weeks in the bed but days in the pantry is lifted as it
 // is used: residents leave ripe beds alone while the stores hold a kitchen batch.
 export const IN_GROUND_WINDOW = 30, IN_GROUND_STOCK = 8, IN_GROUND_MARGIN = 7;
-export function holdInGround(s,b) {
+// Crops that last a few days in the pantry are picked as they are eaten, not all on one morning.
+// The bed waits while a day of meals is picked, and is cleared well before its yield starts to fall.
+const PICK_AS_NEEDED_SHELF = 5, PICK_MARGIN = 1.5;
+const pickedAsNeeded = crop => crop.shelf <= PICK_AS_NEEDED_SHELF && crop.window > PICK_MARGIN;
+// Kilograms of those crops in the stores or on their way there.
+export function pickedCrops(s) {
+  let kg = 0;
+  for (const [id,crop] of Object.entries(CROPS)) if (pickedAsNeeded(crop)) kg += materialCount(s,id);
+  for (const op of s.operations || []) if (!op.done && op.farm?.action === 'harvest') {
+    const load = op.haulRemaining || op.harvestOutput;
+    if (load) {for (const [id,n] of Object.entries(load)) if (CROPS[id] && pickedAsNeeded(CROPS[id])) kg += n;}
+    else {
+      const bed = s.projects.find(p => p.id === op.site)?.cultivation?.beds[op.farm.bed];
+      if (bed && pickedAsNeeded(CROPS[bed.crop])) kg += harvestYield(bed,s.time);
+    }
+  }
+  return kg;
+}
+export function holdInGround(s,b,picked) {
   // Show the first harvest on day one. Repeat plantings follow the
   // new crop's calendar even though Sandbox gives instant growth.
   if (s.mode === 'sandbox') return s.time < sandboxPickAt(b);
@@ -1003,6 +1022,8 @@ export function holdInGround(s,b) {
      s.foodPolicy.provisionDays>0 && s.foodPolicy.freshDays>0 &&
      s.time-b.ripeAt<GAME_DAY && materialCount(s,'greens')>=PROCESSES.preserve_greens.input.greens &&
      foodPortions(s)>=s.people.length*3*s.foodPolicy.freshDays)return true;
+  if (pickedAsNeeded(crop) && (s.time - b.ripeAt) / GAME_DAY < crop.window - Math.max(PICK_MARGIN, crop.window >= IN_GROUND_WINDOW ? IN_GROUND_MARGIN : 0) &&
+      kitchens(s,PROJECTS).length && (picked ?? pickedCrops(s)) >= s.people.length*3) return true;
   return crop.window >= IN_GROUND_WINDOW && crop.shelf < crop.window && materialCount(s,b.crop) >= IN_GROUND_STOCK &&
     (s.time - b.ripeAt) / GAME_DAY < crop.window - IN_GROUND_MARGIN;
 }
@@ -1018,6 +1039,7 @@ function scheduleFarmWork(s) {
   const sites = tendedProjects(s,PROJECTS);
   const bedJobs = [], fittingsClaimed = {};
   const busyBeds = new Map(), pendingInputs = new Set();
+  let picked;
   // Unlimited supplies make even ripe beds non-urgent. Leave hands free
   // for other work during the initial planting of a large Sandbox field.
   let bedSlots = s.mode==='sandbox'?Math.max(1,Math.floor(s.people.length/2)):s.people.length;
@@ -1052,7 +1074,8 @@ function scheduleFarmWork(s) {
     for (const b of p.cultivation.beds) {
       if (restingBed(b) || busyBeds.get(p.id)?.has(b.id)) continue;
       let action;
-      if (b.stage === 'harvestable') action = harvestExpired(b,s.time) ? 'clear' : holdInGround(s,b) ? null : 'harvest';
+      if (b.stage === 'harvestable') action = harvestExpired(b,s.time) ? 'clear' : holdInGround(s,b,picked ??= pickedCrops(s)) ? null : 'harvest';
+      if (action === 'harvest' && pickedAsNeeded(CROPS[b.crop])) picked += harvestYield(b,s.time);
       else if (b.stage === 'failed') action = 'clear';
       else if (b.stage === 'unprepared' || b.stage === 'harvested') action = 'prepare';
       else if (b.stage === 'prepared'&&!b.plantingPaused) action = 'plant';
@@ -1265,7 +1288,7 @@ function gatherWildFood(s,shortfall){
 function maintainFood(s) {
   if(s.time<(s.nextFoodCheck||0))return;
   s.nextFoodCheck=s.time+10;
-  const incoming=[...inboundFood(s),...homeMeals(s,PROJECTS,PROCESSES)];
+  const incoming=[...inboundFood(s),...homeMeals(s,PROJECTS,PROCESSES,true)];
   const {served,shortfall}=pantryForecast(s,s.foodReserveDays,incoming);
   if(!shortfall)return;
   // Harvest existing food plots before construction or nonessential production.
@@ -1328,6 +1351,8 @@ function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
     // Going hungry for want of money should not pass in silence.
     const broke='Food reserve is low, but savings cannot cover a food order.';
     if(!s.log.includes(broke))say(s,broke);
+    const offered=served<s.people.length*3?workForFood(s,MATERIALS):[];
+    if(offered.length)say(s,`${offered.map(r=>r.name).join(' and ')} will take a paid day in town at the next chance, to buy food.`);
     return;
   }
   if (cost <= remaining && authorizedSupplies(s,'food',cost/100,()=>marketTrip ? addReturnPickup(s,marketTrip,'food',pack) : orderSupplies(s,'food',null,false,pack))) {
@@ -5163,7 +5188,7 @@ function finishMarketVisit(s,trip,r){
   const summary=Object.entries(goods).map(([id,n])=>materialText(id,n)).join(', ');
   say(s,`${r.name} sold ${summary} at the town market for ${brl(cents/100)}.`);
   if(!trip.saleOnly || s.deliveryOnly || !foodPolicy(s).automatic || !marketOpen(s))return;
-  const incoming=[...inboundFood(s),...homeMeals(s,PROJECTS,PROCESSES)];
+  const incoming=[...inboundFood(s),...homeMeals(s,PROJECTS,PROCESSES,true)];
   const {served,shortfall}=pantryForecast(s,s.foodReserveDays,incoming);
   buyNeededFood(s,incoming,served,shortfall,trip);
 }
@@ -6273,7 +6298,7 @@ function restoreState(text, fail) {
       ['Curing stacks', () => validStacks(s)],
       ['Local production', () => validIndustry(s,PROJECTS)],
       ['Biology', () => validBiology(s,PROCESSES)],
-      ['OutsideWork', () => validOutsideWork(s)],
+      ['OutsideWork', () => validOutsideWork(s) && validDeclinedShifts(s)],
       ['Agreements',()=>validReaches(s)&&validCommons(s)&&migrateSoil(s)&&validSoil(s)],
       ['Community', () => validCommunity(s,PROJECTS)],
       ['Ties', () => validTies(s)],

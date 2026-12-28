@@ -40,6 +40,14 @@ const complete=(p,defs)=>p.work>=defs[p.key].work;
 const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
 const bedsIn=(p,defs)=>defs[p.key].kind==='home'?defs[p.key].beds||2:isTent(p.key)?defs[p.key].beds||2:0;
 
+// A quarter of the irrigated beds wilting: hands alone no longer keep the fields watered.
+function cropsWilting(s,built){
+  let beds=0,dry=0;
+  for(const p of built)if(s.infrastructure.nodes[p.id]?.enabled!==false)
+    for(const b of p.cultivation?.beds||[])if(b.irrigation&&b.stage==='growing'){beds++;if(b.moisture<.2)dry++;}
+  return beds>0&&dry*4>=beds;
+}
+
 // What the village lacks right now. `stores` is {free,capacity,waiting} from the simulation.
 export function villageShortages(s,defs,stores){
   const none=Object.fromEntries(NEEDS.map(id=>[id,{level:0,text:''}]));
@@ -53,6 +61,7 @@ export function villageShortages(s,defs,stores){
   const water=waterReserve(s,enabled),hours=water.hours??Infinity;
   if(water.empty)set('water',3,'There is no drinking water.');
   else if(hours<36)set('water',hours<12||water.thirsty.length?3:2,'Drinking water lasts about '+plural(Math.max(1,Math.round(hours)),'hour')+'.');
+  else if(cropsWilting(s,built))set('water',2,'Crops are wilting for want of water.');
   else if(!enabled.some(n=>n.kind==='water-pump'))set('water',1,'All water is still carried by hand.');
 
   const portions=foodReserve(s),days=portions/(people*3);

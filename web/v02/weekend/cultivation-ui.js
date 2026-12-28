@@ -6,7 +6,7 @@ import {fieldPlanner} from './field-planner.js';
 import {HOUR,DAY} from './weather.js';
 import {sandboxPickAt,harvestWindowStart,harvestExpired,harvestYield,daysToHarvest,CROPS,ensureCultivation,farmAutoBuy,farmJobError,farmJobSpec} from './cultivation.js';
 import {cropLabel,cropFacts} from './crops.js';
-import {pausePlanting,queueBedJob,configureBed,resizeField,plantingPurchase,PROJECTS} from './simulation.js';
+import {pausePlanting,queueBedJob,configureBed,resizeField,plantingPurchase,holdInGround,PROJECTS} from './simulation.js';
 function harvestTime(s,p,b){
  const days=daysToHarvest(s,p,b);
  if(!Number.isFinite(days))return 'Growth paused until the soil gets water.';
@@ -26,7 +26,7 @@ function workHint(s,p,b,stage,job){
    if(hours<=0)return 'Ready for automatic harvest.';
    return `Automatic harvest in about ${hours>24?counted(Math.ceil(hours/24),'day'):hours+'h'}. You can harvest now.`;
   }
-  return CROPS[b.crop].window>=30?'Ripe. It keeps in the ground for weeks, so residents lift it as the stores run low. You can harvest it now.':'Residents will harvest this bed before starting lower-priority work.';
+  return CROPS[b.crop].window>=30?'Ripe. It keeps in the ground for weeks, so residents lift it as the stores run low. You can harvest it now.':holdInGround(s,b)?'Ripe. Residents pick it over the next few days, as the kitchen needs it. You can harvest it now.':'Residents will harvest this bed before starting lower-priority work.';
  case 'failed':return 'Residents will clear this failed crop and replant the bed.';
  case 'harvested':return 'Residents will prepare the next planting. Residues can cover the soil.';
  default:return 'A resident will loosen the soil before planting.';

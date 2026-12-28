@@ -11,8 +11,10 @@ import {DAY} from './weather.js';
 // Cooks fit their batches around meals, sleep and other jobs. This is a cautious planning figure
 // for one stove, well under its limit, so groceries are never cancelled on an impossible promise.
 export const MEALS_PER_STOVE_DAY=24;
-// Shop as usual below two meals each. A plan to cook must not leave anyone waiting for supper.
-const MEALS_IN_HAND=2;
+// Shop as usual below a meal each. A plan to cook must not leave anyone waiting for supper.
+// Cooks keep about two sittings ready (SITTINGS in food-policy.js), so asking for more than that here
+// bought groceries on most days of a harvest, and half of them were resold or spoiled.
+const MEALS_IN_HAND=1;
 // Wood for this many days of cooking is enough to keep beside a stove.
 const FUEL_DAYS=3;
 export const FUEL='logs';
@@ -33,7 +35,8 @@ function cropRecipes(recipes,stove){
 }
 
 // Shaped like an order on its way, for pantryForecast. `planned` marks it as cooking, not a trip.
-export function homeMeals(s,projects,recipes){
+// `ripe` also counts beds standing ripe, which residents pick as the kitchen needs them.
+export function homeMeals(s,projects,recipes,ripe=false){
  const sites=kitchens(s,projects);
  if(!sites.length||foodReserve(s)<s.people.length*MEALS_IN_HAND)return [];
  const stove=!sites.some(p=>projects[p.key].kind==='kitchen');
@@ -44,7 +47,7 @@ export function homeMeals(s,projects,recipes){
  for(const [id,recipe] of Object.entries(known)){
   const kg=recipe.input[id];
   let held=0;
-  for(const lot of storage.lots[id]||[]){
+  for(const lot of [...storage.lots[id]||[],...ripe?standing(s,projects,id):[]]){
    held+=lot.n;
    // A batch keeps the expiry of the lot that completes it, less the time to cook it.
    for(;held>=kg;held-=kg)if(lot.expires>s.time+recipe.work)
@@ -58,6 +61,19 @@ export function homeMeals(s,projects,recipes){
   foodLots.push({n,expires});
  }
  return foodLots.length?[{material:'meals',foodLots,planned:true}]:[];
+}
+
+// Ripe beds of one crop as lots. A picked bed keeps for the crop's shelf life, so it is counted from now.
+function standing(s,projects,crop){
+ const lots=[];
+ for(const p of tendedProjects(s,projects)){
+  if(p.removal||s.infrastructure?.nodes[p.id]?.enabled===false)continue;
+  for(const b of p.cultivation?.beds||[])if(b.stage==='harvestable'&&b.crop===crop){
+   const n=harvestYield(b,s.time);
+   if(n>0)lots.push({n,expires:s.time+CROPS[crop].shelf*DAY});
+  }
+ }
+ return lots;
 }
 
 // Raw wood to have ready: one batch per 4 kg of crops in stores or ripe in a bed, up to a few days'

@@ -165,6 +165,7 @@ export function requestDayShift(s, r) {
 export function cancelDayShift(s, r) {
   if (!s.people.includes(r) || !r.dayShiftBooked) return false;
   delete r.dayShiftBooked;
+  r.declinedShift = calendar(s.time).absoluteDay;
   r.outsideWorkBlocked = null;
   return true;
 }

@@ -12,7 +12,7 @@ import {quantityText} from './material-measures.js';
 import {tripEstimateText, STARTING_ENDOWMENT} from './economy-reference.js';
 import {dayShiftControls} from './day-shift-ui.js';
 import {shiftRoster} from './shift-roster-ui.js';
-import {weekAhead,weekAheadLines} from './money-ahead.js';
+import {savingsLast,weekAhead,weekAheadLines} from './money-ahead.js';
 import {projectLabel} from './project-names.js';
 import {MATERIALS,PROJECTS,PROCESSES,setProductionSetting} from './simulation.js';
 import {pageSections} from './almanac-sections.js';
@@ -83,6 +83,7 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
     reading(cash,'Savings not held for trips',brl(week.available));
     for(const [label,value] of weekAheadLines(week))reading(cash,label,signed(value));
     if(week.runsOut)add(cash,'p',`Money runs out in about ${week.runsOut} ${week.runsOut===1?'day':'days'} unless something changes.`);
+    else if(savingsLast(week)<=365)add(cash,'p',`At this pace, savings last about ${counted(savingsLast(week),'day')}. More town shifts, or more food grown here, would stretch them.`);
     if(week.harvest)add(cash,'p',`Ripening crops should cover ${week.harvest} portions.`);
     add(cash,'p','Counts shifts on the roster, food the stores will not cover, crops about to ripen, agreed sales and the grid bill. New building, courses and other sales are left out.');
     const past=recentDays(s);

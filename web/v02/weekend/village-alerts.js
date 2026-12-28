@@ -1,7 +1,7 @@
 // A condition can last hours. Read the current problem, independently of the
 // action log and without running a planner or modifying the save.
 import {onFoot} from './resident-control.js';
-import {PROJECTS, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
+import {PROJECTS, PROCESSES, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
 import {powerShortages,waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
 import {foodReserve} from './food-storage.js';
 import {gridDown, outageText} from './grid-outages.js';
@@ -12,6 +12,8 @@ import {nodeIndex, tendedProjects} from './wild-land.js';
 import {wasteWarnings} from './session-ui.js';
 import {toiletOpen} from './sanitation.js';
 import {spendableMoney} from './procurement-budget.js';
+import {savingsLast, weekAhead} from './money-ahead.js';
+import {counted} from './amounts.js';
 import {activeTrips, purchaseQuantity} from './trip-state.js';
 import {equipmentSummary} from './equipment.js';
 import {projectLabel} from './project-names.js';
@@ -41,6 +43,17 @@ export function storageProblem(s, sites = tendedProjects(s, PROJECTS)) {
     sites.some(p => p.removal?.status?.startsWith('Make storage space'));
   if (blocked || free <= 0) return {title: blocked ? 'Storage is blocking work' : 'Stores are full', urgent: !!blocked,
     detail: 'Use or sell supplies, or build more storage for harvests and deliveries.'};
+}
+
+// Early enough for a few more shifts in town to change the outcome.
+const WARN_DAYS = 21;
+// The week ahead takes a look through every store and bed, and changes slowly: once a game hour is plenty.
+const outlooks = new WeakMap();
+function daysOfSavings(s) {
+  let seen = outlooks.get(s);
+  if (!seen || s.time < seen.time || s.time - seen.time >= HOUR)
+    outlooks.set(s, seen = {time: s.time, days: savingsLast(weekAhead(s, PROJECTS, PROCESSES, MATERIALS))});
+  return seen.days;
 }
 
 export function villageAlerts(s, needs) {
@@ -127,6 +140,9 @@ export function villageAlerts(s, needs) {
     if (spendableMoney(s) === 0)
       add('funds', false, 'No spending money', 'Book a town shift or sell surplus stock to pay for new purchases.',
         'See finances', 'finances', {section: 'cash'});
+    else if (daysOfSavings(s) <= WARN_DAYS)
+      add('funds', false, 'Savings are running out', `At this pace they last about ${counted(daysOfSavings(s), 'day')}. Set more weekday shifts in town or sell surplus stock.`,
+        'See finances', 'finances', {section: 'cash'}, HOUR);
     const cars = s.upkeep?.vehicles.filter(v => v.condition <= 10).length;
     if (cars && !s.deliveryOnly)
       add('cars', cars === 2, cars === 2 ? 'Both cars are out of service' : 'A car is out of service',
