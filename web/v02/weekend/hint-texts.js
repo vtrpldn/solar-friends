@@ -156,7 +156,7 @@ export const HINTS = {
     'Running out of food upsets the guests, so check the stores first.']},
   guests: {title: 'How weekend guests work', text: () => [
     `They book midweek, walk in from the road, use your water and toilets, and pay when they leave. Beds not made by ${hour(LAST_CHECK_IN)} on Friday send them home.`,
-    `Bookings follow the last ${REVIEWS_KEPT} reviews and goodwill. Guests are fed only when a plate is left for every resident. A guest who enjoyed it may write to join within ${LETTER_DAYS / 7} weeks.`]},
+    `Bookings follow the last ${REVIEWS_KEPT} reviews. Guests are fed only when a plate is left for every resident. A guest who enjoyed it may write to join within ${LETTER_DAYS / 7} weeks.`]},
   roda: {title: 'How the roda works', story: true, text: s => s.commons ? [
     'Under your agreement, new land use, larger purchases, new water uses and invitations need the residents’ consent. Cutting back food plans does not.',
     'Close the Almanac to hear replies, then authorize what was agreed. An approved order waits for the shops to open. Withdraw an automatic purchase and it stays quiet for a week.'] : [

@@ -4,7 +4,7 @@
 // Nothing here is given: money follows nights slept and plates served, and bookings
 // follow reviews. Rules and sources: docs/guest-stays.md.
 import {CAST, names} from '../residents/roster.js';
-import {clock, ensureCommunity} from './village-life.js';
+import {clock} from './village-life.js';
 import {awayTooRecently} from './departures.js';
 import {DAY, HOUR} from './weather.js';
 import {brl} from './money.js';
@@ -29,7 +29,7 @@ export const PREPARE = {home: 'prepare_guest_home', tent: 'prepare_guest_tent'};
 export const REVIEWS_KEPT = 10, LETTER_DAYS = 28;
 // A place nobody has reviewed is judged like a middling one.
 const UNKNOWN = {stars: 3, weight: 2};
-const ODDS = {base: .05, stars: .5, goodwill: .15, low: .05, high: .8, each: .75};
+const ODDS = {base: .11, stars: .5, each: .75};
 
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 export const isTent = p => p.key.startsWith('canvas-tent');
@@ -74,7 +74,7 @@ export function rating(s) {
 export function bookingOdds(s, place = 0) {
   const reviews = s.lodging?.reviews || [];
   const known = (reviews.reduce((n, r) => n + r.stars, 0) + UNKNOWN.stars * UNKNOWN.weight) / (reviews.length + UNKNOWN.weight);
-  return clamp(ODDS.base + (known - 1) / 4 * ODDS.stars + ensureCommunity(s).goodwill / 100 * ODDS.goodwill, ODDS.low, ODDS.high) * ODDS.each ** place;
+  return (ODDS.base + (known - 1) / 4 * ODDS.stars) * ODDS.each ** place;
 }
 // With `defs` the hundreds of wild trees on a plot are skipped.
 export const openPlaces = (s, defs) => (defs ? tendedProjects(s, defs) : s.projects).filter(forGuests);

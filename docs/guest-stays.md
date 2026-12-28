@@ -10,7 +10,7 @@ Closing takes effect at once if nobody has booked. Otherwise the booked guests s
 
 ## Booking
 
-One morning between Monday and Thursday, each open place either is or is not booked for the coming weekend. The chance is 5%, plus up to 50% for reviews, plus up to 15% for goodwill, never above 80%. A village without reviews counts as three stars, so a new one is booked about one weekend in three. The first few real reviews are blended with that. Each further open place gets 75% of the chance of the one before.
+One morning between Monday and Thursday, each open place either is or is not booked for the coming weekend. The chance is 11%, plus up to 50% for reviews. A village without reviews counts as three stars, so a new one is booked about one weekend in three. The first few real reviews are blended with that. Each further open place gets 75% of the chance of the one before.
 
 ## The stay
 

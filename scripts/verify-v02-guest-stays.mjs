@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {village, advanceUntil, advance, DAY, HOUR} from './fixtures.mjs';
 import {applicants, assignHome, availableHomes, enableFastNavigation, moveProject, save, restoreWithReason, setGuestPlace, welcomeHomes, buildingOperatingStatus} from '../web/v02/weekend/simulation.js';
-import {clock, ensureCommunity} from '../web/v02/weekend/village-life.js';
+import {clock} from '../web/v02/weekend/village-life.js';
 import {foodChange} from '../web/v02/weekend/food-storage.js';
 import {skipDays} from '../web/v02/weekend/time-skip.js';
 import {housingCoverage} from '../web/v02/weekend/housing-coverage.js';
@@ -133,9 +133,8 @@ await part('letters', async () => {
 await part('odds', async () => {
   const {s} = hosting();
   assert(bookingOdds(s, 1) < bookingOdds(s, 0) && bookingOdds(s, 0) < .5);
-  ensureCommunity(s).goodwill = 100;
   s.lodging = {version: 1, letters: [], reviews: Array.from({length: 10}, () => ({day: 1, stars: 5, by: '', place: '', text: ''}))};
-  assert(bookingOdds(s) > .6 && bookingOdds(s) <= .8);
+  assert(bookingOdds(s) > .55 && bookingOdds(s) <= .61);
   for (let i = 1; i < ITINERARY.length; i++) assert(ITINERARY[i].at >= ITINERARY[i - 1].at);
 });
 // Weeks of ordinary bookings in a tent, saved and reloaded on the way.
