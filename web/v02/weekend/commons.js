@@ -163,7 +163,7 @@ function describe(s,p){
  else if(p.subjects.includes('membership'))reasons.push('A new member shares everyone’s food, water and housing.');
  else if(HOMES.includes(p.type)&&living.length)reasons.push(living.map(r=>r.name).join(' and ')+(living.length===1?' lives':' live')+' here.');
  else if(assigned.length)reasons.push('It needs a yes from '+assigned.map(id=>role(s,id)).join(', ')+' in person.');
- else if(p.cap>=limit)reasons.push('It costs more than the R$'+s.commons.rules.limit+' the village spends without asking.');
+ else if(p.cap>=limit)reasons.push('It costs more than the R$ '+s.commons.rules.limit+' the village spends without asking.');
  else if(p.type==='field')reasons.push('On a dry day it needs more water than the tanks can spare above the '+drinkingFloor(s,p)+' L kept for drinking.');
  if(p.type==='productionTarget')alternatives.push('Queue one batch or choose a smaller target.');
  if(p.type==='field'){

@@ -196,7 +196,7 @@ export const HINTS = {
 
   // Building and land
   building: {title: 'How building works', text: s => [
-    ...(s.commons ? ['A building above the village’s spending limit is pegged out and waits for the evening meeting.'] : []),
+    ...(s.commons ? ['A costly building is pegged out until the evening meeting.'] : []),
     'Placing a building makes a plan. Residents carry every load to the site, then put it up. Missing materials are bought if village auto-buy is on.',
     'Sites close to the stores need less walking. Think of power and water too: far from both, it needs its own line.']},
   goals: {title: 'Goals', text: () => [
