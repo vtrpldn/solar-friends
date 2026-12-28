@@ -8004,6 +8004,61 @@
       "residentHours": 40,
       "economicSpec": null
     },
+    "honesty-stall": {
+      "footprint": [
+        2,
+        1
+      ],
+      "materials": {
+        "wood": 4,
+        "planks": 3,
+        "roofing": 1,
+        "hardware": 1
+      },
+      "residentHours": 5,
+      "economicSpec": null
+    },
+    "swap-corner": {
+      "footprint": [
+        2,
+        2
+      ],
+      "materials": {
+        "wood": 5,
+        "planks": 3,
+        "roofing": 1,
+        "hardware": 1
+      },
+      "residentHours": 8.000000000000002,
+      "economicSpec": null
+    },
+    "shared-fridge": {
+      "footprint": [
+        1,
+        1
+      ],
+      "materials": {
+        "wood": 3,
+        "roofing": 1,
+        "cooling": 1,
+        "electrical": 1,
+        "hardware": 1
+      },
+      "residentHours": 5,
+      "economicSpec": null
+    },
+    "own-plots": {
+      "footprint": [
+        4,
+        3
+      ],
+      "materials": {
+        "wood": 4,
+        "compost": 2
+      },
+      "residentHours": 10,
+      "economicSpec": null
+    },
     "calcadao": {
       "footprint": [
         9,

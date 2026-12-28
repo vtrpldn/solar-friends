@@ -12,6 +12,7 @@ import {profileFor} from './resident-personality.js';
 import {personalVisit} from './personal-hobbies.js';
 import {leisurePreference,enjoyHobby} from './resident-mind.js';
 import {inviteConversation} from './resident-needs.js';
+import {plotVisit,plotWork} from './own-plots.js';
 
 const ACTIVITIES = {
   'fire-circle': {kind:'fire', animation:'fire-sit', label:'Sitting by the fire', duration:32},
@@ -84,7 +85,8 @@ export function idleActivity(s,r,i,dt,api) {
     // Company found while relaxing starts a conversation: readily by the fire,
     // now and then wherever two residents happen to be resting close by.
     const fire=activity.kind==='fire'||activity.kind==='table';
-    if(activity.kind==='hobby')enjoyHobby(s,r,activity);
+    if(activity.kind==='plot'){plotWork(s,r,activity,dt,api);if(r.errand){clearDowntime(r);r.target=null;return;}}
+    else if(activity.kind==='hobby')enjoyHobby(s,r,activity);
     else if(activity.local)neighbourhoodStep(s,r,activity,dt,api);
     else if(activity.kind==='thermos')shareThermos(s,r,activity,dt);
     else if(activity.slot!=null){
@@ -108,6 +110,8 @@ export function idleActivity(s,r,i,dt,api) {
   const candidates=socialChoices(s,r,i,api,cycle,penalty).map(c=>({...c,local:true}));
   const hobby=personalVisit(s,r,api);
   if(hobby)candidates.push({...hobby,score:hobby.score-penalty(hobby.key)});
+  const plot=plotVisit(s,r,api);
+  if(plot)candidates.push({...plot,score:plot.score+(profile.interests.includes('growing')?2:0)-penalty(plot.key)/2});
   const drink=thermosBreak(s,r);
   const breakPartner=drink && s.people.find(a=>a!==r && a.downtime?.kind==='thermos' && !a.downtime.companion && Math.hypot(a.x-r.x,a.z-r.z)<4);
   if(drink && !s.rain)candidates.push({...drink,key:'thermos',score:5+(breakPartner?2:0)});

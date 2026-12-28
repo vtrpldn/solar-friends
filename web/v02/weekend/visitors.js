@@ -6,7 +6,7 @@ import { mergeRigColours } from './model-batching.js';
 // the event is and never saved: the simulation only keeps how many came.
 const SHIRTS = ['#c98f5a', '#6f8f7a', '#b9665a', '#8a7fa8', '#d1b565', '#5f86a0'];
 const SKIN = ['#8d573a', '#bb8055', '#a66a45', '#c08a62', '#7b4a31', '#b77b4e'];
-export function createVisitors(scene, { world, finish = model => model }) {
+export function createVisitors(scene, { world, finish = model => model, neighbours }) {
   const pool = new Map();
   const make = look => {
     const root = createResident('resident');
@@ -22,7 +22,7 @@ export function createVisitors(scene, { world, finish = model => model }) {
   return {
     count: () => pool.size,
     update(s, time, dt) {
-      const visitors = communityVisitors(s), seen = new Set();
+      const visitors = [...communityVisitors(s), ...(neighbours?.(s) || [])], seen = new Set();
       for (const v of visitors) {
         seen.add(v.key);
         let g = pool.get(v.key);

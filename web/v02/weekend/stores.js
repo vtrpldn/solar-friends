@@ -16,6 +16,7 @@ const rooms={
   home:{name:'Home pantry',capacity:12,items:pantry},
   kitchen:{name:'Kitchen stores',capacity:80,items:[...ingredients,...pantry]},
   'camp-kitchen':{name:'Kitchen shelf',capacity:24,items:[...ingredients,...pantry]},
+  'shared-fridge':{name:'Shared fridge',capacity:40,items:[...ingredients,...pantry]},
   'food-safe':{name:'Shaded larder',capacity:30,items:[...ingredients,...pantry]},
   'tool-rack':{name:'Tool rack',capacity:12,items:tools},
   workshop:{name:'Workshop racks',capacity:100,items:parts},

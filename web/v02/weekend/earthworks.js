@@ -72,7 +72,8 @@ export function undoShaping(s,history){
 // the slope. Nobody levels a site for them.
 const ON_LEGS=new Set(['gathering','table-canopy','rain-tent','tarp-stores','covered-stores','camp-kitchen','food-safe','rain-barrel',
   'canvas-tent-teal','canvas-tent-ochre','fire-circle','tool-rack','woodpile','supply-5','picnic-table','garden-bench','clothesline',
-  'hammock','wayfinding-sign','wash-station','farm-gate','seedling-bench','streetlight','drying-rack','solar-dryer','apiary']);
+  'hammock','wayfinding-sign','wash-station','farm-gate','seedling-bench','streetlight','drying-rack','solar-dryer','apiary',
+  'honesty-stall','swap-corner','shared-fridge','own-plots']);
 export const needsLevelling=(key,def)=>!ON_LEGS.has(key)&&def.kind!=='garden';
 
 // Levelling a building site. `pad` comes from foundationPad and has not been added yet.

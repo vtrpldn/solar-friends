@@ -1,4 +1,6 @@
 import {INDUSTRY} from "./industry-defs.js";
+import {EVERYDAY_PLACES} from "./everyday-defs.js";
+import {everydayModel} from "./everyday-models.js";
 import * as THREE from 'three';
 import {ball, beam, box, cylinder, shapeCrown} from '../workshop/models.js';
 import {gableRoof} from './roof-forms.js';
@@ -377,6 +379,7 @@ function quintal(g, stage, growth=4) {
 export function createBrazilianFacility(id, stage=2, production) {
   const g = new THREE.Group();
   if(INDUSTRY[id]){industryModel(g,id,stage,production);return g;}
+  if(EVERYDAY_PLACES[id]){everydayModel(g,id,stage,production,{dye,part});return g;}
   const draw = {calcadao, 'seed-house': seedHouse, 'solar-dryer': solarDryer, quintal}[id];
   draw(g, stage, production);
   return g;

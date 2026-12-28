@@ -133,6 +133,7 @@ export function removalStep(s,r,dt,api){
   api.invalidate(s);api.say(s,`${api.defs[p.key].name} relocated by residents.`);return true;
  }
  const {recovered,lost}=removalYield(p,api.defs,api.recipes,job.mode);
+ api.clearPlace?.(s,p);
  if(p.cultivation)api.leaveSoil?.(s,p,p.cultivation.beds);
  if(s.commons)s.commons.trials=s.commons.trials.filter(t=>t.site!==p.id);
  const remaining={...s,projects:s.projects.filter(a=>a.id!==p.id)};

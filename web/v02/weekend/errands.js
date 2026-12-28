@@ -2,10 +2,15 @@
 // stall, setting up the swap table, bringing in what they grew on their own plot. One resident, one
 // errand. Each kind lives with its own rules and offers `find`, `step`, `plan` and `label`.
 import {goatErrand} from './goat-escapes.js';
+import {stallErrand} from './honesty-stall.js';
+import {swapErrand} from './swap-corner.js';
+import {plotErrand} from './own-plots.js';
 
-export const ERRANDS={goats:goatErrand};
+export const ERRANDS={goats:goatErrand,stall:stallErrand,swap:swapErrand,plot:plotErrand};
 // Animals come first: they are fetched before other work and after hours too.
 export const URGENT=['goats'];
+// Walks for the daytime, once the day's pressing work is in hand.
+export const EVERYDAY_WALKS=['stall','swap'];
 
 export const carriesGoods=r=>!!r.errand?.goods?.length;
 export function dropErrand(r){
@@ -41,6 +46,7 @@ export function validErrands(s,materials){
   const job=r.errand;
   if(job===undefined)return true;
   if(!job||!Object.hasOwn(ERRANDS,job.kind)||!s.projects.some(p=>p.id===job.site))return false;
+  if(job.list!==undefined&&!(Array.isArray(job.list)&&job.list.every(g=>Object.hasOwn(materials,g?.id)&&Number.isInteger(g.n)&&g.n>0)))return false;
   return job.goods===undefined||Array.isArray(job.goods)&&job.goods.length<=8&&job.goods.every(g=>validGoods(g,materials));
  });
 }

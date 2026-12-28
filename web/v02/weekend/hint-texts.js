@@ -17,6 +17,10 @@ import {SITTINGS} from './food-policy.js';
 import {OVERHAUL_BELOW, BREAKS_BELOW, serviceRule} from './asset-upkeep.js';
 import {LEAKS_BELOW} from './wear-effects.js';
 import {HUNGRY_HOURS} from './goat-escapes.js';
+import {OPENS, CLOSES, IN_RAIN} from './honesty-stall.js';
+import {SWAP_OPENS, SPARE_SEEDS} from './swap-corner.js';
+import {LABEL_DAYS} from './shared-fridge.js';
+import {SEEDS_NEEDED, KEEP_SEEDS} from './own-plots.js';
 import {TIERS, REQUEST_DAYS} from './goodwill.js';
 import {GOODWILL_REST, HELPER_PACE, RAIN_PACE, COURSE_GAP_DAYS} from './village-life.js';
 import {FRIEND_HOURS, CLOSE_HOURS} from './friction.js';
@@ -329,6 +333,18 @@ export const HINTS = {
   'seed-house': {title: 'How the seed house works', story: true, text: () => [
     'Dry seeds from your own beans, cowpeas, corn and pumpkins instead of buying new packets.',
     `Neighbours lend ${BORROW} packets per crop. You give seeds back after the harvest, and better goodwill lowers how many.`]},
+  stall: {title: 'How the honesty stall works', story: true, text: () => [
+    `People driving past buy from ${hour(OPENS)} to ${hour(CLOSES)}. More stop near the road gate, on weekends, and for fresh food in some variety. Rain keeps ${percent(1 - IN_RAIN)} of them away.`,
+    'Nobody minds the box, so some pay short. Residents carry over spare food and bring back the money.']},
+  swap: {title: 'How the swap corner works', story: true, text: () => [
+    `On Friday afternoon residents set aside spare food, and seeds beyond ${SPARE_SEEDS} packets of a crop. From ${hour(SWAP_OPENS)} on Saturday one of them sits at the table.`,
+    'Neighbours swap for about the same value in town prices. What is left comes home.']},
+  fridge: {title: 'How the community fridge works', story: true, text: () => [
+    `With power, food keeps ${amount(1 / COLD_STORAGE.agingRate)} times longer, up to ${COLD_STORAGE.litres} L.`,
+    `Tidy residents label a portion for up to ${LABEL_DAYS} days. If nothing else is ready somebody may eat it, and that strains things between them. Cook enough and it rarely happens.`]},
+  plots: {title: 'How personal plots work', story: true, text: () => [
+    `Residents take a plot, choose the crop and tend it only in their free time. They use ${SEEDS_NEEDED} seed packets when at least ${KEEP_SEEDS} are in store, or plant flowers.`,
+    'Watering needs a tank with water to spare within 40 m. Harvests go to everyone.']},
   venue: {title: 'How leisure places work', text: () => [
     'Residents come in their free time for fun, company or rest. Each place gives a different mix, and places are limited.',
     `An invitation lasts ${INVITE_HOURS} hours. Friends say no if they are tired, busy or at odds with someone there.`]},
@@ -356,5 +372,6 @@ export const BUILDING_HINTS = {
   'solar-dryer': 'dryer', home: 'home', warehouse: 'store', 'covered-storage': 'store', workshop: 'workshop', carpentry: 'workshop', weaving: 'workshop',
   orchard: 'orchard', grove: 'bananas', coffee: 'coffee', quintal: 'quintal', greenhouse: 'greenhouse', garden: 'garden',
   goat_pasture: 'goats', coop: 'hens', apiary: 'bees', compost: 'compost', 'seed-house': 'seed-house',
+  'honesty-stall': 'stall', 'swap-corner': 'swap', 'shared-fridge': 'fridge', 'own-plots': 'plots',
   square: 'gathering', 'fire-circle': 'gathering', 'community-hall': 'hall', 'outdoor-classroom': 'classroom', 'fishing-pier': 'pier', ...Object.fromEntries(VENUES.map(kind => [kind, 'venue'])),
 };
