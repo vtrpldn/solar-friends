@@ -33,6 +33,7 @@ export function removalError(s,id,mode,defs){
  if(!p||defs[p.key].natural||!['salvage','demolish'].includes(mode))return 'Choose a constructed building.';
  if(p.cultivation?.beds.some(b=>['planted','growing','harvestable'].includes(b.stage)))return 'Clear or harvest the standing crops before removing this site.';
  if(p.removal)return 'Resident dismantling is already queued.';
+ if(p.strays)return 'Wait until the goats are home.';
  const booking=eventSiteError(s,id);
  if(booking)return booking;
  if(p.pendingMaterials)return 'Wait for the purchased supplies to arrive before dismantling.';

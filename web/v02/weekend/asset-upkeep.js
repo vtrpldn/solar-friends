@@ -5,6 +5,7 @@ import {STARTING_BUDGETS} from './starting-budgets.js';
 import { brl } from "./money.js";
 import {ANIMAL_RATIONS,animalStep,ensureAnimalCare,canGraze,rationFor,herdOf,daysOfCare} from './animal-care.js';
 import {projectMaterials} from './project-materials.js';
+import {leaveGate,LATCH} from './goat-escapes.js';
 import {projectExists,sitesWhere} from './wild-land.js';
 import {activeTrips} from "./trip-state.js";
 import {CROP_CARE,GAME_DAY} from './biological-production.js';
@@ -147,7 +148,8 @@ export function upkeepStep(s, defs, dt, refreshAsset) {
   if(crop&&!p.cultivation&&(p.soilFertility??1)<.7&&!u.jobs.some(j=>j.target===p.id&&!j.done))u.jobs.push({target:p.id,soil:true,compost:compostDose(crop),work:0,partsPaid:false,done:false});
   const care=ANIMAL_CARE[d.kind];
   if(care&&(p.key!=='goat-pasture-empty'||p.stocked)){
-    animalStep(s,p,d.kind,dt);
+    // Goats that got out feed themselves on whatever they find (goat-escapes.js).
+    if(!p.strays)animalStep(s,p,d.kind,dt);
     const job=u.jobs.find(j=>j.target===p.id&&j.care&&!j.done);
     // Grass can recover while the resident waits for supplies.
     if(job&&!job.partsPaid){
@@ -257,6 +259,10 @@ export function performUpkeep(s,r,dt,go,changeMaterial,materials,carDoor,useWate
    a.feed+=care.fodder;
    a.water+=care.water;
    p.careUntil=s.time+daysOfCare(p,job.care)*GAME_DAY;
+   if(job.care==='goat_pasture'&&leaveGate(s,p,r)==='fit'){
+    for(const [id,n]of Object.entries(LATCH))changeMaterial(s,id,-n,undefined,'maintenance');
+    p.latch=true;delete p.gateOpen;
+   }
   }else if(job.soil)p.soilFertility=Math.min(1,(p.soilFertility??1)+.3);
   else if(job.replacementParts){p.assetAgeDays=0;p.condition=100;}
   else if(job.battery)p.batteryAgeDays=0;

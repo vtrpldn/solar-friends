@@ -16,6 +16,7 @@ import {FOOD_DAYS} from './food-storage.js';
 import {SITTINGS} from './food-policy.js';
 import {OVERHAUL_BELOW, BREAKS_BELOW, serviceRule} from './asset-upkeep.js';
 import {LEAKS_BELOW} from './wear-effects.js';
+import {HUNGRY_HOURS} from './goat-escapes.js';
 import {TIERS, REQUEST_DAYS} from './goodwill.js';
 import {GOODWILL_REST, HELPER_PACE, RAIN_PACE, COURSE_GAP_DAYS} from './village-life.js';
 import {FRIEND_HOURS, CLOSE_HOURS} from './friction.js';
@@ -307,6 +308,9 @@ export const HINTS = {
   goats: {title: 'How goats work', story: true, text: () => [
     `${HERD_SIZE.goat_pasture} goats eat ${ANIMAL_RATIONS.goat_pasture.fodder} kg of fodder and drink ${ANIMAL_RATIONS.goat_pasture.water} L a day, and give up to ${ANIMAL_RATIONS.goat_pasture.dailyOutput} L of milk.`,
     'Someone has to feed them every day. A water tank and fodder nearby make that much easier.']},
+  gate: {title: 'How goats get out', story: true, text: () => [
+    `Goats push through the fence after ${HUNGRY_HOURS} hours with an empty trough. They also slip out if whoever fed them was too tired to latch the gate.`,
+    'They eat the nearest beds until someone walks them home. A spring latch closes the gate by itself, and feeding on time does the rest.']},
   hens: {title: 'How hens work', story: true, text: () => [
     `${HERD_SIZE.coop} hens lay about ${ANIMAL_RATIONS.coop.dailyOutput} eggs a day on ${ANIMAL_RATIONS.coop.fodder} kg of feed every ${ANIMAL_RATIONS.coop.days} days.`,
     `Eggs keep ${FOOD_DAYS.eggs} days, far longer than cooked food, which makes them a steady reserve.`]},

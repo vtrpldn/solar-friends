@@ -15,6 +15,7 @@ import {reachMetres,coastAt,BEACH,isCoastal,shoreZ,seaIntake,tideAt,tideText} fr
 import {renderShelves} from './storage-ui.js';
 import {ANIMAL_RATIONS,PASTURE_CAPACITY,HERD_SIZE,headCount,rationFor} from './animal-care.js';
 import {showHerd} from './herd-look.js';
+import {showStrays} from './stray-look.js';
 import {renderQuintal} from './quintal-ui.js';
 import {renderSeedHouse} from './seed-house-ui.js';
 import {renderLeisure} from './leisure-ui.js';
@@ -4183,7 +4184,7 @@ function animateBuildings(dt,visual) {
   animalTime += elapsed * speed;
   for (const [id, entry] of buildings){
     if(entry.asset==='cineclube')projectShort(entry,id,s,visual.time);
-    if (entry.animals.length)
+    if (entry.animals.length && !showStrays(entry, animalTime + id * 2.73, elapsed * speed, world))
       animateAnimals(entry.animals, animalTime + id * 2.73, entry.pen.animalCare, rationFor(entry.pen,entry.asset), PASTURE_CAPACITY);
     if(entry.asset==='hammock'){
       const fabric=entry.root.getObjectByName('rede');

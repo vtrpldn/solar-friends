@@ -30,7 +30,7 @@ export const harvestExpired=(b,time)=>b.stage==='harvestable'&&harvestFactor(b,t
 export const harvestYield=(b,time)=>Math.floor(edibleYield(b,time));
 function edibleYield(b,time){
  const health=b.stage==='failed'?0:Math.min(b.elapsed?Math.max(0,1-b.stress/b.elapsed):1,1-(b.droughtDamage||0));
- return b.w*b.d*CROPS[b.crop].yieldKg*supportFactor(b)*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)*health*harvestFactor(b,time)*(1+(b.pollination||0))*(b.browsed?.92:1)*(1-(b.stormDamage||0));
+ return b.w*b.d*CROPS[b.crop].yieldKg*supportFactor(b)*Math.min(b.density,1.2)/(1+Math.max(0,b.density-1)*1.5)*health*harvestFactor(b,time)*(1+(b.pollination||0))*(b.browsed?.92:1)*(1-(b.stormDamage||0))*(1-(b.grazed||0));
 }
 // Per-site switch for seed and compost orders. Unset follows the village Auto-buy setting.
 export const farmAutoBuy=(s,p)=>p?.autoBuyInputs??s.autoBuy!==false;
@@ -111,7 +111,7 @@ export function finishFarmJob(s,p,op){
  case 'plant':
   if(b.legumeCredit&&!crop.legume)b.fertility=Math.min(1,b.fertility+b.legumeCredit);
   delete b.legumeCredit;
-  delete b.browsed;delete b.pollination;delete b.stormDamage;
+  delete b.browsed;delete b.pollination;delete b.stormDamage;delete b.grazed;
   plantOnTrellis(b);
   if(s.mode==='sandbox'&&b.plantedAt!=null)b.sandboxHarvestAt=s.time+crop.days*GAME_DAY;
   Object.assign(b,{stage:s.mode==='sandbox'?'harvestable':'growing',growth:s.mode==='sandbox'?1:0,stress:0,elapsed:0,drySeconds:0,droughtDamage:0,plantedAt:s.time});
@@ -209,6 +209,7 @@ export function validCultivation(s){
    if(b.plantingPaused!==undefined&&typeof b.plantingPaused!=="boolean")return false;
    if(!validCropStress(b))return false;
    if(b.browsed!==undefined&&typeof b.browsed!=='boolean'||b.pollination!==undefined&&(!Number.isFinite(b.pollination)||b.pollination<0||b.pollination>MAX_BONUS+1e-9))return false;
+   if(b.grazed!==undefined&&!(b.grazed>=0&&b.grazed<=1))return false;
    if(b.stormDamage!==undefined&&!(b.stormDamage>=0&&b.stormDamage<=.6))return false;
    if(b.id!==i||['x','z','w','d'].some(k=>b[k]!==layout[i][k])||!cropId(b.crop)||![.5,1,1.5].includes(b.density)||typeof b.irrigation!=='boolean'||!['leave','collect'].includes(b.residues))return false;
    if(b.rotation!==undefined&&b.rotation!=='rest'&&!cropId(b.rotation))return false;

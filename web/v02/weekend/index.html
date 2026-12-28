@@ -304,6 +304,7 @@
       </section>
       <section id="husbandry" aria-label="Animal care" hidden>
         <div class="pen-row pen-title"><strong id="pen-stock"></strong><strong id="pen-health"></strong></div>
+        <p id="pen-strays" class="low" role="status" hidden></p>
         <div class="pen-row"><h3 data-hint="troughs">Troughs</h3><strong id="pen-time"></strong></div>
         <div class="pen-gauges">
           <div>Feed <b id="pen-feed"></b><progress id="pen-feed-level" aria-label="Feed in trough"></progress></div>
@@ -316,6 +317,8 @@
             <button id="pen-rest">Rest pasture</button><button id="pen-graze">Allow grazing</button>
           </div>
           <p id="pen-grass-note"></p>
+          <div class="pen-row"><h3 data-hint="gate">Gate</h3><b id="pen-gate"></b></div>
+          <div class="pen-buttons"><button id="pen-latch" type="button"></button></div>
         </div>
         <div id="pen-hens">
           <div class="pen-row"><h3 data-hint="ranging">Daytime</h3></div>

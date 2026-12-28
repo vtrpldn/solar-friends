@@ -151,9 +151,10 @@ export function animalStep(s,p,kind,dt){
 }
 export function animalAvailable(p){return p.animalCare?.lots.reduce((n,l)=>n+l.n,0)||0;}
 // Residents leave eggs in the nest while a clutch is being saved.
-export const collectable=p=>p.animalCare?.clutch?0:animalAvailable(p);
+export const collectable=p=>p.animalCare?.clutch||p.strays?0:animalAvailable(p);
 // Says whether an empty nest or udder is ordinary waiting or a missed ration.
 export function animalWaitText(p,product){
+ if(p.strays)return 'No milk while the goats are out';
  const a=p.animalCare,short=[a&&a.feed<=0&&'feed',a&&a.water<=0&&'drinking water'].filter(Boolean);
  return short.length?`No ${product} today: the animals are out of ${short.join(' and ')}`:`Fed and watered; ${product==='milk'?'the next milk is':'the next eggs are'} not ready to collect yet`;
 }
