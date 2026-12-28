@@ -242,6 +242,7 @@ export function shelfMeal(s,site){
  }
  return best;
 }
+const servedAnywhere=s=>[...new Set(servings.flatMap(([id])=>s.foodStorage.lots[id].map(lot=>lot.site||0)))].some(site=>shelfMeal(s,site));
 export function eatMeal(s,shelf,dockOnly=false,resident=true){
  const site=shelf?.id??(dockOnly?0:undefined);
  let meal;
@@ -252,6 +253,9 @@ export function eatMeal(s,shelf,dockOnly=false,resident=true){
   const choice=servings.find(([id,n])=>shelf.stores?.[id]>=n && s.materials[id]>=n);
   if(choice)meal={id:choice[0],quantity:choice[1]};
  }
+ // Two eggs in the crates and two in the pantry are still a meal. With no whole
+ // serving in any one place, gather the parts instead of going hungry beside them.
+ if(!meal&&s.mode!=='sandbox'&&!servedAnywhere(s))meal=nextMeal(s);
  if(!meal)return false;
  const eaten=foodChange(s,meal.id,-meal.quantity,undefined,resident?'resident meal':'guest meal',{preferred:site});
  if(resident&&s.mode!=='sandbox'){

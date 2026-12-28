@@ -5459,7 +5459,7 @@
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "gather-wild-fruit": {
-      "name": "Gather wild fruit thicket",
+      "name": "Gather wild fruit",
       "kind": "wild-fruit",
       "input": {},
       "output": {
@@ -5487,7 +5487,7 @@
       "basis": "Scenario estimate. No measured production rate for this recipe."
     },
     "gather-wild-bamboo": {
-      "name": "Gather wild bamboo stand",
+      "name": "Cut wild bamboo",
       "kind": "wild-bamboo",
       "input": {},
       "output": {

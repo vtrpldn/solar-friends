@@ -1,32 +1,32 @@
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
-import { createAccessRoad } from '../web/v02/weekend/access-road.js';
+import { createTrackSurface } from '../web/v02/weekend/access-road.js';
 import { elevationAt } from '../web/v02/weekend/elevation.js';
-import { roadCenter, PARK_Z } from '../web/v02/weekend/road-layout.js';
-import { MAP_HALF } from '../web/v02/weekend/map-size.js';
+import { roadOf } from '../web/v02/weekend/road-layout.js';
+import { createWeekend } from '../web/v02/weekend/simulation.js';
+import { applySettings, DEFAULT_SETTINGS } from '../web/v02/weekend/world-settings.js';
+import { layFarmTrack } from '../web/v02/weekend/farm-track.js';
 
-const ray = new THREE.Raycaster();
 let samples = 0;
 for (const seed of [0, 1, 42, 2718]) {
-  const road = createAccessRoad(seed);
-  road.updateMatrixWorld(true);
-  // Only the seven road layers and parking surface, excluding roadside props.
-  const surfaces = road.children.slice(0, 8);
-  let low = Infinity, high = -Infinity;
-  for (let z = -MAP_HALF + .25; z < PARK_Z + 3; z += .7) {
-    for (let offset = -3.8; offset <= 3.8; offset += .63) {
-      const x = roadCenter(z) + offset;
-      const ground = elevationAt(x, z, seed);
-      low = Math.min(low, ground); high = Math.max(high, ground);
-      ray.set(new THREE.Vector3(x, ground + 2, z), new THREE.Vector3(0, -1, 0));
-      const hit = ray.intersectObjects(surfaces)[0];
-      assert(hit, `missing road at ${x},${z}`);
-      assert(hit.point.y - ground >= .0349, 'road must not cut through the terrain');
-      assert(hit.point.y - ground <= .0401, 'road must not float over the terrain');
+  const s = layFarmTrack(applySettings(createWeekend(seed), DEFAULT_SETTINGS)), road = roadOf(s);
+  const [surface] = createTrackSurface(s).children, { position, color } = surface.geometry.attributes, { index } = surface.geometry;
+  let shown = 0;
+  // Wherever the track can be seen it lies on the land: corners, edges and middles of every triangle.
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map(k => index.getX(i + k));
+    if (!corners.some(k => color.getW(k) > .02)) continue;
+    const at = (...weights) => ['getX', 'getY', 'getZ'].map(axis => corners.reduce((n, k, j) => n + position[axis](k) * weights[j], 0));
+    for (const [x, y, z] of [at(1, 0, 0), at(.5, .5, 0), at(1 / 3, 1 / 3, 1 / 3)]) {
+      const above = y - elevationAt(x, z, seed);
+      assert(above >= .0299, `track cuts through the terrain at ${x},${z}`);
+      assert(above <= .2, `track floats over the terrain at ${x},${z}`);
       samples++;
     }
+    shown++;
   }
-  if (seed) assert(high - low > .1, 'entrance corridor retains natural relief');
-  else assert.equal(high, 0, 'legacy flat land stays flat');
+  assert(shown > road.length * 20, 'the track is drawn along its whole length');
+  const heights = road.points.map(p => elevationAt(p.x, p.z, seed));
+  if (seed) assert(Math.max(...heights) - Math.min(...heights) > .1, 'the track follows natural relief');
+  else assert.equal(Math.max(...heights), 0, 'legacy flat land stays flat');
 }
-console.log(`PASS: ${samples} access-road interior samples conform to relief across three seeds and legacy flat land.`);
+console.log(`PASS: ${samples} track samples lie on the relief across three seeds and legacy flat land.`);

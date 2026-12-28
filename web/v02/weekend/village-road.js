@@ -8,14 +8,15 @@ import {landWet} from './land-surface.js';
 // A completed road faces its neighbours regardless of the placement rotation.
 // Include diagonals so that a bend rounds off the inside of the corner.
 const directions = [[1,0],[0,1],[-1,0],[0,-1]];
-export function roadConnections(projects, work) {
+// `track(x,z)` marks the farm track, which a path runs up to and joins.
+export function roadConnections(projects, work, track = () => false) {
   const roads = new Set(projects.filter(p=>p.key==='road' && !p.felled && p.work>=work)
     .map(p=>p.x+','+p.z));
   return (x,z)=>{
     let mask=0;
     for(let i=0;i<4;i++){
       const [dx,dz]=directions[i];
-      if(roads.has((x+dx)+','+(z+dz)))mask|=1<<i;
+      if(roads.has((x+dx)+','+(z+dz)) || track(x+dx,z+dz))mask|=1<<i;
       if(roads.has((x+dx-dz)+','+(z+dz+dx)))mask|=16<<i;
     }
     return mask;

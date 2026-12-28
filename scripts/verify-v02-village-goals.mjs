@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {village,DAY,advance,addSite} from './fixtures.mjs';
 import {CHAPTERS,look,noteGoals,currentChapter,validGoals,reached} from '../web/v02/weekend/village-goals.js';
+import {ensureFinances} from '../web/v02/weekend/finances.js';
 import {goalPrices} from '../web/v02/weekend/goal-prices.js';
 import {isBuildOption} from '../web/v02/weekend/build-categories.js';
 import {BUILD_CATEGORIES} from '../web/v02/weekend/build-categories.js';
@@ -55,5 +56,16 @@ for(const bad of [null,{version:2,done:{}},{version:1,done:{nope:1}},{version:1,
   assert.equal(shiftHours((back.state??back.s??back).people.find(p=>p.id===roster.people[0].id)),8,'full days survive a save');
   advance(s,{seconds:DAY,until:()=>s.people.some(p=>p.outsideWork?.phase==='away')});
   assert(roster.people.some(p=>p.outsideWork)||s.money>money,'the roster goes to work');
+}
+{
+  // A village that neither earns nor spends has not kept itself for four weeks, and building
+  // costs with their freight never count against one that does.
+  const {s}=village({story:true}), daily=categories=>Array.from({length:28},(_,i)=>({day:i+2,categories}));
+  s.time=30*DAY;
+  ensureFinances(s);
+  const black=categories=>{Object.assign(s.finances,{since:0,dailySince:0,daily:daily(categories)});return look(s,PROJECTS,{homeCost:1,dailyGroceries:1,money:0}).margin;};
+  assert.equal(black({}),0);
+  assert(!goals.find(g=>g.id==='black').done({margin:0}),'an idle village is not in the black');
+  assert(black({outsideWork:5000,household:-4000,construction:-90000,freight:-770})>0);
 }
 console.log('Village goals and the shift roster passed.');

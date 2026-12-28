@@ -5,11 +5,12 @@ import {landIndex} from './wild-land.js';
 // shading and the wild plants all follow from that, so they need working out again only then.
 // Trees are the bulk of a plot, but a wild tree never moves and nothing else is ever felled.
 export function watchLayout(defs) {
-  let land, trees = [], felled = [], sites = [];
+  let land, revision, trees = [], felled = [], sites = [];
   return s => {
     const now = landIndex(s, defs);
-    let moved = now !== land;
-    if (moved) {
+    let moved = now !== land || s.mainRoad?.revision !== revision;
+    revision = s.mainRoad?.revision;
+    if (now !== land) {
       const tended = new Set(now.tended);
       land = now; felled = []; sites = [];
       trees = s.projects.filter(p => !tended.has(p));

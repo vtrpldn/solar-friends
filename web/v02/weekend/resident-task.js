@@ -12,6 +12,7 @@ import {explainOrder,rankOf,startable} from './build-order.js';
 import {crewLimit,crewEfficiency} from './construction-logistics.js';
 import {projectLabel,inSentence} from './project-names.js';
 import {activeTrips} from './trip-state.js';
+import {hoursLeft} from './track-works.js';
 import {discipline,disciplines,level,routine,shiftForecast} from './resident-decisions.js';
 
 const lower=text=>text[0].toLowerCase()+text.slice(1);
@@ -125,6 +126,13 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
     if(field&&level(r,field)>0)why+=' I have practice in '+disciplines[field].toLowerCase()+'.';
     next=r.cargo||op.phase==='return'?'Put this away. Then: '+later:op.phase==='pickup'?'Take the supplies over and get started.':'Finish this and put it away.';
   }else if(r.cargo){why='I’ll deliver what I’m carrying before changing jobs.';next='Unload first. Then: '+later;}
+  else if(r.action==='roadwork'){
+    const work=s.mainRoad.works?.find(j=>j.id===r.trackJob);
+    why={carry:'The truck could not get in, so I’m bringing the load from the gate.',fill:'The ruts on the track are getting deep. I’m packing them level.',
+      drain:'I’m digging ditches so rain runs off the track.',gravel:'I’m laying stone where the wheels run, so nothing sinks in.',
+      widen:'I’m widening the track so wheels don’t all follow one line.',build:'I’m cutting the new track to where the cars will park.'}[work?.kind]||'I’m working on the farm track.';
+    if(work)next='About '+hours(hoursLeft(s,work)).replace('about ','')+' of work left. Then: '+later;
+  }
   else if(r.action==='service'||r.linkJob!=null)why='I’m keeping village equipment working.';
   else if(r.offDuty)why=offDutyReason(s,r);
   else if(r.downtime){
@@ -147,5 +155,6 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
   if(lonely)return suggestion(lonely.name+' could use company. Let’s invite friends for a break.','directory');
   if(forecast.rain)return suggestion('Rain is forecast. Let’s plan some indoor work.','directory');
   const wish=aspirationStatus(s,r,defs);
-  return suggestion(wish.complete?'Let’s make time for '+profileFor(r).hobby.toLowerCase()+'.':wish.reason,'directory');
+  const hobby=profileFor(r).hobby.toLowerCase();
+  return suggestion(wish.complete?(hobby.startsWith('time ')?'Let’s spend ':'Let’s make time for ')+hobby+'.':wish.reason,'directory');
 }

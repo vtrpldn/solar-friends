@@ -1,29 +1,29 @@
-import { MAP_HALF } from "./map-size.js";
-import { roadCenter, PARK_Z } from "./road-layout.js";
+import { drivePose, layoutOf, PARK_Z } from "./road-layout.js";
 // The supplier truck drives in along the access road, parks beside the
 // residents' cars and cranes its load onto the receiving pile by the supplies.
 export const TRUCK_DRIVE = 18, TRUCK_UNLOAD = 40, BUNDLE_SECONDS = 6, MAX_BUNDLES = 8;
 export const TRUCK_PARK = { x: -4.25, z: PARK_Z + 0.3 };
+const TRUCK_SIDE = TRUCK_PARK.x - 1.1;
 export const PILE = { x: -2.05, z: PARK_Z + 3.15 };
 export function truckPhase(delivery, leaving) {
+  if (delivery?.gate) return "away";
   if (delivery && delivery.left <= 0) return "unloading";
   if (delivery && delivery.left <= TRUCK_DRIVE) return "inbound";
   if (leaving) return "leaving";
   return "away";
 }
-export function truckPose(delivery, leaving) {
-  const phase = truckPhase(delivery, leaving);
-  if (phase === "away") return { ...TRUCK_PARK, yaw: 0, visible: false, phase };
-  if (phase === "unloading") return { ...TRUCK_PARK, yaw: 0, visible: true, phase };
+export function truckPose(delivery, leaving, road = layoutOf()) {
+  const phase = truckPhase(delivery, leaving), park = { x: TRUCK_PARK.x + road.park[0] * 2, z: TRUCK_PARK.z + road.park[1] * 2 };
+  if (phase === "away") return { ...park, yaw: 0, visible: false, phase };
+  if (phase === "unloading") return { ...park, yaw: 0, visible: true, phase };
   const outgoing = phase === "leaving";
   const t = Math.max(0, Math.min(1, 1 - (outgoing ? leaving.left : delivery.left) / TRUCK_DRIVE));
   const smooth = t * t * (3 - 2 * t), fraction = outgoing ? smooth : 1 - smooth;
-  const z = TRUCK_PARK.z + (-MAP_HALF - 8 - TRUCK_PARK.z) * fraction;
-  const x = roadCenter(z) + (TRUCK_PARK.x - roadCenter(TRUCK_PARK.z)) * (1 - fraction);
-  const ahead = z + (outgoing ? -0.1 : 0.1);
-  const tangent = Math.atan2(roadCenter(ahead) - roadCenter(z), ahead - z);
+  // It stops level with the end of the lane, a little past the cars.
+  const pose = drivePose(road, road.length - (road.length + 8) * fraction, TRUCK_SIDE, outgoing);
+  const past = .3 * (1 - fraction);
   // Like the cars, it swings round on the spot before heading for the gate.
-  return { x, z, yaw: outgoing ? tangent * Math.min(1, t * 6) : tangent * Math.min(1, (1 - t) * 6), visible: true, phase };
+  return { x: pose.x, z: pose.z + past, yaw: pose.yaw * Math.min(1, (outgoing ? t : 1 - t) * 6), visible: true, phase };
 }
 // Crane-lifts on the bed: one per half tonne, so a bigger order looks bigger.
 export function bundleCount(kg) {
@@ -34,9 +34,9 @@ export function bedSlot(index) {
   return { x: index % 2 ? 0.52 : -0.52, y: 1.06, z: -0.25 - Math.floor(index / 2) * 0.85 };
 }
 // The pile is two bundles square and two high.
-export function pileSlot(index) {
+export function pileSlot(index, road = layoutOf()) {
   const i = index % MAX_BUNDLES;
-  return { x: PILE.x + (i % 2 ? 0.52 : -0.52), y: i >= 4 ? 0.56 : 0, z: PILE.z + (Math.floor(i / 2) % 2 ? 0.43 : -0.43) };
+  return { x: PILE.x + road.park[0] * 2 + (i % 2 ? 0.52 : -0.52), y: i >= 4 ? 0.56 : 0, z: PILE.z + road.park[1] * 2 + (Math.floor(i / 2) % 2 ? 0.43 : -0.43) };
 }
 // Which lift is in the air, and how far through its cycle, after `elapsed`
 // time parked. Lifts beyond `count` mean the bed is empty and the crane rests.

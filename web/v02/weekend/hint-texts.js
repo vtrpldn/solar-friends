@@ -37,6 +37,7 @@ import {BORROW} from './seed-house.js';
 import {INVITE_HOURS} from './venue-feel.js';
 import {FISHING} from './marine.js';
 import {TRADE_RULES} from './physical-trade.js';
+import {BOGS} from './track-works.js';
 
 const percent = share => Math.round(share * 100) + '%';
 const hour = h => String(h).padStart(2, '0') + ':00';
@@ -89,7 +90,7 @@ export const HINTS = {
     ...(s.mode === 'sandbox' ? [] : ['Nobody has fixed days off. After a week or two of full days, residents take a day for themselves.'])]},
   weather: {title: 'Weather', text: () => [
     'Rain fills cisterns, waters open beds and tops up the river and groundwater. It also pauses building. Cloud cuts solar power.',
-    'Strong storms can damage buildings and crops and cut the grid. You get a day’s warning to prepare, and nearby trees break the wind.']},
+    'Strong storms can damage buildings and crops and cut the grid. The forecast warns a day ahead. Choose there how the village prepares for every storm. Nearby trees break the wind.']},
   'advance-days': {title: 'Advance days', text: () => [
     'Residents carry on with their work and needs while the days pass. Nothing is paused or protected.',
     'Before a long skip, check food, water and money, and choose what should stop it early.']},
@@ -135,6 +136,9 @@ export const HINTS = {
   'work-priorities': {title: 'Work priorities', text: () => [
     'These decide which kind of job is picked first when several are waiting. Hunger, thirst and tiredness always come before work.',
     'Reserved workers stay on that kind of job as long as there is any.']},
+  'farm-track': {title: 'The farm track', text: () => [
+    `Rain turns bare earth to mud, and each passing wheel deepens the ruts. Cars sink in where ruts pass ${BOGS.rut / 10} cm on wet ground. A loaded truck gives up sooner.`,
+    `Drains dry the ground faster. Gravel spreads the load. Earth is packed only when dry. Grass takes back a track nobody drives on.`]},
   selling: {title: 'Selling surplus', story: true, text: () => [
     `Goods travel to town and are paid for on arrival. A car carries up to ${TRADE_RULES.cargoKg} kg, so full trips waste less fuel.`,
     'Each buyer takes a limited amount a day and pays less for every extra batch. Spreading sales over several days earns more.']},

@@ -6,7 +6,7 @@ import {clock} from './village-life.js';
 import {MAX_RESIDENTS,names} from '../residents/roster.js';
 
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const atWork=r=>r.job!=null||r.operation!=null||r.linkJob!=null||r.removalJob!=null||r.stockRun||r.unpack||r.action==='service';
+const atWork=r=>r.job!=null||r.operation!=null||r.linkJob!=null||r.removalJob!=null||r.stockRun||r.unpack||r.action==='service'||r.action==='roadwork';
 const needsHelp=r=>r.needBlocked||needMeters(r).some(([,v])=>v<25);
 const filters={
   all:()=>true,

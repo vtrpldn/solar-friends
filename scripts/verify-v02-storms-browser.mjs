@@ -1,4 +1,4 @@
-// The storm card, its standing order, journal study, stump replanting and paid earthworks in the page.
+// The storm standing order under the forecast, journal study, stump replanting and paid earthworks in the page.
 import assert from 'node:assert/strict';
 import {launchBrowser} from './browser.mjs';
 import {serve} from './serve.mjs';
@@ -24,19 +24,17 @@ try{
   await page.goto('http://127.0.0.1:'+server.address().port+'/v2/?mode=story');
   const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),STORY_SAVE);
   const shot=name=>shots&&page.screenshot({path:`${shots}/${name}.png`});
-  const card=page.locator('#storm-card');
-  await card.waitFor();
-  assert.match(await card.innerText(),/A storm arrives/);
-  await page.waitForTimeout(500);await shot('storm-card');
-  await card.locator('input').check();
-  await card.locator('[data-choice=secure]').click();
-  assert(await card.isHidden(),'a decision closes the card');
+  const outlook=page.locator('.storm-outlook'),order=outlook.locator('select');
+  await page.locator('#weather-summary').click();
+  assert.match(await outlook.innerText(),/A storm due [\s\S]*no preparation/);
+  assert.equal(await page.locator('#storm-card').count(),0,'no card interrupts play');
+  await page.waitForTimeout(500);await shot('storm-warning');
+  await order.selectOption('secure');
   let now=await saved();
   assert.equal(now.storms.active.choice,'secure');
   assert.equal(now.storms.standing,'secure');
   assert(now.wood<20,'the preparation uses timber');
-  await page.locator('#weather-summary').click();
-  assert.match(await page.locator('.storm-outlook').innerText(),/buildings tied down/);
+  assert.match(await outlook.innerText(),/buildings tied down/);
   await shot('storm-outlook');
   await page.locator('.storm-outlook select').selectOption('');
   assert.equal((await saved()).storms.standing,undefined);
@@ -72,5 +70,5 @@ try{
   await page.locator('#terrain-undo').click();
   assert.equal((await saved()).money,money,'undo while paused returns it');
   assert.deepEqual(errors,[]);
-  console.log('PASS storm decision, standing order, stump replanting, saved field answers and paid earthworks in the page');
+  console.log('PASS storm standing order, stump replanting, saved field answers and paid earthworks in the page');
 }finally{await browser.close();server.close();}

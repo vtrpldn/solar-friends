@@ -3,7 +3,8 @@ import {createWeekend,chooseCamp,PROJECTS,PROCESSES,tick,queueProduction,product
 import {ensureNaturalLand} from '../web/v02/weekend/natural-resources.js';
 import {GATHERING} from '../web/v02/weekend/gathering.js';
 import {registerWorld,DEFAULT_SETTINGS} from '../web/v02/weekend/world-settings.js';
-import {village} from './fixtures.mjs';
+import {village,advance} from './fixtures.mjs';
+import {FOOD_SERVINGS} from '../web/v02/weekend/food-storage.js';
 for(const biome of ['mata-atlantica','cerrado','caatinga']){
  for(const seed of [42,123,918]){
   const s=createWeekend(seed);s.worldSettings={...DEFAULT_SETTINGS,biome};registerWorld(seed,s.worldSettings);chooseCamp(s,'entrance');ensureNaturalLand(s,PROJECTS);
@@ -44,3 +45,16 @@ console.log('PASS gathering migration preserves expanded and rotated field footp
 const invalid=JSON.parse(save(old));const patch=invalid.projects.find(p=>GATHERING[p.key]);patch.extracted=-1;assert.equal(restore(JSON.stringify(invalid)),null);
 patch.extracted=0;patch.readyAt=Infinity;assert.equal(restore(JSON.stringify(invalid)),null);
 console.log('PASS actual mid-haul reload continuation and invalid gathering state rejection');
+{
+ // Wild food keeps for days and grows back over months: residents fetch what the plan is short
+ // of, from the nearest patches, instead of emptying every patch while the kitchen waits.
+ const {s}=village({emergencyFood:false,zero:true});
+ const shellfish=Object.entries(GATHERING).filter(([,d])=>Object.keys(d.output).some(id=>FOOD_SERVINGS[id])).map(([key])=>key);
+ for(let i=0;i<12;i++)s.projects.push({id:s.nextId++,key:shellfish.find(key=>!GATHERING[key].tidal),x:s.stock.x+3+i%4*3,z:s.stock.z+4+Math.floor(i/4)*3,work:1,delivered:0,natural:true});
+ const picking=()=>s.operations?.filter(o=>!o.done&&PROCESSES[o.recipe].gathering)||[];
+ const days=s.people.length*3*2;
+ advance(s,{seconds:120});
+ const load=picking().reduce((n,o)=>n+Object.entries(PROCESSES[o.recipe].output).reduce((m,[id,kg])=>m+(FOOD_SERVINGS[id]?kg/FOOD_SERVINGS[id]:0),0),0);
+ assert(picking().length>0,'a hungry village picks wild food');
+ assert(picking().length<12&&load<=days*2,`no more than the plan needs: ${picking().length} trips, ${load} portions`);
+}

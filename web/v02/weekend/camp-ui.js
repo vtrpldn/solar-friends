@@ -14,6 +14,7 @@ import {arrangeGear,pitchGear,packGear,gearError} from './simulation.js';
 import {campLoads,pitched,gearRect,gearBusy,servicing} from './portable-camp.js';
 import { CAMP_LOADS, campFacing, campPoint, campRect } from "./camp.js";
 import { carDoor } from "./town-trip.js";
+import { roadOf } from "./road-layout.js";
 import {
   createTent,
   latrineCurtain,
@@ -166,7 +167,7 @@ export function installCampUI({
     const stacked = [0, 0];
     for (const k of waiting) {
       const load = campLoads(s)[k],
-        door = carDoor(load.car),
+        door = carDoor(load.car, roadOf(s)),
         n = stacked[load.car]++;
       const bundle = finish(createCampBundle(load.id));
       // Stacked on the ground just behind each car's tailgate.
@@ -188,6 +189,31 @@ export function installCampUI({
         actor.add(bundle);
         actor.userData.campBundle = bundle;
       }
+    }
+  }
+  // --- Sites marked for gear that is still on its way ------------------------
+  const marks = new THREE.Group();
+  scene.add(marks);
+  const markLine = new THREE.LineBasicMaterial({ color: OK });
+  const markGround = new THREE.MeshBasicMaterial({ color: OK, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+  const square = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const squareEdge = new THREE.BufferGeometry().setFromPoints([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  let marked = "";
+  function syncMarks() {
+    const s = state();
+    const waiting = (s.gear || []).filter((g) => !pitched(s, g) && !g.packed && (g.destination || g.site)).map((g) => ({ id: g.id, site: g.destination || g.site, g }));
+    const signature = waiting.map((w) => [w.id, w.site.x, w.site.z, w.site.rotation]).join("|");
+    if (signature === marked) return;
+    marked = signature;
+    marks.clear();
+    for (const { site, g } of waiting) {
+      const rect = gearRect(g, site);
+      const mark = new THREE.Group();
+      mark.position.copy(world(rect.x + (rect.w - 1) / 2, rect.z + (rect.d - 1) / 2));
+      mark.position.y += 0.08;
+      mark.scale.set(rect.w * 2 - 0.3, 1, rect.d * 2 - 0.3);
+      mark.add(new THREE.Mesh(square, markGround), new THREE.LineLoop(squareEdge, markLine));
+      marks.add(mark);
     }
   }
   // --- Site preview --------------------------------------------------------
@@ -543,6 +569,7 @@ export function installCampUI({
       controlsForGear();
       const busy = syncCamp(now,lag);
       syncLoads();
+      syncMarks();
       if (skip.hidden !== !s.arrivalAnimating) skip.hidden = !s.arrivalAnimating;
       const canMove = !s.arrivalAnimating && !placing() && canRepitchCamp(s);
       if (move.hidden === canMove) move.hidden = !canMove;

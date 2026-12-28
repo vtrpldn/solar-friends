@@ -9,10 +9,11 @@ import {ANIMAL_RATIONS, HERD_SIZE, animalAvailable, daysOfCare, rationFor} from 
 // Read-only projections: never advance the village or initialize missing state.
 export function upcomingMilestones(s, days, {projects = {}} = {}) {
   const events = [];
-  const add = (at, title, detail, estimated = false) => {
+  // `group` names what several events share, for screens that tell them together.
+  const add = (at, title, detail, estimated = false, group) => {
     if (!Number.isFinite(at)) return;
     const remaining = Math.max(0, at - s.time);
-    events.push({remaining, title, detail, estimated, withinSkip: remaining <= days * DAY});
+    events.push({remaining, title, detail, estimated, withinSkip: remaining <= days * DAY, ...(group && {group})});
   };
   const siteName = p => projectLabel(p, projects);
   if (s.mode !== 'sandbox') {
@@ -21,9 +22,9 @@ export function upcomingMilestones(s, days, {projects = {}} = {}) {
       if (!crop) continue;
       const label = `${crop.name} · ${siteName(p)}, bed ${b.id + 1}`;
       if (b.stage === 'growing') {
-        add(s.time + daysToHarvest(s,p,b) * DAY, `${label}: ready to harvest`, 'At current soil and seasonal conditions; resident harvesting still required.', true);
+        add(s.time + daysToHarvest(s,p,b) * DAY, `${label}: ready to harvest`, 'At current soil and seasonal conditions; resident harvesting still required.', true, crop.name);
       }
-      if (b.stage === 'harvestable' && !harvestExpired(b,s.time)) add(s.time, `${label}: ready to harvest`, 'Ready now; queue harvesting before advancing time.');
+      if (b.stage === 'harvestable' && !harvestExpired(b,s.time)) add(s.time, `${label}: ready to harvest`, 'Ready now; queue harvesting before advancing time.', false, crop.name);
     }
     for (const op of s.operations || []) {
       const biology = BIOLOGY[op.recipe];

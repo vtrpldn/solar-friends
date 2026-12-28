@@ -14,7 +14,7 @@ for(const mode of ['demolish','salvage']){
  const expected=removalYield(p,PROJECTS,PROCESSES,mode).recovered;
  assert.match(removalError(s,p.id,mode,PROJECTS),/already queued/);
  const copy=structuredClone(s),resident=copy.people[0];
- resident.removalJob=p.id;
+ Object.assign(resident,{removalJob:p.id,job:null,needTask:null,operation:null});
  resident.action='build';
  resident.walk=[{x:p.x,z:p.z}];
  assert.equal(undoRemoval(copy,p.id),'');

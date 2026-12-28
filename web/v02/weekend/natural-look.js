@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import {landRandom, depositCapacity} from './land-layout.js';
 import {FLOWERING_TREES} from '../library/tree-species.js';
 import {riverBankAt} from './river-layout.js';
-import {accessRoadAt} from './road-layout.js';
+import {trackAt} from './road-layout.js';
 import {CELL_MIN, CELL_MAX} from './map-size.js';
 import {DAY} from './weather.js';
 import {query} from './url-flags.js';
@@ -430,7 +430,7 @@ export function natureScatter(s, defs, biome, hasAsset) {
   const random = landRandom(s.landSeed ^ 0x3c6ef372), items = [];
   const plants = (GROUND_PLANTS[biome] || []).filter(hasAsset);
   const open = (x, z) => x > CELL_MIN + 2 && z > CELL_MIN + 2 && x < CELL_MAX - 2 && z < CELL_MAX - 2 &&
-    Math.hypot(x - s.stock.x, z - s.stock.z) > 8 && !coastAt(x,z,BEACH,s.landSeed) && !riverBankAt(Math.round(x), Math.round(z), 1, s.landSeed) && !accessRoadAt(Math.round(x), Math.round(z), 2);
+    Math.hypot(x - s.stock.x, z - s.stock.z) > 8 && !coastAt(x,z,BEACH,s.landSeed) && !riverBankAt(Math.round(x), Math.round(z), 1, s.landSeed) && !trackAt(s, Math.round(x), Math.round(z), 2);
   const put = (x, z, item) => { if (open(x, z)) items.push({x, z, rotation: random() * Math.PI * 2, scale: 1, ...item}); };
   for (const p of s.projects) {
     if (isTree(p, defs)) {
@@ -498,7 +498,7 @@ export function prepareNaturePreview(s, defs, recipes) {
   const clear = (x, z) => {
     if (x < CELL_MIN + 4 || z < CELL_MIN + 4 || x + W > CELL_MAX - 4 || z + D > CELL_MAX - 4) return false;
     for (let dx = -1; dx <= W; dx += 2) for (let dz = -1; dz <= D; dz += 2)
-      if (riverBankAt(x + dx, z + dz, 2, s.landSeed) || accessRoadAt(x + dx, z + dz, 3) || Math.hypot(x + dx - s.stock.x, z + dz - s.stock.z) < 7) return false;
+      if (riverBankAt(x + dx, z + dz, 2, s.landSeed) || trackAt(s, x + dx, z + dz, 3) || Math.hypot(x + dx - s.stock.x, z + dz - s.stock.z) < 7) return false;
     return true;
   };
   let site = null;

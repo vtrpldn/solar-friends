@@ -1,16 +1,10 @@
 import {directoryActions,targetSummary,canRequestService} from './building-controls.js';
-import {outOf} from './amounts.js';
 import {roomFor} from './stores.js';
 import {canSwitchBuilding} from './infrastructure.js';
 import {setSearchHint} from './keyboard-shortcuts.js';
-import {buildingRows,normalizeSearch,villageReport} from './village-report.js';
-import {formatTrend} from './resource-trends.js';
-import {brl} from './money.js';
-import {lastDay} from './finances.js';
-import {campLoads} from './portable-camp.js';
-import {PROJECTS,requiredLoads,buildQueue} from './simulation.js';
-import {constructionProgress} from './construction-logistics.js';
-import {projectLabel} from './project-names.js';
+import {buildingRows,normalizeSearch} from './village-report.js';
+import {renderOverview} from './village-overview.js';
+import {PROJECTS} from './simulation.js';
 
 function el(tag,text,cls) {
   const node=document.createElement(tag);
@@ -32,110 +26,6 @@ function selector(label,choices,selected,change) {
   if(input.selectedIndex<0) input.selectedIndex=0;
   input.onchange=()=>change(input.value);
   return input;
-}
-
-// A quiet day still has work to follow or households to look up. This mirrors
-// the Projects panel's distinction between supply delivery and assembly.
-function renderVillageUpdate(panel,s,report,open,artwork) {
-  const update=el('section',undefined,'report-update');
-  panel.append(update);
-  if(report.building) {
-    const heading=el('h3','Under construction');
-    if(report.building>3)heading.append(button('See all '+report.building,()=>open('directory',{filter:'building'})));
-    update.append(heading);
-    for(const {p:site,reason} of buildQueue(s).slice(0,3)) {
-      const def=PROJECTS[site.key], name=projectLabel(site,PROJECTS,s);
-      const progress=constructionProgress(s,site,def,requiredLoads(site));
-      const link=button('',()=>open('directory',{query:name}),'report-line');
-      const text=el('span');
-      text.append(el('strong',name),reason+' '+progress.detail);
-      link.append(artwork(def.asset),text);
-      update.append(link);
-    }
-    return;
-  }
-  update.append(el('h3','Village households'));
-  const groups=new Map();
-  for(const person of s.people) {
-    const home=person.home??null;
-    if(!groups.has(home))groups.set(home,[]);
-    groups.get(home).push(person);
-  }
-  for(const [home,people] of groups) {
-    const site=s.projects.find(p=>p.id===home);
-    const name=site?projectLabel(site,PROJECTS,s):'No assigned home';
-    const line=site?button('',()=>open('directory',{query:name}),'report-line'):el('div',undefined,'report-line');
-    const faces=el('span',undefined,'report-faces'), text=el('span');
-    for(const person of people)faces.append(artwork(person.id));
-    text.append(el('strong',name),people.map(r=>r.name).join(', '));
-    line.append(faces,text);
-    update.append(line);
-  }
-  if(s.unpack)update.append(el('p','Setting up camp · '+s.unpack.delivered.length+' of '+campLoads(s).length+' loads delivered.'));
-  else if(groups.has(null))update.append(el('p','Residents use available shelter until you assign a finished home in Residents → Work & home.'));
-}
-
-import {notebook} from './village-notebook.js';
-function renderOverview(panel,s,trends,open,illustrate,act) {
-  const report=villageReport(s), {issues,readings,sandbox}=report;
-  function artwork(asset) {
-    const img=el('img');
-    illustrate(img,asset);
-    return img;
-  }
-  const reserve=el('div',undefined,'reserve-ledger');
-  for(const row of readings) {
-    const card=button('',()=>open(row.screen));
-    const heading=el('span',undefined,'reading-title');
-    heading.append(artwork('resource-'+row.key),row.name);
-    card.append(heading,el('strong',row.value),el('span',row.text));
-    const free=sandbox && ['money','meals'].includes(row.key);
-    const rate=trends?.[row.key];
-    if(!free && row.key==='money') {
-      // Wages and groceries come in lumps, so money is a daily total rather than an hourly rate.
-      const {everyday}=lastDay(s);
-      if(everyday)card.append(el('b',(everyday<0?'−':'+')+brl(Math.abs(everyday))+' in 24 h, without building',everyday<0?'falling':''));
-    } else if(!free && rate!=null) {
-      const trend=formatTrend(rate,row.unit?' '+row.unit:'');
-      card.append(el('b',trend,rate<-.05?'falling':''));
-    }
-    reserve.append(card);
-  }
-  const note=el('p',trends?'Hourly changes use up to one game hour of observations since loading.':'Hourly changes appear after five game minutes.','report-note');
-
-  const work=el('div',undefined,'report-work');
-  const priorities=el('section',undefined,'report-priorities');
-  priorities.append(el('h3',issues.length?'Needs attention · '+issues.length:'No urgent issues'));
-  if(!issues.length) {
-    priorities.append(el('p','No shortages or blocked buildings to review.','report-clear'));
-  }
-  for(const issue of issues) {
-    const item=el('article',undefined,issue.urgent?'urgent':'');
-    const text=el('div');
-    const title=el('strong');
-    if(issue.urgent)title.append(el('span','Urgent'));
-    title.append(issue.title);
-    text.append(title,el('p',issue.detail));
-    const action=button(issue.action,()=>open(issue.screen,issue.options));
-    item.append(text,action);
-    priorities.append(item);
-  }
-  if(!issues.length)renderVillageUpdate(priorities,s,report,open,artwork);
-  const around=el('section',undefined,'report-counts');
-  around.append(el('h3','Around the village'));
-  for(const [label,value,destination,asset] of [
-    ['Buildings',report.built+' built · '+report.building+' underway','directory','house'],
-    ['Storage',sandbox?'Unlimited':outOf(Math.round(report.stock),report.capacity,'spaces'),'resources','warehouse'],
-    ['Sanitation',report.sanitation.summary,'water','wash-station']
-  ]) {
-    const link=button('',()=>open(destination));
-    const text=el('span');
-    text.append(label,el('b',value));
-    link.append(artwork(asset),text);
-    around.append(link);
-  }
-  work.append(priorities,around);
-  panel.replaceChildren(reserve,note,notebook(s,open,PROJECTS,panel,act),work);
 }
 
 const order=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
@@ -378,8 +268,8 @@ export function createVillageScreens({panel,open,inspect,illustrate,batchOptions
   function directoryState() {
     return {query,category,filter,sort,compare,differencesOnly,selected:[...selected],positions:{...positions}};
   }
-  return {directoryState,render(view,s,trends,options) {
-    if(view==='overview'){managing=null;renderOverview(panel,s,trends,navigate,illustrate,goal);}
+  return {directoryState,render(view,s,options) {
+    if(view==='overview'){managing=null;renderOverview(panel,s,navigate,illustrate,goal);}
     else if(view==='directory') {
       const searching=typeof options?.query==='string';
       if(options?.directory) {

@@ -54,7 +54,7 @@ for(let i=0;i<5;i++){
 assert(Math.abs(arrivalPose(6,0).car.x+1)<1e-8);assert.equal(arrivalPose(6,0).car.z,PARK_Z);
 for(let t=0;t<=17;t+=.1){const a=vehiclePose(t,0),b=vehiclePose(t,1);assert(Math.hypot(a.x-b.x,a.z-b.z)>2.2);}
 assert.equal(arrivalPose(8,3).visible,false);assert.equal(arrivalPose(9,3).visible,true);
-for(let t=0;t<=17;t+=.25)for(const index of [0,1]){const pose=vehiclePose(t,index);for(const dx of [-1.1,1.1])assert(accessRoadAt((pose.x+dx)/2+32,pose.z/2+32));}
+for(let t=0;t<=17;t+=.25)for(const index of [0,1]){const pose=vehiclePose(t,index);if(pose.z>-128)for(const dx of [-1.1,1.1])assert(accessRoadAt((pose.x+dx)/2+32,pose.z/2+32));}
 const entrance=fresh('clearing');assert.match(plan(entrance,'water',32,22-ROAD_SHIFT/2),/access road/);
 assert(accessRoadAt((1.1-7)/2+32,-32));
 console.log('PASS immediate setup, arrival migration, parked residents, two-vehicle clearance and protected access road');

@@ -1,10 +1,10 @@
-// Storms and dry spells: the same save meets the same weather, preparation pays, saves round-trip.
+// Storms: the same save meets the same weather, preparation pays, saves round-trip.
 import assert from 'node:assert/strict';
 import {village,addSite,advance,DAY,HOUR} from './fixtures.mjs';
-import {PROJECTS,save,restore,restoreWithReason,chooseStorm,chooseDrySpell,tick} from '../web/v02/weekend/simulation.js';
-import {stormOn,stormNow,stormOptions,exposure,FIRST_STORM_DAY,mulchNeed,decisionDue} from '../web/v02/weekend/storms.js';
+import {PROJECTS,save,restore,restoreWithReason,chooseStorm,tick} from '../web/v02/weekend/simulation.js';
+import {stormOn,stormNow,stormOptions,exposure,FIRST_STORM_DAY,setStandingOrder} from '../web/v02/weekend/storms.js';
 import {calendar,weatherAt} from '../web/v02/weekend/weather.js';
-import {ensureCultivation,cultivationStep,finishFarmJob} from '../web/v02/weekend/cultivation.js';
+import {ensureCultivation,finishFarmJob} from '../web/v02/weekend/cultivation.js';
 import {BIOMES,DEFAULT_SETTINGS,applySettings} from '../web/v02/weekend/world-settings.js';
 
 const gaps=[];
@@ -42,7 +42,7 @@ function eve(change=()=>{}){
 }
 function through(choice){
   const {s,storm,kitchen,garden}=eve();
-  assert.equal(decisionDue(s),'storm');
+  assert.equal(s.storms.active.choice,null,'no standing order, no preparation');
   assert.equal(s.storms.active.start,storm.start);
   const wood=s.wood,cost=stormOptions(s,PROJECTS)[choice]?.wood||0;
   if(choice){
@@ -70,6 +70,28 @@ assert.equal(secured.loss,plain.loss);assert.equal(covered.wear,plain.wear);
   const {s}=eve(s=>{(s.storms??={version:1,active:null,last:-1,history:[]}).standing='secure';});
   assert.equal(s.storms.active.choice,'secure');
 }
+{ // Short of timber, the village prepares as soon as some arrives, and pays once.
+  const {s,storm}=eve(s=>{s.wood=0;});
+  setStandingOrder(s,'secure');
+  s.time=storm.start-10*HOUR;advance(s,{seconds:.2});
+  assert.equal(s.storms.active.choice,null);assert.equal(s.wood,0);
+  s.wood=40;s.time=storm.start-8*HOUR;advance(s,{seconds:.2});
+  assert.equal(s.storms.active.choice,'secure');
+  const left=s.wood;assert(left<40);
+  s.time=storm.start-6*HOUR;advance(s,{seconds:.2});
+  assert.equal(s.wood,left);
+}
+{ // Saves that still wait for a storm or dry spell decision load, and lose the dry spell.
+  const {s}=eve(),data=JSON.parse(save(s));
+  Object.assign(data.storms,{dry:{day:9,until:data.time+DAY,choice:null},looked:9,lastDry:2});
+  for(const choice of [null,'none']){
+    data.storms.active.choice=choice;
+    const back=restore(JSON.stringify(data));
+    assert(back);assert(!('dry' in back.storms)&&!('looked' in back.storms)&&!('lastDry' in back.storms));
+    setStandingOrder(back,'crops');back.time+=2*HOUR;advance(back,{seconds:.2});
+    assert.equal(back.storms.active.choice,'crops');
+  }
+}
 { // Trees around a building take the edge off the wind.
   const {s}=village({seed:42}),site=addSite(s,'kitchen',{x:40,z:60});
   s.projects=s.projects.filter(p=>p.id===site.id);
@@ -86,26 +108,6 @@ assert.equal(secured.loss,plain.loss);assert.equal(covered.wear,plain.wear);
   };
   assert(Math.abs(pick(.3)/pick(0)-.7)<1e-9);
 }
-{ // A dry spell is announced once, and mulch slows the beds' drying.
-  const {s,sites:[garden]}=village({seed:12,buildings:['garden'],materials:{food:200,scraps:50}});
-  applySettings(s,{...DEFAULT_SETTINGS,biome:'caatinga'});
-  s.materials.scraps=50;
-  tick(s,.1);
-  for(const b of ensureCultivation(s,garden).beds)Object.assign(b,{stage:'growing',growth:.2,irrigation:false,moisture:.8});
-  for(let d=FIRST_STORM_DAY;d<200&&!s.storms.dry;d++){s.time=d*DAY;s.storms.active=null;advance(s,{seconds:.2});for(const b of garden.cultivation.beds)Object.assign(b,{stage:'growing',droughtDamage:0,drySeconds:0,moisture:.8});}
-  assert.equal(decisionDue(s),'dry');
-  const kg=mulchNeed(s,PROJECTS),before=s.materials.scraps,bare=structuredClone(garden.cultivation.beds[0]);
-  assert(kg>0);assert.equal(chooseDrySpell(s,'mulch'),'');
-  assert.equal(s.materials.scraps,before-kg);
-  assert.equal(mulchNeed(s,PROJECTS),0);
-  assert(restore(save(s)));
-  const mulched=garden.cultivation.beds[0].evaporated;
-  cultivationStep(s,DAY,()=>false,PROJECTS);
-  const used=garden.cultivation.beds[0].evaporated-mulched;
-  Object.assign(garden.cultivation.beds[0],bare);
-  cultivationStep(s,DAY,()=>false,PROJECTS);
-  assert(used<(garden.cultivation.beds[0].evaporated-bare.evaporated)*.85);
-}
 { // Corrupt storm records are refused; sandbox has no storms.
   const {s}=eve();
   for(const spoil of [w=>w.active.severity=2,w=>w.active.choice='run',w=>w.standing='x',w=>w.history=[{}]]){
@@ -115,4 +117,4 @@ assert.equal(secured.loss,plain.loss);assert.equal(covered.wear,plain.wear);
   const sand=village({seed:42,sandbox:true}).s;sand.time=20*DAY;advance(sand,{seconds:.2});
   assert.equal(sand.storms,undefined);
 }
-console.log('PASS storm calendar, preparation, damage, dry spells and saves');
+console.log('PASS storm calendar, standing order, damage and saves');

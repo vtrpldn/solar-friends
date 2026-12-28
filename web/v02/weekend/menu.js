@@ -11,6 +11,7 @@ import {DEFAULT_SETTINGS,OCEAN_REACH,OPTIONS,PRESETS,BIOMES,applySettings,regist
 import {STARTING_CAPITAL} from "./economy-reference.js";
 import {riverEditor} from './river-editor.js';
 import {drawMap} from './map-preview.js';
+import {layFarmTrack} from './farm-track.js';
 import {reachMetres} from './coast-layout.js';
 import {MAP_HALF} from './map-size.js';
 import { freshLandSeed } from "./land-layout.js";
@@ -64,8 +65,8 @@ function start(mode, decision) {
     if (!selectedVillage) registerWorld(seed,settings);
     const state = selectedVillage
       ? createEcovillage(selectedVillage,mode,settings.coast,settings.oceanReach)
-      : beginArrival(applySettings(mode === "sandbox"
-          ? createSandbox(seed,startingGroup(),true) : prepareCamp(createWeekend(seed,startingGroup())), settings));
+      : beginArrival(layFarmTrack(applySettings(mode === "sandbox"
+          ? createSandbox(seed,startingGroup(),true) : prepareCamp(createWeekend(seed,startingGroup())), settings)));
     // Keep legacy villages playable. New Story villages start by drafting their charter.
     if(mode==='story'){
       state.foundingPending=true;
@@ -303,7 +304,7 @@ function updatePreview(){
  registerWorld(seed,settings);
  if(!selectedVillage || coastal)drawLandPreview(seed,settings);
  if(selectedVillage)return updateVillageTerms();
- const land = `${names[settings.biome]} · ${names[settings.landscape]} terrain · ${names[settings.water]} water · ${names[settings.resources]} resources`;
+ const land = `${names[settings.biome]} · ${names[settings.landscape]} terrain · ${settings.water === 'dry' ? 'Scarce' : names[settings.water]} water · ${names[settings.resources]} resources`;
  const travel = `Town trips take about ${Math.round(townDuration(settings.town)*.45)} game minutes, plus walking and parking.`;
  const supplies = {essentials:'basic supplies', camp:'weekend camp supplies', prepared:'extra supplies'};
  const budget = pending==='sandbox' ? 'Money and supplies are unlimited.' :

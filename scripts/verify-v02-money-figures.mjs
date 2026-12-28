@@ -4,11 +4,11 @@ import {village,DAY,HOUR,advance} from './fixtures.mjs';
 import {PROJECTS,PROCESSES,MATERIALS,blueprintQuote,supplyRun} from '../web/v02/weekend/simulation.js';
 import {financeSummary,lastDay,recentDays,transact} from '../web/v02/weekend/finances.js';
 import {buildingMoney} from '../web/v02/weekend/procurement-budget.js';
-import {weekAhead,payAhead,weekAheadText} from '../web/v02/weekend/money-ahead.js';
+import {weekAhead,payAhead} from '../web/v02/weekend/money-ahead.js';
 import {ensureInfrastructure,gridCostAhead} from '../web/v02/weekend/infrastructure.js';
 import {setShift} from '../web/v02/weekend/shift-roster.js';
 import {seedId} from '../web/v02/weekend/crops.js';
-import {outlook} from '../web/v02/weekend/recovery-options.js';
+import {weekSummary} from '../web/v02/weekend/recovery-options.js';
 import {errandFare,pickupFare,transportCost} from '../web/v02/weekend/physical-trade.js';
 import {boughtItems} from '../web/v02/weekend/trip-state.js';
 import {villageReport} from '../web/v02/weekend/village-report.js';
@@ -46,13 +46,13 @@ for(const workers of [0,2]){
 {
   const {s}=village({money:200}),r=s.people[0];
   assert(ahead(s).runsOut>0,'says when money runs out');
-  assert.match(weekAheadText(s,ahead(s)),/runs out/);
+  assert.match(weekSummary(s).money.detail,/runs out/);
   assert.equal(payAhead(s,r).length,0);
   r.dayShiftBooked=true;
   assert.equal(payAhead(s,r).length,1,'one booked shift is one payday');
   setShift(s,r,8);
   assert.equal(payAhead(s,r).length,5,'the roster absorbs a shift booked for the same day');
-  assert(outlook(s).some(l=>l.startsWith('Next seven days')));
+  assert.match(weekSummary(s).money.detail,/wages/);
   ensureInfrastructure(s).grid.bill={elapsed:25*DAY,connected:25*DAY,imported:0,carry:0,unpaid:0};
   assert(Math.abs(gridCostAhead(s,7)-28.5)<.01,'the monthly minimum falls due within the week');
 }

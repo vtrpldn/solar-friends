@@ -75,7 +75,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       again();
     };
   };
-  const siteOptions = kind => eventSites(s, kind, defs).map(p => [p.id, kind === 'mutirao' ? `${projectLabel(p, defs)} · ${Math.round(p.work / defs[p.key].work * 100)}% built` : projectLabel(p, defs)]);
+  const siteOptions = kind => eventSites(s, kind, defs).map(p => [p.id, kind === 'mutirao' ? `${projectLabel(p, defs)} · ${Math.floor(p.work / defs[p.key].work * 100)}% built` : projectLabel(p, defs)]);
   const dayOptions = kind => eventDays(s, kind).map(day => [day, dayText(s, day)]);
   const meals = foodReserve(s), unlimited = s.mode === 'sandbox';
 
@@ -196,7 +196,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   }
   for (const a of c.agreements || []) {
     const left = Math.max(1, Math.ceil((a.until - s.time) / DAY));
-    el('p', `${a.promise ? 'Promise' : 'In force'} · ${choiceLabel(a.choice)} · ${left} day${left === 1 ? '' : 's'} left`, roda);
+    el('p', `${a.promise ? '' : 'In force · '}${choiceLabel(a.choice)} · ${left} day${left === 1 ? '' : 's'} left`, roda);
   }
   if (c.minutes) {
     el('strong', `Last roda · ${c.minutes.present.length} present`, roda);

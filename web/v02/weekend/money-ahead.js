@@ -92,7 +92,7 @@ export function weekAhead(s,projects,recipes,materials,days=7){
   return {days,portions:short+reserve,harvest,groceries,wages,sales,power,supplies,available,after,runsOut,
     dailyGroceries:cents(perDay*price),workers:s.people.filter(r=>payAhead(s,r,days).length).length};
 }
-// The same figures for the Finances page and the notebook, one line each. Costs are negative.
+// The same figures for the Finances page, one line each. Costs are negative.
 export function weekAheadLines(week){
   return [
     ['Town wages, after travel',week.wages],
@@ -101,15 +101,6 @@ export function weekAheadLines(week){
     ['Grid power',-week.power],
     ['Feed, seeds and repairs, at the recent pace',-week.supplies],
   ].filter(([,amount])=>amount);
-}
-export function weekAheadText(s,week){
-  const signed=n=>(n<0?'−':'+')+brl(Math.abs(n));
-  const lines=weekAheadLines(week).map(([label,amount])=>label.toLowerCase()+' '+signed(amount)).join('; ');
-  return `Next seven days · from ${brl(week.available)}`+(lines?`: ${lines}. `:'. ')+
-    (week.workers?'':'Nobody has town work ahead. ')+
-    (week.harvest?`Ripening crops should cover ${counted(week.harvest,'portion')}. `:'')+
-    (week.after<0?`That is ${brl(-week.after)} more than the village has`:`That would leave about ${brl(week.after)}`)+
-    (week.runsOut?`, and money runs out in about ${week.runsOut} ${week.runsOut===1?'day':'days'}`:'')+', before new building.';
 }
 
 // A warning for a purchase that would eat the grocery money. Nothing when a week stays covered.

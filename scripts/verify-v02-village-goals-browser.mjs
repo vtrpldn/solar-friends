@@ -50,8 +50,8 @@ try {
   await card.locator('.goals-hide').click();
   assert(await card.isHidden());
   await page.keyboard.press('h');
-  const goals=page.locator('.notebook [data-page="goals"]');
-  await goals.locator('summary').click();
+  const goals=page.locator('#village-screen-goals');
+  await page.locator('[data-page-section=goals]').click();
   await shot(page,'almanac');
   await goals.getByText('Show goals beside the village').click();
   await page.keyboard.press('Escape');

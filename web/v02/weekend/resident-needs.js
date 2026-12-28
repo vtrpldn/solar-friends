@@ -41,7 +41,7 @@ const REST_RATES={hunger:.055,bladder:.15,bowels:.022,hygiene:.018,social:.035,f
 const WORK_RATES={...REST_RATES,hygiene:.075,fun:.055};
 const DECAYING_NEEDS=Object.keys(REST_RATES);
 export function decayNeeds(s,r,i,dt) {
- const n=ensureNeeds(r,i), working=['build','produce','install','carry','collect'].includes(r.action);
+ const n=ensureNeeds(r,i), working=['build','produce','install','carry','collect','roadwork'].includes(r.action);
  const rates=working?WORK_RATES:REST_RATES, personal=profileFor(r).rates;
  const factor=r.tentPhase==='inside'?.35:1;
  hydrationStep(s,r,dt);
@@ -76,9 +76,13 @@ function canWash(s,node){
  return node.water[0]>=1 && node.capacity[2]-node.water[2]>=.8 &&
    (node.water[0]>=1.5 || !s.people.some(needsDrinkingWater));
 }
+// Food can be in the stores and still out of this resident's reach, behind a blocked
+// door for example. After a failed try they see to thirst and rest before looking again.
+const MEAL_RETRY=60;
+export const mealToTry=(s,r)=>foodPortions(s)>0 && !((r.noMealUntil||0)>s.time);
 // Never start a break that the same emergency would cancel next tick.
-function urgentNeed(s,n){
- return n.hydration<10 || n.bladder<10 || n.bowels<10 || (n.hunger<10 && foodPortions(s)>0);
+function urgentNeed(s,n,r){
+ return n.hydration<10 || n.bladder<10 || n.bowels<10 || (n.hunger<10 && mealToTry(s,r));
 }
 // Called before movement so an unladen resident can stop heading to a job.
 // A return-phase job can be between loads: only actual carried cargo defers
@@ -92,7 +96,7 @@ export function chooseNeed(s,r,i,api) {
    const p=(api.sites||s.projects).find(p=>p.id===r.needTask.site);
    if(leisureClosed(s,p)||sitePosition(p)!==r.needTask.sitePosition)cancelNeed(s,r);
  }
- if(r.needTask && !physical.includes(r.needTask.kind) && urgentNeed(s,ensureNeeds(r,i)))cancelNeed(s,r);
+ if(r.needTask && !physical.includes(r.needTask.kind) && urgentNeed(s,ensureNeeds(r,i),r))cancelNeed(s,r);
  if(r.needTask && s.time-r.needTask.created>240){cancelNeed(s,r);r.needRetryAt=s.time+15;}
  if(r.needTask || r.tentPhase || r.cargo || r.action==='town' || s.stage!=='playing' || (r.energy<25 && Math.min(ensureNeeds(r).hunger,ensureNeeds(r).bladder,ensureNeeds(r).bowels,ensureNeeds(r).hydration)>=15) || (r.needRetryAt||0)>s.time)return;
  const n=ensureNeeds(r,i);
@@ -103,10 +107,10 @@ export function chooseNeed(s,r,i,api) {
  const earlyMeal=mealTime(s,r) && (s.mode==='sandbox' || !s.foodPolicy?.automatic ||
    foodPortions(s)>=4*s.people.length);
  const threshold=k=>breakThreshold(s,r,k,k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt-(makingAmends(s,r)?10:0) : k==='hunger' && earlyMeal ? 80 : 30);
- const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n);
+ const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n,r);
  const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
    (k!=='social' || (r.mind?.quietUntil||0)<=s.time))
-   .sort((a,b)=>(physical.includes(b)&&n[b]<15?1:0)-(physical.includes(a)&&n[a]<15?1:0)||n[a]/threshold(a)-n[b]/threshold(b));
+   .sort((a,b)=>(physical.includes(b)&&n[b]<15?1:0)-(physical.includes(a)&&n[a]<15?1:0)||n[a]/threshold(a)-n[b]/threshold(b)||(b==='hydration')-(a==='hydration'));
  // A festa, the roda or a course to teach comes before work, after bodily needs.
  const gathering=gatheringFor(s,r);
  // Only a pressing bodily need keeps a friend away: wanting dinner or a drink soon does not.
@@ -165,7 +169,7 @@ export function chooseNeed(s,r,i,api) {
    continue;
   }
   if(kind==='hunger') {
-   if(!(foodPortions(s)>0))continue;
+   if(!mealToTry(s,r))continue;
    const pantry=api.pantry?.(r);
    const lunch=lunchPlace(s,r,i,api);
    if(lunch){
@@ -263,7 +267,9 @@ export function inviteConversation(s,r,i,api,{center=null,near=null,idleOnly=fal
  return false;
 }
 function countMeal(s,r,api){
- if(!journal(s).meals++)api.firstMeal?.(r);
+ const j=journal(s);
+ // The count starts again every day, so earlier days say whether this is really the first.
+ if(!j.meals++&&!j.days.some(d=>d.meals))api.firstMeal?.(r);
 }
 // A task owns its route until completion. Needs improve through actions, never
 // merely because a destination was selected. Food and water settle exactly once.
@@ -278,7 +284,7 @@ export function advanceNeed(s,r,dt,api) {
   if(!task.plated){
     const pantry=task.shelf&&s.projects.find(p=>p.id===task.shelf&&!p.removal);
     if((task.shelf&&!pantry)||!eatMeal(s,pantry,true)){
-     release(r);r.needBlocked='No serving left here. Looking for food elsewhere.';r.needRetryAt=s.time+3;return true;
+     release(r);r.needBlocked='No serving left here. Looking for food elsewhere.';r.needRetryAt=s.time+3;r.noMealUntil=s.time+MEAL_RETRY;return true;
     }
     // Settle the portion at pickup. Interrupting the walk cannot erase it.
     task.plated=true;
@@ -321,7 +327,7 @@ export function advanceNeed(s,r,dt,api) {
  } else if(task.kind==='hunger') {
   if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
-  if((task.shelf&&!shelf)||!eatMeal(s,shelf,true))return retry('No serving left here. Looking for food elsewhere.');
+  if((task.shelf&&!shelf)||!eatMeal(s,shelf,true)){r.noMealUntil=s.time+MEAL_RETRY;return retry('No serving left here. Looking for food elsewhere.');}
   countMeal(s,r,api);
   r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
   }

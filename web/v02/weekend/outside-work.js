@@ -9,7 +9,7 @@ import {spendableMoney} from './procurement-budget.js';
 import {ECONOMY_REFERENCE, tripEstimate} from './economy-reference.js';
 import {clearDowntime} from './resident-downtime.js';
 import {calendar, DAY, HOUR} from './weather.js';
-import {CELL_MIN} from './map-size.js';
+import {roadExit} from './road-layout.js';
 import {settleFavour, departureDay, teachingOn} from './village-life.js';
 
 // Campinas, 2026. See docs/economy-work.md for the construction agreement,
@@ -35,7 +35,6 @@ export const OUTSIDE_JOBS = {
 export const COMMUTE_FARE = 2 * 6; // Two Bilhete Único Comum fares, outside the transfer window.
 const BUS_KMH = 20;
 const BUS_WAIT_MINUTES = 6; // Each way.
-export const BUS_STOP = {x: 29, z: CELL_MIN + 1};
 
 function shiftHours(job, fullDay) {
   return fullDay ? DAY_SHIFT_HOURS : job.hours;
@@ -169,7 +168,8 @@ export function startOutsideWork(s, r, route) {
   if (!departureMorning(s, r, clock) || (!r.dayShiftBooked && !r.favourBooked && clock.absoluteDay % 7 >= 5) || departureBlocker(s, r)) return;
   // Work can roll over after a missed bus. Protect a scheduled course on that day too.
   if (teachingOn(s, r, clock.absoluteDay)) return;
-  const path = route(s, r, BUS_STOP);
+  const exit = {...roadExit(s)};
+  const path = route(s, r, exit);
   if (!path) {
     r.outsideWorkBlocked = 'No walking route to the entrance.';
     return;
@@ -180,7 +180,7 @@ export function startOutsideWork(s, r, route) {
   const bus = !favour && !bicycle;
   const fareDue = bus && spendableMoney(s) < COMMUTE_FARE;
   if (bus && !fareDue) transact(s, -COMMUTE_FARE, 'commuting', `${r.name}: round-trip bus fare`);
-  r.outsideWork = {phase: 'outbound', day: clock.absoluteDay, exit: BUS_STOP, fareDue};
+  r.outsideWork = {phase: 'outbound', day: clock.absoluteDay, exit, fareDue};
   if (bicycle) r.outsideWork.bicycle = true;
   if (favour) {
     r.outsideWork.fullDay = true;
@@ -207,7 +207,7 @@ export function startOutsideWork(s, r, route) {
     if (job.person === r.id && !job.done) delete job.person;
   }
   r.walk = path;
-  r.target = BUS_STOP;
+  r.target = roadExit(s);
   r.action = 'walk';
   return true;
 }
@@ -288,7 +288,7 @@ export function validOutsideWork(s) {
     if (work.bicycle !== undefined && (typeof work.bicycle !== 'boolean' || (work.bicycle && (work.favour || work.fareDue)))) return false;
     if (work.fareDue !== undefined && typeof work.fareDue !== 'boolean') return false;
     if (work.favour !== undefined && (typeof work.favour !== 'boolean' || (work.favour && work.fareDue))) return false;
-    if (!Number.isInteger(work.day) || work.day !== r.lastOutsideDay || work.exit?.x !== BUS_STOP.x || work.exit?.z !== BUS_STOP.z) return false;
+    if (!Number.isInteger(work.day) || work.day !== r.lastOutsideDay || work.exit?.x !== roadExit(s).x || work.exit?.z !== roadExit(s).z) return false;
     if (work.tradeSettled !== undefined && (!work.exports || typeof work.tradeSettled !== 'boolean')) return false;
     if (work.exports !== undefined) {
       if (work.favour || !Array.isArray(work.exports) || !work.exports.length) return false;

@@ -19,6 +19,9 @@ export function installHints(state) {
   document.body.append(note);
   // `kept` stays until dismissed. Otherwise the note goes when the pointer or focus leaves.
   let dot = null, id = '', kept = false, leaving;
+  // Dialogs that were open before the current event. A dialog that is just opening focuses its first
+  // control, which is often the note in its heading.
+  const opened = new WeakSet();
 
   function hide() {
     clearTimeout(leaving);
@@ -63,7 +66,15 @@ export function installHints(state) {
     b.setAttribute('aria-expanded', 'false');
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(b, false); });
     b.addEventListener('pointerleave', leave);
-    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(b, false); });
+    b.addEventListener('focus', () => {
+      const dialog = b.closest('dialog');
+      if (dialog && !opened.has(dialog)) {
+        const next = [...dialog.querySelectorAll('button, input, select, textarea, a[href], summary, [tabindex="0"]')]
+          .find(el => !el.disabled && !el.matches('.hint-dot') && el.checkVisibility({visibilityProperty: true}));
+        if (next) { next.focus({preventScroll: true}); return; }
+      }
+      if (b.matches(':focus-visible')) show(b, false);
+    });
     b.addEventListener('blur', () => { if (dot === b && b.isConnected) hide(); });
     b.addEventListener('click', e => {
       e.preventDefault();
@@ -74,6 +85,7 @@ export function installHints(state) {
   }
 
   function attach() {
+    for (const dialog of document.querySelectorAll('dialog')) dialog.open ? opened.add(dialog) : opened.delete(dialog);
     for (const host of document.querySelectorAll('[data-hint]')) {
       const wanted = Object.hasOwn(HINTS, host.dataset.hint) ? host.dataset.hint : '';
       const present = host.querySelector(':scope > .hint-dot');
