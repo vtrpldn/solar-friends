@@ -9,6 +9,7 @@ import {homeMeals} from '../web/v02/weekend/home-cooking.js';
 import {cancelDayShift} from '../web/v02/weekend/outside-work.js';
 import {workForFood} from '../web/v02/weekend/work-for-food.js';
 import {savingsLast,weekAhead} from '../web/v02/weekend/money-ahead.js';
+import {defaults,found} from '../web/v02/weekend/commons.js';
 import {setShift} from '../web/v02/weekend/shift-roster.js';
 import {villageShortages} from '../web/v02/weekend/build-order.js';
 import {villageAlerts} from '../web/v02/weekend/village-alerts.js';
@@ -27,6 +28,18 @@ const booked=s=>s.people.filter(r=>r.dayShiftBooked);
   assert.equal(restoreWithReason(save(s)).error??null,null);
   advanceUntil(s,()=>(s.finances?.categories.outsideWork||0)>0,{seconds:3*DAY,message:'wages arrive'});
   advanceUntil(s,()=>(s.finances?.categories.household||0)<0,{seconds:DAY,message:'wages buy groceries'});
+}
+{ // With an agreement, people on the garden water rota offer last, and nobody starves for a meeting.
+  const some=village({story:true,zero:true,money:0,time:6*HOUR}).s;assert(found(some,defaults()));
+  some.commons.assigned=some.people.slice(0,2).map(r=>r.id);
+  advance(some,{seconds:60});
+  assert(booked(some).length>=1&&booked(some).every(r=>!some.commons.assigned.includes(r.id)),'the others offer first');
+  const {s}=village({story:true,zero:true,money:0,time:6*HOUR});assert(found(s,defaults()));
+  s.commons.assigned=s.people.map(r=>r.id);
+  advance(s,{seconds:60});
+  assert(booked(s).length>=1&&booked(s).length<=3,'a rota of everybody still sends someone');
+  assert.equal(s.commons.queue.length,0,'without asking the group');
+  advanceUntil(s,()=>(s.finances?.categories.household||0)<0,{seconds:4*DAY,message:'the rota village buys groceries'});
 }
 { // Money in hand, automatic buying off, or food in store: nobody is sent.
   const {s}=village({zero:true,money:2000,time:6*HOUR});advance(s,{seconds:60});assert.equal(booked(s).length,0);

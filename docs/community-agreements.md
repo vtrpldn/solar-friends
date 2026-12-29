@@ -21,7 +21,7 @@ Until the agreement is adopted, nothing goes to the group. Changing it later is 
 - An irrigated field that, on a dry day, needs more water than the tanks hold above the drinking reserve.
 - Groceries beyond a day's need when the village works toward buying no food.
 - A new farm track.
-- A duty for a named person: the garden water rota, a paid shift on a water day, an answer to a roda concern that gives someone work. That person has to say yes for themselves.
+- A duty for a named person: the garden water rota, a paid shift on a water day, an answer to a roda concern that gives someone work. That person has to say yes for themselves. When there is no money for the next food, someone on the rota may offer a paid day on their own, after everybody else has.
 
 Everything else happens at once: small buildings, bed and crop settings, pipes and valves, kitchen and food settings, production targets, felling a tree.
 
