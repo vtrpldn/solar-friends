@@ -278,3 +278,17 @@ html[data-high-contrast] #management #almanac-pin .almanac-mark {fill:none;strok
 #management #neighbours-screen .farm-picker legend {font-size:13px; font-weight:650; padding:0 4px;}
 #management #neighbours-screen .farm-picker label {display:block; width:auto; font-size:13px; font-weight:400; padding:3px 0;}
 #management #neighbours-screen .farm-picker input {margin-right:6px;}
+/* Finances → Own money & loans */
+#finance-screen .sharing-ways {display:grid; grid-template-columns:repeat(3,1fr); gap:12px;}
+#finance-screen .sharing-way {padding:14px 16px; border:1px solid var(--panel-rule); border-radius:10px; background:var(--panel-card);}
+#finance-screen .sharing-way[data-chosen] {border-color:var(--panel-green); box-shadow:inset 0 0 0 1px var(--panel-green);}
+#finance-screen .sharing-way > label:first-child {display:flex; align-items:center; gap:8px; font-size:15px; cursor:pointer;}
+#finance-screen .sharing-way > label input {accent-color:var(--panel-green);}
+#finance-screen .sharing-way > label + p, #finance-screen .sharing-way p {margin-bottom:8px;}
+#finance-screen .sharing-send {display:flex; align-items:center; gap:14px; margin:12px 0;}
+#finance-screen .own-money tbody th span {margin-left:8px; vertical-align:middle;}
+#finance-screen .own-money tbody th {background:none;}
+#finance-screen .own-money img {vertical-align:middle; object-fit:contain;}
+#finance-screen .own-money td {white-space:nowrap;}
+#finance-screen .loan-fields {display:flex; gap:16px;}
+#finance-screen .finance-act {display:flex; align-items:center; gap:14px;}

@@ -4,9 +4,9 @@
 import {openingProgress} from './opening.js';
 import {tendedProjects} from './wild-land.js';
 import {calendar} from './weather.js';
-import {weeklyWages} from './shift-roster.js';
+import {rosterWages} from './shift-roster.js';
 import {brl} from './money.js';
-import {BUILDING,recentDays as recentMoney} from './finances.js';
+import {everyday,recentDays as recentMoney} from './finances.js';
 
 const today=s=>calendar(s.time).absoluteDay;
 const count=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
@@ -104,7 +104,7 @@ export function look(s,defs,prices){
     people:s.people.length,founders:s.foundingCount??5,joined:s.people.some(r=>r.joinedWeek!==undefined),
     homes:sites.filter(p=>defs[p.key].kind==='home').length,
     housed:s.people.filter(r=>r.home!=null).length,
-    wages:weeklyWages(s),sales:cash(today(s)-WEEK,k=>k==='sales'),
+    wages:Math.max(rosterWages(s),cash(today(s)-WEEK,k=>k==='contributions')),sales:cash(today(s)-WEEK,k=>k==='sales'),
     groceries:prices.dailyGroceries*WEEK,weekly:money.days===WEEK?money.mean*WEEK:null,homeCost:prices.homeCost,money:prices.money,
     sown:growing.length>0,ripeness:growing.length?Math.max(...growing.map(b=>b.stage==='harvestable'?1:b.growth)):null,
     harvested:!!j&&(j.harvest>0||j.days.some(d=>d.harvest>0)),
@@ -112,7 +112,7 @@ export function look(s,defs,prices){
     localShare:measured&&portions?grown/portions:null,
     powerShare:used>0&&imported>=0&&interval.slice(1).every(d=>d.complete)?Math.max(0,Math.min(1,1-imported/used)):null,
     ledgerDays:Math.max(0,Math.min(28,today(s)-since)),
-    margin:since<=start?cash(start,k=>!BUILDING.includes(k)):null,
+    margin:since<=start?cash(start,everyday):null,
   };
 }
 

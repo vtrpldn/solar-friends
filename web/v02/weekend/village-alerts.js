@@ -13,6 +13,8 @@ import {wasteWarnings} from './session-ui.js';
 import {toiletOpen} from './sanitation.js';
 import {spendableMoney} from './procurement-budget.js';
 import {savingsLast, weekAhead} from './money-ahead.js';
+import {bankLoans, weeklyDue} from './resident-money.js';
+import {brl} from './money.js';
 import {counted} from './amounts.js';
 import {activeTrips, purchaseQuantity} from './trip-state.js';
 import {equipmentSummary} from './equipment.js';
@@ -144,11 +146,14 @@ export function villageAlerts(s, needs) {
     if (storage) add('storage', storage.urgent, storage.title, storage.detail, 'Review stores', 'resources', undefined, storage.urgent ? 60 : HOUR);
     alerts.push(...farmAlerts(s));
     if (spendableMoney(s) === 0)
-      add('funds', false, 'No spending money', 'Book a town shift or sell surplus stock to pay for new purchases.',
+      add('funds', false, 'No spending money', weeklyDue(s) ? 'Contributions arrive on Sunday. Until then, borrow or sell surplus stock.' : 'Book a town shift or sell surplus stock to pay for new purchases.',
         'See finances', 'finances', {section: 'cash'});
     else if (daysOfSavings(s) <= WARN_DAYS)
-      add('funds', false, 'Savings are running out', `At this pace they last about ${counted(daysOfSavings(s), 'day')}. Set more weekday shifts in town or sell surplus stock.`,
+      add('funds', false, 'Savings are running out', `At this pace they last about ${counted(daysOfSavings(s), 'day')}. ${weeklyDue(s) ? 'Raise the weekly contribution, borrow' : 'Set more weekday shifts in town'} or sell surplus stock.`,
         'See finances', 'finances', {section: 'cash'}, HOUR);
+    const late = bankLoans(s).find(l => l.late !== undefined);
+    if (late) add('loan', false, 'A loan instalment is late', brl(late.monthly / 100) + ' is owed to the credit cooperative. A fine and late interest are added until savings can pay it.',
+      'See the loan', 'finances', {section: 'shares'});
     const cars = s.upkeep?.vehicles.filter(v => v.condition <= 10).length;
     if (cars && !s.deliveryOnly)
       add('cars', cars === 2, cars === 2 ? 'Both cars are out of service' : 'A car is out of service',

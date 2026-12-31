@@ -14,6 +14,7 @@ import {calendar, DAY, HOUR} from './weather.js';
 import {roadExit} from './road-layout.js';
 import {settleFavour, departureDay, teachingOn} from './village-life.js';
 import {FARMS} from './neighbours.js';
+import {keeps, sharing, takeWage, treat} from './resident-money.js';
 
 // Campinas, 2026. See docs/economy-work.md for the construction agreement,
 // October Novo Caged hiring wages and assumptions for occasional paid shifts.
@@ -265,19 +266,24 @@ export function outsideWorkStep(s, r, dt, go, say, format) {
     if (work.bicycle) finishBikeRide(s, commuteMinutes(s, true) / 60 * HOUR);
     const gross = shiftPay(job, work.fullDay);
     const paid = gross - (work.fareDue ? COMMUTE_FARE : 0);
+    // The village paid the bus fare, so it gets that back before anything is kept.
+    const net = Math.round((gross - (work.bicycle ? 0 : COMMUTE_FARE)) * 100), own = keeps(s, net), wage = gross - own / 100;
     const description = `${r.name}: ${job.name}`;
     if (work.fareDue) {
       // The employer withholds the fare before handing over the money.
       // Only the net wage can fund outstanding freight commitments.
-      recordMoney(s, gross, 'outsideWork', description);
+      recordMoney(s, wage, 'outsideWork', description);
       recordMoney(s, -COMMUTE_FARE, 'commuting', `${r.name}: round-trip bus fare withheld from pay`);
-      s.money = (Math.round(s.money * 100) + Math.round(paid * 100)) / 100;
+      s.money = (Math.round(s.money * 100) + Math.round(paid * 100) - own) / 100;
     } else {
-      transact(s, gross, 'outsideWork', description);
+      transact(s, wage, 'outsideWork', description);
     }
     r.outsideWork = null;
     r.action = 'idle';
-    say(s, `${r.name} returned from work and deposited ${brl(paid)} in village savings.`);
+    if (own) takeWage(r, own);
+    say(s, sharing(s).way === 'equal' ? `${r.name} returned from work with ${brl(own / 100)} of their own.`
+      : `${r.name} returned from work and deposited ${brl(paid - own / 100)} in village savings.${own ? ` ${brl(own / 100)} is their own.` : ''}`);
+    if (own) treat(s, r, say);
   }
 }
 

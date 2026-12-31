@@ -2,7 +2,7 @@
 // evidence for a week. Reviews retain summaries when the daily log rotates.
 import {calendar,HOUR} from './weather.js';
 import {householdWater} from './reserve.js';
-import {BUILDING} from './finances.js';
+import {everyday} from './finances.js';
 import {targets} from './commons-policy.js';
 import {daysOwed} from './neighbours.js';
 
@@ -53,7 +53,7 @@ function operatingMargin(s,since,today){
  const book=s.finances,opened=book?.dailySince??book?.since;
  if(opened==null||calendar(opened).absoluteDay>since)return null;
  const period=(book.daily||[]).filter(d=>d.day>since&&d.day<today);
- return sum(period,d=>sum(Object.entries(d.categories),([k,cents])=>BUILDING.includes(k)?0:cents));
+ return sum(period,d=>sum(Object.entries(d.categories),([k,cents])=>everyday(k)?cents:0));
 }
 
 function voices(s,c,start,days){

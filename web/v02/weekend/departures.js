@@ -7,6 +7,7 @@ import {rememberShared} from './resident-mind.js';
 import {strainOf, feeling} from './wellbeing.js';
 import {RETURN_WEEKS} from './roda.js';
 import {removeTies} from './friction.js';
+import {settleLeaver} from './resident-money.js';
 
 const day = s => calendar(s.time).absoluteDay;
 
@@ -67,6 +68,7 @@ export function removeResident(s, c, r, {say, note}) {
   (c.departed ??= []).push({id, day: day(s), topic});
   const text = `${r.name} has left the village after weeks of being ${feeling(topic)}. A letter may come if things improve.`;
   say(s, text); note(s, 'meeting', text);
+  settleLeaver(s, r, say);
 }
 
 // Letters: someone who left does not write again for about three months.

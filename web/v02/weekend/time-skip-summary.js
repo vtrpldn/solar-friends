@@ -11,6 +11,10 @@ import {harvestExpired} from './cultivation.js';
 // Read-only on both sides, so it never alters the village it describes.
 const MONEY_ROWS = [
   ['outsideWork', 'Paid shifts outside the village'],
+  ['contributions', 'Weekly contributions'],
+  ['shares', 'Joining shares and homes, less what leavers get back'],
+  ['loans', 'Borrowed, less what was paid back'],
+  ['interest', 'Loan interest'],
   ['sales', 'Surplus sold in town'],
   ['courses', 'Courses taught'],
   ['guests', 'Overnight guests'],
@@ -59,7 +63,7 @@ function rainyDays(s, from, to) {
 // Routine log lines become counts; the figures they describe are already in other sections.
 const DIGEST = [
   [/Automatic food order placed|bought emergency ingredients/, 'Automatic food orders', 'order', 'Residents ordered ingredients to maintain the food reserve. Orders can share a trip. Adjust automatic purchases in Food.', 'food'],
-  [/returned from work and deposited/, 'Paid shifts worked', 'shift', 'Residents worked outside the village and brought their pay home.', 'finances'],
+  [/returned from work (and deposited|with)/, 'Paid shifts worked', 'shift', 'Residents worked outside the village and brought their pay home.', 'finances'],
   [/returned from selling the village surplus/, 'Selling trips', 'trip', 'Residents took surplus to town and sold it.', 'finances'],
   [/the purchased food spoiled during the trip/, 'Shopping spoiled on the way home', 'trip', 'The food bought in town went off before it reached the stores.', 'food'],
   [/serviced the sealed waste tanks/, 'Waste tanks emptied', 'time', 'Residents emptied full toilet and greywater tanks into a covered pit away from water.', 'water'],

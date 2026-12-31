@@ -3,6 +3,7 @@
 import {OUTSIDE_JOBS,COMMUTE_FARE,FULL_DAY_HOURS,setOutsideWork} from './outside-work.js';
 
 import {gate} from './commons.js';
+import {sharing,toVillage,weeklyDue} from './resident-money.js';
 const FULL=FULL_DAY_HOURS;
 export const shiftHours=r=>!r.outsideJobEnabled?0:r.outsideFullDay?FULL:OUTSIDE_JOBS[r.id].hours;
 export function shiftNet(r,hours){
@@ -19,8 +20,15 @@ export function setShift(s,r,hours){
   else delete r.outsideFullDay;
   return true;
 }
-// Net wages for a full working week of the current roster.
-export const weeklyWages=s=>s.people.reduce((n,r)=>n+5*shiftNet(r,shiftHours(r)),0);
+// What a working week brings the village: its part of the wages on the current roster, or the weekly
+// contributions. Whoever is not on the roster earns theirs with single paid days, if they may.
+export const weeklyWages=s=>weeklyIncome(s,s.offerPaidDays!==false);
+// Only what the roster itself secures.
+export const rosterWages=s=>weeklyIncome(s,false);
+const weeklyIncome=(s,offers)=>s.people.reduce((n,r)=>{
+  const net=5*shiftNet(r,shiftHours(r));
+  return n+(sharing(s).way!=='equal'?toVillage(s,net):offers?weeklyDue(s)/100:Math.min(net,weeklyDue(s)/100));
+},0);
 
 // The fewest people on full days whose wages cover a week of groceries, never more than two in
 // five: somebody has to build, cook and farm. The best-paid jobs go first.
@@ -30,7 +38,8 @@ export function suggestRoster(s,weeklyCost){
   for(const r of [...s.people].sort((a,b)=>shiftNet(b,FULL)-shiftNet(a,FULL))){
     if(chosen.length>=most||earned>=weeklyCost)break;
     chosen.push(r);
-    earned+=5*shiftNet(r,FULL);
+    const net=5*shiftNet(r,FULL);
+    earned+=sharing(s).way==='equal'?net:toVillage(s,net);
   }
   return {people:chosen,weekly:earned,hours:FULL};
 }

@@ -35,6 +35,7 @@ export function icon(id) {
 // never presses a button that can spend, schedule or switch anything.
 const topics = [
   ['finances','Spending limits & upkeep','budget reserve automatic maintenance repair feed shopping car','budgets'],
+  ['finances','Own money, shares & loans','wages contribution purse personal savings ownership borrow lend bank cooperative credit joining','shares'],
   ['finances','Transactions','payments ledger history expenses income money','ledger'],
   ['finances','Paid work in town','job bus wages book day shift income','cash'],
   ['finances','Seven-day outlook','forecast savings cash flow','cash'],

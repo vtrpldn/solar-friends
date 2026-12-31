@@ -14,6 +14,8 @@ import {gardenEstimate} from './garden-estimate.js';
 import {suggestion} from './village-progress.js';
 import {defaults,validRules,validTerms,terms} from './commons-policy.js';
 import {baseline,review,observeReserve,resetReserve} from './commons-review.js';
+import {recentDays} from './finances.js';
+import {foodShare,instalment,own} from './resident-money.js';
 
 export {subjects,targets,defaults,validCommons,stuckDecision} from './commons-policy.js';
 export {review,recordDuty} from './commons-review.js';
@@ -127,6 +129,8 @@ function describe(s,p){
  // First the plain reason this is for everyone and not the player alone.
  const limit=Math.round(s.commons.rules.limit*100),living=s.people.filter(r=>!r.farewell&&homes.includes(r.home));
  if(p.type==='rules')reasons.push('A change to the agreement is for everyone to decide.');
+ else if(p.type==='sharing')reasons.push('It changes what everyone takes home and what the village can count on.');
+ else if(p.type==='loan')reasons.push('Everyone would owe it back, with interest.');
  else if(p.subjects.includes('membership'))reasons.push('A new member shares everyone’s food, water and housing.');
  else if(HOMES.includes(p.type)&&living.length)reasons.push(living.map(r=>r.name).join(' and ')+(living.length===1?' lives':' live')+' here.');
  else if(assigned.length)reasons.push('It needs a yes from '+assigned.map(id=>role(s,id)).join(', ')+' in person.');
@@ -163,7 +167,7 @@ function describe(s,p){
 // expense above the village's limit, a field the drinking water cannot spare,
 // and duties that need a named person's own yes.
 const PERSONAL=['rota','shift','dayShift','remedy'];
-const ALWAYS=['rules','welcome','delay','track',...PERSONAL];
+const ALWAYS=['rules','sharing','loan','welcome','delay','track',...PERSONAL];
 const HOMES=['remove','move','repurpose'];
 export function weighty(s,type,args,cap=0){
  const c=s.commons;
@@ -311,7 +315,23 @@ function response(s,r,p,visit){
    p.type==='foodPlan'&&(x==='emergencyFood'&&z||x==='foodPurchaseBudget'&&z>(s.foodPurchaseBudget??0)||x==='foodReserveDays'&&z>(s.foodReserveDays??1.5));
  if(groceries&&c.rules.target==='Buy no food'&&foodReserve(s)>=s.people.length*3&&r===keeperOf(voters(s),'food'))
   return 'Keep our no-buying promise while we still have a day of food.';
- if(p.subjects.includes('spending')&&p.cap>s.money*70&&r===keeperOf(voters(s),'food'))return 'Keep money for groceries.';
+ if(p.type==='sharing')return sharingView(s,r,x);
+ if(p.type==='loan'&&r===keeperOf(voters(s),'food')){
+  const past=recentDays(s);
+  if(past.mean*30*100<instalment(x*100,z))return 'We already earn less than that is left at the end of a month. The instalments would come out of our groceries.';
+ }
+ if(p.type!=='loan'&&p.subjects.includes('spending')&&p.cap>s.money*70&&r===keeperOf(voters(s),'food'))return 'Keep money for groceries.';
+ return 'yes';
+}
+
+// Each speaks from where they stand: the one who minds the pantry, and whoever could not pay.
+function sharingView(s,r,rule){
+ if(rule.way==='one')return 'yes';
+ const share=foodShare(s),scarce=share!==null&&s.money*100<share*s.people.length*3;
+ if(rule.way==='part')return scarce&&rule.keep>25&&r===keeperOf(voters(s),'food')?'Savings hold less than three weeks of food. Keep less for ourselves until they recover.':'yes';
+ const due=rule.weekly*100;
+ if(s.commons.assigned.includes(r.id)&&!r.outsideJobEnabled&&own(r)<4*due)return 'I carry the garden water. That leaves me no day in town to earn it.';
+ if(scarce&&due<share&&r===keeperOf(voters(s),'food'))return 'That is less than each of us eats in a week, and savings are low.';
  return 'yes';
 }
 

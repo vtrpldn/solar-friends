@@ -44,6 +44,7 @@ import {INVITE_HOURS} from './venue-feel.js';
 import {FISHING} from './marine.js';
 import {TRADE_RULES} from './physical-trade.js';
 import {BOGS} from './track-works.js';
+import {BANK, CUSHION, LEND_DAYS, PARTS} from './resident-money.js';
 
 const percent = share => Math.round(share * 100) + '%';
 const hour = h => String(h).padStart(2, '0') + ':00';
@@ -132,8 +133,16 @@ export const HINTS = {
     'One drive brings back everything on order that fits in the car, except food, so the fare is paid once.']},
   'town-shifts': {title: 'Weekday shifts', story: true, text: () => [
     'Wages are the steadiest income, but someone in town cannot build, cook or farm that day. They come home tired.',
-    'With no money for food and little in the stores, residents offer to take a paid day. You can cancel it.',
-    'Compare the weekly pay with the grocery bill, and keep enough people here for the work you want done.']},
+    'Residents take paid days by themselves when they need money for their contribution or for food. You can cancel one, or untick it here.']},
+  sharing: {title: 'Sharing what we earn', story: true, text: () => [
+    'Wages start out as each person’s own. Whoever cannot pay their contribution by Sunday evening goes to town to earn it, so a higher one leaves fewer hands here. The ill and new arrivals are excused.',
+    'With one purse the village gets every wage, but nobody has money to lend or to buy their share with.']},
+  'own-money': {title: 'What each of us has', story: true, text: () => [
+    `The founders put in the first savings in equal shares. Newcomers pay the same sum bit by bit, from what they have over ${brl(CUSHION / 100)}. After that they pay for the home they live in.`,
+    `Whoever leaves gets back what they put in, over ${PARTS} months. Own money also buys small treats in town.`]},
+  loans: {title: 'Borrowing', story: true, text: () => [
+    `Residents lend without interest and wait at least ${LEND_DAYS} days. If food money runs out, they lend for that by themselves.`,
+    `The credit cooperative wants ${BANK.records} days of accounts, and instalments of at most ${percent(BANK.incomeShare)} of what the village earns. Late ones cost a fine and more interest.`]},
   budgets: {title: 'Spending limits', story: true, text: () => [
     'These limits hold back what residents buy and use on their own, so one bad day cannot empty your savings.',
     'If a limit is too low, repairs wait. A job that costs more than a whole day’s limit never starts.']},

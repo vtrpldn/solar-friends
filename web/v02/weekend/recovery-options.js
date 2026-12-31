@@ -53,7 +53,7 @@ export function weekSummary(s){
   let money=null,food=null;
   if(s.mode!=='sandbox'){
     const week=weekAhead(s,PROJECTS,PROCESSES,MATERIALS);
-    const flows=[[week.wages,'wages'],[week.sales,'sales'],[-week.groceries,'groceries'],[-week.power,'grid power'],[-week.supplies,'feed, seeds and repairs']]
+    const flows=[[week.wages,'wages'],[week.dues,'contributions'],[week.sales,'sales'],[-week.groceries,'groceries'],[-week.power,'grid power'],[-week.supplies,'feed, seeds and repairs'],[-week.owed,'loans and shares paid back']]
       .filter(([n])=>n).map(([n,what])=>(n<0?'−':'+')+brl(Math.abs(n))+' '+what);
     money={low:week.after<0||!!week.runsOut,
       value:week.after<0?brl(-week.after)+' short':'About '+brl(week.after)+' left',

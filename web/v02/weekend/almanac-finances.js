@@ -16,6 +16,7 @@ import {savingsLast,weekAhead,weekAheadLines} from './money-ahead.js';
 import {projectLabel} from './project-names.js';
 import {MATERIALS,PROJECTS,PROCESSES,setProductionSetting} from './simulation.js';
 import {pageSections} from './almanac-sections.js';
+import {sharesPage} from './almanac-shares.js';
 
 function add(parent,tag,text,css) {
   const el=document.createElement(tag);
@@ -165,7 +166,7 @@ function budgets(page,s,{open,inspect,persist}) {
 function transactions(page,f) {
   add(page,'h3','Recent transactions');
   add(page,'p',`Savings were ${brl(f.opening)} when records began on ${financeTime(f.since)}.`);
-  const categories={outsideWork:'Outside work',courses:'Courses taught',guests:'Overnight guests',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',stall:'Roadside stall',construction:'Building materials',freight:'Bringing building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity',energy:'Shared energy credits'};
+  const categories={outsideWork:'Outside work',contributions:'Weekly contributions',shares:'Joining shares and homes, less what leavers get back',loans:'Borrowed, less what was paid back',interest:'Loan interest',courses:'Courses taught',guests:'Overnight guests',commuting:'Commuting',transport:'Transport',sales:'Surplus sales',stall:'Roadside stall',construction:'Building materials',freight:'Bringing building materials',purchases:'Operating supplies',household:'Household food',electricity:'Grid electricity',energy:'Shared energy credits'};
   const totals=add(page,'details');
   add(totals,'summary','Totals by category');
   for(const [key,label] of Object.entries(categories))reading(totals,label,signed(f.categories[key]||0));
@@ -192,7 +193,7 @@ function assetsPage(page,s,f) {
   add(right,'h3','Village investment');
   const built=-BUILDING.reduce((n,k)=>n+(f.categories[k]||0),0);
   reading(right,'Building materials and their delivery',brl(built));
-  reading(right,'Other spending',brl(Math.max(0,f.expenses-built)));
+  reading(right,'Other spending',brl(Math.max(0,f.expenses-built+Math.min(0,f.categories.shares||0)+Math.min(0,f.categories.loans||0))));
   add(right,'p',`The village already owned the land and ${STARTING_ENDOWMENT.vehicles} cars, estimated at ${brl(STARTING_ENDOWMENT.bookValuePerVehicle)} each. Only cash savings can be spent.`);
   add(page,'h3','Store movements');
   const ledger=materialLedger(s),differences=materialReconciliation(s);
@@ -204,12 +205,13 @@ function assetsPage(page,s,f) {
 export function renderFinances(s,screen,actions) {
   const f=financeSummary(s);
   screen.replaceChildren();
-  const pages=[['cash','Cash & work'],['budgets','Budgets & upkeep'],['ledger','Transactions'],['assets','Assets & stock']];
+  const pages=[['cash','Cash & work'],['shares','Own money & loans'],['budgets','Budgets & upkeep'],['ledger','Transactions'],['assets','Assets & stock']];
   for(const row of pages)row.push(add(screen,'section'));
   cashPage(pages[0][2],s,f,actions);
-  budgets(pages[1][2],s,actions);
-  transactions(pages[2][2],f);
-  assetsPage(pages[3][2],s,f);
+  sharesPage(pages[1][2],s,actions);
+  budgets(pages[2][2],s,actions);
+  transactions(pages[3][2],f);
+  assetsPage(pages[4][2],s,f);
   pageSections(screen,'Finance sections',pages);
   return [['Savings',s.mode==='sandbox'?'Unlimited':brl(f.balance)],['Income recorded',brl(f.income)],['Expenses recorded',brl(f.expenses)],['Net change',(f.net>=0?'+':'−')+brl(Math.abs(f.net))]];
 }

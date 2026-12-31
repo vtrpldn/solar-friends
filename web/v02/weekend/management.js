@@ -456,7 +456,7 @@ export function createManagement({
     else if (view === "neighbours") stats = neighbourStats(s);
     else if(view === "finances") {
       stats=renderFinances(s,$("finance-screen"),{
-        open,refresh,persist,
+        open,refresh,persist,notify,
         resident:s.people.find(person=>person.id===dayShiftResidentId)||s.people[0],
         choose:id=>{dayShiftResidentId=id; render();},
         inspect:id=>{dialog.close(); inspect(id);},

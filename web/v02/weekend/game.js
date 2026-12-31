@@ -70,6 +70,7 @@ import {activeTrips} from "./trip-state.js";
 import {marketJourney} from './market-activity.js';
 import {riverPowerPreview} from './river-power.js';
 import {OUTSIDE_JOBS, FULL_DAY_HOURS} from "./outside-work.js";
+import {ownMoneyLines} from "./resident-money.js";
 import {dayShiftControls} from './day-shift-ui.js';
 import {comfortText} from './house-comfort.js';
 import {renderLocalParts} from './local-parts-ui.js';
@@ -84,7 +85,7 @@ import {eventHistory, eventTime} from './event-history.js';
 import {binding, bindingFor, keyLabel, ignoreGameShortcut, applyShortcutHints, renderShortcutHelp} from './keyboard-shortcuts.js';
 import {projectLabel, upgradeAction, undoRoadPlan, productionSearchText, productionActivity, residentCareJob, residentProject} from './project-ui.js';
 import {renderCommunity,suggestBed} from './community-overview.js';
-import { homeReachable, availableHomes, homeResidents, assignHome } from './simulation.js';
+import { homeReachable, availableHomes, homeResidents, assignHome, homeCost } from './simulation.js';
 import { menuHills } from "./menu-landscape.js";
 import { createEcovillage, ECOVILLAGES } from "./ecovillages.js";
 import { dryingSignature, looksYoung, seedlingModel, seedlingStep, sizeStand, standSize, youngAsset, youngScale } from './growth-look.js';
@@ -3397,6 +3398,8 @@ function renderResidents() {
           longer.append(full, `Make it ${FULL_DAY_HOURS} hours (${brl(job.pay * FULL_DAY_HOURS / job.hours)} gross)`);
           work.append(longer);
           detail.append(work);
+          paragraph('Own money','h3','own-money');
+          for (const text of ownMoneyLines(s, r, homeCost(s, r))) paragraph(text);
         }
         if(s.gear?.some(g=>g.packed)){
           const stored=document.createElement('button');

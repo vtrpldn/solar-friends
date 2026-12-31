@@ -35,7 +35,11 @@ import {foodPolicy,validFoodPolicy,manageKitchens,KITCHEN_KINDS} from './food-po
 import {startAutonomousWork,autonomousWorkPlan,MAX_WALK} from './autonomous-work.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
 import {homeMeals,kitchens,stockFuel} from './home-cooking.js';
-import {workForFood,validDeclinedShifts} from './work-for-food.js';
+import {workForFood,plannedPaidDays,validDeclinedShifts} from './work-for-food.js';
+import {chipIn,settleArrival,sharesStep,signLoan,validShares} from './resident-money.js';
+import {setSharing} from './money-decisions.js';
+import {installedProjectMaterials} from './project-materials.js';
+import {groceryPrice} from './money-ahead.js';
 import {chapterFinished,look,noteGoals,validGoals} from './village-goals.js';
 import {goalPrices} from './goal-prices.js';
 import {firstBuildsWaiting,yieldsToBuilding} from './first-builds.js';
@@ -1368,6 +1372,8 @@ function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
   if(!usefulFoodOrder(s,incoming,served,shortfall,quantity))return;
   if (cash < cost) {
     if(marketTrip)return;
+    // Friends with money of their own come first. The order goes out at the next check.
+    if(served<s.people.length*3&&chipIn(s,cost-cash,say))return;
     // Going hungry for want of money should not pass in silence.
     const broke='Food reserve is low, but savings cannot cover a food order.';
     if(!s.log.includes(broke))say(s,broke);
@@ -4293,6 +4299,7 @@ function moveIn(s,id,home,week){
   r.joinedWeek=week;
   r.home=homeId;
   s.people.push(r);
+  settleArrival(s,r);
   fieldNote(s,'arrival',r.name+' moved in. The household now needs about '+s.people.length*3+' portions a day.',[id]);
   recognize(s.people);
   beginWelcome(s,r,home);
@@ -4848,6 +4855,19 @@ function updateWaterAccess(s){
       !occupied(s,spot.x,spot.z)&&route(s,s.stock,spot,true));
   });
 }
+// What one resident's place in their home cost in materials, in cents.
+export function homeCost(s,r){
+  const home=r.home==null?null:projectById(s,PROJECTS,r.home);
+  if(!home)return 0;
+  const bill=Object.entries(installedProjectMaterials(home,PROJECTS));
+  return Math.round(bill.reduce((n,[id,k])=>n+k*(MATERIALS[id]?.price||0)/(MATERIALS[id]?.quantity||1),0)*100/(PROJECTS[home.key].beds||2));
+}
+function moneyTurn(s){
+  const acted=sharesStep(s,{say,homeCost,nameOf:id=>names[id]||id,groceries:()=>Math.round(s.people.length*21*groceryPrice(s,MATERIALS)*100)});
+  if(!acted)return;
+  const {people,why}=plannedPaidDays(s,PROJECTS,PROCESSES,MATERIALS);
+  if(people.length)say(s,`${people.map(r=>r.name).join(people.length===2?' and ':', ')} will take a paid day in town tomorrow, ${why}.`);
+}
 function upkeepTickStep(s, ctx) {
   const {dt} = ctx;
   const sys = ctx.sys = autoConnectUtilities(s, PROJECTS);
@@ -4866,6 +4886,7 @@ function upkeepTickStep(s, ctx) {
     ctx.sys=s.infrastructure;
   }
   communityStep(s, dt, PROJECTS, {say, ready: p => p.delivered >= requiredLoads(p), camp: () => campLocation(s), visit: (s, v) => seedVisit(s, v, PROJECTS, say)});
+  moneyTurn(s);
   // Animals going without feed or water are easy to miss; say so as it happens.
   for(const [p,before] of herds){
     const now=p.animalHealth??100;
@@ -6581,6 +6602,7 @@ function restoreState(text, fail) {
       ['Trade', () => validTrade(s,MATERIALS)],
       ['Unload', () => activeTrips(s).every(t=>validUnload(s,t,MATERIALS))],
       ['Finances', () => validFinances(s)],
+      ['Own money', () => validShares(s)],
     ]) if (!valid()) return fail(name);
     if (
       s.infrastructure &&
@@ -6732,6 +6754,8 @@ function applyDecision(s,p){
   return item?chooseRemedy(s,item,a[1],PROJECTS,a[2]):'Concern resolved or no longer on the agenda.';
  }
  case 'rules':return adoptRules(s,p);
+ case 'sharing':return setSharing(s,a[0],say);
+ case 'loan':return signLoan(s,...a,say);
  case 'rota':c.assigned=a[0];return '';
  case 'build':if(!withinQuote(p,Math.round(blueprintQuote(s,a[0]).total*100)))return 'Building quote changed. Review the new cost.';return plan(s,...a);
  case 'welcome':return welcomeResident(s,...a);

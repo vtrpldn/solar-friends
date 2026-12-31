@@ -16,6 +16,7 @@ Until the agreement is adopted, nothing goes to the group. Changing it later is 
 
 - A new resident, or a later moving date for one.
 - A change to the agreement.
+- How the village shares what people earn, and any loan from the credit cooperative. See [Money of our own](resident-money.md).
 - Removing, moving or repurposing a home somebody lives in.
 - One expense at or above the village's limit: a building, a path, a supply order, a pipe or cable.
 - An irrigated field that, on a dry day, needs more water than the tanks hold above the drinking reserve.

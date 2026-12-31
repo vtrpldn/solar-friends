@@ -12,6 +12,7 @@ import {OUTSIDE_JOBS,COMMUTE_FARE,FULL_DAY_HOURS} from './outside-work.js';
 import {departureDay,teachingOn} from './village-life.js';
 import {reserveDays} from './food-storage.js';
 import {gridCostAhead} from './infrastructure.js';
+import {duesAhead,owedAhead,toVillage} from './resident-money.js';
 
 // People leave between 08:00 and 11:00 and spend about an hour and a half on the way there and back.
 const LEAVES=8.5, COMMUTE_HOURS=1.5;
@@ -27,14 +28,14 @@ export const plannedFood=(s,projects,recipes,ripe=true)=>[...inboundFood(s),...h
 export function groceryPrice(s,materials){
   return (materials.food.price+transportCost(s))/materials.food.quantity;
 }
-// Pay that reaches the village within `days`: [{in: days from now, amount}]. Follows the weekday
+// Pay that arrives within `days`: [{in: days from now, net, amount: the village's part}]. Follows the weekday
 // roster, single shifts already booked and anyone in town now, and leaves out days given to
 // teaching or to a neighbour.
 export function payAhead(s,r,days=7){
   const {absoluteDay:today,hour}=calendar(s.time), pays=[], work=r.outsideWork;
   const add=(day,hours,amount)=>{
     const at=day-today+(LEAVES+hours+COMMUTE_HOURS-hour)/24;
-    if(at<=days)pays.push({in:Math.max(0,at),amount});
+    if(at<=days)pays.push({in:Math.max(0,at),net:amount,amount:toVillage(s,amount)});
   };
   if(work&&!work.favour){
     const job=OUTSIDE_JOBS[r.id], hours=work.fullDay?FULL_DAY_HOURS:job.hours;
@@ -68,7 +69,8 @@ export function weekAhead(s,projects,recipes,materials,days=7){
   const perDay=s.people.length*3;
   // Fresh crops only replace portions still missing after the day they are cooked.
   // Employers feed people at work, so every shift saves a portion at home.
-  const pays=s.people.flatMap(r=>payAhead(s,r,days)), wages=cents(pays.reduce((n,p)=>n+p.amount,0));
+  const earning=new Map(s.people.map(r=>[r,payAhead(s,r,days)]));
+  const pays=[...earning.values()].flat(), wages=cents(pays.reduce((n,p)=>n+p.amount,0));
   let short=Math.max(0,plan.shortfall-pays.length), harvest=0;
   for(const {day,meals} of harvestMeals(copy,projects,recipes,days)){
     const used=Math.min(meals,short,Math.max(0,Math.floor((days-day)*perDay)-harvest));
@@ -80,17 +82,18 @@ export function weekAhead(s,projects,recipes,materials,days=7){
   const price=groceryPrice(s,materials), groceries=cents(orders*pack*price);
   const sales=cents((s.trade?.orders||[]).filter(o=>['queued','loaded'].includes(o.status)).reduce((n,o)=>n+o.cents,0)/100);
   const power=cents(gridCostAhead(s,days)), supplies=cents(suppliesAhead(s,days));
-  const available=spendableMoney(s), after=cents(available+wages+sales-groceries-power-supplies);
+  const dues=duesAhead(s,days,r=>Math.round(earning.get(r).reduce((n,p)=>n+p.net,0)*100)), owed=owedAhead(s,days);
+  const available=spendableMoney(s), after=cents(available+wages+dues+sales-groceries-power-supplies-owed);
   // Shopping starts when the shelf no longer covers the reserve, and goes on to the end of the week.
   const shopFrom=Math.min(days-1,Math.max(0,Math.floor(plan.served/Math.max(1,perDay)-reserveDays(s))));
   let runsOut=null;
   for(let d=1;d<=days&&runsOut===null;d++){
     const bought=groceries*Math.max(0,d-shopFrom)/(days-shopFrom);
     const paid=pays.reduce((n,p)=>n+(p.in<=d?p.amount:0),0);
-    if(available+paid-bought-(power+supplies)*d/days<0)runsOut=d;
+    if(available+paid-bought-(power+supplies+owed)*d/days+(d===days?dues:0)<0)runsOut=d;
   }
-  return {days,portions:short+reserve,harvest,groceries,wages,sales,power,supplies,available,after,runsOut,
-    dailyGroceries:cents(perDay*price),workers:s.people.filter(r=>payAhead(s,r,days).length).length};
+  return {days,portions:short+reserve,harvest,groceries,wages,dues,sales,power,supplies,owed,available,after,runsOut,
+    dailyGroceries:cents(perDay*price),workers:s.people.filter(r=>earning.get(r).length).length};
 }
 // Days until savings are gone if every week costs what the coming one does. Infinity when a week
 // pays for itself. A harvest or a building changes it, so it is a pace, not a promise.
@@ -103,10 +106,12 @@ export function savingsLast(week){
 export function weekAheadLines(week){
   return [
     ['Town wages, after travel',week.wages],
+    ['Weekly contributions',week.dues],
     ['Sales waiting to be collected',week.sales],
     [`Groceries · ${counted(week.portions,'portion')}`,-week.groceries],
     ['Grid power',-week.power],
     ['Feed, seeds and repairs, at the recent pace',-week.supplies],
+    ['Loan instalments and shares paid back',-week.owed],
   ].filter(([,amount])=>amount);
 }
 

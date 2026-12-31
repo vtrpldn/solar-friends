@@ -2,6 +2,7 @@
 import {targets,defaults,found,gate,whenHeard} from './commons.js';
 import {householdWater} from './reserve.js';
 import {brl} from './money.js';
+import {shareText} from './resident-money.js';
 import {action,add,choice,fold,heading,litres,portrait,row,stats,voice} from './roda-display.js';
 import {proposalCard} from './roda-proposal.js';
 import {decisionRecords,gardenRecords,reviewRecords} from './roda-records.js';
@@ -89,7 +90,7 @@ export function renderCommons(s,root,again,notify){
   return add(root,'div','','roda-agenda');
  }
  stats(body,[['Kept for drinking',litres(rules.reserve),litres(householdWater(s))+' in the tanks'],
-   ['We ask before spending',brl(rules.limit),'on one thing'],['Working toward',goalText(rules)]]);
+   ['We ask before spending',brl(rules.limit),'on one thing'],['Working toward',goalText(rules)],['What we earn',shareText(s)]]);
  if(c.queue.length){
   const waiting=add(body,'section','','roda-deciding');
   heading(waiting,'For the village to decide');

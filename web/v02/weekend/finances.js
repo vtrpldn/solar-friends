@@ -3,6 +3,10 @@ import {GRID_TARIFF} from "./economy-reference.js";
 import {buildingMoney,collectionBudget,spendableMoney} from './procurement-budget.js';
 // Building materials and the trips that bring them. One-off costs, never part of a daily rate.
 export const BUILDING=['construction','freight'];
+// Money that changes owner rather than being earned or used up: joining shares, and loans in or out.
+const CAPITAL=['shares','loans'];
+// What everyday life earns or costs.
+export const everyday=category=>!BUILDING.includes(category)&&!CAPITAL.includes(category);
 // Record actual cash movements; old saves start a ledger at their current balance.
 export function ensureFinances(s) {
   const f=s.finances ??= {since:s.time || 0, opening:s.money, income:0, expenses:0, categories:{}, entries:[]};
@@ -49,7 +53,7 @@ export function recentDays(s,count=7){
  const values=[],categories={};
  for(let d=first;d<day;d++){
   let total=0;
-  for(const [k,c] of Object.entries(f.daily?.find(r=>r.day===d)?.categories||{}))if(!BUILDING.includes(k)){
+  for(const [k,c] of Object.entries(f.daily?.find(r=>r.day===d)?.categories||{}))if(everyday(k)){
    total+=c;categories[k]=(categories[k]||0)+c/100;
   }
   values.push(total/100);
@@ -61,19 +65,19 @@ export function recentDays(s,count=7){
 // would swing wildly; building is reported apart because it is not a running cost.
 export function lastDay(s){
  const DAY=3200,from=(s.time||0)-DAY,day=(540+(s.time||0)*.45)/1440,today=Math.floor(day);
- let everyday=0,building=0;
+ let spent=0,building=0;
  for(const e of s.finances?.entries||[]){
   if(e.category==='electricity'){
    // One line per calendar day. Take the part of yesterday's that falls inside the window.
    const on=Math.floor((540+e.time*.45)/1440);
-   if(on===today)everyday+=e.amount;
-   else if(on===today-1)everyday+=e.amount*(1-(day-today));
+   if(on===today)spent+=e.amount;
+   else if(on===today-1)spent+=e.amount*(1-(day-today));
   }else if(e.time>from){
    if(BUILDING.includes(e.category))building+=e.amount;
-   else everyday+=e.amount;
+   else if(everyday(e.category))spent+=e.amount;
   }
  }
- return {everyday:Math.round(everyday*100)/100,building:Math.round(building*100)/100};
+ return {everyday:Math.round(spent*100)/100,building:Math.round(building*100)/100};
 }
 // Fold legacy hourly entries for display without rewriting ledger totals.
 export function transactionHistory(entries) {

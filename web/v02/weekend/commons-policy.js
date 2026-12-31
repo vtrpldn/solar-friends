@@ -3,6 +3,7 @@ import {CAST} from '../residents/roster.js';
 import {reservedCents} from './trial-budget.js';
 import {validFieldPlan} from './field-plan.js';
 import {CROPS} from './crops.js';
+import {validRule,BANK} from './resident-money.js';
 import {CELL_MIN,CELL_MAX} from './map-size.js';
 
 export const subjects=['rules','membership','land','water','spending','work'];
@@ -41,6 +42,8 @@ const fieldSettings=x=>object(x)&&Object.entries(x).every(([k,v])=>
 const liquid=k=>['fresh','power','greywater','sewage','rain'].includes(k);
 const argsOK={
  rules:([r])=>validRules(r),
+ sharing:([rule])=>validRule(rule),
+ loan:([sum,months])=>BANK.amounts.includes(sum)&&BANK.months.includes(months),
  productionTarget:([site,recipe,target])=>count(site)&&id(recipe)&&count(target)&&target>0&&target<=10000,
  productionSetting:([key,value])=>['autoCraft','automatic'].includes(key)?bool(value):
    ['dailyBudget','restockBudget','craftBudget','expansionReserve'].includes(key)&&amount(value)&&value<=100000&&Math.round(value*100)/100===value,
