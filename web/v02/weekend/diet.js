@@ -15,7 +15,7 @@ export const DIET = {
   pulses: {name: 'Beans', weight: 3, from: 'beans or cowpeas'},
   vegetables: {name: 'Vegetables', weight: 1, from: 'greens, radishes or pumpkin'},
   fruit: {name: 'Fruit', weight: 1, from: 'an orchard, bananas, a quintal or wild fruit'},
-  protein: {name: 'Eggs, fish and meat', weight: 4, from: 'hens or fishing'},
+  protein: {name: 'Eggs, fish and meat', short: 'eggs or fish', weight: 4, from: 'hens or fishing'},
   dairy: {name: 'Milk', weight: 4, from: 'goats'},
 };
 export const DIET_GROUPS = Object.keys(DIET);
@@ -115,9 +115,10 @@ export const eatingBetter = r => [r.diet?.today.groups, r.diet?.week.at(-1)].som
 export function villageDiet(s) {
   const all = s.people.map(dietOf).filter(d => d.known), days = {}, n = all.length;
   for (const group of DIET_GROUPS) days[group] = n ? all.reduce((sum, d) => sum + d.days[group], 0) / n : 0;
+  // Short for the village: what at least half of the residents miss.
   return {known: n > 0, days, wrong: all.filter(d => d.wrong).length, people: n,
     score: n ? all.reduce((sum, d) => sum + d.score, 0) / n : 0,
-    missing: n ? DIET_GROUPS.filter(group => days[group] <= 2 + 1e-6) : []};
+    missing: n ? DIET_GROUPS.filter(group => all.filter(d => d.missing.includes(group)).length * 2 >= n) : []};
 }
 export const dietWord = (score, fresh = true) => score <= POOR ? 'Poor' : score <= NARROW || !fresh ? 'Narrow' : score < 63 ? 'Enough' : 'Varied';
 
@@ -136,7 +137,7 @@ export function appetite(r, plate) {
 }
 
 const list = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
-export const groupList = groups => list(groups.map(g => DIET[g].name.toLowerCase()));
+export const groupList = groups => list(groups.map(g => DIET[g].short || DIET[g].name.toLowerCase()));
 /** One line for a resident's page. */
 export function dietLine(r) {
   const d = dietOf(r);

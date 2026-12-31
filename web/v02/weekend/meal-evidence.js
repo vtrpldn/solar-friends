@@ -35,7 +35,8 @@ export function batchGroups(op,id){
   total+=mass;
  }
  if(!total||total===shares.unspecified)return;
- for(const k of Object.keys(shares))shares[k]/=total;
+ // Rounded, so that equal batches keep equal shares and can share a shelf entry.
+ for(const k of Object.keys(shares))shares[k]=Math.round(shares[k]/total*1e9)/1e9;
  return shares;
 }
 

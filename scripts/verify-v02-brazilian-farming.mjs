@@ -1,3 +1,4 @@
+import {BASKET} from '../web/v02/weekend/diet.js';
 import assert from 'node:assert/strict';
 import {village,advance,advanceUntil,DAY,HOUR} from './fixtures.mjs';
 import {queueProduction,productionBlocker,save,restoreWithReason,enableFastNavigation,PROCESSES,
@@ -71,9 +72,8 @@ for(const [recipe,input,hours] of [['dry_produce','food',10],['dry_corn','corn',
   assert.equal(s.materials.meals,meals);
   awaitPhase(s,op,'return');
   const expires=s.time+90*DAY;
-  // Corn retains its food group. A generic ingredient pack has no
-  // documented contents, so it cannot assert a particular group.
-  const groups=input==='corn'?{groups:{staples:1}}:{};
+  // Corn stays a staple. Groceries hold the documented mix that sets their price.
+  const groups={groups:input==='corn'?{staples:1}:BASKET};
   assert.deepEqual(op.foodOutput.meals,[{n:4,preserved:true,expires,...groups}]);
   assert.equal(s.materials.meals,meals,'unloaded trays are still in transit');
   ({s,op}=resume(s,op.id));
