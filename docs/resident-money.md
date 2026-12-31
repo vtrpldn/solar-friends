@@ -53,8 +53,9 @@ Back from a paid day, someone with at least three times the price in hand may ha
 
 Five residents, no weekday roster, buying all their food, simulated with fast steps.
 
-| Village | Before | Now |
+| Village | Savings after 100 days | Lowest hunger in readings every few days |
 | --- | --- | --- |
-| One purse, 100 days | Savings gone by day 61, hunger down to 26 | Never below about R$ 1,200 on the days sampled, hunger never below 74 |
-| Equal contributions of R$ 200, 70 days | – | R$ 9,900 at the end |
-| Equal contributions of R$ 100, 70 days | – | R$ 4,300 at the end, falling slowly |
+| Before this change | R$ 100, gone since about day 61 | 26 |
+| Contributions of R$ 200, as a village starts | R$ 8,200, steady | 74 |
+| Contributions of R$ 300 | R$ 12,900, but about four paid days a day and nobody fully caught up | 74 |
+| One purse | R$ 1,400, steady from day 60 | 44 once, otherwise 74 |
