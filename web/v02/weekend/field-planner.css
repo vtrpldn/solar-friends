@@ -42,6 +42,8 @@
 #cultivation-panel #field-cost {margin-bottom: 7px; font-weight: 550; text-align:center;}
 #cultivation-panel #confirm-field:not(:disabled):hover {background: #526c45;}
 
+#cultivation-panel #field-diet {margin:0 0 12px; color:#31553d; line-height:1.35;}
+#cultivation-panel #field-diet[hidden] {display:none;}
 
 /* Keep the seed budget and daily water estimate together on shorter desktops. */
 @media (max-height: 850px) {
@@ -66,7 +68,6 @@
   width: 404px;
   & #field-irrigation {width:auto; margin:0;}
   & #field-reserve {margin:6px 0 3px; color:#31553d; line-height:1.35;}
-  & #field-diet {margin:0 0 8px; color:#31553d; line-height:1.35;}
   & #field-reserve.field-risk {color:#8c4628;}
   & #farm-content .field-assumptions {margin:2px 0 0; border:0; padding:0; font-size:12px; color:#536343;}
   & #farm-content .field-assumptions summary {padding:0; margin:0; font-size:12px; line-height:1.3; cursor:pointer; font-weight:600;}

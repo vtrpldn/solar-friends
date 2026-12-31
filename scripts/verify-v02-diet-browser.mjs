@@ -26,7 +26,7 @@ s.view = {speed: 1, paused: true, position: [64, 35, 64], target: [0, 0, 0], zoo
 const server = await serve(0), browser = await launchBrowser();
 try {
   await mkdir('artifacts/diet', {recursive: true});
-  const page = await browser.newPage({viewport: {width: 1440, height: 1000}, deviceScaleFactor: Number(process.env.SHOT_SCALE) || 1}), errors = [];
+  const page = await browser.newPage({viewport: {width: 1440, height: 1000}, deviceScaleFactor: +(process.env.SHOT_SCALE || 1)}), errors = [];
   page.on('pageerror', e => errors.push(e.stack)); page.setDefaultTimeout(45000);
   await seedSave(page, s);
   await page.goto(`http://127.0.0.1:${server.address().port}/v2/?mode=story`);
