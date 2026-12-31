@@ -17,8 +17,13 @@ assert(Number.isInteger(days)&&days>0&&days<=365);
 const output=option('output','artifacts/hundred-days');fs.mkdirSync(output,{recursive:true});
 let s=createWeekend(seed);chooseCamp(s,'entrance');ensureNaturalLand(s,PROJECTS);enableFastNavigation(s);
 const initialMoney=s.money,started=performance.now(),samples=[],orders=[],issues=[],starvation=Object.fromEntries(s.people.map(r=>[r.id,0])),maxStarvation={...starvation};
+// Wages go to the people who earned them, so count them as their own money grows.
+const held=state=>state.people.reduce((n,r)=>n+(r.purse?.own||0),0)/100;
+let paid=0,own=held(s);
+const wages=()=>paid+(s.finances.categories.outsideWork||0);
 const runner=new LabRunner(s,(state,dt)=>{
  tick(state,dt);
+ const now=held(state);if(now>own)paid+=now-own;own=now;
  for(const r of state.people){starvation[r.id]=r.needs.hunger<5?starvation[r.id]+dt:0;maxStarvation[r.id]=Math.max(maxStarvation[r.id],starvation[r.id]);}
 });runner.speed=1024;runner.paused=false;
 setOutsideWork(s,s.people[0],true);setOutsideWork(s,s.people[1],true);
@@ -68,7 +73,7 @@ function sample(day){
  assert.deepEqual(materialReconciliation(s),{},`Day ${day}: available stock matches its movement ledger`);
  for(const [id,n]of Object.entries(s.materials))assert(n>=-1e-8,`${id}: negative stock`);
  for(const r of s.people)for(const [key,n]of Object.entries(r.needs))assert(n>=0&&n<=100,`${r.id}: invalid ${key}`);
- const row={day,time:s.time,money:s.money,food:s.materials.food,meals:s.materials.meals,season:seasonAt(s.time),
+ const row={day,time:s.time,money:s.money,wages:wages(),food:s.materials.food,meals:s.materials.meals,season:seasonAt(s.time),
   needs:s.people.map(r=>({id:r.id,energy:r.energy,...r.needs,action:r.action,blocked:r.needBlocked,outsideJobEnabled:!!r.outsideJobEnabled,lastOutsideDay:r.lastOutsideDay,outsideWorkBlocked:r.outsideWorkBlocked})),
   buildings:s.projects.filter(p=>!p.natural).map(p=>({key:p.key,progress:p.work/PROJECTS[p.key].work,pending:p.pendingMaterials,condition:p.condition,animalHealth:p.animalHealth})),
   operations:(s.operations||[]).filter(o=>!o.done).map(o=>({recipe:o.recipe,phase:o.phase,status:o.status,growthRemaining:o.growthRemaining})),
@@ -88,11 +93,11 @@ for(let day=1;day<=days;day++){
  while(s.time<target-.05)runner.advance(Math.min(.25,(target-s.time)/1024),Infinity,()=>0);
  sample(day);
 }
-const wageDrought=samples.find((row,index)=>index>=7&&row.finances.categories.outsideWork===samples[index-7].finances.categories.outsideWork);
+const wageDrought=samples.find((row,index)=>index>=7&&row.wages===samples[index-7].wages);
 if(wageDrought)issues.push(`Enabled outside workers earned nothing in the seven-day window ending on day ${wageDrought.day}`);
 for(const [id,seconds]of Object.entries(maxStarvation))if(seconds>GAME_DAY)issues.push(`${id} spent ${(seconds/GAME_DAY).toFixed(2)} consecutive days with hunger below 5`);
 if(days>=3)assert(s.projects.some(p=>p.key==='shelter'&&p.work===PROJECTS.shelter.work),'paid opening construction completes');
-assert(s.finances.categories.outsideWork>0,'outside workers earn real income');
+assert(wages()>0,'outside workers earn real income');
 if(days>=100){
  assert(new Set(samples.map(s=>s.season)).size>=2,'run crosses seasonal boundaries');
  assert(s.projects.some(p=>p.key==='garden'&&p.work===PROJECTS.garden.work),'paid expansion completes');
