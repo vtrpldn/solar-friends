@@ -121,7 +121,7 @@ export function rodaStep(s, c, {say, note}) {
       const waiting = askers.filter(r => strainOf(r, a.topic) >= SPEAK_UP);
       if (a.promise && !waiting.length) {
         for (const r of askers) { const w = wellbeing(r); w.ignored = 0; w.heardUntil = s.time + 7 * DAY; }
-        say(s, a.topic === 'home' ? 'The promise made at the roda was kept. Everyone who asked has a home.' : 'The promise made at the roda was kept. There is somewhere to unwind.');
+        say(s, a.topic === 'home' ? 'The promise made at the roda was kept. Everyone who asked has a home.' : a.topic === 'diet' ? 'The promise made at the roda was kept. There is a bit of everything on the table.' : 'The promise made at the roda was kept. There is somewhere to unwind.');
       } else if (a.until > s.time) open.push(a);
       else if (a.promise) {
         for (const r of waiting) wellbeing(r).ignored++;

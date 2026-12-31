@@ -3,6 +3,7 @@ export {batchGroups} from './meal-evidence.js';
 import {withdraw,putAway,locateShelves} from './stores.js';
 import {recordMaterial} from './material-ledger.js';
 import {materialMass} from './material-measures.js';
+import {ROAD_FOOD,appetite,noteMeal,plateOf} from './diet.js';
 import {activeTrips} from "./trip-state.js";
 // Authored game shelf lives, not food-safety guidance. One day is 3200 sim seconds.
 import {CROPS} from './crops.js';
@@ -22,7 +23,7 @@ const packedFor=(s,id)=>id==='meals'&&s.opening&&s.time<day?PACKED:undefined;
 export function ensureFoodStorage(s){
  // Older in-memory villages may not yet contain the new crop inventory keys.
  for(const id of FOOD_IDS)if(s.materials[id]===undefined)s.materials[id]=0;
- if(!s.foodStorage)s.foodStorage={version:1,lots:Object.fromEntries(FOOD_IDS.map(id=>[id,freshLots(s,id,s.materials[id]||0,packedFor(s,id))])),spoiled:{}};
+ if(!s.foodStorage)s.foodStorage={version:1,lots:Object.fromEntries(FOOD_IDS.map(id=>[id,freshLots(s,id,s.materials[id]||0,packedFor(s,id),undefined,packedFor(s,id)&&ROAD_FOOD)])),spoiled:{}};
  for(const id of FOOD_IDS)s.foodStorage.lots[id]??=freshLots(s,id,s.materials[id]||0);
  if(s.mode!=='sandbox')locateShelves(s,s.foodStorage);
  return s.foodStorage;
@@ -56,7 +57,9 @@ export function foodChange(s,id,n,lots,reason='transfer',request){
   // village-wide spending, follow expiry and debit the shelf of each batch.
   const preferred=request?.preferred;
   const batches=f.lots[id];
-  const order=preferred===undefined?batches:[...batches].sort((a,b)=>
+  // Someone who has picked a plate takes that batch, and only then the next oldest.
+  const order=preferred===undefined&&!request?.chosen?batches:[...batches].sort((a,b)=>
+    Number(b===request.chosen)-Number(a===request.chosen)||
     Number((b.site||0)===preferred)-Number((a.site||0)===preferred)||
     (request.cooling?Number(!!(a.chilled||a.preserved))-Number(!!(b.chilled||b.preserved)):0));
   let left=-n;
@@ -206,7 +209,7 @@ export function takeFoodLots(lots,n){
 }
 
 // Whole-stock serving estimates keep saves and the physical ledger integral.
-// Eggs are prepared as a simple camp meal; these are gameplay portions, not a nutrition model.
+// Eggs are prepared as a simple camp meal; what a portion is worth to a body is in diet.js.
 export const FOOD_SERVINGS={meals:1,food:1,eggs:4,milk:2};
 // Local transfers still belong to the village. Only food on a shelf or
 // at receiving is immediately available to someone looking for a meal.
@@ -237,7 +240,8 @@ export function nextMeal(s){
 }
 // Compare only complete servings at the actual pickup point. A near-expiry
 // batch in another building must not change the order on this shelf.
-export function shelfMeal(s,site){
+export function shelfMeal(s,site,who){
+ if(who&&s.mode!=='sandbox')return platesAt(s,site,who)[0];
  const lots=ensureFoodStorage(s).lots;
  let best;
  for(const [id,quantity] of servings){
@@ -254,12 +258,35 @@ export function shelfMeal(s,site){
  }
  return best;
 }
+// Hours to spare before a batch spoils, if everyone keeps eating the oldest food first until then.
+const HOURS=day/24;
+function spareHours(s){
+ const lots=ensureFoodStorage(s).lots,all=[],spare=new Map(),perHour=Math.max(1,s.people.length)*3/24;
+ for(const [id,size] of servings)for(const lot of lots[id])all.push([lot,lot.n/size]);
+ all.sort((a,b)=>a[0].expires-b[0].expires);
+ let before=0;
+ for(const [lot,portions] of all){before+=portions;spare.set(lot,(lot.expires-s.time)/HOURS-before/perHour);}
+ return spare;
+}
+// What someone sees on one shelf, best first. Food the village can hardly finish in time goes ahead
+// of a favourite; otherwise people take what they have not had lately. `score` runs from 0 to about 3.
+const TIGHT=36;
+export function platesAt(s,site,who){
+ const lots=ensureFoodStorage(s).lots,spare=spareHours(s),plates=[];
+ for(const [id,quantity] of servings){
+  const here=lots[id].filter(l=>(l.site||0)===site);
+  if(here.reduce((n,l)=>n+l.n,0)<quantity)continue;
+  for(const lot of here)plates.push({id,quantity,expires:lot.expires,lot,
+   score:appetite(who,plateOf(id,[lot]))+2*Math.min(1,Math.max(0,1-spare.get(lot)/TIGHT))});
+ }
+ return plates.sort((a,b)=>b.score-a.score||a.expires-b.expires);
+}
 const servedAnywhere=s=>[...new Set(servings.flatMap(([id])=>s.foodStorage.lots[id].map(lot=>lot.site||0)))].some(site=>shelfMeal(s,site));
 export function eatMeal(s,shelf,dockOnly=false,resident=true){
  const site=shelf?.id??(dockOnly?0:undefined);
  let meal;
  if(site===undefined)meal=nextMeal(s);
- else if(s.mode!=='sandbox')meal=shelfMeal(s,site);
+ else if(s.mode!=='sandbox')meal=shelfMeal(s,site,resident?.needs?resident:undefined);
  else if(!shelf)meal=nextMeal(s);
  else {
   const choice=servings.find(([id,n])=>shelf.stores?.[id]>=n && s.materials[id]>=n);
@@ -269,15 +296,17 @@ export function eatMeal(s,shelf,dockOnly=false,resident=true){
  // serving in any one place, gather the parts instead of going hungry beside them.
  if(!meal&&s.mode!=='sandbox'&&!servedAnywhere(s))meal=nextMeal(s);
  if(!meal)return false;
- const eaten=foodChange(s,meal.id,-meal.quantity,undefined,resident==='donation'?'donation':resident?'resident meal':'guest meal',{preferred:site});
+ const eaten=foodChange(s,meal.id,-meal.quantity,undefined,resident==='donation'?'donation':resident?'resident meal':'guest meal',{preferred:site,chosen:meal.lot});
+ const plate=s.mode==='sandbox'?true:plateOf(meal.id,eaten);
  sharedPortion(s,resident,meal,eaten);
+ if(plate!==true)noteMeal(s,resident,plate);
  if(resident&&resident!=='donation'&&s.mode!=='sandbox'){
   const row=s.diet??={};
   for(const lot of eaten)for(const [source,share] of Object.entries(lot.origin||{unknown:1}))
    row[source]=(row[source]||0)+share*lot.n/meal.quantity;
  }
  addOrganicWaste(s,meal.id==='eggs'?.024:meal.id==='milk'?0:.2);
- return true;
+ return plate;
 }
 
 const sources=['grown','bought','gathered','animal','starting','unknown'];

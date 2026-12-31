@@ -22,7 +22,7 @@ import {HOUR} from './weather.js';
 export const BANDS=['When there is time','Basics still missing','Eases a shortage','Urgent'];
 // How often the village takes stock: every ten game minutes.
 export const TAKE_STOCK=HOUR/6;
-const NEEDS=['water','food','kitchen','beds','toilets','washing','power','storage','company'];
+const NEEDS=['water','food','kitchen','beds','toilets','washing','power','storage','diet','company'];
 
 // How directly each kind of building helps, from 3 (at once) to 1 (slowly).
 const HELPS={
@@ -31,6 +31,7 @@ const HELPS={
   kitchen:{'camp-kitchen':3,kitchen:2},
   toilets:{eco_toilet:3,biodigester:2,banana_treatment:2},
   washing:{'wash-station':3,eco_toilet:2},
+  diet:{coop:3,goat_pasture:3,'fishing-pier':3,quintal:2,orchard:1,grove:1},
   power:{solar_farm:3,hydro:3,'supply-6':1},
   storage:{'covered-storage':3,'camp-storage':3,warehouse:2},
 };
@@ -95,6 +96,9 @@ export function villageShortages(s,defs,stores){
 
   if(stores?.waiting)set('storage',2,'A delivery is waiting for storage space.');
   else if(stores&&stores.free<stores.capacity*.1)set('storage',1,'The stores are almost full.');
+
+  const narrow=s.people.filter(r=>strainOf(r,'diet')>=SPEAK_UP).length;
+  if(narrow*2>=people)set('diet',1,plural(narrow,'resident eats','residents eat')+' too much of the same.');
 
   const missing=s.people.filter(r=>['fun','social','place'].some(topic=>strainOf(r,topic)>=SPEAK_UP));
   const leaving=s.people.find(r=>['fun','social','place'].includes(r.wellbeing?.leaving?.topic));
@@ -277,7 +281,7 @@ const LINKS={
 };
 // Used when a shortage has just passed but the order has not caught up yet.
 const EASED={water:'Water was running low.',food:'Food was running low.',kitchen:'The village needs a kitchen.',beds:'People need beds.',
-  toilets:'Toilets were short.',washing:'Places to wash were short.',power:'Power was short.',storage:'The stores were almost full.',company:'People missed somewhere to unwind.'};
+  toilets:'Toilets were short.',washing:'Places to wash were short.',power:'Power was short.',storage:'The stores were almost full.',diet:'People ate too much of the same.',company:'People missed somewhere to unwind.'};
 // The order with a sentence for each place. `label` names a project.
 export function explainOrder(s,defs,stores,label){
   const now=villageShortages(s,defs,stores);

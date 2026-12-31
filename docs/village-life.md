@@ -65,7 +65,7 @@ A teacher cannot book a paid shift or a day of help with neighbours on the same 
 
 Story only. Sandbox has none of this.
 
-**Strain** (`wellbeing.js`). Once a game hour, each resident at home gains an hour of strain for every problem they are living with and loses one for each that is fine, up to 96. The problems are hunger or a pantry below one portion each, thirst or empty tanks, no wash or toilet, exhaustion, loneliness and boredom. Two comforts build much more slowly: sleeping in a tent after day 60, and having no leisure place after day 30. **Mood** (0–100) is worked out from strain and shown in the resident's Overview.
+**Strain** (`wellbeing.js`). Once a game hour, each resident at home gains an hour of strain for every problem they are living with and loses one for each that is fine, up to 96. The problems are hunger or a pantry below one portion each, thirst or empty tanks, no wash or toilet, exhaustion, loneliness and boredom. Three comforts build much more slowly: sleeping in a tent after day 60, having no leisure place after day 30, and [eating too much of the same](diet.md). **Mood** (0–100) is worked out from strain and shown in the resident's Overview.
 
 **Questions** (`roda.js`, `roda-choices.js`). Anyone with six hours of strain on a subject can raise it. On Sunday the roda asks up to three questions. If no roda is held, they come to the player on Sunday evening instead. Each answer in Neighbours changes something: cooking ahead, buying more food, town shifts, fuller tanks, time to wash, an easier week, a small festa, or a promise to build a home or a leisure place. Most run until the next roda. A promise runs 30 days for a leisure place and 90 for a home.
 

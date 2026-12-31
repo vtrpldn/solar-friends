@@ -1,7 +1,9 @@
 import {dining} from './meal-evidence.js';
+import {DIET,DIET_GROUPS,HELPING,dietGroup,dietOf,plateOf} from './diet.js';
 import {sitesWhere} from './wild-land.js';
 import {poweredCooler} from './food-preservation.js';
-import {foodPortions,ensureFoodStorage,FOOD_SERVINGS} from './food-storage.js';
+import {foodPortions,ensureFoodStorage,FOOD_SERVINGS,FOOD_DAYS} from './food-storage.js';
+import {DAY} from './weather.js';
 import {productionStock} from './food-planning.js';
 
 export function foodPolicy(s){return s.foodPolicy??={version:1,automatic:true,freshDays:1,provisionDays:2,coolingPriority:'expiry'};}
@@ -50,6 +52,32 @@ export function freshTarget(s,kitchen){
  const days=foodPolicy(s).freshDays,node=s.infrastructure?.nodes[kitchen?.id];
  return node&&poweredCooler(node)?days:Math.min(days,SITTINGS);
 }
+// Cooks look at what is already on the table or in the pot, and at what people have been missing.
+// 0 when a crop would bring nothing new, up to about 2 when nobody has had its like for days.
+function cookingWish(s,recipes){
+ const ready={},eaten={};
+ let portions=0;
+ const add=(id,lots)=>{for(const lot of lots){portions+=lot.n;for(const [k,v] of Object.entries(plateOf(id,[lot])))ready[dietGroup(k)]=(ready[dietGroup(k)]||0)+v*lot.n;}};
+ add('meals',ensureFoodStorage(s).lots.meals.filter(l=>!l.preserved));
+ for(const o of s.operations||[]){
+  const recipe=recipes[o.recipe];
+  if(o.done||o.water||!KITCHEN_KINDS.includes(recipe?.kind)||!recipe.output.meals)continue;
+  const inputs=Object.entries(recipe.input).filter(([id])=>FOOD_DAYS[id]),total=inputs.reduce((n,[,q])=>n+q,0);
+  for(const [id,q] of inputs)add(id,[{n:recipe.output.meals*q/total}]);
+ }
+ for(const group of DIET_GROUPS){
+  const known=s.people.map(dietOf).filter(d=>d.known);
+  eaten[group]=known.length?known.reduce((n,d)=>n+d.days[group],0)/known.length/7:.5;
+ }
+ return recipe=>{
+  const inputs=Object.keys(recipe.input).filter(id=>FOOD_DAYS[id]);
+  if(!inputs.length)return 0;
+  const plate=inputs.length===1&&inputs[0]==='food'?null:plateOf(inputs[0],[{n:1}]);
+  // Mixed groceries hold a little of everything.
+  if(!plate)return 1;
+  return Object.keys(plate).map(dietGroup).filter(g=>DIET[g]).reduce((n,g)=>n+(1-eaten[g])+((ready[g]||0)>=Math.max(HELPING,portions/2)?0:1),0);
+ };
+}
 export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  const policy=foodPolicy(s);
  if(s.mode==='sandbox')return {reason:'Food automation is inactive in sandbox.'};
@@ -71,8 +99,10 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
   const expiry=r=>Math.min(...Object.keys(r.input).map(id=>storage.lots[id]?.[0]?.expires??Infinity));
   // Keep greens for the more efficient fresh recipe while other provisions
   // are available. Dry only a surplus, after checking fresh meals first.
+  // Food in its last day is cooked first; otherwise the pot changes with what people have missed.
+  const wish=cookingWish(s,recipes),liking=new Map(group.map(e=>[e,expiry(e[1])-s.time<DAY?9:Math.round(wish(e[1])*2)]));
   const candidates=group.slice().sort((a,b)=>Number(!!a[1].requested)-Number(!!b[1].requested)||Number(a[0]==='preserve_greens')-Number(b[0]==='preserve_greens')||
-    expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
+    liking.get(b)-liking.get(a)||expiry(a[1])-expiry(b[1])||a[0].localeCompare(b[0]));
   for(const [id,r]of candidates){
    if(stocked+r.output.meals>target){reason='Waiting for room within the meal target for a whole batch.';continue;}
    const blocked=api.blocker(s,p.id,id);if(blocked){reason=blocked;continue;}

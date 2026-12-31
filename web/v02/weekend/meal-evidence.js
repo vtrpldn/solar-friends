@@ -2,18 +2,16 @@
 // withdrawals, orders and sales have different units and separate counters.
 import {HOUR,DAY} from './weather.js';
 import {materialMass} from './material-measures.js';
+import {CROPS} from './crops.js';
+import {TOWN_PLATE,lotGroups,noteMeal,plateOf} from './diet.js';
 
-const foodGroups={
- greens:'vegetables',radish:'vegetables',pumpkin:'vegetables',corn:'staples',
- beans:'pulses',cowpea:'pulses',cassava:'staples',sweet_potato:'staples',
- eggs:'eggs',milk:'dairy',food:'unspecified',meals:'unspecified'
-};
+const foods=[...Object.keys(CROPS),'eggs','milk','food','meals'];
 const harvests={
- 'gather-wild-fruit':'fruit',fruit:'fruit',bananas:'fruit',quintal_harvest:'vegetables',vegetables:'vegetables',
+ 'gather-wild-fruit':'fruit',fruit:'fruit',bananas:'fruit',quintal_harvest:'fruit',vegetables:'vegetables',
  baby_greens:'vegetables',greenhouse:'vegetables','gather-wild-shellfish':'seafood',
  tide_net:'seafood',line_fish:'seafood',eggs:'eggs',milk:'dairy'
 };
-const groups=new Set([...Object.values(foodGroups),...Object.values(harvests)]);
+const groups=new Set(['staples','pulses','vegetables','fruit','eggs','seafood','meat','dairy','unspecified']);
 const validAmount=n=>Number.isFinite(n)&&n>=0;
 const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const validAmounts=(row,keys)=>object(row)&&Object.entries(row).every(([k,n])=>keys.has(k)&&validAmount(n));
@@ -23,16 +21,17 @@ export function validGroups(row){
 function add(row,key,n){row[key]=(row[key]||0)+n;}
 
 // Share the actual mass of edible inputs across a batch. Previously cooked
-// or preserved inputs carry their own breakdown. Never infer a vegetable
-// from a generic ingredient sack or a prepared meal bought in town.
-export function batchGroups(op){
+// or preserved inputs carry their own breakdown. Groceries and town meals hold
+// the mix that sets their price (diet.js). `id` is the output being stored.
+export function batchGroups(op,id){
+ // A crop is itself, whatever else was picked on the same round.
+ if(CROPS[id])return;
  if(Object.hasOwn(harvests,op.recipe))return {[harvests[op.recipe]]:1};
  const shares={};
  let total=0;
  for(const [id,lots] of Object.entries(op.foodInput||{}))for(const lot of lots){
   const mass=materialMass({[id]:lot.n});
-  if(lot.groups)for(const [k,v] of Object.entries(lot.groups))add(shares,k,v*mass);
-  else add(shares,foodGroups[id]||'unspecified',mass);
+  for(const [k,v] of Object.entries(lotGroups(id,lot)))add(shares,k,v*mass);
   total+=mass;
  }
  if(!total||total===shares.unspecified)return;
@@ -58,17 +57,15 @@ export function sharedPortion(s,who,meal,lots){
  if(who==='donation'){d.donated++;return;}
  if(!who){d.guests++;return;}
  if(typeof who==='object')diner(s,who).served++;
- for(const lot of lots){
-  const size=lot.n/meal.quantity;
-  if(lot.groups)for(const [k,v] of Object.entries(lot.groups))add(d.groups,k,size*v);
-  else add(d.groups,foodGroups[meal.id]||'unspecified',size);
- }
+ for(const [k,v] of Object.entries(plateOf(meal.id,lots)))add(d.groups,k,v);
 }
 export function awayMeal(s,r){
- if(s.mode!=='sandbox')diner(s,r).away++;
+ if(s.mode==='sandbox')return;
+ diner(s,r).away++;
+ noteMeal(s,r,TOWN_PLATE);
 }
 export function saleOfFood(s,id,n){
- if(s.mode!=='sandbox'&&Object.hasOwn(foodGroups,id))add(dining(s).sold,id,n);
+ if(s.mode!=='sandbox'&&ids.has(id))add(dining(s).sold,id,n);
 }
 export function spoilage(s,id,n){
  if(s.mode!=='sandbox')add(dining(s).spoiled,id,n);
@@ -91,7 +88,7 @@ export function observeAppetite(s,r,dt){
   diner(s,r).missed++;dining(s).missed++;break;
  }
 }
-const ids=new Set(Object.keys(foodGroups));
+const ids=new Set(foods);
 export function validDining(d){
  if(d===undefined)return true;
  if(!object(d))return false;

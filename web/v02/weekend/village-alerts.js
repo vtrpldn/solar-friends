@@ -180,7 +180,7 @@ export function villageAlerts(s, needs) {
       names(waiting.map(item => s.people.find(r => r.id === item.speaker))) + ' asked for a decision before next Sunday.', 'Answer', 'neighbours', {section: 'roda'});
     const ill = s.people.filter(r => r.wellbeing?.ill);
     if (ill.length) add('illness', false, ill.length === 1 ? ill[0].name + ' is ill' : ill.length + ' residents are ill',
-      names(ill) + (ill.length === 1 ? ' works' : ' work') + ' slowly until rested, fed and watered.', 'Check needs', ill.some(r => ['food', 'rest'].includes(r.wellbeing.ill.cause)) ? 'food' : 'water');
+      names(ill) + (ill.length === 1 ? ' works' : ' work') + (ill.every(r => r.wellbeing.ill.cause === 'diet') ? ' slowly until there is fruit or vegetables with other food every day.' : ' slowly until rested, fed and watered.'), 'Check needs', ill.some(r => ['food', 'rest', 'diet'].includes(r.wellbeing.ill.cause)) ? 'food' : 'water');
   }
   if (story && s.delivery?.gate && !s.delivery.gate.done || trackWorks(s).some(j => j.kind === 'gravel' && j.status?.startsWith('Needs'))) {
     const gate = s.delivery?.gate && !s.delivery.gate.done;

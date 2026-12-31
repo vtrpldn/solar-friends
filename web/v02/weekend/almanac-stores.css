@@ -277,3 +277,16 @@
 #management .meal-legend { display:flex; flex-wrap:wrap; gap:4px 16px; margin:8px 0; font-size:13px; font-weight:600; }
 #management .meal-bar span, #management .meal-legend span::before { background:var(--origin); }
 #management .meal-legend span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+#management .diet-card { margin:0 0 14px; padding:10px 12px; background:#fbf3de; border:1px solid #d8ccaa; font-size:13px; line-height:1.45; }
+#management .diet-card h3 { margin:0 0 4px; }
+#management .diet-card p { margin:4px 0 8px; }
+#management .diet-card .diet-verdict { color:var(--panel-green); }
+#management .diet-card :is(.diet-verdict.warning, .diet-worn) { color:#8e3d27; }
+#management .diet-card dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:5px 16px; margin:0 0 10px; }
+#management .diet-card dt { font-weight:600; }
+#management .diet-card dd { margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; }
+#management .diet-week { display:inline-flex; gap:3px; }
+#management .diet-week i { width:11px; height:11px; border-radius:50%; border:1px solid #b9a978; box-sizing:border-box; }
+#management .diet-week .eaten { background:#789554; border-color:#5d7a3f; }
+#management .diet-days { font-variant-numeric:tabular-nums; min-width:74px; }
+#management .diet-from { color:#6b5c38; }

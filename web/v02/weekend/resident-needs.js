@@ -10,6 +10,7 @@ import {acceptInvitation,visitorsAt,reserveLeisure,invited,leisureClosed,shareLe
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
+import {fullnessOf} from './diet.js';
 import {profileFor,leisureRank} from './resident-personality.js';
 import {breakThreshold} from './wellbeing.js';
 import {enjoyHobby,committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
@@ -300,14 +301,15 @@ export function advanceNeed(s,r,dt,api) {
  if(task.lunch){
   if(!task.plated){
     const pantry=task.shelf&&s.projects.find(p=>p.id===task.shelf&&!p.removal);
-    if((task.shelf&&!pantry)||!eatMeal(s,pantry,true,r)){
+    const plate=!(task.shelf&&!pantry)&&eatMeal(s,pantry,true,r);
+    if(!plate){
      release(r);r.needBlocked='No serving left here. Looking for food elsewhere.';r.needRetryAt=s.time+3;r.noMealUntil=s.time+MEAL_RETRY;return true;
     }
     api.ate?.(r,pantry);
     // Settle the portion at pickup. Interrupting the walk cannot erase it.
     task.plated=true;
     countMeal(s,r,api);
-    r.lastMealAt=s.time;r.needs.hunger=90;
+    r.lastMealAt=s.time;r.needs.hunger=Math.max(r.needs.hunger,fullnessOf(plate));
     r.needs.bladder=clamp(r.needs.bladder-5);r.needs.bowels=clamp(r.needs.bowels-4);
     task.target=task.lunch.target;
     task.facing=task.lunch.facing;
@@ -345,10 +347,11 @@ export function advanceNeed(s,r,dt,api) {
  } else if(task.kind==='hunger') {
   if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
-  if((task.shelf&&!shelf)||!eatMeal(s,shelf,true,r)){r.noMealUntil=s.time+MEAL_RETRY;return retry('No serving left here. Looking for food elsewhere.');}
+  const plate=!(task.shelf&&!shelf)&&eatMeal(s,shelf,true,r);
+  if(!plate){r.noMealUntil=s.time+MEAL_RETRY;return retry('No serving left here. Looking for food elsewhere.');}
   api.ate?.(r,shelf);
   countMeal(s,r,api);
-  r.lastMealAt=s.time;n.hunger=90;n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
+  r.lastMealAt=s.time;n.hunger=Math.max(n.hunger,fullnessOf(plate));n.bladder=clamp(n.bladder-5);n.bowels=clamp(n.bowels-4);
   }
  } else if(task.kind==='hygiene') {
   if(task.river){

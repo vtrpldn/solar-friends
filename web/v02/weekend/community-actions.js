@@ -45,14 +45,14 @@ export function setWaterPlan(s,id,setting){
 }
 
 const foodChoices={
- emergencyFood:'Automatic food purchases',foodReserveDays:'Food reserve in days',
+ emergencyFood:'Automatic food purchases',mixedShopping:'Mixed groceries when meals get narrow',foodReserveDays:'Food reserve in days',
  foodPurchaseBudget:'Daily grocery budget including transport (R$)',
  automatic:'Automatic cooking',freshDays:'Fresh meals in days',provisionDays:'Dried provisions in days'
 };
 // Switching something off or lowering a target commits the village to nothing,
 // so only a larger plan goes to the roda. `current` is the value in force when
 // the village has never set one.
-const foodDefaults={emergencyFood:true,foodReserveDays:1.5};
+const foodDefaults={emergencyFood:true,mixedShopping:false,foodReserveDays:1.5};
 export function setFoodPlan(s,key,value,current=foodDefaults[key]){
  const kitchen=['automatic','freshDays','provisionDays'].includes(key);
  const store=kitchen?foodPolicy(s):s;
