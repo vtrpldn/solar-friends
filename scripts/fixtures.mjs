@@ -12,6 +12,7 @@
 import {createWeekend, createSandbox, chooseCamp, enableFastNavigation, PROJECTS, requiredLoads, tick, save} from '../web/v02/weekend/simulation.js';
 import {ensureInfrastructure, syncInfrastructure} from '../web/v02/weekend/infrastructure.js';
 import {foodChange} from '../web/v02/weekend/food-storage.js';
+import {ensureShares} from '../web/v02/weekend/resident-money.js';
 import {DAY, HOUR} from '../web/v02/weekend/weather.js';
 import {STORY_SAVE, SANDBOX_SAVE} from '../web/v02/weekend/modes.js';
 
@@ -30,10 +31,11 @@ export {DAY, HOUR};
  * @param {Record<string,number>} [o.materials] material amounts to assign
  * @param {Record<string,number|[number,object[]]>} [o.food] foodChange deltas, optionally with lots
  * @param {number} [o.money] @param {number} [o.wood] @param {number} [o.time]
+ * @param {boolean} [o.onePurse] all wages go into savings, instead of each person's own money and contributions
  * @param {(string|{key:string,x?:number,z?:number,rotation?:number,built?:boolean})[]} [o.buildings]
  * @returns {{s:object, sites:object[], sys:object|null}}
  */
-export function village({seed = 42, camp = 'entrance', sandbox = false, story = false, fast = true, emergencyFood, grid, zero = false, materials, food, money, wood, time, buildings = []} = {}) {
+export function village({seed = 42, camp = 'entrance', sandbox = false, story = false, fast = true, emergencyFood, grid, zero = false, materials, food, money, wood, time, onePurse, buildings = []} = {}) {
   const s = sandbox ? createSandbox(seed) : createWeekend(seed);
   if (!sandbox && camp && !chooseCamp(s, camp)) throw Error(`village: camp ${camp} is not available`);
   if (story) s.mode = 'story';
@@ -46,6 +48,7 @@ export function village({seed = 42, camp = 'entrance', sandbox = false, story = 
   if (money !== undefined) s.money = money;
   if (wood !== undefined) s.wood = wood;
   if (time !== undefined) s.time = time;
+  if (onePurse) ensureShares(s).rule.way = 'one';
   const sites = buildings.map((b, i) => typeof b === 'string' ? addSite(s, b, {index: i}) : addSite(s, b.key, {index: i, ...b}));
   const sys = sites.length ? syncInfrastructure(s, PROJECTS) : null;
   return {s, sites, sys};

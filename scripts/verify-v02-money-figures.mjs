@@ -15,7 +15,7 @@ import {villageReport} from '../web/v02/weekend/village-report.js';
 
 const ahead=s=>weekAhead(s,PROJECTS,PROCESSES,MATERIALS);
 {
-  const {s}=village({money:10000});
+  const {s}=village({onePurse:true,money:10000});
   assert.equal(financeSummary(s).building,9600,'Finances shows what the catalog can spend');
   assert.equal(buildingMoney(s),9600);
   const quote=blueprintQuote(s,'house');
@@ -26,7 +26,7 @@ const ahead=s=>weekAhead(s,PROJECTS,PROCESSES,MATERIALS);
 }
 {
   // One cistern is not a daily cost, and neither is the trip that brings it.
-  const {s}=village({money:10000});
+  const {s}=village({onePurse:true,money:10000});
   s.time=5*HOUR;transact(s,-60,'household','Food');
   s.time=6*HOUR;transact(s,-900,'construction','Cistern');transact(s,-76,'freight','Delivery');
   assert.deepEqual(lastDay(s),{everyday:-60,building:-976});
@@ -36,7 +36,7 @@ const ahead=s=>weekAhead(s,PROJECTS,PROCESSES,MATERIALS);
   assert.equal(recentDays(s).low,0);
 }
 for(const workers of [0,2]){
-  const {s}=village({money:10000});
+  const {s}=village({onePurse:true,money:10000});
   for(const r of s.people.slice(0,workers))setShift(s,r,8);
   const week=ahead(s);
   assert(week.groceries>0,'groceries count before any were bought');
@@ -44,7 +44,7 @@ for(const workers of [0,2]){
   assert(Math.abs(s.money-week.after)<=130,`${workers} workers: expected ${week.after}, got ${s.money}`);
 }
 {
-  const {s}=village({money:200}),r=s.people[0];
+  const {s}=village({onePurse:true,money:200}),r=s.people[0];
   assert(ahead(s).runsOut>0,'says when money runs out');
   assert.match(weekSummary(s).money.detail,/runs out/);
   assert.equal(payAhead(s,r).length,0);
@@ -58,7 +58,7 @@ for(const workers of [0,2]){
 }
 {
   // One drive carries several purchases: fuel is charged and quoted once, and food never rides along.
-  const {s}=village({money:5000,emergencyFood:false}),[a,b]=['corn','beans'].map(seedId),fare=transportCost(s);
+  const {s}=village({onePurse:true,money:5000,emergencyFood:false}),[a,b]=['corn','beans'].map(seedId),fare=transportCost(s);
   for(const r of s.people){for(const k in r.needs)r.needs[k]=96;r.energy=95;}
   assert.equal(errandFare(s,{[a]:2,[b]:1},MATERIALS),fare,'three packs of seed, one drive');
   assert.equal(errandFare({...s,deliveryOnly:true},{[a]:2,[b]:1},MATERIALS),3*transportCost({...s,deliveryOnly:true}));

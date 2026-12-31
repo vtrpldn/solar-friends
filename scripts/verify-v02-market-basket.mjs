@@ -27,7 +27,7 @@ function depart(s) {
 // A single kg of sweet corn cannot cover a car fare. It travels with
 // the worker, earns the quoted price on arrival and never changes wages.
 for(const bicycle of [0,1]) {
-  let {s}=village({emergencyFood:false,food:{corn:1},materials:{bicycle}});
+  let {s}=village({onePurse:true,emergencyFood:false,food:{corn:1},materials:{bicycle}});
   const {pay,travelMinutes}=dayShiftOffer(s,s.people[0]);
   depart(s);
   const {id,cents}=s.trade.orders[0];
@@ -70,7 +70,7 @@ function reserve(s,id) {
   return o;
 }
 {
-  const {s}=village({emergencyFood:false});
+  const {s}=village({onePurse:true,emergencyFood:false});
   foodPolicy(s).automatic=false;
   const orders={};
   for(const [id,n,expires] of [['cassava',1,2600],['pumpkin',2,2000],['corn',3,1000],['greens',4,500],['beans',1,500]]){
@@ -91,7 +91,7 @@ function reserve(s,id) {
   reject(s,x=>{x.trip.exports.push(...work(x).exports);work(x).exports=[x.trip.exports.shift()];});
 }
 {
-  const {s}=village({food:{corn:1},emergencyFood:false});
+  const {s}=village({onePurse:true,food:{corn:1},emergencyFood:false});
   const o=reserve(s,'corn');
   ensureCommunity(s).farms.acude.owed=1;
   assert(bookFavour(s,s.people[0],'acude'));
@@ -104,7 +104,7 @@ function reserve(s,id) {
   reload(s);
 }
 {
-  let {s}=village({food:{corn:[2,[{n:1,expires:45},{n:1,expires:2400}]]},emergencyFood:false});
+  let {s}=village({onePurse:true,food:{corn:[2,[{n:1,expires:45},{n:1,expires:2400}]]},emergencyFood:false});
   foodPolicy(s).automatic=false;
   reserve(s,'corn');
   depart(s);

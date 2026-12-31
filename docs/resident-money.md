@@ -4,17 +4,17 @@ The village has shared savings. Residents can also have money of their own. This
 
 ## How a village shares what it earns
 
-A new village starts with one purse. The friends can change that, and once there is an agreement the change is decided at a meeting.
+A new village starts with equal contributions of R$ 200 a week: wages are each person's own. The size of the contribution can be changed at once until there is an agreement. Pooling wages, in part or in full, needs the agreement first, and after that every change is decided at a meeting.
 
 | Way | What happens to a wage | What the village can count on |
 | --- | --- | --- |
-| One purse | All of it goes into savings | Every wage |
+| Equal contributions | All of it is theirs | R$ 50 to R$ 300 from each person every Sunday at 18:00 |
 | Keep a part | Each keeps 25% or 50% | The rest |
-| Equal contributions | All of it is theirs | R$ 50 to R$ 250 from each person every Sunday at 18:00 |
+| One purse | All of it goes into savings | Every wage |
 
 The village pays the bus fare, so it gets the fare back before anything is kept.
 
-With equal contributions, people who are ill and people who moved in this week are excused. What someone cannot pay stays owed, up to four weeks' worth. A close friend (friendship 24 or more) with plenty covers what is missing.
+With equal contributions, people who are ill and people who arrived this week are excused, so the founders first pay on their second Sunday. What someone cannot pay stays owed, up to four weeks' worth. A close friend (friendship 24 or more) with plenty covers what is missing.
 
 At the meeting, the person who minds the pantry objects to keeping half, or to a contribution below what each person eats, while savings hold less than three weeks of food. Whoever carries the garden water objects to equal contributions unless they have a month of them in hand.
 
@@ -22,7 +22,7 @@ At the meeting, the person who minds the pantry objects to keeping half, or to a
 
 Before this, nobody in an unmanaged village earned anything until savings were gone, around day 60. Now, at 17:00 before a weekday:
 
-- If the coming week would leave savings with less than another week of groceries, enough people to close the gap take a full paid day. Never more than two in five.
+- With wages pooled, if the coming week would leave savings with less than another week of groceries, enough people to close the gap take a full paid day. Never more than two in five.
 - With equal contributions, whoever cannot pay by Sunday takes one. Never more than three in five.
 
 People on the garden water rota offer last. Any offer can be cancelled, and a tick box under **Weekday town shifts** turns them off. The older rule for an empty pantry still applies.

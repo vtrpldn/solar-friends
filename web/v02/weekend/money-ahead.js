@@ -12,7 +12,7 @@ import {OUTSIDE_JOBS,COMMUTE_FARE,FULL_DAY_HOURS} from './outside-work.js';
 import {departureDay,teachingOn} from './village-life.js';
 import {reserveDays} from './food-storage.js';
 import {gridCostAhead} from './infrastructure.js';
-import {duesAhead,owedAhead,toVillage} from './resident-money.js';
+import {duesAhead,owedAhead,toVillage,weeklyDue} from './resident-money.js';
 
 // People leave between 08:00 and 11:00 and spend about an hour and a half on the way there and back.
 const LEAVES=8.5, COMMUTE_HOURS=1.5;
@@ -93,13 +93,15 @@ export function weekAhead(s,projects,recipes,materials,days=7){
     if(available+paid-bought-(power+supplies+owed)*d/days+(d===days?dues:0)<0)runsOut=d;
   }
   return {days,portions:short+reserve,harvest,groceries,wages,dues,sales,power,supplies,owed,available,after,runsOut,
-    dailyGroceries:cents(perDay*price),workers:s.people.filter(r=>earning.get(r).length).length};
+    dailyGroceries:cents(perDay*price),
+    // Nobody pays in their first week here. From then on this much comes in.
+    laterDues:s.offerPaidDays===false?dues:Math.max(dues,weeklyDue(s)*s.people.length/100),workers:s.people.filter(r=>earning.get(r).length).length};
 }
 // Days until savings are gone if every week costs what the coming one does. Infinity when a week
 // pays for itself. A harvest or a building changes it, so it is a pace, not a promise.
 export function savingsLast(week){
   if(week.runsOut!==null)return week.runsOut;
-  const daily=(week.available-week.after)/week.days;
+  const daily=(week.available-week.after-(week.laterDues-week.dues))/week.days;
   return daily>.005?Math.floor(week.available/daily):Infinity;
 }
 // The same figures for the Finances page, one line each. Costs are negative.

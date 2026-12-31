@@ -109,7 +109,7 @@ function loans(page,s,done){
   const layout=add(page,'div','','finance-columns'),friends=add(layout,'div'),bank=add(layout,'div');
   add(friends,'h4','From each other');
   const able=lenders(s,mood),spare=able.reduce((n,v)=>n+v.cents,0);
-  add(friends,'p',spare?`${able.map(v=>v.r.name).join(', ')} could lend ${reais(spare)} between them. No interest. They would like it back in about two months.`:
+  add(friends,'p',spare?`${able.map(v=>v.r.name).join(', ')} could lend ${reais(spare)}${able.length>1?' between them':''}. No interest. They would like it back in about two months.`:
     sharing(s).way==='one'?'With one purse nobody has money of their own to lend.':'Nobody has enough to spare right now.');
   button(friends,spare?`Borrow ${reais(spare)}`:'Borrow from residents',()=>done(borrowFromFriends(s,mood,say)),spare?'':'Nobody has money to spare.');
   add(bank,'h4','From the credit cooperative in town');

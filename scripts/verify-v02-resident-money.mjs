@@ -107,7 +107,7 @@ for(const [rule,part] of [[{way:'part',keep:50,weekly:200},.5],[{way:'equal',kee
   assert.equal(askLoan(s,2000,12,say),'');
   const [loan]=money.bankLoans(s),before=s.money;assert.equal(s.money,before);
   s.time=at(32,9.9);advance(s,{seconds:HOUR/2});
-  assert(s.money>before+1900);assert.equal(loan.due,62);
+  assert.equal(s.finances.categories.loans,2000);assert.equal(loan.due,62);
   assert(!villageAlerts(s).some(a=>a.id==='loan'));
   s.materials.food=400;s.emergencyFood=false;s.time=at(62,9.9);s.shares.hour=0;s.money=10;advance(s,{seconds:HOUR/2});
   assert.equal(loan.late,62);assert(villageAlerts(s).some(a=>a.id==='loan'));clean(s);

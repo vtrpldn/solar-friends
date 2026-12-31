@@ -1,3 +1,4 @@
+import {ensureShares} from '../web/v02/weekend/resident-money.js';
 import assert from 'node:assert/strict';
 import {createWeekend,chooseCamp,tick,save,restore,enableFastNavigation,requiredLoads} from '../web/v02/weekend/simulation.js';
 import {village,advance,DAY,HOUR} from './fixtures.mjs';
@@ -8,7 +9,7 @@ import {tripEstimate} from '../web/v02/weekend/economy-reference.js';
 assert.deepEqual(Object.fromEntries(Object.entries(OUTSIDE_JOBS).filter(([id])=>['iara','bento','luz','caua','nina'].includes(id)).map(([id,job])=>[id,job.pay])),
   {iara:58,bento:64,luz:52,caua:58,nina:65},'Campinas 2026 gross wages for four hours');
 assert.equal(COMMUTE_FARE,12,'two R$6 municipal fares');
-const {s}=village();
+const {s}=village({onePurse:true});
 const r=s.people[0];setOutsideWork(s,r,true);
 const seen=new Set();let savedAway;
 for(let i=0;i<15000&&!(s.finances?.categories.outsideWork);i++){
@@ -24,7 +25,7 @@ assert.equal(loaded.finances.categories.outsideWork,OUTSIDE_JOBS.iara.pay,'mid-s
 advance(loaded,{seconds:10});assert.equal(loaded.finances.categories.outsideWork,OUTSIDE_JOBS.iara.pay);
 const malformed=JSON.parse(savedAway);malformed.people[0].outsideWork.until=Infinity;assert.equal(restore(JSON.stringify(malformed)),null);
 console.log('PASS optional contract, walking commute, offsite work, deferred pay, energy, disable-after-shift and save settlement');
-const {s:broke}=village({money:0,grid:false,emergencyFood:false});setOutsideWork(broke,broke.people[0],true);
+const {s:broke}=village({onePurse:true,money:0,grid:false,emergencyFood:false});setOutsideWork(broke,broke.people[0],true);
 advance(broke,{seconds:1500,until:()=>broke.finances?.categories.outsideWork});
 assert.equal(broke.finances.categories.outsideWork,58);
 assert.equal(broke.finances.categories.commuting,-12);
@@ -34,7 +35,7 @@ console.log('PASS outside work recovers from zero savings without free money or 
 // Isolate settlement from incidental household spending. Both sides of the fare
 // threshold must leave identical earnings and preserve existing centavos.
 for (const [money, town, minutes] of [[11.99,'nearby',36],[12,'drive',48],[12.01,'remote',120]]) {
-  const {s} = village({money});
+  const {s} = village({onePurse:true,money});
   s.worldSettings = {...DEFAULT_SETTINGS, town};
   const resident = s.people[2];
   setOutsideWork(s,resident,true);
@@ -73,6 +74,7 @@ assert.equal(requestDayShift(remote, remote.people[0]), false, 'choose a campsit
 chooseCamp(remote, 'entrance');
 enableFastNavigation(remote);
 remote.money = 0;
+ensureShares(remote).rule.way = 'one';
 remote.projects.push({
   id: remote.nextId++, key: 'home-cottage', x: 50, z: 50,
   work: 0, delivered: requiredLoads('home-cottage'),
@@ -124,7 +126,7 @@ console.log('PASS one-off full day, cancellation before departure, recurring con
 
 // At exactly 11:00, fractional-hour rounding used to disagree across days.
 for (const day of [1, 3, 15]) {
-  const {s} = village({time: day * DAY + 2 * HOUR});
+  const {s} = village({onePurse:true,time: day * DAY + 2 * HOUR});
   const r = s.people[0];
   assert(requestDayShift(s, r));
   assert.equal(dayShiftOffer(s, r).day, day + 1);
@@ -137,7 +139,7 @@ for (const day of [1, 3, 15]) {
 
 // A tired resident can miss the window even though the booking was made before 11.
 {
-  const {s} = village({time: (15 * 1440 + 97) / .45}); // Day 16, 10:37
+  const {s} = village({onePurse:true,time: (15 * 1440 + 97) / .45}); // Day 16, 10:37
   const r = s.people[0];
   r.energy = 45;
   assert(requestDayShift(s, r));
@@ -163,7 +165,7 @@ for (const day of [1, 3, 15]) {
 }
 
 // Book after Friday's departure window, then check Saturday's window in isolation.
-const {s: friday} = village();
+const {s: friday} = village({onePurse:true});
 const at = (day, hour) => (day * 1440 + (hour - 9) * 60) / .45;
 friday.time = at(4, 11);
 const fridayWorker = friday.people[1];
@@ -188,7 +190,7 @@ assert.equal(saturday.finances.categories.outsideWork, weekendIncome);
 console.log('PASS late booking, saved queue, weekend work, prepaid fare and no repeat on the following day');
 
 for (const town of ['drive','nearby']) {
-  const {s} = village({materials:{bicycle:1},emergencyFood:false});
+  const {s} = village({onePurse:true,materials:{bicycle:1},emergencyFood:false});
   applySettings(s,{...DEFAULT_SETTINGS,town});
   const [first,second] = s.people;
   const offer = dayShiftOffer(s,first);
@@ -216,7 +218,7 @@ for (const town of ['drive','nearby']) {
   assert.equal(dayShiftOffer(both,both.people[0]).fare,COMMUTE_FARE,'broken bike must stay home');
 }
 {
-  const {s}=village({materials:{bicycle:1}});
+  const {s}=village({onePurse:true,materials:{bicycle:1}});
   applySettings(s,{...DEFAULT_SETTINGS,town:'remote'});
   assert.equal(dayShiftOffer(s,s.people[0]).fare,COMMUTE_FARE);
   setOutsideWork(s,s.people[0],true);

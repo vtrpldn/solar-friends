@@ -168,7 +168,7 @@ export function chipIn(s,need,say){
 export function lenders(s,moodOf){
  if(!s.shares)return [];
  return members(s).filter(r=>!r.wellbeing?.leaving&&moodOf(s,r)>=50)
-  .map(r=>({r,cents:Math.floor((own(r)-CUSHION-dueBySunday(s,r))/2)})).filter(v=>v.cents>=2000);
+  .map(r=>({r,cents:Math.floor((own(r)-CUSHION-dueBySunday(s,r))/200)*100})).filter(v=>v.cents>=2000);
 }
 export function borrowFromFriends(s,moodOf,say){
  const list=lenders(s,moodOf);

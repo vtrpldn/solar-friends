@@ -10,18 +10,17 @@ const el=(tag,text)=>{const node=document.createElement(tag);if(text)node.textCo
 export function shiftRoster(s,weeklyGroceries,refresh){
   const section=el('section');
   section.className='shift-roster';
-  const suggestion=suggestRoster(s,weeklyGroceries), earned=weeklyWages(s);
+  const {way}=sharing(s), suggestion=suggestRoster(s,weeklyGroceries), earned=weeklyWages(s);
   const working=s.people.filter(r=>shiftHours(r)).length;
   const names=suggestion.people.map(r=>r.name).join(' and ');
   const summary=el('p');
   summary.setAttribute('role','status');
-  const {way}=sharing(s);
   summary.append(el('strong',brl(earned)+' a week'),`${way==='equal'?` for the village from contributions of ${brl(weeklyDue(s)/100)} each`:way==='part'?' for the village, after bus fares and what each keeps':' after bus fares'} · groceries cost about ${brl(weeklyGroceries)} a week if all food is bought. `,
     earned?way==='equal'&&!working?'Nobody has regular shifts, so they earn it with single paid days.':'':'Nobody is working in town, so savings pay for everything.');
   const changed=focus=>{refresh();document.querySelector('.shift-roster '+focus)?.focus();};
   const actions=el('div');
   actions.className='shift-actions';
-  const suggest=el('button',`Send ${names} full-time · ${brl(suggestion.weekly)} a week`);
+  const suggest=el('button',`Send ${names} full-time · ${way==='equal'?'they earn ':''}${brl(suggestion.weekly)} a week`);
   suggest.type='button';suggest.dataset.roster='suggest';
   suggest.dataset.disabledReason='These shifts are already set.';
   suggest.disabled=s.people.every(r=>shiftHours(r)===(suggestion.people.includes(r)?suggestion.hours:0));

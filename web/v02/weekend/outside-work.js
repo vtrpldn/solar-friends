@@ -269,7 +269,10 @@ export function outsideWorkStep(s, r, dt, go, say, format) {
     // The village paid the bus fare, so it gets that back before anything is kept.
     const net = Math.round((gross - (work.bicycle ? 0 : COMMUTE_FARE)) * 100), own = keeps(s, net), wage = gross - own / 100;
     const description = `${r.name}: ${job.name}`;
-    if (work.fareDue) {
+    if (own && own === net) {
+      // Every real above the fare is theirs. An employer that withheld the fare settled it already.
+      if (!work.fareDue && !work.bicycle) transact(s, COMMUTE_FARE, 'commuting', `${r.name}: bus fare paid back from their wage`);
+    } else if (work.fareDue) {
       // The employer withholds the fare before handing over the money.
       // Only the net wage can fund outstanding freight commitments.
       recordMoney(s, wage, 'outsideWork', description);

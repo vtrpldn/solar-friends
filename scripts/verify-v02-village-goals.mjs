@@ -43,7 +43,7 @@ for(const bad of [null,{version:2,done:{}},{version:1,done:{nope:1}},{version:1,
   assert.equal(currentChapter(s,view(s)),null,'no goals in Sandbox');
 }
 {
-  const {s}=village({story:true}), [r]=s.people;
+  const {s}=village({story:true,onePurse:true}), [r]=s.people;
   assert.equal(weeklyWages(s),0,'nobody is sent to town without being asked');
   for(const h of [4,8,0]){assert(setShift(s,r,h));assert.equal(shiftHours(r),h);}
   assert(!setShift(s,r,6));

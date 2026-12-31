@@ -9,6 +9,7 @@ import {homeMeals} from '../web/v02/weekend/home-cooking.js';
 import {cancelDayShift} from '../web/v02/weekend/outside-work.js';
 import {workForFood} from '../web/v02/weekend/work-for-food.js';
 import {savingsLast,weekAhead} from '../web/v02/weekend/money-ahead.js';
+import {own,lentBy} from '../web/v02/weekend/resident-money.js';
 import {defaults,found} from '../web/v02/weekend/commons.js';
 import {setShift} from '../web/v02/weekend/shift-roster.js';
 import {villageShortages} from '../web/v02/weekend/build-order.js';
@@ -26,7 +27,7 @@ const booked=s=>s.people.filter(r=>r.dayShiftBooked);
   cancelDayShift(s,r);workForFood(s,MATERIALS);
   assert(!r.dayShiftBooked,'a cancelled offer is not made again the same day');
   assert.equal(restoreWithReason(save(s)).error??null,null);
-  advanceUntil(s,()=>(s.finances?.categories.outsideWork||0)>0,{seconds:3*DAY,message:'wages arrive'});
+  advanceUntil(s,()=>s.people.some(r=>own(r)>0||lentBy(s,r.id)>0),{seconds:3*DAY,message:'wages arrive'});
   advanceUntil(s,()=>(s.finances?.categories.household||0)<0,{seconds:DAY,message:'wages buy groceries'});
 }
 { // With an agreement, people on the garden water rota offer last, and nobody starves for a meeting.
@@ -106,11 +107,11 @@ const ripen=(s,beds)=>{for(const b of beds)Object.assign(b,{stage:'harvestable',
 }
 { // Falling savings are news weeks before they are gone.
   const pace=o=>savingsLast(weekAhead(o,PROJECTS,PROCESSES,MATERIALS)),funds=o=>villageAlerts(o).find(a=>a.id==='funds');
-  const rich=village({buildings:['camp-kitchen'],money:10000}).s;assert(pace(rich)>30&&pace(rich)<200);assert(!funds(rich));
-  const poor=village({buildings:['camp-kitchen'],money:2000,zero:true}).s;villageAlerts(poor);const text=save(poor);
+  const rich=village({onePurse:true,buildings:['camp-kitchen'],money:10000}).s;assert(pace(rich)>30&&pace(rich)<200);assert(!funds(rich));
+  const poor=village({onePurse:true,buildings:['camp-kitchen'],money:2000,zero:true}).s;villageAlerts(poor);const text=save(poor);
   assert(pace(poor)>7&&pace(poor)<=21);assert.equal(funds(poor).title,'Savings are running out');
   assert.equal(save(poor),text,'reading the outlook changes nothing');
-  const paid=village({buildings:['camp-kitchen'],money:2000}).s;paid.people.slice(0,3).forEach(r=>setShift(paid,r,8));
+  const paid=village({onePurse:true,buildings:['camp-kitchen'],money:2000}).s;paid.people.slice(0,3).forEach(r=>setShift(paid,r,8));
   assert.equal(pace(paid),Infinity);assert(!funds(paid));
 }
 console.log('PASS paid days when broke, harvests picked and counted before shopping, water for wilting crops, early savings warning');
