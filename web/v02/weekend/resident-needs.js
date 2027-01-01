@@ -131,7 +131,7 @@ export function chooseNeed(s,r,i,api) {
  const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
    (k!=='social' || (r.mind?.quietUntil||0)<=s.time) &&
    // Children find their own company and games. The very old wash when somebody gives them an arm.
-   !(child && (k==='social'||k==='fun')) && !(k==='hygiene' && needsHelp(s,r)))
+   !((child || r.downtime?.kind==='help') && (k==='social'||k==='fun')) && !(k==='hygiene' && needsHelp(s,r)))
    .sort((a,b)=>(physical.includes(b)&&n[b]<15?1:0)-(physical.includes(a)&&n[a]<15?1:0)||n[a]/threshold(a)-n[b]/threshold(b)||(b==='hydration')-(a==='hydration'));
  // A festa, the roda or a course to teach comes before work, after bodily needs.
  const gathering=gatheringFor(s,r);

@@ -152,7 +152,8 @@ function rounds(s){
   if(!needsHelp(s,r))continue;
   if(r.help&&(r.help.day!==day||r.help.round!==n)){
    // A round nobody came for: they did without.
-   if(!r.help.done&&!isAway(r)){r.needs.hygiene=Math.max(0,r.needs.hygiene-25);r.needs.social=Math.max(0,r.needs.social-10);r.missedHelp=(r.missedHelp||0)+1;}
+   // Most of it done counts as done, in a hurry.
+   if(!r.help.done&&!isAway(r)&&r.help.left>HELP_HOURS*HOUR/2){r.needs.hygiene=Math.max(0,r.needs.hygiene-25);r.needs.social=Math.max(0,r.needs.social-10);r.missedHelp=(r.missedHelp||0)+1;}
    delete r.help;
   }
   if(n<0)continue;
@@ -204,7 +205,9 @@ export function careTurn(s,r,i,dt,api,evening=false){
    stayAt(s,r,dt,api);
    return true;
   }
-  if(!stayAt(s,r,dt,api)||old.needTask?.private||asleep(old))return true;
+  // Close enough to lend an arm, even where the exact spot is taken.
+  r.action='relax';r.walk=[];r.target=null;r.downtime.arrived=true;
+  if(old.needTask?.private||asleep(old))return true;
   old.help.left-=dt;
   r.minded=(r.minded||0)+dt;
   if(old.help.left>0)return true;
