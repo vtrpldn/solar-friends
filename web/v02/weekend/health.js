@@ -10,6 +10,7 @@ import {HOUR,DAY,calendar,rainfallRate} from './weather.js';
 import {level} from './resident-decisions.js';
 import {growthRate} from './biological-production.js';
 import {draw} from './everyday-goods.js';
+import {foodPortions} from './food-storage.js';
 import {tendedProjects} from './wild-land.js';
 
 export const KIT='first_aid',CARE_ROOM='care-room',HERB_BED='herb-bed';
@@ -89,12 +90,14 @@ export function workRisk(s,r,dt,what,{say,note}){
  return true;
 }
 
+// With empty shelves and no money for groceries, someone who is only ill or has a cold gets up and earns.
+const BASKET=120,cannotRest=s=>foodPortions(s)<s.people.length&&s.money<BASKET;
 function settleBed(s,r){
  const h=r.health;
  if(!h)return;
  const hurt=h.hurt,age=t=>s.time-t;
  const bed=healthPlan(s).rest&&(hurt&&(hurt.infected&&!(hurt.treated&&age(hurt.treated)>DAY)||age(hurt.since)<(BED[hurt.deep?'deep':hurt.kind]||0))||
-  h.cold&&age(h.cold.since)<BED.cold||r.wellbeing?.ill&&age(r.wellbeing.ill.since)<BED.ill);
+  !cannotRest(s)&&(h.cold&&age(h.cold.since)<BED.cold||r.wellbeing?.ill&&age(r.wellbeing.ill.since)<BED.ill));
  if(bed)h.bed=true;else delete h.bed;
 }
 /** Rest first, or light work from the start: the player's choice for the whole village. */

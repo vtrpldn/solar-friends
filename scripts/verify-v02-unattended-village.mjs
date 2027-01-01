@@ -1,6 +1,7 @@
 // check-tier: soak
 import assert from 'node:assert/strict';
-import {planField, tick, save, restore} from '../web/v02/weekend/simulation.js';
+import {MATERIALS, planField, tick, save, restore} from '../web/v02/weekend/simulation.js';
+import {KIT} from '../web/v02/weekend/health.js';
 import {setOutsideWork} from '../web/v02/weekend/outside-work.js';
 import * as fixtures from './fixtures.mjs';
 const {DAY} = fixtures;
@@ -43,7 +44,8 @@ for (let day = 0; day < 14; day++) {
     if (village.people.some(r => r.needs.hydration < 10)) thirstyHours++;
   }
 }
-const change = cash() - startingCash, stocked = (portions() - startingFood) * 10;
+// The first aid box is bought once and lasts: what is left in it counts at its price, like the food.
+const change = cash() - startingCash, stocked = (portions() - startingFood) * 10 + village.materials[KIT] * MATERIALS[KIT].price / MATERIALS[KIT].quantity;
 console.log('Two-week cash change', change.toFixed(2), 'own treats', treats.toFixed(2), 'change in food stock', stocked, 'hourly samples below threshold', {hungryHours,thirstyHours});
 assert.equal(hungryHours, 0, 'residents avoid critical hunger at every hourly sample');
 assert.equal(thirstyHours, 0, 'residents avoid critical thirst at every hourly sample');

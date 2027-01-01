@@ -30,7 +30,7 @@ Hours count towards healing only while the person is fed, has water and is not e
 | Cold | 150, 5 to 6 days | 1 day | 80%, 90% with tea | [Two to four a year for adults, five to seven days](https://pmc.ncbi.nlm.nih.gov/articles/PMC7152197/) |
 | Infected cut | 130 more, once treated | until a day after treatment | 60% | Estimate |
 
-Pace comes back bit by bit. The days in bed, the share of deep cuts and the paces are estimates. **Rest first** or **Light work** is one choice for the whole village, on the Residents page.
+Pace comes back bit by bit. The days in bed, the share of deep cuts and the paces are estimates. **Rest first** or **Light work** is one choice for the whole village, on the Residents page. When there is less than a portion each and under R$ 120 in savings, the price of a grocery order, people with a cold or an illness get up anyway, because a day's pay is how the village eats.
 
 ## Cuts
 
