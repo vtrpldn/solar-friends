@@ -6,6 +6,7 @@ import {eventSites, eventDays, planEvent, planError, clock} from './village-life
 import {requestDayShift, dayShiftOffer, setOutsideWork} from './outside-work.js';
 import {foodPolicy, KITCHEN_KINDS} from './food-policy.js';
 import {foodPortions} from './food-storage.js';
+import {villageDiet, groupList} from './diet.js';
 import {brl} from './money.js';
 import {DAY} from './weather.js';
 
@@ -19,6 +20,7 @@ const festaPlan = (s, defs) => {
 const earners = s => s.people.filter(r => !r.wellbeing?.ill && !r.farewell && dayShiftOffer(s, r).available)
   .sort((a, b) => dayShiftOffer(s, b).pay - dayShiftOffer(s, a).pay || b.energy - a.energy).slice(0, 2);
 
+const missingText = s => { const {missing} = villageDiet(s); return missing.length ? groupList(missing.slice(0, 3)) : 'a wider mix of food'; };
 const CHOICES = {
   cook: {
     label: 'Cook ahead', effect: () => 'Kitchens keep two days of fresh meals ready from now on, as far as ingredients allow.',
@@ -68,11 +70,18 @@ const CHOICES = {
   play: {label: 'Free afternoons', effect: () => 'For a week, people break for something they enjoy sooner. Work slows a little.'},
   promise_home: {label: 'Promise them a home', promise: 90, effect: () => 'They will wait three months for a permanent bed. A broken promise hurts more than no answer.'},
   promise_place: {label: 'Promise somewhere to unwind', promise: 30, effect: () => 'They will wait a month for a leisure place such as a hammock. A broken promise hurts.'},
+  topup: {
+    label: 'Buy mixed groceries too', effect: () => 'When people eat too much of the same, half an order of mixed groceries comes from town even with full shelves. This costs savings.',
+    error: s => s.mixedShopping && s.emergencyFood !== false ? 'You already buy mixed groceries when meals get narrow.' : '',
+    apply: s => { s.mixedShopping = true; s.emergencyFood = true; },
+  },
+  promise_diet: {label: 'Promise to grow what is missing', promise: 90, effect: s => `They will wait three months for ${missingText(s)}. A broken promise hurts.`},
   leave: {label: 'Not this week', effect: () => 'Nothing changes. They will remember.'},
 };
 const OFFERED = {
   food: ['cook', 'stock', 'shift'], water: ['haul', 'shift'], wash: ['wash', 'easy'], rest: ['easy', 'home_shifts'],
   social: ['festa', 'company'], fun: ['play', 'festa'], home: ['promise_home'], place: ['promise_place', 'festa'],
+  diet: ['topup', 'promise_diet'],
 };
 export const choiceLabel = id => CHOICES[id]?.label || id;
 
@@ -89,7 +98,8 @@ export const undecided = s => (s.community?.agenda || []).filter(item => !item.c
 function reviewSubjects(s,id){
   if(!s.commons)return;
   if(['home_shifts','shift','easy'].includes(id))return ['work'];
-  if(['promise_home','promise_place'].includes(id))return ['land','work'];
+  if(['promise_home','promise_place','promise_diet'].includes(id))return ['land','work'];
+  if(id==='topup')return ['spending'];
   if(id==='cook')return ['work','spending'];
   if(id==='stock'&&foodPortions(s)>=s.people.length*3)return ['spending'];
   if(id==='haul'&&s.commons.assigned.length&&!s.infrastructure?.thirst)return ['water','work'];

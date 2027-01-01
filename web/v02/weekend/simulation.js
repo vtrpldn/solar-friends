@@ -40,6 +40,7 @@ import {chipIn,settleArrival,sharesStep,signLoan,validShares} from './resident-m
 import {setSharing} from './money-decisions.js';
 import {installedProjectMaterials} from './project-materials.js';
 import {groceryPrice} from './money-ahead.js';
+import {villageDiet,eatingBetter,validDiet} from './diet.js';
 import {chapterFinished,look,noteGoals,validGoals} from './village-goals.js';
 import {goalPrices} from './goal-prices.js';
 import {firstBuildsWaiting,yieldsToBuilding} from './first-builds.js';
@@ -1314,7 +1315,7 @@ function maintainFood(s) {
   s.nextFoodCheck=s.time+10;
   const incoming=[...inboundFood(s),...homeMeals(s,PROJECTS,PROCESSES,true)];
   const {served,shortfall}=pantryForecast(s,s.foodReserveDays,incoming);
-  if(!shortfall)return;
+  if(!shortfall){buyMissingFood(s,incoming,served);return;}
   // Harvest existing food plots before construction or nonessential production.
   for(const p of s.projects) {
     const recipe=p.key==='fishing-pier'?pickCatch(s):foodRecipesByKind.get(PROJECTS[p.key].kind);
@@ -1345,7 +1346,7 @@ function maintainFuel(s) {
 
 // The same pantry, shelf-life and daily spending checks apply when a sale
 // in town has just made a previously unaffordable order possible.
-export function foodOrderQuote(s,incoming,served,marketTrip=null){
+export function foodOrderQuote(s,incoming,served,marketTrip=null,half=false){
   const day = Math.floor((540 + s.time * .45) / 1440);
   const spent = s.foodPurchases?.day === day ? s.foodPurchases.spent : 0;
   const fare=marketTrip?0:pickupFare(s),full=MATERIALS.food;
@@ -1353,7 +1354,7 @@ export function foodOrderQuote(s,incoming,served,marketTrip=null){
   const cash=Math.round(spendableMoney(s)*100);
   // Below two meals per person the grocer can split a sack. Prefer a full
   // order when possible, and let an inbound order arrive before splitting.
-  const split=served<s.people.length*2 && !incoming.some(t=>!t.planned) && Math.min(cash,remaining)<Math.round((full.price+fare)*100);
+  const split=half||served<s.people.length*2 && !incoming.some(t=>!t.planned) && Math.min(cash,remaining)<Math.round((full.price+fare)*100);
   const pack=split?{...full,quantity:full.quantity/2,price:full.price/2}:full;
   const {quantity}=pack;
   return {day,spent,remaining,cash,pack,quantity,cost:Math.round((pack.price+fare)*100),fare,split};
@@ -1363,15 +1364,24 @@ export function usefulFoodOrder(s,incoming,served,shortfall,quantity){
   const gain=pantryForecast(s,s.foodReserveDays,[...incoming,order]).served-served;
   return gain>0&&(served<s.people.length*3||gain>=Math.min(quantity,shortfall));
 }
-function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
+// With enough portions in store, a village that eats too narrowly can still send for half an order
+// of mixed groceries. Off unless the player or the roda asked for it: it costs savings.
+function buyMissingFood(s,incoming,served){
+  if(!s.mixedShopping||s.mode==='sandbox'||incoming.some(t=>!t.planned)||s.materials.food>=s.people.length)return;
+  const diet=villageDiet(s);
+  if(!diet.wrong&&s.people.every(r=>eatingBetter(r)))return;
+  buyNeededFood(s,incoming,served,1,null,true);
+}
+function buyNeededFood(s,incoming,served,shortfall,marketTrip=null,missing=false) {
   if(!shortfall)return;
   if (s.emergencyFood === false || s.time < (s.nextFoodTrip || 0)) return;
   // A long reserve target cannot extend an ingredient's shelf life. Wait for
   // enough room in the meal plan to use the order instead of reselling it.
-  const {day,spent,remaining,cash,pack,quantity,cost}=foodOrderQuote(s,incoming,served,marketTrip);
-  if(!usefulFoodOrder(s,incoming,served,shortfall,quantity))return;
+  const {day,spent,remaining,cash,pack,quantity,cost}=foodOrderQuote(s,incoming,served,marketTrip,missing);
+  if(!missing&&!usefulFoodOrder(s,incoming,served,shortfall,quantity))return;
   if (cash < cost) {
-    if(marketTrip)return;
+    // A more varied table waits until savings can pay for it. Nobody borrows from a friend for that.
+    if(marketTrip||missing)return;
     // Friends with money of their own come first. The order goes out at the next check.
     if(served<s.people.length*3&&chipIn(s,cost-cash,say))return;
     // Going hungry for want of money should not pass in silence.
@@ -1386,7 +1396,7 @@ function buyNeededFood(s,incoming,served,shortfall,marketTrip=null) {
     // The trip itself is logged on departure and return. Every run is still
     // recorded for the day recap, but the policy hint is only repeated in the
     // log once it has scrolled out of the recent lines.
-    const hint='Automatic food order placed to maintain the reserve. Adjust purchases in Food.';
+    const hint=missing?'Mixed groceries ordered, because the village eats too much of the same. Adjust this in Food.':'Automatic food order placed to maintain the reserve. Adjust purchases in Food.';
     if(s.log.includes(hint))recordEvent(s,hint,null);else say(s,hint);
   }
 }
@@ -1795,7 +1805,7 @@ function workOnBatch(s,r,dt,op,p,recipe,node,output){
     else if(BIOLOGY[op.recipe]){op.harvestOutput=harvestOutput(s,op,recipe);p.harvestCount=(p.harvestCount||0)+1;}
     if(recipe.gasYield&&s.mode!=='sandbox')s.infrastructure.biogas+=recipe.gasYield;
     recordProduction(s,op.recipe,op.load?PROCESSES[op.recipe]:recipe,op.load);
-    op.foodOutput=Object.fromEntries(Object.entries(op.harvestOutput||recipe.output).filter(([id,n])=>FOOD_DAYS[id]&&n>0).map(([id,n])=>[id,freshLots(s,id,n,recipe,batchOrigin(op),batchGroups(op))]));
+    op.foodOutput=Object.fromEntries(Object.entries(op.harvestOutput||recipe.output).filter(([id,n])=>FOOD_DAYS[id]&&n>0).map(([id,n])=>[id,freshLots(s,id,n,recipe,batchOrigin(op),batchGroups(op,id))]));
     if(animalCollection)op.foodOutput[op.recipe]=animalCollection.lots.map(l=>({...l,origin:{animal:1}}));
     if(op.recipe==='fell_tree'&&p.young)op.harvestOutput={logs:timberFrom(s,p,recipe.output.logs)};
     if(recipe.kind==='wild-tree'){p.felled=true;delete p.young;p.felledAt=s.time;invalidateNavigation(s);}
@@ -4517,6 +4527,9 @@ function serviceShelf(s,r,parts){
   return {point:s.stock,preferred:0};
 }
 
+// Cells of 2 m someone walks for a plate they really want, or for food about to spoil. Sitting down
+// at somebody else's table counts as that much farther.
+const WORTH_THE_WALK=25,OTHER_TABLE=10;
 function mealShelf(s,r){
   // Count diners already walking or eating here. Keep busy shelves as a
   // fallback if no other pantry is reachable. Stock changes only on eating.
@@ -4526,16 +4539,16 @@ function mealShelf(s,r){
     const servings=countPortions(site.stores);
     if(!servings)continue;
     const diners=s.people.filter(other=>other!==r && other.needTask?.kind==='hunger' && other.needTask.shelf===site.id).length;
-    const score=site.id===r.home?-1:Math.hypot(site.x-r.x,site.z-r.z)+(PROJECTS[site.key].kind==='home'?1000:0);
-    const expires=s.mode==='sandbox'?0:shelfMeal(s,site.id)?.expires;
-    if(expires!=null)candidates.push({site,busy:diners>=servings||site.key==='shared-fridge'&&freePortions(s,site,r)<=diners,score,expires});
+    const walk=site.id===r.home?0:Math.hypot(site.x-r.x,site.z-r.z)+(PROJECTS[site.key].kind==='home'?OTHER_TABLE:0);
+    const plate=s.mode==='sandbox'?{score:0}:shelfMeal(s,site.id,r);
+    if(plate)candidates.push({site,busy:diners>=servings||site.key==='shared-fridge'&&freePortions(s,site,r)<=diners,score:plate.score-walk/WORTH_THE_WALK});
   }
-  candidates.sort((a,b)=>a.busy-b.busy||a.expires-b.expires||a.score-b.score||a.site.id-b.site.id);
-  // The normal no-shelf meal draws from receiving. Prefer it when its
-  // oldest serving expires before the food in a reachable pantry.
-  const dock=candidates.length&&s.mode!=='sandbox'?shelfMeal(s,0):null;
-  for(const {site,expires} of candidates){
-    if(dock && dock.expires<expires)return;
+  candidates.sort((a,b)=>a.busy-b.busy||b.score-a.score||a.site.id-b.site.id);
+  // The normal no-shelf meal draws from receiving, weighed like any other shelf.
+  const dock=candidates.length&&s.mode!=='sandbox'?shelfMeal(s,0,r):null;
+  const dockScore=dock?dock.score-Math.hypot(s.stock.x-r.x,s.stock.z-r.z)/WORTH_THE_WALK:-Infinity;
+  for(const {site,score} of candidates){
+    if(dockScore>score)return;
     const spot=shelfDoor(s,r,site);
     if(!spot)continue;
     const [w,d]=footprint(site);
@@ -6543,6 +6556,7 @@ function restoreState(text, fail) {
     if(s.foodReserveDays!==undefined&&(!Number.isFinite(s.foodReserveDays)||s.foodReserveDays<0||s.foodReserveDays>7))return fail('foodReserveDays');
     if(s.foodPurchases!==undefined && (!s.foodPurchases || !Number.isSafeInteger(s.foodPurchases.day) || s.foodPurchases.day<0 ||
       !Number.isFinite(s.foodPurchases.spent) || s.foodPurchases.spent<0 || s.foodPurchases.spent>100000))return fail('foodPurchases');
+    if(s.mixedShopping!==undefined&&typeof s.mixedShopping!=='boolean')return fail('mixedShopping');
     if(s.foodPurchaseBudget!==undefined&&(!Number.isFinite(s.foodPurchaseBudget)||s.foodPurchaseBudget<0||s.foodPurchaseBudget>100000))return fail('foodPurchaseBudget');
     if(s.goals?.done&&!s.goals.evidence){
       for(const key of ['local','power','black','neighbours'])if(Object.hasOwn(s.goals.done,key)){
@@ -6564,6 +6578,7 @@ function restoreState(text, fail) {
       ['Craft orders',()=>validCraftOrders(s,PROCESSES) && (s.autoCraft===undefined||typeof s.autoCraft==='boolean')],
       ['Seed loans', () => validSeedLoans(s)],
       ['FoodPolicy', () => validFoodPolicy(s)],
+      ['Diet', () => validDiet(s)],
       ['AnimalCare', () => validAnimalCare(s,PROJECTS)],
       ['Naturalist journal', () => validNature(s)],
       ['Field study', () => validStudy(s)],

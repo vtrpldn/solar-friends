@@ -68,7 +68,7 @@ export function sharedConcern(s,r){
 // Wishing for a house or a hammock is for the roda, not for every conversation.
 const passingConcern=(s,r)=>CONCERNS.filter(topic=>!COMFORTS.includes(topic))
   .map(topic=>meetingConcern(s,r,topic)).find(Boolean)??null;
-const CONCERNS=['rest','food','water','wash','social','fun','home','place'];
+const CONCERNS=['rest','food','water','wash','social','fun','home','place','diet'];
 const SAYS={
   rest:'I am worn out. I need the pace to ease for a while.',
   food:'The pantry is getting low. I want us to have enough to share.',
@@ -78,6 +78,7 @@ const SAYS={
   fun:'I need a little time for something I enjoy.',
   home:'I have been in a tent for weeks. I would like a door of my own.',
   place:'There is nowhere here to just unwind at the end of a day.',
+  diet:'It is the same pot day after day. I miss having a bit of everything.',
 };
 export function concernText(topic,r){
   if(topic==='social' && profileFor(r).interests.includes('community'))return 'I miss sitting down with someone without rushing.';

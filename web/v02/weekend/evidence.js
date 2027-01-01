@@ -72,6 +72,24 @@ export const references = {
     note: 'Eucalyptus increment of 27.6 m³ per hectare per year at a seven-year reference age informs the six-year timber rotation. Native forest regeneration is a separate question.',
     kind: 'Recorded source',
   },
+  diet: {
+    name: 'World Food Programme · Food Consumption Score',
+    url: 'https://monitoringhandbook.manuals.wfp.org/wfp-indicator-compendium/docs/1-food-consumption-score',
+    note: 'Counts the days of the last week on which each food group was eaten. Staples weigh 2, beans 3, vegetables 1, fruit 1, meat, fish and eggs 4 and milk 4. The village uses these weights and the limits of 21 and 35. A helping of 80 g is an assumption.',
+    kind: 'Method',
+  },
+  deficiency: {
+    name: 'MSD Manual · Vitamin C deficiency',
+    url: 'https://www.msdmanuals.com/professional/nutritional-disorders/vitamin-deficiency-dependency-and-toxicity/vitamin-c-deficiency',
+    note: 'Tiredness and weakness come after weeks to months without vitamin C, and usually clear in one to two weeks of treatment. The village says 30 days for tiredness and 60 for illness, and applies this to any very narrow diet.',
+    kind: 'Recorded source',
+  },
+  basket: {
+    name: 'DIEESE · Basic basket methodology',
+    url: 'https://pagliacci.dieese.org.br/metodologia/metodologiaCestaBasica2016.pdf',
+    note: 'Monthly food for one adult in the south-east: 16.5 kg of staples and potatoes, 9 kg of tomatoes, 90 bananas, 4.5 kg of beans, 6 kg of meat and 7.5 L of milk. Groceries in the game hold these shares by weight.',
+    kind: 'Recorded source',
+  },
   lettuce: {
     name: 'Embrapa · Circular Técnica 56, 2007',
     url: 'https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/780841/1/alface-organico-CT56-2007.pdf',
@@ -180,7 +198,7 @@ export const topics = {
   kiln: { name: 'Kilns & energy', links: ['ipcc', 'bricks'] },
   earth: { name: 'Construction & recovery', links: ['sinapi', 'caixa', 'roofs', 'digging', 'wells'] },
   air: { name: 'Climate & drying', links: ['inmet', 'fao', 'adobe', 'blocks'] },
-  land: { name: 'Food & forestry', links: ['lettuce', 'cycle', 'trees', 'hens', 'pullets', 'goats', 'kidding', 'stingless', 'reefs', 'canoes', 'keeping', 'cooked'] },
+  land: { name: 'Food & forestry', links: ['diet', 'deficiency', 'basket', 'lettuce', 'cycle', 'trees', 'hens', 'pullets', 'goats', 'kidding', 'stingless', 'reefs', 'canoes', 'keeping', 'cooked'] },
   village: { name: 'Community & water', links: ['water', 'seeds', 'forest', 'dryer'] },
   trade: { name: 'Energy bills & travel', links: ['power', 'petrol'] },
 };

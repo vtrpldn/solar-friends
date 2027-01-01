@@ -282,6 +282,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       if(!who)continue;
       el('p',who.name+' · “'+line.text+'”',roda);
       const [view,label]=line.topic==='food'?['food','Check food reserves']:
+        line.topic==='diet'?['food','See what people eat']:
         ['water','wash'].includes(line.topic)?['water','Review water and sanitation']:
         line.topic==='rest'?['finances','Review work schedules']:['directory','Find leisure spaces'];
       if(line.topic==='food'&&!s.fieldNotes?.concern)

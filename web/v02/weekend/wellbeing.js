@@ -13,21 +13,22 @@ import {waterReserve} from './basic-needs.js';
 import {HOUR, DAY, calendar} from './weather.js';
 import {profileFor} from './resident-personality.js';
 import {tendedProjects} from './wild-land.js';
+import {DIET_PACE,TIRED_AFTER,dietIll,dietLine,dietOf,dietStep,dietTired,eatingBetter} from './diet.js';
 
-export const TOPICS = ['food', 'water', 'wash', 'rest', 'social', 'fun', 'home', 'place'];
-// A tent or a quiet evening is tolerable for a long time. These sour the mood
+export const TOPICS = ['food', 'water', 'wash', 'rest', 'social', 'fun', 'home', 'place', 'diet'];
+// A tent, a quiet evening or the same pot every day is tolerable for a long time. These sour the mood
 // and come up at the roda, but nobody leaves over them alone.
-export const COMFORTS = ['home', 'place'];
+export const COMFORTS = ['home', 'place', 'diet'];
 export const STRAIN_LIMIT = 96, SPEAK_UP = 6;
-const WEIGHT = {food: 30, water: 30, wash: 20, rest: 20, social: 15, fun: 15, home: 12, place: 8};
+const WEIGHT = {food: 30, water: 30, wash: 20, rest: 20, social: 15, fun: 15, home: 12, place: 8, diet: 12};
 export const TENT_DAYS = 60, QUIET_DAYS = 30;
 export const ILL_PACE = .6, EASY_PACE = .85, LOW_PACE = .9;
 // Hours of proper food, water and rest that clear an illness: a day or two for
 // thirst, two for hunger, two or three for a stomach bug and about a week for a cold.
 // Resting counts half as much again. Sources: docs/people-times.md.
-const RECOVERY = {food: 56, water: 36, wash: 64, rest: 200}, ILLNESS_GAP = 45 * DAY;
+const RECOVERY = {food: 56, water: 36, wash: 64, rest: 200, diet: 300}, ILLNESS_GAP = 45 * DAY;
 const ILL_AFTER = {food: 24, water: 14, wash: 72, rest: 48};
-const ILL_REASON = {food: 'too many missed meals', water: 'not drinking enough', wash: 'going too long without a wash', rest: 'working without enough rest'};
+const ILL_REASON = {food: 'too many missed meals', water: 'not drinking enough', wash: 'going too long without a wash', rest: 'working without enough rest', diet: 'two months on a narrow diet'};
 
 export const inStory = s => s.mode !== 'sandbox' && s.stage === 'playing';
 export const wellbeing = r => r.wellbeing ??= {strain: {}, ignored: 0};
@@ -52,11 +53,13 @@ function troubles(s, r, village) {
     fun: n.fun < 25,
     home: village.day >= TENT_DAYS && r.home == null,
     place: village.day >= QUIET_DAYS && village.quiet,
+    diet: dietOf(r).wrong,
   };
 }
 
-const minds = (r, topic) => profileFor(r).interests.some(v => (topic === 'home' ? ['home', 'books'] : ['community', 'stories']).includes(v));
+const minds = (r, topic) => profileFor(r).interests.some(v => (topic === 'home' ? ['home', 'books'] : topic === 'diet' ? ['food', 'growing'] : ['community', 'stories']).includes(v));
 function sample(s, defs, say, note) {
+  dietStep(s);
   const village = {
     pantry: foodPortions(s) < s.people.length,
     dry: waterReserve(s).empty,
@@ -75,20 +78,21 @@ function sample(s, defs, say, note) {
       if (next) w.strain[topic] = Math.round(next * 1000) / 1000; else delete w.strain[topic];
     }
     if (w.ill) {
-      const cared = r.needs.hunger >= 30 && r.needs.hydration >= 35 && r.energy >= 30;
+      const cared = r.needs.hunger >= 30 && r.needs.hydration >= 35 && r.energy >= 30 && (w.ill.cause !== 'diet' || eatingBetter(r));
       const resting = !!(r.sleepUntil || r.tentPhase === 'inside' || agreed(s, 'easy'));
       w.ill.care = Math.max(0, w.ill.care + (cared ? resting ? 1.5 : 1 : -.5));
       if (w.ill.care >= RECOVERY[w.ill.cause]) {
+        if (w.ill.cause === 'diet') r.diet.lack = Math.min(r.diet.lack, TIRED_AFTER - 1);
         delete w.ill; w.wellSince = s.time;
         say(s, `${r.name} is feeling better.`);
       }
     } else if (s.people.filter(p => p.wellbeing?.ill).length < Math.max(1, Math.floor(s.people.length / 2)) && (w.wellSince === undefined || s.time - w.wellSince >= ILLNESS_GAP)) {
       // An empty pantry worries people. Only their own hunger or thirst makes them ill.
       const acute = {food: r.needs.hunger < 25, water: r.needs.hydration < 30, wash: now.wash, rest: now.rest};
-      const cause = Object.keys(ILL_AFTER).find(topic => acute[topic] && strainOf(r, topic) >= ILL_AFTER[topic]);
+      const cause = Object.keys(ILL_AFTER).find(topic => acute[topic] && strainOf(r, topic) >= ILL_AFTER[topic]) || (dietIll(r) ? 'diet' : undefined);
       if (cause) {
         w.ill = {cause, since: s.time, care: 0};
-        const text = `${r.name} has fallen ill after ${ILL_REASON[cause]}. Meals, water and rest will bring them round.`;
+        const text = `${r.name} has fallen ill after ${ILL_REASON[cause]}. ${cause === 'diet' ? 'Fruit or vegetables with other food every day' : 'Meals, water and rest'} will bring them round.`;
         say(s, text); note(s, 'meeting', text, [r.id]);
       }
     }
@@ -126,7 +130,7 @@ export const villageMood = s => s.people.reduce((sum, r) => sum + mood(s, r), 0)
 // Share of the usual working pace.
 export function workPace(s, r) {
   if (!inStory(s)) return 1;
-  return (r.wellbeing?.ill ? ILL_PACE : 1) * (agreed(s, 'easy') ? EASY_PACE : 1) * (r.wellbeing && mood(s, r) < 30 ? LOW_PACE : 1);
+  return (r.wellbeing?.ill ? ILL_PACE : 1) * (agreed(s, 'easy') ? EASY_PACE : 1) * (r.wellbeing && mood(s, r) < 30 ? LOW_PACE : 1) * (dietTired(r) && !r.wellbeing?.ill ? DIET_PACE : 1);
 }
 export const tirePace = s => inStory(s) && agreed(s, 'easy') ? .55 : 1;
 // How low a need gets before someone stops for it, while an agreement runs.
@@ -142,6 +146,7 @@ export const waterAhead = s => inStory(s) && agreed(s, 'haul');
 const FEELS = {
   food: 'worried about food', water: 'worried about water', wash: 'short of chances to wash or use a toilet', rest: 'worn out',
   social: 'lonely', fun: 'missing some fun', home: 'tired of sleeping in a tent', place: 'wishing there were somewhere to unwind',
+  diet: 'tired of eating the same things',
 };
 export const troublesOf = r => TOPICS.filter(topic => strainOf(r, topic) >= SPEAK_UP).sort((a, b) => strainOf(r, b) - strainOf(r, a));
 // Lines for the resident's profile.
@@ -153,6 +158,8 @@ export function wellbeingLines(s, r) {
   if (w?.leaving) lines.push(`Will decide on Day ${w.leaving.decide + 1}. They want to see something done about feeling ${FEELS[w.leaving.topic]}.`);
   else if (w?.ignored) lines.push('Has raised a problem at the roda without an answer.');
   if (w?.heardUntil > s.time) lines.push('Feels listened to.');
+  const diet = dietLine(r);
+  if (diet) lines.push(diet);
   return lines;
 }
 export const feeling = topic => FEELS[topic];
@@ -167,7 +174,7 @@ export function validWellbeing(s) {
     if (!Number.isInteger(w.ignored) || w.ignored < 0) return false;
     if (w.wellSince !== undefined && (!amount(w.wellSince) || w.wellSince > s.time)) return false;
     if (w.heardUntil !== undefined && !amount(w.heardUntil)) return false;
-    if (w.ill !== undefined && !(w.ill && Object.hasOwn(ILL_AFTER, w.ill.cause) && amount(w.ill.since) && w.ill.since <= s.time && amount(w.ill.care))) return false;
+    if (w.ill !== undefined && !(w.ill && Object.hasOwn(RECOVERY, w.ill.cause) && amount(w.ill.since) && w.ill.since <= s.time && amount(w.ill.care))) return false;
     return w.leaving === undefined || !!(w.leaving && TOPICS.includes(w.leaving.topic) && Number.isInteger(w.leaving.since) && Number.isInteger(w.leaving.decide));
   });
 }

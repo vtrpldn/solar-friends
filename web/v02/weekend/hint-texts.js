@@ -27,6 +27,7 @@ import {LETTER_DAYS, HELPER_PACE, RAIN_PACE, COURSE_GAP_DAYS} from './village-li
 import {FRIEND_HOURS, CLOSE_HOURS} from './friction.js';
 import {SPEAK_UP, ILL_PACE, LOW_PACE, TENT_DAYS, QUIET_DAYS} from './wellbeing.js';
 import {QUESTIONS, noticeDays} from './roda.js';
+import {TIRED_AFTER, ILL_AFTER_LACK} from './diet.js';
 import {DREAM_GAP} from './dreams.js';
 import {WORKDAY_START, WORKDAY_END, WORKDAY_HOURS, MOVING_DAYS} from './simulation.js';
 import {SKILL_HOURS} from './resident-decisions.js';
@@ -104,13 +105,16 @@ export const HINTS = {
 
   // Food
   cooking: {title: 'Kitchen policy', story: true, text: () => [
-    'Residents cook until the fresh target is met, then make dried provisions. Both count days of food for everyone.',
+    'Residents cook until the fresh target is met, then make dried provisions. They use what spoils today first, then vary the pot.',
     `Without a powered fridge a kitchen cooks at most ${amount(SITTINGS)} days ahead, whatever the target says, so meals are eaten before they spoil.`]},
+  diet: {title: 'What people eat', story: true, text: () => [
+    `A day counts for a food group once someone has a helping of it. Groceries hold a bit of everything; your own harvest is only what you grow.`,
+    `Eating the same for days sours the mood. After ${TIRED_AFTER} days people tire, and after ${ILL_AFTER_LACK} they fall ill. Mostly vegetables also leaves them hungry sooner.`]},
   'cold-storage': {title: 'Refrigeration', story: true, text: () => [
     `A fridge in the kitchen holds ${COLD_STORAGE.litres} L. Food inside ages at ${percent(COLD_STORAGE.agingRate)} of the usual speed while it has power.`,
     `A food safe needs no power. It slows ageing to ${percent(FOOD_SAFE.agingRate)}.`]},
   spoilage: {title: 'Spoilage', story: true, text: () => [
-    'Every batch has its own date, and residents eat the oldest first. Spoiled food becomes organic waste for compost.',
+    'Every batch has its own date. Residents eat food in its last hours first, then what they have not had lately. Spoiled food becomes organic waste for compost.',
     'If a batch is about to expire, cook it, dry it or sell it.']},
 
   // Power and water
@@ -195,7 +199,7 @@ export const HINTS = {
     'Needs fall through the day, some faster while working. Residents stop to eat, drink, wash or rest when one gets low.',
     'If a bar stays low, look for what is missing: food in store, water nearby, a free toilet, a bed or company.']},
   mood: {title: 'Mood', story: true, text: () => [
-    `Mood drops when a problem lasts for hours, not from one missed meal. Having no leisure place starts to wear on people after day ${QUIET_DAYS}, and living in a tent after day ${TENT_DAYS}.`,
+    `Mood drops when a problem lasts for hours, not from one missed meal. Having no leisure place starts to wear on people after day ${QUIET_DAYS}, living in a tent after day ${TENT_DAYS}, and eating the same things within days.`,
     `Very unhappy residents work at ${percent(LOW_PACE)} pace. Long hunger, thirst or exhaustion can make someone ill, at ${percent(ILL_PACE)} pace.`]},
   dreams: {title: 'Personal hopes', text: () => [
     'Each resident hopes for something, such as a building, a friend or a skill. It comes true when the village really has it.',
@@ -216,7 +220,7 @@ export const HINTS = {
     'Building in the way, a new path or mud on the farm track can change it. A closer shelf saves more walking than a shortcut.']},
   'walk-comfort': {title: 'The ways from home', text: () => [
     'Residents wash, use the toilet and relax at the nearest open place they can walk to. Full tanks send them further.',
-    'For meals they go to the shelf whose food spoils first, even if another is closer.',
+    'For meals they weigh the walk against what is on the shelf: food about to spoil, or something they have not had lately.',
     'The distance is the way they walk from the front door, not a straight line.']},
 
   // Building and land

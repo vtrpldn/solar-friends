@@ -42,6 +42,8 @@
 #cultivation-panel #field-cost {margin-bottom: 7px; font-weight: 550; text-align:center;}
 #cultivation-panel #confirm-field:not(:disabled):hover {background: #526c45;}
 
+#cultivation-panel #field-diet {margin:0 0 12px; color:#31553d; line-height:1.35;}
+#cultivation-panel #field-diet[hidden] {display:none;}
 
 /* Keep the seed budget and daily water estimate together on shorter desktops. */
 @media (max-height: 850px) {

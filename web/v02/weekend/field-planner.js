@@ -8,6 +8,7 @@ import {fieldPlacementError, fieldCost, planField, MATERIALS, plantingPacks} fro
 import {errandFare} from './physical-trade.js';
 import {buildingMoney} from './procurement-budget.js';
 import {brl} from './money.js';
+import {villageDiet, groupList} from './diet.js';
 
 const presets = [
   {name:'Quick greens', crops:['radish','greens'], art:`
@@ -35,6 +36,7 @@ function plannerMarkup(s) {
     <p id="field-help"></p>
     <div class="field-presets">${presets.map((p,i)=>`<button data-field-preset="${i}" title="${p.crops.map(id=>CROPS[id].name).join(' + ')}">
       <svg width="64" height="39" viewBox="0 0 64 39" fill="none" stroke="#605934" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p.art}</svg>${p.name}</button>`).join('')}</div>
+    <p id="field-diet" hidden></p>
     <div class="farm-control-pair">
       <label><span class="field-chip"></span>First crop<select id="field-crop">${crops}</select></label>
       <label><span class="field-chip"></span>Every other row<select id="field-pair"><option value="">Same crop</option>${crops}</select></label>
@@ -137,6 +139,14 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
       :`${full.loads} loads · ${walkText(full.hours)} walking${comparison}. Drinking stock ${stock.toFixed(1)} L · reserve ${reserve} L. ${gap?`Need ${Math.ceil(gap)} L more on a dry day.`:'Dry day covered.'}`;
   }
 
+  // What these crops put on the table, set against what people have been missing.
+  function drawDiet() {
+    const note=byId('field-diet'), short=state().mode==='sandbox'?[]:villageDiet(state()).missing;
+    const groups=[...new Set(plan.crops.map(id=>CROPS[id].group))], growable=short.filter(g=>Object.values(CROPS).some(c=>c.group===g));
+    note.hidden=!growable.length;
+    if(growable.length)note.textContent=`People are missing ${groupList(growable)}. `+
+      (growable.some(g=>groups.includes(g))?'This field brings '+groupList(growable.filter(g=>groups.includes(g)))+'.':'These crops do not add any.');
+  }
   function updatePlan() {
     const main=byId('field-crop'), pair=byId('field-pair'), next=byId('field-next');
     if (main.value===pair.value) pair.value='';
@@ -155,6 +165,7 @@ export function fieldPlanner({state,scene,hit,panel,content,begin,placementGrid,
       btn.setAttribute('aria-pressed',String(presets[i].crops.join()===plan.crops.join()));
     });
     rotation=Number(byId('field-direction').value);
+    drawDiet();
     draw();
   }
   function preset(index) {

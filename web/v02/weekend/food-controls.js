@@ -1,5 +1,6 @@
 import {setFoodPlan} from './community-actions.js';
 import {renderMeals} from './meal-report.js';
+import {renderDiet} from './diet-ui.js';
 import {inboundFood,pantryForecast} from './food-planning.js';
 import {amount, counted} from './amounts.js';
 import {foodPolicy,KITCHEN_KINDS} from './food-policy.js';
@@ -103,6 +104,7 @@ export function foodControls(root,s,projects,recipes,materials,refresh,forecast=
      for(const line of provisions(s).lines)make(more,'p',line);
    }
   } else status.textContent='No food reserve planned. Open Reserves to set a target.';
+  renderDiet(panel,s,refresh,notify);
   renderMeals(panel,s,materials);
   const {rows,sales}=foodMarket(s,materials,ownership);
   if(rows.length){

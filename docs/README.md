@@ -8,6 +8,7 @@ Separate current gameplay and operational guidance from historical plans and dat
 
 ## Current guides
 
+- [What people eat](diet.md): food groups, the last week of meals, mood, tiredness, illness and what residents do about it.
 - [Autonomy mechanics implementation plan](autonomy-implementation-plan.md)
 
 - [Project setup, routes, checks and deployment](../README.md)

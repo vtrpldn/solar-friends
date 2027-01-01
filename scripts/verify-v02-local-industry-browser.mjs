@@ -37,7 +37,7 @@ try {
       links.add(url);
     }
   }
-  assert.equal(links.size, 29);
+  assert.equal(links.size, 32);
   await guide.locator('summary').click();
   const panel = page.locator('#local-production');
   await panel.locator(':scope > summary').click();

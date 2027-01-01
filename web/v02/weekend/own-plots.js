@@ -6,6 +6,7 @@ import {cropStress,validCropStress} from './crop-stress.js';
 import {growthRate} from './biological-production.js';
 import {freshLots} from './food-storage.js';
 import {profileFor} from './resident-personality.js';
+import {dietOf} from './diet.js';
 import {draw} from './everyday-goods.js';
 import {carryHome} from './errand-goods.js';
 import {calendar,DAY,rainfallRate} from './weather.js';
@@ -56,7 +57,9 @@ export function choosePlant(s,r,b){
  const staples=['beans','cowpea','sweet_potato','cassava'],unusual=['radish','pumpkin','corn','greens'];
  if(!profile.interests.includes('food')&&seat<.35)return 'flowers';
  const first=profile.traits.some(t=>['Curious','Experimental','Playful'].includes(t))?unusual:staples;
- const list=[...first,...(first===staples?unusual:staples)].filter(id=>(s.materials[seedId(id)]||0)>=KEEP_SEEDS);
+ const missing=dietOf(r).missing;
+ const list=[...first,...(first===staples?unusual:staples)].filter(id=>(s.materials[seedId(id)]||0)>=KEEP_SEEDS)
+  .sort((a,b)=>missing.includes(CROPS[b].group)-missing.includes(CROPS[a].group)); // what they have been missing first
  return list.length?list[Math.floor(seat*Math.min(3,list.length))]:'flowers';
 }
 function jobFor(s,b,tank){
