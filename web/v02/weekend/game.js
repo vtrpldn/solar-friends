@@ -1,3 +1,8 @@
+import {RELATIVES} from '../residents/kin.js';
+import {ageOf,isBaby,isChild,isSmall,lightWork,needsBed,townWorker} from './family.js';
+import {familyLines,familyStatus,mindingChoice,noTownWork,roleLine} from './family-ui.js';
+import {notForTown} from './outside-work.js';
+import {babyInArms,heightAt,sizeResident} from '../residents/rig.js';
 import {isAway} from './away.js';
 import {createStakedPlans} from './staked-plans.js';
 import {installStops,advanceWatch} from './advance-watch.js';
@@ -809,8 +814,16 @@ function makeActor(r,index){
   root.userData.residentId = r.id;
   // Offset the leading foot without changing the distance travelled per step.
   root.rig.stride=(.23+index*.43)%1;
+  sizeActor(root,r);
   scene.add(root);
   return root;
+}
+// Children are drawn at the height of their age. They grow a little every day.
+function sizeActor(root,r){
+  const age=ageOf(s,r);
+  if(root.userData.age===age)return;
+  root.userData.age=age;
+  sizeResident(root,isChild(s,r)?heightAt(age):null);
 }
 const actors=s.people.map(makeActor);
 const visitors = createVisitors(scene, { world, finish: paintVillageModel,
@@ -3195,11 +3208,11 @@ function renderResidents() {
     div.className = "person";
     const portrait = document.createElement("img");
     portrait.className = "portrait";
-    illustrate(portrait, r.id);
+    illustrate(portrait, isBaby(s,r)?r.id+'-baby':r.id);
     div.dataset.resident = r.id;
     const name = document.createElement("strong");
     name.textContent = r.name;
-    name.title = profileFor(r).role;
+    name.title = roleLine(s,r,profileFor(r).role);
     const energy = document.createElement("span");
     const meters=needMeters(r), lowest=[...meters].sort((a,b)=>a[1]-b[1])[0];
     energy.textContent = `${lowest[0]} ${Math.round(lowest[1])}%`;
@@ -3256,6 +3269,8 @@ function renderResidents() {
     if (jobProject) status.textContent += ` · ${projectLabel(jobProject, PROJECTS,s)}`;
     if(r.needBlocked && !r.needTask) status.textContent += ` · ${r.needBlocked}`;
     if(r.farewell)status.textContent='Saying goodbye';
+    const kinStatus=familyStatus(s,r);
+    if(kinStatus)status.textContent=kinStatus;
     if(r.welcome)status.textContent=r.id===r.welcome.guest?'Settling in':'Showing a neighbour home';
     status.className = "resident-status";
     const needs=document.createElement('div');
@@ -3280,10 +3295,10 @@ function renderResidents() {
     if(chosen){
       const detail=document.createElement('section');detail.className='resident-profile';
       const heading=document.createElement('div');heading.className='resident-heading';
-      const face=document.createElement('img');illustrate(face,r.id);face.alt='';
+      const face=document.createElement('img');illustrate(face,isBaby(s,r)?r.id+'-baby':r.id);face.alt='';
       const identity=document.createElement('div');
       const title=document.createElement('h2');title.textContent=r.name;
-      const role=document.createElement('p');role.textContent=profile.role;
+      const role=document.createElement('p');role.textContent=roleLine(s,r,profile.role);
       const traits=document.createElement('p');traits.className='resident-traits';traits.textContent=profile.traits.join(' · ');
       identity.append(title,role,traits);heading.append(face,identity);detail.append(heading);
       const locate=document.createElement('button');
@@ -3291,7 +3306,7 @@ function renderResidents() {
       locate.setAttribute('aria-label',`Find ${r.name} in village`);
       if (isAway(r)) {
         locate.disabled = true;
-        disabledReason(locate, `${r.name} is working in town.`);
+        disabledReason(locate, `${r.name} is ${r.away ? r.away.why === 'school' ? 'at school' : 'at the maternity ward' : 'working'} in town.`);
       }
       locate.onclick=()=>{
         setPanel(null);
@@ -3315,8 +3330,9 @@ function renderResidents() {
         viewJob.onclick = () => { setPanel(null); selected = jobProject.id; focus(jobProject); refreshUI(); };
         detail.append(viewJob);
       }
+      if(isChild(s,r)&&(residentTab==='Skills'||isBaby(s,r)&&residentTab!=='Story'))residentTab='Overview';
       const tabs=document.createElement('nav');tabs.className='resident-tabs';tabs.setAttribute('aria-label','Profile sections');
-      for(const label of ['Overview','Work & home','Story','Skills','Relationships']){
+      for(const label of isBaby(s,r)?['Overview','Story']:isChild(s,r)?['Overview','Work & home','Story','Relationships']:['Overview','Work & home','Story','Skills','Relationships']){
         const tab=document.createElement('button');tab.textContent=label;tab.setAttribute('aria-pressed',String(residentTab===label));
         tab.onclick=()=>{
           const changed=residentTab!==label;
@@ -3350,9 +3366,14 @@ function renderResidents() {
         detail.append(choices);
         const wellbeing=wellbeingLines(s,r);
         if(wellbeing.length){paragraph('How life here is going','h3','mood');wellbeing.forEach(line=>paragraph(line));}
-        paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
+        paragraph('Family','h3','families');
+        familyLines(s,r).forEach(line=>paragraph(line));
+        if(isSmall(s,r)||s.people.some(c=>isSmall(s,c)&&(c.minder===r.id||c.parents?.includes(r.id)||RELATIVES[c.id]?.with===r.id)))
+          detail.append(mindingChoice(s,()=>{uiSignature='';persist();renderUI();}));
+        if(!isChild(s,r)){paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));}
+        else paragraph('Lately','h3');
         for(const e of (s.fieldNotes?.entries||[]).filter(e=>e.people.includes(r.id)).slice(0,3))paragraph(e.text);
-        renderDream(detail,s,r,PROJECTS);
+        if(!isChild(s,r))renderDream(detail,s,r,PROJECTS);
         paragraph('About '+r.name,'h3');paragraph(profile.bio);
         paragraph(profile.effect);paragraph(`Enjoys ${profile.hobby.toLowerCase()}.`);
         const hobby=hobbyFor(r);
@@ -3370,7 +3391,13 @@ function renderResidents() {
         if(!r.mind?.memories.length)paragraph('Memories will appear after conversations, personal time, and meaningful village milestones.');
         else for(const memory of r.mind.memories.slice(0,3))paragraph(memory.text);
       } else if(residentTab==='Work & home'){
-        if (s.mode !== 'sandbox') {
+        if (isChild(s,r)) paragraph(noTownWork(s,r));
+        else if (s.mode !== 'sandbox' && !townWorker(s,r)) {
+          paragraph('Work','h3','families');
+          paragraph(notForTown(s,r)+(lightWork(s,r)&&!r.expecting?' In the village they cook, craft and sort, and leave the heavy work to others.':''));
+          paragraph('Own money','h3','own-money');
+          for (const text of ownMoneyLines(s, r, homeCost(s, r))) paragraph(text);
+        } else if (s.mode !== 'sandbox') {
           const refreshWork = () => { uiSignature = ''; persist(); renderUI(); };
           const work = dayShiftControls(s, r, refreshWork);
           const schedule = document.createElement('label');
@@ -3413,11 +3440,11 @@ function renderResidents() {
         homePicker.setAttribute('aria-label',`Assign home for ${r.name}`);
         const campOption=document.createElement('option');campOption.value='';campOption.textContent='Unassigned · use available shelter';homePicker.append(campOption);
         for(const home of availableHomes(s)) {
-          const option=document.createElement('option'), occupants=homeResidents(s,home.id), beds=PROJECTS[home.key].beds||2;
+          const option=document.createElement('option'), occupants=homeResidents(s,home.id).filter(needsBed), beds=PROJECTS[home.key].beds||2;
           option.value=String(home.id);option.textContent=`${PROJECTS[home.key].name} · (${home.x}, ${home.z}) · ${outOf(occupants.length, beds)} beds`;
           const accessible=homeReachable(s,home,r);
           if(!accessible)option.textContent+=' · No walking route';
-          option.disabled=home.id!==r.home && (occupants.length>=beds || !accessible);
+          option.disabled=home.id!==r.home && (needsBed(r) && occupants.length>=beds || !accessible);
           homePicker.append(option);
         }
         homePicker.value=r.home==null?'':String(r.home);homePicker.disabled=s.stage!=='playing';
@@ -4238,7 +4265,7 @@ function moveResident(g,action,yaw,seconds,clock,time,fromX,fromZ,initial) {
     g.rig.axleRise=THREE.MathUtils.clamp(elevationAt(x,z,s.elevationSeed,s.terrainPads)-g.position.y,-.34,.34);
   }
   if(action==='walk'||action==='trayWalk'||action==='washWalk'||action==='carry-walk'||action==='duck-walk') {
-    const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ);
+    const distance=Math.hypot(g.position.x-fromX,g.position.z-fromZ)/g.scale.y;
     const rise=g.position.y-(g.rig.pathHeight ?? g.position.y);
     const jump=initial || distance>Math.max(.6,seconds*4);
     if(jump)g.rig.grade=0;
@@ -4255,12 +4282,26 @@ function syncActors() {
   while(actors.length<s.people.length)actors.push(makeActor(s.people[actors.length],actors.length));
 }
 
+// A baby rides in a sling on whoever looks after them.
+function holdBaby(g,id){
+  if(g.userData.baby===id)return;
+  g.userData.sling?.removeFromParent();
+  g.userData.baby=id;
+  g.userData.sling=id?paintVillageModel(babyInArms(id)):null;
+  if(id)g.rig.hips.add(g.userData.sling);
+}
+
 // Residents: position, pose, carried items and labels, from the interpolated state.
 function animateResidents(seconds, visual, arrivalTime) {
   const lag=Math.max(0,s.time-visual.time);
+  const carried=new Map(s.people.filter(r=>r.action==='carried').map(r=>[r.minder||r.parents?.[0]||RELATIVES[r.id]?.with,r.id]));
   for (const [i, r] of s.people.entries()) {
     const g=actors[i], fromX=g.position.x, fromZ=g.position.z;
     if(r===walk.resident){g.visible=false;continue;}
+    sizeActor(g,r);
+    const baby=carried.get(r.id);
+    if(baby||g.userData.baby)holdBaby(g,baby);
+    if(r.action==='carried'){g.visible=false;continue;}
     const initial=!g.rig.motion || !g.visible;
     const clock=visual.time+i*.7;
     const trip=r.action==='town' && activeTrips(s).find(t=>t.person===r.id);

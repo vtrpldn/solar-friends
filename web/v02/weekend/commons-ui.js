@@ -1,4 +1,5 @@
 // The agreement and what the village is deciding, inside Neighbours → Weekly roda.
+import {grownUps} from './family.js';
 import {targets,defaults,found,gate,whenHeard} from './commons.js';
 import {householdWater} from './reserve.js';
 import {brl} from './money.js';
@@ -47,7 +48,7 @@ function agreementForm(parent,s,rules,submit){
 function waterRota(parent,s,c,submit){
  add(parent,'p','Tick who carries water to the gardens. Leave everyone unticked and whoever is free does it. Each person has to say yes for themselves.');
  const list=add(parent,'div','','roda-volunteers');
- const volunteers=s.people.filter(r=>!r.farewell).map(r=>{
+ const volunteers=grownUps(s).filter(r=>!r.farewell).map(r=>{
   const option=add(list,'label');
   const box=add(option,'input');box.type='checkbox';box.checked=c.assigned.includes(r.id);
   portrait(option,r.id);

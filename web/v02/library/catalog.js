@@ -21,7 +21,7 @@ import {FUNCTIONAL_LAYOUTS} from './functional-layouts.js';
 import {FUNCTIONAL_PROGRAM,FUNCTIONAL_DESCRIPTIONS} from './functional-program.js';
 import {functionalHome} from './functional-homes.js';
 import {functionalFacility,REMODELED_FACILITIES} from './functional-facilities.js';
-import { createResident, RESIDENT_IDS } from "../residents/rig.js";
+import { babyInArms, createResident, RESIDENT_IDS } from "../residents/rig.js";
 import * as THREE from "three";
 import { PROPS, campTable } from "./props.js";
 import { firstCampShelter, campToilet } from "./first-camp.js";
@@ -1054,8 +1054,10 @@ for (const [i, id] of [
       () => plant(id, stage),
       [`${i < 3 ? "crop" : "field-crop"}-${i % 3}-${stage}`],
     );
-import {CAST, names as residentNames} from "../residents/roster.js";
-for (const [i, id] of CAST.entries())
+import {names as residentNames} from "../residents/roster.js";
+import {BABY_NAMES} from "../residents/kin.js";
+const NEWBORN = ["lia", ...BABY_NAMES];
+for (const [i, id] of Object.keys(residentNames).entries()) {
   add(
     id,
     residentNames[id],
@@ -1064,6 +1066,8 @@ for (const [i, id] of CAST.entries())
     () => createResident(id),
     [`portrait-${i}`, id, `${id}-idle`, `${id}-activities`],
   );
+  if (NEWBORN.includes(id)) add(`${id}-baby`, `${residentNames[id]} as a baby`, "Residents", [1, 1], () => babyInArms(id, false));
+}
 for (let i = 0; i < 3; i++)
   add(
     `hen-${i}`,

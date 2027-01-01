@@ -144,7 +144,7 @@ for(const id of [...Object.keys(RELATIVES).filter(id=>!ELDERS[id]),...BABY_NAMES
   const k=RELATIVES[id],bio=k?.bio||'Born in the village. Everybody here remembers the day.';
   PROFILES[id]={role:k?.role||'Born here',bio,backstory:bio,traits:['Curious','Playful'],interests:['play'],strengths:[],favorites:[],
     desire:'To be there when something happens.',motivation:'Wants to do what the big ones do.',fear:'Missing supper.',boundary:'Needs an early night.',growth:'Every week.',
-    hobby:k?.likes?'Loves '+k.likes:'Everything that moves',rates:{},effect:'Too young to work.',
+    hobby:k?.likes?k.likes:'Everything that moves',rates:{},effect:'Too young to work.',
     aspiration:{key:'square',label:'To be bigger',reason:'So that I can reach.'},
     temperament:{socialAt:48,acceptsAt:78,breakAt:48,bedtime:20.25,downtime:'stretch'},reflection:'Again!'};
 }

@@ -73,6 +73,7 @@ import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, outsideWorkSt
 import {communityStep, validCommunity, eventSiteError, weeklyLetters} from "./village-life.js";
 import {forGuests, guestLetters, guestStatus, guestStep, prepareRecipe, setGuestPlace as openToGuests, toPrepare, validGuestStays} from "./guest-stays.js";
 import {awayTurn,babyTurn,careDuty,careTurn,childTurn,countMinding,familyStep,nightFeeds,schoolMorning,validFamily,waitsForHelp} from './care.js';
+import {isAway} from './away.js';
 import {bedtimeOf,canWork,childrenOf,companions,isBaby,isChild,lightWork,needsBed,needsHelp,onLeave,parentsOf,partyBeds,platesADay,sharesAtFirst,sleepHours,townWorker,walkPace,workers,workHours} from './family.js';
 import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
 import {leisureHour,validInvitation,reserveLeisure} from './leisure.js';
@@ -3584,7 +3585,8 @@ export function walkSegmentClear(s, from, to) {
 // the exceptions for completed bridges and piers.
 export function walkUnavailable(s,r) {
   if(s.stage!=="playing" || s.arrivalAnimating) return "Wait until camp is ready.";
-  if(r.canoe || r.outsideWork || r.action==="town") return "Wait for their return to the village.";
+  if(isChild(s,r)) return "Only grown-ups can be followed in first person.";
+  if(r.canoe || isAway(r) || r.action==="town") return "Wait for their return to the village.";
   if(r.tentPhase || r.sleepUntil || r.energy<5) return "Wait until they are rested and outside.";
   if(r.needTask?.private && r.needTask.elapsed>0) return "Let them finish their break.";
   if(!walkSegmentClear(s,r,r)) return "Wait until they reach open ground.";
@@ -6614,7 +6616,7 @@ function restoreState(text, fail) {
       // Without a bed, the rest action itself keeps recovery going above 25 energy.
       const restingOutside = s.gear && !r.restSite && r.action === "rest";
       r.action =
-        activeTrips(s).some(t=>t.person===r.id) ? "town" : r.tentPhase ? "rest" : r.canoe ? "produce" : carryingOutput ? "carry" : returning ? "produce" : restingOutside ? "rest" : "idle";
+        activeTrips(s).some(t=>t.person===r.id) ? "town" : r.tentPhase ? "rest" : r.canoe ? "produce" : carryingOutput ? "carry" : returning ? "produce" : restingOutside ? "rest" : isBaby(s,r) && r.minder ? "carried" : "idle";
       r.name = names[r.id];
     }
     if(s.secondTrip&&(!s.trip||(s.secondTrip.person!==null && s.secondTrip.person===s.trip.person)||s.secondTrip.vehicle===s.trip.vehicle))return fail('second trip');

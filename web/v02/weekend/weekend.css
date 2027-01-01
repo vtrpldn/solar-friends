@@ -1969,3 +1969,4 @@ body[data-panorama] > :not(#world) { display: none !important; }
 .dock-list>div button:first-child {flex:1}
 #save-link-status {overflow-wrap:anywhere; margin:4px 0; line-height:1.4}
 @media(max-width:1320px){.dock-extra{display:none}}
+.family-choice { display: flex; gap: 8px; align-items: center; margin: 10px 0; }

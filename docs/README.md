@@ -9,6 +9,7 @@ Separate current gameplay and operational guidance from historical plans and dat
 ## Current guides
 
 - [What people eat](diet.md): food groups, the last week of meals, mood, tiredness, illness and what residents do about it.
+- [Families and ageing](families.md): ages, who looks after whom, school, pensions, couples and births.
 - [Autonomy mechanics implementation plan](autonomy-implementation-plan.md)
 
 - [Project setup, routes, checks and deployment](../README.md)

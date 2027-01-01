@@ -4,7 +4,7 @@
 // number from the constant the simulation uses, so a hint cannot fall behind a rule. `text` gets the
 // village state. `story` marks rules that Sandbox leaves out. A finished building shows the hint
 // BUILDING_HINTS gives for its kind. scripts/verify-v02-hints.mjs checks the ids and the length.
-import {platesADay} from './family.js';
+import {platesADay,GROWN,HELPED,ON_THEIR_OWN,RETIRES,SCHOOL} from './family.js';
 import {amount} from './amounts.js';
 import {brl} from './money.js';
 import {DAY, HOUR} from './weather.js';
@@ -65,7 +65,7 @@ export const HINTS = {
     'Money comes in from work in town, courses, weekend guests, surplus sales and shared energy credits. It goes out on groceries, materials, transport and grid power.',
     'Residents build without pay. Growing food and making parts here saves cash but takes their time.']},
   food: {title: 'Food', story: true, text: s => [
-    `Each resident eats three portions a day, so this village needs ${platesADay(s)}. Crops, eggs and milk become meals in a kitchen.`,
+    `Each adult eats three portions a day and children eat less, so this village needs ${platesADay(s)}. Crops, eggs and milk become meals in a kitchen.`,
     `Food spoils: ingredients keep ${FOOD_DAYS.food} days and cooked meals ${FOOD_DAYS.meals}. Dried provisions last for months.`]},
   power: {title: 'Power', text: () => [
     'Solar works by day and fades under cloud. River power follows the flow of water. Whatever is left over charges batteries, then goes to the grid if connected.',
@@ -137,10 +137,10 @@ export const HINTS = {
     'This is savings minus fuel for trips already set aside and minus your cash reserve, which food and bills may still use.',
     'One drive brings back everything on order that fits in the car, except food, so the fare is paid once.']},
   'town-shifts': {title: 'Weekday shifts', story: true, text: () => [
-    'Wages are the steadiest income, but someone in town cannot build, cook or farm that day. They come home tired.',
+    'Wages are the steadiest income, but someone in town cannot build, cook or farm that day. They come home tired. Somebody always stays with small children.',
     'Residents take paid days by themselves when they need money for their contribution or for food. You can cancel one, or untick it here.']},
   sharing: {title: 'Sharing what we earn', story: true, text: () => [
-    'Wages start out as each person’s own. Whoever cannot pay their contribution by Sunday evening goes to town to earn it, so a higher one leaves fewer hands here. The ill and new arrivals are excused.',
+    'Wages start out as each person’s own. Whoever cannot pay their contribution by Sunday evening goes to town to earn it, so a higher one leaves fewer hands here. The ill, new arrivals and parents on leave are excused.',
     'With one purse the village gets every wage, but nobody has money to lend or to buy their share with.']},
   'own-money': {title: 'What each of us has', story: true, text: () => [
     `The founders put in the first savings in equal shares. Newcomers pay the same sum bit by bit, from what they have over ${brl(CUSHION / 100)}. After that they pay for the home they live in.`,
@@ -185,7 +185,7 @@ export const HINTS = {
     `If a need stays unmet and unanswered for weeks, someone may give notice: ${noticeDays('food')} days for food or water, ${noticeDays('rest')} for other needs.`]},
   invitations: {title: 'New residents', text: () => [
     'People who write look around before they accept. They want a free bed, food, water, a working toilet and residents who are content.',
-    `In Story they move in ${MOVING_DAYS} days later. Each one eats three more portions a day and brings skills of their own.`]},
+    `In Story they move in ${MOVING_DAYS} days later. Each brings skills of their own, and some bring children or a parent, who need beds and care.`]},
 
   // Nature
   population: {title: 'Population index', text: () => [
@@ -196,6 +196,9 @@ export const HINTS = {
   residents: {title: 'Residents', text: () => [
     'Residents choose their own jobs. They weigh your priorities, what they are good at and enjoy, how tired they are and how far it is.',
     'You steer them by planning buildings, setting priorities and keeping their needs met.']},
+  families: {title: 'Families and ages', text: s => [
+    `People age by the real calendar. Children under ${ON_THEIR_OWN} need an adult beside them, go to school from ${SCHOOL}, and work only once grown, at ${GROWN}.`,
+    `From ${RETIRES} people ${s.mode==='sandbox'?'':'draw a pension and '}work shorter days. From ${HELPED} they need a hand twice a day. Settled couples may have a child.`]},
   needs: {title: 'Needs', text: () => [
     'Needs fall through the day, some faster while working. Residents stop to eat, drink, wash or rest when one gets low.',
     'If a bar stays low, look for what is missing: food in store, water nearby, a free toilet, a bed or company.']},

@@ -1,6 +1,7 @@
 // What a resident is doing, why they chose it and what comes after, in their own words.
 // Everything is read from the state as it is; nothing here is stored or changes a choice.
-import {platesADay} from './family.js';
+import {isBaby,isChild,needsHelp,platesADay} from './family.js';
+import {mindedBy,neededAtHome} from './care.js';
 import {counted} from './amounts.js';
 import {campLoads} from './portable-camp.js';
 import {calendar} from './weather.js';
@@ -22,6 +23,12 @@ const hours=n=>n<1?'under an hour':'about '+Math.round(n)+(Math.round(n)===1?' h
 
 // Why they stopped working, when it is the clock, the weather or their own limits that decided.
 function offDutyReason(s,r){
+  if(r.offDuty==='care'){
+    const old=s.people.find(p=>p.help?.by===r.id&&!p.help.done);
+    return old?`${old.name} needs a hand to get up and wash.`:`I’m looking after ${mindedBy(s,r).map(c=>c.name).join(' and ')||'the little ones'}.`;
+  }
+  if(r.offDuty==='leave')return needsHelp(s,r)?'My working days are behind me.':'I’m on leave for the baby.';
+  if(r.offDuty==='light')return 'I keep to light work, and nothing light needs doing.';
   if(r.offDuty==='rest')return 'I’ve worked for days without much time to myself. Today is for me.';
   if(r.offDuty==='done')return 'I’ve put in a full day’s work.';
   if(r.offDuty==='rain')return 'It’s raining, so outdoor work waits.';
@@ -94,7 +101,12 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
     upcoming&&!r.offDuty?'Help build the '+inSentence(label(upcoming.p))+'.':r.offDuty?(calendar(s.time).hour>=16||r.offDuty==='rest'?'Work again tomorrow.':'Work again when it clears up.'):
     'See what else needs doing.';
   let why=!r.offDuty&&rows.some(o=>startable(o.p))?'I’m choosing what to do next.':'Nothing needs me right now.',next=later;
-  if(task){
+  if(r.away){
+    why=r.away.why==='school'?'It’s a school day.':'The baby is on the way.';
+    next=r.away.why==='school'?'Back on the bus at 12:10.':'Come home with the baby.';
+  }else if(isBaby(s,r)){why='Too small to do anything alone.';next='Sleep, eat and be carried around.';}
+  else if(isChild(s,r)&&!r.sleepUntil){why=task?needReason(r):'There is a whole village to play in.';next='Play some more.';}
+  else if(task){
     why=needReason(r);
   }else if(r.outsideWork)why='I have a commitment in town.';
   else if(r.action==='town'){

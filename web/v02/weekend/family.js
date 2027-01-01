@@ -2,6 +2,7 @@
 // Time passes for people as it does for crops: a day is a day and a year has 365 of them.
 // Pure rules, read from a resident and the clock. What the village does about it is in care.js.
 // Sources and estimates: docs/families.md.
+import {CAST} from '../residents/roster.js';
 import {BORN,RELATIVES,familyOf,CARRIES,MEN} from '../residents/kin.js';
 import {DAY} from './weather.js';
 
@@ -88,10 +89,11 @@ export function leavesWith(s,r){
 export function kinship(s,a,b){
  if(a.partner===b.id)return 'partner';
  if(RELATIVES[a.id]?.with===b.id)return RELATIVES[a.id].to;
- if(a.parents?.includes(b.id))return 'child';
+ const child=MEN.includes(a.id)?'son':CAST.includes(a.id)?'daughter':'child',parent=MEN.includes(a.id)?'father':'mother';
+ if(a.parents?.includes(b.id))return child;
  const of=RELATIVES[b.id]?.with===a.id&&RELATIVES[b.id].to;
- if(of)return of==='grandson'?'grandmother':of==='mother'||of==='father'?'child':'parent';
- return b.parents?.includes(a.id)?'parent':null;
+ if(of)return of==='grandson'?'grandmother':of==='mother'||of==='father'?child:parent;
+ return b.parents?.includes(a.id)?parent:null;
 }
 
 // Relatives still to come with someone who writes, as stand-ins with an age.

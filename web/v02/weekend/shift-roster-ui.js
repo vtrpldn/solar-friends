@@ -1,3 +1,4 @@
+import {townWorker} from './family.js';
 import {brl} from './money.js';
 import {OUTSIDE_JOBS} from './outside-work.js';
 import {sharing,weeklyDue} from './resident-money.js';
@@ -12,7 +13,7 @@ export function shiftRoster(s,weeklyGroceries,refresh){
   section.className='shift-roster';
   const {way}=sharing(s), suggestion=suggestRoster(s,weeklyGroceries), earned=weeklyWages(s);
   const working=s.people.filter(r=>shiftHours(r)).length;
-  const names=suggestion.people.map(r=>r.name).join(' and ');
+  const names=suggestion.people.map(r=>r.name).join(' and ')||'nobody';
   const summary=el('p');
   summary.setAttribute('role','status');
   summary.append(el('strong',brl(earned)+' a week'),`${way==='equal'?` for the village from contributions of ${brl(weeklyDue(s)/100)} each`:way==='part'?' for the village, after bus fares and what each keeps':' after bus fares'} · groceries cost about ${brl(weeklyGroceries)} a week if all food is bought. `,
@@ -23,7 +24,7 @@ export function shiftRoster(s,weeklyGroceries,refresh){
   const suggest=el('button',`Send ${names} full-time · ${way==='equal'?'they earn ':''}${brl(suggestion.weekly)} a week`);
   suggest.type='button';suggest.dataset.roster='suggest';
   suggest.dataset.disabledReason='These shifts are already set.';
-  suggest.disabled=s.people.every(r=>shiftHours(r)===(suggestion.people.includes(r)?suggestion.hours:0));
+  suggest.disabled=!suggestion.people.length||s.people.every(r=>shiftHours(r)===(suggestion.people.includes(r)?suggestion.hours:0));
   suggest.onclick=()=>{applyRoster(s,suggestion);changed('select');};
   const home=el('button','Everyone stays home');
   home.type='button';home.dataset.roster='home';home.disabled=!working;home.dataset.disabledReason='Nobody has a weekday shift yet.';
@@ -33,7 +34,8 @@ export function shiftRoster(s,weeklyGroceries,refresh){
   const head=table.createTHead().insertRow();
   for(const title of ['Resident','Job in town','Monday to Friday','After bus fare'])head.append(Object.assign(el('th',title),{scope:'col'}));
   const body=table.createTBody();
-  for(const r of s.people){
+  // Children, the retired and anyone on leave take no work in town.
+  for(const r of s.people.filter(r=>townWorker(s,r)||shiftHours(r))){
     const row=body.insertRow(), hours=shiftHours(r);
     row.append(Object.assign(el('th',r.name),{scope:'row'}));
     row.insertCell().textContent=OUTSIDE_JOBS[r.id].name;

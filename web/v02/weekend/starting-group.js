@@ -1,3 +1,4 @@
+import {withThem} from './family-ui.js';
 import {FOUNDERS,names} from '../residents/roster.js';
 import {newcomers} from '../residents/newcomers.js';
 
@@ -19,7 +20,7 @@ export function setupRoster(root){
     const person=newcomers[id],label=document.createElement('label');
     label.innerHTML='<input type="checkbox"><img alt="" width="64" height="48"><span><strong></strong><br><small></small></span>';
     label.querySelector('strong').textContent=names[id];
-    label.querySelector('small').textContent=person.role+' · '+person.origin;
+    label.querySelector('small').textContent=person.role+' · '+person.origin+(withThem(null,id)?' · with '+withThem(null,id):'');
     label.title=person.letter;
     const input=label.querySelector('input');
     boxes.set(id,input);

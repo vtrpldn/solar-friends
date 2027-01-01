@@ -1,12 +1,12 @@
 import {counted} from './amounts.js';
-import {applicants,welcomeHomes,PROJECTS} from './simulation.js';
+import {applicants,availableHomes,bedsFree,welcomeHomes,PROJECTS} from './simulation.js';
 import {needMeters} from './resident-needs.js';
 import {profileFor} from './resident-personality.js';
 import {walkText} from './garden-estimate.js';
 import {HOUR} from './weather.js';
 import {brl} from './money.js';
 import {clock} from './village-life.js';
-import {MAX_RESIDENTS,names} from '../residents/roster.js';
+import {CAST,names} from '../residents/roster.js';
 
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const atWork=r=>r.job!=null||r.operation!=null||r.linkJob!=null||r.removalJob!=null||r.stockRun||r.errand||r.unpack||r.action==='service'||r.action==='roadwork';
@@ -79,10 +79,10 @@ export function renderCommunity(s,view,openRoda){
     }
   }
   query.oninput=filter.onchange=update;
-  const beds=welcomeHomes(s,s.people[0].id).reduce((n,p)=>n+p.free,0);
+  const beds=availableHomes(s).map(home=>({free:Math.max(0,bedsFree(s,home))})).reduce((n,p)=>n+p.free,0);
   const letters=applicants(s).length;
   const welcome=s.people.filter(p=>p.welcome?.guest===p.id).map(p=>p.name);
-  const intake=s.people.length===MAX_RESIDENTS?'Village full':
+  const intake=CAST.every(id=>s.people.some(r=>r.id===id))?'Village full':
     letters+' in Neighbours'+(s.mode==='sandbox'?'':' · next letters in '+(7-clock(s.time).absoluteDay%7)+'d');
   view.querySelector('p').textContent=[
     counted(s.people.filter(needsHelp).length,'needs help','need help'),counted(beds,'free bed'),

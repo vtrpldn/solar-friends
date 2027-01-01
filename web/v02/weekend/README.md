@@ -134,6 +134,8 @@ Press **Shift+J** to browse local wildlife in the Almanac. Hourly observations i
 
 **Weekly roda** holds the village's agreement: the water kept for drinking, the amount one may spend without asking, and what everyone works toward. What touches everyone is decided at an evening meeting or Sunday's roda. [How a village decides](../../../docs/community-agreements.md) lists what goes to the group and how a meeting works.
 
+**Families.** Residents have ages and birthdays on the real calendar. Children play, go to school and need minding; people retire at 65 and need help from 80; couples may have children. [Families and ageing](../../../docs/families.md) has the rules and sources; check with `node scripts/verify-v02-families.mjs`.
+
 **Neighbours** (O) is where the friends call a Saturday mutirão, offer a weekend course or hold a festa. Three named farms share the road. Each lends hands for a mutirão and is owed a day of work for every person who came; in their own busy weeks they ask for those days back. Sítio do Açude keeps the seed bank and walks borrowed packets over the next morning. On Sundays the friends sit down for a roda and bring lasting problems to you for a decision. Someone ignored for weeks may leave. Rules, numbers and limits are in [village life](../../../docs/village-life.md); check with `node scripts/verify-v02-village-life.mjs`.
 
 **Weekend guests**, on the same page, opens a spare home or canvas tent to people who pay for their nights and meals, leave reviews and sometimes ask to join. Rules and numbers: [weekend guests](../../../docs/guest-stays.md).

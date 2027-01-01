@@ -73,7 +73,7 @@ Story only. Sandbox has none of this.
 
 **Illness.** A day of hunger, 14 hours of thirst, two days of exhaustion or three without washing can make someone ill. They work at 60% pace until food, water and rest bring them round: a day and a half after thirst, two or three days after hunger or poor hygiene, about a week after exhaustion. At most half the village is ill at once, and nobody dies.
 
-**Applicants** (`newcomer-visit.js`) look around before accepting a bed: a day of food and 3 L of water each with them included, a working toilet, a village mood of 50 or more and nobody on notice. Whoever accepts moves in 30 days later (`s.community.arrivals`), and their bed is kept. If it is gone by then they take another, ask again weekly for four weeks, then look elsewhere. In Sandbox they come at once.
+**Applicants** (`newcomer-visit.js`) look around before accepting a bed: a day of food and 3 L of water each with them included, a working toilet, a village mood of 50 or more and nobody on notice. Some bring a child or an old parent, and then want beds and food for all of them ([families](families.md)). Whoever accepts moves in 30 days later (`s.community.arrivals`), and their bed is kept. If it is gone by then they take another, ask again weekly for four weeks, then look elsewhere. In Sandbox they come at once.
 
 Where each time comes from: [How long things take people](people-times.md). The other thresholds are authored estimates. Check with `node scripts/verify-v02-roda-wellbeing.mjs` and `node scripts/verify-v02-roda-browser.mjs`.
 

@@ -1,5 +1,5 @@
 import {craftIcon} from './craft-art.js';
-import {CAST} from "../residents/roster.js";
+import {names} from "../residents/roster.js";
 import * as THREE from "three";
 import { keepShaders } from './keep-shaders.js';
 import { createAsset, compactModel, disposeModel } from "../library/catalog.js";
@@ -107,9 +107,10 @@ function render(id) {
   const box = new THREE.Box3().setFromObject(root),
     center = box.getCenter(new THREE.Vector3()),
     size = box.getSize(new THREE.Vector3());
-  const portrait = CAST.includes(id);
+  const portrait = Object.hasOwn(names, id);
   if (portrait) center.y = box.min.y + size.y * 0.72;
-  const radius = portrait
+  const baby = id.endsWith('-baby');
+  const radius = baby ? size.y * 0.6 : portrait
     ? size.y * 0.31
     : Math.max(size.x, size.y, size.z) * 0.83;
   camera.left = (-radius * 4) / 3;
@@ -119,7 +120,7 @@ function render(id) {
   camera.position
     .copy(center)
     .add(
-      (portrait ? new THREE.Vector3(1, 1, 7) : new THREE.Vector3(6, 4.5, 7))
+      (portrait || baby ? new THREE.Vector3(1, 1, 7) : new THREE.Vector3(6, 4.5, 7))
         .normalize()
         .multiplyScalar(20),
     );

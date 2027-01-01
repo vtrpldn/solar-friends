@@ -7,8 +7,8 @@ import { poseSocial } from "./social-motion.js";
 import { poseWork } from "./work-motion.js";
 import { showLoad } from "./haul-motion.js";
 import { box, cylinder, ball, beam, mesh } from "../workshop/models.js";
-import {CAST} from "./roster.js";
-export const RESIDENT_IDS = ["resident", ...CAST];
+import {CAST,KIN} from "./roster.js";
+export const RESIDENT_IDS = ["resident", ...CAST, ...KIN];
 // Identity changes only the visible meshes: joint lengths and interaction anchors stay shared.
 const looks = {
   joana: { hair:"braid", outfit:"vest", width:1.04, scarf:true },
@@ -18,7 +18,7 @@ const looks = {
   teresa: { hair:"puffs", outfit:"apron", width:1.15 },
   miguel: { hair:"short", outfit:"vest", width:.96, beard:true, shorts:true },
   camila: { hair:"curls", outfit:"shirt", width:.89, glasses:true },
-  antonio: { hair:"short", outfit:"apron", width:1.09, glasses:true, beard:true },
+  antonio: { hair:"short", outfit:"apron", width:1.09, glasses:true, beard:true, grey:"#8d8680" },
   yara: { hair:"braid", outfit:"apron", width:.95, glasses:true },
   gabriel: { hair:"curls", outfit:"vest", width:.91, shorts:true },
   helena: { hair:"puffs", outfit:"vest", width:1.03, glasses:true },
@@ -26,6 +26,19 @@ const looks = {
   rosa: { hair:"puffs", outfit:"shirt", width:1.1, scarf:true },
   mateus: { hair:"curls", outfit:"shirt", width:1.06, beard:true, shorts:true },
   beatriz: { hair:"braid", outfit:"shirt", width:.92, shorts:true, scarf:true },
+  // Relatives. A child is shown at their own height in metres.
+  clara: { hair:"braid", outfit:"overalls", width:.9, height:1.22 },
+  tomas: { hair:"curls", outfit:"shirt", width:1, shorts:true, height:1.03 },
+  lia: { hair:"bun", outfit:"shirt", width:1, shorts:true, height:.72 },
+  ravi: { hair:"short", outfit:"vest", width:.88, shorts:true, glasses:true, height:1.34 },
+  nair: { hair:"bun", outfit:"apron", width:1.02, glasses:true, grey:"#cfc8c0" },
+  alcides: { hat:true, hair:"short", outfit:"vest", width:1, beard:true, grey:"#b9b4ae" },
+  aurora: { hair:"braid", outfit:"shirt", width:.95, height:.72 },
+  joao: { hair:"short", outfit:"overalls", width:1, height:.72 },
+  maya: { hair:"puffs", outfit:"overalls", width:.95, height:.72 },
+  theo: { hair:"curls", outfit:"shirt", width:1, shorts:true, height:.72 },
+  jaci: { hair:"braid", outfit:"shirt", width:.95, scarf:true, height:.72 },
+  caio: { hair:"short", outfit:"shirt", width:1, shorts:true, height:.72 },
   resident: { hat: true, hair: "short", outfit: "shirt", width: 1 },
   iara: { hat: true, hair: "braid", outfit: "overalls", width: 0.9 },
   bento: { hair: "curls", outfit: "vest", width: 1.18, beard: true },
@@ -64,6 +77,12 @@ const portraits = {
   rosa: { cheek:0.198, jaw:0.127, chin:-0.174, brow:-0.001, nose:0.065, smile:0.022, tilt:0.05 },
   mateus: { cheek:0.188, jaw:0.14, chin:-0.177, brow:0.004, nose:0.059, smile:0.012, tilt:0.06 },
   beatriz: { cheek:0.195, jaw:0.136, chin:-0.18, brow:-0.008, nose:0.053, smile:0.019, tilt:0.07 },
+  clara: { cheek:.2, jaw:.118, chin:-.158, brow:-.006, nose:.04, smile:.026, tilt:-.05 },
+  tomas: { cheek:.21, jaw:.135, chin:-.15, brow:-.01, nose:.036, smile:.03, tilt:.06 },
+  lia: { cheek:.215, jaw:.15, chin:-.145, brow:0, nose:.03, smile:.03, tilt:.02 },
+  ravi: { cheek:.192, jaw:.115, chin:-.165, brow:.002, nose:.045, smile:.016, tilt:-.08 },
+  nair: { cheek:.186, jaw:.135, chin:-.18, brow:-.01, nose:.06, smile:.026, tilt:.05 },
+  alcides: { cheek:.186, jaw:.14, chin:-.186, brow:.006, nose:.074, smile:.01, tilt:-.03 },
   resident: { cheek:.19, jaw:.15, chin:-.17, brow:.005, nose:.065, smile:.012, tilt:.03 },
   iara: { cheek:.173, jaw:.099, chin:-.19, brow:-.005, nose:.054, smile:.024, tilt:-.095 },
   bento: { cheek:.218, jaw:.196, chin:-.17, brow:.004, nose:.084, smile:.013, tilt:.055 },
@@ -400,12 +419,12 @@ export function createResident(id = "resident") {
   root.name = id;
   const i = RESIDENT_IDS.indexOf(id) - 1;
   if (i >= 0) {
-    const shirt = ["#d6af52", "#397c86", "#b9684b", "#7a954d", "#967caa","#598357","#aa6037","#527fa1","#cd884b","#ab4852","#375764","#dc935f","#807a52","#80659c","#d69c39","#a45642","#437864","#c55c45","#697842","#398485"][i],
-      skin = ["#bb8055", "#8d573a", "#bd8159", "#b77b4e", "#915a3c","#82472e","#b57650","#9c6039","#603725","#a76441","#ce9067","#75442d","#d59d76","#693821","#955532","#b5744a","#ca895c","#784128","#9a5435","#c88a61"][i];
+    const shirt = ["#d6af52", "#397c86", "#b9684b", "#7a954d", "#967caa","#598357","#aa6037","#527fa1","#cd884b","#ab4852","#375764","#dc935f","#807a52","#80659c","#d69c39","#a45642","#437864","#c55c45","#697842","#398485","#d2694f","#4f8f6b","#e0b25a","#4d7ca6","#8a6a8f","#6f7f63","#c9744f","#5b86a8","#c99a3c","#6d9a5a","#a4577a","#4d8c93"][i],
+      skin = ["#bb8055", "#8d573a", "#bd8159", "#b77b4e", "#915a3c","#82472e","#b57650","#9c6039","#603725","#a76441","#ce9067","#75442d","#d59d76","#693821","#955532","#b5744a","#ca895c","#784128","#9a5435","#c88a61","#b57650","#7c4a31","#c88a61","#a76441","#784128","#ca895c","#a8693f","#8f5636","#b87950","#9c6039","#7f4a2d","#bd8159"][i];
     root.traverse((o) => {
       if (!o.isMesh) return;
       const hex = o.material.color.getHexString(),
-        color = hex === "d3ad58" ? shirt : hex === "b87950" ? skin : hex === "496e62" ? ["#496e62","#48535b","#7e7560","#b59a6b","#a56c4d","#914934","#365463","#503940","#385356","#37585b","#926a4e","#476e71","#493933","#4e7661","#365169","#364864","#7c502e","#547a80","#444e68","#864656"][i] : hex === "b68a59" && id === "bento" ? "#9a704e" : null;
+        color = hex === "d3ad58" ? shirt : hex === "b87950" ? skin : hex === "496e62" ? ["#496e62","#48535b","#7e7560","#b59a6b","#a56c4d","#914934","#365463","#503940","#385356","#37585b","#926a4e","#476e71","#493933","#4e7661","#365169","#364864","#7c502e","#547a80","#444e68","#864656","#4e6b8a","#7a5b3e","#8d6f5a","#5f5a4b","#4b4a55","#54493e","#496e62","#7c502e","#4f5f7a","#864656","#4e7661","#6b6050"][i] : hex === "b68a59" && id === "bento" ? "#9a704e" : hex === "3a2a23" && look.grey ? look.grey : null;
       if (color) {
         if (!palettes.has(color)) {
           const m = o.material.clone();
@@ -426,7 +445,34 @@ export function createResident(id = "resident") {
   }
   face.material=palettes.get(key);
   poseResident(rig, "idle", 0);
+  if (look.height) sizeResident(root, look.height);
   return root;
+}
+// Grown figures stand this tall. Children are drawn smaller, with a head that is large for them.
+const TALL = 1.72;
+const GROWTH = [[0,.5],[1,.75],[2,.87],[4,1.03],[6,1.16],[8,1.28],[10,1.39],[12,1.5],[14,1.62],[16,1.7]];
+export function heightAt(age) {
+  const k = GROWTH.findIndex(([years]) => years > age);
+  if (k < 0) return TALL;
+  const [a,from] = GROWTH[k-1], [b,to] = GROWTH[k];
+  return from + (to-from)*(age-a)/(b-a);
+}
+export function sizeResident(root, height) {
+  const k = height ? height/TALL : 1;
+  root.scale.setScalar(k);
+  root.rig.head.scale.setScalar(1 + (1-k)*.62);
+}
+// Wrapped against the chest of whoever carries them.
+export function babyInArms(id, sling = true) {
+  const g = new THREE.Group(), {head} = createResident(id).rig;
+  cloth(g,"teal",[[-.17,.2,.15],[-.07,.25,.19],[.08,.235,.19],[.2,.13,.16]]);
+  ball(g,.17,"plaster",0,0,.17,[1.05,.95,.78],0);
+  const strap = sling && cloth(g,"teal",[[.1,.035,.18],[.27,.035,.165],[.36,.035,.12],[.41,.035,0],[.36,.035,-.13],[.05,.035,-.16]]);
+  if (strap) { strap.position.x = -.12; strap.rotation.z = -.12; }
+  head.removeFromParent();
+  head.position.set(.02,.17,.2);head.rotation.set(-.12,.1,-.1);head.scale.setScalar(.62);
+  g.add(head);
+  return g;
 }
 const up = new THREE.Vector3(0, 1, 0);
 function reach(arm, y, z, x = arm.shoulder.position.x) {

@@ -1,3 +1,5 @@
+import {familyLetter,withThem} from './family-ui.js';
+import {grownUps,partyBeds,townWorker} from './family.js';
 import {platesADay} from './family.js';
 import {renderCommons} from './commons-ui.js';
 import {whenHeard} from './commons.js';
@@ -124,7 +126,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       cancel.onclick = () => { if (cancelFavour(s, r)) notify(`${r.name} stays.`); again(); };
     }
     if (f.owed > 0 || f.ask) {
-      const who = picker(row, 'Who goes', 'favour-' + id, s.people.map(r => [r.id, r.name]));
+      const who = picker(row, 'Who goes', 'favour-' + id, s.people.filter(r => townWorker(s, r)).map(r => [r.id, r.name]));
       const resident = s.people.find(r => r.id === who.value), error = favourError(s, resident, id);
       const send = el('button', `Send ${resident.name} for a day`, row); send.type = 'button'; send.dataset.neighbour = 'send-' + id; send.disabled = !!error;
       if (error) el('p', error, row, 'neighbour-blocked');
@@ -172,7 +174,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   if (!siteOptions('course').length) el('p', 'A course needs a finished outdoor classroom or community hall.', course, 'neighbour-blocked');
   else {
     const site = picker(course, 'Place', 'course-site', siteOptions('course')), day = picker(course, 'Day', 'course-day', dayOptions('course'));
-    const teacher = picker(course, 'Teacher', 'course-teacher', s.people.map(r => [r.id, `${r.name} · ${COURSES[r.id]}`]));
+    const teacher = picker(course, 'Teacher', 'course-teacher', grownUps(s).map(r => [r.id, `${r.name} · ${COURSES[r.id]}`]));
     call(course, 'course-call', 'Announce the course', 'course', {site: Number(site.value), day: Number(day.value), teacher: teacher.value});
   }
 
@@ -190,7 +192,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     });
     const count = {value: headcount(guestsFrom(s, Number(day.value), invited))};
     el('p', unlimited ? 'Sandbox stores always have food for everyone.' : `Allow up to ${s.people.length + Number(count.value)} portions. You have ${meals} in stores.`, festa);
-    const host=s.commons?picker(festa,'Host','festa-host',s.people.filter(r=>!r.farewell&&!r.wellbeing?.ill).map(r=>[r.id,r.name])):null;
+    const host=s.commons?picker(festa,'Host','festa-host',grownUps(s).filter(r=>!r.farewell&&!r.wellbeing?.ill).map(r=>[r.id,r.name])):null;
     call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), farms: invited,host:host?.value});
   }
 
@@ -324,8 +326,8 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   }
   const invite=card('Welcome a neighbour', 'invitations');
   const pool=applicants(s);
-  const full=s.people.length===CAST.length;
-  el('p',s.people.length+' / '+CAST.length+' residents · '+(full?'All residents have joined.':
+  const full=CAST.every(id=>s.people.some(r=>r.id===id));
+  el('p',s.people.filter(r=>CAST.includes(r.id)).length+' / '+CAST.length+' friends'+(s.people.some(r=>!CAST.includes(r.id))?' and '+s.people.filter(r=>!CAST.includes(r.id)).length+' of their family':'')+' · '+(full?'All residents have joined.':
     unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. A festa with neighbours or a course in the last month brings one more each. They look around before accepting and move in '+(s.commons?'at least ':'')+MOVING_DAYS+' days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
   const reviewButton=parent=>{
     const b=el('button','See what the village is deciding',parent);
@@ -339,7 +341,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   for(const a of c.arrivals||[]){
     const booking=el('div',undefined,invite,'roda-booking');
     const message=el('div',undefined,booking);
-    el('strong',names[a.id]+' is moving in on Day '+(a.day+1)+'. A bed is kept for them.',message);
+    el('strong',names[a.id]+' is moving in on Day '+(a.day+1)+(partyBeds(s,a.id)>1?' with '+withThem(s,a.id)+'. '+partyBeds(s,a.id)+' beds are kept for them.':(withThem(s,a.id)?' with '+withThem(s,a.id):'')+'. A bed is kept for them.'),message);
     if(a.reason)el('p',a.reason,message,'roda-warning');
     if(s.commons){
       if(s.commons.queue.some(p=>p.type==='delay'&&p.args[0]===a.id))reviewButton(booking);
@@ -366,6 +368,8 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     el('strong',names[id]+' · '+person.origin,letter);
     const stayed=stayedOn(s,id);
     el('p','“'+(stayed!==undefined?'I spent a weekend with you and went home on Day '+(stayed+1)+'. I keep thinking about it. Could I come and live there?':leftBefore(s,id)?'I’ve missed you all. If things are better, I’d like to come home.':person.letter)+'”',letter);
+    const family=familyLetter(s,id);
+    if(family)el('p',family,letter,'letter-family').dataset.hint='families';
     el('p',person.role+' · '+person.course,letter);
     el('p','My hope · '+person.wish,letter);
     for(const [a,b,text] of connections){
@@ -380,7 +384,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
       el('strong',visit.blockers.length?names[id]+' would not move in yet':names[id]+' likes what they see',visitCard);
       for(const check of visit.checks)el('p',(check.ok?'✓ ':'✗ ')+check.text,visitCard,check.ok?undefined:'neighbour-blocked');
     }
-    if(!homes.length)el('p','Open a reachable home with a spare bed to invite '+names[id]+'.',invite,'neighbour-blocked');
+    if(!homes.length)el('p','Open a reachable home with '+(partyBeds(s,id)>1?partyBeds(s,id)+' spare beds':'a spare bed')+' to invite '+names[id]+'.',invite,'neighbour-blocked');
     else{
       const bed=picker(invite,'Choose a bed · friends and similar bedtimes first','bed-'+id,
         homes.map(({home,mates,free},i)=>[home.id,(i?'':'Suggested · ')+projectLabel(home,defs)+' · '+free+' free'+

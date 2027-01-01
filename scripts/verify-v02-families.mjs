@@ -199,7 +199,7 @@ const parts = {
     assert.deepEqual(baby.parents, ['nina', 'caua']);
     assert.equal(baby.home, home.id);
     assert.ok(F.onLeave(s, nina) && !F.onLeave(s, caua));
-    assert.equal(F.kinship(s, baby, caua), 'child');
+    assert.equal(F.kinship(s, baby, caua), 'son');
     assert.deepEqual(F.leavesWith(s, caua).map(r => r.id).sort(), ['caua', 'nina', baby.id].sort());
     assert.ok(restore(save(s)));
     // They go together, and would come back together.
