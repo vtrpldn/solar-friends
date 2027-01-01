@@ -3,6 +3,7 @@ import {EVERYDAY} from './everyday-places.js';
 import {STALL,PRICES,CRAFT,stallOf,stallReading} from './honesty-stall.js';
 import {SWAP,WISHES,swapOf,isSwapDay,SWAP_OPENS,SWAP_CLOSES} from './swap-corner.js';
 import {FRIDGE,labelsOn} from './shared-fridge.js';
+import {CARE_ROOM,HERB_BED,HERBS_READY,KIT,SPRIGS_MOST,laidUp} from './health.js';
 import {BEDS,plotText} from './own-plots.js';
 import {poweredCooler} from './food-preservation.js';
 import {foodPolicy} from './food-policy.js';
@@ -67,12 +68,26 @@ function plots(host,s,p){
  const free=BEDS-list.length;
  if(free)add(host,'p',`${free} ${free===1?'plot is':'plots are'} free. Residents who like growing things take one in their free time.`);
 }
+function careRoom(host,s,p){
+ const inside=s.people.filter(r=>r.restSite===p.id);
+ row(host,'Beds in use',`${inside.length} of 2`);
+ for(const r of inside)row(host,'Resting',r.name);
+ const shelf=p.stores?.[KIT]||0,all=s.materials[KIT]||0;
+ row(host,'Dressings',`${shelf} here${all>shelf?`, ${all-shelf} elsewhere`:''}`);
+ if(!inside.length)add(host,'p',s.people.some(laidUp)?'Whoever is resting went to bed elsewhere.':'Nobody needs it now.');
+}
+function herbs(host,s,p){
+ const b=p.herbs||{age:0,sprigs:0,moisture:.6};
+ if(b.age<HERBS_READY)add(host,'p',`Settling in, ${Math.round(b.age/HERBS_READY*100)}% of the way to a first picking.`);
+ else row(host,'Guaco for tea',b.sprigs<1?'None ready':`${Math.floor(b.sprigs)} of ${SPRIGS_MOST} days’ worth`);
+ if(b.moisture<.2)add(host,'p','Dry. It grows slowly until it rains.','low');
+}
 export function renderEveryday(panel,s,p,def,changed){
  panel.hidden=!EVERYDAY.includes(p.key)||p.work<def.work||!!p.removal;
  if(panel.hidden)return;
  const draft=document.createElement('div');
  if(s.mode==='sandbox'&&p.key!==FRIDGE)add(draft,'p','Works in Story mode, where goods and time are counted.');
- else (p.key===STALL?stall:p.key===SWAP?swap:p.key===FRIDGE?fridge:plots)(draft,s,p,changed);
+ else (p.key===STALL?stall:p.key===SWAP?swap:p.key===FRIDGE?fridge:p.key===CARE_ROOM?careRoom:p.key===HERB_BED?herbs:plots)(draft,s,p,changed);
  // Rebuild only when something reads differently, so a button keeps its focus.
  const key=`${p.id}:${draft.innerHTML}`;
  if(panel.dataset.reading===key)return;

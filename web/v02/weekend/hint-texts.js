@@ -28,6 +28,7 @@ import {FRIEND_HOURS, CLOSE_HOURS} from './friction.js';
 import {SPEAK_UP, ILL_PACE, LOW_PACE, TENT_DAYS, QUIET_DAYS} from './wellbeing.js';
 import {QUESTIONS, noticeDays} from './roda.js';
 import {TIRED_AFTER, ILL_AFTER_LACK} from './diet.js';
+import {RISK, REDRESS, STITCH_WITHIN, HERBS_READY} from './health.js';
 import {DREAM_GAP} from './dreams.js';
 import {WORKDAY_START, WORKDAY_END, WORKDAY_HOURS, MOVING_DAYS} from './simulation.js';
 import {SKILL_HOURS} from './resident-decisions.js';
@@ -110,6 +111,9 @@ export const HINTS = {
   diet: {title: 'What people eat', story: true, text: () => [
     `A day counts for a food group once someone has a helping of it. Groceries hold a bit of everything; your own harvest is only what you grow.`,
     `Eating the same for days sours the mood. After ${TIRED_AFTER} days people tire, and after ${ILL_AFTER_LACK} they fall ill. Mostly vegetables also leaves them hungry sooner.`]},
+  health: {title: 'Health and care', story: true, text: () => [
+    `Most accidents happen in work people are new to (${RISK.new} times likelier), when they are worn out, or in the rain. Colds come home from town.`,
+    `A cut needs a clean dressing every ${REDRESS / DAY} days. A deep one needs stitches within ${STITCH_WITHIN / HOUR} hours, free at the health post in town.`]},
   'cold-storage': {title: 'Refrigeration', story: true, text: () => [
     `A fridge in the kitchen holds ${COLD_STORAGE.litres} L. Food inside ages at ${percent(COLD_STORAGE.agingRate)} of the usual speed while it has power.`,
     `A food safe needs no power. It slows ageing to ${percent(FOOD_SAFE.agingRate)}.`]},
@@ -361,6 +365,12 @@ export const HINTS = {
   swap: {title: 'How the swap corner works', story: true, text: () => [
     `On Friday afternoon residents set aside spare food, and seeds beyond ${SPARE_SEEDS} packets of a crop. From ${hour(SWAP_OPENS)} on Saturday one of them sits at the table.`,
     'Farms along the road swap for about the same value in town prices, unless there is too much work on their own land. What is left comes home.']},
+  'care-room': {title: 'How the care room works', story: true, text: () => [
+    'Whoever is hurt or ill rests here instead of at home. Friends bring food, water and clean dressings from the cabinet.',
+    'A cold spreads mostly between people who share a room at night, so this also keeps it out of a full house.']},
+  herbs: {title: 'How the herb bed works', story: true, text: () => [
+    `Guaco can be picked after about ${HERBS_READY} good growing days, then keeps growing back. Rain is enough for it, though it slows when dry.`,
+    'A day of tea eases a cough, so work goes better. It does not end the cold any sooner.']},
   fridge: {title: 'How the community fridge works', story: true, text: () => [
     `With power, food keeps ${amount(1 / COLD_STORAGE.agingRate)} times longer, up to ${COLD_STORAGE.litres} L.`,
     `Tidy residents label a portion for up to ${LABEL_DAYS} days. If nothing else is ready somebody may eat it, and that strains things between them. Cook enough and it rarely happens.`]},
@@ -394,6 +404,6 @@ export const BUILDING_HINTS = {
   'solar-dryer': 'dryer', home: 'home', warehouse: 'store', 'covered-storage': 'store', workshop: 'workshop', carpentry: 'workshop', weaving: 'workshop',
   orchard: 'orchard', grove: 'bananas', coffee: 'coffee', quintal: 'quintal', greenhouse: 'greenhouse', garden: 'garden',
   goat_pasture: 'goats', coop: 'hens', apiary: 'bees', compost: 'compost', 'seed-house': 'seed-house',
-  'honesty-stall': 'stall', 'swap-corner': 'swap', 'shared-fridge': 'fridge', 'own-plots': 'plots',
+  'honesty-stall': 'stall', 'swap-corner': 'swap', 'shared-fridge': 'fridge', 'own-plots': 'plots', 'care-room': 'care-room', 'herb-bed': 'herbs',
   square: 'gathering', 'fire-circle': 'gathering', 'community-hall': 'hall', 'outdoor-classroom': 'classroom', 'fishing-pier': 'pier', ...Object.fromEntries(VENUES.map(kind => [kind, 'venue'])),
 };

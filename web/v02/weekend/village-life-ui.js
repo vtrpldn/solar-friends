@@ -1,3 +1,4 @@
+import {poorly} from './health.js';
 import {renderCommons} from './commons-ui.js';
 import {whenHeard} from './commons.js';
 import {portrait} from './roda-display.js';
@@ -189,7 +190,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     });
     const count = {value: headcount(guestsFrom(s, Number(day.value), invited))};
     el('p', unlimited ? 'Sandbox stores always have food for everyone.' : `Allow up to ${s.people.length + Number(count.value)} portions. You have ${meals} in stores.`, festa);
-    const host=s.commons?picker(festa,'Host','festa-host',s.people.filter(r=>!r.farewell&&!r.wellbeing?.ill).map(r=>[r.id,r.name])):null;
+    const host=s.commons?picker(festa,'Host','festa-host',s.people.filter(r=>!r.farewell&&!poorly(r)).map(r=>[r.id,r.name])):null;
     call(festa, 'festa-call', 'Set the festa', 'festa', {site: Number(site.value), day: Number(day.value), farms: invited,host:host?.value});
   }
 

@@ -1,5 +1,6 @@
 // A review uses midnight closures. The partial founding day never becomes
 // evidence for a week. Reviews retain summaries when the daily log rotates.
+import {poorly} from './health.js';
 import {calendar,HOUR} from './weather.js';
 import {householdWater} from './reserve.js';
 import {everyday} from './finances.js';
@@ -72,7 +73,7 @@ function voices(s,c,start,days){
   if(work.hosting)comments.push('I hosted for '+hours(work.hosting)+' h.');
   if(work.care||work.sanitation)comments.push('Care and sanitation took '+hours((work.care||0)+(work.sanitation||0))+' h.');
   if(missed)comments.push('I missed '+missed+' meal'+(missed===1?'':'s')+'.');
-  if(r?.wellbeing?.ill)comments.push('I need time to recover.');
+  if(r&&poorly(r))comments.push('I need time to recover.');
   if(!r)comments.push('I left during this review period.');
   return {id,name,view:comments.join(' ')||'No interruption recorded.',water:work.water||0};
  });

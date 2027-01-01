@@ -117,6 +117,70 @@ function ownPlots(g, stage, signature, {dye, part}) {
   if (stage === 2) dye(cylinder(g, .13, .15, .26, 'teal', 3.78, .13, 1.7, 10), 'blue');
 }
 
+// A limewashed room on a stone base. The front stands open to a small veranda, so the beds can be seen.
+function careRoom(g, stage, signature, {dye}) {
+  box(g, 3.5, .16, 3.5, 'stone', 0, .08, 0);
+  if (!stage) return;
+  for (const x of sides) for (const z of [-1.5, .55, 1.6]) box(g, .12, z < 1 ? 2.3 : 2.05, .12, 'timber', x * 1.55, .16 + (z < 1 ? 1.15 : 1.02), z);
+  for (const x of sides) beam(g, [x * 1.55, 2.5, -1.6], [x * 1.55, 2.2, 1.65], .1, 'timber');
+  if (stage === 1) return;
+  const wall = (w, h, d, x, y, z) => dye(box(g, w, h, d, 'plaster', x, y, z), 'lime');
+  wall(3.1, 2.25, .08, 0, 1.28, -1.5);
+  for (const x of sides) {
+    wall(.08, .95, 2.05, x * 1.55, .63, -.48);
+    wall(.08, .45, 2.05, x * 1.55, 2.2, -.48);
+    wall(.08, .75, .6, x * 1.55, 1.5, -1.2); wall(.08, .75, .5, x * 1.55, 1.5, .3);
+    // Shutters folded back from the side windows.
+    for (const z of [-1.1, .25]) dye(box(g, .05, .72, .36, 'timber', x * 1.63, 1.5, z), 'moss');
+    wall(.62, 2.1, .08, x * 1.24, 1.2, .55);
+  }
+  wall(1.9, .28, .08, 0, 2.18, .55);
+  // Two beds, each with a pillow and a folded blanket.
+  for (const x of sides) {
+    box(g, .85, .1, 1.8, 'timberLight', x * .98, .5, -.52);
+    for (const z of sides) box(g, .8, .28, .07, 'timber', x * .98, .3, -.52 + z * .82);
+    dye(box(g, .8, .13, 1.72, 'plaster', x * .98, .61, -.52), 'lime');
+    dye(box(g, .82, .05, .9, 'plaster', x * .98, .69, -.12), x < 0 ? 'blue' : 'ochre');
+    box(g, .5, .1, .28, 'plaster', x * .98, .71, -1.2);
+  }
+  // Cabinet between the beds, and a bench outside for whoever is waiting.
+  box(g, .5, .85, .34, 'timberLight', 0, .58, -1.27);
+  for (const [dx, c] of [[-.14, 'moss'], [0, 'guava'], [.13, 'blue']]) dye(cylinder(g, .045, .05, .16, 'glass', dx, 1.09, -1.27, 7), c);
+  box(g, 1.1, .07, .32, 'timberLight', -.85, .55, 1.15);
+  for (const x of [-1.3, -.4]) box(g, .07, .38, .28, 'timber', x, .35, 1.15);
+  const roof = dye(box(g, 3.75, .07, 3.8, 'tile', 0, 2.5, 0), 'moss');
+  roof.rotation.x = Math.atan2(.3, 3.25);
+  // The green cross of a Brazilian pharmacy.
+  dye(box(g, .42, .42, .04, 'plaster', 1.2, 1.72, .62), 'lime');
+  dye(box(g, .3, .1, .03, 'plaster', 1.2, 1.72, .65), 'jungle'); dye(box(g, .1, .3, .03, 'plaster', 1.2, 1.72, .65), 'jungle');
+}
+
+// A raised bed: guaco on a trellis behind, aloe and marigolds in front.
+function herbBed(g, stage, signature, {dye}) {
+  for (const z of sides) box(g, 3.1, stage ? .34 : .1, .08, 'timber', 0, .17, z * .68);
+  for (const x of sides) box(g, .08, stage ? .34 : .1, 1.44, 'timber', x * 1.55, .17, 0);
+  if (!stage) return;
+  dye(box(g, 3, .24, 1.3, 'earth', 0, .17, 0), 'clay');
+  for (const x of [-1.45, 0, 1.45]) box(g, .06, 1.5, .06, 'timber', x, .95, -.5);
+  for (const y of [.8, 1.2, 1.62]) beam(g, [-1.47, y, -.5], [1.47, y, -.5], .03, 'timberLight');
+  if (stage === 1) return;
+  const size = signature?.startsWith('herbs:') ? Number(signature.slice(6)) : 3;
+  const s = [.3, .5, .8, 1][size] ?? 1;
+  for (let i = 0; i < 9; i++) for (let k = 0; k < Math.ceil(5 * s); k++) {
+    const leafy = dye(ball(g, .15 * (.6 + .4 * s), 'leaf', -1.3 + i * .325 + (k % 2 ? .06 : -.06), .42 + k * .27, -.47 + (k % 2 ? .05 : -.03)), (i + k) % 3 ? 'jungle' : 'moss');
+    leafy.scale.set(1, 1.1, .55);
+  }
+  for (const x of [-1.1, -.55, 0]) for (let k = 0; k < 7; k++) {
+    const a = k * .9, blade = dye(cylinder(g, .005, .035, .34 * s, 'leaf', x + Math.cos(a) * .09, .3 + .15 * s, .2 + Math.sin(a) * .09, 4), 'moss');
+    blade.rotation.set(Math.sin(a) * .55, 0, -Math.cos(a) * .55);
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = .42 + (i % 4) * .3, z = .05 + (i > 3 ? .36 : 0) + (i % 2) * .08;
+    dye(ball(g, .1 * s, 'leaf', x, .34, z), 'moss');
+    if (size > 1) dye(ball(g, .06, 'leaf', x, .36 + .12 * s, z), i % 2 ? 'ochre' : 'guava');
+  }
+}
+
 export function everydayModel(g, id, stage, signature, tools) {
-  ({'honesty-stall': honestyStall, 'swap-corner': swapCorner, 'shared-fridge': sharedFridge, 'own-plots': ownPlots})[id](g, stage, signature, tools);
+  ({'honesty-stall': honestyStall, 'swap-corner': swapCorner, 'shared-fridge': sharedFridge, 'own-plots': ownPlots, 'care-room': careRoom, 'herb-bed': herbBed})[id](g, stage, signature, tools);
 }

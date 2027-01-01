@@ -13,6 +13,7 @@ import {waterReserve} from './basic-needs.js';
 import {HOUR, DAY, calendar} from './weather.js';
 import {profileFor} from './resident-personality.js';
 import {tendedProjects} from './wild-land.js';
+import {healthMood,healthPace} from './health.js';
 import {DIET_PACE,TIRED_AFTER,dietIll,dietLine,dietOf,dietStep,dietTired,eatingBetter} from './diet.js';
 
 export const TOPICS = ['food', 'water', 'wash', 'rest', 'social', 'fun', 'home', 'place', 'diet'];
@@ -113,10 +114,11 @@ export function wellbeingStep(s, defs, {say, note}) {
 export function mood(s, r) {
   if (s.mode === 'sandbox') return 80;
   const w = r.wellbeing;
-  if (!w) return 80;
+  if (!w) return 80 - healthMood(s, r);
   let value = 80;
   for (const topic of TOPICS) value -= Math.min(24, strainOf(r, topic)) / 24 * WEIGHT[topic];
   if (w.ill) value -= 10;
+  value -= healthMood(s, r);
   if (w.heardUntil > s.time) value += 10;
   return Math.max(0, Math.min(100, value - Math.min(3, w.ignored) * 7));
 }
@@ -130,7 +132,7 @@ export const villageMood = s => s.people.reduce((sum, r) => sum + mood(s, r), 0)
 // Share of the usual working pace.
 export function workPace(s, r) {
   if (!inStory(s)) return 1;
-  return (r.wellbeing?.ill ? ILL_PACE : 1) * (agreed(s, 'easy') ? EASY_PACE : 1) * (r.wellbeing && mood(s, r) < 30 ? LOW_PACE : 1) * (dietTired(r) && !r.wellbeing?.ill ? DIET_PACE : 1);
+  return (r.wellbeing?.ill ? ILL_PACE : 1) * healthPace(s, r) * (agreed(s, 'easy') ? EASY_PACE : 1) * (r.wellbeing && mood(s, r) < 30 ? LOW_PACE : 1) * (dietTired(r) && !r.wellbeing?.ill ? DIET_PACE : 1);
 }
 export const tirePace = s => inStory(s) && agreed(s, 'easy') ? .55 : 1;
 // How low a need gets before someone stops for it, while an agreement runs.

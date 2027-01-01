@@ -119,6 +119,8 @@ const extraMaterials = {
   tool_heads:['Garden tool heads',1,1,65],
   repair_supplies:['Repair supplies',1,1,15],
   soap:['Soap refill',1,1,8],
+  // A pharmacy kit of a dozen pieces. Price: docs/health.md.
+  first_aid:['First aid dressings',1,6,74],
   wheel_kit:['Wheel and axle kit',1,1,65],
   logs:['Raw wood',4,12,96],
   planks:['Planks',4,12,240],

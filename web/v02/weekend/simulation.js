@@ -69,14 +69,14 @@ import {activeTrips,uncollectedProjects,purchaseQuantity,boughtItems,nextItem,va
 import {upkeepStep,performUpkeep,recordVehicleDistance,validUpkeep,serviceFactor,serviceCost,serviceParts,careSupplies,ANIMAL_CARE} from "./asset-upkeep.js";
 import {tripEstimate,STARTING_CAPITAL} from "./economy-reference.js";
 import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,validBiology,nurseryBill} from "./biological-production.js";
-import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
+import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, startClinicTrip, outsideWorkStep, validOutsideWork} from "./outside-work.js";
 import {communityStep, validCommunity, eventSiteError, weeklyLetters} from "./village-life.js";
 import {forGuests, guestLetters, guestStatus, guestStep, prepareRecipe, setGuestPlace as openToGuests, toPrepare, validGuestStays} from "./guest-stays.js";
 import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
 import {leisureHour,validInvitation,reserveLeisure} from './leisure.js';
 import {coolStoredFood} from './cold-storage.js';
 import {shadeStoredFood} from './camp-buildings.js';
-import {refreshSandboxFood,foodChange,deliverToStore,takeFoodLots,freshLots,foodStorageStep,mealAllowance,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
+import {refreshSandboxFood,foodChange,eatMeal,deliverToStore,takeFoodLots,freshLots,foodStorageStep,mealAllowance,validFoodStorage,returnUnsoldFood,FOOD_DAYS} from './food-storage.js';
 import {recordProduction,validProductionAccounting} from './production-accounting.js';
 import {applyConstructionTimes} from '../library/construction-times.js';
 import {holdsSite,validStacks} from './curing-stacks.js';
@@ -104,6 +104,9 @@ import {DEFAULT_SETTINGS,registerWorld,validSettings,townDuration,waterFactor} f
 import {depositCapacity} from './land-layout.js';
 import {idleActivity,clearDowntime,downtimeInvalid} from './resident-downtime.js';
 import {workMultiplier,profileFor,keeperOf} from './resident-personality.js';
+import {workRisk,laidUp,walkPace,validHealth,suppliesShort,CARE_ROOM,KIT} from './health.js';
+import {careWaiting} from './care-visits.js';
+import {fullnessOf} from './diet.js';
 import {workPace,tirePace,waterAhead} from './wellbeing.js';
 import {farewellTurn,awayTooRecently,cameBack} from './departures.js';
 import {visitRefusal} from './newcomer-visit.js';
@@ -1186,6 +1189,14 @@ function restockUpkeep(s) {
   }
 }
 
+// Dressings come home with the next car. Only a cut with nothing to cover it is worth its own drive.
+function restockFirstAid(s) {
+  const short = suppliesShort(s, materialCount(s,KIT)+carriedStock(s,KIT));
+  if (!short || incomingSeeds(s,KIT) > 0 || spendableMoney(s) < MATERIALS[KIT].price+(s.expansionReserve??0)) return;
+  if (short.urgent) supplyRun(s,KIT);
+  else if (openTrip(s,KIT,MATERIALS)) authorizedSupplies(s,KIT,MATERIALS[KIT].price,()=>addToTrip(s,KIT));
+}
+
 function isFarmWork(s,op) {
   if (op.water) {
     const site = projectById(s,PROJECTS,op.site);
@@ -1268,9 +1279,26 @@ function countWorkday(s, r, dt) {
         item.seconds[r.id]=(item.seconds[r.id]||0)+dt;
       }
     }
-    recordDuty(s,r,r.outsideWork?(r.outsideWork.favour?'reciprocal':'paid'):op?.water?.service?'sanitation':op?.water?'water':op?.care?'care':'other',dt);
+    if(!r.outsideWork?.clinic)recordDuty(s,r,r.outsideWork?(r.outsideWork.favour?'reciprocal':'paid'):op?.water?.service?'sanitation':op?.water?'water':op?.care?'care':'other',dt);
   }
-  countWeariness(s, r, dt, working, arrivalOver(s));
+  countWeariness(s, r, dt, working&&!r.outsideWork?.clinic, arrivalOver(s));
+  if (working && !r.outsideWork && LABOUR.includes(r.action) && !onFoot(r) && workRisk(s, r, dt, () => riskyWork(s, r), {say, note: fieldNote})) stopWork(s, r);
+}
+// What they were doing when it happened, for the accident rules and the message.
+function riskyWork(s, r) {
+  const op = r.operation != null && s.operations?.find(o => o.id === r.operation), site = projectById(s,PROJECTS,op ? op.site : r.job);
+  const label = site ? ' at the ' + projectLabel(site,PROJECTS,s).replace(/^./, c => c.toLowerCase()) : '', carrying = !!r.cargo;
+  return {
+    carrying, outdoors: !op || !isIndoorWork(s, op),
+    field: r.job != null ? 'building' : op ? discipline(op, PROCESSES[op.recipe]) : undefined,
+    label: carrying ? 'carrying a load' : r.job != null ? 'building' + label : op?.farm ? 'working the field' : 'working' + label,
+  };
+}
+// They leave the building work and see to it. A load or a batch in hand is finished first, as always.
+function stopWork(s, r) {
+  if (r.cargo || r.operation != null || r.unpack) return;
+  r.job = null; r.workSpot = null; r.supplyGoal = null; r.linkJob = null; r.walk = []; r.target = null;
+  delete r.trackJob; delete r.removalJob;
 }
 const dayDone = (s, r) => r.workday?.day === clock(s.time).absoluteDay && r.workday.time >= (arrivalOver(s) ? WORKDAY_HOURS : ARRIVAL_HOURS) * HOUR;
 // Energy per second. A night's sleep covers a waking day with eight hours of building.
@@ -3305,7 +3333,7 @@ function pickupCrew(s,material,busy){
   // Leave the normal meal threshold (30) plus a five-point walking margin.
   // If no serving is in reach, keep emergency grocery pickups available.
   const available = s.people
-    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !carryingLoad(r) && !r.sleepUntil && !r.tentPhase && !r.needTask &&
+    .filter((r) => !onFoot(r) && !r.canoe && r.energy > 35 && r.action!=='town' && !r.outsideWork && !dayShiftDue(s,r) && !carryingLoad(r) && !laidUp(r) && !r.sleepUntil && !r.tentPhase && !r.needTask &&
       Object.entries(ensureNeeds(r)).every(([key,value])=>["food","meals"].includes(material)?(!['bladder','bowels','hygiene'].includes(key)||value>10):value>25));
   const drivers=available.filter(r=>r.needs.hunger>35 || !mealToTry(s,r))
     .sort((a,b)=>b.energy-a.energy+3*(level(b,'trading')-level(a,'trading')));
@@ -4412,12 +4440,13 @@ function chooseRestingPlace(s, r, i) {
   const choices = s.projects.filter(
     (p) =>
       !p.removal && !forGuests(p) && p.work >= PROJECTS[p.key].work &&
-      (PROJECTS[p.key].kind === "home" || p.key.startsWith("canvas-tent")) &&
+      (PROJECTS[p.key].kind === "home" || p.key.startsWith("canvas-tent") || p.key === CARE_ROOM && laidUp(r)) &&
       s.people.filter((other) => other !== r && (other.restSite === p.id || other.home === p.id))
         .length < (PROJECTS[p.key].beds || 2),
   );
   choices.sort(
     (a, b) =>
+      (b.key === CARE_ROOM) - (a.key === CARE_ROOM) ||
       (b.id === r.home) - (a.id === r.home) ||
       (PROJECTS[b.key].kind === "home") - (PROJECTS[a.key].kind === "home") ||
       Math.hypot(a.x - r.x, a.z - r.z) - Math.hypot(b.x - r.x, b.z - r.z),
@@ -5043,11 +5072,26 @@ const goatApi=s=>({
   label:p=>projectLabel(p,PROJECTS,s),
   say:text=>say(s,text),
 });
+const urgentErrand=s=>goatsAbroad(s)||careWaiting(s);
 const goatsAbroad=s=>sitesWhere(s,PROJECTS,isGoatPen).some(p=>p.strays?.seen);
+// A jug from the nearest tank that has it, filled on the way.
+function drinkingFrom(s,litres){
+  const node=nodeIndex(s.infrastructure).live.find(n=>n.enabled&&n.water[0]>=litres&&!['coop','goat_pasture','wetland'].includes(n.kind));
+  return !!node&&drinkWater(s,node.id,litres);
+}
 const errandApi=(s,i)=>({
   go,practise:(r,field,dt)=>practise(s,r,field,dt),begin:r=>clearDowntime(r),say:text=>say(s,text),
   label:p=>projectLabel(p,PROJECTS,s),
   site:id=>projectById(s,PROJECTS,id),
+  pantry:p=>mealShelf(s,p),
+  plate:(p,shelf)=>{
+    const site=shelf&&s.projects.find(o=>o.id===shelf&&!o.removal);
+    const plate=!(shelf&&!site)&&eatMeal(s,site||undefined,!site,p);
+    if(!plate)return 0;
+    journal(s).meals++;
+    return fullnessOf(plate);
+  },
+  water:n=>drinkingFrom(s,n),
   pens:()=>sitesWhere(s,PROJECTS,isGoatPen),
   free:o=>!onFoot(o)&&!o.cargo&&!o.operation&&!o.needTask&&!o.errand&&!o.sleepUntil&&!o.tentPhase&&!o.outsideWork&&!o.canoe&&o.action!=='town'&&o.energy>=30,
   home:(r,p)=>workSpot(s,r,p),
@@ -5139,7 +5183,7 @@ function planningStep(s, ctx) {
   if (checkSupplies) scheduleFarmWork(s);
   maintainFood(s);
   if (checkSupplies) maintainFuel(s);
-  if (checkSupplies) restockUpkeep(s);
+  if (checkSupplies) { restockUpkeep(s); restockFirstAid(s); }
   maintainWater(s);
   if(checkSupplies)dispatchCraftOrders(s,PROCESSES,craftApi);
   if(checkSupplies)runTargets(s,PROJECTS,PROCESSES,autonomyApi);
@@ -5665,7 +5709,7 @@ function carryToolBonus(s,r,dt) {
 function residentTurn(s, r, i, dt, needApi, village) {
   if(onFoot(r))return playedTurn(s,r,i,dt,needApi,village);
   // Someone who has put in a full day stops, and so does someone who needs time to themselves.
-  const stop = village.offDuty ? null : dayDone(s, r) ? 'done' : needsTimeOff(s, r) && !r.dayShiftBooked && !r.favourBooked ? 'rest' : null;
+  const stop = laidUp(r) ? 'bed' : village.offDuty ? null : dayDone(s, r) ? 'done' : needsTimeOff(s, r) && !r.dayShiftBooked && !r.favourBooked ? 'rest' : null;
   const pending = stop ? {...village, offDuty: stop} : village;
   const {removalsPending, constructionPending, operationsPending, animalCarePending, farmJobsPending} = pending;
   do {
@@ -5688,7 +5732,9 @@ function residentTurn(s, r, i, dt, needApi, village) {
         nodeIndex(s.infrastructure).live.some(n=>n.enabled&&['camp','home','eco_toilet'].includes(n.kind)&&
           toiletSpace(n)>=toiletWaste(s.infrastructure,n,r.needs.bladder<10?'bladder':'bowels')&&
           (n.kind!=='camp'||!s.gear||!(r.sleepUntil||r.tentPhase==='inside')||freeLatrine(s,r)));
-      const urgent=toiletUrgent || canDrink || (r.needs.hunger<15 && mealToTry(s,r));
+      // Someone resting by day gets up in good time. They are not fast asleep.
+      const inBed=laidUp(r)&&!r.sleepUntil&&r.tentPhase==='inside'&&(Math.min(r.needs.bladder,r.needs.bowels)<28||r.needs.hydration<45||r.needs.hunger<29&&mealToTry(s,r));
+      const urgent=toiletUrgent || canDrink || inBed || (r.needs.hunger<15 && mealToTry(s,r));
       if((r.sleepUntil || r.tentPhase==='inside') && urgent) {
         if(r.sleepUntil)r.resumeSleepUntil=r.sleepUntil;
         r.sleepUntil=null;
@@ -5707,7 +5753,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
         if (r.tentPhase === "inside") {
           r.energy = Math.min(100, r.energy + dt * (r.sleepUntil ? RESTING.sleep : RESTING.nap) * restFactor(s,r,PROJECTS) * leakRest(s,r,PROJECTS));
           const recovered = recoveryEnergy(s, r, constructionPending);
-          if ((r.sleepUntil ? s.time >= r.sleepUntil : r.energy >= recovered) || s.stage === "evening") {
+          if ((r.sleepUntil ? s.time >= r.sleepUntil : r.energy >= recovered && !laidUp(r)) || s.stage === "evening") {
             if(r.sleepUntil)wakeRested(s,r,PROJECTS);
             r.sleepUntil=null;
             r.tentPhase = "exit";
@@ -5757,6 +5803,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       if (r.energy < 25 && r.job && !r.cargo && !r.needTask) {
         r.walk=[]; r.target=null; r.job=null; r.supplyGoal=null;
       }
+      if (r.health?.hurt && !r.outsideWork) startClinicTrip(s,r,route,say);
       if (r.dayShiftBooked || r.favourBooked) startOutsideWork(s,r,route);
       if (r.walk.length) {
         const next = r.walk[0],
@@ -5766,7 +5813,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
           desiredSpeed =
             (r.cargo ? 0.72 : r.downtime?.kind==="shelter" ? 1.38 : 0.95) / surfaceCost(s,Math.round(r.x),Math.round(r.z)) *
             (r.cargo ? carryToolBonus(s,r,dt) : 1) *
-            (0.92 + rhythm(r.id) * 0.035) *
+            (0.92 + rhythm(r.id) * 0.035) * walkPace(r,r.cargo) *
             (r.energy < 35 ? 0.8 : 1),
           braking = r.walk.length === 1 ? Math.max(0.25, Math.min(1, d * 2)) : 1;
         r.moveSpeed = Math.min(
@@ -5827,7 +5874,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       if(r.stockRun){stockRunStep(s,r,i);continue;}
       if(r.errand&&errandTurn(s,r,dt,errandApi(s,i),[]))continue;
       if (
-        !r.cargo && (r.sleepUntil || r.energy < 25 ||
+        !r.cargo && (r.sleepUntil || r.energy < 25 || laidUp(r) ||
         (r.action === "rest" &&
           r.energy <
             recoveryEnergy(s, r, constructionPending)))
@@ -5874,7 +5921,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       // Off duty: what is in hand was finished above. Animals, a hungry or thirsty village
       // and, in rain, work under a roof still get done; everything else waits.
       if (pending.offDuty && !r.cargo && !r.outsideWork) {
-        if (goatsAbroad(s) && errandTurn(s,r,dt,errandApi(s,i),URGENT)) continue;
+        if (urgentErrand(s) && errandTurn(s,r,dt,errandApi(s,i),URGENT)) continue;
         if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
         // Feeding needs fresh water even when rain or night stops field work.
         if (animalCarePending && operationsPending && operationalWork(s,r,i,dt,true)) continue;
@@ -5889,7 +5936,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
       }
       let digging = false;
       if (!r.cargo && !r.operation && !r.outsideWork && !r.removalJob && r.action !== 'service') {
-        if (goatsAbroad(s) && errandTurn(s,r,dt,errandApi(s,i),URGENT)) continue;
+        if (urgentErrand(s) && errandTurn(s,r,dt,errandApi(s,i),URGENT)) continue;
         if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
         if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
@@ -6510,7 +6557,7 @@ function restoreState(text, fail) {
             p.id === r.restSite &&
             p.work >= PROJECTS[p.key].work &&
             (PROJECTS[p.key].kind === "home" ||
-              p.key.startsWith("canvas-tent")),
+              p.key.startsWith("canvas-tent") || p.key === CARE_ROOM),
         )
       )
         return fail('resident rest site');
@@ -6608,6 +6655,7 @@ function restoreState(text, fail) {
       ['Goats', () => validGoats(s,PROJECTS)],
       ['Errands', () => validErrands(s,MATERIALS)],
       ['Everyday places', () => validEveryday(s,MATERIALS)],
+      ['health', () => validHealth(s,PROJECTS)],
       ['FoodStorage', () => validFoodStorage(s,PROCESSES,MATERIALS)],
       ['ProductionAccounting', () => validProductionAccounting(s,PROCESSES)],
       ['Infrastructure', () => validInfrastructure(s)],

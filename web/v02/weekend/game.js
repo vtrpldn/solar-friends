@@ -134,6 +134,8 @@ import {disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.
 import {currentThought} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
 import {wellbeingLines} from './wellbeing.js';
+import {healthLines} from './health.js';
+import {renderHealth} from './health-ui.js';
 import { roadPicker } from "./road-picker.js";
 import { ROAD_FINISHES, roadFinish, finishStroke, resurface } from "./road-finishes.js";
 import { coveredRoadCells, roadConnections, villageRoad } from "./village-road.js";
@@ -3347,6 +3349,8 @@ function renderResidents() {
         follow.onclick=()=>{setPanel(null);management.open(plan.screen);};
         choices.lastElementChild.append(document.createElement('br'),follow);
         detail.append(choices);
+        const health=s.mode==='sandbox'?[]:healthLines(s,r);
+        if(health.length){paragraph('Health','h3','health');health.forEach(line=>paragraph(line));}
         const wellbeing=wellbeingLines(s,r);
         if(wellbeing.length){paragraph('How life here is going','h3','mood');wellbeing.forEach(line=>paragraph(line));}
         paragraph('On my mind','h3');paragraph(currentThought(s,r,PROJECTS));
@@ -3462,6 +3466,7 @@ function renderResidents() {
     }
     $("roster").append(div);
   }
+  renderHealth($("health-care"),s,()=>{persist();refreshUI();});
   renderCommunity(s,$("community-view"),()=>{setPanel(null);management.open('neighbours',{section:'roda'});});
 }
 
@@ -3827,6 +3832,7 @@ const lenses = installLenses({
 });
 function visitAlert({screen,options}) {
   if (screen === 'track') return trackUI.open(true);
+  if (screen === 'people') return setPanel('people');
   if (screen !== 'inspect') return management.open(screen,options);
   const site = s.projects.find(p => p.id === options.siteId);
   if (!site) return;

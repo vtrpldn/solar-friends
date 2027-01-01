@@ -1,5 +1,6 @@
 // What a resident is doing, why they chose it and what comes after, in their own words.
 // Everything is read from the state as it is; nothing here is stored or changes a choice.
+import {laidUp} from './health.js';
 import {counted} from './amounts.js';
 import {campLoads} from './portable-camp.js';
 import {calendar} from './weather.js';
@@ -22,6 +23,7 @@ const hours=n=>n<1?'under an hour':'about '+Math.round(n)+(Math.round(n)===1?' h
 // Why they stopped working, when it is the clock, the weather or their own limits that decided.
 function offDutyReason(s,r){
   if(r.offDuty==='rest')return 'I’ve worked for days without much time to myself. Today is for me.';
+  if(r.offDuty==='bed')return 'I’m resting until I feel better. The others can manage for now.';
   if(r.offDuty==='done')return 'I’ve put in a full day’s work.';
   if(r.offDuty==='rain')return 'It’s raining, so outdoor work waits.';
   return 'The working day is over.';
@@ -95,13 +97,13 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
   let why=!r.offDuty&&rows.some(o=>startable(o.p))?'I’m choosing what to do next.':'Nothing needs me right now.',next=later;
   if(task){
     why=needReason(r);
-  }else if(r.outsideWork)why='I have a commitment in town.';
+  }else if(r.outsideWork)why=r.outsideWork.clinic?'This cut needs the health post.':'I have a commitment in town.';
   else if(r.action==='town'){
     const trip=activeTrips(s).find(t=>t.person===r.id);
     why=trip?.saleOnly?'We have surplus to sell.':trip?.project||trip?.shipments?'A building is waiting for these materials.':'The village is short of something only the town sells.';
     next=trip?.phase==='unloading'?'Carry everything in. Then: '+later:'Drive home and unload.';
   }else if(r.tentPhase||r.sleepUntil||r.action==='rest'){
-    why=r.sleepUntil?'It’s time to sleep.':'I’m worn out. Energy is at '+Math.round(r.energy)+'%.';
+    why=r.sleepUntil?'It’s time to sleep.':laidUp(r)?'I’m resting until I feel better.':'I’m worn out. Energy is at '+Math.round(r.energy)+'%.';
     if(r.sleepUntil)next='Wake at about '+String(Math.floor(calendar(r.sleepUntil).hour)).padStart(2,'0')+':00.';
   }else if(unpacking){
     const item=campLoads(s)[r.unpack?.load];

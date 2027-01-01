@@ -8,6 +8,7 @@ import {meetingConcern, rememberShared} from './resident-mind.js';
 import {holdRoda, rodaStep, spoken, validRoda} from './roda.js';
 import {departuresStep} from './departures.js';
 import {wellbeingStep, validWellbeing} from './wellbeing.js';
+import {healthStep} from './health.js';
 import {profileFor} from './resident-personality.js';
 import {brl} from './money.js';
 import {countMoment} from './dreams.js';
@@ -422,6 +423,7 @@ export function communityStep(s, dt, defs, api) {
   const c = ensureCommunity(s), now = clock(s.time), voices = {say: api.say, note: fieldNote};
   departuresStep(s, c, voices);
   wellbeingStep(s, defs, voices);
+  healthStep(s, voices);
   farmsStep(s, api.say);
   // The seed bank's morning call: packets change hands when Cida reaches the seed house.
   for (const v of c.visits) if (!v.done && s.time >= v.at) { v.done = true; api.visit?.(s, v); }

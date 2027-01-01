@@ -8,6 +8,7 @@
 // contributions whoever cannot pay their part by Sunday goes to earn it.
 //
 // People on the garden water rota offer last. The offer is their own, so it needs no meeting.
+import {poorly} from './health.js';
 import {dayShiftOffer} from './outside-work.js';
 import {groceryPrice,payAhead,weekAhead} from './money-ahead.js';
 import {departureDay} from './village-life.js';
@@ -20,7 +21,7 @@ const wage=(s,r)=>{const {pay,fare}=dayShiftOffer(s,r);return pay-fare;};
 const onRota=(s,r)=>s.commons?.assigned.includes(r.id)?1:0;
 const free=s=>{
   const today=calendar(s.time).absoluteDay;
-  return s.people.filter(r=>!r.wellbeing?.ill&&!r.farewell&&r.declinedShift!==today&&
+  return s.people.filter(r=>!poorly(r)&&!r.farewell&&r.declinedShift!==today&&
     dayShiftOffer(s,r).available).sort((a,b)=>onRota(s,a)-onRota(s,b)||wage(s,b)-wage(s,a));
 };
 function book(r){r.dayShiftBooked=true;r.outsideWorkBlocked=null;}

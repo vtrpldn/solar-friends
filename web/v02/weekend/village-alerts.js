@@ -26,6 +26,8 @@ import {HOUR} from './weather.js';
 import {undecided} from './roda-choices.js';
 import {ARRIVE, openPlaces} from './guest-stays.js';
 import {trackWorks} from './track-works.js';
+import {hurtOf, laidUp, needsClinic, unwellText} from './health.js';
+import {careText} from './health-ui.js';
 import {stuckDecision} from './commons-policy.js';
 
 const names = residents => residents.map(r => r.name).join(', ');
@@ -183,6 +185,9 @@ export function villageAlerts(s, needs) {
       'They will decide on Day ' + (leaving.wellbeing.leaving.decide + 1) + ' unless things get better.', 'See what they need', 'neighbours', {section: 'roda'});
     else if (waiting.length) add('roda', false, waiting.length === 1 ? 'The roda has a question for you' : 'The roda has ' + waiting.length + ' questions for you',
       names(waiting.map(item => s.people.find(r => r.id === item.speaker))) + ' asked for a decision before next Sunday.', 'Answer', 'neighbours', {section: 'roda'});
+    const hurt = s.people.filter(r => hurtOf(r) && (laidUp(r) || needsClinic(s, r)));
+    if (hurt.length) add('hurt', false, hurt.length === 1 ? hurt[0].name + ' is hurt' : hurt.length + ' residents are hurt',
+      hurt.map(r => `${r.name}: ${unwellText(r).toLowerCase()}, ${careText(s, r)}`).join(' · ') + '.', 'See who needs care', 'people');
     const ill = s.people.filter(r => r.wellbeing?.ill);
     if (ill.length) add('illness', false, ill.length === 1 ? ill[0].name + ' is ill' : ill.length + ' residents are ill',
       names(ill) + (ill.length === 1 ? ' works' : ' work') + (ill.every(r => r.wellbeing.ill.cause === 'diet') ? ' slowly until there is fruit or vegetables with other food every day.' : ' slowly until rested, fed and watered.'), 'Check needs', ill.some(r => ['food', 'rest', 'diet'].includes(r.wellbeing.ill.cause)) ? 'food' : 'water');

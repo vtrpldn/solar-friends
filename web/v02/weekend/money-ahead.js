@@ -37,7 +37,7 @@ export function payAhead(s,r,days=7){
     const at=day-today+(LEAVES+hours+COMMUTE_HOURS-hour)/24;
     if(at<=days)pays.push({in:Math.max(0,at),net:amount,amount:toVillage(s,amount)});
   };
-  if(work&&!work.favour){
+  if(work&&!work.favour&&!work.clinic){
     const job=OUTSIDE_JOBS[r.id], hours=work.fullDay?FULL_DAY_HOURS:job.hours;
     add(work.day,hours,job.pay*hours/job.hours-(work.fareDue?COMMUTE_FARE:0));
   }

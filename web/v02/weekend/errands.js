@@ -5,10 +5,11 @@ import {goatErrand} from './goat-escapes.js';
 import {stallErrand} from './honesty-stall.js';
 import {swapErrand} from './swap-corner.js';
 import {plotErrand} from './own-plots.js';
+import {careErrand,validCare} from './care-visits.js';
 
-export const ERRANDS={goats:goatErrand,stall:stallErrand,swap:swapErrand,plot:plotErrand};
-// Animals come first: they are fetched before other work and after hours too.
-export const URGENT=['goats'];
+export const ERRANDS={goats:goatErrand,stall:stallErrand,swap:swapErrand,plot:plotErrand,care:careErrand};
+// People who are hurt or ill come first, then animals: before other work and after hours too.
+export const URGENT=['care','goats'];
 // Walks for the daytime, once the day's pressing work is in hand.
 export const EVERYDAY_WALKS=['stall','swap'];
 
@@ -45,7 +46,8 @@ export function validErrands(s,materials){
  return s.people.every(r=>{
   const job=r.errand;
   if(job===undefined)return true;
-  if(!job||!Object.hasOwn(ERRANDS,job.kind)||!s.projects.some(p=>p.id===job.site))return false;
+  if(!job||!Object.hasOwn(ERRANDS,job.kind)||job.kind!=='care'&&!s.projects.some(p=>p.id===job.site))return false;
+  if(job.kind==='care'&&!validCare(s,job))return false;
   if(job.list!==undefined&&!(Array.isArray(job.list)&&job.list.every(g=>Object.hasOwn(materials,g?.id)&&Number.isInteger(g.n)&&g.n>0)))return false;
   return job.goods===undefined||Array.isArray(job.goods)&&job.goods.length<=8&&job.goods.every(g=>validGoods(g,materials));
  });

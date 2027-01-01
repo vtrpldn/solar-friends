@@ -46,6 +46,7 @@ export function removeResident(s, c, r, {say, note}) {
     if (p.downtime?.companion === id) p.downtime = null;
     rememberShared(s, p, `${r.name} left the village. I keep looking for them at supper.`);
   }
+  for (const p of s.people) if (p.errand?.patient === id) { delete p.errand; p.cargo = false; }
   removeTies(s, id);
   for (const p of s.projects) if (p.guests) p.guests = p.guests.filter(v => v !== id);
   for (const e of s.fieldNotes?.entries || []) e.people = e.people.filter(v => v !== id);

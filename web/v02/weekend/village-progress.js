@@ -1,5 +1,6 @@
 // Only observations made during play are recorded. Old saves start where
 // they were opened, without inventing a founding date or past performance.
+import {poorly} from './health.js';
 import {closeDining,validDining} from './meal-evidence.js';
 import {calendar,DAY,HOUR} from './weather.js';
 import {foodPortions} from './food-storage.js';
@@ -49,7 +50,7 @@ export function observeDay(s){
   const used=s.infrastructure?.account?.consumed??0;
   const record={
     day:j.day,foodBought:j.foodBought||0,dining:closeDining(s),hungryTime:j.hungryTime||0,diet:s.diet||{},complete:day===j.day+1&&j.since<=s.time-DAY+1e-6,meals:j.meals,food,people,water,grid,used,
-    illness:s.people.filter(r=>r.wellbeing?.ill).map(r=>r.name),
+    illness:s.people.filter(poorly).map(r=>r.name),
     river:s.nature?.clean??null,curtailed:s.infrastructure?.account?.curtailed??0,
     generated:s.infrastructure?.account?.generated??0,
     hungry:!!j.hungry,unmet:!!j.unmet,cover:s.nature?.corridor??0,

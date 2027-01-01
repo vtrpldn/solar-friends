@@ -34,7 +34,7 @@ export const SITE_HOURS={
   kiln:[40,'lined chamber, grate and flue'],earthworks:[3,'bench, screens and moulds'],press:[4,'press bolted to a base'],
   'bamboo-tank':[4,'tank, racks and pipes'],sorting:[6,'bays and a bench'],'solar-dryer':[10,'glazed cabinet and trays'],
   'honesty-stall':[5,'open shelf under a roof sheet'],'swap-corner':[8,'table, benches and a small roof'],
-  'shared-fridge':[5,'fridge under a small roof, wired in'],'own-plots':[10,'four edged beds, first digging and paths'],
+  'shared-fridge':[5,'fridge under a small roof, wired in'],'care-room':building(16),'herb-bed':[3,'one edged bed, digging and planting'],'own-plots':[10,'four edged beds, first digging and paths'],
   'camp-kitchen':[8,'clay stove, bench and lean-to'],'covered-stores':[8,'raised rack and sheet roof'],'food-safe':[4,'screened cupboard on legs'],
   redario:[10,'posts, shade and hammocks'],cineclube:[10,'screen frame, shade and seats'],
   'exercise-garden':[16,'bars, logs and stretching deck'],'painting-garden':[6,'easels and shade'],

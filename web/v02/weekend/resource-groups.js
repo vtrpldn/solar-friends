@@ -24,7 +24,7 @@ export const RESOURCE_GROUPS = [
       "batteries",
       "cooling",
       "pumps",
-      "wheel_kit", "tool_heads", "repair_supplies", "soap",
+      "wheel_kit", "tool_heads", "repair_supplies", "soap", "first_aid",
     ],
   },
   {

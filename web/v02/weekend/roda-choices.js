@@ -1,5 +1,6 @@
 // The answers a player can give at the roda, and what each one does.
 // Most run for a week. A promise is only kept when the thing asked for is there.
+import {poorly} from './health.js';
 import {gate} from './commons.js';
 import {wellbeing} from './wellbeing.js';
 import {eventSites, eventDays, planEvent, planError, clock} from './village-life.js';
@@ -17,7 +18,7 @@ const festaPlan = (s, defs) => {
   const day = eventDays(s, 'festa', 7).find(day => !planError(s, 'festa', {site: site?.id, day, guests: 0}, defs));
   return {site: site?.id, day, guests: 0};
 };
-const earners = s => s.people.filter(r => !r.wellbeing?.ill && !r.farewell && dayShiftOffer(s, r).available)
+const earners = s => s.people.filter(r => !poorly(r) && !r.farewell && dayShiftOffer(s, r).available)
   .sort((a, b) => dayShiftOffer(s, b).pay - dayShiftOffer(s, a).pay || b.energy - a.energy).slice(0, 2);
 
 const missingText = s => { const {missing} = villageDiet(s); return missing.length ? groupList(missing.slice(0, 3)) : 'a wider mix of food'; };

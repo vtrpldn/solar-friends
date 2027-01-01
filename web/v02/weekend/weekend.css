@@ -1955,6 +1955,14 @@ body[data-panorama] > :not(#world) { display: none !important; }
   margin-block: 16px;
 }
 .resident-practice progress { display: block; margin-top: 5px; }
+#health-care { margin:0 0 12px; padding:10px 12px; background:#fbf3de; border:1px solid #d8ccaa; font-size:13px; line-height:1.45; color:#385943; }
+#health-care h3 { margin:0 0 4px; }
+#health-care :is(p, ul) { margin:0 0 8px; }
+#health-care ul { padding-left:18px; }
+#health-care .health-choices { display:flex; flex-wrap:wrap; gap:6px 24px; }
+#health-care .health-choice { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
+#health-care .health-choice button { padding:3px 10px; }
+#health-care .health-choice [aria-pressed=true] { background:#385943; color:#fffbec; }
 #community-view { font-size:14px; color:#385943; }
 #community-view p { margin:0 0 10px; font-weight:600; white-space:pre-wrap; }
 #community-view input, #people #community-view select { border:1px solid #b9aa84; background:#fffbec; padding:7px 10px; border-radius:10px; font:inherit; width:auto; margin-right:6px; }

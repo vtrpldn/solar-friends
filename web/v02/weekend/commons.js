@@ -1,6 +1,7 @@
 // A proposal is permission to perform one exact action. It neither modifies a
 // project nor reserves a bed. The simulation checks physical feasibility again
 // when it calls implement, at normal speed and during Advance days.
+import {poorly} from './health.js';
 import {calendar,DAY,HOUR} from './weather.js';
 import {householdWater} from './reserve.js';
 import {keeperOf,profileFor} from './resident-personality.js';
@@ -26,7 +27,7 @@ const copy=data=>JSON.parse(JSON.stringify(data));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const voters=s=>s.people.filter(r=>!r.farewell);
 const memberIds=s=>voters(s).map(r=>r.id);
-const available=r=>!r.farewell&&!r.wellbeing?.leaving&&!r.wellbeing?.ill;
+const available=r=>!r.farewell&&!r.wellbeing?.leaving&&!poorly(r);
 const aside=answer=>answer?.startsWith('Stand aside');
 const objection=answer=>answer&&answer!=='yes'&&!aside(answer);
 const insert=(array,row,max=32)=>{array.unshift(row);if(array.length>max)array.length=max;};

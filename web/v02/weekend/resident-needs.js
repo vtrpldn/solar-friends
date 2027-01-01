@@ -12,6 +12,7 @@ import {gatheringFor,attend} from './village-life.js';
 import {foodPortions,eatMeal} from './food-storage.js';
 import {fullnessOf} from './diet.js';
 import {profileFor,leisureRank} from './resident-personality.js';
+import {laidUp} from './health.js';
 import {breakThreshold} from './wellbeing.js';
 import {enjoyHobby,committed, conversationPartners, conversationFor, finishConversation, finishPersonalTime} from './resident-mind.js';
 import {ensureHydrology,extractWater} from './hydrology.js';
@@ -125,14 +126,14 @@ export function chooseNeed(s,r,i,api) {
  const supper=hour>=18&&hour<24&&n.hunger<42&&foodPortions(s)>=s.people.length&&
    (r.lastMealAt==null||s.time-r.lastMealAt>=400);
  const threshold=k=>breakThreshold(s,r,k,k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt-(makingAmends(s,r)?10:0) : k==='hunger' && earlyMeal ? 80 : k==='hunger' && supper ? 42 : 30);
- const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n,r);
+ const physicalOnly=laidUp(r) || r.outsideWork || r.energy<25 || urgentNeed(s,n,r);
  const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
    (k!=='social' || (r.mind?.quietUntil||0)<=s.time))
    .sort((a,b)=>(physical.includes(b)&&n[b]<15?1:0)-(physical.includes(a)&&n[a]<15?1:0)||n[a]/threshold(a)-n[b]/threshold(b)||(b==='hydration')-(a==='hydration'));
  // A festa, the roda or a course to teach comes before work, after bodily needs.
  const gathering=gatheringFor(s,r);
  // Only a pressing bodily need keeps a friend away: wanting dinner or a drink soon does not.
- if(gathering && r.energy>=25 && !r.outsideWork && !physical.some(k=>n[k]<25)){
+ if(gathering && !laidUp(r) && r.energy>=25 && !r.outsideWork && !physical.some(k=>n[k]<25)){
   // Performers use the same reachable, reserved positions as a casual
   // visit. Friends without a stage position dance around the gathering.
   const station=gathering.venue && reserveLeisure(s,r,gathering.venue,api.route);

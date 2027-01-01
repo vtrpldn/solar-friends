@@ -14,6 +14,7 @@ import {calendar, DAY, HOUR} from './weather.js';
 import {roadExit} from './road-layout.js';
 import {settleFavour, departureDay, teachingOn} from './village-life.js';
 import {FARMS} from './neighbours.js';
+import {laidUp, needsClinic, needsStitches, hurtOf} from './health.js';
 import {keeps, sharing, takeWage, treat} from './resident-money.js';
 
 // Campinas, 2026. See docs/economy-work.md for the construction agreement,
@@ -59,7 +60,11 @@ function commuteMinutes(s, bicycle, farm) {
   if (bicycle) return km / CYCLING_KMH * 60;
   return km / BUS_KMH * 60 + 2 * BUS_WAIT_MINUTES;
 }
+// The wait, the nurse and the doctor: an estimate, docs/health.md.
+export const CLINIC_HOURS = 2, AMBULANCE_MINUTES = 30;
+const clinicDuration = (s, work) => (CLINIC_HOURS + (work.ambulance ? AMBULANCE_MINUTES / 60 + commuteMinutes(s) / 120 : commuteMinutes(s) / 60)) * HOUR;
 function shiftDuration(s, job, work) {
+  if (work.clinic) return clinicDuration(s, work);
   return (shiftHours(job, work.fullDay) + commuteMinutes(s, work.bicycle, work.farm) / 60) * HOUR;
 }
 
@@ -86,6 +91,7 @@ export function outsideWorkText(r) {
 
 function departureBlocker(s, r) {
   if (r.action === 'town') return 'Finishing a town trip.';
+  if (laidUp(r)) return 'Resting in bed until they are better.';
   // A completed batch can enter the return phase one tick before its worker
   // takes the first load. Keep that physical handoff with the worker.
   if(r.canoe)return 'Fishing offshore. Wait for the canoe to return.';
@@ -128,6 +134,9 @@ export function dayShiftOffer(s, r) {
   const offer = {job: job.name, hours: shiftHours(job, fullDay), pay: shiftPay(job, fullDay),
     fare: bicycle ? 0 : COMMUTE_FARE, day, bicycle, travelMinutes: commuteMinutes(s, bicycle, work?.farm || r.favourBooked)};
 
+  if (work?.clinic) {
+    return {...offer, status: 'clinic', available: false, job: 'Health post', pay: 0, fare: work.ambulance ? 0 : COMMUTE_FARE, reason: 'At the health post in town.'};
+  }
   if (favour) {
     return {...offer, status: 'favour', available: false, job: 'A day at ' + FARMS[work?.farm || r.favourBooked].name, pay: 0, fare: 0,
       reason: work ? 'Giving a day of work at ' + FARMS[work.farm].name + '.' : 'Already booked for a day at ' + FARMS[r.favourBooked].name + '.'};
@@ -224,6 +233,39 @@ export function startOutsideWork(s, r, route) {
   return true;
 }
 
+// The public health post stitches and treats for nothing. A deep cut goes at once, an infected one in
+// the morning. They take the bus by day; at night, or with no money for the fare, the ambulance comes.
+export function startClinicTrip(s, r, route, say) {
+  if (r.outsideWork || s.mode === 'sandbox' || s.stage !== 'playing' || !needsClinic(s, r)) return false;
+  if (r.cargo || r.canoe || r.action === 'town' || r.tentPhase || r.needTask || r.errand?.goods?.length || r.stockRun?.picked) return false;
+  const {hour, absoluteDay} = calendar(s.time), day = hour >= 5 && hour < 20;
+  if (!day && !needsStitches(s, r)) return false;
+  const exit = {...roadExit(s)}, path = route(s, r, exit);
+  if (!path) return false;
+  const ambulance = !day || spendableMoney(s) < COMMUTE_FARE, why = needsStitches(s, r) ? 'a deep cut' : 'an infected cut';
+  if (!ambulance) transact(s, -COMMUTE_FARE, 'commuting', `${r.name}: bus to the health post`);
+  for (const job of s.upkeep?.jobs || []) if (job.person === r.id && !job.done) delete job.person;
+  clearDowntime(r);
+  Object.assign(r, {job: null, operation: null, linkJob: null, workSpot: null, supplyGoal: null, needBlocked: null, lookAt: null, restSite: null, sleepUntil: null, walk: path, target: roadExit(s), action: 'walk'});
+  delete r.removalJob; delete r.errand; delete r.stockRun; delete r.resumeSleepUntil; delete r.dayShiftBooked;
+  r.outsideWork = {phase: 'outbound', day: absoluteDay, exit, clinic: true, ...(ambulance ? {ambulance: true} : {})};
+  r.lastOutsideDay = absoluteDay;
+  say(s, `${r.name} is going to the health post${ambulance ? ' by ambulance' : ''} with ${why}.`);
+  return true;
+}
+function treated(s, r, say) {
+  const hurt = hurtOf(r);
+  r.outsideWork = null;
+  r.action = 'idle';
+  if (!hurt) return;
+  // Stitched if they got there in time; cleaned, covered and given what an infection needs either way.
+  if (hurt.deep && !hurt.stitched && s.time - hurt.since < DAY) hurt.stitched = s.time;
+  if (hurt.infected) hurt.treated = s.time;
+  hurt.dressed = s.time;
+  hurt.covered = true;
+  say(s, `${r.name} is back from the health post ${hurt.stitched === s.time ? 'with stitches' : 'with antibiotics and a clean dressing'}. Treatment there is free.`);
+}
+
 export function outsideWorkStep(s, r, dt, go, say, format) {
   const work = r.outsideWork;
   const job = OUTSIDE_JOBS[r.id];
@@ -236,7 +278,7 @@ export function outsideWorkStep(s, r, dt, go, say, format) {
     }
   } else if (work.phase === 'away') {
     r.action = 'outside';
-    if(!work.mealProvided&&s.time>=work.until-shiftDuration(s,job,work)/2){
+    if(!work.clinic&&!work.mealProvided&&s.time>=work.until-shiftDuration(s,job,work)/2){
       awayMeal(s,r);
       work.mealProvided=true;
     }
@@ -256,6 +298,7 @@ export function outsideWorkStep(s, r, dt, go, say, format) {
   } else {
     r.action = 'walk';
     if (!go(s, r, s.stock)) return;
+    if (work.clinic) { treated(s, r, say); return; }
     if (work.favour) {
       r.outsideWork = null;
       r.action = 'idle';
@@ -313,6 +356,7 @@ export function validOutsideWork(s) {
     if (work.bicycle !== undefined && (typeof work.bicycle !== 'boolean' || (work.bicycle && (work.favour || work.fareDue)))) return false;
     if (work.fareDue !== undefined && typeof work.fareDue !== 'boolean') return false;
     if (work.favour !== undefined && (typeof work.favour !== 'boolean' || (work.favour && work.fareDue))) return false;
+    if (work.clinic !== undefined && (work.clinic !== true || work.favour || work.exports || work.bicycle || work.fareDue || ![undefined, true].includes(work.ambulance))) return false;
     if (!!work.favour !== !!FARMS[work.farm] || (!work.favour && work.farm !== undefined)) return false;
     if (!Number.isInteger(work.day) || work.day !== r.lastOutsideDay || work.exit?.x !== roadExit(s).x || work.exit?.z !== roadExit(s).z) return false;
     if (work.tradeSettled !== undefined && (!work.exports || typeof work.tradeSettled !== 'boolean')) return false;

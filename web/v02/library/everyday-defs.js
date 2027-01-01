@@ -20,4 +20,14 @@ export const EVERYDAY_PLACES = {
     materials: {wood: 4, compost: 2},
     description: 'Four small beds. Residents take one each, choose what to grow and look after it in their free time. Harvests go to the shared stores.',
   },
+  'care-room': {
+    name: 'Care room', size: [2, 2], category: 'Community',
+    materials: {wood: 8, planks: 8, roofing: 2, hardware: 3},
+    description: 'A quiet room with two beds and a medicine cabinet. Anyone who is hurt or ill rests here, so friends have a short walk and nobody else in the house catches their cold.',
+  },
+  'herb-bed': {
+    name: 'Medicinal herb bed', size: [2, 1], category: 'Food',
+    materials: {wood: 2, compost: 2, seedlings: 1},
+    description: 'Guaco, marigold and aloe in a raised bed. Once grown, guaco makes a tea that eases a cough. It does not end a cold any sooner.',
+  },
 };

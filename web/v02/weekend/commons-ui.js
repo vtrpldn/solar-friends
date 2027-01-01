@@ -1,4 +1,5 @@
 // The agreement and what the village is deciding, inside Neighbours → Weekly roda.
+import {poorly} from './health.js';
 import {targets,defaults,found,gate,whenHeard} from './commons.js';
 import {householdWater} from './reserve.js';
 import {brl} from './money.js';
@@ -53,7 +54,7 @@ function waterRota(parent,s,c,submit){
   portrait(option,r.id);
   const copy=add(option,'span');
   add(copy,'strong',r.name);
-  add(copy,'span',r.wellbeing?.ill?'Recovering':r.outsideJobEnabled?'Works in town on weekdays':'In the village all week');
+  add(copy,'span',poorly(r)?'Recovering':r.outsideJobEnabled?'Works in town on weekdays':'In the village all week');
   return {id:r.id,box};
  });
  action(row(parent),'Ask them',()=>{

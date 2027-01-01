@@ -9,8 +9,8 @@ export function isBuildOption(key, definition) {
   return !definition.natural && !retired.has(key);
 }
 const groups = {
-  'Homes & shelter': ['home', 'shed', 'carport', 'rain-shelter', 'canvas-tent-teal', 'canvas-tent-ochre'],
-  'Food & farming': ['fishing-pier', 'kitchen', 'camp-kitchen', 'food-safe', 'garden', 'greenhouse', 'grove', 'orchard', 'quintal', 'seed-house', 'solar-dryer', 'coffee', 'compost', 'seedling-bench', 'own-plots', 'shared-fridge', 'honesty-stall'],
+  'Homes & shelter': ['home', 'shed', 'carport', 'rain-shelter', 'care-room', 'canvas-tent-teal', 'canvas-tent-ochre'],
+  'Food & farming': ['fishing-pier', 'kitchen', 'camp-kitchen', 'food-safe', 'garden', 'greenhouse', 'grove', 'orchard', 'quintal', 'seed-house', 'solar-dryer', 'coffee', 'compost', 'seedling-bench', 'own-plots', 'herb-bed', 'shared-fridge', 'honesty-stall'],
   Animals: ['coop', 'goat_pasture', 'apiary'],
   'Water & sanitation': ['water-storage', 'calcadao', 'well', 'groundwater-well', 'water-pump', 'rain-barrel', 'wash-station', 'eco_toilet', 'wetland', 'banana_treatment', 'biodigester', 'clothesline'],
   Power: ['solar_farm', 'hydro', 'streetlight', 'supply-6'],

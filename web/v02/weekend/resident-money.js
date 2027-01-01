@@ -6,6 +6,7 @@
 // people who left. Everything here is in whole centavos. Nothing appears from nowhere: money comes
 // from a wage or a loan and every real that changes hands leaves another purse.
 // Rules, sources and which figures are estimates: docs/resident-money.md
+import {poorly} from './health.js';
 import {calendar} from './weather.js';
 import {brl} from './money.js';
 import {recentDays,transact} from './finances.js';
@@ -86,7 +87,7 @@ export function treat(s,r,say){
 // ---- What members pay in
 export const weeklyDue=s=>sharing(s).way==='equal'?Math.round(sharing(s).weekly*100):0;
 // Nobody pays in the week they arrive, the founders' first week included.
-const excused=(s,r)=>!!r.wellbeing?.ill||(r.joinedWeek??0)===Math.floor(today(s)/7);
+const excused=(s,r)=>poorly(r)||(r.joinedWeek??0)===Math.floor(today(s)/7);
 export const daysToSettle=s=>{
  const {absoluteDay,hour}=calendar(s.time),left=6-absoluteDay%7;
  return (left||hour<SETTLE_HOUR?left:7);
