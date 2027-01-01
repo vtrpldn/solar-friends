@@ -30,7 +30,7 @@ The diet is wrong when the score is 35 or less, or fruit or vegetables were eate
 - **At the shelf** residents weigh the walk against the plate: food in its last 16 hours counts more as time runs out, and so does a group they have not had today or lately. Before, everyone went to whichever shelf spoiled first, which often sent the whole village to one house.
 - **Cooks** first use what spoils within a day, then the crop that brings something the table lacks.
 - **Own plots** are sown with what their owner has been missing, if there is seed.
-- **At the roda** they ask for something different. The answers are mixed groceries (half an order when meals get narrow, even with full shelves) or a promise to grow what is missing within 90 days.
+- **At the roda** they ask for something different. The answers are mixed groceries (half an order when meals get narrow, even with full shelves, once savings can pay for it; friends lend their own money only when food is short) or a promise to grow what is missing within 90 days.
 - **Building order:** when half the residents are tired of the food, hens, goats, fishing and fruit count as missing basics.
 
 ## Left simple

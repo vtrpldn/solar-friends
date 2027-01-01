@@ -61,7 +61,8 @@ assert.equal(half.trip?.quantity,6);
 assert.equal(half.money,0);
 const work=hungry();
 assert(requestDayShift(work,work.people[0]));
-advanceUntil(work,()=>work.finances?.categories.outsideWork>0,{seconds:2*DAY,dt:.5,message:'wages'});
+// Wages belong to whoever earned them, and go to savings only as a loan for food.
+advanceUntil(work,()=>work.people[0].purse?.own>0,{seconds:2*DAY,dt:.5,message:'wages'});
 advanceUntil(work,()=>work.people.some(r=>r.needs.hunger>25)&&work.finances.categories.household<0,{seconds:DAY,dt:.5,message:'grocery order'});
 advanceUntil(work,()=>work.people.every(r=>r.needs.hunger>0),{seconds:DAY,dt:.5,message:'everyone eats'});
 assert(restore(save(work)));

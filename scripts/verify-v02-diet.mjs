@@ -11,6 +11,7 @@ import {holdRoda} from '../web/v02/weekend/roda.js';
 import {choicesFor} from '../web/v02/weekend/roda-choices.js';
 import {villageShortages} from '../web/v02/weekend/build-order.js';
 import {setFoodPlan} from '../web/v02/weekend/community-actions.js';
+import {ensureShares, purseOf} from '../web/v02/weekend/resident-money.js';
 import {DAY, HOUR, advanceUntil, village} from './fixtures.mjs';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} should be ${b}`);
@@ -143,6 +144,18 @@ for (const wanted of [false, true]) {
   const trip = () => [s.trip, s.secondTrip, s.delivery].find(t => t?.material === 'food');
   if (wanted) {advanceUntil(s, trip, {seconds: DAY, message: 'a mixed order'}); assert.equal(trip().quantity, 6);}
   else assert.throws(() => advanceUntil(s, trip, {seconds: DAY / 2}));
+}
+// Friends lend their own money when food is short, never for a more varied table.
+for (const empty of [true, false]) {
+  const {s} = village({money: 5, materials: {food: 0, meals: 0}});
+  delete s.foodStorage; live(s, 7, [{staples: 1}]);
+  ensureShares(s);
+  for (const r of s.people) purseOf(r).own = 50_000;
+  if (!empty) foodChange(s, 'meals', 60, [{n: 60, expires: s.time + 60 * DAY, preserved: true, groups: {staples: 1}}]);
+  Object.assign(s, {mixedShopping: true, nextFoodCheck: 0});
+  const lent = () => s.shares.loans.length > 0;
+  if (empty) advanceUntil(s, lent, {seconds: DAY / 4, message: 'a loan for food'});
+  else assert.throws(() => advanceUntil(s, lent, {seconds: DAY / 2}));
 }
 // Saves keep the record and refuse a broken one.
 {
