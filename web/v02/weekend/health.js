@@ -27,10 +27,10 @@ const PACE={cut:.9,deep:.6,sprain:.55,strain:.65,cold:.8,infected:.6},TEA_PACE=.
 const BED={deep:2*DAY,sprain:3*DAY,strain:DAY,cold:DAY,ill:DAY};
 // Colds: caught from a day among people in town, or from someone indoors with you at night.
 export const TOWN_COLD=.0015,SEASON={winter:1.6,rest:.7};
-export const SHARED_ROOM=.1,SAME_VILLAGE=.012,INCUBATION=2*DAY,CATCHING=3*DAY,IMMUNE=60*DAY;
+export const SHARED_ROOM=.06,SAME_VILLAGE=.012,INCUBATION=2*DAY,CATCHING=3*DAY,IMMUNE=60*DAY;
 export const TEA_LASTS=DAY;
 export const SUPPLY_TARGETS=[0,6,12];
-export const HERBS_READY=90,SPRIGS_PER_DAY=.35,SPRIGS_MOST=12;
+export const HERBS_READY=180,SPRIGS_PER_DAY=.35,SPRIGS_MOST=12;
 const SOIL=20,THIRST=1.5;
 
 const story=s=>s.mode!=='sandbox'&&s.stage==='playing';

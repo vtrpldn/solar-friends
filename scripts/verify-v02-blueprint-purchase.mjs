@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {plan, tick, blueprintPurchase, PROJECTS, save, restore, materialCount} from '../web/v02/weekend/simulation.js';
 import {village,advance} from './fixtures.mjs';
 function fresh(){
- return village({seed:0,camp:'clearing',fast:false,grid:false,money:10000,wood:0,zero:true,materials:{food:15,meals:25}}).s;
+ return village({firstAid:0,seed:0,camp:'clearing',fast:false,grid:false,money:10000,wood:0,zero:true,materials:{food:15,meals:25}}).s;
 }
 const s=fresh(), quote=blueprintPurchase(s,'shelter');
 assert(quote.cost>0 && Object.keys(quote.items).length>1);

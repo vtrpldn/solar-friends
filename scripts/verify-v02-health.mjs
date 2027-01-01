@@ -114,9 +114,9 @@ for (const broke of [false, true]) {
   const days = (r.health.coldOver - 0) / DAY; assert.ok(days > 3.5 && days < 8, `a cold lasts about a week: ${days}`);
   reload(s);
 }
-// --- Herbs take a season to settle and grow slower when it is dry. ---
+// --- Herbs take about half a year to settle and grow slower when it is dry. ---
 {
-  const grow = rain => { const {s, sites: [p]} = village({buildings: ['herb-bed']}); s.weather = {...s.weather, rainMmPerHour: rain}; for (let d = 0; d < 120; d++) H.herbStep(s, [p], DAY); return p.herbs; };
+  const grow = rain => { const {s, sites: [p]} = village({buildings: ['herb-bed']}); s.weather = {...s.weather, rainMmPerHour: rain}; for (let d = 0; d < 240; d++) H.herbStep(s, [p], DAY); return p.herbs; };
   const wet = grow(.3), dry = grow(0);
   assert.ok(wet.sprigs > 3); assert.ok(dry.age < wet.age + .01 && dry.sprigs < wet.sprigs / 2);
 }

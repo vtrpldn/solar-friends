@@ -16,7 +16,7 @@ import * as money from '../web/v02/weekend/resident-money.js';
 const clean=s=>assert.equal(restoreWithReason(save(s)).error??null,null);
 const cents=n=>Math.round(n*100);
 const purses=s=>s.people.reduce((n,r)=>n+money.own(r),0);
-const start=o=>{const {s}=village({materials:{food:200},...o});tick(s,.1);return s;};
+const start=o=>{const {s}=village({firstAid:0,materials:{food:200},...o});tick(s,.1);return s;};
 const share=(s,rule)=>Object.assign(s.shares.rule,rule);
 const at=(day,hour)=>day*DAY+(hour-9)*HOUR;      // day 0 begins at 09:00
 const ledger=s=>{const f=financeSummary(s);assert.equal(cents(f.opening+f.net),cents(s.money),'the ledger explains the savings');};

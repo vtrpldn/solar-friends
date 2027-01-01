@@ -15,7 +15,7 @@ const herbBed=(s,r,api)=>api.sites(HERB_BED).filter(p=>!p.removal&&p.herbs?.spri
 const pause=(s,p)=>s.time<(p.health.careRetry||0);
 // Is there anything a visit would bring today?
 function visitDue(s,p){
- return !away(p)&&!pause(s,p)&&!attended(s,p)&&(laidUp(p)&&(needsVisit(s,p)||needsDressing(s,p)));
+ return laidUp(p)&&!away(p)&&!pause(s,p)&&!attended(s,p)&&(needsVisit(s,p)||needsDressing(s,p));
 }
 /** Cheap enough to ask every tick, before anyone looks for a route. */
 export const careWaiting=s=>s.people.some(p=>p.health&&(visitDue(s,p)||!laidUp(p)&&!away(p)&&!pause(s,p)&&(needsDressing(s,p)||needsTea(s,p))));

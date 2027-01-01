@@ -7,7 +7,7 @@ import {craftAllowance} from '../web/v02/weekend/craft-shopping.js';
 import {EQUIPMENT_LIFE,equipmentState} from '../web/v02/weekend/equipment.js';
 
 function fixture(materials={},buildings=[]){
-  const {s,sites:[bench]}=village({seed:0,zero:true,wood:0,money:1000,emergencyFood:false,
+  const {s,sites:[bench]}=village({firstAid:0,seed:0,zero:true,wood:0,money:1000,emergencyFood:false,
     materials:{meals:60,'carpentry-tools':1,...materials},buildings:[{key:'supply-5',x:40,z:39},...buildings]});
   // These checks set their own limits. The opening one is checked at the end.
   s.craftBudget=0;

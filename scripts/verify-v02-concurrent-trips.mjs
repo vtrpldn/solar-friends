@@ -3,7 +3,7 @@ import {supplyRun,MATERIALS,save,restore,enableFastNavigation,PROJECTS,route} fr
 import {village,advance} from './fixtures.mjs';
 import {activeTrips} from '../web/v02/weekend/trip-state.js';
 import {transportCost} from '../web/v02/weekend/physical-trade.js';
-const {s}=village({emergencyFood:false});
+const {s}=village({firstAid:0,emergencyFood:false});
 const initial=s.wood,opening=s.money;
 // Another load of wood would ride along on the first trip, so the second errand is food shopping.
 assert(supplyRun(s,'wood'));assert(supplyRun(s,'food'));
@@ -19,7 +19,7 @@ const bad=JSON.parse(snapshot);bad.secondTrip.vehicle=bad.trip.vehicle;assert.eq
 const sameDriver=JSON.parse(snapshot);sameDriver.secondTrip.person=sameDriver.trip.person;assert.equal(restore(JSON.stringify(sameDriver)),null);
 console.log('PASS concurrent cars, distinct drivers, capacity limit, dual save/load and exactly-once delivery');
 
-const {s:obstructed}=village();
+const {s:obstructed}=village({firstAid:0});
 const {carDoor}=await import('../web/v02/weekend/town-trip.js');const door=carDoor(0);
 obstructed.projects.push({id:obstructed.nextId++,key:'warehouse',x:door.x-1,z:door.z-1,work:PROJECTS.warehouse.work,delivered:0});
 assert(!route(obstructed,obstructed.people[0],carDoor(0)));assert(route(obstructed,obstructed.people[0],carDoor(1)));

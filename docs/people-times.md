@@ -37,7 +37,7 @@ An hour asleep or resting counts as an hour and a half of care, and an hour with
 ## Known gaps
 
 - There is no weekend. People take a day off when they need one, not on a fixed day.
-- Residents fall ill only from unmet needs. The ordinary one or two colds a year are not modelled.
+- Accidents and colds have their own times in [health and care](health.md). Broken bones and long-term conditions are not modelled.
 - Toilet trips are at the low end of normal, because sleepers do not get up for a drink or a pee unless it is urgent.
 - Everyone sleeps 7.5–9 hours. Nobody has insomnia, small children or a late night after a festa.
 - Newcomers appear by the village stores with nothing to carry. The move itself is not shown.

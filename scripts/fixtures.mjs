@@ -32,10 +32,11 @@ export {DAY, HOUR};
  * @param {Record<string,number|[number,object[]]>} [o.food] foodChange deltas, optionally with lots
  * @param {number} [o.money] @param {number} [o.wood] @param {number} [o.time]
  * @param {boolean} [o.onePurse] all wages go into savings, instead of each person's own money and contributions
+ * @param {number} [o.firstAid] dressings to keep in stock (0 stops the village adding them to trips to town)
  * @param {(string|{key:string,x?:number,z?:number,rotation?:number,built?:boolean})[]} [o.buildings]
  * @returns {{s:object, sites:object[], sys:object|null}}
  */
-export function village({seed = 42, camp = 'entrance', sandbox = false, story = false, fast = true, emergencyFood, grid, zero = false, materials, food, money, wood, time, onePurse, buildings = []} = {}) {
+export function village({seed = 42, camp = 'entrance', sandbox = false, story = false, fast = true, emergencyFood, grid, zero = false, materials, food, money, wood, time, onePurse, firstAid, buildings = []} = {}) {
   const s = sandbox ? createSandbox(seed) : createWeekend(seed);
   if (!sandbox && camp && !chooseCamp(s, camp)) throw Error(`village: camp ${camp} is not available`);
   if (story) s.mode = 'story';
@@ -49,6 +50,7 @@ export function village({seed = 42, camp = 'entrance', sandbox = false, story = 
   if (wood !== undefined) s.wood = wood;
   if (time !== undefined) s.time = time;
   if (onePurse) ensureShares(s).rule.way = 'one';
+  if (firstAid !== undefined) s.health = {rest: true, supplies: firstAid};
   const sites = buildings.map((b, i) => typeof b === 'string' ? addSite(s, b, {index: i}) : addSite(s, b.key, {index: i, ...b}));
   const sys = sites.length ? syncInfrastructure(s, PROJECTS) : null;
   return {s, sites, sys};

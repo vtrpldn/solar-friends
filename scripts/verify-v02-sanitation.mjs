@@ -6,7 +6,7 @@ import {ensureInfrastructure,syncInfrastructure} from '../web/v02/weekend/infras
 import {CAMP_TANK_L,emptyTanks,emptyingWork,needsEmptying,toiletWaste} from '../web/v02/weekend/sanitation.js';
 
 function week(buildings){
-  const {s}=village({buildings});let trips=0,removed=0;
+  const {s}=village({firstAid:0,buildings});let trips=0,removed=0;
   for(let i=0;i<7*24;i++){
     advance(s,{seconds:DAY/24});
     const now=s.infrastructure.account.wasteRemoved||0;
