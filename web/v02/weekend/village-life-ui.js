@@ -327,7 +327,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
   const invite=card('Welcome a neighbour', 'invitations');
   const pool=applicants(s);
   const full=CAST.every(id=>s.people.some(r=>r.id===id));
-  el('p',s.people.filter(r=>CAST.includes(r.id)).length+' / '+CAST.length+' friends'+(s.people.some(r=>!CAST.includes(r.id))?' and '+s.people.filter(r=>!CAST.includes(r.id)).length+' of their family':'')+' · '+(full?'All residents have joined.':
+  el('p',s.people.filter(r=>CAST.includes(r.id)).length+' / '+CAST.length+' residents'+(s.people.some(r=>!CAST.includes(r.id))?' and '+s.people.filter(r=>!CAST.includes(r.id)).length+' of their family':'')+' · '+(full?'All residents have joined.':
     unlimited?'Invite anyone with a free bed.':'Up to '+weeklyLetters(s)+(weeklyLetters(s)===1?' letter arrives':' letters arrive')+' each Monday. A festa with neighbours or a course in the last month brings one more each. They look around before accepting and move in '+(s.commons?'at least ':'')+MOVING_DAYS+' days later. Village mood is '+Math.round(villageMood(s))+' of 100.'),invite);
   const reviewButton=parent=>{
     const b=el('button','See what the village is deciding',parent);

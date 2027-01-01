@@ -78,6 +78,6 @@ export function mindingChoice(s,refresh){
  label.className='family-choice';
  box.type='checkbox';box.checked=!!s.mindOwn;box.dataset.family='own';
  box.onchange=()=>{if(box.checked)s.mindOwn=true;else delete s.mindOwn;refresh();document.querySelector('[data-family="own"]')?.focus();};
- label.append(box,' Ask the family first to look after small children. Others step in only when nobody else can.');
+ label.append(box,' Ask the family first to look after small children. Others step in only when nobody in the family can.');
  return label;
 }
