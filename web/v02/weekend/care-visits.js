@@ -97,7 +97,7 @@ export const careErrand={
    ?{why:job.dress?'This cut needs cleaning and a fresh dressing.':'Guaco tea helps with the cough.',next:'Then back to light work.'}
    :{why:`${name} is in bed and shouldn’t have to get up for everything.`,next:job.dress?'Clean the cut and change the dressing.':'Bring food and water and sit for a while.'};
  },
- label:(s,job)=>`Look after ${patientOf(s,job)?.name||'a friend'}`,
+ label:(s,job)=>s.people.find(r=>r.errand===job)?.id===job.patient?(job.dress?'Dress their own cut':'Make themselves some tea'):`Look after ${patientOf(s,job)?.name||'a friend'}`,
 };
 function finish(s,r,p,job,api,self){
  const h=p.health,hurt=hurtOf(p),cold=coldOf(p);

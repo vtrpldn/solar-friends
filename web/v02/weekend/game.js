@@ -130,6 +130,7 @@ import {residentAction,gestureTime,turnResident} from './resident-motion.js';
 import {strideTime} from '../residents/stride.js';
 import {downtimeMotion,downtimeLabel} from './resident-downtime.js';
 import {residentPlan} from './resident-task.js';
+import {errandLabel} from './errands.js';
 import {disciplines,level,levelProgress,SKILL_HOURS} from './resident-decisions.js';
 import {currentThought} from './resident-mind.js';
 import { needMeters } from "./resident-needs.js";
@@ -3246,7 +3247,9 @@ function renderResidents() {
       const trip=activeTrips(s).find(t=>t.person===r.id);
       status.textContent=marketJourney(s,trip,MATERIALS)||status.textContent;
     }
-    if (r.outsideWork) status.textContent = {
+    if(r.errand&&!r.needTask&&!r.tentPhase&&['idle','walk','carry','chat','roadwork'].includes(r.action))status.textContent=errandLabel(s,r.errand);
+    if(r.outsideWork?.clinic)status.textContent={outbound:'Leaving for the health post',away:'At the health post in town',inbound:'Back from the health post'}[r.outsideWork.phase];
+    else if (r.outsideWork) status.textContent = {
       outbound: 'Leaving for work in town',
       away: 'Working in town',
       inbound: 'Returning from work',
