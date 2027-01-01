@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createResident,animateResident,poseResident,RESIDENT_IDS} from '../web/v02/residents/rig.js';
+import {sizeResident, createResident,animateResident,poseResident,RESIDENT_IDS} from '../web/v02/residents/rig.js';
 import {strideTime} from '../web/v02/residents/stride.js';
 import {gestureTime,residentAction,turnResident} from '../web/v02/weekend/resident-motion.js';
 
@@ -8,6 +8,7 @@ const identity=new THREE.Quaternion();
 const point=new THREE.Vector3(),box=new THREE.Box3(),q=new THREE.Quaternion();
 for(const id of RESIDENT_IDS) {
   const actor=createResident(id),{rig}=actor;
+  sizeResident(actor); // full size; the game divides a child's steps by their scale
   for(const action of ['walk','carry-walk','duck-walk']) {
     const planted=[null,null],counts=[0,0],lift=[0,0];
     rig.stride=0;

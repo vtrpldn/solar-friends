@@ -64,7 +64,7 @@ function farm(){
  hear(s);
  assert.equal(s.commons.queue.length,0);
  s.community={arrivals:[{id:'joana'}]};
- assert.match(lookAround(s,'davi').checks[0].text,/for 7/);
+ assert.match(lookAround(s,'davi').checks[0].text,/for 8/,'five, Joana, and Davi with Clara');
  const source={enabled:true,kind:'camp',water:[16]},other={enabled:true,kind:'well',water:[2]};
  const water={commons:s.commons,infrastructure:{nodes:{1:source,2:other}}};
  assert.equal(irrigationLimit(water,source,{kind:'garden'}),3);

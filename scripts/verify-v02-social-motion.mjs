@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createResident,poseResident,RESIDENT_IDS} from '../web/v02/residents/rig.js';
+import {sizeResident, createResident,poseResident,RESIDENT_IDS} from '../web/v02/residents/rig.js';
 import {interactionSlots,worldAnchor} from '../web/v02/residents/interactions.js';
 import {createAsset} from '../web/v02/library/catalog.js';
 
@@ -32,7 +32,8 @@ function clearance(rig) {
 }
 
 for(const id of RESIDENT_IDS) {
-  const {rig}=createResident(id);
+  const actor=createResident(id),{rig}=actor;
+  sizeResident(actor); // full size: a child is the same figure, drawn smaller
   for(const action of [...standing,'sit']) {
     let feet;
     for(let f=0;f<=72;f++) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {animateResident, createResident, poseResident, RESIDENT_IDS} from '../web/v02/residents/rig.js';
+import {animateResident, sizeResident, createResident, poseResident, RESIDENT_IDS} from '../web/v02/residents/rig.js';
 
 const bounds = mesh => new THREE.Box3().setFromObject(mesh, true);
 const point = mesh => mesh.getWorldPosition(new THREE.Vector3());
@@ -8,7 +8,8 @@ const hand = arm => arm.elbow.localToWorld(new THREE.Vector3(0, -.25, 0));
 const near = (a, b, epsilon = .001) => assert(Math.abs(a-b) < epsilon, `${a} expected near ${b}`);
 
 for (const id of RESIDENT_IDS) {
-  const {rig} = createResident(id);
+  const actor = createResident(id), {rig} = actor;
+  sizeResident(actor); // full size: a child is the same figure, drawn smaller
   const floor = () => Math.min(...rig.legs.map(l => bounds(l.shoe).min.y));
   assert(!rig.drum && !rig.brush && !rig.domino, 'No prop meshes before the first visit');
 

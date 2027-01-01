@@ -98,7 +98,7 @@ console.log('PASS ordinary orders, water duties, rotated beds, pit service, runo
  const {s}=village({story:true,zero:true,materials:{food:19},buildings:['home-shared']});
  found(s);
  const home=s.projects.find(p=>p.key==='home-shared');
- for(const [i,id] of ['joana','davi','marina'].entries()){
+ for(const [i,id] of ['joana','rafael','marina'].entries()){
   assert.match(gate(s,'welcome',[id,home.id,0],['membership','water'],'Invite '+id),DECIDE);
   const projected=s.commons.queue.at(-1).reasons.join(' ');
   assert(projected.includes((18+i*3)+' portions'),projected);

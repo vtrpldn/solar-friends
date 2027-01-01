@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import {
-  createResident,
+  sizeResident, createResident,
   poseResident,
   animateResident,
   RESIDENT_IDS,
@@ -19,6 +19,8 @@ import { placementPosition, MAP_METRES } from "../web/v02/land/layout.js";
 import { footprint } from "../web/v02/land/editor.js";
 for (const id of RESIDENT_IDS) {
   const a = createResident(id);
+  const height = new THREE.Box3().setFromObject(a, true).max.y;
+  sizeResident(a); // full size: a child is the same figure, drawn smaller
   const neutral = new THREE.Box3().setFromObject(a, true);
   assert(
     neutral.max.y >= 1.72 && neutral.max.y <= 1.86,
@@ -71,7 +73,7 @@ for (const id of RESIDENT_IDS) {
   assert(!catalog.getObjectByName("woodcutting-axe"), `${id}: no hidden axe in static preview`);
   const previewBounds = new THREE.Box3().setFromObject(catalog, true);
   assert(
-    Math.abs(previewBounds.max.y - neutral.max.y) < 0.02,
+    Math.abs(previewBounds.max.y - height) < 0.02,
     `${id}: shared preview scale`,
   );
 }

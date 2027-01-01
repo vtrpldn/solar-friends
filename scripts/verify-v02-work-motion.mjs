@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
-import {createResident, poseResident, animateResident, RESIDENT_IDS} from '../web/v02/residents/rig.js';
+import {createResident, poseResident, animateResident, RESIDENT_IDS, sizeResident} from '../web/v02/residents/rig.js';
 
 const point=(node,x,y,z)=>node.localToWorld(new Vector3(x,y,z));
 const hand=(rig,i)=>point(rig.arms[i].elbow,0,-.25,0);
@@ -8,6 +8,7 @@ const near=(p,q,label,tolerance=1e-6)=>assert(p.distanceTo(q)<tolerance,label+' 
 
 for(const id of RESIDENT_IDS) {
   const actor=createResident(id), {rig}=actor;
+  sizeResident(actor); // full size: a child is the same figure, drawn smaller
   actor.position.set(10,.7,-2);
   actor.rotation.y=-1.3;
   // Casting the same movement on a rotated figure must preserve world

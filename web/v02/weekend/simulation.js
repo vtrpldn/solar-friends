@@ -73,7 +73,6 @@ import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, outsideWorkSt
 import {communityStep, validCommunity, eventSiteError, weeklyLetters} from "./village-life.js";
 import {forGuests, guestLetters, guestStatus, guestStep, prepareRecipe, setGuestPlace as openToGuests, toPrepare, validGuestStays} from "./guest-stays.js";
 import {awayTurn,babyTurn,careDuty,careTurn,childTurn,countMinding,familyStep,nightFeeds,schoolMorning,validFamily,waitsForHelp} from './care.js';
-import {isAway} from './away.js';
 import {bedtimeOf,canWork,childrenOf,companions,isBaby,isChild,lightWork,needsBed,needsHelp,onLeave,parentsOf,partyBeds,platesADay,sharesAtFirst,sleepHours,townWorker,walkPace,workers,workHours} from './family.js';
 import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
 import {leisureHour,validInvitation,reserveLeisure} from './leisure.js';
@@ -3586,7 +3585,7 @@ export function walkSegmentClear(s, from, to) {
 export function walkUnavailable(s,r) {
   if(s.stage!=="playing" || s.arrivalAnimating) return "Wait until camp is ready.";
   if(isChild(s,r)) return "Only grown-ups can be followed in first person.";
-  if(r.canoe || isAway(r) || r.action==="town") return "Wait for their return to the village.";
+  if(r.canoe || r.outsideWork || r.away || r.action==="town") return "Wait for their return to the village.";
   if(r.tentPhase || r.sleepUntil || r.energy<5) return "Wait until they are rested and outside.";
   if(r.needTask?.private && r.needTask.elapsed>0) return "Let them finish their break.";
   if(!walkSegmentClear(s,r,r)) return "Wait until they reach open ground.";

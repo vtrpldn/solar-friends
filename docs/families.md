@@ -46,7 +46,7 @@ When a person leaves for good, their partner, their children and their old paren
 
 ## Couples and children
 
-1. Two single adults who are each other's closest friend, with at least 64 hours of friendship, for 30 days, become a couple. Parents, children and people more than 12 years apart do not.
+1. Two single adults who have been each other's closest friend for 30 days, and have spent about 200 hours together, become a couple. Parents, children and people more than 12 years apart do not.
 2. After 90 days in the same home a couple may have a child, if both are reasonably content and the stores hold three days of food. Their pages say what they still wait for.
 3. Each month the chance is 20% up to 34, 12% up to 39 and 5% up to 44. Studies of couples who try put it [near this](https://pubmed.ncbi.nlm.nih.gov/14704244/) and falling with age; the steps are rounded.
 4. Pregnancy takes 266 days. The village hears after twelve weeks. The last three months are for light work and the last four weeks for none.

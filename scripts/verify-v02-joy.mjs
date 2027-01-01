@@ -25,7 +25,7 @@ import {Scene} from 'three';
   assert.equal(tradition(s,a,'chairs',b.id).count,2);
   assert(restoreWithReason(save(s)).state);
   s.time+=5*HOUR;assert(!tradition(s,a,'chairs'));
-  s.time=birthdayOf(a.id)*DAY+9*HOUR;
+  s.time=birthdayOf(a)*DAY+9*HOUR;
   s.rain=false;
   let party;
   evening(s,a,[],kind=>party=kind,()=>null);

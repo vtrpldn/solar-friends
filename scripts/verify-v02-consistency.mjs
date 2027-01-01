@@ -4,6 +4,9 @@ import { ASSETS, createAsset } from "../web/v02/library/catalog.js";
 import {FUNCTIONAL_LAYOUTS} from '../web/v02/library/functional-layouts.js';
 import {FUNCTIONAL_PROGRAM} from '../web/v02/library/functional-program.js';
 import {REMODELED_FACILITIES} from '../web/v02/library/functional-facilities.js';
+import {KIN} from '../web/v02/residents/roster.js';
+import {ELDERS} from '../web/v02/residents/kin.js';
+const CHILDREN=KIN.filter(id=>!ELDERS[id]);
 // Budgets follow visual role: tile roofs need geometry; tiny crop leaves do not.
 const budgets = {
   Props: 1200,
@@ -52,7 +55,7 @@ for (const asset of ASSETS) {
     `${asset.id}: excessive footprint overhang`,
   );
   if (asset.category === "Residents")
-    assert(size.y >= 1.7 && size.y <= 1.95, asset.id);
+    assert(asset.id.endsWith("-baby") ? size.y < .6 : CHILDREN.includes(asset.id) ? size.y >= .7 && size.y < 1.5 : size.y >= 1.7 && size.y <= 1.95, `${asset.id}: ${size.y.toFixed(2)} m`);
   if (asset.category === "Homes")
     assert(size.y >= 3.7 && size.y <= 5, asset.id);
   rows.push({

@@ -42,7 +42,7 @@ export const ELDERS={
     letter:RELATIVES.nair.bio,history:'Nair raised four children on a sewing machine by the window. When the last house got too quiet she told Rosa she would go wherever the pot was biggest.',
     wish:'A table long enough for everybody who turns up.',flaw:'I say I am fine when I need an arm to hold.',
     question:'Who taught you to cook?',reply:'I burnt rice until I was thirty.',
-    motivation:'A house with people in it keeps me young.',fear:'Becoming a chore.',
+    motivation:'A house with people in it keeps me young.',fear:'Becoming a chore for the people who love her.',
     voice:{company:'Sit down, I won’t bite.',tired:'These legs have done enough for today.',rain:'My knees knew before the clouds did.',hunger:'Is there any caldo left?'}},
   alcides:{origin:'Rio Grande do Sul',role:RELATIVES.alcides.role,traits:['Steady','Humorous','Early riser'],strengths:['workshop','shed'],
     interests:['stories','making','community'],favorite:'domino-pavilion',course:'Sharpening tools',craft:'repair',

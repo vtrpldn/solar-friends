@@ -53,7 +53,7 @@ for(const id of RESIDENT_IDS){
   for(const [t,leg] of [[0,0],[.78,1]]){
     poseResident(rig,'embaixadinhas',t);
     const foot=rig.legs[leg].shoe;
-    const p=foot.getWorldPosition(foot.position.clone());
+    const p=rig.root.worldToLocal(foot.getWorldPosition(foot.position.clone()));
     assert(Math.abs(p.x-rig.football.position.x)<.01 && Math.abs(p.y+.17-rig.football.position.y)<.02);
   }
   poseResident(rig,'ginga',.82);
