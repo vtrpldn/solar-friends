@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {reserveDays,ensureFoodStorage,FOOD_SERVINGS,FOOD_DAYS,foodReserve} from './food-storage.js';
 
 import {activeTrips} from './trip-state.js';
@@ -8,7 +9,7 @@ export function inboundFood(s){
 
 // Estimate evenly spaced portions, without future harvests, shopping or cooling.
 export function pantryForecast(s,days=reserveDays(s),incoming=inboundFood(s)){
- const demand=s.people.length*3,horizon=Math.max(0,Math.min(7,days));
+ const demand=platesADay(s),horizon=Math.max(0,Math.min(7,days));
  const storage=ensureFoodStorage(s);
  const lots=Object.fromEntries(Object.keys(FOOD_SERVINGS).map(id=>[id,storage.lots[id].map(l=>({...l})).sort((a,b)=>a.expires-b.expires)]));
  // Optional town orders retain the supplier's expiry. Count only the servings
@@ -69,7 +70,7 @@ export function productionStock(s,recipe,recipes){
 // Raw crops only count as food when a kitchen can cook them: `cooking` maps a
 // crop to {size: units per portion, keepDays: how long the cooked meal lasts}.
 export function foodSurplus(s,cooking={}){
- const storage=ensureFoodStorage(s),perDay=s.people.length*3,lots=[],surplus={};
+ const storage=ensureFoodStorage(s),perDay=platesADay(s),lots=[],surplus={};
  for(const id of Object.keys(FOOD_DAYS)){
   const size=FOOD_SERVINGS[id]||cooking[id]?.size,extra=FOOD_SERVINGS[id]?0:(cooking[id]?.keepDays||0)*DAY;
   for(const lot of storage.lots[id]||[]){

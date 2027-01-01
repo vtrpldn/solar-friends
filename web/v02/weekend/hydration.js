@@ -1,3 +1,4 @@
+import {isAway} from './away.js';
 import {DAY} from './weather.js';
 export function hydrationDemand(s,r){
  const working=['build','produce','install','carry','collect','service','roadwork'].includes(r.action);
@@ -22,5 +23,5 @@ export function packDrinkingWater(s,r,liters,source=s.infrastructure.nodes[0]){
  camp.water[0]=Math.max(0,camp.water[0]-n);r.drinkingWater=(r.drinkingWater||0)+n;return true;
 }
 export function hydrationWorkFactor(r){return .5+.5*Math.min(1,(r.needs?.hydration??100)/30);}
-export const needsDrinkingWater=r=>r.outsideWork?.phase!=='away'&&(r.needs?.hydration??100)<30;
+export const needsDrinkingWater=r=>!isAway(r)&&(r.needs?.hydration??100)<30;
 export function hydrationWarning(s){return s.people.filter(needsDrinkingWater).map(r=>`${r.name}: ${r.needBlocked||'needs drinking water'}`).join('; ');}

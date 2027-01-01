@@ -1,3 +1,4 @@
+import {grownUps} from './family.js';
 import * as policy from './commons.js';
 import {siteCapacity} from './infrastructure.js';
 import {CROPS} from './crops.js';
@@ -20,7 +21,7 @@ const heard=p=>p.heard===p.revision;
 // Who said what when the village last sat down over this.
 function replies(parent,s,p){
  if(!heard(p))return;
- const people=s.people.filter(r=>!r.farewell);
+ const people=grownUps(s).filter(r=>!r.farewell);
  const supported=[],absent=[],concerns=new Map();
  for(const r of people){
   const response=p.replies[r.id];

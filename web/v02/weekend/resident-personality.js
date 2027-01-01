@@ -1,3 +1,4 @@
+import {ELDERS,RELATIVES,BABY_NAMES} from '../residents/kin.js';
 import {newcomers} from '../residents/newcomers.js';
 import {hydrationWorkFactor} from './hydration.js';
 // Authored characters: biography explains their preferences, not a diagnosis.
@@ -121,8 +122,10 @@ const rhythms={
   rosa:[64,97,56,22.3,'There was a plate waiting for me today.'],
   mateus:[39,65,44,21.4,'Even one new leaf is worth celebrating.'],
   beatriz:[61,94,58,22.9,'Music needs a rest between the notes.'],
+  nair:[60,92,50,20.8,'A full table is worth a noisy house.'],
+  alcides:[46,74,46,20.3,'The early train can leave without me now and then.'],
 };
-for(const [id,n] of Object.entries(newcomers)){
+for(const [id,n] of Object.entries({...newcomers,...ELDERS})){
   const [socialAt,acceptsAt,breakAt,bedtime,reflection]=rhythms[id];
   const social=socialAt/50,fun=breakAt/50;
   const hobby=n.favorite.replaceAll('-',' ');
@@ -135,6 +138,15 @@ for(const [id,n] of Object.entries(newcomers)){
     aspiration:{key:n.strengths[0],label:n.course,reason:n.wish},
     temperament:{socialAt,acceptsAt,breakAt,bedtime,downtime:socialAt<45?'breathe':'stretch'},
   };
+}
+// Children are described by how they are, not by what they can do for the village.
+for(const id of [...Object.keys(RELATIVES).filter(id=>!ELDERS[id]),...BABY_NAMES]){
+  const k=RELATIVES[id],bio=k?.bio||'Born in the village. Everybody here remembers the day.';
+  PROFILES[id]={role:k?.role||'Born here',bio,backstory:bio,traits:['Curious','Playful'],interests:['play'],strengths:[],favorites:[],
+    desire:'To be there when something happens.',motivation:'Wants to do what the big ones do.',fear:'Missing supper.',boundary:'Needs an early night.',growth:'Every week.',
+    hobby:k?.likes?'Loves '+k.likes:'Everything that moves',rates:{},effect:'Too young to work.',
+    aspiration:{key:'square',label:'To be bigger',reason:'So that I can reach.'},
+    temperament:{socialAt:48,acceptsAt:78,breakAt:48,bedtime:20.25,downtime:'stretch'},reflection:'Again!'};
 }
 export const profileFor=r=>PROFILES[r.id]||PROFILES.iara;
 // A year of full-time work, 2,000 hours in sim seconds, for the whole 15% bonus.

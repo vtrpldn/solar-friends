@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {dining} from './meal-evidence.js';
 import {DIET,DIET_GROUPS,HELPING,dietGroup,dietOf,plateOf} from './diet.js';
 import {sitesWhere} from './wild-land.js';
@@ -86,7 +87,7 @@ export function kitchenPlan(s,p,recipes,api,kind='kitchen'){
  if(p.replenish)return {reason:'Following the building stock target.'};
  if(p.repeat)return {reason:'Following the manual repeating recipe.'};
  if(s.operations?.some(o=>!o.done&&o.site===p.id&&!o.water))return {reason:'Kitchen has a job in progress.'};
- const storage=ensureFoodStorage(s),daily=s.people.length*3,groups=mealRecipes(recipes,kind);
+ const storage=ensureFoodStorage(s),daily=platesADay(s),groups=mealRecipes(recipes,kind);
  let space;
  let reason='Fresh meals and provisions meet their targets.';
  for(const preserved of [false,true]){

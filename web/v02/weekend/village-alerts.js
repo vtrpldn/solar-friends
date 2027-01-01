@@ -1,5 +1,6 @@
 // A condition can last hours. Read the current problem, independently of the
 // action log and without running a planner or modifying the save.
+import {isAway} from './away.js';
 import {onFoot} from './resident-control.js';
 import {PROJECTS, PROCESSES, MATERIALS, storageCapacity, storedMaterials} from './simulation.js';
 import {powerShortages,waterReserve, basicNeeds, waitingForSanitation} from './basic-needs.js';
@@ -97,7 +98,7 @@ export function villageAlerts(s, needs) {
   const status = id => needs.find(n => n.id === id).status;
   if (story && s.people.length) {
     const portions = foodReserve(s);
-    const hungry = s.people.filter(r => r.outsideWork?.phase !== 'away' && r.needs?.hunger < 15 && r.needTask?.kind !== 'hunger');
+    const hungry = s.people.filter(r => !isAway(r) && r.needs?.hunger < 15 && r.needTask?.kind !== 'hunger');
     if (!portions || hungry.length || status('food') === 'watch') {
       const problem = !portions ? 'No ready food' : hungry.length ? 'Residents are hungry' : 'Less than a day of food';
       const amount = portions + ' ready portion' + (portions === 1 ? '' : 's') + '.';
@@ -112,7 +113,7 @@ export function villageAlerts(s, needs) {
   const tank = tanks.find(n => !service.has(n.id));
   const blocked = status('sanitation') === 'alert';
   if (tank || blocked) {
-    const waiting = s.people.filter(r => r.outsideWork?.phase !== 'away' && waitingForSanitation(r));
+    const waiting = s.people.filter(r => !isAway(r) && waitingForSanitation(r));
     const site = tank || tanks[0];
     const text = site && (wasteWarnings(site).join(' · ') || 'Latrine needs service');
     const toilet = !waiting.length || waiting.some(r => r.needs.bladder < 30 || r.needs.bowels < 30);

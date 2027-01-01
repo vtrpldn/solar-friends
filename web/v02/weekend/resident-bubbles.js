@@ -1,3 +1,5 @@
+import {isAway} from './away.js';
+import {isBaby,isChild} from './family.js';
 import {neighbourhoodSpeech} from './neighbourhood.js';
 import {everydayLine} from './everyday-life.js';
 import {rhythm} from '../residents/roster.js';
@@ -41,6 +43,7 @@ export function speech(s,r,fast=false){
 }
 
 export function thought(s,r,catalog,cycle){
+  if(isBaby(s,r))return;
   if(r.downtime?.arrived && (r.downtime.circle || r.downtime.kind==='footwork'))return;
   const need=needVoice(r);
   if(need)return voice(r,need);
@@ -92,7 +95,7 @@ const greetings={
   ],
 };
 export function smallTalk(s,previous){
-  const available=r=>!r.needTask && !r.sleepUntil && !r.tentPhase && !r.outsideWork &&
+  const available=r=>!isChild(s,r) && !r.needTask && !r.sleepUntil && !r.tentPhase && !r.outsideWork &&
     !r.canoe && !r.downtime?.local && !r.downtime?.companion && r.downtime?.kind!=='footwork' && !onFoot(r) && r.action!=='town' &&
     r.action!=='rest' && r.energy>=35 && !(r.mind?.quietUntil>s.time);
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -144,7 +147,7 @@ export function installBubbles(actors,catalog,redraw){
     const turn=aside?.pair && (s.time-aside.start<3.5?0:1);
     const slot=Math.floor(s.time/9);
     return ideas=s.people.map((r,i)=>{
-      if(r.sleepUntil || r.tentPhase || r.outsideWork || r.action==='town' || r.needTask?.private)return;
+      if(r.sleepUntil || r.tentPhase || r.outsideWork || isAway(r) || r.action==='town' || r.needTask?.private)return;
       const text=speech(s,r,fast);
       if(text)return {text,talk:true};
       if(aside?.pair?.includes(r))return aside.pair[turn]===r?{talk:true,text:aside.lines[turn]}:undefined;

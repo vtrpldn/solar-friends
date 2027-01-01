@@ -1,6 +1,7 @@
 // A proposal is permission to perform one exact action. It neither modifies a
 // project nor reserves a bed. The simulation checks physical feasibility again
 // when it calls implement, at normal speed and during Advance days.
+import {companions,grownUps,partyPlates,platesADay} from './family.js';
 import {calendar,DAY,HOUR} from './weather.js';
 import {householdWater} from './reserve.js';
 import {keeperOf,profileFor} from './resident-personality.js';
@@ -24,7 +25,7 @@ const active=new WeakMap();
 const today=s=>calendar(s.time).absoluteDay;
 const copy=data=>JSON.parse(JSON.stringify(data));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const voters=s=>s.people.filter(r=>!r.farewell);
+const voters=s=>grownUps(s).filter(r=>!r.farewell);
 const memberIds=s=>voters(s).map(r=>r.id);
 const available=r=>!r.farewell&&!r.wellbeing?.leaving&&!r.wellbeing?.ill;
 const aside=answer=>answer?.startsWith('Stand aside');
@@ -145,15 +146,17 @@ function describe(s,p){
   if(size[0]>2||size[1]>2)alternatives.push('Reduce the plot to one harvest.');
  }
  if(p.type==='welcome'){
-  const n=s.people.length+1+(s.community?.arrivals||[]).filter(a=>a.id!==first&&a.day<=today(s)+30+(size||0)).length;
-  reasons.push('With accepted arrivals, '+n+' people need '+3*n+' portions and '+3*n+' L for one day.');
+  const people=ids=>ids.reduce((n,id)=>n+1+companions(s,id).length,0),plates=ids=>ids.reduce((n,id)=>n+partyPlates(s,id),0);
+  const coming=[first,...(s.community?.arrivals||[]).filter(a=>a.id!==first&&a.day<=today(s)+30+(size||0)).map(a=>a.id)];
+  const n=s.people.length+people(coming),meals=Math.ceil(platesADay(s)+plates(coming)-1e-6);
+  reasons.push('With accepted arrivals, '+n+' people need '+meals+' portions and '+3*n+' L for one day.');
   // Pending invitations are a scenario, never a commitment or a reserved bed.
   const earlier=new Set(s.commons.queue.filter(q=>q.id<p.id&&q.type==='welcome'&&
     (q.args[2]||0)<=(size||0)&&q.args[0]!==first&&
     !s.community?.arrivals?.some(a=>a.id===q.args[0])).map(q=>q.args[0]));
   if(earlier.size){
-   const total=n+earlier.size,need=total*3,short=Math.max(0,need-foodReserve(s));
-   reasons.push('If earlier invitations also go ahead, '+total+' people need '+need+' portions and '+need+' L.'+
+   const total=n+people([...earlier]),need=Math.ceil(meals+plates([...earlier])-1e-6),short=Math.max(0,need-foodReserve(s));
+   reasons.push('If earlier invitations also go ahead, '+total+' people need '+need+' portions and '+3*total+' L.'+
      (short?' Short by '+short+' portions today.':''));
   }
   alternatives.push('Offer a later date or replenish the pantry.');
@@ -313,7 +316,7 @@ function response(s,r,p,visit){
   return 'Rebuild our drinking stock before adding irrigation.';
  const groceries=p.type==='remedy'&&z==='stock'||p.type==='purchase'&&purchaseCategory(x)==='household'||
    p.type==='foodPlan'&&(x==='emergencyFood'&&z||x==='foodPurchaseBudget'&&z>(s.foodPurchaseBudget??0)||x==='foodReserveDays'&&z>(s.foodReserveDays??1.5));
- if(groceries&&c.rules.target==='Buy no food'&&foodReserve(s)>=s.people.length*3&&r===keeperOf(voters(s),'food'))
+ if(groceries&&c.rules.target==='Buy no food'&&foodReserve(s)>=platesADay(s)&&r===keeperOf(voters(s),'food'))
   return 'Keep our no-buying promise while we still have a day of food.';
  if(p.type==='sharing')return sharingView(s,r,x);
  if(p.type==='loan'&&r===keeperOf(voters(s),'food')){
@@ -327,7 +330,7 @@ function response(s,r,p,visit){
 // Each speaks from where they stand: the one who minds the pantry, and whoever could not pay.
 function sharingView(s,r,rule){
  if(rule.way==='one')return 'yes';
- const share=foodShare(s),scarce=share!==null&&s.money*100<share*s.people.length*3;
+ const share=foodShare(s),scarce=share!==null&&s.money*100<share*platesADay(s);
  if(rule.way==='part')return scarce&&rule.keep>25&&r===keeperOf(voters(s),'food')?'Savings hold less than three weeks of food. Keep less for ourselves until they recover.':'yes';
  const due=rule.weekly*100;
  if(s.commons.assigned.includes(r.id)&&!r.outsideJobEnabled&&own(r)<4*due)return 'I carry the garden water. That leaves me no day in town to earn it.';

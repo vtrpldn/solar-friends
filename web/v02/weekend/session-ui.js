@@ -1,3 +1,4 @@
+import {isAway} from './away.js';
 import {outOf} from './amounts.js';
 
 // Everyone asleep or away: nothing to watch, so run at 64× until someone is back.
@@ -6,7 +7,7 @@ export function simulationSpeed(state, preferred) {
   const trips = [state.trip, state.secondTrip].filter(Boolean);
   const unavailable = state.people.every(person =>
     (person.tentPhase === 'inside' && person.sleepUntil > state.time) ||
-    person.outsideWork?.phase === 'away' ||
+    isAway(person) ||
     trips.some(trip => trip.person === person.id && ['outbound', 'away', 'inbound'].includes(trip.phase))
   );
   return unavailable ? 64 : preferred;

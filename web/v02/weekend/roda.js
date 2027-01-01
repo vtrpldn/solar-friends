@@ -7,6 +7,7 @@
 // problem is still there gives notice, and then may leave. Nobody stays a month
 // where there is no food or water. Anything else gets a month of rodas and a month's notice.
 // This module never imports village-life.js, which calls it.
+import {grownUps, leavesWith} from './family.js';
 import {inStory, wellbeing, strainOf, agreement, TOPICS, COMFORTS, SPEAK_UP} from './wellbeing.js';
 import {meetingConcern, concernText} from './resident-mind.js';
 import {keeperOf} from './resident-personality.js';
@@ -59,15 +60,15 @@ export function holdRoda(s, c, present, {say, note}) {
   settle(s, c);
   c.lastAskedDay = today;
   // When several people feel the same, a different one speaks each week.
-  const week = Math.floor(today / 7), turn = r => (s.people.indexOf(r) + week) % s.people.length;
+  const week = Math.floor(today / 7), turn = r => (s.people.indexOf(r) + week) % s.people.length, adults = grownUps(s);
   const agenda = [], spoke = new Set();
   for (const topic of TOPICS) {
     // An answer still in force has bought some time.
     if (agreement(s, topic)) continue;
     const strain = r => strainOf(r, topic);
-    const worried = s.people.filter(r => strain(r) >= SPEAK_UP && !r.farewell);
+    const worried = adults.filter(r => strain(r) >= SPEAK_UP && !r.farewell);
     if (!worried.length && ['food', 'water'].includes(topic)) {
-      const keeper = keeperOf(s.people, topic);
+      const keeper = keeperOf(adults, topic);
       if (keeper && !keeper.farewell && meetingConcern(s, keeper, topic)) worried.push(keeper);
     }
     if (!worried.length) continue;
@@ -84,10 +85,14 @@ export function holdRoda(s, c, present, {say, note}) {
 }
 
 function giveNotice(s, c, today, say, note) {
-  if (s.people.length <= SMALLEST_VILLAGE || s.people.some(r => r.wellbeing?.leaving || r.farewell)) return;
+  const adults = grownUps(s);
+  if (adults.length <= SMALLEST_VILLAGE || s.people.some(r => r.wellbeing?.leaving || r.farewell)) return;
   if (c.departed?.some(d => today - d.day < DEPARTURE_GAP_DAYS)) return;
   let going;
-  for (const r of s.people) {
+  for (const r of adults) {
+    // A family leaves together, and only when enough people stay.
+    if (s.people.some(p => p !== r && p.partner !== r.id && leavesWith(s, p).includes(r)) ||
+      adults.length - leavesWith(s, r).filter(p => adults.includes(p)).length < SMALLEST_VILLAGE) continue;
     const ignored = r.wellbeing?.ignored || 0;
     const topic = TOPICS.filter(t => ignored >= patience(t) && !COMFORTS.includes(t) && !agreement(s, t) && !awaitingReplies(s,t)).sort((a, b) => strainOf(r, b) - strainOf(r, a))[0];
     const strain = topic ? strainOf(r, topic) : 0;
@@ -96,7 +101,8 @@ function giveNotice(s, c, today, say, note) {
   if (!going) return;
   const {r, topic} = going;
   r.wellbeing.leaving = {topic, since: today, decide: today + noticeDays(topic)};
-  const text = `${r.name} is thinking about leaving. “${concernText(topic, r)}” They will decide on Day ${r.wellbeing.leaving.decide + 1}.`;
+  const party = leavesWith(s, r).slice(1).map(p => p.name);
+  const text = `${r.name} is thinking about leaving${party.length ? `, and would take ${party.join(' and ')} along` : ''}. “${concernText(topic, r)}” They will decide on Day ${r.wellbeing.leaving.decide + 1}.`;
   say(s, text); note(s, 'meeting', text, [r.id]);
 }
 

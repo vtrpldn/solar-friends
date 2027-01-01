@@ -1,5 +1,6 @@
 // The answers a player can give at the roda, and what each one does.
 // Most run for a week. A promise is only kept when the thing asked for is there.
+import {platesADay} from './family.js';
 import {gate} from './commons.js';
 import {wellbeing} from './wellbeing.js';
 import {eventSites, eventDays, planEvent, planError, clock} from './village-life.js';
@@ -101,9 +102,9 @@ function reviewSubjects(s,id){
   if(['promise_home','promise_place','promise_diet'].includes(id))return ['land','work'];
   if(id==='topup')return ['spending'];
   if(id==='cook')return ['work','spending'];
-  if(id==='stock'&&foodPortions(s)>=s.people.length*3)return ['spending'];
+  if(id==='stock'&&foodPortions(s)>=platesADay(s))return ['spending'];
   if(id==='haul'&&s.commons.assigned.length&&!s.infrastructure?.thirst)return ['water','work'];
-  if(id==='festa'&&foodPortions(s)<s.people.length*3)return ['work','spending'];
+  if(id==='festa'&&foodPortions(s)<platesADay(s))return ['work','spending'];
 }
 
 export function choose(s,item,id,defs,approvedWorkers) {

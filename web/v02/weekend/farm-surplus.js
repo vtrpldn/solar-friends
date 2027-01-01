@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {foodSurplus,productionStock} from './food-planning.js';
 import {FOOD_DAYS,FOOD_SERVINGS,foodPortions} from './food-storage.js';
 import {foodPolicy,freshTarget as freshDaysAt,KITCHEN_KINDS} from './food-policy.js';
@@ -43,7 +44,7 @@ export function farmSurplus(s,projects,recipes) {
     const available=stock-Math.ceil((stock-n)/serving)*serving;
     if(available<=0)continue;
     if(available<s.people.length*serving){
-      if((id!=='milk'&&id!=='eggs')||expires(id)>s.time+DAY/2||edible-Math.floor(available/serving)<s.people.length*3)continue;
+      if((id!=='milk'&&id!=='eggs')||expires(id)>s.time+DAY/2||edible-Math.floor(available/serving)<platesADay(s))continue;
     }
     sell[id]=available;
     edible-=Math.floor(available/serving);
@@ -60,7 +61,7 @@ export function farmSurplus(s,projects,recipes) {
       if(KITCHEN_KINDS.includes(def.kind))freshDays=Math.max(freshDays,freshDaysAt(s,p));
     }
   }
-  const daily=s.people.length*3, policy=foodPolicy(s);
+  const daily=platesADay(s), policy=foodPolicy(s);
   const freshTarget=Math.ceil(daily*freshDays), dryTarget=Math.ceil(daily*policy.provisionDays);
   const cooking={}, preserved={},mixed={};
   // Protect one feasible mixed batch when the kitchen is below target.

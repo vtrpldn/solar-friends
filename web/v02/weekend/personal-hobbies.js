@@ -1,5 +1,5 @@
 import {calendar} from './weather.js';
-import {CAST} from '../residents/roster.js';
+import {rhythm} from '../residents/roster.js';
 
 
 // Small personal collections. Nothing here is a recipe, a saleable item or an order.
@@ -43,7 +43,7 @@ export function personalVisit(s,r,api){
   if(r.mind?.album?.day===day)return;
   // Stagger the urge to pick up a project. Quiet time is ideal, even on a busy day.
   const quiet=r.mind?.quietUntil>s.time;
-  if(!quiet && api && ((r.idleCycle||0)+CAST.indexOf(r.id)+day)%5!==0)return;
+  if(!quiet && api && ((r.idleCycle||0)+rhythm(r.id)+day)%5!==0)return;
   const roof=s.rain || hour>=18;
   const venue=roof && api && (api.sites||s.projects).filter(p=>
     ['community-hall','reading-room','table-canopy','rain-shelter'].includes(p.key) &&

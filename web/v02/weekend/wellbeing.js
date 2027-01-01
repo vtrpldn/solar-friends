@@ -7,6 +7,8 @@
 // can also make someone ill, and people who are ignored week after week may go
 // (departures.js). Nothing here applies in Sandbox.
 // Thresholds are authored estimates; see docs/village-life.md.
+import {agePace,isBaby} from './family.js';
+import {isAway} from './away.js';
 import {COMMUNITY} from '../library/community-defs.js';
 import {foodPortions} from './food-storage.js';
 import {waterReserve} from './basic-needs.js';
@@ -68,7 +70,7 @@ function sample(s, defs, say, note) {
   };
   for (const r of s.people) {
     // Meals, water and company come with a day in town.
-    if (r.outsideWork?.phase === 'away' || r.action === 'town') continue;
+    if (isBaby(s, r) || isAway(r) || r.action === 'town') continue;
     const w = wellbeing(r), now = troubles(s, r, village);
     for (const topic of TOPICS) {
       // Comforts wear on people slowly: about a week to be worth raising.
@@ -129,8 +131,9 @@ export const villageMood = s => s.people.reduce((sum, r) => sum + mood(s, r), 0)
 
 // Share of the usual working pace.
 export function workPace(s, r) {
-  if (!inStory(s)) return 1;
-  return (r.wellbeing?.ill ? ILL_PACE : 1) * (agreed(s, 'easy') ? EASY_PACE : 1) * (r.wellbeing && mood(s, r) < 30 ? LOW_PACE : 1) * (dietTired(r) && !r.wellbeing?.ill ? DIET_PACE : 1);
+  const age = agePace(s, r);
+  if (!inStory(s)) return age;
+  return age * (r.wellbeing?.ill ? ILL_PACE : 1) * (agreed(s, 'easy') ? EASY_PACE : 1) * (r.wellbeing && mood(s, r) < 30 ? LOW_PACE : 1) * (dietTired(r) && !r.wellbeing?.ill ? DIET_PACE : 1);
 }
 export const tirePace = s => inStory(s) && agreed(s, 'easy') ? .55 : 1;
 // How low a need gets before someone stops for it, while an agreement runs.

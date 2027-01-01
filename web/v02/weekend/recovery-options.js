@@ -1,4 +1,5 @@
 // A quote, never a reservation. Use the same split, fare and cents as automatic shopping.
+import {platesADay} from './family.js';
 import {counted} from './amounts.js';
 import {foodOrderQuote,usefulFoodOrder,groceryBlocker,PROJECTS,PROCESSES,MATERIALS} from './simulation.js';
 import {foodPortions,foodReserve,countPortions} from './food-storage.js';
@@ -17,7 +18,7 @@ export function provisions(s){
   const plan=pantryForecast(copy,s.foodReserveDays,planned);
   const ready=foodPortions(s),moving=foodReserve(s)-ready;
   const stock=counted(ready,'portion')+' in stores · '+moving+' more moving between stores · '+counted(incoming.length,'incoming food order')+'. '+
-    counted(s.people.length,'person usually needs','people usually need')+' '+s.people.length*3+' portions a day.';
+    counted(s.people.length,'person usually needs','people usually need')+' '+platesADay(s)+' portions a day.';
   const q=foodOrderQuote(s,incoming,plan.served);
   const lines=[stock];
   const returning={};

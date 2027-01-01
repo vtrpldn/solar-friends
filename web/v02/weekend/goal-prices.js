@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {groceryPrice} from './money-ahead.js';
 import {buildingMoney} from './procurement-budget.js';
 
@@ -19,6 +20,6 @@ export function cheapestHome(s,projects,quote){
 }
 export const goalPrices=(s,projects,materials,quote)=>({
   homeCost:cheapestHome(s,projects,quote),
-  dailyGroceries:s.people.length*3*groceryPrice(s,materials),
+  dailyGroceries:platesADay(s)*groceryPrice(s,materials),
   money:buildingMoney(s),
 });

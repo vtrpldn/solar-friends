@@ -4,6 +4,7 @@
 // number from the constant the simulation uses, so a hint cannot fall behind a rule. `text` gets the
 // village state. `story` marks rules that Sandbox leaves out. A finished building shows the hint
 // BUILDING_HINTS gives for its kind. scripts/verify-v02-hints.mjs checks the ids and the length.
+import {platesADay} from './family.js';
 import {amount} from './amounts.js';
 import {brl} from './money.js';
 import {DAY, HOUR} from './weather.js';
@@ -64,7 +65,7 @@ export const HINTS = {
     'Money comes in from work in town, courses, weekend guests, surplus sales and shared energy credits. It goes out on groceries, materials, transport and grid power.',
     'Residents build without pay. Growing food and making parts here saves cash but takes their time.']},
   food: {title: 'Food', story: true, text: s => [
-    `Each resident eats three portions a day, so this village needs ${s.people.length * 3}. Crops, eggs and milk become meals in a kitchen.`,
+    `Each resident eats three portions a day, so this village needs ${platesADay(s)}. Crops, eggs and milk become meals in a kitchen.`,
     `Food spoils: ingredients keep ${FOOD_DAYS.food} days and cooked meals ${FOOD_DAYS.meals}. Dried provisions last for months.`]},
   power: {title: 'Power', text: () => [
     'Solar works by day and fades under cloud. River power follows the flow of water. Whatever is left over charges batteries, then goes to the grid if connected.',

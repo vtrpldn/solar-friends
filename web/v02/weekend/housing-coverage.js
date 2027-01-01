@@ -1,3 +1,4 @@
+import {needsBed} from './family.js';
 import {buildingFront, campLocation, PROJECTS, route} from './simulation.js';
 import {campDoor, campEdges} from './camp.js';
 import {tentAt} from './portable-camp.js';
@@ -20,7 +21,7 @@ export function housingCoverage(s) {
   for (const [i,r] of people.entries()) {
     const reachable = door => door && route(s,r,door,true);
     const distance = p => Math.hypot(p.x-r.x,p.z-r.z);
-    const site = r.restTent == null && sites.filter(p => people.filter(other => other !== r &&
+    const site = r.restTent == null && sites.filter(p => !needsBed(r) && p.id === r.home || people.filter(other => other !== r && needsBed(other) &&
       (other.restSite === p.id || other.home === p.id)).length < (PROJECTS[p.key].beds || 2))
       .sort((a,b) => (b.id === r.restSite) - (a.id === r.restSite) ||
         (b.id === r.home) - (a.id === r.home) || home(b) - home(a) || distance(a) - distance(b))

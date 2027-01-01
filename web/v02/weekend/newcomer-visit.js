@@ -1,5 +1,6 @@
 // An applicant looks around before accepting a bed. The essentials decide
 // whether they come.
+import {companions, partyPlates, platesADay} from './family.js';
 import {calendar} from './weather.js';
 import {foodReserve} from './food-storage.js';
 import {basicNeeds, drinkingLitres} from './basic-needs.js';
@@ -11,11 +12,13 @@ import {amount} from './amounts.js';
 export function lookAround(s, id, delayDays=0) {
   if (s.mode === 'sandbox') return {checks: [], blockers: []};
   const due=calendar(s.time).absoluteDay+30+delayDays;
-  const next = s.people.length + 1 + (s.community?.arrivals||[]).filter(a=>a.id!==id&&(a.day??0)<=due).length, food = foodReserve(s), water = drinkingLitres(s);
+  const coming = [id, ...(s.community?.arrivals||[]).filter(a=>a.id!==id&&(a.day??0)<=due).map(a=>a.id)];
+  const next = s.people.length + coming.reduce((n,who)=>n+1+companions(s,who).length,0), food = foodReserve(s), water = drinkingLitres(s);
+  const plates = Math.ceil(platesADay(s) + coming.reduce((n,who)=>n+partyPlates(s,who),0) - 1e-6);
   const sanitation = basicNeeds(s).find(item => item.id === 'sanitation');
   const feeling = villageMood(s), going = s.people.find(r => r.wellbeing?.leaving || r.farewell);
   const checks = [
-    {id: 'food', ok: food >= next * 3, text: `A day of food for ${next}: needs ${next * 3} portions, you have ${food}`},
+    {id: 'food', ok: food >= plates, text: `A day of food for ${next}: needs ${plates} portions, you have ${food}`},
     {id: 'water', ok: water >= next * 3, text: `Drinking water for ${next}: needs ${next * 3} L, you have ${amount(water)} L`},
     {id: 'toilet', ok: sanitation.status !== 'alert', text: 'A toilet they can use' + (sanitation.status === 'alert' ? ': ' + sanitation.summary.toLowerCase() : '')},
     {id: 'mood', ok: feeling >= 50 && !going, text: going ? `Contented residents: ${going.name} is thinking about leaving` : `Contented residents: mood is ${Math.round(feeling)} of 100`},

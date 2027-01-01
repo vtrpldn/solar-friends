@@ -1,5 +1,6 @@
 // Why a building is not moving faster, in one sentence. Everything here is read from what
 // residents are doing right now; nothing is stored.
+import {workers} from './family.js';
 import {HOUR} from './weather.js';
 import {constructionProgress,carriedLoads,crewLimit,crewEfficiency} from './construction-logistics.js';
 import {PROJECTS,PROCESSES,offDuty,requiredLoads} from './simulation.js';
@@ -32,7 +33,7 @@ export function elsewhere(s,project){
 }
 // Game hours of walking left, from the pile to the site and back, one load at a time.
 export function haulingHours(s,project,loads=requiredLoads(project)){
-  const left=Math.max(0,loads-project.delivered), crew=Math.max(1,Math.min(crewLimit(PROJECTS[project.key]),s.people.length));
+  const left=Math.max(0,loads-project.delivered), crew=Math.max(1,Math.min(crewLimit(PROJECTS[project.key]),workers(s).length));
   const trip=2*Math.max(3,Math.hypot(project.x-s.stock.x,project.z-s.stock.z))/.7;
   return left*trip/crew*.45/60;
 }

@@ -1,5 +1,6 @@
 // Informal invitations live on the host's downtime. Losing a host, a site
 // or a safe route never leaves a reservation on a building or another job.
+import {isChild} from './family.js';
 import {occasions,evening} from './evenings.js';
 import {games,playChoices,playTurn} from './playtime.js';
 import {paddle} from './canoe.js';
@@ -51,7 +52,7 @@ const interest={
   chairs:'garden-bench',sunset:'garden-bench',grill:'picnic-table',
 };
 const performance=kind=>['samba','peDeSerra','frevo','repente','fireSong','capoeira','concert'].includes(kind);
-const ready=(s,p)=>social(s,p) && !p.sleepUntil && !p.outsideWork && !p.cargo && !p.needTask &&
+const ready=(s,p)=>!isChild(s,p) && p.offDuty!=='care' && social(s,p) && !p.sleepUntil && !p.outsideWork && !p.cargo && !p.needTask &&
   !p.tentPhase && !p.canoe && p.job==null && p.operation==null && p.linkJob==null &&
   !['town','build','produce','install','service','roadwork'].includes(p.action);
 

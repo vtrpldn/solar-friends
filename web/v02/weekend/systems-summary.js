@@ -1,4 +1,5 @@
 // Read only while Systems is open. No new save fields or simulation steps.
+import {isAway} from './away.js';
 import {inboundStock,storageCapacity,storedMaterials} from './simulation.js';
 import {storageProblem} from './village-alerts.js';
 import {housingCoverage} from './housing-coverage.js';
@@ -23,7 +24,7 @@ export function storageReading(s){
 export function wellbeing(s){
   const rows=[];
   for(const r of s.people){
-    if(r.outsideWork?.phase==='away'||r.action==='town'||r.canoe)continue;
+    if(isAway(r)||r.action==='town'||r.canoe)continue;
     const n=r.needs||{},task=r.needTask?.kind;
     const issues=[];
     if(r.energy<25&&r.tentPhase!=='inside'&&r.action!=='rest')issues.push('exhausted');

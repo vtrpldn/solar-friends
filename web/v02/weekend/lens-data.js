@@ -1,3 +1,4 @@
+import {isAway} from './away.js';
 import {pathRoutes,pathId} from './path-work.js';
 import {outOf} from './amounts.js';
 import {METRES_PER_CELL} from '../library/scale.js';
@@ -234,7 +235,7 @@ export function lensData(s,id,{liquid='fresh',material='wood',work='jobs',food='
     }
   }
   if(['residents','comfort','access'].includes(id))for(const r of people) {
-    if (r.outsideWork?.phase === 'away') continue;
+    if (isAway(r)) continue;
     // needMeters initializes missing needs, so pass a presentation copy.
     const needs=needMeters({...r,needs:{...r.needs}}).filter(([,v])=>v<30);
     mark(r,r.name,`${pretty(r.action||'idle')}${r.needBlocked?` · ${r.needBlocked}`:''}${needs.length?' · '+needs.map(([k,v])=>`${pretty(k)} ${Math.round(v)}%`).join(', '):' · no needs below 30'}`,needs.length?'bad':'good');

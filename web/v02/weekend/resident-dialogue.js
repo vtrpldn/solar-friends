@@ -1,6 +1,16 @@
-import {newcomers} from '../residents/newcomers.js';
+import {newcomers as writers} from '../residents/newcomers.js';
+import {ELDERS} from '../residents/kin.js';
 import {connections,rhythm} from '../residents/roster.js';
 import {profileFor} from './resident-personality.js';
+const newcomers={...writers,...ELDERS};
+// What children say when nobody has asked them anything.
+const small={
+  hunger:['Is it ready yet?','I’m hungry!','Can I have the crunchy bit?'],hydration:['I’m thirsty.','Water, please!'],
+  tired:['I’m not sleepy.','Carry me?'],hygiene:['I’m not dirty. That’s mud.','Do I have to wash?'],company:['Who wants to play?','Come and see!'],
+  fun:['What can we do now?','I’m bored.'],rain:['Puddles!','Can I go out in it?'],evening:['One more game.','Tell me the one with the jaguar.'],
+  free:['Why is the sky higher here?','I found a snail.','Watch this!'],pantry:['Are there any bananas?'],
+  festa:['Watch me dance!','Can I stay up?'],wish:['When I’m big I’ll drive the car.'],built:['Can we play on it?'],
+};
 
 // The first person in each key opens the scene. Four beats fit the existing
 // greeting, alternating gestures and short goodbye of an 18-second visit.
@@ -92,7 +102,8 @@ export function voice(r,key){
       course:n.question,roda:n.wish,fun:'I could use some time at the '+n.favorite.replaceAll('-',' ')+'.'};
     return n.voice[key]??special[key]??voices[key][rhythm(r.id)];
   }
-  return voices[key][cast.indexOf(r.id)];
+  const own=cast.indexOf(r.id),said=small[key];
+  return own>=0?voices[key][own]:said?.[(rhythm(r.id)+(r.idleCycle||0))%said.length];
 }
 
 export function needVoice(r){

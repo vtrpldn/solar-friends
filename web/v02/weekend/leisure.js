@@ -1,3 +1,4 @@
+import {canWork} from './family.js';
 import {COMMUNITY} from '../library/community-defs.js';
 import {FUNCTIONAL_PROGRAM} from '../library/functional-program.js';
 import {bedWorld as worldPoint} from './cultivation.js';
@@ -52,7 +53,7 @@ export function inviteFriends(s,p){
   p.inviteUntil=s.invitesUntil=Math.max(s.invitesUntil||0,invitationEnd(s));
   p.guests=[];
   const free=capacity(p)-visitorsAt(s,p).length;
-  const coming=s.people.filter(r=>replyTo(s,r,p).yes).slice(0,Math.max(0,free));
+  const coming=s.people.filter(r=>canWork(s,r)&&r.offDuty!=='care'&&replyTo(s,r,p).yes).slice(0,Math.max(0,free));
   return (coming.length?coming.map(r=>r.name).join(', ')+(coming.length===1?' is':' are')+' on the way. ':'Nobody can stop just now. ')+
     'The invitation stays open for '+INVITE_HOURS+' game hours.';
 }

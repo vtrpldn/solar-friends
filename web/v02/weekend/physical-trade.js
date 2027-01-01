@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {quantityText} from './material-measures.js';
 import {FOOD_DAYS} from './food-storage.js';
 import {buyerQuote,BUYERS} from './local-market.js';
@@ -229,6 +230,6 @@ export function errandFare(s,packs,materials){
 // Allow enough whole orders to feed everyone for a day, even if each needs
 // its own trip. A manually chosen limit (including zero) always wins.
 export function foodPurchaseLimit(s,item){
- const packs=Math.ceil(s.people.length*3/item.quantity);
+ const packs=Math.ceil(platesADay(s)/item.quantity);
  return s.foodPurchaseBudget??Math.ceil(packs*(item.price+transportCost(s))/10)*10;
 }

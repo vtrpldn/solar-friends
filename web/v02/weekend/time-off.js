@@ -7,6 +7,7 @@
 // for a day of their own every week or two, sooner if they like their breaks.
 // Rainy days and quiet spells count, so they may never need one.
 // The figures are authored estimates; see docs/people-times.md.
+import {grownUps} from './family.js';
 import {HOUR,calendar} from './weather.js';
 import {inStory} from './wellbeing.js';
 import {profileFor} from './resident-personality.js';
@@ -38,7 +39,7 @@ export function needsTimeOff(s,r){
   if(r.outsideJobEnabled&&absoluteDay%7<5)return false;
   // Nobody sits down while the village is out of water or food.
   if(s.villageNeeds&&(s.villageNeeds.levels.water===3||s.villageNeeds.levels.food===3))return false;
-  if(s.people.filter(p=>p!==r&&p.timeOff===absoluteDay).length>=Math.max(1,Math.floor(s.people.length/3)))return false;
+  if(s.people.filter(p=>p!==r&&p.timeOff===absoluteDay).length>=Math.max(1,Math.floor(grownUps(s).length/3)))return false;
   r.timeOff=absoluteDay;
   return true;
 }

@@ -1,3 +1,4 @@
+import {isChild,needsHelp} from './family.js';
 import {isToilet,toiletSpace,toiletWaste} from './sanitation.js';
 import {personalVisit} from './personal-hobbies.js';
 import {lunchPlace,shareLunch} from './shared-lunch.js';
@@ -9,7 +10,7 @@ import {feelOf,moodFit,VENUE_FEEL,enjoyVenue} from './venue-feel.js';
 import {acceptInvitation,visitorsAt,reserveLeisure,invited,leisureClosed,shareLeisure,sitePosition} from './leisure.js';
 import {hydrationStep,drinkWater,needsDrinkingWater} from './hydration.js';
 import {gatheringFor,attend} from './village-life.js';
-import {foodPortions,eatMeal} from './food-storage.js';
+import {foodPortions,servePlate} from './food-storage.js';
 import {fullnessOf} from './diet.js';
 import {profileFor,leisureRank} from './resident-personality.js';
 import {breakThreshold} from './wellbeing.js';
@@ -125,9 +126,12 @@ export function chooseNeed(s,r,i,api) {
  const supper=hour>=18&&hour<24&&n.hunger<42&&foodPortions(s)>=s.people.length&&
    (r.lastMealAt==null||s.time-r.lastMealAt>=400);
  const threshold=k=>breakThreshold(s,r,k,k==='hydration' ? 70 : k==='social' ? (committed(r)?35:temperament.socialAt) : k==='fun' ? temperament.breakAt-(makingAmends(s,r)?10:0) : k==='hunger' && earlyMeal ? 80 : k==='hunger' && supper ? 42 : 30);
+ const child=isChild(s,r);
  const physicalOnly=r.outsideWork || r.energy<25 || urgentNeed(s,n,r);
  const pending=NEED_KEYS.filter(k=>(!physicalOnly || physical.includes(k)) && n[k]<threshold(k) &&
-   (k!=='social' || (r.mind?.quietUntil||0)<=s.time))
+   (k!=='social' || (r.mind?.quietUntil||0)<=s.time) &&
+   // Children find their own company and games. The very old wash when somebody gives them an arm.
+   !(child && (k==='social'||k==='fun')) && !(k==='hygiene' && needsHelp(s,r)))
    .sort((a,b)=>(physical.includes(b)&&n[b]<15?1:0)-(physical.includes(a)&&n[a]<15?1:0)||n[a]/threshold(a)-n[b]/threshold(b)||(b==='hydration')-(a==='hydration'));
  // A festa, the roda or a course to teach comes before work, after bodily needs.
  const gathering=gatheringFor(s,r);
@@ -143,7 +147,7 @@ export function chooseNeed(s,r,i,api) {
   const spot=api.groundSpot(r,gathering.centre,i+2);
   if(spot){assign(s,r,'gather',spot,{gathering:gathering.id,label:gathering.label,animation:gathering.animation,facing:{x:gathering.centre.x,z:gathering.centre.z}});return;}
  }
- if(!physicalOnly && !pending.some(k=>physical.includes(k))){
+ if(!physicalOnly && !child && r.offDuty!=='care' && !pending.some(k=>physical.includes(k))){
   // Two people with something to settle talk as soon as both can stop.
   const other=talkDue(s,r);
   if(other && inviteConversation(s,r,i,api,{only:other}))return;
@@ -301,7 +305,7 @@ export function advanceNeed(s,r,dt,api) {
  if(task.lunch){
   if(!task.plated){
     const pantry=task.shelf&&s.projects.find(p=>p.id===task.shelf&&!p.removal);
-    const plate=!(task.shelf&&!pantry)&&eatMeal(s,pantry,true,r);
+    const plate=!(task.shelf&&!pantry)&&servePlate(s,pantry,true,r);
     if(!plate){
      release(r);r.needBlocked='No serving left here. Looking for food elsewhere.';r.needRetryAt=s.time+3;r.noMealUntil=s.time+MEAL_RETRY;return true;
     }
@@ -347,7 +351,7 @@ export function advanceNeed(s,r,dt,api) {
  } else if(task.kind==='hunger') {
   if(!task.plated){
   const shelf=task.shelf && s.projects.find(p=>p.id===task.shelf&&!p.removal);
-  const plate=!(task.shelf&&!shelf)&&eatMeal(s,shelf,true,r);
+  const plate=!(task.shelf&&!shelf)&&servePlate(s,shelf,true,r);
   if(!plate){r.noMealUntil=s.time+MEAL_RETRY;return retry('No serving left here. Looking for food elsewhere.');}
   api.ate?.(r,shelf);
   countMeal(s,r,api);

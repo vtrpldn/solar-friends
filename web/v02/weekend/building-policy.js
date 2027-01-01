@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {productionStock} from './food-planning.js';
 import {FOOD_SERVINGS,FOOD_DAYS,ensureFoodStorage} from './food-storage.js';
 import {pendingUnits,shelfUnits} from './food-policy.js';
@@ -57,7 +58,7 @@ export function targetPlan(s,site,recipes,api){
   if(Object.keys(batch.input).some(id=>FOOD_SERVINGS[id])){
     const left=Object.entries(FOOD_SERVINGS).reduce((n,[id,size])=>
       n+Math.floor(Math.max(0,(s.materials[id]||0)-(batch.input[id]||0))/size),0);
-    if(left<s.people.length*3)return wait('Keeping a day of food in reserve.');
+    if(left<platesADay(s))return wait('Keeping a day of food in reserve.');
   }
   // Dryer work counts loading and unloading only. Even at peak sun the
   // ingredients must also survive the full time on the trays.

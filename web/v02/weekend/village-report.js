@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {reserveDays} from './food-storage.js';
 import {PROJECTS, PROCESSES, MATERIALS, materialText, storageCapacity, storedMaterials} from './simulation.js';
 import {amount, counted, outOf} from './amounts.js';
@@ -84,7 +85,7 @@ export function villageReport(s) {
       forecast.served+' of '+forecast.target+' portions covered after spoilage. Check grocery costs, incoming orders and local ingredients.','Open Food','food');
   }
   // The same line the alerts and Systems draw: under a day in hand, even with more on the way.
-  const foodDays=forecast&&s.people.length?forecast.portions/(s.people.length*3):null;
+  const foodDays=forecast&&s.people.length?forecast.portions/platesADay(s):null;
   if(foodDays!==null&&foodDays<1&&!forecast.shortfall)
     add(!forecast.portions,forecast.portions?'Less than a day of food':'No ready food',
       counted(forecast.portions,'portion')+' ready. Orders and crops waiting to be cooked should cover the reserve.','Open Food','food');
@@ -108,7 +109,7 @@ export function villageReport(s) {
     const [yesterday,prior]=(s.fieldNotes?.days||[]).slice(-2).reverse();
     if(yesterday?.complete&&prior&&yesterday.day===prior.day+1){
       const changes=[['Drinking water',yesterday.water-prior.water,' L','water',Math.max(1,s.commons.rules.reserve)],
-        ['Pantry',yesterday.food-prior.food,' portions','food',3*s.people.length],
+        ['Pantry',yesterday.food-prior.food,' portions','food',platesADay(s)],
         ['Savings',yesterday.money-prior.money,' reais','finances',Math.max(1,s.commons.rules.limit)]];
       const [name,delta,unit,screen]=changes.sort((a,b)=>Math.abs(b[1])/b[4]-Math.abs(a[1])/a[4])[0];
       if(Math.abs(delta)>=.1){

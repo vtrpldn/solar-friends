@@ -8,6 +8,8 @@
 // contributions whoever cannot pay their part by Sunday goes to earn it.
 //
 // People on the garden water rota offer last. The offer is their own, so it needs no meeting.
+import {grownUps,platesADay} from './family.js';
+import {neededAtHome} from './care.js';
 import {dayShiftOffer} from './outside-work.js';
 import {groceryPrice,payAhead,weekAhead} from './money-ahead.js';
 import {departureDay} from './village-life.js';
@@ -30,12 +32,13 @@ function book(r){r.dayShiftBooked=true;r.outsideWorkBlocked=null;}
 export function workForFood(s,materials){
   if(s.mode==='sandbox'||s.stage!=='playing')return [];
   const price=groceryPrice(s,materials);
-  let short=s.people.length*3*price-s.people.reduce((n,r)=>n+payAhead(s,r,1.5).reduce((m,p)=>m+p.net,0),0);
+  let short=platesADay(s)*price-s.people.reduce((n,r)=>n+payAhead(s,r,1.5).reduce((m,p)=>m+p.net,0),0);
   let away=s.people.filter(r=>r.dayShiftBooked||r.favourBooked||r.outsideWork).length;
-  const most=Math.max(1,Math.floor(s.people.length*(1-STAY)));
+  const most=Math.max(1,Math.floor(grownUps(s).length*(1-STAY)));
   const offered=[];
   for(const r of free(s)){
     if(short<=0||away>=most)break;
+    if(neededAtHome(s,r))continue;
     book(r);offered.push(r);away++;
     short-=wage(s,r);
   }
@@ -51,9 +54,9 @@ export function plannedPaidDays(s,projects,recipes,materials){
   let away=s.people.filter(going).length;
   const able=free(s).filter(r=>!r.outsideJobEnabled&&departureDay(s,r)===day);
   const people=[];
-  const send=(r,most)=>{if(away>=most)return false;book(r);people.push(r);away++;return true;};
+  const send=(r,most)=>{if(away>=most)return false;if(neededAtHome(s,r))return true;book(r);people.push(r);away++;return true;};
   if(weeklyDue(s)){
-    const days=daysToSettle(s),most=Math.max(1,Math.floor(s.people.length*(1-STAY)));
+    const days=daysToSettle(s),most=Math.max(1,Math.floor(grownUps(s).length*(1-STAY)));
     const gap=r=>dueBySunday(s,r)-own(r)-Math.round(payAhead(s,r,days).reduce((n,p)=>n+p.net,0)*100);
     for(const r of able.map(r=>[r,gap(r)]).filter(([,n])=>n>0).sort((a,b)=>onRota(s,a[0])-onRota(s,b[0])||b[1]-a[1]).map(([r])=>r))
       if(!send(r,most))break;
@@ -61,7 +64,7 @@ export function plannedPaidDays(s,projects,recipes,materials){
   }
   const week=weekAhead(s,projects,recipes,materials),floor=week.dailyGroceries*7;
   let short=floor-week.after;
-  const most=Math.max(1,Math.floor(s.people.length*STAY));
+  const most=Math.max(1,Math.floor(grownUps(s).length*STAY));
   // Enough to close the gap in a week of weekdays, not all of it tomorrow.
   for(const r of able){
     if(short<=0)break;

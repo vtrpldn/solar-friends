@@ -1,3 +1,4 @@
+import {isAway} from './away.js';
 import {gate} from './commons.js';
 import {treatmentFactor} from './river-reaches.js';
 import {irrigationOffer} from './reserve.js';
@@ -867,7 +868,7 @@ export function infrastructureStep(s, defs, dt, sys = syncInfrastructure(s, defs
     const share = Math.min(PIPE_FLOW * hours, troughSurplus(s, source) / destinations.length);
     if (share > 0) for (const to of destinations) transferWater(sys, from, to, 'fresh', share);
   }
-  sys.thirst=s.people.some(r=>r.outsideWork?.phase!=='away'&&(r.needs?.hydration??100)<30);
+  sys.thirst=s.people.some(r=>!isAway(r)&&(r.needs?.hydration??100)<30);
   sys.sanitationBlocked = toilets.some(n => n.enabled) &&
     toilets.every(n => !n.enabled || !toiletOpen(n));
   sys.sun = sun;

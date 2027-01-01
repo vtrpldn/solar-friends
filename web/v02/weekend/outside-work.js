@@ -13,6 +13,10 @@ import {clearDowntime} from './resident-downtime.js';
 import {calendar, DAY, HOUR} from './weather.js';
 import {roadExit} from './road-layout.js';
 import {settleFavour, departureDay, teachingOn} from './village-life.js';
+import {isAway} from './away.js';
+import {KIN} from '../residents/roster.js';
+import {ADULT, ageOf, onLeave, RETIRES, townWorker} from './family.js';
+import {neededAtHome} from './care.js';
 import {FARMS} from './neighbours.js';
 import {keeps, sharing, takeWage, treat} from './resident-money.js';
 
@@ -28,6 +32,8 @@ function contract(name, monthlyPay) {
   return {name, hours, pay};
 }
 export const OUTSIDE_JOBS = {
+  // Nobody's relatives have a trade of their own, and children born here grow up.
+  ...Object.fromEntries(KIN.map(id => [id, contract('Shop assistant', 2016.61 * SP_WAGE_FACTOR)])),
   // New roles use the existing four-hour game pay bands.
   ...Object.fromEntries(Object.entries(newcomers).map(([id,n])=>[id,{name:n.job,hours:4,pay:n.pay}])),
   iara: contract('Plant nursery assistant', 2279.97 * SP_WAGE_FACTOR),
@@ -106,7 +112,7 @@ function departureMorning(s, r, {absoluteDay}) {
 }
 
 export function atTownJob(r) {
-  return r.outsideWork?.phase === 'away';
+  return isAway(r);
 }
 
 // Keep teachers out of town pickups too. A remote trip can outlast the class.
@@ -114,6 +120,15 @@ export function dayShiftDue(s, r) {
   const today = calendar(s.time);
   return (!!(r.dayShiftBooked || r.favourBooked) && departureMorning(s, r, today)) ||
     !!teachingOn(s, r, today.absoluteDay);
+}
+
+/** Why this person takes no paid work in town, or ''. */
+export function notForTown(s, r) {
+  if (townWorker(s, r)) return '';
+  const age = ageOf(s, r);
+  return age < ADULT ? `${r.name} is ${age < 2 ? 'a baby' : age}. Paid work starts at ${ADULT}.` :
+    age >= RETIRES ? `${r.name} is ${age} and retired. They draw a state pension.` :
+    r.leaveUntil !== undefined || onLeave(s, r) ? `${r.name} is on parental leave.` : `${r.name} is in the last months of pregnancy and has stopped working in town.`;
 }
 
 export function dayShiftOffer(s, r) {
@@ -144,6 +159,9 @@ export function dayShiftOffer(s, r) {
     return {...offer, status: 'unavailable', available: false, reason: 'Day shifts are available after setting up camp in Story.'};
   }
   const when = day === absoluteDay ? 'today' : 'tomorrow';
+  if (!townWorker(s, r)) return {...offer, status: 'unavailable', available: false, reason: notForTown(s, r)};
+  const needed = !r.dayShiftBooked && neededAtHome(s, r);
+  if (needed) return {...offer, status: 'unavailable', available: false, reason: needed};
   if (teachingOn(s, r, day)) {
     return {...offer, status: r.dayShiftBooked ? 'queued' : 'unavailable', available: false,
       reason: `${r.name} is teaching ${when}. ${r.dayShiftBooked ? 'The shift will wait for the next free morning.' : 'Choose another resident or change the course in Neighbours.'}`};
@@ -177,6 +195,9 @@ export function startOutsideWork(s, r, route) {
   if ((!r.dayShiftBooked && !r.outsideJobEnabled && !r.favourBooked) || r.outsideWork || (s.mode === 'sandbox' && !r.favourBooked) || s.stage !== 'playing') return;
   const clock = calendar(s.time);
   if (!departureMorning(s, r, clock) || (!r.dayShiftBooked && !r.favourBooked && clock.absoluteDay % 7 >= 5) || departureBlocker(s, r)) return;
+  if (!townWorker(s, r)) { delete r.dayShiftBooked; delete r.favourBooked; r.outsideWorkBlocked = notForTown(s, r); return; }
+  const needed = neededAtHome(s, r);
+  if (needed) { r.outsideWorkBlocked = needed; return; }
   // Work can roll over after a missed bus. Protect a scheduled course on that day too.
   if (teachingOn(s, r, clock.absoluteDay)) return;
   const exit = {...roadExit(s)};

@@ -1,3 +1,4 @@
+import {isAway} from './away.js';
 import {householdTank} from './reserve.js';
 import {openLatrine,servicing} from './portable-camp.js';
 import {amount, outOf} from './amounts.js';
@@ -19,7 +20,7 @@ export function drinkingLitres(s,nodes=liveNodes(s)){
 // A resident's immediate need and the stock left in tanks can both be urgent.
 // Keep them independent so the HUD and the water task list agree.
 export function waterReserve(s, nodes = liveNodes(s)) {
-  const here = (s.people || []).filter(r => r.outsideWork?.phase !== 'away');
+  const here = (s.people || []).filter(r => !isAway(r));
   const litres = drinkingLitres(s, nodes);
   const daily = here.reduce((sum, r) => sum + hydrationDemand(s, r), 0);
   const hours = daily ? litres * 24 / daily : null;
@@ -71,7 +72,7 @@ export function basicNeeds(s) {
  const loads=enabled.filter(n=>n.demand>0),short=powerShortages(s,enabled);
  const importing=sys.grid?.importing||0;
  const power=item('power','Power',short.length?'alert':importing>0?'watch':loads.length?'good':'neutral',short.length?'Shortage':importing>0?'Grid backup':loads.length?'Supplied':'No demand',short.length?`${short.length} building${short.length===1?'':'s'} undersupplied`:importing>0?`${formatPower(importing)} imported now`:`${formatPower(loads.reduce((n,a)=>n+a.demand,0))} requested`,'power');
- const residents=(s.people||[]).filter(r=>r.outsideWork?.phase!=='away');
+ const residents=(s.people||[]).filter(r=>!isAway(r));
  const battery=batteryReserve(s,nodes);
  if(battery.capacity||battery.disconnected)power.detail+=` · ${amount(battery.available)} kWh usable`+(battery.disconnected ? ` · ${amount(battery.disconnected)} kWh switched off` : '');
  const {litres,low,empty,thirsty,hours}=waterReserve(s,enabled);

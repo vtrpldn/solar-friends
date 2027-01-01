@@ -7,6 +7,7 @@
 //   3. Personal taste, which only decides between jobs of similar importance
 //      (assignmentScore in resident-decisions.js).
 // Rules and thresholds: docs/building-order.md.
+import {needsBed,platesADay} from './family.js';
 import {LEISURE_KINDS} from '../library/community-defs.js';
 import {basicNeeds,waterReserve,powerShortages} from './basic-needs.js';
 import {PROCESSES} from './catalog-rules.js';
@@ -66,7 +67,7 @@ export function villageShortages(s,defs,stores){
   else if(cropsWilting(s,built))set('water',2,'Crops are wilting for want of water.');
   else if(!enabled.some(n=>n.kind==='water-pump'))set('water',1,'All water is still carried by hand.');
 
-  const portions=foodReserve(s),days=portions/(people*3);
+  const portions=foodReserve(s),days=portions/Math.max(1,platesADay(s));
   if(days<.5)set('food',3,portions?'Food lasts under half a day.':'There is no ready food.');
   else if(days<1)set('food',2,'Food lasts less than a day.');
   else if(!has(GROWING))set('food',1,'The village produces no food yet.');
@@ -76,10 +77,11 @@ export function villageShortages(s,defs,stores){
   const tents=built.reduce((n,p)=>n+(isTent(p.key)?bedsIn(p,defs):0),0)+
     (s.gear?.reduce((n,g)=>n+(g.site&&!g.packed?g.beds||0:0),0)??people);
   const arriving=s.unpack||s.gear?.some(g=>g.beds&&!g.site&&!g.packed);
-  if(!arriving&&homes+tents<people)set('beds',3,plural(people-homes-tents,'resident has','residents have')+' no bed.');
-  else if(homes<people){
+  const sleepers=s.people.filter(needsBed).length;
+  if(!arriving&&homes+tents<sleepers)set('beds',3,plural(sleepers-homes-tents,'resident has','residents have')+' no bed.');
+  else if(homes<sleepers){
     const tired=s.people.some(r=>strainOf(r,'home')>=SPEAK_UP);
-    set('beds',tired?2:1,plural(people-homes,'resident still sleeps','residents still sleep')+' in a tent.');
+    set('beds',tired?2:1,plural(sleepers-homes,'resident still sleeps','residents still sleep')+' in a tent.');
   }
 
   const sanitation=basicNeeds(s).find(row=>row.id==='sanitation');
@@ -214,7 +216,7 @@ export function buildOrder(s,defs){
   const queue=liveQueue(s,defs,sites),levels=s.villageNeeds?.levels||{},ready=new Set([WILD_KIND]);
   for(const p of sites)if(!p.removal&&complete(p,defs))ready.add(defs[p.key].kind);
   // Only as many homes as there are people without one count as a need.
-  let homeless=s.people.length-sites.reduce((n,p)=>n+(!p.removal&&complete(p,defs)&&defs[p.key].kind==='home'?bedsIn(p,defs):0),0);
+  let homeless=s.people.filter(needsBed).length-sites.reduce((n,p)=>n+(!p.removal&&complete(p,defs)&&defs[p.key].kind==='home'?bedsIn(p,defs):0),0);
   const started=p=>p.work>0?2:p.delivered>0?1:0;
   const needed=new Set();
   for(const p of open.filter(p=>defs[p.key].kind==='home').sort((a,b)=>started(b)-started(a)||a.id-b.id)){

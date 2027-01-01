@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {targetReserves} from './building-policy.js';
 import {FOOD_SERVINGS,foodPortions,reserveDays} from './food-storage.js';
 import {stockClaims} from './stock-claims.js';
@@ -13,7 +14,7 @@ export function economyPolicies(s){
 export function workGroup(op,recipes){return op.water?(op.water.service?'maintenance':'food'):(Object.keys(recipes[op.recipe]?.output||{}).some(id=>FOOD_SERVINGS[id])?'food':'production');}
 export function protectedStock(s,id,recipes,target=0){
  const policy=economyPolicies(s).sales[id];let reserve=Math.max(target,policy?.keep||0);
- if(FOOD_SERVINGS[id]){const others=foodPortions(s)-Math.floor((s.materials[id]||0)/FOOD_SERVINGS[id]);reserve=Math.max(reserve,Math.max(0,Math.ceil(s.people.length*3*reserveDays(s))-others)*FOOD_SERVINGS[id]);}
+ if(FOOD_SERVINGS[id]){const others=foodPortions(s)-Math.floor((s.materials[id]||0)/FOOD_SERVINGS[id]);reserve=Math.max(reserve,Math.max(0,Math.ceil(platesADay(s)*reserveDays(s))-others)*FOOD_SERVINGS[id]);}
  // Keep the chosen reserve on top of what waiting work is about to collect.
  return Math.max(reserve+(stockClaims(s,recipes)[id]||0),protectedEquipment(s,id));
 }

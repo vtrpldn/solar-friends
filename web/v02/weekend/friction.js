@@ -1,3 +1,4 @@
+import {canWork,isElder} from './family.js';
 import {profileFor} from './resident-personality.js';
 import {calendar, HOUR} from './weather.js';
 
@@ -117,7 +118,8 @@ function weighTheWeek(s, today, say) {
   const week = s.ties.week;
   if (week && today - week.day < 7) return;
   if (week) {
-    const done = s.people.filter(r => Object.hasOwn(week.work, r.id) && (r.contributed!==undefined||!week.away.includes(r.id))).map(r => ({r, work: (r.contributed??r.work) - week.work[r.id]}));
+    // Nobody counts hours against children, the old or someone with a newborn.
+    const done = s.people.filter(r => canWork(s, r) && !isElder(s, r) && Object.hasOwn(week.work, r.id) && (r.contributed!==undefined||!week.away.includes(r.id))).map(r => ({r, work: (r.contributed??r.work) - week.work[r.id]}));
     for (const {r, work} of done) {
       const others = done.filter(d => d.r !== r);
       if (others.length < 2) break;

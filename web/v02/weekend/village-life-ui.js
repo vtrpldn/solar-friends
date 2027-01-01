@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {renderCommons} from './commons-ui.js';
 import {whenHeard} from './commons.js';
 import {portrait} from './roda-display.js';
@@ -297,7 +298,7 @@ export function renderNeighbours(s, screen, defs, {notify, refresh, say, open, r
     el('p',(who?.name||names[concern.speaker])+(concern.met!==undefined?' · On Day '+(concern.met+1)+' we had enough in store for a day. How are things now?':' · Let’s check at midnight for three portions per person.'),roda);
     if(concern.met===undefined){
       const latest=j.days.at(-1);
-      if(latest&&concern.review!==undefined)el('p','Last midnight · '+latest.food+' portions for '+latest.people+' people. Today’s estimate is '+s.people.length*3+'.',roda);
+      if(latest&&concern.review!==undefined)el('p','Last midnight · '+latest.food+' portions for '+latest.people+' people. Today’s estimate is '+platesADay(s)+'.',roda);
     }
     reply('close-food','Close this conversation',()=>{delete j.concern;});
   }

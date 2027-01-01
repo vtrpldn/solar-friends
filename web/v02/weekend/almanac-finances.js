@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {counted} from './amounts.js';
 import {craftAllowance} from './craft-shopping.js';
 import {financeSummary,financeTime,recentDays,BUILDING} from './finances.js';
@@ -89,7 +90,7 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
     add(cash,'p','Counts shifts on the roster, food the stores will not cover, crops about to ripen, agreed sales and the grid bill. New building, courses and other sales are left out.');
     const past=recentDays(s);
     if(past.days)reading(cash,`Average day so far · last ${past.days} complete ${past.days===1?'day':'days'}, without building`,signed(past.mean));
-    const packs=Math.ceil(s.people.length*3*7/MATERIALS.food.quantity);
+    const packs=Math.ceil(platesADay(s)*7/MATERIALS.food.quantity);
     const grocery=packs*(MATERIALS.food.price+transportCost(s));
     const work=add(layout,'div');
     work.append(shiftRoster(s,grocery,refresh),dayShiftControls(s,resident,refresh,choose));
@@ -102,7 +103,7 @@ function cashPage(page,s,f,{refresh,open,choose,resident}) {
     const grid=s.infrastructure?.grid,bill=gridBill(grid);
     if(bill.unpaid>0)reading(page,'Grid bill overdue',brl(bill.unpaid));
     if(grid?.enabled || bill.minimum>0)reading(page,`Grid minimum shortfall so far · cycle ends in ${bill.daysLeft} ${bill.daysLeft===1?'day':'days'}`,brl(bill.topUp));
-    const food=MATERIALS.food,daily=s.people.length*3;
+    const food=MATERIALS.food,daily=platesADay(s);
     reading(page,`Buying all ${daily} daily portions · before transport`,brl(daily*food.price/food.quantity));
     const policy=add(page,'div','','finance-line');
     add(policy,'span',`Ingredients · ${brl(food.price+transportCost(s))} per ${food.quantity} portions with transport · ${s.emergencyFood===false?'auto-buy off':brl(foodPurchaseLimit(s,food))+' daily limit'}`);

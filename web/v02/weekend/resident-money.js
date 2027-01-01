@@ -6,6 +6,7 @@
 // people who left. Everything here is in whole centavos. Nothing appears from nowhere: money comes
 // from a wage or a loan and every real that changes hands leaves another purse.
 // Rules, sources and which figures are estimates: docs/resident-money.md
+import {grownUps,onLeave} from './family.js';
 import {calendar} from './weather.js';
 import {brl} from './money.js';
 import {recentDays,transact} from './finances.js';
@@ -31,7 +32,8 @@ const today=s=>calendar(s.time).absoluteDay;
 const reais=c=>brl(c/100);
 const cash=s=>Math.round(spendableMoney(s)*100);
 const inStory=s=>s.mode!=='sandbox';
-const members=s=>s.people.filter(r=>!r.farewell);
+// Children pay nothing in and own no share. Pensioners do.
+export const members=s=>grownUps(s).filter(r=>!r.farewell);
 const names=people=>people.map(r=>r.name).join(people.length===2?' and ':', ');
 
 export const purseOf=r=>r.purse??={own:0,share:0,home:0,owes:0};
@@ -40,7 +42,7 @@ export const sharing=s=>s.shares?.rule||START;
 // The founders bought in with the money the village started with, in equal parts.
 export function ensureShares(s){
  if(s.shares||!inStory(s))return s.shares;
- const founders=s.people.filter(r=>r.joinedWeek===undefined);
+ const founders=grownUps(s).filter(r=>r.joinedWeek===undefined);
  const entry=Math.floor(Math.round((s.finances?.opening??s.money)*100)/Math.max(1,founders.length));
  s.shares={rule:{...START},entry,loans:[],leavers:[],serial:0,hour:-1};
  for(const r of founders)purseOf(r).share=entry;
@@ -86,7 +88,7 @@ export function treat(s,r,say){
 // ---- What members pay in
 export const weeklyDue=s=>sharing(s).way==='equal'?Math.round(sharing(s).weekly*100):0;
 // Nobody pays in the week they arrive, the founders' first week included.
-const excused=(s,r)=>!!r.wellbeing?.ill||(r.joinedWeek??0)===Math.floor(today(s)/7);
+const excused=(s,r)=>!!r.wellbeing?.ill||onLeave(s,r)||(r.joinedWeek??0)===Math.floor(today(s)/7);
 export const daysToSettle=s=>{
  const {absoluteDay,hour}=calendar(s.time),left=6-absoluteDay%7;
  return (left||hour<SETTLE_HOUR?left:7);

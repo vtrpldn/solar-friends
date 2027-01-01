@@ -1,6 +1,7 @@
 // Meals the village can still cook from crops already in its stores, and the raw wood its
 // stoves need to cook them. The grocery planner counts the first; without it residents bought
 // ingredients while a fresh harvest was sold or spoiled beside an idle stove.
+import {platesADay} from './family.js';
 import {foodPolicy,freshTarget,KITCHEN_KINDS} from './food-policy.js';
 import {ensureFoodStorage,foodReserve,FOOD_DAYS} from './food-storage.js';
 import {CROPS} from './crops.js';
@@ -86,7 +87,7 @@ export function fuelTarget(s,projects,recipes){
  for(const [id,recipe] of Object.entries(known))batches+=(s.materials[id]||0)/recipe.input[id];
  for(const p of tendedProjects(s,projects))for(const b of p.cultivation?.beds||[])
   if(b.stage==='harvestable'||b.stage==='growing'&&b.growth>.9)batches+=b.w*b.d*CROPS[b.crop].yieldKg*.5/4;
- const days=Math.ceil(s.people.length*3*FUEL_DAYS/4);
+ const days=Math.ceil(platesADay(s)*FUEL_DAYS/4);
  return batches<1&&!s.operations?.some(o=>!o.done&&recipes[o.recipe]?.kind==='camp-kitchen')?0:Math.min(days,logs(batches));
 }
 const pendingLogs=(s,recipes)=>(s.operations||[]).reduce((n,o)=>n+(o.done||o.water||o.farm?0:

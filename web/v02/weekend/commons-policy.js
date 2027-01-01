@@ -1,5 +1,5 @@
 // Saved decision terms use integer cents. The public rule limit is in reais.
-import {CAST} from '../residents/roster.js';
+import {names} from '../residents/roster.js';
 import {reservedCents} from './trial-budget.js';
 import {validFieldPlan} from './field-plan.js';
 import {CROPS} from './crops.js';
@@ -18,7 +18,7 @@ const bool=x=>typeof x==='boolean';
 const text=(v,n=1000)=>typeof v==='string'&&v.length<=n;
 const id=x=>text(x,64)&&/^[a-zA-Z0-9_-]+$/.test(x)&&!Object.hasOwn(Object.prototype,x);
 const unique=xs=>new Set(xs).size===xs.length;
-const resident=x=>CAST.includes(x);
+const resident=x=>Object.hasOwn(names,x);
 const ids=xs=>list(xs,20)&&xs.every(resident)&&unique(xs);
 const percent=x=>amount(x)&&x<=100;
 const coord=x=>Number.isInteger(x)&&x>=CELL_MIN&&x<=CELL_MAX;

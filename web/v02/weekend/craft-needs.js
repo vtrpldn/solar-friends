@@ -1,3 +1,4 @@
+import {workers} from './family.js';
 import {ITEMS} from './items.js';
 import {EQUIPMENT_LIFE,equipmentSummary} from './equipment.js';
 import {PARTS} from './craft-orders.js';
@@ -63,7 +64,7 @@ export function villageCraftNeeds(s,recipes,defs,count){
   const irrigation=sum(irrigated);
   const tasks=(s.operations||[]).filter(o=>!o.done);
   const waterRuns=tasks.filter(o=>o.water && !o.water.service).length;
-  const crew=Math.ceil(s.people.length/5);
+  const crew=Math.ceil(workers(s).length/5);
   const parallel=n=>Math.min(crew,Math.ceil(n/3));
   function request(id,target,why,priority=-3,localOnly=false){
     const key='craft_'+id,r=recipes[key];

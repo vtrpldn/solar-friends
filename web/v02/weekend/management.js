@@ -1,3 +1,4 @@
+import {platesADay} from './family.js';
 import {renderSources} from "./sources-ui.js";
 import {amount, outOf, counted} from './amounts.js';
 import {industryPanel} from "./industry-ui.js";
@@ -472,7 +473,7 @@ export function createManagement({
       ];
     else if(view==='food'){
       const f=forecast,c=coolingStatus(s);
-      stats=[['Ready food',`${amount(f.portions)} portions`],['Rough supply',s.mode==='sandbox'?'Unlimited':`${amount(s.people.length?f.portions/(s.people.length*3):0)} days`],['At risk of spoilage',s.mode==='sandbox'?'Inactive':`${amount(f.atRisk)} portions`],['Powered cold storage',`${c.capacity} L`]];
+      stats=[['Ready food',`${amount(f.portions)} portions`],['Rough supply',s.mode==='sandbox'?'Unlimited':`${amount(s.people.length?f.portions/platesADay(s):0)} days`],['At risk of spoilage',s.mode==='sandbox'?'Inactive':`${amount(f.atRisk)} portions`],['Powered cold storage',`${c.capacity} L`]];
     }
     else if (inventoryView)
       stats = [

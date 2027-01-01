@@ -1,4 +1,4 @@
-import {CAST} from '../residents/roster.js';
+import {birthdayOf,isChild,parentsOf} from './family.js';
 import {calendar} from './weather.js';
 import {foodPortions} from './food-storage.js';
 
@@ -10,13 +10,15 @@ export const occasions={
   meteors:['Watching a meteor shower','There! Over the trees!','I saw it too.','saw a shooting star.',5],
   concert:['Acoustic concert','Remember this one?','Start in G.','played an acoustic set.',6],
 };
-export const birthdayOf=id=>(CAST.indexOf(id)*53+12)%365;
+export {birthdayOf};
 export function evening(s,r,sites,invite,find){
   const {hour,absoluteDay:day}=calendar(s.time);
   if(hour<17.5||hour>=21||s.eveningDay===day||s.rain||day===0)return;
-  const guest=s.people.find(p=>birthdayOf(p.id)===day%365);
+  const guest=s.people.find(p=>birthdayOf(p)===day%365);
+  // A child's party is given by a parent.
+  const host=guest&&isChild(s,guest)?parentsOf(s,guest)[0]:guest;
   const dinner=hour>=18 && hour<20 && foodPortions(s)>s.people.length*2;
-  if(dinner && guest===r)return invite('birthday',15);
+  if(dinner && host===r)return invite('birthday',15);
   if(dinner && s.firstCropDay!=null && !s.harvestFeast && day-s.firstCropDay<=2)
     return invite('feast',14);
   if(day%7<4 && day%13!==0)return;

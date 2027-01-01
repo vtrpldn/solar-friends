@@ -1,3 +1,7 @@
+import {notForTown} from './outside-work.js';
+import {isChild} from './family.js';
+import {neededAtHome} from './care.js';
+import {ELDERS} from '../residents/kin.js';
 import {recordDuty,agendaTonight} from './commons.js';
 import {counted} from './amounts.js';
 import {newcomers} from '../residents/newcomers.js';
@@ -26,7 +30,7 @@ export const EVENT_KINDS = {
   meeting: {name: 'Village meeting', from: 18, to: 18.75, weekend: false},
 };
 export const COURSES = {
-  ...Object.fromEntries(Object.entries(newcomers).map(([id,n])=>[id,n.course])),
+  ...Object.fromEntries(Object.entries({...newcomers,...ELDERS}).map(([id,n])=>[id,n.course])),
   iara: 'Agroecological gardening',
   bento: 'Timber joinery and repairs',
   luz: 'Cooking from the garden',
@@ -147,7 +151,7 @@ export function planError(s, kind, options = {}, defs) {
   }
   if (kind === 'course') {
     const resident = s.people.find(r => r.id === teacher);
-    if (!resident) return 'Choose who teaches.';
+    if (!resident || isChild(s, resident)) return 'Choose who teaches.';
     if (resident.outsideWork?.day === day || ((resident.dayShiftBooked || resident.favourBooked) && departureDay(s, resident) === day))
       return `${resident.name} is booked to work away that morning. Choose another teacher or day.`;
     if (c.lastCourseDay !== undefined && day - c.lastCourseDay < COURSE_GAP_DAYS) return `The region fills one course a fortnight. The next can be on or after day ${c.lastCourseDay + COURSE_GAP_DAYS + 1}.`;
@@ -186,6 +190,8 @@ export function favourError(s, r, farm) {
   ensureCommunity(s);
   if (!s.people.includes(r)) return 'Choose a resident.';
   if (r.favourBooked || r.outsideWork || r.dayShiftBooked) return `${r.name} is already booked.`;
+  const kept = notForTown(s, r) || neededAtHome(s, r);
+  if (kept) return kept;
   const error = dayError(s, farm);
   if (error) return error;
   if (teachingOn(s, r, departureDay(s, r))) return `${r.name} will be teaching that morning. Choose another resident.`;
@@ -215,6 +221,8 @@ export function gatheringFor(s, r) {
   for (const e of running(s)) {
     if (e.kind === 'mutirao' || !e.centre) continue;
     if (e.kind === 'course' && e.teacher !== r.id) continue;
+    // Children come to the party, not to the meeting.
+    if (e.kind !== 'festa' && isChild(s, r)) continue;
     const venue=e.kind==='festa' && s.projects.find(p=>p.id===e.site);
     const performance=FESTA_ACTIVITIES[venue?.key];
     return {id: e.id, centre: e.centre, venue:performance?venue:null,

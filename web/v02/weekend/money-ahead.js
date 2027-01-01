@@ -1,5 +1,6 @@
 // What the next week is likely to cost and earn, from what is planned and due: shifts, groceries
 // nobody has had to buy yet, crops about to ripen, agreed sales and the grid bill.
+import {platesADay} from './family.js';
 import {pantryForecast,inboundFood} from './food-planning.js';
 import {homeMeals,harvestMeals} from './home-cooking.js';
 import {transportCost} from './physical-trade.js';
@@ -66,7 +67,7 @@ function suppliesAhead(s,days){
 
 export function weekAhead(s,projects,recipes,materials,days=7){
   const copy=copyFood(s), plan=pantryForecast(copy,days,plannedFood(copy,projects,recipes,false));
-  const perDay=s.people.length*3;
+  const perDay=platesADay(s);
   // Fresh crops only replace portions still missing after the day they are cooked.
   // Employers feed people at work, so every shift saves a portion at home.
   const earning=new Map(s.people.map(r=>[r,payAhead(s,r,days)]));
@@ -95,7 +96,7 @@ export function weekAhead(s,projects,recipes,materials,days=7){
   return {days,portions:short+reserve,harvest,groceries,wages,dues,sales,power,supplies,owed,available,after,runsOut,
     dailyGroceries:cents(perDay*price),
     // Nobody pays in their first week here. From then on this much comes in.
-    laterDues:s.offerPaidDays===false?dues:Math.max(dues,weeklyDue(s)*s.people.length/100),workers:s.people.filter(r=>earning.get(r).length).length};
+    laterDues:s.offerPaidDays===false?dues:Math.max(dues,weeklyDue(s)*members(s).length/100),workers:s.people.filter(r=>earning.get(r).length).length};
 }
 // Days until savings are gone if every week costs what the coming one does. Infinity when a week
 // pays for itself. A harvest or a building changes it, so it is a pace, not a promise.

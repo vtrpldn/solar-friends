@@ -1,3 +1,4 @@
+import {platesADay,plateShare} from './family.js';
 import {validGroups,sharedPortion,spoilage} from './meal-evidence.js';
 export {batchGroups} from './meal-evidence.js';
 import {withdraw,putAway,locateShelves} from './stores.js';
@@ -261,7 +262,7 @@ export function shelfMeal(s,site,who){
 // Hours to spare before a batch spoils, if everyone keeps eating the oldest food first until then.
 const HOURS=day/24;
 function spareHours(s){
- const lots=ensureFoodStorage(s).lots,all=[],spare=new Map(),perHour=Math.max(1,s.people.length)*3/24;
+ const lots=ensureFoodStorage(s).lots,all=[],spare=new Map(),perHour=Math.max(1,platesADay(s))/24;
  for(const [id,size] of servings)for(const lot of lots[id])all.push([lot,lot.n/size]);
  all.sort((a,b)=>a[0].expires-b[0].expires);
  let before=0;
@@ -306,6 +307,21 @@ export function eatMeal(s,shelf,dockOnly=false,resident=true){
    row[source]=(row[source]||0)+share*lot.n/meal.quantity;
  }
  addOrganicWaste(s,meal.id==='eggs'?.024:meal.id==='milk'?0:.2);
+ return plate;
+}
+
+/** A meal for a resident of any age. What a child leaves is kept for their next meal. */
+export function servePlate(s,shelf,dockOnly,r){
+ const share=plateShare(s,r);
+ if(share===1||s.mode==='sandbox')return eatMeal(s,shelf,dockOnly,r);
+ if(r.leftover?.part>=share){
+  const {part,plate}=r.leftover;
+  if(part-share>.01)r.leftover.part=part-share;else delete r.leftover;
+  if(plate!==true)noteMeal(s,r,plate);
+  return plate;
+ }
+ const plate=eatMeal(s,shelf,dockOnly,r);
+ if(plate)r.leftover={part:(r.leftover?.part||0)+1-share,plate};
  return plate;
 }
 

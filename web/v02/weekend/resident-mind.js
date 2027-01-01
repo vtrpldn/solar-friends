@@ -1,3 +1,4 @@
+import {grownUps,isChild} from './family.js';
 import {shareRitual} from './traditions.js';
 import {calendar} from './weather.js';
 import {hobbyFor} from './personal-hobbies.js';
@@ -52,7 +53,7 @@ export function conversationPartners(s, r) {
     return (other.needs.social<25?8:0) + (100 - other.needs.social) / 10 + (r.friendships?.[other.id] || 0) / trust + shared * 2
       - Math.hypot(other.x - r.x, other.z - r.z) / 3 - (atOdds(s,r,other)?12:0);
   };
-  return s.people.filter(p => wantsConversation(s, p, r)).sort((a, b) => score(b) - score(a));
+  return s.people.filter(p => !isChild(s, p) && wantsConversation(s, p, r)).sort((a, b) => score(b) - score(a));
 }
 
 export function concern(s, r) {
@@ -89,8 +90,8 @@ export function concernText(topic,r){
 export function meetingConcern(s,r,topic){
   const now={
     rest:()=>r.energy < 35,
-    food:()=>foodPortions(s) < s.people.length && keeperOf(s.people,'food')===r,
-    water:()=>s.infrastructure?.thirst && keeperOf(s.people,'water')===r,
+    food:()=>foodPortions(s) < s.people.length && keeperOf(grownUps(s),'food')===r,
+    water:()=>s.infrastructure?.thirst && keeperOf(grownUps(s),'water')===r,
     wash:()=>r.needs?.hygiene < 30,
     social:()=>r.needs?.social < 35,
     fun:()=>r.needs?.fun < profileFor(r).temperament.breakAt,
@@ -187,7 +188,7 @@ export function aspirationStatus(s, r, catalog) {
 // Returns a line for the village log when a dream comes true.
 export function noticeAspiration(s, r, catalog, sites=s.projects) {
   const wish = currentDream(r);
-  if (!wish || !readyForNext(s, r) || !dreamFulfilled(s, r, wish, catalog, sites)) return '';
+  if (!wish || isChild(s, r) || !readyForNext(s, r) || !dreamFulfilled(s, r, wish, catalog, sites)) return '';
   const mind = ensureMind(r);
   if (mind.fulfilled) mind.dreams = (mind.dreams || 0) + 1;
   else mind.fulfilled = wish.key;

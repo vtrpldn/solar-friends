@@ -1,5 +1,6 @@
 // Only observations made during play are recorded. Old saves start where
 // they were opened, without inventing a founding date or past performance.
+import {platesADay} from './family.js';
 import {closeDining,validDining} from './meal-evidence.js';
 import {calendar,DAY,HOUR} from './weather.js';
 import {foodPortions} from './food-storage.js';
@@ -66,12 +67,12 @@ export function observeDay(s){
   }
   const c=j.concern;
   if(c&&c.met===undefined&&day>c.start){
-    if(food>=3*people){
+    if(food>=platesADay(s)){
       c.met=day;c.at=s.time;
       note(s,'meeting',food+' portions in stores for '+people+' residents at midnight.',[c.speaker]);
     }else if(c.review===undefined){
       c.review=day;
-      note(s,'meeting','At midnight we had '+food+' of the '+3*people+' portions discussed at the roda.',[c.speaker]);
+      note(s,'meeting','At midnight we had '+food+' of the '+platesADay(s)+' portions discussed at the roda.',[c.speaker]);
     }
   }
 }
@@ -106,7 +107,7 @@ export function validJournal(s){
   for(const t of [j.orchard,j.camp])if(t!==undefined&&!moment(t))return false;
   const rows=(a,max,keys)=>Array.isArray(a)&&a.length<=max&&a.every((x,i)=>
     object(x)&&count(x.day)&&x.day>=start&&x.day<=j.day&&(!i||x.day>a[i-1].day)&&
-    count(x.people)&&x.people>0&&x.people<=20&&amount(x.money)&&keys.every(k=>amount(x[k])));
+    count(x.people)&&x.people>0&&x.people<=40&&amount(x.money)&&keys.every(k=>amount(x[k])));
   if(!rows(j.days,365,['food','water','cover','used','grid','generated','imports','harvest'])||
      !j.days.every(d=>d.day<j.day&&validFlags(d)&&count(d.meals)))return false;
   if(!rows(j.years,20,['food'])||j.years.some(y=>y.day%365!==0))return false;
@@ -121,6 +122,6 @@ export function validJournal(s){
   }
   return Array.isArray(j.entries)&&j.entries.length<=120&&j.entries.every((e,i)=>
     object(e)&&moment(e.time)&&(!i||e.time<=j.entries[i-1].time)&&kinds.includes(e.kind)&&
-    typeof e.text==='string'&&e.text.length<=400&&Array.isArray(e.people)&&e.people.length<=20&&
+    typeof e.text==='string'&&e.text.length<=400&&Array.isArray(e.people)&&e.people.length<=40&&
     e.people.every(resident)&&new Set(e.people).size===e.people.length);
 }

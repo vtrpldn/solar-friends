@@ -1,3 +1,4 @@
+import {isAway} from './away.js';
 import {createStakedPlans} from './staked-plans.js';
 import {installStops,advanceWatch} from './advance-watch.js';
 import {readTroubles,recapAlerts} from './advance-stops.js';
@@ -3288,7 +3289,7 @@ function renderResidents() {
       const locate=document.createElement('button');
       locate.textContent='Find on map';
       locate.setAttribute('aria-label',`Find ${r.name} in village`);
-      if (r.outsideWork?.phase === 'away') {
+      if (isAway(r)) {
         locate.disabled = true;
         disabledReason(locate, `${r.name} is working in town.`);
       }
@@ -4277,7 +4278,7 @@ function animateResidents(seconds, visual, arrivalTime) {
     g.rig.plate=!!visit?.plated;
     g.rig.dining=visit?.plated&&!r.walk.length&&visit.elapsed>0?(visit.lunch.seat?'sit':'ground-relax'):null;
     const visitTime=Math.max(0,(visit?.elapsed||0)-lag);
-    g.visible = r.outsideWork?.phase!=='away' &&
+    g.visible = !isAway(r) &&
       (r.action !== "town" ||
         ["boarding", "unloading"].includes(trip?.phase)) &&
       r.tentPhase !== "inside" &&

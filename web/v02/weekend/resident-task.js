@@ -1,5 +1,6 @@
 // What a resident is doing, why they chose it and what comes after, in their own words.
 // Everything is read from the state as it is; nothing here is stored or changes a choice.
+import {platesADay} from './family.js';
 import {counted} from './amounts.js';
 import {campLoads} from './portable-camp.js';
 import {calendar} from './weather.js';
@@ -144,7 +145,7 @@ export function residentPlan(s,r,defs,recipes,loadsFor){
     if(routine(s,r)==='Lunch with friends')why+=' It’s about lunchtime.';
   }
   const suggestion=(text,screen)=>({why,next,suggestion:text,screen});
-  if(portionCount<s.people.length*3){
+  if(portionCount<platesADay(s)){
     let days=Infinity;
     for(const p of sites)if(!p.removal&&s.infrastructure?.nodes[p.id]?.enabled!==false)
       for(const b of p.cultivation?.beds||[])if(b.stage==='growing')days=Math.min(days,daysToHarvest(s,p,b));
