@@ -72,8 +72,8 @@ import {GAME_DAY,CROP_CARE,BIOLOGY,beginBiology,biologicalStep,harvestOutput,val
 import {requestDayShift, atTownJob, dayShiftDue, startOutsideWork, outsideWorkStep, validOutsideWork} from "./outside-work.js";
 import {communityStep, validCommunity, eventSiteError, weeklyLetters} from "./village-life.js";
 import {forGuests, guestLetters, guestStatus, guestStep, prepareRecipe, setGuestPlace as openToGuests, toPrepare, validGuestStays} from "./guest-stays.js";
-import {awayTurn,babyTurn,careDuty,careTurn,childTurn,countMinding,familyStep,nightFeeds,validFamily,waitsForHelp} from './care.js';
-import {bedtimeOf,canWork,childrenOf,companions,isBaby,isChild,lightWork,needsBed,onLeave,parentsOf,partyBeds,platesADay,sharesAtFirst,sleepHours,townWorker,walkPace,workers,workHours} from './family.js';
+import {awayTurn,babyTurn,careDuty,careTurn,childTurn,countMinding,familyStep,nightFeeds,schoolMorning,validFamily,waitsForHelp} from './care.js';
+import {bedtimeOf,canWork,childrenOf,companions,isBaby,isChild,lightWork,needsBed,needsHelp,onLeave,parentsOf,partyBeds,platesADay,sharesAtFirst,sleepHours,townWorker,walkPace,workers,workHours} from './family.js';
 import {cameHome,frictionStep,shareTime,validTies} from './friction.js';
 import {leisureHour,validInvitation,reserveLeisure} from './leisure.js';
 import {coolStoredFood} from './cold-storage.js';
@@ -5339,6 +5339,7 @@ function residentNeedsStep(s, ctx) {
     if(!r.canoe && !r.sleepUntil && !r.needTask && Math.min(r.needs.bladder,r.needs.bowels,r.needs.hydration)>20 && (r.needs.hunger>20 || !mealToTry(s,r)) && r.sleepNight!==sleepNight && (hour>=bedtime || hour<5) && !r.cargo && r.action!=='town' && !r.outsideWork) {
       r.sleepNight=sleepNight;
       r.sleepUntil=s.time+(sleepHours(s,r)??7.5+1.5*(1-r.energy/100))*60/.45;
+      if(isChild(s,r))r.sleepUntil=Math.min(r.sleepUntil,schoolMorning(s,r));
       r.job=null;r.operation=null;r.walk=[];r.target=null;r.action='rest';
       cancelNeed(s,r);
     }
@@ -5736,7 +5737,7 @@ function residentTurn(s, r, i, dt, needApi, village) {
   if(onFoot(r))return playedTurn(s,r,i,dt,needApi,village);
   const child = isChild(s,r), duty = child ? '' : careDuty(s,r);
   // Someone who has put in a full day stops, and so does someone who needs time to themselves.
-  const stop = child ? 'child' : duty ? 'care' : onLeave(s, r) ? 'leave' : village.offDuty ? null : dayDone(s, r) ? 'done' : needsTimeOff(s, r) && !r.dayShiftBooked && !r.favourBooked ? 'rest' : null;
+  const stop = child ? 'child' : duty ? 'care' : onLeave(s, r) || needsHelp(s, r) ? 'leave' : village.offDuty ? null : dayDone(s, r) ? 'done' : needsTimeOff(s, r) && !r.dayShiftBooked && !r.favourBooked ? 'rest' : lightWork(s, r) ? 'light' : null;
   const gentle = !child && lightWork(s, r);
   if (gentle && r.job != null && !r.cargo) { r.job = null; r.workSpot = null; r.supplyGoal = null; }
   const pending = stop || gentle ? {...village, offDuty: stop || village.offDuty, ...gentle ? {removalsPending: false, constructionPending: false} : {}} : village;
@@ -5965,15 +5966,15 @@ function residentTurn(s, r, i, dt, needApi, village) {
           if (!duty || !careTurn(s, r, i, dt, needApi, village.offDuty === 'evening')) relax(s, r, i, dt, needApi);
           continue;
         }
-        if (goatsAbroad(s) && errandTurn(s,r,dt,errandApi(s,i),URGENT)) continue;
-        if (animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
+        if (!gentle && goatsAbroad(s) && errandTurn(s,r,dt,errandApi(s,i),URGENT)) continue;
+        if (!gentle && animalCarePending && performUpkeep(s,r,dt,go,changeMaterial,MATERIALS,i=>carDoor(i,roadOf(s)),useWater,workSpot,true,serviceShelf)) continue;
         // Feeding needs fresh water even when rain or night stops field work.
-        if (animalCarePending && operationsPending && operationalWork(s,r,i,dt,true)) continue;
-        if (pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
+        if (!gentle && animalCarePending && operationsPending && operationalWork(s,r,i,dt,true)) continue;
+        if (!gentle && pending.waterShortage && operationalWork(s,r,i,dt,false,'drink')) continue;
         if (pending.mealShortage && operationalWork(s,r,i,dt,false,'meal')) continue;
         const camp = s.infrastructure.nodes[0];
-        if (operationsPending && !toiletOpen(camp) && operationalWork(s,r,i,dt,false,'sanitation')) continue;
-        if (operationsPending && (pending.offDuty === 'rain' || duty && village.offDuty !== 'evening') && operationalWork(s,r,i,dt,false,'indoor')) continue;
+        if (!gentle && operationsPending && !toiletOpen(camp) && operationalWork(s,r,i,dt,false,'sanitation')) continue;
+        if (operationsPending && (pending.offDuty === 'rain' || stop === 'light' || duty && village.offDuty !== 'evening') && operationalWork(s,r,i,dt,false,'indoor')) continue;
         r.job = null; r.workSpot = null; r.supplyGoal = null; r.operation = null; r.linkJob = null;
         if (duty && careTurn(s, r, i, dt, needApi, village.offDuty === 'evening')) continue;
         relax(s, r, i, dt, needApi);

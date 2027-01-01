@@ -29,11 +29,18 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // ---- School
 // The rural bus passes the gate at 06:50 and is back at 12:10: four hours of class and the ride.
 export const BUS={from:6,leaves:6.85,back:12+1/6};
-export function schoolDay(s){
- const {absoluteDay,month,day}=calendar(s.time);
+export function schoolDay(s,time=s.time){
+ const {absoluteDay,month,day}=calendar(time);
  if(absoluteDay%7>=5)return false;
  // Summer holidays from mid December to the end of January, and two weeks in July.
  return !(month===0||month===11&&day>=14||month===6&&day>=13&&day<27);
+}
+// Somebody wakes them in time to eat and walk to the gate.
+const UP=5.25;
+export function schoolMorning(s,r){
+ if(!schoolAge(s,r))return Infinity;
+ const {absoluteDay,hour}=calendar(s.time),at=((absoluteDay+(hour>=UP?1:0))*24+UP-9)*HOUR;
+ return schoolDay(s,at)?at:Infinity;
 }
 /** On the way to town, there, or just back. True while it owns the turn. */
 export function awayTurn(s,r,exit,go){
@@ -75,7 +82,7 @@ const load=(s,r)=>mindedBy(s,r).reduce((n,c)=>n+(isBaby(s,c)?2:1),0);
 const MOST=3;
 const leavesSoon=(s,r)=>{
  const {absoluteDay,hour}=calendar(s.time);
- return !!(r.dayShiftBooked||r.favourBooked||r.outsideJobEnabled&&absoluteDay%7<5&&hour<11&&r.lastOutsideDay!==absoluteDay);
+ return hour<11&&!!(r.dayShiftBooked||r.favourBooked||r.outsideJobEnabled&&absoluteDay%7<5&&r.lastOutsideDay!==absoluteDay);
 };
 // Anyone grown who is here, awake and well. People who need help themselves are not left alone with a child.
 function canMind(s,r,{soon=true}={}){
@@ -136,7 +143,7 @@ export function neededAtHome(s,r){
 
 // ---- Helping the very old
 export const HELP_HOURS=.75;
-const ROUNDS=[[7.5,11],[17,20]];
+const ROUNDS=[[7.5,11],[17,21]];
 const round=s=>{const {hour}=calendar(s.time);return ROUNDS.findIndex(([a,b])=>hour>=a&&hour<b);};
 const helpDue=(s,r)=>needsHelp(s,r)&&!isAway(r)&&round(s)>=0&&!(r.help?.day===today(s)&&r.help.round===round(s)&&r.help.done);
 function rounds(s){
@@ -197,7 +204,7 @@ export function careTurn(s,r,i,dt,api,evening=false){
    stayAt(s,r,dt,api);
    return true;
   }
-  if(!stayAt(s,r,dt,api)||old.needTask||asleep(old))return true;
+  if(!stayAt(s,r,dt,api)||old.needTask?.private||asleep(old))return true;
   old.help.left-=dt;
   r.minded=(r.minded||0)+dt;
   if(old.help.left>0)return true;
@@ -401,7 +408,7 @@ function birthTurn(s,say,note,arrive){
 export function familyStep(s,dt,{say,note,arrive,join}){
  if(s.stage!=='playing')return;
  if(passes(s,dt,HOUR/4)){rota(s,say);rounds(s);birthTurn(s,say,note,arrive);}
- if(!passes(s,dt,DAY,9*HOUR))return;
+ if(!passes(s,dt,DAY))return;                       // nine in the morning
  const day=today(s);
  for(const r of s.people){
   if(r.minded)r.minded*=.85;                     // about a week's memory of whose turn it was

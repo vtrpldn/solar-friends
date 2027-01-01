@@ -13,7 +13,7 @@ import {OUTSIDE_JOBS,COMMUTE_FARE,FULL_DAY_HOURS} from './outside-work.js';
 import {departureDay,teachingOn} from './village-life.js';
 import {reserveDays} from './food-storage.js';
 import {gridCostAhead} from './infrastructure.js';
-import {duesAhead,owedAhead,toVillage,weeklyDue} from './resident-money.js';
+import {duesAhead,owedAhead,toVillage,weeklyDue,members} from './resident-money.js';
 
 // People leave between 08:00 and 11:00 and spend about an hour and a half on the way there and back.
 const LEAVES=8.5, COMMUTE_HOURS=1.5;
